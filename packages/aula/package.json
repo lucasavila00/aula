@@ -1,39 +1,39 @@
 {
   "name": "@beff/aula",
   "version": "0.57.2",
-  "type": "module",
   "description": "Write narrated explainer videos in TypeScript with a Manim-style API; the aula command is in @beff/aula-cli.",
-  "license": "MIT",
   "keywords": [
-    "manim",
-    "video",
     "animation",
-    "narration",
     "explainer",
+    "manim",
+    "math",
+    "narration",
     "text-to-speech",
-    "math"
+    "video"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",
     "directory": "packages/aula"
-  },
-  "exports": {
-    ".": "./src/index.ts",
-    "./test": "./test/test-inputs.ts"
   },
   "files": [
     "dist",
     "README.md",
     "CHANGELOG.md"
   ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test": "./test/test-inputs.ts"
+  },
   "publishConfig": {
-    "access": "public",
     "exports": {
       ".": {
         "types": "./dist/index.d.ts"
       }
-    }
+    },
+    "access": "public"
   },
   "scripts": {
     "prepare": "node scripts/palette.ts",

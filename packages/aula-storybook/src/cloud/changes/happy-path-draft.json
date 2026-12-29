@@ -5,46 +5,47 @@
     "number": 2
   },
   "changes": {
-    "line": "10 videos: 1 changed, 9 unchanged.",
+    "line": "1 video changed, 9 unchanged.",
     "many": false,
+    "project": null,
     "videos": [
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "3e53b0dfbb75523bf6cc6a38f9b6e6f1b1e13e686531639682f6a89bb2161e49",
-              "before": "3e53b0dfbb75523bf6cc6a38f9b6e6f1b1e13e686531639682f6a89bb2161e49"
+              "after": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733",
+              "before": "7c15275321947670ecb5b2b73b2c65a61be992d174ad90406fcc41ef652aa733"
             },
             "heading": "A bank in two columns",
             "id": "a-bank-in-two-columns",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
             "fingerprint": {
-              "after": "65c7762558d1ff9fa4987b90baf5906cca0dbe15ffe9078570a4142634525bd0",
-              "before": "65c7762558d1ff9fa4987b90baf5906cca0dbe15ffe9078570a4142634525bd0"
+              "after": "62cd66146a2ee6657c45d5a15396ac3b565f9e54f3ae63f8f1f5c939e42e60f0",
+              "before": "62cd66146a2ee6657c45d5a15396ac3b565f9e54f3ae63f8f1f5c939e42e60f0"
             },
             "heading": "How a run feeds itself",
             "id": "how-a-run-feeds-itself",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
             "fingerprint": {
-              "after": "403f4fb1f5f0e439e559962ec4f409db4514f47fd60497bdb60ed9c716ba168e",
-              "before": "52a0a4410322c11453031fb57266f7d9d9c31824cd84bbab83e68fa09e2f8fb3"
+              "after": "1213547f2115903a21c07d33c5fa8d327d203ac48e3ee2f9d9b5dfd54d70d1bd",
+              "before": "61e087631154bc1cf47f206925cabee78af1bedac4713f145ecbfe7ad49079b1"
             },
             "heading": "Insured up to a line",
             "id": "insured-up-to-a-line",
             "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-funding-and-solvency/ana-insured-line-1219?at=insured-up-to-a-line",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -149,44 +150,42 @@
                 "state": "changed"
               }
             ],
-            "picture": false,
+            "parts": [
+              "narration"
+            ],
             "state": "changed"
           },
           {
             "fingerprint": {
-              "after": "27fd981b7259d76b461383c0cb638e7a53c844d372d8b9383dfdd1fab2bafea8",
-              "before": "27fd981b7259d76b461383c0cb638e7a53c844d372d8b9383dfdd1fab2bafea8"
+              "after": "6b19d9f23cb12fa37fc6309e6237d081eb120ab577a0180b769b81fad22396b2",
+              "before": "6b19d9f23cb12fa37fc6309e6237d081eb120ab577a0180b769b81fad22396b2"
             },
             "heading": "Who absorbs the loss",
             "id": "who-absorbs-the-loss",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
             "fingerprint": {
-              "after": "1ae36eeb25c73ce5d1e9738c01142b077a65a1b1f46f3d4472cbf1fc7bb4567f",
-              "before": "1ae36eeb25c73ce5d1e9738c01142b077a65a1b1f46f3d4472cbf1fc7bb4567f"
+              "after": "1d5780585f0a26618babc89e4b805e4e3569f558f79ee503775af9e3191f69e5",
+              "before": "1d5780585f0a26618babc89e4b805e4e3569f558f79ee503775af9e3191f69e5"
             },
             "heading": "The contract and the court",
             "id": "the-contract-and-the-court",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": "d6336b45d192f689825b561380363da00856e367941c7f7706cd351ebcc409d9",
-          "before": "d6336b45d192f689825b561380363da00856e367941c7f7706cd351ebcc409d9",
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/ana-insured-line-1219",
         "id": "bank-funding-and-solvency",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-funding-and-solvency/ana-insured-line-1219",
+        "parts": [],
         "seconds": 468.6,
         "state": "changed",
         "title": "Bank Funding and Solvency"
@@ -201,9 +200,9 @@
             "heading": "Most of the money is lent",
             "id": "most-of-the-money-is-lent",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -214,9 +213,9 @@
             "heading": "A small part stays",
             "id": "a-small-part-stays",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -227,20 +226,16 @@
             "heading": "When everyone asks at once",
             "id": "when-everyone-asks-at-once",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/bank-reserves/ana-insured-line-1219",
         "id": "bank-reserves",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-reserves/ana-insured-line-1219",
+        "parts": [],
         "seconds": 162.1,
         "state": "same",
         "title": "Why Banks Keep a Reserve"
@@ -255,9 +250,9 @@
             "heading": "Interest on interest",
             "id": "interest-on-interest",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -268,20 +263,16 @@
             "heading": "Ten years, then thirty",
             "id": "ten-years-then-thirty",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/compound-interest/ana-insured-line-1219",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/compound-interest/ana-insured-line-1219",
+        "parts": [],
         "seconds": 130.3,
         "state": "same",
         "title": "How Interest Compounds"
@@ -296,9 +287,9 @@
             "heading": "The tap",
             "id": "the-tap",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -309,9 +300,9 @@
             "heading": "Two banks talk",
             "id": "two-banks-talk",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -322,9 +313,9 @@
             "heading": "The shop waits",
             "id": "the-shop-waits",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -335,20 +326,16 @@
             "heading": "The money moves at night",
             "id": "the-money-moves-at-night",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/card-payment/ana-insured-line-1219",
         "id": "card-payment",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/card-payment/ana-insured-line-1219",
+        "parts": [],
         "seconds": 235.9,
         "state": "same",
         "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money"
@@ -363,9 +350,9 @@
             "heading": "The same payment each month",
             "id": "the-same-payment-each-month",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -376,9 +363,9 @@
             "heading": "Mostly interest at first",
             "id": "mostly-interest-at-first",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -389,20 +376,16 @@
             "heading": "The loan shrinks faster",
             "id": "the-loan-shrinks-faster",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/mortgage/ana-insured-line-1219",
         "id": "mortgage",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/mortgage/ana-insured-line-1219",
+        "parts": [],
         "seconds": 165.4,
         "state": "same",
         "title": "How a Mortgage Is Paid Off"
@@ -417,9 +400,9 @@
             "heading": "The bank of the banks",
             "id": "the-bank-of-the-banks",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -430,9 +413,9 @@
             "heading": "One rate for all",
             "id": "one-rate-for-all",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -443,9 +426,9 @@
             "heading": "Slow down or speed up",
             "id": "slow-down-or-speed-up",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -456,20 +439,16 @@
             "heading": "The lender of last resort",
             "id": "the-lender-of-last-resort",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/central-bank/ana-insured-line-1219",
         "id": "central-bank",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/central-bank/ana-insured-line-1219",
+        "parts": [],
         "seconds": 251.9,
         "state": "same",
         "title": "What a Central Bank Does"
@@ -484,20 +463,16 @@
             "heading": "Equity as a formula",
             "id": "equity-as-a-formula",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/ana-insured-line-1219",
         "id": "equity-in-one-line",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/equity-in-one-line/ana-insured-line-1219",
+        "parts": [],
         "seconds": 46.2,
         "state": "same",
         "title": "Equity in One Line"
@@ -512,9 +487,9 @@
             "heading": "A good year on paper",
             "id": "a-good-year-on-paper",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -525,9 +500,9 @@
             "heading": "The customers pay later",
             "id": "the-customers-pay-later",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -538,20 +513,16 @@
             "heading": "Out of cash",
             "id": "out-of-cash",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/ana-insured-line-1219",
         "id": "cash-is-not-profit",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/cash-is-not-profit/ana-insured-line-1219",
+        "parts": [],
         "seconds": 165.6,
         "state": "same",
         "title": "Cash Is Not Profit"
@@ -566,9 +537,9 @@
             "heading": "What it owns",
             "id": "what-it-owns",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -579,9 +550,9 @@
             "heading": "What it earned",
             "id": "what-it-earned",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -592,20 +563,16 @@
             "heading": "What came in",
             "id": "what-came-in",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/three-statements/ana-insured-line-1219",
         "id": "three-statements",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/three-statements/ana-insured-line-1219",
+        "parts": [],
         "seconds": 162.9,
         "state": "same",
         "title": "The Three Statements"
@@ -620,9 +587,9 @@
             "heading": "A bond is a promise",
             "id": "a-bond-is-a-promise",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -633,26 +600,21 @@
             "heading": "A better promise next door",
             "id": "a-better-promise-next-door",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/explainer-videos/changes/bond-prices/ana-insured-line-1219",
         "id": "bond-prices",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bond-prices/ana-insured-line-1219",
+        "parts": [],
         "seconds": 138.3,
         "state": "same",
         "title": "Why Bond Prices Fall When Rates Rise"
       }
     ]
   },
-  "newLinks": [],
   "notPublishable": null
 }

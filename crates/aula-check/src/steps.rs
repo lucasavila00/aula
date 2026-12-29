@@ -20,6 +20,9 @@ pub enum ProjectStep<'a> {
     Load(LoadStep),
     /// Draws the thumbnail of a video: the answer is a [`ThumbnailDrawn`].
     Thumbnail(ThumbnailStep<'a>),
+    /// Draws the default card with the text of an example: the bytes are the scenes of its title card and of its chapter card. A
+    /// video with its own card has no bytes.
+    Card(CardStep<'a>),
     /// Draws the texts of the slides of a video: the bytes are one scene for each chapter that has a paragraph.
     SlideTexts(SlideTextsStep),
     /// Calls the hooks of the rules that run one time for all the videos: the answer is a [`RuleFindings`].
@@ -38,6 +41,13 @@ pub struct LoadStep {
 /// The thumbnail to draw.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct ThumbnailStep<'a> {
+    /// The id of the video.
+    pub video: &'a str,
+}
+
+/// The default card to draw, for the hashes of the pictures of a video.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct CardStep<'a> {
     /// The id of the video.
     pub video: &'a str,
 }

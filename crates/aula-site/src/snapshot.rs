@@ -2,24 +2,10 @@
 //! each chapter as paragraphs: the old and the new text of each, with the changed words. aula-cloud shows it.
 
 use aula_contract::{
-    ChangeSpan, ChangeState, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo,
+    ChangeSpan, ChangeState, ChapterPart, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo,
 };
 #[cfg(test)]
 use serde::Serialize;
-
-/// What changed in a video.
-#[derive(Debug)]
-#[cfg_attr(test, derive(Serialize))]
-pub struct VideoDiff {
-    /// Its id.
-    pub id: String,
-    /// What the change does to it.
-    pub state: ChangeState,
-    /// Its title card, its thumbnail or its settings changed. A new or a removed video has `false`.
-    pub head: bool,
-    /// Each chapter of the head in its order, then the removed chapters.
-    pub chapters: Vec<ChapterDiff>,
-}
 
 /// What changed in a chapter.
 #[derive(Debug)]
@@ -29,11 +15,9 @@ pub struct ChapterDiff {
     pub id: String,
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its narration changed. A new or a removed chapter has `false`.
-    pub narration: bool,
-    /// Its picture changed. A new or a removed chapter has `false`.
-    pub picture: bool,
-    /// Its narration. An unchanged chapter has none.
+    /// What is not the same. A changed chapter has one or more, and another one has none.
+    pub parts: Vec<ChapterPart>,
+    /// Its narration. A chapter whose words are the same has none.
     pub paragraphs: Vec<ParagraphDiff>,
 }
 
@@ -43,7 +27,7 @@ pub struct ChapterDiff {
 pub struct ParagraphDiff {
     /// What the change does to it.
     pub state: ChangeState,
-    /// Its words in the base. A new paragraph has none.
+    /// Its words in the base. An added paragraph has none.
     pub before: Option<Vec<ChangeSpan>>,
     /// Its words in the head. A removed paragraph has none.
     pub after: Option<Vec<ChangeSpan>>,
@@ -174,12 +158,12 @@ fn whole_paragraph(text: &str, state: ChangeState) -> ParagraphDiff {
     let spans = || vec![ChangeSpan { text: text.to_owned(), changed: false }];
     ParagraphDiff {
         state,
-        before: (state != ChangeState::New).then(spans),
+        before: (state != ChangeState::Added).then(spans),
         after: (state != ChangeState::Removed).then(spans),
     }
 }
 
-/// The paragraphs of a chapter that is new, removed, or whose narration did not change.
+/// The paragraphs of a chapter that is added, removed, or whose narration did not change.
 fn whole_paragraphs(paragraphs: &[String], state: ChangeState) -> Vec<ParagraphDiff> {
     paragraphs.iter().map(|paragraph| whole_paragraph(paragraph, state)).collect()
 }
@@ -218,7 +202,7 @@ fn paired(removed: &[&str], added: &[&str]) -> Vec<ParagraphDiff> {
     let gone = removed.iter().skip(added.len());
     let gone = gone.map(|text| whole_paragraph(text, ChangeState::Removed));
     let more = added.iter().skip(removed.len());
-    let more = more.map(|text| whole_paragraph(text, ChangeState::New));
+    let more = more.map(|text| whole_paragraph(text, ChangeState::Added));
     pairs.chain(gone).chain(more).collect()
 }
 
@@ -236,7 +220,7 @@ pub fn paragraph_instead(
     let (mut olds, mut news) = (0, 0);
     let states = changed_paragraphs(&paragraphs_of(&old.items), &after);
     let state = states.into_iter().map(|paragraph| paragraph.state).find(|state| {
-        olds += usize::from(*state != ChangeState::New);
+        olds += usize::from(*state != ChangeState::Added);
         news += usize::from(*state != ChangeState::Removed);
         olds == place.number
     })?;
@@ -246,72 +230,61 @@ pub fn paragraph_instead(
     Some((Place { chapter, number: news }, after.into_iter().nth(news - 1)?))
 }
 
-/// True when the narration of `before` and `after` differs.
-fn narration_changed(before: &[SnapshotItem], after: &[SnapshotItem]) -> bool {
-    paragraphs_of(before) != paragraphs_of(after)
-}
-
 /// One chapter that is in the head snapshot only, or in the base snapshot only.
 fn whole_chapter(chapter: &SnapshotChapter, state: ChangeState) -> ChapterDiff {
     ChapterDiff {
         id: chapter.id.clone(),
         state,
-        narration: false,
-        picture: false,
+        parts: Vec::new(),
         paragraphs: whole_paragraphs(&paragraphs_of(&chapter.items), state),
     }
 }
 
 /// One chapter of the diff of `base` to `head`.
 fn chapter_diff(base: &SnapshotChapter, head: &SnapshotChapter) -> ChapterDiff {
-    let changed = base.fingerprint != head.fingerprint;
-    let narration = changed && narration_changed(&base.items, &head.items);
-    let paragraphs = if narration {
-        changed_paragraphs(&paragraphs_of(&base.items), &paragraphs_of(&head.items))
-    } else if changed {
-        whole_paragraphs(&paragraphs_of(&head.items), ChangeState::Same)
+    let (before, after) = (paragraphs_of(&base.items), paragraphs_of(&head.items));
+    let known = [
+        (ChapterPart::Heading, base.heading != head.heading),
+        (ChapterPart::Narration, before != after),
+        (ChapterPart::Picture, base.picture != head.picture),
+    ];
+    let mut parts: Vec<_> = known.into_iter().filter(|(_, is)| *is).map(|(part, _)| part).collect();
+    if parts.is_empty() && base.fingerprint != head.fingerprint {
+        parts.push(ChapterPart::Timing);
+    }
+    if parts.is_empty() && base.items != head.items {
+        parts.push(ChapterPart::MoveText);
+    }
+    let paragraphs = if parts.contains(&ChapterPart::Narration) {
+        changed_paragraphs(&before, &after)
     } else {
         Vec::new()
     };
-    ChapterDiff {
-        id: head.id.clone(),
-        state: if changed { ChangeState::Changed } else { ChangeState::Same },
-        narration,
-        picture: changed && base.picture != head.picture,
-        paragraphs,
-    }
+    let state = if parts.is_empty() { ChangeState::Same } else { ChangeState::Changed };
+    ChapterDiff { id: head.id.clone(), state, parts, paragraphs }
 }
 
-/// What changed in a video that the two builds have. The two are not the same.
+/// What changed in the chapters of a video that the two builds have: each chapter of `head` in its order, then the removed
+/// ones.
 #[must_use]
-pub fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo) -> VideoDiff {
+pub fn chapters_diff(base: &SnapshotVideo, head: &SnapshotVideo) -> Vec<ChapterDiff> {
     let chapters = head.chapters.iter().map(|chapter| {
         let old = base.chapters.iter().find(|old| old.id == chapter.id);
         old.map_or_else(
-            || whole_chapter(chapter, ChangeState::New),
+            || whole_chapter(chapter, ChangeState::Added),
             |old| chapter_diff(old, chapter),
         )
     });
     let removed =
         base.chapters.iter().filter(|old| head.chapters.iter().all(|one| one.id != old.id));
     let removed = removed.map(|chapter| whole_chapter(chapter, ChangeState::Removed));
-    VideoDiff {
-        id: head.id.clone(),
-        state: ChangeState::Changed,
-        head: base.head != head.head,
-        chapters: chapters.chain(removed).collect(),
-    }
+    chapters.chain(removed).collect()
 }
 
-/// One video that is new or removed: its chapters in the same shape as a changed video.
+/// The chapters of a video that is added or removed: `state`.
 #[must_use]
-pub fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
-    VideoDiff {
-        id: video.id.clone(),
-        state,
-        head: false,
-        chapters: video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect(),
-    }
+pub fn whole_chapters(video: &SnapshotVideo, state: ChangeState) -> Vec<ChapterDiff> {
+    video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect()
 }
 
 #[cfg(test)]
@@ -344,10 +317,10 @@ mod tests {
         serde_json::json!({"id": id, "title": "Title", "head": head, "chapters": chapters})
     }
 
-    /// The JSON of the diff of two videos.
+    /// The JSON of the diff of the chapters of two videos.
     fn diff_of(base: &serde_json::Value, head: &serde_json::Value) -> serde_json::Value {
         let video = |json: &serde_json::Value| serde_json::from_value(json.clone()).unwrap();
-        serde_json::to_value(video_diff(&video(base), &video(head))).unwrap()
+        serde_json::to_value(chapters_diff(&video(base), &video(head))).unwrap()
     }
 
     /// One item line of the snapshot, with a `say`.
@@ -387,24 +360,18 @@ mod tests {
             ],
         );
         let diff = diff_of(&base, &head);
-        let video = diff;
-        assert_eq!(video["id"], "v");
-        assert_eq!(video["state"], "changed");
-        assert_eq!(video["head"], false);
-        let chapters = video["chapters"].as_array().expect("chapters");
+        let chapters = diff.as_array().expect("chapters");
         assert_eq!(chapters[0]["state"], "same");
         assert_eq!(chapters[0]["paragraphs"], serde_json::json!([]));
         assert_eq!(chapters[1]["id"], "changed");
         assert_eq!(chapters[1]["state"], "changed");
-        assert_eq!(chapters[1]["narration"], true);
-        assert_eq!(chapters[1]["picture"], false);
+        assert_eq!(chapters[1]["parts"], serde_json::json!(["narration"]));
         let changed = &chapters[1]["paragraphs"][0];
         assert_eq!(marked(&changed["before"]), "Interest is [a] [fee.]");
         assert_eq!(marked(&changed["after"]), "Interest is [the price of] [money.]");
         assert_eq!(chapters[2]["id"], "picture");
-        assert_eq!(chapters[2]["narration"], false);
-        assert_eq!(chapters[2]["picture"], true);
-        assert_eq!(chapters[3]["state"], "new");
+        assert_eq!(chapters[2]["parts"], serde_json::json!(["picture"]));
+        assert_eq!(chapters[3]["state"], "added");
         assert_eq!(chapters[4]["state"], "removed");
     }
 
@@ -426,11 +393,9 @@ mod tests {
             vec![snap_chapter("c", "fp-3", "pic-2", vec![say("A square.")])],
         );
         let spoken_diff = diff_of(&base, &spoken);
-        assert_eq!(spoken_diff["chapters"][0]["narration"], true);
-        assert_eq!(spoken_diff["chapters"][0]["picture"], false);
+        assert_eq!(spoken_diff[0]["parts"], serde_json::json!(["narration"]));
         let pictured_diff = diff_of(&base, &pictured);
-        assert_eq!(pictured_diff["chapters"][0]["narration"], false);
-        assert_eq!(pictured_diff["chapters"][0]["picture"], true);
+        assert_eq!(pictured_diff[0]["parts"], serde_json::json!(["picture"]));
     }
 
     #[test]
@@ -469,9 +434,8 @@ mod tests {
                 ],
             )],
         );
-        let chapter = &diff_of(&base, &head)["chapters"][0];
-        assert_eq!(chapter["narration"], true);
-        assert_eq!(chapter["picture"], false);
+        let chapter = &diff_of(&base, &head)[0];
+        assert_eq!(chapter["parts"], serde_json::json!(["narration"]));
         let paragraphs = chapter["paragraphs"].as_array().expect("paragraphs");
         assert_eq!(paragraphs.len(), 2);
         assert_eq!(paragraphs[0]["state"], "changed");
@@ -519,7 +483,7 @@ mod tests {
                 &[
                     ["changed", old_one, new_one],
                     ["changed", two, new_two],
-                    ["new", "-", "It comes back."],
+                    ["added", "-", "It comes back."],
                     ["same", "End.", "End."],
                 ],
                 Some(2),
@@ -534,7 +498,7 @@ mod tests {
             (
                 &["A.", two],
                 &["New.", "A.", two],
-                &[["new", "-", "New."], ["same", "A.", "A."], ["same", two, two]],
+                &[["added", "-", "New."], ["same", "A.", "A."], ["same", two, two]],
                 Some(3),
             ),
             (
@@ -547,7 +511,7 @@ mod tests {
         for (before, after, rows, second) in cases {
             let (base, head) = (one_chapter(before), one_chapter(after));
             let diff = diff_of(&base, &head);
-            let shown = diff["chapters"][0]["paragraphs"].as_array().unwrap().iter().map(|row| {
+            let shown = diff[0]["paragraphs"].as_array().unwrap().iter().map(|row| {
                 [
                     row["state"].as_str().unwrap().to_owned(),
                     marked(&row["before"]),
@@ -565,32 +529,6 @@ mod tests {
                 second.map(|number| (Place { chapter: 0, number }, after[number - 1].to_owned()));
             assert_eq!(instead, expected, "{before:?} {after:?}");
         }
-    }
-
-    #[test]
-    fn a_diff_says_if_the_head_changed_and_the_state_of_each_chapter() {
-        let a = || snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]);
-        let b = || snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]);
-        let base = snap_video("v", "h", vec![a(), b()]);
-        let diff = |head: &str, chapters| diff_of(&base, &snap_video("v", head, chapters));
-        let states = |diff: &serde_json::Value| {
-            let chapters = diff["chapters"].as_array().unwrap().iter();
-            chapters
-                .map(|chapter| chapter["state"].as_str().unwrap().to_owned())
-                .collect::<Vec<_>>()
-        };
-
-        let head = diff("h2", vec![a(), b()]);
-        assert_eq!(head["head"], true);
-        assert_eq!(states(&head), ["same", "same"]);
-
-        let order = diff("h", vec![b(), a()]);
-        assert_eq!(order["head"], false);
-        assert_eq!(order["state"], "changed");
-
-        let whole = diff("h", vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])]);
-        assert_eq!(whole["head"], false);
-        assert_eq!(states(&whole), ["changed", "removed"]);
     }
 
     #[test]

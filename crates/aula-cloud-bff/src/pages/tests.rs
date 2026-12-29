@@ -582,7 +582,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["projects"][0]["playlists"], json!([]));
     let (_, props) = install.page("/acme/projects/finance/drafts/ana/bonds").await;
     assert_eq!((&props["state"], &props["base"]), (&json!("open"), &json!({ "kind": "first" })));
-    assert_eq!(props["changes"]["videos"][0]["state"], "new");
+    assert_eq!(props["changes"]["videos"][0]["state"], "added");
     let (_, props) = install.page("/acme/projects/finance/tree").await;
     assert_eq!(props["project"]["counts"], json!({ "playlists": 0, "videos": 0 }));
     assert_eq!(props["location"], json!(null));
@@ -652,11 +652,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["newest"]["check"], json!({ "state": "passed", "detail": null }));
     assert_eq!((&props["newest"]["number"], &props["newest"]["commit"]), (&json!(1), &json!(null)));
     let no_hash = json!({ "before": null, "after": null });
-    let hashes = |video: &Value| {
-        let head = json!({ "before": video["head"]["before"], "after": video["head"]["after"] });
-        [head, video["chapters"][0]["fingerprint"].clone()]
-    };
-    assert_eq!(hashes(&props["changes"]["videos"][0]), [no_hash.clone(), no_hash.clone()]);
+    let hashes = |video: &Value| video["chapters"][0]["fingerprint"].clone();
+    assert_eq!(hashes(&props["changes"]["videos"][0]), no_hash);
     // The title card is in the times.
     assert_eq!(props["current"]["videos"][0]["seconds"], 11.5);
     assert_eq!(props["current"]["videos"][0]["chapters"][0]["start"], 2.5);
@@ -669,11 +666,11 @@ async fn a_project_with_a_version_and_a_draft() {
         "aula": "1.9.0", "voices": [{ "videos": ["Bonds"], "narrator": "nova", "others": ["dora"] }],
     });
     assert_eq!((&props["info"], &props["bar"]["about"]["version"]), (&info, &json!("1.10.0")));
-    assert_eq!(props["changes"]["line"], "1 video: 1 changed.");
+    assert_eq!(props["changes"]["line"], "1 video changed.");
     let changed = &props["changes"]["videos"][0];
     assert_eq!((&changed["state"], &changed["link"]), (&json!("changed"), &json!(link)));
     let states = [&changed["chapters"][0]["state"], &changed["chapters"][1]["state"]];
-    assert_eq!(states, ["changed", "new"]);
+    assert_eq!(states, ["changed", "added"]);
     // Each time is of the video, not of the chapter.
     for (at, id, said) in [(0, "one", 3.0), (1, "two", 7.5)] {
         let chapter = &changed["chapters"][at];
@@ -684,7 +681,7 @@ async fn a_project_with_a_version_and_a_draft() {
     }
     let (component, props) = install.page(changed["href"].as_str().unwrap()).await;
     assert_eq!((component.as_str(), &props["base"]), ("VideoDiff", &base));
-    assert_eq!(hashes(&props["video"]), [no_hash.clone(), no_hash.clone()]);
+    assert_eq!(hashes(&props["video"]), no_hash);
     let level = |title: &str, href: &str| {
         let level = json!({ "title": title, "href": href });
         json!({ "project": "Finance course", "href": "/acme/projects/finance", "level": level })
@@ -704,11 +701,11 @@ async fn a_project_with_a_version_and_a_draft() {
     let code = json!([props["commits"], props["commitCount"], props["runs"], props["codeChanges"]]);
     assert_eq!(code, json!([[], 0, [], null]));
     assert_eq!(props["check"], json!({ "state": "passed", "detail": null }));
-    assert_eq!(hashes(&props["changes"]["videos"][0]), [no_hash.clone(), no_hash]);
+    assert_eq!(hashes(&props["changes"]["videos"][0]), no_hash);
     assert_eq!((&props["draftName"], &props["info"]), (&json!("Two bonds"), &info));
     let (_, props) = install.page("/acme/projects/finance/history/1/changes/bonds").await;
     let first_version = json!({ "kind": "first" });
-    assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("new")));
+    assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("added")));
     let of_version = level("Version 1", "/acme/projects/finance/history/1");
     assert_eq!(props["bar"]["up"], of_version);
     let link_of_version = "/acme/projects/finance/history/1/videos/bonds";
@@ -726,7 +723,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["info"], info);
     // A page of code mode is the same with code mode off.
     assert!(props["commit"]["check"]["detail"]["run"].is_i64());
-    assert!(props["changes"]["videos"][0]["head"]["after"].is_string());
+    assert!(props["changes"]["videos"][0]["chapters"][0]["fingerprint"]["after"].is_string());
     assert!(props["codeChanges"]["files"].is_array());
     let shown = (&props["commit"]["parent"], &props["newest"]);
     assert_eq!(shown, (&json!(first), &json!(null)));
@@ -877,7 +874,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(shown(&props), json!([[third, second], runs]));
     assert_eq!(props["commitCount"], 2);
     assert!(props["newest"]["check"]["detail"]["run"].is_i64());
-    assert!(props["changes"]["videos"][0]["head"]["after"].is_string());
+    assert!(props["changes"]["videos"][0]["chapters"][0]["fingerprint"]["before"].is_string());
     let props = install.page("/acme/projects/finance/drafts/ana/bonds").await.1;
     assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;

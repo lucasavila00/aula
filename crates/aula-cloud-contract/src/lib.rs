@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{ChangeSpan, ChangeState, Dollars, Finding, Start, Writing};
+use aula_contract::{ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -1128,7 +1128,7 @@ data! {
     /// One paragraph of narration in a change.
     pub struct ParagraphChange {
         pub state: ChangeState,
-        /// The text in the base. A new paragraph has none.
+        /// The text in the base. An added paragraph has none.
         pub before: Option<ParagraphText>,
         /// The text in this version. A removed paragraph has none.
         pub after: Option<ParagraphText>,
@@ -1139,38 +1139,84 @@ data! {
     pub struct ChapterChange {
         pub id: String,
         pub heading: String,
+        /// The heading in the base, when it is another one.
+        pub old_heading: Option<String>,
         pub state: ChangeState,
-        pub narration: bool,
-        pub picture: bool,
+        /// What is not the same. Only a changed chapter has some, and it has one or more.
+        pub parts: Vec<ChapterPart>,
         pub paragraphs: Vec<ParagraphChange>,
+        /// Both hashes are null with code mode off.
         pub fingerprint: BeforeAfter,
         /// The link that plays the video of this version from the start of the chapter. An unchanged and a
         /// removed chapter have none.
         pub link: Option<String>,
     }
-    /// The hash of a part before a change and after it. Both are null with code mode off.
+    /// A text or a hash before a change and after it.
     pub struct BeforeAfter {
         pub before: Option<String>,
         pub after: Option<String>,
     }
     /// What a version changes in a video. `link` plays this version (the base for a removed
-    /// video). `href` is the page of the diff of this video.
+    /// video). `href` is the page of the diff of this video: null for a removed video when an added one has its id.
     pub struct VideoChange {
         pub id: String,
         pub title: String,
         pub state: ChangeState,
         pub seconds: f64,
-        pub head: HeadChange,
+        /// What is not the same besides its chapters. Only a changed video has some. It has none when only chapters
+        /// are not the same.
+        pub parts: Vec<PartChange>,
         pub link: Option<String>,
         pub href: Option<String>,
         pub chapters: Vec<ChapterChange>,
     }
-    /// What a version changes in the head of a video.
-    pub struct HeadChange {
-        pub changed: bool,
+    /// A part of a video that is not the same. A title, a narrator, a playlist and an id have the old and the new text.
+    pub struct PartChange {
+        pub part: VideoPart,
         #[serde(flatten)]
         pub sides: BeforeAfter,
     }
+    /// A part of a video besides its chapters.
+    pub enum VideoPart {
+        Title,
+        Description,
+        Narrator,
+        Voices,
+        Thumbnail,
+        TitleCard,
+        Music,
+        Captions,
+        Playlist,
+        Id,
+        ChapterOrder,
+        /// Another setting: the language, the notice, or one that the build did not tell apart.
+        Settings,
+    }
+    /// What a version changes in the project besides its videos.
+    pub struct ProjectChange {
+        /// The description of the project, when it is another one.
+        pub description: Option<BeforeAfter>,
+        /// The playlists that the two versions have are in another order.
+        pub playlist_order: bool,
+        /// Each playlist that is not the same: the added ones, the removed ones, then the changed ones.
+        pub playlists: Vec<PlaylistChange>,
+    }
+    /// What a version changes in a playlist.
+    pub struct PlaylistChange {
+        pub id: String,
+        pub title: String,
+        pub state: ChangeState,
+        /// What is not the same. Only a changed playlist has some, and it has one or more.
+        pub parts: Vec<PlaylistPartChange>,
+    }
+    /// A part of a playlist that is not the same, with its old and its new text when it has one.
+    pub struct PlaylistPartChange {
+        pub part: PlaylistPart,
+        #[serde(flatten)]
+        pub sides: BeforeAfter,
+    }
+    /// A part of a playlist.
+    pub enum PlaylistPart { Title, Description, VideoOrder }
     /// What the changes of a commit are from. The code of the base is known before a build passes.
     #[serde(tag = "kind")]
     pub enum Base {
@@ -1181,12 +1227,15 @@ data! {
         /// This version: its number, and its commit of main.
         Version { number: i64, commit: String },
     }
-    /// What a version changes from its base: each video. `many` is true when the section stays closed: more
-    /// than 10 changed chapters. `line` says what the version changes in one line.
+    /// What a version changes from its base. `line` says it in one line. `videos` has each video: the added ones, the
+    /// removed ones, the changed ones, then the ones that are the same. With no base to compare with, it is empty. `many` is
+    /// true when the changed videos start closed: they have more than 10 chapters that are not the same.
     pub struct Changes {
         pub many: bool,
         pub line: String,
         pub videos: Vec<VideoChange>,
+        /// Null when the project is the same, and in the first version.
+        pub project: Option<ProjectChange>,
     }
     /// The Info dialog of a page: what made its videos. The version of the app is in `TopBarAbout`.
     pub struct Info {
@@ -1712,8 +1761,6 @@ data! {
         pub commits: Vec<CommitRow>,
         /// The number of all the commits that Publish squashes or squashed. 0 with code mode off.
         pub commit_count: usize,
-        /// The titles of the videos that get another link when the draft is published: the old link then opens nothing.
-        pub new_links: Vec<String>,
         /// The videos of the newest revision that is ready, or null when none is.
         pub current: Option<TabVideos>,
         /// Null until the build passes.
@@ -1831,7 +1878,6 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub video: VideoChange,
-        pub changes: Changes,
         pub from: DiffFrom,
         pub base: Base,
     }

@@ -21,6 +21,7 @@ import {
   type Weight,
   placed,
 } from "./engine.ts";
+import { card } from "./card.ts";
 import { type AulaThumbnail, drawThumbnail } from "./thumbnail.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
@@ -48,6 +49,7 @@ import {
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
+  type SceneFile,
 } from "aula-engine";
 
 // The frames of this module are never the line of a use of a file.
@@ -381,6 +383,18 @@ export function renderThumbnail(
   const project = { theme: video.theme, language: video.language, place: { file, line, col }, chapters: [] };
   const slot = projectSlot(project, 0, host);
   return attempt(project, slot, host, {}, () => drawThumbnail(thumbnail, video.theme, slot));
+}
+
+/** The default card of `project` with the text of an example: the title card, then the card of a chapter. A build has the
+ * number and the heading of a chapter apart from its picture (crates/aula-check/src/snapshot.rs). A video with its own card
+ * gives none: that card can be anything. An error is thrown. */
+export function exampleCards(project: FontProject, options: ReadOptions): SceneFile[] {
+  const { theme, language } = project;
+  if (theme.picture.card !== card) return [];
+  return [0, 1].map((chapter) => {
+    const heading = { title: "Heading", chapter, count: 1, language, theme, start: 0, end: 1 };
+    return renderScene((s) => card(s, heading), theme.picture.background, { ...options, project }).scene;
+  });
 }
 
 /** How aula draws a chapter against a narration. */

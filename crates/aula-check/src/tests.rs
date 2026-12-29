@@ -372,11 +372,13 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
                 frames: 1,
                 seconds: 1.0 / 60.0,
             }],
+            first_move: 2.0,
         }],
     };
     let bytes = SnapshotBytes {
         title_card: vec![1, 2, 3],
         thumbnail: vec![4, 5, 6],
+        card: None,
         chapters: vec![ChapterBytes {
             scene: vec![7, 8, 9],
             clips: vec![ClipHash { file: [10; 32], image: None }],
@@ -401,7 +403,7 @@ fn title_timeline() -> ChapterTimeline {
 
 /// The JSON of what a video says and shows, for tests.
 fn snapshot_json((video, bytes): &(SnapshotVideo, SnapshotBytes)) -> serde_json::Value {
-    serde_json::to_value(snapshot::snapshot_video(video, bytes)).expect("the snapshot is JSON")
+    serde_json::to_value(snapshot::snapshot_video(video, bytes).0).expect("the snapshot is JSON")
 }
 
 /// The head hash of a video, the fingerprint and the picture hash of its first chapter,

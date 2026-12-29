@@ -1862,23 +1862,24 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     *json = json.replace(r#""id":"one""#, r#""id":"two""#);
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
-    assert_eq!(install.props("/acme/projects/finance/drafts/second").await["newLinks"], json!([]));
+    let changes = install.props("/acme/projects/finance/drafts/second").await["changes"].clone();
+    assert_eq!(changes["line"], "1 video changed.");
+    let part = json!({ "part": "id", "before": "one", "after": "two" });
+    assert_eq!(changes["videos"][0]["parts"], json!([part]));
     assert_eq!(publish(&install, second).await, (true, json!(null)));
     assert_eq!(install.props(LINK).await["video"], "two");
 
-    // The video has another link id: the page of the draft says it, and the old link opens nothing.
+    // The video has another link id: it is another video, and the old link opens nothing.
     let new = "dHdvLXR3by10d28tdHdvLQ";
     install.links(of_finance, new);
     let main = install.main().await;
     let third = drafts(&install, "finance", "third", Some(&main)).await;
     let page = install.props("/acme/projects/finance/drafts/third").await;
-    assert_eq!(page["newLinks"], json!(["The first video"]));
+    assert_eq!(page["changes"]["line"], "1 video added, 1 removed.");
     assert_eq!(publish(&install, third).await, (true, json!(null)));
     assert_eq!(install.props(&format!("/acme/v/{new}")).await["video"], "two");
     let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;
     assert_eq!(old.0, StatusCode::NOT_FOUND);
-    let page = install.props("/acme/projects/finance/drafts/third").await;
-    assert_eq!(page["newLinks"], json!([]));
 
     // The old link stays of its project.
     let row = "SELECT count(*) FROM link_ids JOIN project_addresses USING (project) WHERE address = 'finance'";

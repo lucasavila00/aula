@@ -108,7 +108,7 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     assert!(by_server, "a merge does not count for the limit of the person");
     let draft = json!({ "address": "acme/finance", "branch": "of-one" });
     let (_, draft) = install.tool("draft", draft).await;
-    let changes = "changes 1 video from version 2. The other 2 are the same";
+    let changes = "changes from version 2: 1 video changed, 2 unchanged.\n";
     assert!(draft["content"][0]["text"].as_str().unwrap().contains(changes), "{draft}");
     let body = json!({ "address": "finance", "branch": "of-one", "commit": commit });
     publish(&install, body).await;

@@ -1,25 +1,27 @@
 //! What a commit changes: the diff of the videos of two builds, with the titles, the headings and the links.
 //!
-//! A video changed when its text file is another one. The page reads what a video says only then.
+//! `SiteFile::changes_from` says which videos changed. The page reads what a video says only then.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, Changes, ChapterChange, HeadChange, ParagraphChange, ParagraphText,
-    VideoChange,
+    Base, BeforeAfter, Changes, ChapterChange, ParagraphChange, ParagraphText, PartChange,
+    PlaylistChange, PlaylistPart, PlaylistPartChange, ProjectChange, VideoChange, VideoPart,
 };
 use aula_cloud_s2s_contract::{BaseOf, CommitId};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_cloud_store::stored::{SiteFile, changes_line};
-use aula_contract::{ChangeSpan, ChangeState, SiteVideo, SnapshotChapter};
-use aula_diagnostic::plural;
-use aula_site::snapshot::{VideoDiff, video_diff, whole_video};
+use aula_cloud_store::stored::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
+use aula_contract::{ChangeSpan, ChangeState, ChapterPart, SiteVideo, SnapshotChapter};
+use aula_site::snapshot::{ChapterDiff, chapters_diff, whole_chapters};
 
 use super::view::{View, video_at};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sites::Said;
 
-const NO_HASH: BeforeAfter = BeforeAfter { before: None, after: None };
+/// What a draft says when the project has a version, and the history of the draft has none.
+pub const NO_BASE: &str = "There is no version to compare with.";
+
+const NO_TEXT: BeforeAfter = BeforeAfter { before: None, after: None };
 
 /// What a draft changes: the published version, and the base of the draft. They are often the same version, and the
 /// server then reads it one time.
@@ -71,38 +73,74 @@ impl Server {
         href: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Changes>, Failure> {
         let Some(head) = head else { return Ok(None) };
-        if base.commit().is_some() && before.is_none() {
-            return Ok(None);
+        match base {
+            Base::None => {
+                let line = NO_BASE.to_owned();
+                return Ok(Some(Changes { many: false, line, videos: vec![], project: None }));
+            }
+            Base::Version { .. } if before.is_none() => return Ok(None),
+            Base::Version { .. } | Base::First => {}
         }
         let changes = head.changes_from(before);
-        let read = |site: Option<&'a SiteFile>| {
-            let videos = site.into_iter().flat_map(|site| &site.videos);
-            let same = |id: &str| {
-                changes.iter().any(|(one, state)| one.id == id && *state == ChangeState::Same)
-            };
-            videos.filter(|video| !same(&video.id)).collect::<Vec<_>>()
-        };
-        let before = self.said_of(&read(before)).await?;
-        let after = self.said_of(&read(Some(head))).await?;
-        let mut videos = Vec::new();
-        for (video, state) in &changes {
-            // Only the base has a removed video.
-            let link = match base {
-                Base::Version { number, .. } if *state == ChangeState::Removed => {
-                    Some(self.version_link(project, *number, &video.id))
+        let olds = changes.videos.iter().filter_map(|pair| match *pair {
+            VideoPair::Removed(video) | VideoPair::Changed { before: video, .. } => Some(video),
+            VideoPair::Added(_) | VideoPair::Same(_) => None,
+        });
+        let news = changes.videos.iter().filter_map(|pair| match *pair {
+            VideoPair::Added(video) | VideoPair::Changed { after: video, .. } => Some(video),
+            VideoPair::Removed(_) | VideoPair::Same(_) => None,
+        });
+        let olds = self.said_of(&olds.collect::<Vec<_>>()).await?;
+        let news = self.said_of(&news.collect::<Vec<_>>()).await?;
+        // `said_of` has each video that it was asked for.
+        let (old, new) =
+            (|video: &SiteVideo| &olds[&video.id], |video: &SiteVideo| &news[&video.id]);
+        let videos = changes.videos.iter().map(|pair| match *pair {
+            VideoPair::Added(video) => {
+                let chapters = whole_chapters(&new(video).video, ChangeState::Added);
+                let of = Pages { link: link(&video.id), href: href(&video.id) };
+                video_change(video, ChangeState::Added, [None, Some(new(video))], chapters, of)
+            }
+            VideoPair::Removed(video) => {
+                let chapters = whole_chapters(&old(video).video, ChangeState::Removed);
+                let page = head.video(&video.id).is_none();
+                let of = Pages {
+                    // Only the base has it.
+                    link: match base {
+                        Base::Version { number, .. } => {
+                            Some(self.version_link(project, *number, &video.id))
+                        }
+                        Base::First | Base::None => None,
+                    },
+                    // The page of the changes of a video has its id: it is that of an added video with the same id.
+                    href: href(&video.id).filter(|_| page),
+                };
+                video_change(video, ChangeState::Removed, [Some(old(video)), None], chapters, of)
+            }
+            VideoPair::Changed { before: was, after: is } => {
+                let sides = [old(was), new(is)];
+                let chapters = chapters_diff(&sides[0].video, &sides[1].video);
+                let of = Pages { link: link(&is.id), href: href(&is.id) };
+                let playlist = |site: Option<&SiteFile>, video: &SiteVideo| {
+                    let list = site.and_then(|site| site.playlist_of(&video.id));
+                    list.map(|list| (list.id.clone(), list.title.clone()))
+                };
+                let playlists = [playlist(before, was), playlist(Some(head), is)];
+                VideoChange {
+                    parts: parts_of([was, is], sides, playlists),
+                    ..video_change(is, ChangeState::Changed, sides.map(Some), chapters, of)
                 }
-                _ => link(&video.id),
-            };
-            let href = href(&video.id);
-            videos.push(match (before.get(&video.id), after.get(&video.id)) {
-                (None, None) => same_video(video, link, href),
-                (before, after) => video_change(before, after, link, href),
-            });
-        }
-        let changed = videos.iter().flat_map(|video| &video.chapters);
-        let changed = changed.filter(|chapter| chapter.state != ChangeState::Same).count();
-        let many = changed > 10;
-        Ok(Some(Changes { many, line: line_of(many, &videos), videos }))
+            }
+            VideoPair::Same(video) => {
+                same_video(video, Pages { link: link(&video.id), href: href(&video.id) })
+            }
+        });
+        let videos: Vec<_> = videos.collect();
+        let changed = videos.iter().filter(|video| video.state == ChangeState::Changed);
+        let changed = changed.flat_map(|video| &video.chapters);
+        let many = changed.filter(|chapter| chapter.state != ChangeState::Same).count() > 10;
+        let project = changes.project.as_ref().map(project_change);
+        Ok(Some(Changes { many, line: changes.line(), videos, project }))
     }
 
     /// The site of the published version of a project and that of the base `base` of a draft. `published` is that of the
@@ -131,9 +169,8 @@ impl View {
             return changes;
         }
         for video in &mut changes.videos {
-            video.head.sides = NO_HASH;
             for chapter in &mut video.chapters {
-                chapter.fingerprint = NO_HASH;
+                chapter.fingerprint = NO_TEXT;
             }
         }
         changes
@@ -175,16 +212,109 @@ pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&
     versions.iter().find(|version| version.commit == *commit || version.source == *commit)
 }
 
+/// The link that plays a video, and the page of its changes.
+struct Pages {
+    link: Option<String>,
+    href: Option<String>,
+}
+
+/// The parts of a video that are not the same, besides its chapters. `playlists` has the id and the title of its playlist in
+/// each site.
+fn parts_of(
+    [was, is]: [&SiteVideo; 2],
+    [old, new]: [&Said; 2],
+    [from, to]: [Option<(String, String)>; 2],
+) -> Vec<PartChange> {
+    let texts = |before: &str, after: &str| BeforeAfter {
+        before: Some(before.to_owned()),
+        after: Some(after.to_owned()),
+    };
+    let settings = was.settings.as_ref().zip(is.settings.as_ref());
+    // The parts of `head`, the hash of all that is not in a chapter.
+    let of_head = [
+        (VideoPart::Title, was.title != is.title, texts(&was.title, &is.title)),
+        (VideoPart::Description, was.description != is.description, NO_TEXT),
+        (VideoPart::Narrator, was.narrator != is.narrator, texts(&was.narrator, &is.narrator)),
+        (VideoPart::Thumbnail, was.picture != is.picture, NO_TEXT),
+        (
+            VideoPart::TitleCard,
+            settings.is_some_and(|(was, is)| was.title_card != is.title_card),
+            NO_TEXT,
+        ),
+        (VideoPart::Music, settings.is_some_and(|(was, is)| was.music != is.music), NO_TEXT),
+        (
+            VideoPart::Captions,
+            settings.is_some_and(|(was, is)| was.captions != is.captions),
+            NO_TEXT,
+        ),
+    ];
+    let known = of_head.iter().any(|(_, changed, _)| *changed);
+    let id_of = |list: &Option<(String, String)>| list.as_ref().map(|(id, _)| id.clone());
+    let moved = id_of(&from) != id_of(&to);
+    let playlists =
+        BeforeAfter { before: from.map(|(_, title)| title), after: to.map(|(_, title)| title) };
+    let ids = |of: &'_ Said| of.video.chapters.iter().map(|one| one.id.clone()).collect::<Vec<_>>();
+    let others = [
+        (VideoPart::Voices, was.voices != is.voices, NO_TEXT),
+        (VideoPart::Playlist, moved, playlists),
+        (VideoPart::Id, was.id != is.id, texts(&was.id, &is.id)),
+        (
+            VideoPart::ChapterOrder,
+            is_reordered(ids(old).into_iter(), ids(new).into_iter()),
+            NO_TEXT,
+        ),
+        (VideoPart::Settings, !known && old.video.head != new.video.head, NO_TEXT),
+    ];
+    let parts = of_head.into_iter().chain(others).filter(|(_, changed, _)| *changed);
+    parts.map(|(part, _, sides)| PartChange { part, sides }).collect()
+}
+
+fn project_change(project: &ProjectDiff) -> ProjectChange {
+    let sides = |before: Option<&str>, after: Option<&str>| BeforeAfter {
+        before: before.map(str::to_owned),
+        after: after.map(str::to_owned),
+    };
+    let playlists = project.playlists.iter().map(|pair| {
+        let (playlist, state, parts) = match *pair {
+            PlaylistPair::Added(playlist) => (playlist, ChangeState::Added, vec![]),
+            PlaylistPair::Removed(playlist) => (playlist, ChangeState::Removed, vec![]),
+            PlaylistPair::Changed { before, after, video_order } => {
+                let titles = sides(Some(&before.title), Some(&after.title));
+                let descriptions =
+                    sides(before.description.as_deref(), after.description.as_deref());
+                let parts = [
+                    (PlaylistPart::Title, before.title != after.title, titles),
+                    (
+                        PlaylistPart::Description,
+                        before.description != after.description,
+                        descriptions,
+                    ),
+                    (PlaylistPart::VideoOrder, video_order, NO_TEXT),
+                ];
+                let parts = parts.into_iter().filter(|(_, changed, _)| *changed);
+                let parts = parts.map(|(part, _, sides)| PlaylistPartChange { part, sides });
+                (after, ChangeState::Changed, parts.collect())
+            }
+        };
+        PlaylistChange { id: playlist.id.clone(), title: playlist.title.clone(), state, parts }
+    });
+    ProjectChange {
+        description: project.description.map(|[before, after]| sides(before, after)),
+        playlist_order: project.playlist_order,
+        playlists: playlists.collect(),
+    }
+}
+
 /// A video that is the same in the base.
-fn same_video(video: &SiteVideo, link: Option<String>, href: Option<String>) -> VideoChange {
+fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
     let chapters = video.chapters.iter().map(|chapter| ChapterChange {
         id: chapter.id.clone(),
         heading: chapter.heading.clone(),
+        old_heading: None,
         state: ChangeState::Same,
-        narration: false,
-        picture: false,
-        paragraphs: Vec::new(),
-        fingerprint: NO_HASH,
+        parts: vec![],
+        paragraphs: vec![],
+        fingerprint: NO_TEXT,
         link: None,
     });
     VideoChange {
@@ -192,27 +322,23 @@ fn same_video(video: &SiteVideo, link: Option<String>, href: Option<String>) -> 
         title: video.title.clone(),
         state: ChangeState::Same,
         seconds: video.seconds,
-        head: HeadChange { changed: false, sides: NO_HASH },
+        parts: vec![],
         link,
         href,
         chapters: chapters.collect(),
     }
 }
 
-/// A video that is new, changed or removed. `before` is the one of the base, and `after` the one of the commit.
+/// The video `video`, that is not the same: `state`. `before` is what the one of the base says, and `after` what the one of
+/// the commit says.
 fn video_change(
-    before: Option<&Said>,
-    after: Option<&Said>,
-    link: Option<String>,
-    href: Option<String>,
+    video: &SiteVideo,
+    state: ChangeState,
+    [before, after]: [Option<&Said>; 2],
+    chapters: Vec<ChapterDiff>,
+    Pages { link, href }: Pages,
 ) -> VideoChange {
-    let video: VideoDiff = match (before, after) {
-        (Some(before), Some(after)) => video_diff(&before.video, &after.video),
-        (Some(before), None) => whole_video(&before.video, ChangeState::Removed),
-        (None, Some(after)) => whole_video(&after.video, ChangeState::New),
-        (None, None) => unreachable!("a video of a diff is in one of the two builds"),
-    };
-    let chapters = video.chapters.into_iter().map(|chapter| {
+    let chapters = chapters.into_iter().map(|chapter| {
         let find =
             |chapters: &[SnapshotChapter]| chapters.iter().position(|one| one.id == chapter.id);
         let old_at = before.and_then(|of| Some((of, find(&of.video.chapters)?)));
@@ -240,9 +366,11 @@ fn video_change(
         });
         ChapterChange {
             heading: new.or(old).map_or(&chapter.id, |chapter| &chapter.heading).clone(),
+            old_heading: old
+                .filter(|_| chapter.parts.contains(&ChapterPart::Heading))
+                .map(|chapter| chapter.heading.clone()),
             state: chapter.state,
-            narration: chapter.narration,
-            picture: chapter.picture,
+            parts: chapter.parts,
             paragraphs: paragraphs.collect(),
             fingerprint: BeforeAfter {
                 before: old.map(|chapter| chapter.fingerprint.clone()),
@@ -250,47 +378,12 @@ fn video_change(
             },
             link: link
                 .as_ref()
-                .filter(|_| matches!(chapter.state, ChangeState::New | ChangeState::Changed))
+                .filter(|_| matches!(chapter.state, ChangeState::Added | ChangeState::Changed))
                 .map(|link| video_at(link, &chapter.id, None)),
             id: chapter.id,
         }
     });
-    let shown = after.or(before).expect("a video of the diff is in one of its two builds");
-    VideoChange {
-        chapters: chapters.collect(),
-        title: shown.video.title.clone(),
-        state: video.state,
-        seconds: shown.starts().end,
-        head: HeadChange {
-            changed: video.head,
-            sides: BeforeAfter {
-                before: before.map(|of| of.video.head.clone()),
-                after: after.map(|of| of.video.head.clone()),
-            },
-        },
-        link,
-        href,
-        id: video.id,
-    }
-}
-
-/// What a version changes, in one line. With `many` changed chapters, it counts the chapters too.
-fn line_of(many: bool, videos: &[VideoChange]) -> String {
-    let states: Vec<_> = videos.iter().map(|video| video.state).collect();
-    if many {
-        let same = states.iter().filter(|state| **state == ChangeState::Same).count();
-        let count = plural(videos.len(), "video", "videos");
-        let chapters: Vec<_> = videos.iter().flat_map(|video| &video.chapters).collect();
-        let picture = chapters.iter().filter(|chapter| chapter.picture).count();
-        let narration = chapters.iter().filter(|chapter| chapter.narration).count();
-        let total = plural(chapters.len(), "chapter", "chapters");
-        let head = if same == 0 {
-            format!("Every video changed: {count}, {total}.")
-        } else {
-            format!("{count}: {total} changed.")
-        };
-        let picture = plural(picture, "chapter", "chapters");
-        return format!("{head} The picture changed in {picture}, the narration in {narration}.");
-    }
-    changes_line(&states)
+    let chapters = chapters.collect();
+    let (id, title) = (video.id.clone(), video.title.clone());
+    VideoChange { id, title, state, seconds: video.seconds, parts: vec![], link, href, chapters }
 }

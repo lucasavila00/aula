@@ -18,6 +18,8 @@ const DAY: &str = "2026-12-01T10:00:00.000Z";
 const DRAFT: &str = "feature/add-docs";
 /// The person with code mode on. Ana has it off.
 const CODER: &str = "coder";
+/// Another file of `FILES` than `PICTURE`: the thumbnail that a draft changed.
+const OTHER_PICTURE: &str = "2222222222222222222222222222222222222222222222222222222222222222.png";
 /// The commits of git have the time of the test in their hash: a file has this one in the place of the base.
 const BASE: &str = "3a5f0c1e9b7d2468ace13579bdf02468ace13579";
 
@@ -35,7 +37,7 @@ struct Chapter {
     says: Vec<String>,
     /// The text of its `show`.
     shows: &'static str,
-    /// What it draws after its card.
+    /// What it draws after its card. The picture hash of a real build does not have the number and the heading of the card.
     picture: &'static str,
     /// Its pauses and its pronunciations.
     timing: &'static str,
@@ -51,8 +53,11 @@ struct Video {
     title: String,
     narrator: &'static str,
     voices: Vec<&'static str>,
-    /// Its music, its captions, its title card and its thumbnail.
-    settings: &'static str,
+    music: &'static str,
+    captions: &'static str,
+    title_card: &'static str,
+    /// A file of `FILES`.
+    thumbnail: &'static str,
     /// The length of its title card in tenths of a second.
     card: u32,
     chapters: Vec<Chapter>,
@@ -98,7 +103,10 @@ fn video(title: &str, chapters: Vec<Chapter>) -> Video {
         title: title.to_owned(),
         narrator: "aula/george",
         voices: vec!["aula/george", "aula/dora"],
-        settings: "",
+        music: "",
+        captions: "",
+        title_card: "",
+        thumbnail: PICTURE,
         card: 25,
         chapters,
     }
@@ -160,10 +168,8 @@ impl Video {
 
     /// What it says and shows: its text file.
     fn text(&self) -> Value {
-        let chapters = self.chapters.iter().zip(1..).map(|(chapter, number)| {
-            // The card of a chapter has its number and its heading.
-            let number: i32 = number;
-            let picture = hash(&[&number.to_string(), &chapter.heading, chapter.picture]);
+        let chapters = self.chapters.iter().map(|chapter| {
+            let picture = hash(&[chapter.picture]);
             let says = chapter.says.join("\n");
             let mut items = vec![json!({ "kind": "show", "text": chapter.shows })];
             for text in &chapter.says {
@@ -172,11 +178,13 @@ impl Video {
             }
             json!({
                 "id": chapter.id, "heading": chapter.heading, "picture": picture, "items": items,
-                "fingerprint": hash(&[&picture, &says, chapter.timing]),
+                "fingerprint": hash(&[&picture, &chapter.heading, &says, chapter.timing]),
             })
         });
         let chapters: Vec<_> = chapters.collect();
-        let head = hash(&[&self.title, self.description(), self.narrator, self.settings]);
+        let settings = [self.music, self.captions, self.title_card, self.thumbnail];
+        let settings = settings.join("\n");
+        let head = hash(&[&self.title, self.description(), self.narrator, &settings]);
         json!({ "id": self.id, "title": self.title, "head": head, "chapters": chapters })
     }
 }
@@ -419,14 +427,15 @@ fn cases() -> Vec<Case> {
             (video.title, video.narrator) = ("Interest with an easy sum".to_owned(), "aula/dora");
         }),
         of_money("music-and-thumbnail", &|site| {
-            site.video("simple-interest").settings =
-                "other music, larger captions, another title card and another thumbnail";
+            let video = site.video("simple-interest");
+            (video.music, video.captions) = ("other music", "larger captions");
+            (video.title_card, video.thumbnail) = ("another title card", OTHER_PICTURE);
         }),
         of_money("voices", &|site| site.video("simple-interest").voices.truncate(1)),
         // The background of the theme is in the title card and in each chapter.
         of_money("theme", &|site| {
             for video in site.videos() {
-                video.settings = "a title card on a dark background";
+                video.title_card = "a dark background";
                 for chapter in &mut video.chapters {
                     chapter.picture = "a dark background";
                 }
@@ -494,7 +503,11 @@ impl Install {
             videos.push(json!({
                 "id": video.id, "linkId": URL_SAFE_NO_PAD.encode(&link[..16]), "title": video.title,
                 "description": video.description(), "seconds": starts["end"], "narrator": video.narrator,
-                "voices": video.voices, "picture": PICTURE, "chapters": chapters.collect::<Vec<_>>(),
+                "voices": video.voices, "picture": video.thumbnail,
+                "settings": {
+                    "titleCard": hash(&[video.title_card]), "music": hash(&[video.music]),
+                    "captions": hash(&[video.captions]),
+                }, "chapters": chapters.collect::<Vec<_>>(),
                 "text": self.keeps(TEXTS, &video.text()).await,
                 "play": self.plays_with(&video.id, &of_voices, &json!({})).await,
             }));
@@ -548,7 +561,7 @@ impl Install {
     async fn changes_at(&self, person: &str, path: &str, base: &str) -> Value {
         let (component, page) = self.page_of(person, path).await;
         assert_ne!(component, "Error", "{path}: {page}");
-        let of_changes = ["base", "changes", "newLinks", "notPublishable", "video"];
+        let of_changes = ["base", "changes", "notPublishable", "video"];
         let props = page.as_object().unwrap().iter();
         // The page of a commit has a property `video` too, in `commit`.
         let props = props.filter(|(name, _)| of_changes.contains(&name.as_str()));
@@ -585,6 +598,47 @@ impl Install {
     }
 }
 
+/// Checks what each answer of a page has: the line has the numbers of the lists, and each change says what it is.
+fn agrees(name: &str, answer: &Value) {
+    let changes = &answer["changes"];
+    let Some(videos) = changes["videos"].as_array() else { return };
+    let words =
+        [("added", "added"), ("removed", "removed"), ("changed", "changed"), ("same", "unchanged")];
+    let states: Vec<_> = videos.iter().map(|video| video["state"].as_str().unwrap()).collect();
+    let place = |state: &&str| words.iter().position(|(one, _)| one == state);
+    assert!(states.is_sorted_by_key(place), "{name}: {states:?}");
+    let line = changes["line"].as_str().unwrap();
+    let project = !changes["project"].is_null();
+    assert_eq!(project, line.ends_with(" The project changed."), "{name}: {line}");
+    if states.iter().any(|state| *state != "same") {
+        let said = line.split(". ").next().unwrap().trim_end_matches('.').split(", ");
+        let said = said.map(|part| {
+            let (count, word) =
+                (part.split(' ').next().unwrap(), part.split(' ').next_back().unwrap());
+            (count.parse::<usize>().unwrap(), word)
+        });
+        let counted = words
+            .iter()
+            .map(|(state, word)| (states.iter().filter(|one| one == &state).count(), *word));
+        let counted = counted.filter(|(count, _)| *count > 0);
+        assert_eq!(said.collect::<Vec<_>>(), counted.collect::<Vec<_>>(), "{name}: {line}");
+    }
+    let has = |value: &Value| !value["parts"].as_array().unwrap().is_empty();
+    for video in videos {
+        let chapters = video["chapters"].as_array().unwrap();
+        let id = &video["id"];
+        if video["state"] == "changed" {
+            let changed = chapters.iter().any(|chapter| chapter["state"] != "same");
+            assert!(has(video) || changed, "{name}: {id} does not say why it changed");
+            for chapter in chapters {
+                assert_eq!(has(chapter), chapter["state"] == "changed", "{name}: {chapter}");
+            }
+        } else {
+            assert!(!has(video) && !chapters.iter().any(has), "{name}: {id}");
+        }
+    }
+}
+
 /// An install with a person who has code mode on.
 async fn install() -> Install {
     let install = Install::with(|settings| {
@@ -602,6 +656,7 @@ fn compare(answers: &[(&str, Value)]) {
         .join("../../packages/aula-storybook/src/cloud/changes");
     let mut others = Vec::new();
     for (name, answer) in answers {
+        agrees(name, answer);
         let file = folder.join(format!("{name}.json"));
         if env::var_os("UPDATE_SNAPSHOTS").is_some() {
             fs::write(&file, format!("{answer:#}\n")).unwrap();

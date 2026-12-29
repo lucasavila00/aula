@@ -3,20 +3,21 @@
     "kind": "first"
   },
   "changes": {
-    "line": "Every video changed: 3 videos, 12 chapters. The picture changed in 0 chapters, the narration in 0.",
-    "many": true,
+    "line": "3 videos added.",
+    "many": false,
+    "project": null,
     "videos": [
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "23bb3c85644e6ac09e0af0b790840f5bebb174d4bd43fde8bbcfb578cd03a460",
+              "after": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3",
               "before": null
             },
             "heading": "What interest is",
             "id": "what-interest-is",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -30,7 +31,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.1",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -44,7 +45,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.2",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -58,7 +59,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.3",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -72,7 +73,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.4",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -86,7 +87,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.5",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -100,7 +101,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.6",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -114,21 +115,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=what-interest-is.7",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "036d9422c606ab62d367d7484bacd1636aaec1ecfffe48a9d944965dca6dc225",
+              "after": "d9bd3f581a872c20989c8717c47660cdb40075f06d3d20f9ac4814c4aa0c5a98",
               "before": null
             },
             "heading": "The formula",
             "id": "the-formula",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=the-formula",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -142,21 +143,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=the-formula.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "e4b094d459d3e29f6fe6b77440acc276dcc6588d510bfec0f3d4974949c07b0e",
+              "after": "aca84df00742692659d8b8c257ddfa57a974e765b0666ff572e1427ec0b18eed",
               "before": null
             },
             "heading": "Doubling time",
             "id": "doubling-time",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=doubling-time",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -170,21 +171,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=doubling-time.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "13a5e9ae703f6a8043812c10248c9879231461f2c7b8bf0aa4203e528d9024b7",
+              "after": "b06e3091243d824f0dbe2b996f68ff31c08db6bb30370d3d66b60d7d22308f5b",
               "before": null
             },
             "heading": "An example",
             "id": "an-example",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=an-example",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -198,36 +199,32 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest?at=an-example.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": "0c6ef6cb3fdf69c4aa1874931009cdd94400d408544f5c6cbfdd436a6485c3f4",
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-first-version/history/1/changes/compound-interest",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest",
+        "parts": [],
         "seconds": 48.1,
-        "state": "new",
+        "state": "added",
         "title": "Compound interest"
       },
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "ab0a76cdf0d7ea8016db9e2181524867f03b91000ecd56bd9976a28ae5240c2a",
+              "after": "d002f1075dcb4882fb9af397dd2483cebd4b4aedd9ef3a3f9cc747fe372e1836",
               "before": null
             },
             "heading": "A fee for a loan",
             "id": "a-fee-for-a-loan",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=a-fee-for-a-loan",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -241,21 +238,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=a-fee-for-a-loan.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "a9ecd7f50b797916bcbc45dd4deb799c90aa930c8f50c5c957372ae81e624856",
+              "after": "86ecb4b86311772444ff245a1c08bf9fb443b5f3419c440e3e2cfd6d32183d0c",
               "before": null
             },
             "heading": "Ten years",
             "id": "ten-years",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=ten-years",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -269,21 +266,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=ten-years.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "704001014d56adcf613402f3104ba5e6dfc48e78e61d2428fcfb6d7752b59e65",
+              "after": "2c470036b6d64ce902cb966111ec192e7dbb3a27e4844c56431e1920f0a6e032",
               "before": null
             },
             "heading": "An easy sum",
             "id": "an-easy-sum",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=an-easy-sum",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -297,21 +294,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=an-easy-sum.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "822c6b2219f3764e0e17d1e2b79789d86b257163b353cb72e561c85ea2e69516",
+              "after": "1c2caac2adf64a9e28edf9b4ad3bfbf5d7ba5344233315f10b2f584481308ebd",
               "before": null
             },
             "heading": "When it ends",
             "id": "when-it-ends",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=when-it-ends",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -325,36 +322,32 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest?at=when-it-ends.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": "83e714e0a58d58b4144e8bd8c2c82b4d662b91e59c53f60b2e5552d5d69d011e",
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-first-version/history/1/changes/simple-interest",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest",
+        "parts": [],
         "seconds": 29.3,
-        "state": "new",
+        "state": "added",
         "title": "Simple interest"
       },
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "48ddf24c77a6443a2cf512bd87f7ffc6faa2abbcb8090124f2cf2ddc93e2b386",
+              "after": "2633e9d285f69d8a68e6f255a90cff59059b8958a4c398a2f8c15f52e831a26c",
               "before": null
             },
             "heading": "What comes in",
             "id": "what-comes-in",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-comes-in",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -368,21 +361,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-comes-in.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "0002336433d9f4ac25fd86456b66620612b910ed355bf6cf9c9e6212824cc8c8",
+              "after": "e2f8f79287d08a87895453475769cfefcc4cdc1cadff3385b70cb8bde3de7011",
               "before": null
             },
             "heading": "What goes out",
             "id": "what-goes-out",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-goes-out",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -396,21 +389,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-goes-out.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "116a6fae2657bcc076de4926a29819f5491c5ece1309d7e6bae4f2949782a45e",
+              "after": "21f3a771691cb55868997c204ed08876fc05cde6e0ac78965b7e58c4a79c2dd7",
               "before": null
             },
             "heading": "What stays",
             "id": "what-stays",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-stays",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -424,21 +417,21 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=what-stays.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
-              "after": "8da41d9003fb95ebe2451f1d71baff3888fdf96c70133d0a7f2ad60c8e1e9fc2",
+              "after": "f6aba91eb340f0bd1220220bf61f9172bcbb856bf2ba99e404437111752880c0",
               "before": null
             },
             "heading": "Each month",
             "id": "each-month",
             "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=each-month",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -452,23 +445,19 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget?at=each-month.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": "7a372be1f1cc9a059223511c736b5e49c890ac04b35ca24a75257552ef0f969d",
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-first-version/history/1/changes/your-first-budget",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget",
+        "parts": [],
         "seconds": 25.3,
-        "state": "new",
+        "state": "added",
         "title": "Your first budget"
       }
     ]

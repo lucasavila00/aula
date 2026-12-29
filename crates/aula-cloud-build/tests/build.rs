@@ -261,6 +261,41 @@ async fn a_package_whose_download_does_not_end_well_is_not_kept() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_change_of_the_music_the_captions_or_the_title_card_changes_its_hash_only() {
+    let mut server = Server::start().await;
+    server.publish_program(&version(), &fs::read(support::aula()).unwrap(), false);
+    let mut video = support::video("one", "b25lLW9uZS1vbmUtb25lLQ", "chapter.ts");
+    video["music"] = json!({ "seed": "one" });
+    let list = support::aula_json(Some("https://videos.example.com"), json!([video]));
+    server.files.insert("aula.json".into(), list);
+    // The card has a square on the title card, and `shape` on the card of a chapter.
+    let theme = |title: &str, more: &str| {
+        format!(
+            r#"import {{ m }} from "@beff/aula";
+export default {{
+  picture: {{ card: (s: m.Scene, {{ chapter }}: {{ chapter: number }}) => s.add(chapter === 0 ? {title} : m.Square()) }},{more}
+}};
+"#
+        )
+    };
+    let mut built = Vec::new();
+    for (work, theme) in [
+        ("first", theme("m.Circle()", "")),
+        ("music", theme("m.Circle()", r#" music: { track: "minor-94" },"#)),
+        ("captions", theme("m.Circle()", r#" captions: { size: "large" },"#)),
+        ("title", theme("m.Triangle()", "")),
+    ] {
+        server.files.insert("video-theme.ts".into(), theme);
+        let site = server.build(&server.commit(|_| ()), work).await.result.unwrap();
+        let settings = site.built.videos[0].settings.clone().unwrap();
+        built.push([settings.music, settings.captions, settings.title_card]);
+    }
+    let changed = built.iter().map(|now| [0, 1, 2].map(|at| now[at] != built[0][at]));
+    let expected = [[false; 3], [true, false, false], [false, true, false], [false, false, true]];
+    assert_eq!(changed.collect::<Vec<_>>(), expected);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_build_has_the_memory_of_the_install() {
     let mut server = Server::start().await;
     server.keep_program();

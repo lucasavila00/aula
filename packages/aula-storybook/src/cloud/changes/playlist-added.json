@@ -5,9 +5,88 @@
     "number": 1
   },
   "changes": {
-    "line": "4 videos: 1 new, 3 unchanged.",
+    "line": "1 video added, 3 unchanged. The project changed.",
     "many": false,
+    "project": {
+      "description": null,
+      "playlistOrder": false,
+      "playlists": [
+        {
+          "id": "investing",
+          "parts": [],
+          "state": "added",
+          "title": "Investing"
+        }
+      ]
+    },
     "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A promise",
+            "id": "a-promise",
+            "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=a-promise",
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "It is a promise to pay."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=a-promise.1",
+                "state": "added"
+              }
+            ],
+            "parts": [],
+            "state": "added"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Its price",
+            "id": "its-price",
+            "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=its-price",
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 11.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The price moves each day."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=its-price.1",
+                "state": "added"
+              }
+            ],
+            "parts": [],
+            "state": "added"
+          }
+        ],
+        "href": "/acme/projects/playlist-added/changes/what-a-bond-is/feature/add-docs",
+        "id": "what-a-bond-is",
+        "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs",
+        "parts": [],
+        "seconds": 14.9,
+        "state": "added",
+        "title": "What a bond is"
+      },
       {
         "chapters": [
           {
@@ -18,9 +97,9 @@
             "heading": "What interest is",
             "id": "what-interest-is",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -31,9 +110,9 @@
             "heading": "The formula",
             "id": "the-formula",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -44,20 +123,16 @@
             "heading": "Doubling time",
             "id": "doubling-time",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/playlist-added/changes/compound-interest/feature/add-docs",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/compound-interest/feature/add-docs",
+        "parts": [],
         "seconds": 42.1,
         "state": "same",
         "title": "Compound interest"
@@ -72,9 +147,9 @@
             "heading": "A fee for a loan",
             "id": "a-fee-for-a-loan",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -85,9 +160,9 @@
             "heading": "Ten years",
             "id": "ten-years",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -98,20 +173,16 @@
             "heading": "An easy sum",
             "id": "an-easy-sum",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/playlist-added/changes/simple-interest/feature/add-docs",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/simple-interest/feature/add-docs",
+        "parts": [],
         "seconds": 21.7,
         "state": "same",
         "title": "Simple interest"
@@ -126,9 +197,9 @@
             "heading": "What comes in",
             "id": "what-comes-in",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -139,97 +210,21 @@
             "heading": "What goes out",
             "id": "what-goes-out",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/playlist-added/changes/your-first-budget/feature/add-docs",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/your-first-budget/feature/add-docs",
+        "parts": [],
         "seconds": 14.1,
         "state": "same",
         "title": "Your first budget"
-      },
-      {
-        "chapters": [
-          {
-            "fingerprint": {
-              "after": null,
-              "before": null
-            },
-            "heading": "A promise",
-            "id": "a-promise",
-            "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=a-promise",
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": {
-                  "seconds": 5.5,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "It is a promise to pay."
-                    }
-                  ]
-                },
-                "before": null,
-                "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=a-promise.1",
-                "state": "new"
-              }
-            ],
-            "picture": false,
-            "state": "new"
-          },
-          {
-            "fingerprint": {
-              "after": null,
-              "before": null
-            },
-            "heading": "Its price",
-            "id": "its-price",
-            "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=its-price",
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": {
-                  "seconds": 11.9,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The price moves each day."
-                    }
-                  ]
-                },
-                "before": null,
-                "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs?at=its-price.1",
-                "state": "new"
-              }
-            ],
-            "picture": false,
-            "state": "new"
-          }
-        ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
-        "href": "/acme/projects/playlist-added/changes/what-a-bond-is/feature/add-docs",
-        "id": "what-a-bond-is",
-        "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs",
-        "seconds": 14.9,
-        "state": "new",
-        "title": "What a bond is"
       }
     ]
   },
-  "newLinks": [],
   "notPublishable": null
 }

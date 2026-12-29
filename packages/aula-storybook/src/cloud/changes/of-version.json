@@ -5,20 +5,21 @@
     "number": 1
   },
   "changes": {
-    "line": "5 videos: 1 new, 1 changed, 1 removed, 2 unchanged.",
+    "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
     "many": false,
+    "project": null,
     "videos": [
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "32e1e51f931e222446f3712ea029206334015985d7651c3b4415b811e10155f9",
+              "after": "be556df2f600ee649338d2371475004735c4a63c0054eb5a4f92aa397e15d89d",
               "before": null
             },
             "heading": "Hello",
             "id": "hello",
             "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=hello",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -32,36 +33,127 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=hello.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": "3da5df9e33d8b583cbe4acb9c9eebbeb64373c7b5e8486607270ce7aca8b35d8",
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-version/history/2/changes/first-video",
         "id": "first-video",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video",
+        "parts": [],
         "seconds": 8.5,
-        "state": "new",
+        "state": "added",
         "title": "First Video"
       },
       {
         "chapters": [
           {
             "fingerprint": {
-              "after": "304c3502a9ab8e5f1b5dc3da685667294182d07ef497651fb9121343c3d436d5",
-              "before": "23bb3c85644e6ac09e0af0b790840f5bebb174d4bd43fde8bbcfb578cd03a460"
+              "after": null,
+              "before": "2c41dd5368957e9449229c63de373a00626f0a6382ec6cff32057deff41f2814"
+            },
+            "heading": "The same bread",
+            "id": "the-same-bread",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bread costs more than last year."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": "9a6b76802080ed064a36431ee0097a31fcfac933a0b14ad85bb85364ca67d94f"
+            },
+            "heading": "A basket of things",
+            "id": "a-basket-of-things",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 12.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Take the price of a full basket."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": "e51511d77da0f86f633826eeab84ada1fef0a9d0dddcf119208ba88ed2083cae"
+            },
+            "heading": "Your salary",
+            "id": "your-salary",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 19.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A salary that stays the same buys less."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          }
+        ],
+        "href": "/acme/projects/of-version/history/2/changes/what-inflation-is",
+        "id": "what-inflation-is",
+        "link": "http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is",
+        "parts": [],
+        "seconds": 23.3,
+        "state": "removed",
+        "title": "What inflation is"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "9d2356bb7d095c99185bdb1feccea47547cbb1b7041f1f72adfd03bc7f9bae50",
+              "before": "c0e98ddedb0165686820f4f0838de6aabfec2dc4a55f9dd36a4f67d668d8d5a3"
             },
             "heading": "What interest is",
             "id": "what-interest-is",
             "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -393,7 +485,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.5",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -440,67 +532,48 @@
                 "state": "same"
               }
             ],
-            "picture": false,
+            "parts": [
+              "narration"
+            ],
             "state": "changed"
           },
           {
             "fingerprint": {
-              "after": "9a4f08c6ffa60b6cb78378a61ffe9550f89bb5db4141d952891a2af52075a293",
-              "before": "036d9422c606ab62d367d7484bacd1636aaec1ecfffe48a9d944965dca6dc225"
+              "after": "06b17517c71c92c74d7f02ccf1eaee6e95877afa67493b64fc49ad565de56304",
+              "before": "d9bd3f581a872c20989c8717c47660cdb40075f06d3d20f9ac4814c4aa0c5a98"
             },
             "heading": "The formula",
             "id": "the-formula",
             "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=the-formula",
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": {
-                  "seconds": 35.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The formula has three letters."
-                    }
-                  ]
-                },
-                "before": {
-                  "seconds": 33.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The formula has three letters."
-                    }
-                  ]
-                },
-                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=the-formula.1",
-                "state": "same"
-              }
+            "oldHeading": null,
+            "paragraphs": [],
+            "parts": [
+              "picture"
             ],
-            "picture": true,
             "state": "changed"
           },
           {
             "fingerprint": {
-              "after": "e4b094d459d3e29f6fe6b77440acc276dcc6588d510bfec0f3d4974949c07b0e",
-              "before": "e4b094d459d3e29f6fe6b77440acc276dcc6588d510bfec0f3d4974949c07b0e"
+              "after": "aca84df00742692659d8b8c257ddfa57a974e765b0666ff572e1427ec0b18eed",
+              "before": "aca84df00742692659d8b8c257ddfa57a974e765b0666ff572e1427ec0b18eed"
             },
             "heading": "Doubling time",
             "id": "doubling-time",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
             "fingerprint": {
-              "after": "13a5e9ae703f6a8043812c10248c9879231461f2c7b8bf0aa4203e528d9024b7",
+              "after": "b06e3091243d824f0dbe2b996f68ff31c08db6bb30370d3d66b60d7d22308f5b",
               "before": null
             },
             "heading": "An example",
             "id": "an-example",
             "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -514,21 +587,17 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": "0c6ef6cb3fdf69c4aa1874931009cdd94400d408544f5c6cbfdd436a6485c3f4",
-          "before": "0c6ef6cb3fdf69c4aa1874931009cdd94400d408544f5c6cbfdd436a6485c3f4",
-          "changed": false
-        },
         "href": "/acme/projects/of-version/history/2/changes/compound-interest",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest",
+        "parts": [],
         "seconds": 50.1,
         "state": "changed",
         "title": "Compound interest"
@@ -543,9 +612,9 @@
             "heading": "A fee for a loan",
             "id": "a-fee-for-a-loan",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -556,9 +625,9 @@
             "heading": "Ten years",
             "id": "ten-years",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -569,20 +638,16 @@
             "heading": "An easy sum",
             "id": "an-easy-sum",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-version/history/2/changes/simple-interest",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/simple-interest",
+        "parts": [],
         "seconds": 21.7,
         "state": "same",
         "title": "Simple interest"
@@ -597,9 +662,9 @@
             "heading": "What comes in",
             "id": "what-comes-in",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -610,122 +675,19 @@
             "heading": "What goes out",
             "id": "what-goes-out",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/of-version/history/2/changes/your-first-budget",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/your-first-budget",
+        "parts": [],
         "seconds": 14.1,
         "state": "same",
         "title": "Your first budget"
-      },
-      {
-        "chapters": [
-          {
-            "fingerprint": {
-              "after": null,
-              "before": "f96f20c003fe1da53dd17ff3197fe0994cc23366252570fd13dee7974a37b109"
-            },
-            "heading": "The same bread",
-            "id": "the-same-bread",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 5.5,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The bread costs more than last year."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          },
-          {
-            "fingerprint": {
-              "after": null,
-              "before": "1cb45c7f73e94c11f8d4551b0579c5e690bdfb15fc179ef67f080907800b97a7"
-            },
-            "heading": "A basket of things",
-            "id": "a-basket-of-things",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 12.3,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "Take the price of a full basket."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          },
-          {
-            "fingerprint": {
-              "after": null,
-              "before": "0a37683568380698ca8fd4901a36f2bed9c7299c4e81959310bc769e15715711"
-            },
-            "heading": "Your salary",
-            "id": "your-salary",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 19.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "A salary that stays the same buys less."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          }
-        ],
-        "head": {
-          "after": null,
-          "before": "819437d14fa28c67853d7242ae716d8349c1c61fd2a0acfe5741310b96d0e56e",
-          "changed": false
-        },
-        "href": "/acme/projects/of-version/history/2/changes/what-inflation-is",
-        "id": "what-inflation-is",
-        "link": "http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is",
-        "seconds": 23.3,
-        "state": "removed",
-        "title": "What inflation is"
       }
     ]
   }

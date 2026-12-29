@@ -32,7 +32,6 @@ const plainChanges = (changes: Changes | null | undefined): Changes | null | und
         ...changes,
         videos: changes.videos.map((video) => ({
           ...video,
-          head: { ...video.head, ...NO_HASH },
           chapters: video.chapters.map((chapter) => ({ ...chapter, fingerprint: NO_HASH })),
         })),
       };

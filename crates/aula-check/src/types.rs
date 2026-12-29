@@ -396,6 +396,8 @@ pub struct SnapshotChapter {
     pub script: Vec<Cue>,
     /// Its clips.
     pub clips: Vec<Clip>,
+    /// The second of its scene where its first move starts. A chapter with no move has infinity.
+    pub first_move: f64,
 }
 
 /// The bytes of a video of a snapshot.
@@ -405,8 +407,19 @@ pub struct SnapshotBytes {
     pub title_card: Vec<u8>,
     /// The scene of its thumbnail.
     pub thumbnail: Vec<u8>,
+    /// The scenes of the default card with the text of an example. A video with its own card has none.
+    pub card: Option<ExampleCard>,
     /// The bytes of each chapter.
     pub chapters: Vec<ChapterBytes>,
+}
+
+/// The scenes of the default card with the text of an example.
+#[derive(Clone, Debug)]
+pub struct ExampleCard {
+    /// The one of a title card.
+    pub title: Vec<u8>,
+    /// The one of a chapter.
+    pub chapter: Vec<u8>,
 }
 
 /// The bytes of a chapter of a snapshot.

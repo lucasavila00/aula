@@ -719,7 +719,6 @@ export const branchEmptyWriter: BranchProps = {
   issues: [],
   waits: null,
   notPublishable: null,
-  newLinks: [],
   refused: null,
 };
 export const branchTypicalWriter: BranchProps = {
@@ -743,7 +742,6 @@ export const branchTypicalWriter: BranchProps = {
   issues: [],
   waits: null,
   notPublishable: null,
-  newLinks: [],
   refused: null,
 };
 export const branchLongNames: BranchProps = {
@@ -773,7 +771,6 @@ export const branchLongNames: BranchProps = {
   issues: [],
   waits: null,
   notPublishable: null,
-  newLinks: [],
   refused: null,
 };
 const NOT_IN_DRAFT =
@@ -799,12 +796,6 @@ export const branchOutOfDateBuilding: BranchProps = {
   newest: { ...branchOutOfDate.newest, check: { state: "running", detail: null } },
   notPublishable: "the videos of the draft are not ready yet: publish the draft when they are",
   changes: null,
-};
-/** Publish changes the link of a video. */
-export const branchNewLink: BranchProps = {
-  ...branchChanges,
-  ...page(inDrafts("demo-videos"), { codeMode: false }),
-  newLinks: ["Compound interest"],
 };
 export const branchClosed: BranchProps = {
   ...branchChanges,
@@ -979,7 +970,7 @@ const typicalVersions: VersionRow[] = [
     version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
     videoReplaced.changes.line,
   ),
-  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "2 videos: 1 new, 1 unchanged."),
+  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "1 video added, 1 unchanged."),
   versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
 ];
 export const historyEmpty: HistoryProps = {
@@ -1482,7 +1473,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     issues: [],
     waits: null,
     notPublishable: null,
-    newLinks: [],
     refused: null,
   });
 export const designMain: BranchProps = liquidityDraft(1, false);

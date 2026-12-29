@@ -18,7 +18,7 @@ use chrono::Utc;
 use super::{Answer, BranchInput, ProjectInput, Tools, state_name};
 use crate::answer::Failure;
 use crate::builds;
-use crate::pages::changes::base_of;
+use crate::pages::changes::{NO_BASE, base_of};
 use crate::pages::drafts::DraftNow;
 use crate::pages::projects::head_of;
 use crate::pages::view::Passed;
@@ -122,20 +122,23 @@ impl Tools {
             if let Some(Passed { site, .. }) = server.passed(current(&builds)).await? {
                 let base = base_of(server, &project, &versions, commit).await?;
                 let older;
-                let before = match (base.commit(), &published) {
-                    (Some(base), Some(published)) if published.build.commit == base => {
-                        Some(&published.site)
+                let line = match (&base, &published) {
+                    (Base::None, _) => Some(NO_BASE.to_owned()),
+                    (Base::First, _) => Some(site.changes_from(None).line()),
+                    (Base::Version { commit, .. }, Some(published))
+                        if published.build.commit == *commit =>
+                    {
+                        Some(site.changes_from(Some(&published.site)).line())
                     }
-                    (Some(base), _) => {
-                        older = server.site_of(&project.id, base).await?;
-                        older.as_ref()
+                    // The build of the base did not pass: nothing says what changed.
+                    (Base::Version { commit, .. }, _) => {
+                        older = server.site_of(&project.id, commit).await?;
+                        older.as_ref().map(|older| site.changes_from(Some(older)).line())
                     }
-                    (None, _) => None,
                 };
-                // The same videos as `changed_of`, which also reads what each one says.
-                let changes = site.changes_from(before);
-                let count = changes.iter().filter(|(_, state)| *state != ChangeState::Same).count();
-                write!(text, ", {}", changes_text(count))?;
+                if let Some(line) = line {
+                    write!(text, ". {line}")?;
+                }
             }
         }
         Ok(Ok(text))
@@ -180,9 +183,7 @@ impl Tools {
                 }
             }
         }
-        if let Some(changed) = changed_of(server, &project, &draft, &now) {
-            text += &changed_text(&now, &changed);
-        }
+        text += &changes_text(server, &project, &draft, &now).unwrap_or_default();
         text += &issues_text(&now.issues);
         // The state of the draft and that of its build are above.
         let why = match now.not_publishable {
@@ -267,82 +268,45 @@ fn line_of(project: &Project, latest: Option<&VersionRow>) -> String {
     format!("{of}: {latest}{public}")
 }
 
-/// A video that a draft changes.
-struct Changed {
-    state: ChangeState,
-    id: String,
-    title: String,
-    link: String,
-}
-
-/// The videos that `draft` changes. Each one is new when the base has no build to compare with. `None` when the build of the
-/// draft did not pass.
-fn changed_of(
+/// What a draft changes: its line, then each video that is not the same with its link. With no version to compare with, each
+/// video has its link and no kind. `None` when the build of the draft did not pass.
+fn changes_text(
     server: &Server,
     project: &Project,
     draft: &DraftRow,
     now: &DraftNow,
-) -> Option<Vec<Changed>> {
+) -> Option<String> {
     let site = now.site()?;
     let link =
         |video: &str| server.revision_link(project, &draft.branch, draft.newest.number, video);
-    let Some(changes) = &now.changes else {
-        let videos = site.videos.iter().map(|SiteVideo { id, title, .. }| Changed {
-            state: ChangeState::New,
-            link: link(id),
-            id: id.clone(),
-            title: title.clone(),
-        });
-        return Some(videos.collect());
+    let with_no_kind = |line: &str| {
+        let videos = site
+            .videos
+            .iter()
+            .map(|SiteVideo { id, title, .. }| format!("\n    {id} \"{title}\": {}", link(id)));
+        format!("\n  {line}{}", videos.collect::<String>())
     };
-    let changed = changes.videos.iter().filter(|video| video.state != ChangeState::Same);
-    let changed = changed.map(|VideoChange { id, title, state, link: page, .. }| Changed {
-        state: *state,
-        link: page.clone().unwrap_or_else(|| link(id)),
-        id: id.clone(),
-        title: title.clone(),
-    });
-    Some(changed.collect())
-}
-
-/// `changes 2 videos`.
-fn changes_text(count: usize) -> String {
-    match count {
-        0 => "changes no video".to_owned(),
-        _ => format!("changes {}", plural(count, "video", "videos")),
-    }
-}
-
-/// The videos that a draft changes, each with its link.
-fn changed_text(now: &DraftNow, changed: &[Changed]) -> String {
-    let mut text = format!("\n  {}", changes_text(changed.len()));
-    let base = now.changes.as_ref().map(|changes| (changes, &now.base));
-    match base {
-        Some((changes, Base::Version { number, .. })) => {
-            text += &format!(" from version {number}");
-            let same = changes.videos.len() - changed.len();
-            text += &match (changed.len(), same) {
-                (0, _) | (_, 0) => String::new(),
-                (_, 1) => ". The other one is the same: project gives its link".to_owned(),
-                _ => format!(". The other {same} are the same: project gives their links"),
-            };
+    let Some(changes) = &now.changes else {
+        return Some(with_no_kind("The build of the version to compare with did not pass."));
+    };
+    let mut text = match &now.base {
+        Base::None => return Some(with_no_kind(&changes.line)),
+        Base::First => format!("\n  the first version: {}", changes.line),
+        Base::Version { number, .. } => {
+            format!("\n  changes from version {number}: {}", changes.line)
         }
-        _ => text += ". There is no version to compare with",
+    };
+    for VideoChange { id, title, state, link: page, .. } in &changes.videos {
+        let state = match state {
+            ChangeState::Added => "added",
+            ChangeState::Removed => "removed",
+            ChangeState::Changed => "changed",
+            ChangeState::Same => continue,
+        };
+        let page = page.clone().unwrap_or_else(|| link(id));
+        text += &format!("\n    {state} {id} \"{title}\": {page}");
     }
-    for Changed { state, id, title, link } in changed {
-        let state = change_name(*state);
-        text += &format!("\n    {state} {id} \"{title}\": {link}");
-    }
-    text
-}
-
-const fn change_name(state: ChangeState) -> &'static str {
-    match state {
-        ChangeState::Same => "same",
-        ChangeState::Changed => "changed",
-        ChangeState::New => "new",
-        ChangeState::Removed => "removed",
-    }
+    Some(text)
 }
 
 /// The issues that a draft fixes, and a warning for each open one whose sentence it removes.

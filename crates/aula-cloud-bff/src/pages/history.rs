@@ -156,7 +156,6 @@ pub async fn video(
         bar: view.bar_in_level(&project, version_level(&project, version)),
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),
         video,
-        changes,
         from: DiffFrom {
             kind: DiffFromKind::Version,
             name: format!("version {}", version.number),

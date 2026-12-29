@@ -130,6 +130,60 @@ test(
   },
 );
 
+/** A theme with more fields of `picture`, and more fields. */
+const theme = (picture: string, more: string): string => `import { m } from "@beff/aula";
+export default { picture: { notice: "For the team"${picture} }${more} };
+`;
+/** Two chapters: the heading and the picture of the second one. */
+const chapters = (one: string, two: string): Record<string, string> => ({
+  "a.ts": CHAPTER.replace('id: "one"', 'id: "a"'),
+  "b.ts": CHAPTER.replace('id: "one"', 'id: "b"').replace("say`One`", `say\`${one}\``).replace("m.Square()", two),
+});
+const listOf = (...files: string[]): string => aulaJson({ one: { linkId: LINK_ID, ...videoIn(".", ...files) } }, {});
+
+test(
+  "the number and the heading of the default card are not in the picture of a chapter, and its look is",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await writtenProject({
+      "aula.json": listOf("a.ts", "b.ts"),
+      "theme.ts": theme("", ""),
+      ...chapters("The first heading", "m.Square()"),
+    });
+    await using cloud = await startCloud();
+    const built = async (files: Record<string, string>) => {
+      await made.write(files);
+      const { text, site } = onlyVideo(await buildCloud(cloud, { cwd: made.cwd, out: made.out }));
+      const last = text.chapters.at(-1);
+      return { fingerprint: last?.fingerprint, picture: last?.picture, ...site.settings };
+    };
+    const first = await built({});
+    /** What is not as in the first build: of the last chapter, and of the settings. */
+    const changes = async (files: Record<string, string>): Promise<string[]> => {
+      const now = await built(files);
+      const keys = ["fingerprint", "picture", "titleCard", "music", "captions"] as const;
+      return keys.filter((key) => now[key] !== first[key]);
+    };
+    // The chapter gets the number 1.
+    expect(await changes({ "aula.json": listOf("b.ts") })).toEqual([]);
+    expect(
+      await changes({ "aula.json": listOf("a.ts", "b.ts"), ...chapters("Another longer one", "m.Square()") }),
+    ).toEqual(["fingerprint"]);
+    expect(await changes(chapters("The first heading", "m.Circle()"))).toEqual(["fingerprint", "picture"]);
+    const same = chapters("The first heading", "m.Square()");
+    const looks = ["fingerprint", "picture", "titleCard"];
+    expect(await changes({ ...same, "theme.ts": theme(', heading: "#FF0000"', "") })).toEqual(looks);
+    expect(await changes({ "theme.ts": theme(", kickerSize: 40", "") })).toEqual(["fingerprint", "picture"]);
+    expect(await changes({ "theme.ts": theme("", "").replace("the team", "all") })).toEqual(looks);
+    expect(await changes({ "theme.ts": theme("", ', captions: { size: "large" }') })).toEqual(["captions"]);
+    // The card of a project can be anything: its number and its heading are in the picture.
+    const own = { "theme.ts": theme(", card: (...all: Parameters<typeof m.card>) => m.card(...all)", "") };
+    const { picture } = await built(own);
+    const { picture: moved } = await built({ "aula.json": listOf("b.ts") });
+    expect(moved).not.toBe(picture);
+  },
+);
+
 /** A picture with a part of the width `size`. */
 const svg = (size: number): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h${size}v9H0z"/></svg>`;

@@ -120,9 +120,14 @@ impl VideoToCheck {
             };
             targets.push(CheckTarget { chapter: chapter as u32, line, cue });
         }
-        let mut clips: Vec<_> = chapters
+        let mut drawn: Vec<_> = chapters
             .iter()
-            .map(|one| one.timeline.as_ref().map(|drawn| drawn.clips.clone()).unwrap_or_default())
+            .map(|one| {
+                let Some(drawn) = &one.timeline else { return (vec![], f64::INFINITY) };
+                let first = drawn.moves.first();
+                let first = first.map_or(f64::INFINITY, |&frame| frame as f64 / drawn.clock.fps);
+                (drawn.clips.clone(), first)
+            })
             .collect();
         let findings = video_findings(loaded.findings, &script).into_iter().chain(parts).collect();
         let model = video_check(
@@ -156,7 +161,7 @@ impl VideoToCheck {
         let cues = |index: u32| script.cues.get(index as usize).cloned().unwrap_or_default();
         let mut all = script.cues.iter().flatten();
         let first = all.find(|cue| matches!(cue.kind, Kind::Paragraph));
-        let said = indexes.iter().zip(clips.drain(..));
+        let said = indexes.iter().zip(drawn.drain(..));
         let video = SnapshotVideo {
             checked: model.clone(),
             description: first.map(|cue| cue.text.clone()),
@@ -164,11 +169,15 @@ impl VideoToCheck {
             look: loaded.look,
             title_script: cues(0),
             chapters: said
-                .map(|(&index, clips)| SnapshotChapter { script: cues(index), clips })
+                .map(|(&index, (clips, first_move))| SnapshotChapter {
+                    script: cues(index),
+                    clips,
+                    first_move,
+                })
                 .collect(),
         };
-        // The caller adds the scene of the thumbnail and the hashes of the clips.
-        let bytes = SnapshotBytes { title_card, thumbnail: Vec::new(), chapters: shown };
+        // The caller adds the scenes of the thumbnail and of the default card, and the hashes of the clips.
+        let bytes = SnapshotBytes { title_card, thumbnail: vec![], card: None, chapters: shown };
         Ok((model, Some((video, bytes))))
     }
 }

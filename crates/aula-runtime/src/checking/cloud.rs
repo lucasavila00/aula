@@ -9,7 +9,8 @@ use aula_command::Command;
 use aula_contract::aula_json::DeclaredPlaylist;
 use aula_contract::{
     BUILD_JSON, BuildEnd, BuildJson, BuildPlaylist, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
-    PlayFile, SiteChapter, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name, file_type,
+    PlayFile, SiteChapter, SiteSettings, SiteVideo, SnapshotVideo, StoredFile, TEXTS, file_name,
+    file_type,
 };
 use aula_diagnostic::{Diagnostic, Severity, plural, report};
 use aula_site::out::site_out;
@@ -69,7 +70,7 @@ impl Out {
         link_id: Option<String>,
         reached: Vec<String>,
         Written { listed, loaded, text: read, .. }: &Written,
-        text: SnapshotVideo,
+        (text, settings): (SnapshotVideo, SiteSettings),
         saved: SavedVideo,
     ) -> Result<SiteVideo, Failure> {
         let wrong = |what: &str| Failure::from(format!("the video {} has no {what}", listed.id));
@@ -104,6 +105,7 @@ impl Out {
             text: said,
             play,
             files: Some(reached),
+            settings: Some(settings),
         })
     }
 }
