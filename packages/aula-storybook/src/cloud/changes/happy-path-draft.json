@@ -182,9 +182,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/9NUd3wsU4aNH2xPO1g5cjg/ana-insured-line-1219",
         "id": "bank-funding-and-solvency",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-funding-and-solvency/ana-insured-line-1219",
+        "linkId": "9NUd3wsU4aNH2xPO1g5cjg",
         "parts": [],
         "seconds": 468.6,
         "state": "changed",
@@ -232,9 +233,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-reserves/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/C1iJIhyO24Q10Ch8S35Dow/ana-insured-line-1219",
         "id": "bank-reserves",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bank-reserves/ana-insured-line-1219",
+        "linkId": "C1iJIhyO24Q10Ch8S35Dow",
         "parts": [],
         "seconds": 162.1,
         "state": "same",
@@ -269,9 +271,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/compound-interest/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/znKKVRq1GCPmoEszosTH1w/ana-insured-line-1219",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/compound-interest/ana-insured-line-1219",
+        "linkId": "znKKVRq1GCPmoEszosTH1w",
         "parts": [],
         "seconds": 130.3,
         "state": "same",
@@ -332,9 +335,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/card-payment/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/7Jlgq47C4G_oRHIb10tG6w/ana-insured-line-1219",
         "id": "card-payment",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/card-payment/ana-insured-line-1219",
+        "linkId": "7Jlgq47C4G_oRHIb10tG6w",
         "parts": [],
         "seconds": 235.9,
         "state": "same",
@@ -382,9 +386,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/mortgage/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/62evV8EkBSiE42iEzTd01Q/ana-insured-line-1219",
         "id": "mortgage",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/mortgage/ana-insured-line-1219",
+        "linkId": "62evV8EkBSiE42iEzTd01Q",
         "parts": [],
         "seconds": 165.4,
         "state": "same",
@@ -445,9 +450,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/central-bank/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/OdlFbYtnUs_XrsjHlihzuQ/ana-insured-line-1219",
         "id": "central-bank",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/central-bank/ana-insured-line-1219",
+        "linkId": "OdlFbYtnUs_XrsjHlihzuQ",
         "parts": [],
         "seconds": 251.9,
         "state": "same",
@@ -469,9 +475,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/ShlQBkF88JmBxyV8pGJBpw/ana-insured-line-1219",
         "id": "equity-in-one-line",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/equity-in-one-line/ana-insured-line-1219",
+        "linkId": "ShlQBkF88JmBxyV8pGJBpw",
         "parts": [],
         "seconds": 46.2,
         "state": "same",
@@ -519,9 +526,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/dM1ybmx1SFQlv_b2HWYzWA/ana-insured-line-1219",
         "id": "cash-is-not-profit",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/cash-is-not-profit/ana-insured-line-1219",
+        "linkId": "dM1ybmx1SFQlv_b2HWYzWA",
         "parts": [],
         "seconds": 165.6,
         "state": "same",
@@ -569,9 +577,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/three-statements/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/bJOFGlUMzPGhiduOr0M40w/ana-insured-line-1219",
         "id": "three-statements",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/three-statements/ana-insured-line-1219",
+        "linkId": "bJOFGlUMzPGhiduOr0M40w",
         "parts": [],
         "seconds": 162.9,
         "state": "same",
@@ -606,9 +615,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bond-prices/ana-insured-line-1219",
+        "href": "/acme/projects/explainer-videos/changes/uJMx8RwrGIpPKmB-00QOQQ/ana-insured-line-1219",
         "id": "bond-prices",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/3/videos/bond-prices/ana-insured-line-1219",
+        "linkId": "uJMx8RwrGIpPKmB-00QOQQ",
         "parts": [],
         "seconds": 138.3,
         "state": "same",

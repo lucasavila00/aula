@@ -704,7 +704,8 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["check"], json!({ "state": "passed", "detail": null }));
     assert_eq!(hashes(&props["changes"]["videos"][0]), no_hash);
     assert_eq!((&props["draftName"], &props["info"]), (&json!("Two bonds"), &info));
-    let (_, props) = install.page("/acme/projects/finance/history/1/changes/bonds").await;
+    let (_, props) =
+        install.page("/acme/projects/finance/history/1/changes/Ym9uZHMtYm9uZHMtYm9uZA").await;
     let first_version = json!({ "kind": "first" });
     assert_eq!((&props["base"], &props["video"]["state"]), (&first_version, &json!("added")));
     let of_version = level("Version 1", "/acme/projects/finance/history/1");
@@ -2101,9 +2102,9 @@ async fn the_addresses_of_a_project() {
         .chain(["/blob/main/videos/index.ts", "/runs", "/drafts/ana/bonds"])
         .chain([
             "/settings",
-            "/changes/bonds/ana/bonds",
+            "/changes/Ym9uZHMtYm9uZHMtYm9uZA/ana/bonds",
             "/commits/ana/bonds",
-            "/history/1/changes/bonds",
+            "/history/1/changes/Ym9uZHMtYm9uZHMtYm9uZA",
         ])
         .map(|rest| ("/acme/projects/", rest.to_owned()))
         .collect();

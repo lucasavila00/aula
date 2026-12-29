@@ -3463,7 +3463,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .getByRole("region", { name: "Changes", exact: true })
         .getByRole("link", { name: "Two Columns by Bob", exact: true })
         .click();
-      await page.waitForURL(`${ORG}/projects/finance/history/3/changes/two-columns`);
+      await page.waitForURL(`${ORG}/projects/finance/history/3/changes/${linkIdOf("finance", "two-columns")}`);
       await expect(page.getByRole("main").getByRole("link", { name: "version 3", exact: true })).toHaveAttribute(
         "href",
         "/acme/projects/finance/history/3",

@@ -7,7 +7,7 @@
     - list:
       - listitem "Compound interest":
         - link "Compound interest":
-          - /url: /acme/projects/chapter-move-text/changes/compound-interest/feature/add-docs
+          - /url: /acme/projects/chapter-move-text/changes/LY6YBfMRo9fTwRBSzjl-FQ/feature/add-docs
         - button "Hide Compound interest" [expanded]
         - text: Changed 1 chapter changed
         - link "Watch":

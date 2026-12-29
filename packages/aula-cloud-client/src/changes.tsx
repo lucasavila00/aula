@@ -551,7 +551,7 @@ export function VideoChanges({
               <ul>
                 {videos.map((video) => (
                   <VideoRow
-                    key={video.id}
+                    key={video.linkId}
                     capabilities={capabilities}
                     video={video}
                     codeMode={codeMode}
@@ -566,8 +566,8 @@ export function VideoChanges({
       {same.length > 0 && (
         <ClosedRowsPart title="Unchanged" count={String(same.length)}>
           <ul>
-            {same.map(({ id, title }) => (
-              <li key={id} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
+            {same.map(({ linkId, title }) => (
+              <li key={linkId} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
                 {title}
               </li>
             ))}

@@ -179,7 +179,7 @@ async fn the_downloads_by_what_a_row_shows() {
     let install = &finance.install;
     install.agent().await;
     let film = install.asks_for(json!({ "height": 720 })).await;
-    install.asks_for(json!({ "video": "loans" })).await;
+    install.asks_for(json!({ "link": install.link_of("loans").await })).await;
     install.all_pass().await;
     let page = "/acme/projects/finance/downloads";
     let files = List { install, page, action: "downloads/show", prop: "downloads", field: "id" };

@@ -26,9 +26,10 @@ A video has two names in `aula.json`:
 | --- | --- |
 | `aula check --video first-week` | `id`: the command reads the files that are there now |
 | The files and the page of a video in one revision or version | `id`, with the revision or the version |
+| The URL of a video on a site of `aula build` (`<site>/<id>/`) | `id`: a site is one build. A video with a new `id` has a new URL in the next build, and the old URL opens nothing |
 | The public link of a video | `linkId` |
 | The video of an issue or of a comment | `linkId` |
-| The changes between a draft and the published version | `linkId` |
+| The changes between a draft and the published version, and the page of the changes of one video | `linkId` |
 | The merge of a new version into a draft ([ADR 81](81-a-merge-keeps-each-video-as-it-was.md)) | `linkId` |
 
 | A draft changes | Result |

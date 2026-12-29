@@ -211,7 +211,7 @@ export const SOUND_PROMPTS: readonly Prompt<{ readonly org: string }>[] = [
 /** The prompt about an open issue: in the draft `branch`, or in a new draft when the page is not of a draft. */
 export const issuePrompt = (
   { org, address, branch }: ProjectPath & { readonly branch?: string | null | undefined },
-  { id, video, text, paragraph }: Issue,
+  { id, text, paragraph }: Issue,
   /** Whether the video still has the paragraph of the issue. */
   said: "in the video" | "gone",
 ): PromptText => {
@@ -222,7 +222,7 @@ export const issuePrompt = (
   return branch == null
     ? {
         title: "Ask your agent about this issue",
-        text: `${project}, do what the issue ${id} on the video ${video} asks. ${about} Make the change in a draft. Then add the issue to the list of the draft ${list} Show me the draft.`,
+        text: `${project}, do what the issue ${id} asks. ${about} Make the change in a draft. Then add the issue to the list of the draft ${list} Show me the draft.`,
       }
     : {
         title: "Ask your agent about this issue",

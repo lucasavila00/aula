@@ -77,17 +77,17 @@ async fn an_issue_follows_the_link_id_of_its_video() {
         "chapter": "one", "number": 1, "text": "Too fast." });
     assert_eq!(install.act("issue/write", body).await, (SEE, json!(link)));
 
-    // The rows of the tab, with the video of each: its title, its id and its link.
+    // The rows of the tab, with the video of each: its title, its link id and its place.
     let listed = async |search: &str| {
         let (_, page) = install.page(&format!("/acme/projects/finance/issues?q={search}")).await;
         let rows = page["issues"]["items"].as_array().unwrap().iter();
-        let rows = rows.map(|one| json!([one["title"], one["video"], one["at"]]));
+        let rows = rows.map(|one| json!([one["title"], one["linkId"], one["at"]]));
         rows.collect::<Vec<_>>()
     };
     let of_tool = async || {
         let answer = install.tool("issues", json!({ "address": "acme/finance" })).await;
         let issue = &answer["structuredContent"]["issues"]["items"][0];
-        json!([issue["video"], issue["place"].is_null()])
+        json!([issue["linkId"], issue["place"].is_null()])
     };
     let of_activity = async || {
         let mut rows = install.activity_of("ana", "all").await["activity"]["items"].take();
@@ -121,9 +121,9 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     let (_, page) = install.page(&link).await;
     assert_eq!(json!([page["video"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
     let at = json!({ "kind": "sentence", "link": format!("{link}?at=one.1"), "seconds": 3.0 });
-    assert_eq!(listed("").await, [json!(["Papers", "papers", at])]);
+    assert_eq!(listed("").await, [json!(["Papers", BONDS, at])]);
     assert_eq!(listed("papers").await.len(), 1);
-    assert_eq!(of_tool().await, json!(["papers", false]));
+    assert_eq!(of_tool().await, json!([BONDS, false]));
     assert_eq!(of_activity().await, format!("http://app.test{link}"));
     assert_eq!(lost().await, 0);
 
@@ -135,11 +135,11 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     let (_, page) = install.page(&format!("/acme/v/{LOANS}")).await;
     assert_eq!(json!([page["issues"], page["closed"]["count"]]), json!([[], 0]));
     // The video is gone. It has the title that it had when the person watched it.
-    let gone = [json!(["Bonds", "bonds", { "kind": "noVideo" }])];
+    let gone = [json!(["Bonds", BONDS, { "kind": "noVideo" }])];
     assert_eq!(listed("").await, gone);
     assert_eq!(listed("bonds").await, gone);
     assert_eq!(listed("papers").await, <[Value; 0]>::default());
-    assert_eq!(of_tool().await, json!(["bonds", true]));
+    assert_eq!(of_tool().await, json!([BONDS, true]));
     assert_eq!(of_activity().await, Value::Null);
     assert_eq!(lost().await, 0);
     assert_eq!(install.get(&link).await.0, StatusCode::NOT_FOUND);
@@ -280,31 +280,84 @@ async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
         assert_eq!(json!([issue["title"], issue["closes"]]), json!(["bonds", true]));
         let answer = install.tool("issues", json!({ "address": "acme/finance" })).await;
         let issue = &answer["structuredContent"]["issues"]["items"][0];
-        assert_eq!(json!([issue["video"], issue["place"]]), json!(["bonds", null]));
+        assert_eq!(json!([issue["linkId"], issue["place"]]), json!(["bonds", null]));
     }
+    let id: String = sqlx::query_scalar("SELECT id FROM issues")
+        .fetch_one(&install.server.store.database)
+        .await
+        .unwrap();
+    let body = json!({ "address": "finance", "issue": id, "text": "It is gone.", "back": "/" });
+    assert_eq!(install.act("issue/close", body).await.0, SEE);
 }
 
-/// A draft removes a video, and gives its id to another one: the page of the changes of that id is of the video that the draft
-/// has. It is the same on the page of the version.
+/// A draft removes a video, and gives its id to another one: each of the two has its page of the changes. It is the same in the
+/// version.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_changes_of_an_id_are_those_of_the_new_video() {
+async fn the_changes_of_a_video_are_at_its_link_id() {
     let install = Install::new().await;
     install.finance().await;
     let (bonds, loans) = (["bonds", "Bonds", BONDS], ["loans", "Loans", LOANS]);
     let first = install.draft_with("ana/first", &[bonds, loans]).await;
     assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
     let second = install.draft_with("ana/second", &[["bonds", "Loans", LOANS]]).await;
-    let changed = async |link: &str| {
-        let (_, page) = install.page(link).await;
+    let changes = async |page: &str, link: &dyn Fn(&str) -> String| {
+        let (_, page) = install.page(page).await;
         let videos = page["changes"]["videos"].as_array().unwrap();
-        let href = videos.iter().find_map(|video| video["href"].as_str()).unwrap().to_owned();
-        let (_, page) = install.page(&href).await;
-        json!([page["video"]["title"], page["video"]["state"]])
+        let hrefs: Vec<_> = videos.iter().map(|video| video["href"].as_str().unwrap()).collect();
+        assert_eq!(hrefs, [link(BONDS), link(LOANS)]);
+        for (link_id, title, state) in [(BONDS, "Bonds", "removed"), (LOANS, "Loans", "changed")] {
+            let (_, page) = install.page(&link(link_id)).await;
+            let video = &page["video"];
+            assert_eq!(
+                json!([video["id"], video["title"], video["state"]]),
+                json!(["bonds", title, state])
+            );
+        }
+        assert_eq!(install.get(&link("bonds")).await.0, StatusCode::NOT_FOUND);
     };
-    let loans = json!(["Loans", "changed"]);
-    assert_eq!(changed("/acme/projects/finance/drafts/ana/second").await, loans);
+    let of_project = "/acme/projects/finance";
+    changes(&format!("{of_project}/drafts/ana/second"), &|video| {
+        format!("{of_project}/changes/{video}/ana/second")
+    })
+    .await;
     assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
-    assert_eq!(changed("/acme/projects/finance/history/2").await, loans);
+    changes(&format!("{of_project}/history/2"), &|video| {
+        format!("{of_project}/history/2/changes/{video}")
+    })
+    .await;
+}
+
+/// The link of a published video gives the file of the same video when it has another id, and that of a revision the video of the
+/// revision.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_exports_the_video_of_a_link() {
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let first = install.draft_with("ana/first", &[["bonds", "Bonds", BONDS]]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let videos = [["papers", "Papers", BONDS], ["bonds", "Loans", LOANS]];
+    let second = install.draft_with("ana/second", &videos).await;
+    assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
+    let revision = |number: i64, draft: &str| {
+        format!("/acme/projects/finance/revisions/{number}/videos/bonds/{draft}")
+    };
+    // Another height or number of frames is another file: the videos of this test have the same words.
+    for (link, title, height, fps) in [
+        (format!("/acme/v/{BONDS}"), "Papers", 1080, 60),
+        (revision(1, "ana/first"), "Bonds", 1080, 30),
+        (revision(1, "ana/second"), "Loans", 720, 60),
+        ("/acme/projects/finance/history/1/videos/bonds".to_owned(), "Bonds", 720, 30),
+    ] {
+        let link = format!("http://app.test{link}");
+        let input = json!({ "link": link, "height": height, "fps": fps });
+        let answer = install.tool("export", input).await;
+        let text = answer["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains(&format!("(MP4 of {title}, ")), "{link}: {text}");
+    }
 }
 
 /// The site file of an open draft is lost: the publish of another draft fails before git changes. When the file is there again,

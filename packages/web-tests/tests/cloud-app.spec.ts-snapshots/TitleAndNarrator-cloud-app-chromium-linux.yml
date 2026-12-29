@@ -7,7 +7,7 @@
     - list:
       - listitem "Interest with an easy sum":
         - link "Interest with an easy sum":
-          - /url: /acme/projects/title-and-narrator/changes/simple-interest/feature/add-docs
+          - /url: /acme/projects/title-and-narrator/changes/mxQFAfXY2z3WYA2z4rbWnA/feature/add-docs
         - button "Hide Interest with an easy sum" [expanded]
         - text: Changed Title, narrator
         - link "Watch":

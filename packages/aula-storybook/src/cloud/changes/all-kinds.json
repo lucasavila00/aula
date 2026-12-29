@@ -40,9 +40,10 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/all-kinds/changes/first-video/feature/add-docs",
+        "href": "/acme/projects/all-kinds/changes/pbVLGAWj-CwADHjWhCZVZg/feature/add-docs",
         "id": "first-video",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs",
+        "linkId": "pbVLGAWj-CwADHjWhCZVZg",
         "parts": [],
         "seconds": 8.5,
         "state": "added",
@@ -135,9 +136,10 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/all-kinds/changes/what-inflation-is/feature/add-docs",
+        "href": "/acme/projects/all-kinds/changes/2CoSawyqiiZpMq_1XUeo3w/feature/add-docs",
         "id": "what-inflation-is",
         "link": "http://app.test/acme/projects/all-kinds/history/1/videos/what-inflation-is",
+        "linkId": "2CoSawyqiiZpMq_1XUeo3w",
         "parts": [],
         "seconds": 23.3,
         "state": "removed",
@@ -594,9 +596,10 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/all-kinds/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/all-kinds/changes/TaEmntE5rhmZJIAqyyrVwQ/feature/add-docs",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "TaEmntE5rhmZJIAqyyrVwQ",
         "parts": [],
         "seconds": 50.1,
         "state": "changed",
@@ -644,9 +647,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/all-kinds/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/all-kinds/changes/lQDqFVl3MyzAqc5IpNLwzA/feature/add-docs",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "lQDqFVl3MyzAqc5IpNLwzA",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -681,9 +685,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/all-kinds/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/all-kinds/changes/pCiohVQWx-_x0oL3NjBRzA/feature/add-docs",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "pCiohVQWx-_x0oL3NjBRzA",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

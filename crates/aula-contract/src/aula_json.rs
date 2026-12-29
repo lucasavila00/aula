@@ -153,7 +153,7 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
         } else if let Some(first) = ids.get(id) {
             problems.push(
                 duplicate(format!("two parts of the site have the id {id:?}"), place(&path))
-                    .hint("give each playlist and each video its own id: the id is its URL")
+                    .hint("give each playlist and each video its own id: the commands and the URLs of a site use it")
                     .related("the first one", place(first)),
             );
         } else {

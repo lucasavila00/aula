@@ -414,7 +414,7 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("stop", json!({ "run": two.film.run })),
         ("errors", json!({ "run": two.build })),
         ("warnings", json!({ "run": two.build })),
-        ("export", json!({ "address": "acme/finance", "video": "bonds" })),
+        ("export", json!({ "link": link })),
         ("download", json!({ "id": two.film.id })),
         ("issues", of_project),
         ("fixes", of_draft(json!({ "issues": [two.issue] }))),

@@ -7,7 +7,7 @@
     - list:
       - listitem "Compound interest":
         - link "Compound interest":
-          - /url: /acme/projects/theme/changes/compound-interest/feature/add-docs
+          - /url: /acme/projects/theme/changes/MPKzW4ePZ9kYKv6Qx5cuiQ/feature/add-docs
         - button "Hide Compound interest" [expanded]
         - text: Changed 3 chapters changed · Title card
         - link "Watch":
@@ -27,7 +27,7 @@
               - /url: http://app.test/acme/projects/theme/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time
       - listitem "Simple interest":
         - link "Simple interest":
-          - /url: /acme/projects/theme/changes/simple-interest/feature/add-docs
+          - /url: /acme/projects/theme/changes/S8kzhhEl1UVw-ONqI0vfig/feature/add-docs
         - button "Hide Simple interest" [expanded]
         - text: Changed 3 chapters changed · Title card
         - link "Watch":
@@ -47,7 +47,7 @@
               - /url: http://app.test/acme/projects/theme/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum
       - listitem "Your first budget":
         - link "Your first budget":
-          - /url: /acme/projects/theme/changes/your-first-budget/feature/add-docs
+          - /url: /acme/projects/theme/changes/yxy6aP_X3VhqKk2sncZiBg/feature/add-docs
         - button "Hide Your first budget" [expanded]
         - text: Changed 2 chapters changed · Title card
         - link "Watch":

@@ -43,7 +43,7 @@ impl Before {
 
 impl Server {
     /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. `link`
-    /// gives the page of a video of `head`, and `href` that of its diff. On the page of a version, `head` is of the
+    /// gives the page of the video of `head` with an id, and `href` that of the diff of the video with a link id. On the page of a version, `head` is of the
     /// commit of the draft that it published.
     pub async fn changes(
         &self,
@@ -98,12 +98,11 @@ impl Server {
         let videos = changes.videos.iter().map(|pair| match *pair {
             VideoPair::Added(video) => {
                 let chapters = whole_chapters(&new(video).video, ChangeState::Added);
-                let of = Pages { link: link(&video.id), href: href(&video.id) };
+                let of = Pages { link: link(&video.id), href: href(&video.link_id) };
                 video_change(video, ChangeState::Added, [None, Some(new(video))], chapters, of)
             }
             VideoPair::Removed(video) => {
                 let chapters = whole_chapters(&old(video).video, ChangeState::Removed);
-                let page = head.video(&video.id).is_none();
                 let of = Pages {
                     // Only the base has it.
                     link: match base {
@@ -112,15 +111,14 @@ impl Server {
                         }
                         Base::First | Base::None => None,
                     },
-                    // The page of the changes of a video has its id: it is that of an added video with the same id.
-                    href: href(&video.id).filter(|_| page),
+                    href: href(&video.link_id),
                 };
                 video_change(video, ChangeState::Removed, [Some(old(video)), None], chapters, of)
             }
             VideoPair::Changed { before: was, after: is } => {
                 let sides = [old(was), new(is)];
                 let chapters = chapters_diff(&sides[0].video, &sides[1].video);
-                let of = Pages { link: link(&is.id), href: href(&is.id) };
+                let of = Pages { link: link(&is.id), href: href(&is.link_id) };
                 let playlist = |site: Option<&SiteFile>, video: &SiteVideo| {
                     let list = site.and_then(|site| site.playlist_of(&video.id));
                     list.map(|list| (list.id.clone(), list.title.clone()))
@@ -132,7 +130,7 @@ impl Server {
                 }
             }
             VideoPair::Same(video) => {
-                same_video(video, Pages { link: link(&video.id), href: href(&video.id) })
+                same_video(video, Pages { link: link(&video.id), href: href(&video.link_id) })
             }
         });
         let videos: Vec<_> = videos.collect();
@@ -175,12 +173,6 @@ impl View {
         }
         changes
     }
-}
-
-/// The change of the video with the id `id`: the one of the new build, or the removed one when the new build has no such id.
-pub fn change_of(changes: Changes, id: &str) -> Option<VideoChange> {
-    let videos = changes.videos.into_iter().filter(|video| video.id == id);
-    videos.min_by_key(|video| video.state == ChangeState::Removed)
 }
 
 /// What the changes of `commit` are from: the version before its version, or the newest version in the history of a draft.
@@ -325,6 +317,7 @@ fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
     });
     VideoChange {
         id: video.id.clone(),
+        link_id: video.link_id.clone(),
         title: video.title.clone(),
         state: ChangeState::Same,
         seconds: video.seconds,
@@ -390,6 +383,16 @@ fn video_change(
         }
     });
     let chapters = chapters.collect();
-    let (id, title) = (video.id.clone(), video.title.clone());
-    VideoChange { id, title, state, seconds: video.seconds, parts: vec![], link, href, chapters }
+    let (id, link_id, title) = (video.id.clone(), video.link_id.clone(), video.title.clone());
+    VideoChange {
+        id,
+        link_id,
+        title,
+        state,
+        seconds: video.seconds,
+        parts: vec![],
+        link,
+        href,
+        chapters,
+    }
 }

@@ -96,9 +96,10 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/what-inflation-is/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/hnqflzFB0OR192SuxxevHQ/feature/add-docs",
         "id": "what-inflation-is",
         "link": "http://app.test/acme/projects/video-removed/history/1/videos/what-inflation-is",
+        "linkId": "hnqflzFB0OR192SuxxevHQ",
         "parts": [],
         "seconds": 23.3,
         "state": "removed",
@@ -146,9 +147,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/wIVj52fRIrgyndG_AaFbng/feature/add-docs",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "wIVj52fRIrgyndG_AaFbng",
         "parts": [],
         "seconds": 42.1,
         "state": "same",
@@ -196,9 +198,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/LNHxs3PoU3fe0p0Fp6Qr-Q/feature/add-docs",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "LNHxs3PoU3fe0p0Fp6Qr-Q",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -233,9 +236,10 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/v6nCkfM-6vbE1xrrnZI39A/feature/add-docs",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "v6nCkfM-6vbE1xrrnZI39A",
         "parts": [],
         "seconds": 14.1,
         "state": "same",
