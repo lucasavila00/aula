@@ -104,8 +104,8 @@ pnpm test:web         # Playwright
 - `fixtures/` has the small fixture videos that the tests, the docs and the bench use, in `fixtures/<name>/`. The public website does not show them.
 - Tests never read `projects/`: no test, bench or script reads a real video's folder, text, audio or scene. What `projects/` still needs checked stays the `aula check` step of CI.
 - A new real video is a new folder in `projects/<lang>/` and a new entry in the `videos` of `projects/<lang>/aula.json`, at its place in the list of the site. A new fixture is a new folder in `fixtures/` and a new entry in the `videos` of `fixtures/aula.json`. `fixtures/pages/`, `language-pt-br/` and `language-es/` are their own projects.
-- Do not add a fixture to `projects/`. Work that is not complete stays on a branch. A fixture name with "draft" is a script with open moves.
-- `first-video` and `first-video-draft` use only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
+- Do not add a fixture to `projects/`. Work that is not complete stays on a branch.
+- `first-video` uses only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
 - Run `pnpm aula check` in the project (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
 - The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. Rust lives in `crates/`.
 

@@ -38,7 +38,7 @@ pub struct VideoToCheck {
     pub keeps: DrawKeeps,
     /// Makes each warning an error.
     pub warnings_are_errors: bool,
-    /// Makes each open move an error (`aula export`).
+    /// Makes each open move an error: false for `aula timeline`, the tool to write them.
     pub open_moves_are_errors: bool,
 }
 

@@ -206,9 +206,9 @@ finance/
 - It checks each video of the project, or the one that `--video` names.
 - With `--video`, aula reads only the files of that video and its themes. The rules of the project read only these files, and say nothing about another file. A check with no `--video` reads all of them.
 - With `--video` and chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- After the findings of a video comes its count line: `<id>: N errors, M warnings, T open moves, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, T open moves, N notes`.
-- A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With a warning, a note or an open move, it gives `aula timeline --video <id>`.
-- An open move (a `show` with no function) is a hold. It is not a finding.
+- After the findings of a video comes its count line: `<id>: N errors, M warnings, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, N notes`.
+- A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file. With only warnings or notes, it gives `aula timeline --video <id>`.
+- An open move (a `show` with no function) is the error `show-open-move`, also in `build` and `export`. Use `timeline` and `preview` until each move has its function.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
 - `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `video` is the id of the video of a finding or a note. A finding of the project has no `video`, and an error of the theme of more than one video too. Assert on `code`, never on `message`.
 
@@ -223,6 +223,7 @@ finance/
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
+- An open move is a hold. It is not a finding: the count line counts it, `<id>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
 
 ## preview
 
@@ -265,7 +266,7 @@ Open the picture with your image tool.
 
 - [Share](../METHOD.md#share) says when to use this command, and when the MCP tool `export` of aula-cloud makes the file.
 - Export when the person asks for a file, or as the watch gate when the person cannot open an address of your machine (Claude chat, a cloud session). Then export again after each change.
-- It runs `check` first. An error or an open move stops it.
+- It runs `check` first. An error stops it.
 - It prints the report of `check`, then one line: `<file.mp4>: 4 min 12 s, voice aula/george, music major-125`. The music part is there only when the video has a music bed.
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).

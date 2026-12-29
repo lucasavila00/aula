@@ -25,6 +25,57 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
+test(
+  "a show with no function is an error of check and build, and timeline and preview count it",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using open = await writtenProject({
+      "aula.json": aulaJson(ONE, {}),
+      "theme.ts": NO_THEME,
+      "chapter.ts": CHAPTER.replace(/\(\(s\) => \{.*\}\),/s, ","),
+    });
+    const refused = said(await open.run(["check"]));
+    expect(refused).toMatchInlineSnapshot(`
+      "chapter.ts
+        10:5 error[show-open-move]: show: the move "a square fades in" has no animation yet
+             fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    expect(said(await open.run(["check", "--video", "one", "1"]))).toBe(refused);
+    const built = await open.run(["build", open.out]);
+    expect({ code: built.code, stdout: built.stdout, files: built.files.size }).toMatchInlineSnapshot(`
+      {
+        "code": 1,
+        "files": 0,
+        "stdout": "chapter.ts
+        10:5 error[show-open-move]: show: the move "a square fades in" has no animation yet
+             fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
+      ",
+      }
+    `);
+    const timeline = await open.run(["timeline", "--video", "one"]);
+    expect(timeline.stdout).toMatch(/ 10 +\d\.\ds +open a square fades in \(25%\)/);
+    expect({ code: timeline.code, last: timeline.stdout.split("\n").at(-2) }).toMatchInlineSnapshot(`
+      {
+        "code": 0,
+        "last": "one: 0 errors, 0 warnings, 1 open move, 0 notes",
+      }
+    `);
+    expect(said(await open.run(["preview", open.out, "--video", "one", "1"]))).toMatchInlineSnapshot(`
+      "<out>/one: stills/sheet-00.png, motion/sheet-00.png
+      one: 0 errors, 0 warnings, 1 open move, 0 notes
+      exit 0
+      "
+    `);
+  },
+);
+
 /** An `aula.json` with a line for each video, with these link ids. */
 const linkedJson = (
   linkIds: Readonly<Record<string, string | null | undefined>>,
@@ -99,26 +150,26 @@ test(
       "no-file/chapter.ts
         1:19 error[import-missing]: no file "./gone.png" (looked for no-file/gone.png)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      no-file: 1 error, 0 warnings, 0 open moves, 0 notes
+      no-file: 1 error, 0 warnings, 0 notes
       not-a-module/chapter.ts
         1:18 error[import-kind]: "./notes.txt" is a .txt file: aula does not load this type
              fix: aula loads modules (.ts, .mts, .js, .mjs), data (.json) and files with one of these extensions: mp4, webm, wav, mp3, png, jpg, jpeg, webp, gif, svg, ttf, otf
-      not-a-module: 1 error, 0 warnings, 0 open moves, 0 notes
+      not-a-module: 1 error, 0 warnings, 0 notes
       not-parsed/chapter.ts
         15:3 error[module-error]: Expected \`,\` or \`)\` but found \`;\`
-      not-parsed: 1 error, 0 warnings, 0 open moves, 0 notes
+      not-parsed: 1 error, 0 warnings, 0 notes
       good/chapter.ts
         11:9 warning[test-warning]: a warning of a move
-      good: 0 errors, 1 warning, 0 open moves, 0 notes
+      good: 0 errors, 1 warning, 0 notes
       node_modules/a-kit/card.js
         2:9 error[thrown]: the card failed
-      kit: 1 error, 0 warnings, 0 open moves, 0 notes
+      kit: 1 error, 0 warnings, 0 notes
       pair/chapter.ts
         12:9 warning[test-warning]: a warning of a move
       pair/next.ts
         13:9 warning[test-warning]: a warning of a move
-      pair: 0 errors, 2 warnings, 0 open moves, 0 notes
-      project: 6 videos, 4 errors, 3 warnings, 0 open moves, 0 notes
+      pair: 0 errors, 2 warnings, 0 notes
+      project: 6 videos, 4 errors, 3 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video no-file
       exit 1
       "
@@ -141,8 +192,8 @@ test(
         16:21 error[thrown]: a video has no clock: each build must give the same video. Write the date: new Date("2026-01-31")
       random.ts
         12:51 error[thrown]: a video has no random numbers: each build must give the same video. Write the numbers, or use m.randomColor(), m.RandomColorGenerator(7) or group.shuffle()
-      one: 2 errors, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 open moves, 0 notes
+      one: 2 errors, 0 warnings, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -200,8 +251,8 @@ test(
       "no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
              fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
-      one: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -270,7 +321,6 @@ test(
         "name": "project",
         "errors": 1,
         "warnings": 0,
-        "openMoves": 0,
         "findings": [
           {
             "severity": "error",
@@ -412,8 +462,8 @@ test("the types of a JavaScript file are not checked", { tags: ["program"], time
   expect(said(await script.run(["check"]))).toMatchInlineSnapshot(`
     "chapter.js
       12:25 error[type-error]: m.Sqare is not a function
-    one: 1 error, 0 warnings, 0 open moves, 0 notes
-    project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+    one: 1 error, 0 warnings, 0 notes
+    project: 1 video, 1 error, 0 warnings, 0 notes
     next: fix the first error of each file, then run aula check --video one
     exit 1
     "
@@ -449,8 +499,8 @@ test(
         8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
           fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
         8 note[unsure]: "nginx": aula is not sure how it sounds here
-      guessed: 0 errors, 0 warnings, 0 open moves, 2 notes
-      project: 2 videos, 0 errors, 0 warnings, 0 open moves, 2 notes
+      guessed: 0 errors, 0 warnings, 2 notes
+      project: 2 videos, 0 errors, 0 warnings, 2 notes
       next: aula timeline --video guessed
       exit 0
       "
@@ -481,8 +531,8 @@ test(
           fix: write the words, or \${pronounce("__init__", { say: "<your words>" })}
         8 note[unread]: "__": no rule reads this number or sign, and the voice says nothing for it
           fix: write the words, or \${pronounce("__", { say: "<your words>" })}
-      one: 0 errors, 0 warnings, 0 open moves, 2 notes
-      project: 1 video, 0 errors, 0 warnings, 0 open moves, 2 notes
+      one: 0 errors, 0 warnings, 2 notes
+      project: 1 video, 0 errors, 0 warnings, 2 notes
       next: aula timeline --video one
       exit 0
       "
@@ -508,8 +558,8 @@ test(
               fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
-      one: 2 errors, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 open moves, 0 notes
+      one: 2 errors, 0 warnings, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -529,8 +579,8 @@ test(
     expect(said(await strict.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         11:9 error[test-warning]: a warning of a move
-      one: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -561,8 +611,8 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -571,8 +621,8 @@ test(
       "chapter.ts
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       exit 1
       "
     `);
@@ -586,8 +636,8 @@ test(
       "chapter.ts
         11:45 error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -601,8 +651,8 @@ test(
       "chapter.ts
         11:<column> error[range-error]: Maximum call stack size exceeded
               fix: too much recursion or a loop that never ends
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -622,8 +672,8 @@ test(
     expect(said(await native.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         13:9 error[thrown]: URI malformed
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -635,8 +685,8 @@ test(
     expect(said(await caught.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         12:15 error[thrown]: new
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
@@ -686,15 +736,15 @@ test(
       stops/b.ts
         11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
               fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 error, 0 warnings, 0 open moves, 0 notes
+      stops: 1 error, 0 warnings, 0 notes
       goes/a.ts
         11:87 warning[test-warning]: d
       goes/b.ts
         11:86 warning[test-warning]: e
       goes/c.ts
         11:85 warning[test-warning]: f
-      goes: 0 errors, 3 warnings, 0 open moves, 0 notes
-      project: 2 videos, 1 error, 3 warnings, 0 open moves, 0 notes
+      goes: 0 errors, 3 warnings, 0 notes
+      project: 2 videos, 1 error, 3 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       "
     `);

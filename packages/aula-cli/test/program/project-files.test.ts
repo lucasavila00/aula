@@ -104,8 +104,8 @@ export const used = photo;
       "chapter.ts
         1:25 error[import-outside]: "a-kit/../../../two/index.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
-      one: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
@@ -198,10 +198,10 @@ export default { rules: { "file-names": fileNames } };
     expect(inside).toMatchInlineSnapshot(`
       "one/chapter.ts
         12:9 warning[test-warning]: a warning of a move
-      one: 0 errors, 1 warning, 0 open moves, 0 notes
+      one: 0 errors, 1 warning, 0 notes
       two/more/chapter.ts
         13:9 warning[test-warning]: a warning of a move
-      two: 0 errors, 1 warning, 0 open moves, 0 notes
+      two: 0 errors, 1 warning, 0 notes
       one/sizeOfOne.ts
         1:1 warning[file-names]: the file name sizeOfOne.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to size-of-one.ts
@@ -211,7 +211,7 @@ export default { rules: { "file-names": fileNames } };
       three/OldSize.ts
         1:1 warning[file-names]: the file name OldSize.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to old-size.ts
-      project: 3 videos, 0 errors, 5 warnings, 0 open moves, 0 notes
+      project: 3 videos, 0 errors, 5 warnings, 0 notes
       next: aula timeline --video one
       exit 0
       "
@@ -237,11 +237,11 @@ export default { rules: { "file-names": fileNames } };
     expect(said(await written.run(["check", "--video", "two"]))).toMatchInlineSnapshot(`
       "two/more/chapter.ts
         13:9 warning[test-warning]: a warning of a move
-      two: 0 errors, 1 warning, 0 open moves, 0 notes
+      two: 0 errors, 1 warning, 0 notes
       shared/TheSize.ts
         1:1 warning[file-names]: the file name TheSize.ts is not kebab-case (the pattern **/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs})
             fix: rename it to the-size.ts
-      project: 1 video, 0 errors, 2 warnings, 0 open moves, 0 notes
+      project: 1 video, 0 errors, 2 warnings, 0 notes
       next: aula timeline --video two
       exit 0
       "

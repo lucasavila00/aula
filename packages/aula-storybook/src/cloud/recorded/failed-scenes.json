@@ -292,7 +292,7 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
+      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 6 notes"
     },
     {
       "ms": 13809,
@@ -312,7 +312,7 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "card-payment: 1 error, 0 warnings, 0 open moves, 0 notes"
+      "text": "card-payment: 1 error, 0 warnings, 0 notes"
     },
     {
       "ms": 13809,
@@ -357,7 +357,7 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "mortgage: 1 error, 2 warnings, 0 open moves, 0 notes"
+      "text": "mortgage: 1 error, 2 warnings, 0 notes"
     },
     {
       "ms": 13809,
@@ -387,7 +387,7 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "central-bank: 0 errors, 2 warnings, 0 open moves, 0 notes"
+      "text": "central-bank: 0 errors, 2 warnings, 0 notes"
     },
     {
       "ms": 13809,
@@ -407,7 +407,7 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "three-statements: 1 error, 0 warnings, 0 open moves, 0 notes"
+      "text": "three-statements: 1 error, 0 warnings, 0 notes"
     },
     {
       "ms": 13809,
@@ -427,12 +427,12 @@
     {
       "ms": 13809,
       "step": "check",
-      "text": "bond-prices: 1 error, 0 warnings, 0 open moves, 0 notes"
+      "text": "bond-prices: 1 error, 0 warnings, 0 notes"
     },
     {
       "ms": 13809,
       "step": "check",
-      "text": "project: 10 videos, 4 errors, 4 warnings, 0 open moves, 6 notes"
+      "text": "project: 10 videos, 4 errors, 4 warnings, 6 notes"
     },
     {
       "ms": 13809,
