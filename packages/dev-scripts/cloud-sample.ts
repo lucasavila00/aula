@@ -158,26 +158,9 @@ async function tool(access: string, name: string, args: object): Promise<string>
   return text;
 }
 
-/** What the tool `list` says of the project of the sample: its lines, or nothing when it is not there. */
-async function sampleOf(access: string): Promise<string | null | undefined> {
-  const list = await tool(access, "list", {});
-  return new RegExp(`^.* \\(${PROJECT}\\): .*(?:\n .*)*`, "m").exec(list)?.[0];
-}
-
-const rankOf = (commit: string): number =>
-  commit.startsWith("  main @") ? 0 : commit.includes(` (${BRANCH}) @`) ? 1 : 2;
-
-/** The part of `sample` for the commit that has the sample: a person can add drafts to it, and publish them. It
- * is the first commit with a link of each video, in the order `main`, the draft of this script, another draft. */
-function commitOf(sample: string): string {
-  const commits = sample.split(/\n(?= {2}\S.*@[0-9a-f]{40}[,:] )/).slice(1);
-  const sorted = commits.toSorted((a, b) => rankOf(a) - rankOf(b));
-  return sorted.find((commit) => VIDEOS.every(({ id }) => linkOf(commit, id) != null)) ?? sorted[0] ?? sample;
-}
-
-/** The link of the video `id` in a part of `list`. */
-const linkOf = (commit: string, id: string): string | null | undefined =>
-  new RegExp(`http\\S+/${id}/(?= )`).exec(commit)?.[0];
+/** What the tool `draft` says of the sample. */
+const sampleOf = (access: string): Promise<string> =>
+  tool(access, "draft", { address: `acme/${PROJECT}`, branch: BRANCH });
 
 const jsonFile = (value: object): string => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -247,29 +230,26 @@ function pushSample(remote: string): void {
 
 await appIsReady();
 const access = await signIn();
-let sample = await sampleOf(access);
-// A project of one line has no commit: an earlier run stopped before its push.
-if (sample == null || !sample.includes("\n")) {
+const line = new RegExp(`^.* \\(acme/${PROJECT}\\): .*$`, "m").exec(await tool(access, "list", {}))?.[0];
+// A project with no version and no draft: an earlier run stopped before its push.
+if (line == null || line.includes("no version yet · 0 videos · 0 open drafts")) {
   console.log("Making the sample.");
-  pushSample(
-    await tool(access, "remote", { address: `acme/${PROJECT}`, ...(sample == null ? { name: "Sample" } : {}) }),
-  );
+  pushSample(await tool(access, "remote", { address: `acme/${PROJECT}`, ...(line == null ? { name: "Sample" } : {}) }));
+}
+let sample = await sampleOf(access);
+while (/^ {2}(?:building|not built)/m.test(sample)) {
+  console.log(/building: .*/.exec(sample)?.[0] ?? "building");
+  await setTimeout(5000);
   sample = await sampleOf(access);
 }
-let commit = commitOf(sample ?? "");
-while (/@[0-9a-f]{40}[^:]*: (?:building|not built)/.test(commit)) {
-  console.log(/building: .*/.exec(commit)?.[0] ?? "building");
-  await setTimeout(5000);
-  commit = commitOf((await sampleOf(access)) ?? "");
-}
 const links = VIDEOS.flatMap(({ id, voice }) => {
-  const link = linkOf(commit, id);
+  const link = new RegExp(`^ {4}\\S+ ${id} .*: (http\\S+)$`, "m").exec(sample)?.[1];
   return link == null ? [] : [`${voice}: ${link}`];
 });
 if (links.length < VIDEOS.length) {
-  console.error(`The sample does not have its videos:\n${commit}`);
+  console.error(`The sample does not have its videos:\n${sample}`);
   process.exit(1);
 }
 console.log(`\nSign in as ${ALICE.username}, with the password ${ALICE.password}.\n${links.join("\n")}`);
-const draft = /draft page: (\S+)/.exec(commit)?.[1];
+const draft = /draft page: (\S+)/.exec(sample)?.[1];
 if (draft != null) console.log(`The draft: ${draft}`);

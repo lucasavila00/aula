@@ -50,14 +50,6 @@ test(
       ["export", "out/a.mov", "--video", "notes"],
     ])
       texts.push((await lines(...args, ...inFindings)).replaceAll(path.relative(wrong.cwd, FINDINGS), "<findings>"));
-    // An open move stops an export before the narration.
-    const fixtures = path.relative(wrong.cwd, path.join(ROOT, "fixtures"));
-    texts.push(
-      (await lines("export", "out/a.mp4", "--video", "first-video-draft", "--project", fixtures)).replaceAll(
-        fixtures,
-        "<fixtures>",
-      ),
-    );
     await expect(texts.join("\n").replaceAll(wrong.cwd, "<project>")).toMatchFileSnapshot(
       "__snapshots__/wrong-commands.txt",
     );

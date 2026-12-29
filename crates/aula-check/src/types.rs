@@ -43,7 +43,7 @@ pub struct ChapterDrawn {
 pub struct CheckedChapter {
     /// The name of the chapter.
     pub name: String,
-    /// Its text: none when it did not load. Its open moves are counted.
+    /// Its text: none when it did not load.
     pub text: Option<ChapterText>,
     /// Its ambient motion.
     pub ambient_motion: String,
@@ -89,8 +89,7 @@ pub struct CheckOptions {
     pub unclear: Vec<Vec<Vec<UnclearWord>>>,
     /// Makes each warning an error, in the counts too.
     pub warnings_are_errors: bool,
-    /// Adds the error `show-open-move` for each open move (`aula export`: a video has no hold for a move that is not
-    /// written).
+    /// Adds the error `show-open-move` for each open move.
     pub open_moves_are_errors: bool,
 }
 

@@ -298,7 +298,7 @@ test(
         1:206 error[id-duplicate]: two parts of the site have the id "one"
       exit 1
 
-      project: 2 videos, 0 errors, 0 warnings, 0 open moves, 0 notes
+      project: 2 videos, 0 errors, 0 warnings, 0 notes
       error[wrong-argument]: the output folder and the project folder hold each other
       fix: give an output folder that is outside the project folder
       exit 1
@@ -311,15 +311,15 @@ test(
       fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       exit 1
 
-      project: 1 video, 0 errors, 0 warnings, 0 open moves, 0 notes
+      project: 1 video, 0 errors, 0 warnings, 0 notes
       error[site-bundle]: the site list in the output folder does not list its files
       fix: remove the output folder, then run \`aula build\` again
       exit 1
 
       one/thumbnail.ts
         2:38 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
-      one: 1 error, 0 warnings, 0 open moves, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 open moves, 0 notes
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
       exit 1"
     `);
     expect(await fs.readdir(out)).toEqual(["old", "site-deadbeef.json"]);

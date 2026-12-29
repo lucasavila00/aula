@@ -3,5 +3,4 @@
 export const FIXTURES = [
   { name: "two-columns-short", title: "Two Columns Short" },
   { name: "two-columns", title: "Two Columns" },
-  { name: "two-columns-draft", title: "Two Columns (draft)" },
 ];

@@ -31,7 +31,7 @@ fn note_fix(note: &WordNote) -> String {
     }
 }
 
-/// The last line of `check`, `timeline` and `preview`: the counts of the video.
+/// The last line of `timeline` and `preview`: the counts of the video, with its open moves.
 pub(crate) fn count_line(
     name: &str,
     errors: u32,
@@ -39,18 +39,22 @@ pub(crate) fn count_line(
     open_moves: u32,
     notes: u32,
 ) -> String {
-    format!("{name}: {}", counts(errors, warnings, open_moves, notes))
+    format!(
+        "{name}: {}, {}, {}, {}",
+        plural(errors as usize, "error", "errors"),
+        plural(warnings as usize, "warning", "warnings"),
+        plural(open_moves as usize, "open move", "open moves"),
+        plural(notes as usize, "note", "notes"),
+    )
 }
 
-/// `1 error, 2 warnings, 0 open moves, 3 notes`.
-fn counts(errors: u32, warnings: u32, open_moves: u32, notes: u32) -> String {
-    let count = |count: u32, one: &str, many: &str| plural(count as usize, one, many);
+/// The counts of `check`, whose errors have the open moves: `1 error, 2 warnings, 3 notes`.
+fn counts(errors: u32, warnings: u32, notes: u32) -> String {
     format!(
-        "{}, {}, {}, {}",
-        count(errors, "error", "errors"),
-        count(warnings, "warning", "warnings"),
-        count(open_moves, "open move", "open moves"),
-        count(notes, "note", "notes"),
+        "{}, {}, {}",
+        plural(errors as usize, "error", "errors"),
+        plural(warnings as usize, "warning", "warnings"),
+        plural(notes as usize, "note", "notes"),
     )
 }
 
@@ -127,24 +131,23 @@ pub(crate) fn check_report(
     let mut seen_fixes = HashSet::new();
     let mut lines: Vec<String> = Vec::new();
     let (mut errors, mut warnings) = count(playlist);
-    let (mut open_moves, mut notes_count) = (0u32, 0u32);
+    let mut notes_count = 0u32;
     let mut first_non_clean: Option<&str> = None;
     let mut first_wrong: Option<&str> = None;
     for Outcome { names, model: v } in videos {
         let count = notes(v).len() as u32;
-        if v.errors == 0 && v.warnings == 0 && v.open_moves == 0 && count == 0 {
+        if v.errors == 0 && v.warnings == 0 && count == 0 {
             continue;
         }
         errors += v.errors;
         warnings += v.warnings;
-        open_moves += v.open_moves;
         notes_count += count;
         first_non_clean.get_or_insert(&v.name);
         if v.errors > 0 {
             first_wrong.get_or_insert(&v.name);
         }
         lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
-        let counts = counts(v.errors, v.warnings, v.open_moves, count);
+        let counts = counts(v.errors, v.warnings, count);
         lines.push(match &names[..] {
             [name] => format!("{name}: {counts}"),
             names => format!("{}: not checked, {counts}", names.join(", ")),
@@ -152,7 +155,7 @@ pub(crate) fn check_report(
     }
     let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
     lines.extend(report::lines(&entries, None, &mut seen_fixes));
-    let counts = counts(errors, warnings, open_moves, notes_count);
+    let counts = counts(errors, warnings, notes_count);
     let all = videos.iter().map(|one| one.names.len()).sum();
     lines.push(format!("{label}: {}, {counts}", plural(all, "video", "videos")));
     if !site && (first_non_clean.is_some() || !playlist.is_empty()) {

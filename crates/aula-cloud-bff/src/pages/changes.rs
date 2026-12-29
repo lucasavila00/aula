@@ -151,14 +151,13 @@ pub async fn base_of(
     if let Some(version) = version_at(versions, commit) {
         return Ok(base_of_version(versions, version));
     }
+    if versions.is_empty() {
+        return Ok(Base::First);
+    }
     let repository = project.id.repository().clone();
     let base = server.git.call(BaseOf { repository, commit: commit.clone() }).await?;
     let base = base.and_then(|base| versions.iter().find(|version| version.commit == base));
-    Ok(match base {
-        Some(base) => as_base(base),
-        None if versions.is_empty() => Base::First,
-        None => Base::None,
-    })
+    Ok(base.map_or(Base::None, as_base))
 }
 
 /// What the changes of `version` are from: the version before it. `versions` are those of the project.

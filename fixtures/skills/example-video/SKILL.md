@@ -10,7 +10,7 @@ This skill wraps the skill `aula-video` of `@beff/aula-method` (`packages/aula-m
 - Rules: the aula method's RULES.md, and the video's own `GUIDE.md` when the video has one (`fixtures/bank-funding-and-solvency/GUIDE.md`). A video with no guide gives its colours in the comments of its `asset-examples.ts`.
 - Bank video: its theme adds its own rule (`fixtures/bank-funding-and-solvency/accounting.ts`, the accounting rule) to the rules of the method.
 - Commands: `pnpm aula <command>` in `projects/<lang>` or `fixtures`.
-- Sources: files of this repository, as paths from that folder. `aula check` checks that each path is a file. Research (`aula-video-research`) is not used here.
+- Sources: files of this repository, as paths from that folder. `aula timeline` checks that each path is a file. Research (`aula-video-research`) is not used here.
 - More blocking items of the text review and the picture review: when the video has a guide, each picture obeys it: for the bank video, each balance sheet obeys the accounting rule, and a general mechanism is drawn on an unnamed institution.
 - Text gate: none.
 - Watch gate: a maintainer watches the video on the site of `pnpm aula build` of the branch of the pull request that changes it.

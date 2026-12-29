@@ -2,9 +2,10 @@
 //! it, the commits of a branch, and the page of a commit.
 
 use aula_cloud_contract::{
-    BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Check, CommitBuild,
-    CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom, DiffFromKind,
-    DraftState, ProjectPath, Revision, RunRow, Squashed, TopBarLevel, VideoDiffProps,
+    Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
+    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
+    DiffFromKind, DraftIssue, DraftState, ProjectPath, Revision, RunRow, Squashed, Thread,
+    TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -12,20 +13,21 @@ use aula_cloud_s2s_contract::{
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    self, Build, DraftRow, ShownBuild, VersionRow, current, missing_version, newest,
-    not_publishable,
+    self, Build, DraftRow, NotPublishable, ShownBuild, VersionRow, current, missing_version,
+    newest, not_publishable,
 };
+use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::changes::base_of;
+use super::changes::{Before, base_of};
 use super::history::history_href;
 use super::runs::rows_of;
 use super::view::{
-    View, drafts_href, info, iso_time, missing, page_head, path_of, project_href, relative_time,
-    tab_videos,
+    Passed, View, drafts_href, info, iso_time, missing, page_head, path_of, project_href,
+    relative_time, tab_videos,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
@@ -104,6 +106,92 @@ pub async fn draft(
     draft_page(&view, &request, &path, None).await
 }
 
+/// The facts of a draft. The page of the draft and the tool `draft` both read them.
+pub struct DraftNow {
+    /// The newest first, each with the runs of its build.
+    pub revisions: Vec<(records::Revision, Vec<Build>)>,
+    /// The versions of the project, the newest first.
+    pub versions: Vec<VersionRow>,
+    /// The number of the newest revision whose videos are ready, and its build.
+    pub ready: Option<(i64, Passed)>,
+    /// What the changes are from.
+    pub base: Base,
+    pub before: Before,
+    /// `None` when the build of the newest revision or of the base did not pass.
+    pub changes: Option<Changes>,
+    pub issues: Vec<DraftIssue>,
+    pub threads: Vec<Thread>,
+    pub missing_version: Option<i64>,
+    pub not_publishable: Option<NotPublishable>,
+}
+
+impl DraftNow {
+    /// The newest revision, and the runs of its build.
+    pub fn newest(&self) -> Result<&(records::Revision, Vec<Build>), Failure> {
+        self.revisions.first().ok_or_else(|| "a draft has no revision".into())
+    }
+
+    /// The site of the newest revision, when its build passed.
+    pub fn site(&self) -> Option<&SiteFile> {
+        let newest = self.revisions.first()?.0.number;
+        self.ready.as_ref().filter(|(number, _)| *number == newest).map(|(_, passed)| &passed.site)
+    }
+}
+
+impl Server {
+    /// The facts of `draft` now.
+    pub async fn draft_now(
+        &self,
+        project: &Project,
+        draft: &DraftRow,
+    ) -> Result<DraftNow, Failure> {
+        let (id, branch) = (&project.id, draft.branch.as_str());
+        let revisions = self.store.revisions(id, branch).await?;
+        let (newest, builds) = revisions.first().ok_or("a draft has no revision")?;
+        let versions = self.store.versions(id).await?;
+        let ready = match ready(&revisions) {
+            Some((revision, build)) => {
+                self.passed(Some(build)).await?.map(|passed| (revision.number, passed))
+            }
+            None => None,
+        };
+        // An older revision is not of the newest commit.
+        let site = ready.as_ref().filter(|(number, _)| *number == newest.number);
+        let site = site.map(|(_, passed)| &passed.site);
+        let published = self.published(id).await?.map(|published| published.site);
+        let base = base_of(self, project, &versions, &newest.commit).await?;
+        let before = self.before(project, &base, published).await?;
+        let href = |video: &str| Some(video_href(project, branch, video));
+        let link = |video: &str| Some(self.revision_link(project, branch, newest.number, video));
+        let changes = self.changes_from(project, (&base, before.base()), site, link, href).await?;
+        let of = DraftSaid {
+            branch,
+            revision: newest.number,
+            version: draft.version.as_ref().map(|(_, commit)| commit),
+            site,
+            before: &before,
+        };
+        let issues = self.draft_issues(project, &of, None).await?;
+        let threads = self.threads(id, branch).await?;
+        let open_threads = threads.iter().filter(|thread| thread.open).count();
+        let missing_version = missing_version(versions.first(), base.commit());
+        let not_publishable =
+            not_publishable(draft, missing_version, ShownBuild::of(builds), open_threads);
+        Ok(DraftNow {
+            ready,
+            changes,
+            issues,
+            threads,
+            missing_version,
+            not_publishable,
+            versions,
+            base,
+            before,
+            revisions,
+        })
+    }
+}
+
 /// The page of a draft. `refused` says which action was refused and why.
 pub async fn draft_page(
     view: &View,
@@ -119,67 +207,39 @@ pub async fn draft_page(
     }
     let draft = server.store.draft(id, branch).await?;
     let draft = draft.ok_or_else(|| missing("no draft at this link"))?;
-    let revisions = server.store.revisions(id, branch).await?;
+    let now = server.draft_now(&project, &draft).await?;
+    let (newest, builds) = now.newest()?;
     let mut rows = Vec::new();
-    for revision in &revisions {
+    for revision in &now.revisions {
         rows.push(view.revision(&project, branch, revision).await?);
     }
-    let first = revisions.first();
-    let (newest, builds) = first.ok_or_else(|| Failure::from("a draft has no revision"))?;
     let (head, state) = (&newest.commit, draft.state());
     let commit = head.as_str();
-    let versions = server.store.versions(id).await?;
-    let ready = ready(&revisions);
-    let shown = server.passed(ready.map(|(_, build)| build)).await?;
-    let current_videos = shown.as_ref().zip(ready).map(|(shown, (revision, _))| {
-        tab_videos(&project, shown, |video| {
-            server.revision_link(&project, branch, revision.number, video)
-        })
+    let current_videos = now.ready.as_ref().map(|(number, shown)| {
+        tab_videos(&project, shown, |video| server.revision_link(&project, branch, *number, video))
     });
-    // An older revision is not of this commit.
-    let of_head = shown.as_ref().filter(|_| current(builds).is_some());
-    let site = of_head.map(|passed| &passed.site);
-    let published = server.published(id).await?;
-    let main = |video: &str| published.as_ref().and_then(|main| main.site.video(video));
+    let published = now.before.published();
     let new_link = |video: &&SiteVideo| {
         matches!(state, DraftState::Open)
-            && main(&video.id).is_some_and(|main| main.link_id != video.link_id)
+            && published
+                .and_then(|main| main.video(&video.id))
+                .is_some_and(|main| main.link_id != video.link_id)
     };
-    let new_links = of_head.into_iter().flat_map(|passed| &passed.site.videos).filter(new_link);
+    let new_links = now.site().into_iter().flat_map(|site| &site.videos).filter(new_link);
     let new_links = new_links.map(|video| video.title.clone()).collect();
-    let href = |video: &str| Some(video_href(&project, branch, video));
-    let base = base_of(server, &project, &versions, head).await?;
-    let published = published.map(|published| published.site);
-    let before = &server.before(&project, &base, published).await?;
-    let link = |video: &str| Some(server.revision_link(&project, branch, newest.number, video));
-    let changes = server.changes_from(&project, (&base, before.base()), site, link, href).await?;
-    let changes = changes.map(|changes| view.shown_changes(changes));
     let version = draft.version.as_ref();
-    let of = DraftSaid {
-        branch,
-        revision: newest.number,
-        version: version.map(|(_, commit)| commit),
-        site,
-        before,
-    };
-    let issues = server.draft_issues(&project, &of, None).await?;
-    let threads = server.threads(id, branch).await?;
-    let open_threads = threads.iter().filter(|thread| thread.open).count();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
-    let missing_version = missing_version(versions.first(), base.commit());
-    let not_publishable =
-        not_publishable(&draft, missing_version, ShownBuild::of(builds), open_threads);
-    let code_changes = view.code_changes_from(request, &project, &base, head).await?;
+    let code_changes = view.code_changes_from(request, &project, &now.base, head).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();
     let squashed = match version {
         Some((_, main)) => {
             let call = VersionCommits { repository, commit: main.clone() };
-            view.squashed(&project, &versions, call).await?
+            view.squashed(&project, &now.versions, call).await?
         }
         None => {
             let call = SquashedBy { repository, commit: head.clone() };
-            view.squashed(&project, &versions, call).await?
+            view.squashed(&project, &now.versions, call).await?
         }
     };
     let errors = match ShownBuild::of(builds) {
@@ -194,7 +254,7 @@ pub async fn draft_page(
         org: project.org.to_string(),
         address: project.address.to_string(),
         commit: commit.to_owned(),
-        shown: ready.map(|(revision, _)| revision.number),
+        shown: now.ready.as_ref().map(|(number, _)| *number),
         newest: rows.remove(0),
         older: rows,
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
@@ -207,16 +267,16 @@ pub async fn draft_page(
         commit_count: squashed.count,
         new_links,
         current: current_videos,
-        changes,
-        base,
+        info: now.ready.as_ref().map(|(_, shown)| info(&shown.site)),
+        changes: now.changes.map(|changes| view.shown_changes(changes)),
+        base: now.base,
         code_changes,
-        issues,
-        threads,
+        issues: now.issues,
+        threads: now.threads,
         takes_comment,
-        missing_version,
-        not_publishable,
+        missing_version: now.missing_version,
+        not_publishable: now.not_publishable.map(|why| why.to_string()),
         refused,
-        info: shown.as_ref().map(|shown| info(&shown.site)),
         name: draft.name,
         branch: draft.branch,
     })

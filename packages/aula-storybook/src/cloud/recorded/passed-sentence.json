@@ -226,12 +226,12 @@
     {
       "ms": 11339,
       "step": "check",
-      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 0 open moves, 6 notes"
+      "text": "bank-funding-and-solvency: 0 errors, 0 warnings, 6 notes"
     },
     {
       "ms": 11339,
       "step": "check",
-      "text": "project: 10 videos, 0 errors, 0 warnings, 0 open moves, 6 notes"
+      "text": "project: 10 videos, 0 errors, 0 warnings, 6 notes"
     },
     {
       "ms": 11339,

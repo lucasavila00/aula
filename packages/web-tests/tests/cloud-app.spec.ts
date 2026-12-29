@@ -36,7 +36,7 @@ import { clockOf } from "../../aula-ui/src/clock.ts";
 import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
-import { pickSetting, press, twiceSpeed } from "../controls.ts";
+import { holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
 import {
   ALL_SOUNDS,
   mediaServer,
@@ -2244,17 +2244,15 @@ test("Info has the same facts in a card and on the page of a video, before and a
   await test.step("a dialog of the page that opens while Info closes keeps the focus, and Escape closes it", async () => {
     const info = player.locator(".build-facts");
     await expect(info).toHaveCount(0);
-    // The dialog gives the focus back at the end of its transition. It is long here: Download opens before that.
-    await player.locator("head").evaluate((head) => {
-      const style = document.createElement("style");
-      style.textContent = "[role=dialog] { transition-duration: 2s !important; }";
-      head.append(style);
-    });
-    await (await openInfo(player)).getByRole("button", { name: "Close" }).click();
+    const dialog = await openInfo(player);
+    // The dialog gives the focus back at the end of its transition: Download opens before that.
+    const endClose = await holdClose(player.locator("[role=dialog]").filter({ has: player.locator(".build-facts") }));
+    await dialog.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Download video" }).click();
     const download = page.getByRole("dialog", { name: "Download video" });
     await expect(download).toBeVisible();
     await expect(info).toHaveCount(1);
+    await endClose();
     await expect(info).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(download).toBeHidden();

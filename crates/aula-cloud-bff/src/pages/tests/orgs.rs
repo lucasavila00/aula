@@ -400,6 +400,8 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
     let inputs = [
         ("list", json!({})),
         ("voices", json!({})),
+        ("project", of_project.clone()),
+        ("draft", of_draft(json!({}))),
         ("remote", of_project.clone()),
         ("show", json!({ "links": [link, revision] })),
         ("watch", json!({ "link": link })),

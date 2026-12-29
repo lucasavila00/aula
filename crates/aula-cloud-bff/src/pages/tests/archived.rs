@@ -259,6 +259,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         body
     };
     let reads = [
+        ("project", of_project.clone()),
+        ("draft", on_draft.clone()),
         ("show", json!({ "links": links })),
         ("watch", json!({ "link": links[0] })),
         ("issues", of_project.clone()),

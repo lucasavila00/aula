@@ -55,8 +55,7 @@ fn open_moves(text: &ChapterText) -> impl Iterator<Item = &Move> {
     text.paragraphs.iter().flat_map(|p| &p.moves).filter(|m| !m.done)
 }
 
-/// The error `show-open-move` of the open move `m`: a video has no hold for a move that is not
-/// written.
+/// The error `show-open-move` of the open move `m`: the picture stands still while the voice speaks.
 fn show_open_move(m: &Move) -> Diagnostic {
     Diagnostic::error(format!("show: the move \"{}\" has no animation yet", m.note))
         .code("show-open-move")

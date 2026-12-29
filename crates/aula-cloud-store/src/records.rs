@@ -7,6 +7,7 @@
 //! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
 
 use std::collections::HashMap;
+use std::fmt::{self, Display, Formatter};
 
 use aula_cloud_contract::{DoneBy, DraftState, RunState};
 use aula_cloud_s2s_contract::{CommitId, not_in_draft};
@@ -356,6 +357,50 @@ pub fn missing_version(newest: Option<&VersionRow>, base: Option<&str>) -> Optio
     newest.filter(|newest| base != Some(newest.commit.as_str())).map(|newest| newest.number)
 }
 
+/// Why nobody can publish a draft. Its text is for a person.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotPublishable {
+    /// It is this version.
+    Published(i64),
+    /// It is closed.
+    Closed,
+    /// It does not have this version, the newest one.
+    Missing(i64),
+    /// Its build waits or runs, or the server starts it by itself.
+    NotReady,
+    /// Its build was refused or stopped.
+    NotBuilt,
+    /// Its build failed.
+    Failed,
+    /// It has this number of open threads.
+    OpenThreads(usize),
+}
+
+impl Display for NotPublishable {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        text.write_str(match self {
+            Self::Published(version) => {
+                return write!(text, "the draft is published as version {version}");
+            }
+            Self::Missing(version) => return text.write_str(&not_in_draft(*version)),
+            Self::OpenThreads(count) => {
+                let count = plural(*count, "open comment", "open comments");
+                return write!(text, "the draft has {count}: close each one, then publish");
+            }
+            Self::Closed => "the draft is closed: it opens again when your agent changes it",
+            Self::NotReady => {
+                "the videos of the draft are not ready yet: publish the draft when they are"
+            }
+            Self::NotBuilt => {
+                "the videos of the draft are not ready: press Retry, and publish the draft when they are"
+            }
+            Self::Failed => {
+                "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it"
+            }
+        })
+    }
+}
+
 /// Why a draft cannot be published, or `None` when it can: it is open, it has the newest version, its build passed, and it
 /// has no open thread. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
 /// number of its open threads. Git refuses more: a draft or a `main` that moved after the review.
@@ -364,36 +409,25 @@ pub fn not_publishable(
     missing: Option<i64>,
     shown: ShownBuild<'_>,
     open_threads: usize,
-) -> Option<String> {
+) -> Option<NotPublishable> {
     if let Some((version, _)) = &draft.version {
-        return Some(format!("the draft is published as version {version}"));
+        return Some(NotPublishable::Published(*version));
     }
     if draft.closed.is_some() {
-        return Some("the draft is closed: it opens again when your agent changes it".to_owned());
+        return Some(NotPublishable::Closed);
     }
     if let Some(version) = missing {
-        return Some(not_in_draft(version));
+        return Some(NotPublishable::Missing(version));
     }
-    let why = match shown {
-        ShownBuild::Passed(_) if open_threads == 0 => return None,
-        ShownBuild::Passed(_) => {
-            return Some(format!(
-                "the draft has {}: close each one, then publish",
-                plural(open_threads, "open comment", "open comments")
-            ));
-        }
-        // The server starts a build that is not there by itself.
-        ShownBuild::None | ShownBuild::Active(_) => {
-            "the videos of the draft are not ready yet: publish the draft when they are"
-        }
+    match shown {
+        ShownBuild::Passed(_) if open_threads == 0 => None,
+        ShownBuild::Passed(_) => Some(NotPublishable::OpenThreads(open_threads)),
+        ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
         ShownBuild::Ended(Build { state: RunState::Refused | RunState::Stopped, .. }) => {
-            "the videos of the draft are not ready: press Retry, and publish the draft when they are"
+            Some(NotPublishable::NotBuilt)
         }
-        ShownBuild::Ended(_) => {
-            "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it"
-        }
-    };
-    Some(why.to_owned())
+        ShownBuild::Ended(_) => Some(NotPublishable::Failed),
+    }
 }
 
 /// The number of the open threads of a draft.

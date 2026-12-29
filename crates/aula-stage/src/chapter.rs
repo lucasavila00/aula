@@ -1227,7 +1227,7 @@ impl Chapter {
             return;
         }
         // A paragraph with no move of its own function (every move open, an animatic) has no
-        // picture drawn at all yet: `aula check` counts its open moves instead. A paragraph
+        // picture drawn at all yet: `aula check` gives an error for each of its open moves instead. A paragraph
         // whose moves ran and left the stage empty is checked.
         if paragraph.moves.iter().all(|m| !m.done) {
             return;

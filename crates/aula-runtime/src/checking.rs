@@ -388,7 +388,7 @@ impl Checking {
             parts: vec![],
             keeps: DrawKeeps::Timeline,
             warnings_are_errors: json.warnings_are_errors,
-            open_moves_are_errors: false,
+            open_moves_are_errors: true,
         }
     }
 
@@ -398,7 +398,12 @@ impl Checking {
         let id = &selected.one()?.id;
         let plan = run_targets(self.project.video(id)?.count(), &command.positional)?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
-        let video = VideoToCheck { warnings_are_errors: false, ..self.video(id, loaded, plan) };
+        // The view of the author: a move that is not written yet stops nothing.
+        let video = VideoToCheck {
+            warnings_are_errors: false,
+            open_moves_are_errors: false,
+            ..self.video(id, loaded, plan)
+        };
         let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
         let made = made_of(&steps, &self.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
@@ -519,9 +524,7 @@ impl Checking {
                 let keeps = if cloud { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let kept = to.as_ref().map(|_| loaded.clone());
                 let listed = selected.videos.iter().find(|video| video.id == *id).cloned();
-                let open_moves_are_errors = *command == CommandName::Export;
-                let video = self.video(id, loaded, plan);
-                let video = VideoToCheck { keeps, open_moves_are_errors, ..video };
+                let video = VideoToCheck { keeps, ..self.video(id, loaded, plan) };
                 let mut written = None;
                 let (scene, coming) = (thumbnail.clone(), thumbnail);
                 let parts = async {

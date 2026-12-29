@@ -3645,8 +3645,8 @@ export interface TimelineItem {
   readonly [ITEM]: TimelineItemData;
 }
 
-/** ``show`note``25%` ``: an open move (no animation yet). Called with its move function, it
- * returns the move: ``show`note``25%`((s) => { … })``. */
+/** ``show`note``25%` ``: an open move (no animation yet), an error of `aula check`. Called with its
+ * move function, it returns the move: ``show`note``25%`((s) => { … })``. */
 export interface OpenMove extends TimelineItem {
   (move: (s: Scene) => void): TimelineItem;
 }
