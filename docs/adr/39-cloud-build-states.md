@@ -6,7 +6,7 @@ A person can retry each failed commit, and a crash of the server loses no build.
 
 ## A run
 
-A run is one row of the table `runs` and one function, which goes from the start to the end.
+A run is one row of the table `runs`. While it runs, it also has one task in the memory of the server, which does its work from the start to the end.
 
 - `runs` has what each run has: who asked for it, its place, its state, its step, its times, its report and its log. The input and the result are in the table of the task.
 - The queue does not know a kind. It gives the work to the code of the kind ([`tasks.rs`](../../crates/aula-cloud-git-build/src/tasks.rs)). The kinds are one enum, and there is no plug-in system.
@@ -52,10 +52,21 @@ Git has a commit before the database has its build. So the server can stop betwe
 The rows are the queue ([`queue.rs`](../../crates/aula-cloud-git-build/src/queue.rs)). No memory has a run that waits, so it keeps its place when the server stops.
 
 - First in, first out, for all the kinds together.
-- The queue starts a run when fewer than `buildsAtOnce` run.
 - A run stops after 60 minutes.
 
-The code of a run writes to its rows only while the run is `running`. So the first end stays, and after a stop by a person it writes nothing more.
+One function, `reconcile`, compares the rows with the tasks of the server, and does what is missing. It runs at the start of the server, at the end of each run, and each second. It makes these true, in this order:
+
+| What must be true | What it does when it is not |
+| --- | --- |
+| The row of a run that works has its step and its new lines. | It writes them. |
+| A task works only while its row is `running`. | A person stopped the run: it ends the task, which kills its programs. |
+| Each row that is `running` has a task. | It ends the run as [lost](#a-lost-run). |
+| `buildsAtOnce` runs work, or no run waits. | It starts the run with the place 1. A task that a person stopped keeps its place until its end. |
+| The log of a run that ended is in the bucket. | It moves the log. |
+
+Each step reads what is true now. So the server can stop at any point, and the next `reconcile` does the rest. An error of one run does not stop the others: the server writes it to its log, and the next `reconcile` tries again.
+
+The task of a run writes no row of the queue. It gives back how it ended, and `end` ([`running.rs`](../../crates/aula-cloud-git-build/src/running.rs)) writes the result, the end, the last lines of the log and the next run in one transaction. `end` changes only a row that is `running`. So the first end stays.
 
 ## A run that the server stopped
 
@@ -65,7 +76,7 @@ A step stops at once. The sentences that are complete stay in the volume `builds
 
 ### A lost run
 
-One server has the queue ([ADR 46](46-cloud-server.md)). So a run that is `running` and that this server does not know in its memory is lost, for example after a crash. The queue ends it in the same way.
+One server has the queue ([ADR 46](46-cloud-server.md)). So a run that is `running` and that this server does not know in its memory is lost. The queue ends it in the same way. A run is lost after a crash of the server, after a panic of its task, and when its end could not be written.
 
 - After a lost run there is one new run at most. So a build that makes the server crash runs two times, and then a person retries.
 - An archived project gets no new run.

@@ -192,7 +192,7 @@ impl Install {
             }
             files
         };
-        let queue = queue::start(&git_build).await;
+        let queue = queue::start(&git_build);
         let mut install = Self {
             server,
             git_build,
@@ -263,27 +263,14 @@ impl Install {
         (server, git_build, [app, git])
     }
 
-    /// Takes the one place of the queue, until `free`. The queue ends no build that it did not start, but for those of the
-    /// server before it.
-    pub async fn occupy(&self) {
-        // No page shows a project with no address.
-        self.sql("INSERT INTO projects (id, org, name) SELECT '00000000-0000-0000-0000-000000000000', id, 'occupied' FROM orgs").await;
-        self.sql(
-            r#"WITH task AS (
-                 INSERT INTO tasks (project, kind, key)
-                 VALUES ('00000000-0000-0000-0000-000000000000', 'build', 'occupied') RETURNING id
-               ), build AS (
-                 INSERT INTO builds (task, branch, "commit", subject) SELECT id, 'draft', '0', '' FROM task
-               )
-               INSERT INTO runs (task, asked_by, platform, state, created_at)
-               SELECT id, 'ana', 'web', 'running', '2026-01-01T00:00:00.000Z' FROM task"#,
-        )
-        .await;
+    /// Stops the queue: each new run waits, until `start_queue`.
+    pub async fn stop_queue(&mut self) {
+        self.queue.abort();
+        assert!((&mut self.queue).await.unwrap_err().is_cancelled());
     }
 
-    pub async fn free(&self) {
-        self.sql("DELETE FROM tasks WHERE key = 'occupied'").await;
-        self.sql("DELETE FROM projects WHERE name = 'occupied'").await;
+    pub fn start_queue(&mut self) {
+        self.queue = queue::start(&self.git_build);
     }
 
     /// The report of an ended run.
@@ -336,8 +323,7 @@ impl Install {
             server.abort();
             assert!(server.await.unwrap_err().is_cancelled());
         }
-        self.queue.abort();
-        assert!((&mut self.queue).await.unwrap_err().is_cancelled());
+        self.stop_queue().await;
         self.server.store.database.close().await;
         // An open connection can keep the stopped server in the process of the test.
         self.git_build._data_lock.unlock().unwrap();
@@ -355,7 +341,7 @@ impl Install {
             port,
         )
         .await;
-        self.queue = queue::start(&self.git_build).await;
+        self.start_queue();
         self.http = client();
     }
 
@@ -981,7 +967,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
     install.narrator("aula/dora-pt");
     install.sign_in().await;
-    install.occupy().await;
+    install.stop_queue().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     // Why the page of the draft does not let a person publish it.
@@ -994,7 +980,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let why = "the videos of the draft are not ready yet: publish the draft when they are";
     assert_eq!(not_publishable(&install).await, json!([why, null]));
     let active = install.retry(&commit).await.unwrap_err();
-    install.free().await;
+    install.start_queue();
     assert_eq!(active, format!("run {id} makes {} now", install.run(id).await.task.name()));
     assert_eq!(install.ended(id).await.0, "Failed");
     let why = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
@@ -1013,7 +999,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
              UPDATE builds SET site = NULL",
         )
         .await;
-    install.queue = queue::start(&install.git_build).await;
+    install.start_queue();
     let (state, error) = install.ended(id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the run."), "{error}");
@@ -1181,7 +1167,7 @@ async fn a_signed_in_person_reads_the_log_of_a_build_while_it_runs() {
     let code = r#"console.log("  12:3 warning[layout-tiny]: tiny text\n  14:1 error[layout-frame]: out of the frame");
 console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     install.fakes.files.insert("video-theme.ts".to_owned(), support::video_theme(code));
-    install.occupy().await;
+    install.stop_queue().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let page = run_page(id.key());
@@ -1191,7 +1177,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     let queue = queue.as_array().unwrap().iter();
     let queue: Vec<_> = queue.map(|line| (&line["step"], &line["text"])).collect();
     assert_eq!(queue, [(&json!("queue"), &Value::Null)]);
-    install.free().await;
+    install.start_queue();
     let script = json!(r"\u{1b}[31m<script>alert(1)</script>\u{1b}[0m");
     let shown = async {
         loop {
@@ -1283,12 +1269,13 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
 async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     const DRAFT: &str = "/acme/projects/finance/drafts/draft";
-    let install = Install::new(10).await;
-    let (server, app) = (&install.server, install.server.settings.app_url.url.clone());
+    let mut install = Install::new(10).await;
+    let server = &install.server.clone();
+    let app = server.settings.app_url.url.clone();
     install.sign_in().await;
 
     // Before the build passed.
-    install.occupy().await;
+    install.stop_queue().await;
     let commit = install.push().await;
     let id = install.build(&commit, 1).await;
     let draft = json!({ "address": "finance", "branch": "draft", "commit": commit, "base": null });
@@ -1302,7 +1289,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let chat = server.person_of(CHAT).await;
     let loading = crate::card::watch(server, &chat, &link).await.unwrap().ok().unwrap();
     assert_eq!(loading.data, json!({ "state": "loading" }));
-    install.free().await;
+    install.start_queue();
     assert_eq!(install.ended(id).await.0, "Passed");
     // The card of an open draft opens the page of the draft.
     let open = crate::card::show(server, &chat, std::slice::from_ref(&link)).await.unwrap();
@@ -1351,9 +1338,10 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
 
     // Its Retry of the web app answers while the run waits for its place. Two at the same time make one run.
     install.stopped(&commit).await;
-    install.occupy().await;
-    let retry = |run: i64| install.act("run/retry", json!({ "run": run }));
-    let (one, two) = tokio::join!(retry(id.key()), retry(id.key()));
+    install.stop_queue().await;
+    let retry =
+        async |install: &Install, run: i64| install.act("run/retry", json!({ "run": run })).await;
+    let (one, two) = tokio::join!(retry(&install, id.key()), retry(&install, id.key()));
     let (made, refused) = if one.0 == SEE { (one, two) } else { (two, one) };
     let next = install.build(&commit, 2).await;
     let path = run_page(next.key());
@@ -1363,16 +1351,16 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     };
     let why = "there is nothing to retry: load the page again to see what is ready".to_owned();
     assert_eq!(message(refused), (StatusCode::CONFLICT, why.clone()));
-    assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why.clone()));
+    assert_eq!(message(retry(&install, next.key()).await), (StatusCode::CONFLICT, why.clone()));
     let props = install.props(&path).await;
     assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("queued"), &json!(false)));
-    install.free().await;
+    install.start_queue();
     assert_eq!(install.ended(next).await.0, "Passed");
     let props = install.props(&path).await;
     assert_eq!((&props["run"]["state"], &props["retryable"]), (&json!("passed"), &json!(false)));
-    assert_eq!(message(retry(next.key()).await), (StatusCode::CONFLICT, why));
+    assert_eq!(message(retry(&install, next.key()).await), (StatusCode::CONFLICT, why));
     let why = "there is no run 7000 in the projects that you can read";
-    assert_eq!(message(retry(7000).await), (StatusCode::NOT_FOUND, why.to_owned()));
+    assert_eq!(message(retry(&install, 7000).await), (StatusCode::NOT_FOUND, why.to_owned()));
 
     // The view of the cards.
     let (_, tools) = install.mcp("tools/list", json!({})).await;
@@ -1458,17 +1446,15 @@ const REPAIRED: &str = "DROP FUNCTION broken CASCADE";
 #[tokio::test(flavor = "multi_thread")]
 async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     const DRAFT: &str = "/acme/projects/finance/drafts/draft";
-    let install = Install::new(10).await;
+    let mut install = Install::new(10).await;
     install.sign_in().await;
     install.server.add_person("bruno", "bruno@acme.com").await;
-    let server = &install.server;
+    let server = &install.server.clone();
     let row = |person: &str, platform: &str, kind: &str| {
         (person.to_owned(), platform.to_owned(), kind.to_owned())
     };
-    let builds = async |commit: &str| {
-        let project = install.finance().await;
-        server.store.builds_of(&project, commit).await.unwrap().len()
-    };
+    let project = install.finance().await;
+    let builds = async |commit: &str| server.store.builds_of(&project, commit).await.unwrap().len();
     let not_built = |props: &Value| {
         let check = props.get("newest").unwrap_or(&props["commit"])["check"].clone();
         assert_eq!(check, json!(null));
@@ -1509,7 +1495,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
 
     // The push comes again, two times at the same moment: one build. The page of the draft and of the commit show it while it
     // waits.
-    install.occupy().await;
+    install.stop_queue().await;
     let (one, two) =
         tokio::join!(install.pushed("bruno", &commit), install.pushed("bruno", &commit));
     let told = [one.unwrap(), two.unwrap()].concat();
@@ -1520,7 +1506,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     };
     waits(&install.props(DRAFT).await["newest"]["check"]);
     waits(&install.props(&of_commit).await["commit"]["check"]);
-    install.free().await;
+    install.start_queue();
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
     // This push started no build.
     let told = install.pushed("bruno", &commit).await.unwrap();

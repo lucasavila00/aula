@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT stalled,\n             EXISTS (SELECT 1 FROM tasks JOIN projects ON projects.id = project\n               WHERE tasks.id = task AND archived_at IS NULL) AS \"open!\"\n           FROM runs WHERE id = $1 AND state = 'running'\n           FOR UPDATE",
+  "query": "SELECT stalled,\n                 EXISTS (SELECT 1 FROM tasks JOIN projects ON projects.id = project\n                   WHERE tasks.id = task AND archived_at IS NULL) AS \"open!\"\n               FROM runs WHERE id = $1 AND state = 'running'\n               FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "3b74dc5fedac67c19be83511d0943ff3096c8c04bd252e0721c64813229b0e46"
+  "hash": "ae3f591d2f5d63db6b7892ce4185fa4251a845ef67a0b49dd1927aa5a3e11024"
 }
