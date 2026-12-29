@@ -1246,6 +1246,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     await page.goto(new URL(path, server.url).href);
     const [texts, hrefs]: [string[], string[]] = [[], []];
     const look = async () => {
+      await settled(page);
       texts.push(await main.innerText());
       const valuesOf = (name: string) =>
         main.locator(`[${name}]`).evaluateAll((all, key) => all.map((one) => one.getAttribute(key) ?? ""), name);
@@ -1505,7 +1506,7 @@ const controlsOf = (page: Page) =>
   }, CONTROLS);
 
 /** Waits until the page ended its own changes: for three frames nothing changes or scrolls, no menu or dialog opens or
- * closes, and no part waits for its data. */
+ * closes, and no part waits for its data or for its file (`lazy`). */
 const settled = (page: Page): Promise<void> =>
   page.evaluate(
     () =>
@@ -1513,7 +1514,23 @@ const settled = (page: Page): Promise<void> =>
         const popups = ["dialog", "alertdialog", "menu", "listbox"].map((role) => `[role=${role}][data-closed]`);
         const changing = ["[data-starting-style]", "[data-ending-style]", "[aria-busy=true]", "[data-status=loading]"];
         const parts = [...popups, ...changing].join();
+        const app = Object(document.querySelector("#app"));
+        /** Whether React shows no page yet, or a `Suspense` waits for a part. Nothing in the document tells it: a `Suspense` can show
+         * nothing while it waits, and React shows a part that is ready only 300 ms after it showed the one before. */
+        const waits = (): boolean => {
+          const container = Object.keys(app).find((key) => key.startsWith("__reactContainer$")) ?? "";
+          const fibers: unknown[] = [Reflect.get(Object(Reflect.get(Object(app[container]), "stateNode")), "current")];
+          if (fibers[0] == null) return true;
+          for (let fiber = fibers.pop(); fiber != null; fiber = fibers.pop()) {
+            const { tag, memoizedState, child, sibling } = Object(fiber);
+            // The tag of a `Suspense`, which has a state only while it waits.
+            if (tag === 13 && memoizedState != null) return true;
+            fibers.push(...[sibling, child].filter((one) => one != null));
+          }
+          return false;
+        };
         let still = 0;
+        let waiting = false;
         const changed = (): void => {
           still = 0;
         };
@@ -1527,7 +1544,8 @@ const settled = (page: Page): Promise<void> =>
           const part = [...document.querySelectorAll(parts)].find(
             (one) => one.closest("[hidden]") == null && one.checkVisibility(),
           );
-          still = part == null ? still + 1 : 0;
+          waiting = waits();
+          still = part == null && !waiting ? still + 1 : 0;
           if (still <= 3 && now - start < 5000) {
             requestAnimationFrame(frame);
             return;
@@ -1535,8 +1553,11 @@ const settled = (page: Page): Promise<void> =>
           observer.disconnect();
           document.removeEventListener("scroll", changed, { capture: true });
           if (still > 3) done();
-          else
-            fail(new Error(`the page changes for more than 5 s: ${part?.outerHTML.slice(0, 200) ?? "no known part"}`));
+          else {
+            const known =
+              part?.outerHTML.slice(0, 200) ?? (waiting ? "a Suspense waits for its part" : "no known part");
+            fail(new Error(`the page changes for more than 5 s: ${known}`));
+          }
         };
         requestAnimationFrame(frame);
       }),
@@ -1654,6 +1675,10 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   }
   expect(wrong).toEqual([]);
   expect(known.size).toBeGreaterThan(100);
+  // The chart of the page Narration loads after the page (`lazy`): the first visit waits for it.
+  expect([...known].filter((id) => id.startsWith("Narration ") && id.endsWith("clara@acme.test$26.75"))).toHaveLength(
+    1,
+  );
 });
 
 test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
