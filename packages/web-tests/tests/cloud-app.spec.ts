@@ -844,7 +844,8 @@ test("each member sees on a project if it is private, unlisted or public, and no
   // Each tab of a project has it beside its title, and it is no link.
   const beside = page.getByRole("heading", { level: 1 }).locator("..");
   for (const level of ["admin", "write"] as const)
-    for (const [visibility, [word]] of Object.entries(WORDS) as [keyof typeof WORDS, (typeof WORDS)["private"]][]) {
+    for (const visibility of ["private", "public-unlisted", "public-listed"] as const) {
+      const [word] = WORDS[visibility];
       shown = { ...projectCodeModeOff, bar: { ...bar, level }, project: { ...project, visibility } };
       await open("/acme/projects/demo-videos");
       await expect(beside.getByText(word, { exact: true })).toBeVisible();
