@@ -378,11 +378,13 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
 /// The work passes, and its end cannot be written: the run gives nothing, and the next one makes the build.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_passed_and_has_no_end_starts_again() {
-    let install = Install::new(10).await;
+    let mut install = Install::new(10).await;
     install.fakes.shared.unspoken.send_replace(Some(("", None)));
     let commit = install.push().await;
     let first = install.build(&commit, 1).await;
     until(BUILT, "a request for speech", async || install.asked() > 0).await;
+    install.fakes.files.insert("push.txt".to_owned(), "the next one".to_owned());
+    let waits = install.push().await;
     install.sql("ALTER TABLE run_log RENAME TO away").await;
     install.fakes.shared.unspoken.send_replace(None);
     // The end of the work removes its folder.
@@ -391,16 +393,21 @@ async fn a_build_that_passed_and_has_no_end_starts_again() {
     })
     .await;
     sleep(Duration::from_secs(2)).await;
-    let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
-    assert_eq!(install.states().await, [row(1, "running")]);
-    assert_eq!(install.build_row(&commit, 1).await.site, None);
+    let row = |commit: &str, n: i64, state: &str| (commit.to_owned(), n, state.to_owned());
+    // It keeps the one place.
+    assert_eq!(install.states().await, [row(&commit, 1, "running"), row(&waits, 1, "queued")]);
+    let sites = sqlx::query_scalar("SELECT COUNT(*) FROM builds WHERE site IS NOT NULL");
+    let sites: i64 = sites.fetch_one(&install.server.store.database).await.unwrap();
+    assert_eq!(sites, 0);
 
     install.sql("ALTER TABLE away RENAME TO run_log").await;
     let (state, error) = install.ended(first).await;
     assert_eq!(state, "Stopped");
     assert!(error.ends_with(AGAIN), "{error}");
     assert_eq!(install.ended(install.build(&commit, 2).await).await.0, "Passed");
-    assert_eq!(install.states().await, [row(1, "stopped"), row(2, "passed")]);
+    assert_eq!(install.ended(install.build(&waits, 1).await).await.0, "Passed");
+    let states = [row(&commit, 1, "stopped"), row(&waits, 1, "passed"), row(&commit, 2, "passed")];
+    assert_eq!(install.states().await, states);
 }
 
 /// The server stops after a log is in the bucket and before its rows are gone.

@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE runs SET state = 'running', started_at = now()\n                   WHERE id = (SELECT run FROM queue WHERE place = 1)\n                     AND state = 'queued'\n                     AND $1 > (SELECT COUNT(*) FROM runs WHERE state = 'running' AND id <> ALL($2))\n                   RETURNING id AS \"id: RunId\",\n                     (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS \"waited!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: RunId",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "runs",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "waited!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "32fd1a225e242bf0f66abf48f15c9971f4b9f67288eb0a53f9c5183e836395f7"
+}

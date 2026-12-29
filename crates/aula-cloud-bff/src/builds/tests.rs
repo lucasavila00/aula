@@ -1818,7 +1818,7 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
             .await
             .unwrap()
     );
-    // The two builds come to their end, and wait there for a transaction that has the link id.
+    // The end of the first build waits for a transaction that has the link id. The end of the second one comes after it.
     let database = &install.server.store.database;
     let mut first = database.begin().await.unwrap();
     sqlx::query("INSERT INTO link_ids (org, link_id, project) SELECT org, $1, id FROM projects WHERE id = $2")
@@ -1832,9 +1832,9 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
     let (_, copy) = push_draft(&install, "copy", "first", None).await;
     let waiting = "SELECT COUNT(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
-    support::until(support::BUILT, "the end of the two builds", async || {
+    support::until(support::BUILT, "the end of a build", async || {
         let waiting: i64 = sqlx::query_scalar(waiting).fetch_one(database).await.unwrap();
-        waiting == 2
+        waiting == 1
     })
     .await;
     first.rollback().await.unwrap();
