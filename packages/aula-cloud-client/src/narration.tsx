@@ -109,17 +109,16 @@ function Result({ result }: { readonly result: SpeechResult }) {
 /** What asked for a sentence: a build, whose run or project the row opens, or a narration URL. */
 function From({
   capabilities,
-  build,
+  from,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly build: SpeechCall["build"];
+  readonly from: SpeechCall["from"];
 }) {
-  if (build == null) return "Computer";
-  return build.href == null ? (
-    build.name
-  ) : (
-    <RowLink capabilities={capabilities} href={build.href}>
-      {build.name}
+  if (from.kind === "computer") return "Computer";
+  if (from.kind === "hidden") return "Hidden project";
+  return (
+    <RowLink capabilities={capabilities} href={from.href}>
+      {from.name}
     </RowLink>
   );
 }
@@ -166,7 +165,7 @@ export function CallsTable({
           {calls.map((call, at) => {
             const time = <LocalTime capabilities={capabilities} time={call.time} />;
             const voice = <Marked text={call.voice} words={words} />;
-            const from = <From capabilities={capabilities} build={call.build} />;
+            const from = <From capabilities={capabilities} from={call.from} />;
             const result = <Result result={call.result} />;
             const cost = dollars(call.cost);
             return (

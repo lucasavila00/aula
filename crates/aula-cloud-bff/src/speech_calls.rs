@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{
-    BuildOfCall, DayCost, PROJECT, PageAfter, PersonCost, Speaker, Speakers, SpeechCall,
+    DayCost, PROJECT, PageAfter, PersonCost, Speaker, Speakers, SpeechCall, SpeechFrom,
     SpeechResult, VoiceCost,
 };
 use aula_cloud_store::iso;
@@ -82,8 +82,7 @@ macro_rules! calls {
     ($is_there:literal, $order:literal, $seen:expr, $words:expr, $call:expr, $many:expr, $skip:expr) => {
         sqlx::query!(
             r#"SELECT calls.id, at, email, voice, text, result AS "result: ResultColumn", cost_microdollars,
-                 run AS "run: RunId", project AS "project?: ProjectId",
-                 projects.name AS "project_name?"
+                 run AS "run: RunId", project AS "project?: ProjectId"
                FROM (SELECT id, at, person, voice, text, result, cost_microdollars, run
                  FROM speech_calls
                  WHERE org = $1 AND ($2::TEXT IS NULL OR person = $2)
@@ -96,7 +95,6 @@ macro_rules! calls {
                 + " LIMIT $5 OFFSET $6) calls
                  JOIN people ON people.id = person
                  LEFT JOIN runs ON runs.id = run LEFT JOIN tasks ON tasks.id = task
-                 LEFT JOIN projects ON projects.id = project
                ORDER BY calls.id DESC",
             $seen.member.org.id.key(),
             $seen.person,
@@ -139,23 +137,24 @@ impl Server {
         let mut calls = Vec::new();
         for row in page.items {
             let project = projects.iter().find(|project| Some(&project.id) == row.project.as_ref());
-            let code_mode = seen.member.person.code_mode;
-            let build = row.run.zip(row.project_name).map(|(run, name)| BuildOfCall {
-                name: if code_mode { format!("Run {}", run.key()) } else { name },
-                href: project.map(|project| {
-                    if code_mode {
-                        run_href(project, run)
-                    } else {
-                        PROJECT.href(&path_of(project), &())
-                    }
-                }),
-            });
+            let from = match (row.run, project) {
+                (None, _) => SpeechFrom::Computer,
+                (Some(_), None) => SpeechFrom::Hidden,
+                (Some(run), Some(project)) if seen.member.person.code_mode => SpeechFrom::Build {
+                    name: format!("Run {}", run.key()),
+                    href: run_href(project, run),
+                },
+                (Some(_), Some(project)) => SpeechFrom::Build {
+                    name: project.name.clone(),
+                    href: PROJECT.href(&path_of(project), &()),
+                },
+            };
             calls.push(SpeechCall {
                 time: iso(row.at),
                 person: row.email,
                 voice: row.voice,
                 text: row.text,
-                build,
+                from,
                 result: row.result.into(),
                 cost: Dollars::of_micros(row.cost_microdollars.try_into()?),
             });

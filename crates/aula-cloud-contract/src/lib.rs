@@ -2009,17 +2009,20 @@ data! {
         /// The id of the voice.
         pub voice: String,
         pub text: String,
-        /// What a build made. Null: a narration URL asked for the sentence.
-        pub build: Option<BuildOfCall>,
+        pub from: SpeechFrom,
         pub result: SpeechResult,
         pub cost: Dollars,
     }
-    /// The build that asked for a sentence.
-    pub struct BuildOfCall {
-        /// `Run 418` with code mode on, and the name of the project with code mode off.
-        pub name: String,
-        /// The page of the run or of the project. Null: the person cannot read the project, which is archived.
-        pub href: Option<String>,
+    /// What asked for a sentence.
+    #[serde(tag = "kind")]
+    pub enum SpeechFrom {
+        /// A narration URL.
+        Computer,
+        /// A build. With code mode on, `Run 418` and the page of the run. With code mode off, the name and the page of the
+        /// project.
+        Build { name: String, href: String },
+        /// A build of an archived project that the person cannot read.
+        Hidden,
     }
     /// The page of the people, only for an admin: each person who signed in, in the order of their emails.
     pub struct PeopleProps {

@@ -1875,6 +1875,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Drafts/,
       /^Issues/,
       "Activity",
+      "Narration",
       "People Admin",
     ]);
     await section("finance")
@@ -2162,6 +2163,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Drafts/,
       /^Issues/,
       "Activity",
+      "Narration",
       "People Admin",
       "Runs Code mode",
     ]);
@@ -3964,7 +3966,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const noPeople = "Only an admin can see the people and change a level.";
     await bobPage.goto(ORG);
     const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
-    await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity"]);
+    await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration"]);
     expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
     await expect(bobPage.getByText(noPeople)).toBeVisible();
     // On the settings of a project he sees the controls and why he cannot use them.

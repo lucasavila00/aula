@@ -43,7 +43,9 @@ const voicesOf = (days: readonly DayCost[]): readonly VoiceCost[] => {
   ];
 };
 
-const runAt = (run: number): SpeechCall["build"] => ({
+const COMPUTER = { kind: "computer" } as const;
+const runAt = (run: number): SpeechCall["from"] => ({
+  kind: "build",
   name: `Run ${String(run)}`,
   href: cloudApp.href({
     to: "/{org}/projects/{address}/runs/{run}",
@@ -55,7 +57,7 @@ type Call = readonly [
   person: string,
   voice: string,
   text: string,
-  build: SpeechCall["build"],
+  from: SpeechCall["from"],
   result: SpeechCall["result"],
   cost: number,
 ];
@@ -63,37 +65,29 @@ const CALLS: readonly Call[] = [
   ["22T16:58", CLARA, ZOEY, "A bank does not keep your money in a drawer.", runAt(418), "new", 0.0041],
   ["22T16:58", CLARA, ZOEY, "It lends most of it to other people.", runAt(418), "new", 0.0034],
   ["22T16:58", CLARA, ZOEY, "So what happens when everyone wants it back on the same day?", runAt(418), "cached", 0],
-  ["22T15:20", ANA, MATEO, "The insured line is at 250,000 dollars.", null, "new", 0.0038],
+  ["22T15:20", ANA, MATEO, "The insured line is at 250,000 dollars.", COMPUTER, "new", 0.0038],
   [
     "22T15:19",
     LONG_PERSON,
     "international-division/the-narrator-of-the-annual-report",
     "Each person of the international division who uses a computer that belongs to the company needs the second key, also when they work at home, when they travel to another office, or when they only read the messages of their team on a telephone that they share with another person of the same office, because the second key protects the account and not the computer.",
-    null,
+    COMPUTER,
     "new",
     0.0312,
   ],
-  ["22T15:19", ANA, MATEO, "Above the line, the bank owes you the money, and nobody else does.", null, "failed", 0],
-  [
-    "22T11:02",
-    BEN,
-    ZOEY,
-    "Equity is what is left when the bank has paid all its debts.",
-    { name: "Run 402", href: null },
-    "new",
-    0.0052,
-  ],
+  ["22T15:19", ANA, MATEO, "Above the line, the bank owes you the money, and nobody else does.", COMPUTER, "failed", 0],
+  ["22T11:02", BEN, ZOEY, "Equity is what is left when the bank has paid all its debts.", runAt(402), "new", 0.0052],
   ["21T18:44", DIEGO, ZOEY, "The launch is on Tuesday.", runAt(397), "new", 0.0024],
   ["21T18:44", DIEGO, ZOEY, "You can try the new card for free.", runAt(397), "cached", 0],
   ["21T09:10", ANA, ZOEY, "Bonds pay a fixed amount each year.", runAt(391), "cached", 0],
 ];
 const callsOf = (person: string | null | undefined): readonly SpeechCall[] =>
-  CALLS.filter(([, by]) => person == null || by === person).map(([time, by, voice, text, build, result, cost]) => ({
+  CALLS.filter(([, by]) => person == null || by === person).map(([time, by, voice, text, from, result, cost]) => ({
     time: `2026-12-${time}:00.000Z`,
     person: by,
     voice,
     text,
-    build,
+    from,
     result,
     cost,
   }));
@@ -117,7 +111,7 @@ export const narration: NarrationProps = {
   calls: { items: callsOf(null), previousCursor: null, nextCursor: "after:1" },
 };
 const ofBen = daysOf([BEN]);
-/** Ben, who has the level Write, sees only his own use. */
+/** Ben, who has the level Write, sees only his own use. The project of his build is archived. */
 export const narrationOfMember: NarrationProps = {
   ...narration,
   bar: { ...homePage.bar, level: "write", user: BEN },
@@ -126,7 +120,11 @@ export const narrationOfMember: NarrationProps = {
   person: BEN,
   days: ofBen,
   voices: voicesOf(ofBen).slice(0, 2),
-  calls: { items: callsOf(BEN), previousCursor: null, nextCursor: null },
+  calls: {
+    items: callsOf(BEN).map((call) => ({ ...call, from: { kind: "hidden" } })),
+    previousCursor: null,
+    nextCursor: null,
+  },
 };
 /** Ana used all of the hour and of the day. */
 export const fullPlan: NarrationProps = {
@@ -153,7 +151,10 @@ export const narrationPlain: NarrationProps = {
     ...narration.calls,
     items: narration.calls.items.map((call) => ({
       ...call,
-      build: call.build == null ? null : { name: PROJECT_NAME, href: `/acme/projects/${ADDRESS}` },
+      from:
+        call.from.kind !== "build"
+          ? call.from
+          : { kind: "build", name: PROJECT_NAME, href: `/acme/projects/${ADDRESS}` },
     })),
   },
 };

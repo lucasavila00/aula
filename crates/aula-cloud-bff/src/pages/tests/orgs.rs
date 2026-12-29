@@ -14,8 +14,15 @@ use crate::orgs::tests::address;
 
 const DRAFT: &str = "ana/more-bonds";
 /// What only a person of `acme` can read.
-const SECRETS: [&str; 5] =
-    [ANA, "Money course", "Too fast.", "Say who speaks.", "The interest is on 100."];
+const SECRETS: [&str; 7] = [
+    ANA,
+    "Money course",
+    "Too fast.",
+    "Say who speaks.",
+    "The interest is on 100.",
+    "The coupon is 5.",
+    "acme/coupon",
+];
 
 /// The project `finance` of `acme`, and `beta`, an organization that Carl made. `beta` has a project `finance` too, with
 /// nothing in it.
@@ -41,6 +48,7 @@ impl Two {
         assert_eq!(install.act("project/rename", rename).await.0, StatusCode::SEE_OTHER);
         let film = finance.film().await;
         let build = install.run("finance", &finance.draft).await;
+        install.spoke("ana", Some(build), "acme/coupon", "The coupon is 5.", 4100).await;
         let link_id = finance.link_id("bonds").await;
         let database = &install.server.store.database;
         let one = async |query: &'static str| {
@@ -94,7 +102,9 @@ impl Two {
 
     /// `text` with the ids of `ids` that nothing has.
     fn with_no_ids(&self, text: &str) -> String {
-        self.ids().iter().fold(text.to_owned(), |text, (id, none)| text.replace(id, none))
+        // The address of the page Narration repeats the person of the question.
+        let text = text.replace("person=ana", "person=eve");
+        self.ids().iter().fold(text, |text, (id, none)| text.replace(id, none))
     }
 
     /// The answer to `asked`, a question to `beta`, has nothing of `acme` but what the question has.
@@ -337,6 +347,8 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
         ),
         ("activity/show", json!({ "view": "all", "query": {}, "cursor": null })),
+        // Carl is the admin of `beta`, so the filter of a person works for him.
+        ("narration/show", json!({ "query": { "person": "ana" }, "cursor": null })),
         ("people/show", list),
         ("projects/show", page),
         ("people/level", json!({ "person": "ana", "level": "write", "query": {} })),

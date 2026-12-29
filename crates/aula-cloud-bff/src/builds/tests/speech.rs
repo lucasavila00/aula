@@ -153,7 +153,10 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
     let rows = calls.as_array().unwrap().iter().map(|call| {
         assert_eq!((&call["voice"], &call["text"]), (&json!(VOICE), &json!(SENTENCE)));
-        assert_eq!((&call["person"], &call["build"]), (&json!("ana@acme.com"), &json!(null)));
+        assert_eq!(
+            (&call["person"], &call["from"]),
+            (&json!("ana@acme.com"), &json!({ "kind": "computer" }))
+        );
         (call["result"].as_str().unwrap(), call["cost"].as_f64().unwrap())
     });
     assert_eq!(rows.collect::<Vec<_>>(), [("cached", 0.0), ("cached", 0.0), ("new", 0.0041)]);
@@ -198,16 +201,17 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     assert_eq!(of_build, rows.map(|(row, text)| format!("ana {row} {text}")));
     // A build has the name of its project, and the number of its run with code mode on.
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
-    let of_project = json!({ "name": "finance", "href": "/acme/projects/finance" });
-    assert_eq!((calls.as_array().unwrap().len(), &calls[0]["build"]), (3, &of_project));
+    let of_project =
+        json!({ "kind": "build", "name": "finance", "href": "/acme/projects/finance" });
+    assert_eq!((calls.as_array().unwrap().len(), &calls[0]["from"]), (3, &of_project));
     install.sql("UPDATE people SET code_mode = TRUE").await;
     let calls = install.props("/acme/narration").await["calls"]["items"].take();
     let run: i64 = sqlx::query_scalar("SELECT run FROM speech_calls LIMIT 1")
         .fetch_one(&install.server.store.database)
         .await
         .unwrap();
-    let of_run = json!({ "name": format!("Run {run}"), "href": format!("/acme/projects/finance/runs/{run}") });
-    assert_eq!(calls[0]["build"], of_run);
+    let of_run = json!({ "kind": "build", "name": format!("Run {run}"), "href": format!("/acme/projects/finance/runs/{run}") });
+    assert_eq!(calls[0]["from"], of_run);
     install.sql("UPDATE people SET code_mode = FALSE").await;
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.

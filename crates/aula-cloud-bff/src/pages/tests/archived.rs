@@ -248,6 +248,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
     let build = install.run("finance", &finance.draft).await;
     let film = finance.film().await;
+    for person in ["ana", "bruno"] {
+        install.spoke(person, Some(build), "acme/zoey", "A bond pays.", 4100).await;
+    }
     let video = &*install.video("finance", "bonds").await;
     let links = [
         format!("http://app.test{video}"),
@@ -380,6 +383,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "downloads/show",
         "runs/show",
         "activity/show",
+        "narration/show",
         "people/show",
         "projects/show",
         "people/level",
@@ -427,6 +431,29 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         assert_eq!(done, (StatusCode::SEE_OTHER, json!("/")), "{action}");
         assert_eq!(answer("bruno", action, &ended).await.0, StatusCode::NOT_FOUND, "{action}");
     }
+    // The sentences of its builds stay. Only an admin gets the project and the run of them.
+    let list = json!({ "query": {}, "cursor": null });
+    let page = "/acme/projects/finance";
+    let of_ana = [
+        ("finance".to_owned(), page.to_owned()),
+        (format!("Run {build}"), format!("{page}/runs/{build}")),
+    ];
+    for (code_mode, (name, href)) in [false, true].into_iter().zip(of_ana) {
+        for person in ["ana", "bruno"] {
+            let turn = json!({ "codeMode": code_mode, "back": "/" });
+            assert_eq!(install.act_of(person, "code-mode", turn).await.0, StatusCode::SEE_OTHER);
+        }
+        let (_, all) = install.act_of("ana", "narration/show", list.clone()).await;
+        let from = json!({ "kind": "build", "name": name, "href": href });
+        let calls = all["props"]["calls"]["items"].as_array().unwrap();
+        assert_eq!((calls.len(), &calls[0]["from"], &calls[1]["from"]), (2, &from, &from));
+        let (_, own) = install.act_of("bruno", "narration/show", list.clone()).await;
+        let calls = own["props"]["calls"]["items"].as_array().unwrap();
+        assert_eq!((calls.len(), &calls[0]["text"]), (1, &json!("A bond pays.")));
+        assert_eq!(calls[0]["from"], json!({ "kind": "hidden" }));
+        assert!(!own.to_string().contains("finance"), "{own}");
+    }
+    install.sql("UPDATE people SET code_mode = FALSE").await;
     assert_eq!(install.git(&["ls-remote", "origin"]), heads);
     // `starts` counts the calls of the tools.
     let changed: Vec<_> =

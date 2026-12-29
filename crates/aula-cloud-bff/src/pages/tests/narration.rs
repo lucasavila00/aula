@@ -17,12 +17,11 @@ fn today(props: &Value) -> &Value {
 }
 
 impl Install {
-    /// The person `person` asked for `text` now.
-    async fn spoke(&self, person: &str, voice: &str, text: &str, cost: i64) {
-        let row =
-            "INSERT INTO speech_calls (org, person, at, voice, text, result, cost_microdollars)
-            SELECT id, $1, now(), $2, $3, 'new', $4 FROM orgs";
-        let row = sqlx::query(row).bind(person).bind(voice).bind(text).bind(cost);
+    /// The run `run`, or a narration URL, asked for `text` in `acme` now, for the person `person`.
+    pub async fn spoke(&self, person: &str, run: Option<i64>, voice: &str, text: &str, cost: i64) {
+        let row = "INSERT INTO speech_calls (org, person, at, run, voice, text, result, cost_microdollars)
+            SELECT org, $1, now(), $2, $3, $4, 'new', $5 FROM org_addresses WHERE address = 'acme'";
+        let row = sqlx::query(row).bind(person).bind(run).bind(voice).bind(text).bind(cost);
         row.execute(&self.server.store.database).await.unwrap();
     }
 }
@@ -36,8 +35,8 @@ async fn a_member_sees_only_their_own_sentences_and_an_admin_sees_all() {
     assert_eq!(texts(&empty), [""; 0]);
     assert_eq!((&empty["voices"], today(&empty)), (&json!([]), &json!([])));
 
-    install.spoke("ana", "acme/zoey", "A bond pays.", 4100).await;
-    install.spoke("bruno", "acme/mateo", "A share does not.", 2000).await;
+    install.spoke("ana", None, "acme/zoey", "A bond pays.", 4100).await;
+    install.spoke("bruno", None, "acme/mateo", "A share does not.", 2000).await;
     let (_, all) = install.page_of("ana", "/acme/narration").await;
     assert_eq!(texts(&all), ["A share does not.", "A bond pays."]);
     let both = json!([
@@ -78,9 +77,9 @@ async fn a_member_sees_only_their_own_sentences_and_an_admin_sees_all() {
 async fn the_search_finds_the_words_of_a_sentence_and_the_id_of_a_voice() {
     let install = Install::new().await;
     for at in 0..12 {
-        install.spoke("ana", "acme/zoey", &format!("A ação number {at}."), 0).await;
+        install.spoke("ana", None, "acme/zoey", &format!("A ação number {at}."), 0).await;
     }
-    install.spoke("ana", "acme/mateo", "A bond pays 100% of it.", 0).await;
+    install.spoke("ana", None, "acme/mateo", "A bond pays 100% of it.", 0).await;
     let list = List {
         install: &install,
         page: "/acme/narration",
