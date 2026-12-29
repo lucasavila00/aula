@@ -1215,33 +1215,70 @@ const CONTROLS = [
 /** The page of a video with no player. A message to the player needs the origin of its frame. */
 const withNoPlayer = (props: VideoProps): VideoProps => ({ ...props, frame: "/no-player" });
 
-/** A control of a page: its place in all of them, and its key. The controls of two rows of a list have the same key. */
+/** A control of a page, with its key. The controls of two rows of a list have the same key. */
 interface Control {
-  at: number;
   name: string;
   key: string;
   inBar: boolean;
 }
 
-/** The controls of the page that a person can press: with an open dialog or menu, only those in it. */
-const controlsOf = (page: Page): Promise<Control[]> =>
-  page.locator(CONTROLS).evaluateAll((all) => {
+/** A page that just loaded, and the presses to do on it: the last one after those that make it show. */
+interface Visit {
+  path: string;
+  presses: Control[];
+}
+
+/** The controls of the page that a person can press, with their elements: with an open dialog or menu, only those in it. */
+const controlsOf = (page: Page) =>
+  page.evaluateHandle((selector) => {
     const open = [...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
-      .filter((one) => !one.matches("[data-closed]") && one.checkVisibility({ visibilityProperty: true }))
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
       .at(-1);
-    return all.flatMap((one, at) => {
-      if (
-        one.matches(":disabled, [aria-disabled=true]") ||
-        one.closest("a[href], [inert], [aria-hidden=true], [data-closed]") != null
-      )
-        return [];
-      if (open?.contains(one) === false || !one.checkVisibility({ visibilityProperty: true })) return [];
-      const name = (one.getAttribute("aria-label") ?? one.textContent).trim();
+    return [...document.querySelectorAll(selector)].flatMap((element) => {
+      const off = element.matches(":disabled, [aria-disabled=true]");
+      if (off || element.closest("a[href], [inert], [aria-hidden=true]") != null) return [];
+      if (open?.contains(element) === false || !element.checkVisibility({ visibilityProperty: true })) return [];
+      const name = (element.getAttribute("aria-label") ?? element.textContent).trim();
       const start = name.split(/\s+/).slice(0, 2).join(" ");
-      const key = `${one.tagName} ${one.role ?? ""} ${one.className} ${start}`;
-      return [{ at, name, key, inBar: one.closest(".aula-top-bar") != null }];
+      const key = `${element.tagName} ${element.role ?? ""} ${element.className} ${start}`;
+      return [{ element, control: { name, key, inBar: element.closest(".aula-top-bar") != null } }];
     });
-  });
+  }, CONTROLS);
+
+/** Waits until the page ended its own changes: for three frames nothing changes or scrolls, no menu or dialog opens or
+ * closes, and no part waits for its data. */
+const settled = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const popups = ["dialog", "alertdialog", "menu", "listbox"].map((role) => `[role=${role}][data-closed]`);
+        const changing = ["[data-starting-style]", "[data-ending-style]", "[aria-busy=true]", "[data-status=loading]"];
+        const parts = [...popups, ...changing].join();
+        let still = 0;
+        const changed = (): void => {
+          still = 0;
+        };
+        const observer = new MutationObserver(changed);
+        observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+        document.addEventListener("scroll", changed, { capture: true });
+        let start = 0;
+        const frame = (now: number): void => {
+          if (start === 0) start = now;
+          const part = [...document.querySelectorAll(parts)].find((one) => one.checkVisibility());
+          still = part == null ? still + 1 : 0;
+          if (still <= 3 && now - start < 5000) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          observer.disconnect();
+          document.removeEventListener("scroll", changed, { capture: true });
+          if (still > 3) done();
+          else
+            fail(new Error(`the page changes for more than 5 s: ${part?.outerHTML.slice(0, 200) ?? "no known part"}`));
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
 
 test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
   context,
@@ -1287,55 +1324,90 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   // The button that copies a text.
   await context.grantPermissions(["clipboard-write"]);
   const wrong: string[] = [];
-  /** The presses to do, each on a page that just loaded: the last one after those that make it show. */
-  const queue: { path: string; presses: Control[] }[] = Object.keys(pages).map((path) => ({ path, presses: [] }));
-  const known = new Set<string>();
-  const pressAll = async (): Promise<void> => {
+  /** A tab of the browser. The function loads a page, does the presses, and gives the controls that show then. */
+  const openTab = async () => {
     const page = await context.newPage();
     let [path, pressed] = ["", ""];
     page.on("request", (request) => {
       if (request.method() !== "GET" || request.frame() !== page.mainFrame()) return;
       if (!request.isNavigationRequest() && request.headers()["x-inertia"] == null) return;
       const asked = new URL(request.url()).pathname;
-      if (asked !== path) wrong.push(`${path}: ${pressed} asks for ${asked}`);
+      // The page before this one can load itself again (`ReloadPage`) until the new one is there.
+      if (asked !== path && asked !== new URL(page.url()).pathname) wrong.push(`${path}: ${pressed} asks for ${asked}`);
     });
     page.on("popup", () => wrong.push(`${path}: ${pressed} opens a tab`));
-    /** Until the page shows what the press did. */
-    const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
-    for (let next = queue.shift(); next != null; next = queue.shift()) {
-      const { presses } = next;
-      [path, pressed] = [next.path, presses.map(({ name }) => name).join(", then ")];
+    return async (visit: Visit): Promise<Control[]> => {
+      const { presses } = visit;
+      [path, pressed] = [visit.path, presses.map(({ name }) => name).join(", then ")];
       await page.goto(new URL(path, server.url).href);
       await expect(page.getByRole("banner"), path).toBeVisible();
+      await settled(page);
       for (const { key, name } of presses) {
-        let at = -1;
-        const found = async () => {
-          at = (await controlsOf(page)).find((one) => one.key === key)?.at ?? -1;
-          return at;
-        };
-        await expect.poll(found, `${path}: ${pressed}: ${name}`).not.toBe(-1);
-        await page.locator(CONTROLS).nth(at).click({ timeout: 5000 });
-        await settle();
+        // The element, and not its place in the page: a menu that goes away moves the places of all after it.
+        const controls = await controlsOf(page);
+        const found = await controls.evaluateHandle(
+          (all, of) => all.find(({ control }) => control.key === of)?.element,
+          key,
+        );
+        const element = found.asElement();
+        if (element == null) throw new Error(`${path}: ${pressed}: the page has no ${name}`);
+        await element.click({ timeout: 5000 });
+        await settled(page);
       }
-      for (const control of await controlsOf(page)) {
-        // A control that shows after a press can be one that another page has: they are the same component.
-        const id = presses.length > 0 || control.inBar ? control.key : `${pages[path]?.[0] ?? ""} ${control.key}`;
-        if (known.has(id)) continue;
-        known.add(id).add(control.key);
-        queue.push({ path, presses: [...presses, control] });
-      }
-      if (presses.length > 0) continue;
+      const controls = await (await controlsOf(page)).evaluate((all) => all.map((one) => one.control));
+      if (presses.length > 0) return controls;
       // A row with a listener for the click, at a place of it that is no link.
       pressed = "a row";
       await page.locator("tr, li").evaluateAll((rows) => {
         for (const row of rows) row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       });
-      await settle();
-    }
+      await settled(page);
+      return controls;
+    };
   };
-  await Promise.all(Array.from({ length: 6 }, pressAll));
+  const tabs = await Promise.all(Array.from({ length: 6 }, openTab));
+  const known = new Set<string>();
+  let round: Visit[] = Object.keys(pages).map((path) => ({ path, presses: [] }));
+  while (round.length > 0) {
+    const shows = new Map<Visit, Control[]>();
+    const queue = [...round];
+    await Promise.all(
+      tabs.map(async (controlsAfter) => {
+        for (let visit = queue.shift(); visit != null; visit = queue.shift())
+          shows.set(visit, await controlsAfter(visit));
+      }),
+    );
+    // In the order of the pages, not in that of the tabs: each run then presses the same controls on the same pages.
+    round = round.flatMap((visit) =>
+      (shows.get(visit) ?? []).flatMap((control) => {
+        const { path, presses } = visit;
+        // A control that shows after a press can be one that another page has: they are the same component.
+        const id = presses.length > 0 || control.inBar ? control.key : `${pages[path]?.[0] ?? ""} ${control.key}`;
+        if (known.has(id)) return [];
+        known.add(id).add(control.key);
+        return [{ path, presses: [...presses, control] }];
+      }),
+    );
+  }
   expect(wrong).toEqual([]);
   expect(known.size).toBeGreaterThan(100);
+});
+
+test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
+  const path = "/acme/projects/demo-videos/drafts/b";
+  const shown = { [path]: { component: "Branch", props: () => branchChangesCodeMode } };
+  await using server = await appServer({ version: "1.0.0", visits: [] }, shown, () => true);
+  await page.goto(new URL(path, server.url).href);
+  await page.getByRole("button", { name: "Diff options" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await settled(page);
+  const covered = await page.getByRole("menuitemradio").evaluateAll((items) =>
+    items.flatMap((item) => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(x + width / 2, y + height / 2)) ? [] : [item.textContent];
+    }),
+  );
+  expect(covered).toEqual([]);
 });
 
 test("a middle click on each kind of link opens its page in a new tab, and Download saves the file", async ({

@@ -343,7 +343,8 @@ function HomeTabs({
 
 type ProjectTab = "videos" | "code" | "branches" | "issues" | "history" | "downloads" | "runs" | "settings";
 
-/** A page of the app: the top bar, then the page on its grey background. */
+/** A page of the app: the top bar, then the page on its grey background. `isolate`: the menus and the dialogs are after the
+ * app in the body, with no `z-index`. With no layer of its own, a sticky header of the page (`z-10`) shows above them. */
 function Shell({
   capabilities,
   bar,
@@ -357,7 +358,7 @@ function Shell({
 }) {
   const { url } = usePage();
   return (
-    <div className="min-h-dvh bg-page-canvas">
+    <div className="isolate min-h-dvh bg-page-canvas">
       <DocumentHead head={head} />
       <TopBar
         capabilities={capabilities}
