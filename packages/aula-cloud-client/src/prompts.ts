@@ -31,7 +31,7 @@ export interface Ways {
 /** The dialog of a prompt. */
 export interface PromptText {
   readonly title: string;
-  /** What the agent does, when it is not a change in a draft. */
+  /** What the person must know before they give the prompt to the agent. */
   readonly description?: string | null | undefined;
   /** What the person changes in the prompt, when a part of it is an example. */
   readonly example?: string | null | undefined;
@@ -86,7 +86,6 @@ export const PLAYLIST_PROMPTS: readonly Prompt[] = [
 export const DOWNLOAD_VIDEO = {
   item: "Download video",
   title: "Download video",
-  description: "Your agent makes the file. Copy this and give it to your agent.",
   ways: {
     names: ["On the agent's computer", "On aula-cloud"],
     facts: [
@@ -169,7 +168,6 @@ export const issuePrompt = (
       }
     : {
         title: "Ask your agent about this issue",
-        description: "Your agent looks if the draft does what the issue asks. Copy this and give it to your agent.",
         text: `${project}, look at the issue ${id} and the draft ${branch}. ${about} Look if the draft does what the issue asks. If it does not, correct the draft and push it. Then add the issue to the list of the draft ${list}`,
       };
 };
@@ -180,7 +178,6 @@ export const threadPrompt = (
   { id }: Thread,
 ): PromptText => ({
   title: "Ask your agent about this comment",
-  description: "Your agent does what the comment asks, in the draft. Copy this and give it to your agent.",
   text: [
     `In the aula-cloud project with the address ${org}/${address}, read the comment ${id} on the draft ${branch} with the tool threads.`,
     "Do what it asks in the draft and push.",
@@ -204,7 +201,6 @@ export const notReadyPrompt = (
   const where = of.kind === "draft" ? "in the draft" : "in a new draft";
   return {
     title: `Ask your agent about this ${of.kind}`,
-    description: "Your agent finds the cause and corrects it in a draft. Copy this and give it to your agent.",
     text: [
       `In the aula-cloud project with the address ${org}/${address}, the build of ${it} failed.`,
       `Read its errors with the tool ${of.kind === "draft" ? "draft" : "project"}. Correct them ${where} and push it.`,
@@ -219,7 +215,6 @@ export const downloadPrompt = (
   { id, run, title }: Pick<DownloadRow, "id" | "run" | "title">,
 ): PromptText => ({
   title: "Ask your agent about this download",
-  description: "Your agent finds the cause. Copy this and give it to your agent.",
   text: [
     `In the aula-cloud project with the address ${org}/${address}, the run ${String(run)} of the download ${String(id)} failed. It makes the MP4 file of the video ${quoted(title)}.`,
     "Read its errors with the tool errors, and tell me the cause.",
@@ -233,7 +228,6 @@ export const runPrompt = (
   errors: readonly Finding[],
 ): PromptText => ({
   title: "Ask your agent about this run",
-  description: "Your agent corrects the errors in a draft. Copy this and give it to your agent.",
   text: [
     `In the aula-cloud project with the address ${org}/${address}, run ${String(run)} failed${step == null ? "" : ` at ${step}`}.`,
     "Correct these errors in its draft, or in a new draft when it is published, and push it. Then show me the draft.",

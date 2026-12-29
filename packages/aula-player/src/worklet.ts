@@ -20,6 +20,9 @@
 // - The limit: the processor never plays a sample at or after the limit. A change of a sample before the limit is a new
 //   generation of the timeline: the processor goes from the old generation to the new one with a
 //   cross-fade of `CROSS`, at the position where it plays.
+// - The old place: after a pause or a seek, the messages of the page are about the new place, and the sound of the old
+//   place still falls, also after the limit. A dropped piece that this sound can reach stays, and other samples in the
+//   place of a piece that it can reach come with a cross-fade.
 // - The transport: one gain moves to its target at a fixed slope (0 to 1 in `FADE`). A pause makes
 //   it fall to 0, then the position stops. A play rises from 0 at its position; a play at another
 //   position (a seek) falls first, then the position moves, then it rises. When the sound is
@@ -138,11 +141,23 @@ class Timeline {
     if (piece) piece.dropped = true;
   }
 
-  /** Drops the dropped pieces that cannot play: before the position `pos`, or after the limit `limit` and the
-   * position. */
-  clean(pos: number, limit: number): void {
+  /** True when `piece` takes the place of a piece that has a sample from `from` to `to`. */
+  replaces(piece: VideoPiece, from: number, to: number): boolean {
+    const old = this.parts.get(piece.index);
+    return old != null && old.start < to && old.start + old.samples.length > from;
+  }
+
+  /** A timeline with the same pieces: a change of this one does not change it. */
+  copy(): Timeline {
+    const copy = new Timeline(this.generation, this.perSecond * this.speed, this.speed);
+    copy.parts = new Map(this.parts);
+    return copy;
+  }
+
+  /** Drops the dropped pieces that have no sample from `from` to `to`. */
+  clean(from: number, to: number): void {
     for (const { index, start, samples, dropped } of this.parts.values()) {
-      if (!dropped || (start + samples.length > pos && (start < limit || start <= pos))) continue;
+      if (!dropped || (start + samples.length > from && start < to)) continue;
       this.parts.delete(index);
       this.near = null;
     }
@@ -241,9 +256,7 @@ export class Transport {
     if (message.generation !== this.timeline.generation) {
       const old = this.timeline;
       // The old generation fades out where it plays, and the new one fades in there.
-      if (this.level > 0) {
-        this.fading.push({ timeline: old, pos: this.pos, gain: this.level / this.fade, left: this.cross });
-      }
+      this.fadeOut(old);
       this.timeline = new Timeline(message.generation, message.rate, message.speed);
       this.pos = Math.round((this.pos / old.perSecond + message.shift) * this.timeline.perSecond);
       // The clock moves at another speed from here: a new segment says it.
@@ -253,12 +266,20 @@ export class Transport {
       throw new Error(
         `Generation ${String(message.generation)} of the sound went from speed ${String(this.timeline.speed)} to ${String(message.speed)}.`,
       );
+    } else if (message.pieces.some((piece) => this.timeline.replaces(piece, this.pos, this.pos + this.level))) {
+      this.fadeOut(this.timeline.copy());
     }
     for (const piece of message.pieces) this.timeline.put(piece);
     for (const index of message.drop) this.timeline.drop(index);
     // A limit for the place of a play that waits applies there.
     if (this.jump) this.jump = { ...this.jump, limit: message.limit };
     else this.setLimit(message.limit);
+  }
+
+  /** Starts the fade out of `timeline` at the position, when it plays. */
+  private fadeOut(timeline: Timeline): void {
+    if (this.level === 0) return;
+    this.fading.push({ timeline, pos: this.pos, gain: this.level / this.fade, left: this.cross });
   }
 
   private setLimit(seconds: number): void {
@@ -282,7 +303,9 @@ export class Transport {
 
   /** Fills `output` with the next samples, whose first sample is at sample frame `frame`. */
   render(output: Float32Array, frame: number): void {
-    this.timeline.clean(this.pos, this.limit);
+    // The sound can go on after the limit: its fall, or a cross-fade that starts before the next block. The cross-fade is
+    // the longer one.
+    this.timeline.clean(this.pos, Math.max(this.limit, this.pos + output.length + this.cross));
     for (let i = 0; i < output.length; i++) {
       if (this.jump && this.level === 0) {
         const { at, limit, id } = this.jump;

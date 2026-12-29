@@ -67,18 +67,6 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
       resolution: "Resolução",
       mode: "Aparência",
     },
-    notes: {
-      captions: "Mostra ou oculta as legendas no vídeo e define o tamanho delas. A tecla C também mostra ou oculta.",
-      speed: "Que rapidez o vídeo toca. A voz mantém o tom.",
-      advanced:
-        "Configurações que a maioria dos espectadores não muda: a aparência das legendas, a música e a página clara ou escura.",
-      words: "Marca cada palavra nas legendas do vídeo enquanto o narrador a diz. A transcrição sempre a marca.",
-      colors: "A cor do texto das legendas e da caixa atrás dele.",
-      mix: "A que distância sob a voz a música de fundo fica e quanto ela abaixa enquanto o narrador fala ou uma capa de título aparece. Uma mudança refaz o som.",
-      resolution:
-        "A nitidez da imagem enquanto o vídeo toca. Um número menor ajuda um computador lento. Um vídeo pausado fica sempre nítido.",
-      mode: "Uma página clara ou escura.",
-    },
     groups: { show: "Mostrar", size: "Tamanho" },
     options: {
       "show:off": "Desligado",
@@ -95,9 +83,6 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     },
     backTo: "Voltar: {label}",
     autoValue: "Automático · {value}",
-    resetVideo: "Automático: o valor do vídeo ({value})",
-    resetBrowser: "Automático: o modo do navegador ({value})",
-    resetComputer: "Automático: para este computador ({value})",
     rowValue: "{label}: {value}",
     level: "{value} LU sob a voz",
     levelGroup: "Nível",
@@ -136,7 +121,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
   slides: {
     previous: "Slide anterior",
     next: "Próximo slide",
-    embedNote: "Este parágrafo tem um clipe no vídeo. O clipe não está nos slides.",
+    embedNote: "Este parágrafo tem um clipe no vídeo.",
   },
   splash: {
     loading: "Carregando",

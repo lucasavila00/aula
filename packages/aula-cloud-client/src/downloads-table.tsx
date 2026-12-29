@@ -163,7 +163,7 @@ function DownloadItem({
   );
 }
 
-/** Says that the list has only the download of the query, with the link to all. */
+/** The link to all the downloads, when the list has only the download of the query. */
 function OneDownload({
   capabilities,
   org,
@@ -175,7 +175,6 @@ function OneDownload({
 }) {
   return (
     <p className="m-0 flex flex-wrap gap-x-3 gap-y-1">
-      <span>One download</span>
       <Link
         render={
           <InertiaLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }} />
@@ -212,7 +211,7 @@ export function DownloadsList({
           search={search}
           what="download"
           title="No download yet"
-          description="To get the MP4 file of a video, select Download on the page of the video, or Download video in its menu."
+          description="To get one, press Download on the page of a video."
         />
       ) : (
         <LayerCard>

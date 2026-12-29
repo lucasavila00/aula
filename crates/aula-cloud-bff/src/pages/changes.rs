@@ -191,7 +191,6 @@ fn same_video(video: &SiteVideo, link: Option<String>, href: Option<String>) -> 
         id: video.id.clone(),
         title: video.title.clone(),
         state: ChangeState::Same,
-        whole: false,
         seconds: video.seconds,
         head: HeadChange { changed: false, sides: NO_HASH },
         link,
@@ -261,7 +260,6 @@ fn video_change(
         chapters: chapters.collect(),
         title: shown.video.title.clone(),
         state: video.state,
-        whole: video.whole,
         seconds: shown.starts().end,
         head: HeadChange {
             changed: video.head,

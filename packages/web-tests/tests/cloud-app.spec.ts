@@ -568,7 +568,7 @@ test("the page of a video says that a newer revision of its draft came and is re
   const frame = page.locator("main iframe");
   await frame.evaluate((element) => element.setAttribute("data-same", ""));
   // A push comes, then its videos are ready. The page asks the server by itself.
-  const old = page.getByText("This is revision 1 of 2, not the newest.");
+  const old = page.getByText("This is revision 1 of 2.");
   const watch = page.getByRole("link", { name: "Watch revision 2", exact: true });
   revision = { number: 1, newest: 2, state: "running", ready: null };
   await page.clock.runFor(10_000);
@@ -622,7 +622,7 @@ test("the name of a draft is in the bar of its video, and on a phone in the line
   // The banner of an older revision takes the full width, below the name.
   revision = { number: 1, newest: 2, state: "passed", ready: { number: 2, link: level.href } };
   await page.reload();
-  const banner = page.getByRole("status").filter({ hasText: "not the newest" });
+  const banner = page.getByRole("status").filter({ hasText: "This is revision 1 of 2." });
   await expect(banner).toBeVisible();
   expect((await banner.boundingBox())?.width).toBe(390 - 32);
   await expect(links).toHaveCount(1);
@@ -1550,7 +1550,6 @@ test("with no action, Activity says so for each choice, and the choice stays", a
   );
   await page.goto(new URL(ACTIVITY, server.url).href);
   await expect(page.getByText("You have no activity yet", { exact: true })).toBeVisible();
-  await expect(page.getByText("What you or your agent do in a project shows here.")).toBeVisible();
   await page.getByRole("tab", { name: "All" }).click();
   await expect(page.getByText("No activity yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Mine" })).toBeVisible();

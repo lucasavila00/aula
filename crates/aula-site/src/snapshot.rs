@@ -17,8 +17,6 @@ pub struct VideoDiff {
     pub state: ChangeState,
     /// Its title card, its thumbnail or its settings changed. A new or a removed video has `false`.
     pub head: bool,
-    /// It changed, and none of its chapters is the same.
-    pub whole: bool,
     /// Each chapter of the head in its order, then the removed chapters.
     pub chapters: Vec<ChapterDiff>,
 }
@@ -297,13 +295,11 @@ pub fn video_diff(base: &SnapshotVideo, head: &SnapshotVideo) -> VideoDiff {
     let removed =
         base.chapters.iter().filter(|old| head.chapters.iter().all(|one| one.id != old.id));
     let removed = removed.map(|chapter| whole_chapter(chapter, ChangeState::Removed));
-    let chapters: Vec<_> = chapters.chain(removed).collect();
     VideoDiff {
         id: head.id.clone(),
         state: ChangeState::Changed,
         head: base.head != head.head,
-        whole: chapters.iter().all(|chapter| chapter.state != ChangeState::Same),
-        chapters,
+        chapters: chapters.chain(removed).collect(),
     }
 }
 
@@ -314,7 +310,6 @@ pub fn whole_video(video: &SnapshotVideo, state: ChangeState) -> VideoDiff {
         id: video.id.clone(),
         state,
         head: false,
-        whole: false,
         chapters: video.chapters.iter().map(|chapter| whole_chapter(chapter, state)).collect(),
     }
 }
@@ -395,7 +390,6 @@ mod tests {
         let video = diff;
         assert_eq!(video["id"], "v");
         assert_eq!(video["state"], "changed");
-        assert_eq!(video["whole"], false);
         assert_eq!(video["head"], false);
         let chapters = video["chapters"].as_array().expect("chapters");
         assert_eq!(chapters[0]["state"], "same");
@@ -574,7 +568,7 @@ mod tests {
     }
 
     #[test]
-    fn a_diff_says_if_the_head_changed_and_if_no_chapter_is_the_same() {
+    fn a_diff_says_if_the_head_changed_and_the_state_of_each_chapter() {
         let a = || snap_chapter("a", "fp-a", "pic-a", vec![say("A.")]);
         let b = || snap_chapter("b", "fp-b", "pic-b", vec![say("B.")]);
         let base = snap_video("v", "h", vec![a(), b()]);
@@ -587,15 +581,15 @@ mod tests {
         };
 
         let head = diff("h2", vec![a(), b()]);
-        assert_eq!([&head["head"], &head["whole"]], [true, false]);
+        assert_eq!(head["head"], true);
         assert_eq!(states(&head), ["same", "same"]);
 
         let order = diff("h", vec![b(), a()]);
-        assert_eq!([&order["head"], &order["whole"]], [false, false]);
+        assert_eq!(order["head"], false);
         assert_eq!(order["state"], "changed");
 
         let whole = diff("h", vec![snap_chapter("a", "fp-a2", "pic-a2", vec![say("A.")])]);
-        assert_eq!([&whole["head"], &whole["whole"]], [false, true]);
+        assert_eq!(whole["head"], false);
         assert_eq!(states(&whole), ["changed", "removed"]);
     }
 

@@ -257,7 +257,7 @@ export function BranchRuns({
   readonly scope: "branch" | "build";
   readonly runs: readonly RunRow[];
 }) {
-  if (runs.length === 0) return <Empty title="No run yet" description="A run starts when an agent pushes a commit." />;
+  if (runs.length === 0) return <Empty title="No run yet" />;
   return (
     <RunsTable scope={scope}>
       {runs.map((run) => (
@@ -373,14 +373,7 @@ function EndedRuns({
   const scope = address == null ? "all" : "project";
   const { words, query } = search;
   if (runs.items.length === 0) {
-    return (
-      <EmptyList
-        search={search}
-        what={menus ? "ended run" : "run"}
-        title="No run ended yet"
-        description="A run starts when an agent pushes to a draft or asks for an MP4 file. It shows here when it ends."
-      />
-    );
+    return <EmptyList search={search} what={menus ? "ended run" : "run"} title="No run ended yet" />;
   }
   return (
     <>

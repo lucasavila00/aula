@@ -199,12 +199,7 @@ export function DraftIssues({
   return (
     <section aria-label="Issues" className="max-w-[880px]">
       {draft.issues.length === 0 ? (
-        <Empty
-          title={draft.state === "published" ? "This draft closed no issue" : "This draft closes no issue"}
-          {...(draft.state === "open" && !archived
-            ? { description: "When the draft does what an issue asks, your agent puts the issue here." }
-            : {})}
-        />
+        <Empty title={draft.state === "published" ? "This draft closed no issue" : "This draft closes no issue"} />
       ) : (
         <LayerCard render={<ul />}>
           {draft.issues.map((issue) => (

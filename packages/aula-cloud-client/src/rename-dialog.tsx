@@ -34,7 +34,6 @@ export function RenameDialog({
     <LayerDialog open={open} onOpenChange={onOpenChange} dismissDisabled={pending}>
       <LayerDialog.Content size="sm">
         <LayerDialog.Title>Rename {name}</LayerDialog.Title>
-        <LayerDialog.Description>The links do not change.</LayerDialog.Description>
         <LayerDialog.Body>
           <form id={form} onSubmit={(event) => void submit(event)}>
             <Input name="name" label="Name" defaultValue={name} required autoComplete="off" className="w-full" />

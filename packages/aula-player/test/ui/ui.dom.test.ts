@@ -246,7 +246,7 @@ beforeAll(async () => {
   unmountDialogs();
 });
 
-test("a click on the captions button keeps the viewer's value, even the video's own; 'Auto: the video's value' removes its key", () => {
+test("a click on the captions button keeps the viewer's value, even the video's own; 'Auto' removes its key", () => {
   const store = memory();
   const ui = open(fakeEdge(store), null);
   expect(rowValue()).toBe("Auto · On · Medium");
@@ -294,7 +294,7 @@ test("the captions with no key are the video's value: the captions of its theme,
   expect(store.entries.size).toBe(0);
 });
 
-test("the caption colours (#1159): the theme's with no key; a pick keeps the viewer's value for a new page; 'Auto: the video's value' removes its key", () => {
+test("the caption colours (#1159): the theme's with no key; a pick keeps the viewer's value for a new page; 'Auto' removes its key", () => {
   const store = memory();
   const lowered = {
     type: "video",
@@ -322,7 +322,7 @@ test("the caption colours (#1159): the theme's with no key; a pick keeps the vie
   expect(setting(again.state, "captionColors")).toBe("yellow-on-dark");
 });
 
-test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Auto: the video's value' removes the key", () => {
+test("a pick of a speed in the menu plays at it and keeps it; a new page on the same store has it; 'Auto' removes the key", () => {
   const store = memory();
   const fake = fakeEdge(store);
   const ui = open(fake, null);

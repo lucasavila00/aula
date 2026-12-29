@@ -163,7 +163,7 @@ export function ProjectIssues({
           description={
             view === "closed" || archived
               ? null
-              : "An issue asks for a change of a video. To write one, open the video and press the speech balloon in its controls."
+              : "To write one, open a video and press the speech balloon in its controls."
           }
         />
       ) : (

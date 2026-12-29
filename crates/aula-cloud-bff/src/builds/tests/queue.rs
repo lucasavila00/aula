@@ -110,9 +110,9 @@ impl Install {
         self.git_build._data_lock.try_lock().unwrap();
     }
 
-    /// The folder of the work folders.
+    /// The folder of the work folders. A server that starts removes it and makes it again: with no folder, no process runs in it.
     fn work(&self) -> PathBuf {
-        self.git_build.settings.builds_folder.join("tmp").canonicalize().unwrap()
+        self.git_build.settings.builds_folder.canonicalize().unwrap().join("tmp")
     }
 
     /// Waits until the build `n` of `commit` runs the code of its video.
