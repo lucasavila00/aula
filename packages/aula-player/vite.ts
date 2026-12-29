@@ -21,7 +21,7 @@ import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 
 /** The version of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice: its release `v<version>`. */
-const AULA_VOICE_VERSION = "0.0.19-george";
+const AULA_VOICE_VERSION = "0.0.20-george";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
