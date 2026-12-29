@@ -1,25 +1,30 @@
 //! The page of the people: each member of the organization, with their level.
 
-use aula_cloud_contract::{OrgPath, PeopleProps};
+use aula_cloud_contract::{OrgPath, PeopleProps, SearchQuery};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
 use super::view::{View, page_head};
+use crate::search::words_of;
 
 pub async fn people(
     _: WebApp,
     view: View,
     _: Request,
     _: OrgPath,
-    (): (),
+    query: SearchQuery,
 ) -> Result<PeopleProps, Reply> {
-    people_page(&view, None).await
+    people_page(&view, &query, None).await
 }
 
-/// The page at `cursor` of the people.
-pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProps, Reply> {
-    let people = view.server.people(&view.member, cursor).await?;
+/// The page at `cursor` of the people that `query` keeps.
+pub async fn people_page(
+    view: &View,
+    query: &SearchQuery,
+    cursor: Option<&str>,
+) -> Result<PeopleProps, Reply> {
+    let people = view.server.people(&view.member, &words_of(query.q.as_deref()), cursor).await?;
     let people = people.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(PeopleProps {
         bar: view.bar_of_home(),

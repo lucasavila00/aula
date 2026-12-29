@@ -32,6 +32,7 @@ use crate::issues::{ClosedPage, NewIssue, WrittenText};
 use crate::levels::Allowed;
 use crate::records::clean_name;
 use crate::runs::{ReadRun, run_href, run_path};
+use crate::search::words_of;
 use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
@@ -348,14 +349,15 @@ pub async fn show_warnings(
 
 /// The list of the runs, with another page of it.
 pub async fn show_runs(_: WebApp, view: View, _: Request, body: ShowRuns) -> Result<Reply, Reply> {
-    let cursor = body.cursor.as_deref();
-    let Some(address) = body.address else {
-        let page = runs_page(&view, cursor).await?;
-        return Ok(page_at(&aula_cloud_contract::RUNS, &view.org(), &(), &page));
+    let ShowRuns { address, query, cursor } = body;
+    let cursor = cursor.as_deref();
+    let Some(address) = address else {
+        let page = runs_page(&view, &query, cursor).await?;
+        return Ok(page_at(&aula_cloud_contract::RUNS, &view.org(), &query, &page));
     };
     let path = path_of(&view.project(&address).await?);
-    let page = project_runs_page(&view, &path, cursor).await?;
-    Ok(page_at(&aula_cloud_contract::PROJECT_RUNS, &path, &(), &page))
+    let page = project_runs_page(&view, &path, &query, cursor).await?;
+    Ok(page_at(&aula_cloud_contract::PROJECT_RUNS, &path, &query, &page))
 }
 
 /// The page of the activity, with another page of its actions, or with those of the other choice.
@@ -376,8 +378,9 @@ pub async fn show_people(
     _: Request,
     body: ShowPeople,
 ) -> Result<Reply, Reply> {
-    let page = people_page(&view, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
+    let ShowPeople { query, cursor } = body;
+    let page = people_page(&view, &query, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
 }
 
 /// The page of the narration URLs, with another page of its list.
@@ -387,8 +390,9 @@ pub async fn show_narration_urls(
     _: Request,
     body: ShowNarrationUrls,
 ) -> Result<Reply, Reply> {
-    let page = narration_urls_page(&view, &allowed, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &view.org(), &(), &page))
+    let ShowNarrationUrls { query, cursor } = body;
+    let page = narration_urls_page(&view, &allowed, &query, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &view.org(), &query, &page))
 }
 
 /// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a
@@ -421,12 +425,14 @@ pub async fn set_level(
     _: Request,
     body: SetLevel,
 ) -> Result<Reply, Reply> {
-    let cursor = app.server.set_level(&allowed, &body.person, body.level).await?;
+    let SetLevel { person, level, query } = body;
+    let words = words_of(query.q.as_deref());
+    let cursor = app.server.set_level(&allowed, &person, level, &words).await?;
     // An admin can change their own level: this reads it again.
     let member = app.server.member(&view.member.org, &view.member.person).await?;
     let view = View { member: member.ok_or_else(|| missing("not found"))?, ..view };
-    let page = people_page(&view, Some(&cursor)).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &(), &page))
+    let page = people_page(&view, &query, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
 }
 
 /// The run with the number `number`, when the person can read its project.

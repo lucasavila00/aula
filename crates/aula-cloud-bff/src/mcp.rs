@@ -1063,7 +1063,7 @@ impl Tools {
 
     /// A page of the narration URLs.
     async fn narration_urls(&self, by: &Allowed, input: NarrationUrlsInput) -> Answer<card::Told> {
-        let urls = match self.server.narration_urls(by, input.cursor.as_deref()).await? {
+        let urls = match self.server.narration_urls(by, &[], input.cursor.as_deref()).await? {
             Ok(urls) => urls,
             Err(reason) => return Ok(Err(reason)),
         };

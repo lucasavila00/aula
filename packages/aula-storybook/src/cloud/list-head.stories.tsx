@@ -4,10 +4,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
-import { Branch, Branches, History as HistoryOf, Videos } from "../../../aula-cloud-client/src/pages.tsx";
+import * as pages from "../../../aula-cloud-client/src/pages.tsx";
+import type { RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { draftInReview, history } from "../happy-path/data.ts";
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
+import { narrationUrls } from "../happy-path/narration-urls.ts";
+import { people } from "../happy-path/people.ts";
+import { downloadsPlain } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { allRuns } from "./runs.ts";
 
 const meta = { title: "Cloud/List head", parameters: { layout: "fullscreen" } } satisfies Meta;
 
@@ -33,7 +38,7 @@ const search =
   };
 
 const projectsOf = (props: typeof homeWithArchived, more?: Partial<Story> | null | undefined): Story => ({
-  render: () => <PageStory component={Videos} name="Videos" props={{ ...props, ...bag }} />,
+  render: () => <PageStory component={pages.Videos} name="Videos" props={{ ...props, ...bag }} />,
   ...more,
 });
 const inProjects = (text: string): Partial<Story> => ({ play: search("Search projects and videos", text) });
@@ -49,7 +54,7 @@ export const ProjectsAllArchived = projectsOf(homeAllArchived);
 export const ProjectsNotAdmin = projectsOf(homeOfBen);
 
 const comments = (then?: Play | null | undefined): Story => ({
-  render: () => <PageStory component={Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
+  render: () => <PageStory component={pages.Branch} name="Branch" props={{ ...draftInReview, ...bag }} />,
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole("tab", { name: /^Comments/ }));
     await then?.(context);
@@ -60,7 +65,7 @@ export const CommentsClosed = comments(choose("Which comments", /^Closed/));
 export const CommentsSearch = comments(search("Search comments", "ana"));
 
 const draftsWith = (play?: Play | null | undefined): Story => ({
-  render: () => <PageStory component={Branches} name="Branches" props={{ ...manyDrafts, ...bag }} />,
+  render: () => <PageStory component={pages.Branches} name="Branches" props={{ ...manyDrafts, ...bag }} />,
   ...(play == null ? {} : { play }),
 });
 export const Drafts = draftsWith();
@@ -69,9 +74,57 @@ export const DraftsSearch = draftsWith(search("Search drafts", "ana"));
 export const DraftsNoMatch = draftsWith(search("Search drafts", "second narrator"));
 
 const versions = (play?: Play | null | undefined): Story => ({
-  render: () => <PageStory component={HistoryOf} name="History" props={{ ...history, ...bag }} />,
+  render: () => <PageStory component={pages.History} name="History" props={{ ...history, ...bag }} />,
   ...(play == null ? {} : { play }),
 });
 export const History = versions();
 export const HistorySearch = versions(search("Search versions", "equity"));
 export const HistoryNoMatch = versions(search("Search versions", "mortgage"));
+
+// The server searches these lists: a story has the page of a search with the items that match.
+const urlOf = (q: string | null | undefined): string => (q == null ? "/" : `/?q=${encodeURIComponent(q)}`);
+
+const peopleOf = (q?: string | null | undefined): Story => ({
+  render: () => {
+    const items = people.people.items.filter(({ email }) => q == null || email.includes(q));
+    const shown = { ...people, people: { ...people.people, items, total: items.length } };
+    return <PageStory component={pages.People} name="People" url={urlOf(q)} props={{ ...shown, ...bag }} />;
+  },
+});
+export const People = peopleOf();
+export const PeopleSearch = peopleOf("ben");
+export const PeopleNoMatch = peopleOf("diego");
+
+const urls = (q?: string | null | undefined): Story => ({
+  render: () => {
+    const items = narrationUrls.urls.items.filter(({ name }) => q == null || name.includes(q));
+    const shown = { ...narrationUrls, urls: { ...narrationUrls.urls, items } };
+    return (
+      <PageStory component={pages.NarrationUrls} name="NarrationUrls" url={urlOf(q)} props={{ ...shown, ...bag }} />
+    );
+  },
+});
+export const NarrationUrls = urls();
+export const NarrationUrlsSearch = urls("Diego");
+
+const runs = (q?: string | null | undefined): Story => ({
+  render: () => {
+    const has = ({ detail, branch }: RunRow) => q == null || `${detail} ${branch}`.toLowerCase().includes(q);
+    const shown = { ...allRuns, runs: { ...allRuns.runs, items: allRuns.runs.items.filter(has) } };
+    return <PageStory component={pages.Runs} name="Runs" url={urlOf(q)} props={{ ...shown, ...bag }} />;
+  },
+});
+export const Runs = runs();
+/** The browser searches the queue: it finds a run there too. */
+export const RunsSearch = runs("loan");
+export const RunsNoMatch = runs("mortgage of 1900");
+
+const downloads = (q?: string | null | undefined): Story => ({
+  render: () => {
+    const items = downloadsPlain.downloads.items.filter(({ title }) => q == null || title.toLowerCase().includes(q));
+    const shown = { ...downloadsPlain, downloads: { ...downloadsPlain.downloads, items } };
+    return <PageStory component={pages.Downloads} name="Downloads" url={urlOf(q)} props={{ ...shown, ...bag }} />;
+  },
+});
+export const Downloads = downloads();
+export const DownloadsSearch = downloads("loan");

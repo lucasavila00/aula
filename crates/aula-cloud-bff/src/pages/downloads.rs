@@ -43,7 +43,7 @@ pub fn file_href(project: &Project, id: TaskId) -> String {
 
 /// The link of the tab Downloads of a project, with only the download `id`.
 pub fn download_href(project: &Project, id: TaskId) -> String {
-    DOWNLOADS.href(&path_of(project), &DownloadsQuery { download: Some(id.key()) })
+    DOWNLOADS.href(&path_of(project), &DownloadsQuery { download: Some(id.key()), q: None })
 }
 
 pub async fn downloads(

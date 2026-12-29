@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM narration_urls WHERE id > $1 AND org = $3 ORDER BY id LIMIT 1 OFFSET $2",
+  "query": "SELECT urls.id FROM narration_urls urls JOIN people makers ON makers.id = made_by\n                     WHERE org = $3 AND urls.id > $1 AND has_words($4, name, makers.email)\n                     ORDER BY urls.id LIMIT 1 OFFSET $2",
   "describe": {
     "columns": [
       {
@@ -19,12 +19,13 @@
       "Left": [
         "Int8",
         "Int8",
-        "Text"
+        "Text",
+        "TextArray"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8067fa33e89e5c81c20ce7b0ffcb17aca4b6bd90d0a075f6be38e7aad7495934"
+  "hash": "eb6b0944b2bffe45248ab2a109bce6bc4ba5708fc9c81fb9f8bc0585b0e16dd1"
 }

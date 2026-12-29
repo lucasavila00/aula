@@ -118,6 +118,7 @@ mod revisions;
 mod routes;
 mod runs;
 mod sealed;
+mod search;
 mod server;
 mod session;
 mod settings;

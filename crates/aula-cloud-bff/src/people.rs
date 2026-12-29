@@ -17,25 +17,29 @@ use crate::server::Server;
 const ROWS_OF_PAGE: usize = 10;
 
 impl Server {
-    /// The page at `cursor` of the persons in the organization of `member`, in the order of their emails, or why there is none.
+    /// The page at `cursor` of the persons in the organization of `member` whose email has `words`, in the order of their
+    /// emails, or why there is none.
     pub async fn people(
         &self,
         member: &Member,
+        words: &[String],
         cursor: Option<&str>,
     ) -> Result<Result<Page<PersonRow>, String>, Failure> {
         let rows = sqlx::query!(
-            r#"SELECT id, email, level, level_at,
+            r#"SELECT id, email, level, level_at, has_words($2, email) AS "found!",
                  (SELECT admins.email FROM people admins WHERE admins.id = level_by) AS level_by
                FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id"#,
             member.org.id.key(),
+            words,
         )
         .fetch_all(&self.store.database)
         .await?;
         let level_of = |email: &str, kept: &str| self.level_of(&member.org.id, email, kept);
         let levels = rows.iter().map(|row| level_of(&row.email, &row.level));
         let admins = levels.filter(|level| *level == Level::Admin).count();
-        Ok(page(cursor, ROWS_OF_PAGE, rows.len(), |range| {
-            let rows = rows.into_iter().skip(range.start).take(range.len()).map(|row| {
+        let found: Vec<_> = rows.into_iter().filter(|row| row.found).collect();
+        Ok(page(cursor, ROWS_OF_PAGE, found.len(), |range| {
+            let rows = found.into_iter().skip(range.start).take(range.len()).map(|row| {
                 let forced = self.is_forced_admin(&member.org.id, &row.email);
                 let level = level_of(&row.email, &row.level);
                 PersonRow {
@@ -51,9 +55,15 @@ impl Server {
         }))
     }
 
-    /// Gives the person `id` a level: the cursor of the page of `people` that has the person. The forced admin
-    /// keeps theirs, and so does the last admin.
-    pub async fn set_level(&self, by: &Allowed, id: &str, level: Level) -> Result<String, Reply> {
+    /// Gives the person `id` a level: the cursor of the page of `people` with `words` that has the person. The forced
+    /// admin keeps theirs, and so does the last admin.
+    pub async fn set_level(
+        &self,
+        by: &Allowed,
+        id: &str,
+        level: Level,
+        words: &[String],
+    ) -> Result<Option<String>, Reply> {
         let mut change = self.store.database.begin().await.map_err(Failure::from)?;
         // One change of a level at a time: two admins cannot take the level of each other.
         sqlx::query!("SELECT id FROM orgs WHERE id = $1 FOR NO KEY UPDATE", by.org.id.key())
@@ -61,16 +71,18 @@ impl Server {
             .await
             .map_err(Failure::from)?;
         let rows = sqlx::query!(
-            "SELECT id, email, level FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
+            r#"SELECT id, email, level, has_words($2, email) AS "found!"
+               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id"#,
             by.org.id.key(),
+            words,
         )
         .fetch_all(&mut *change)
         .await
         .map_err(Failure::from)?;
-        let index = rows.iter().position(|row| row.id == id);
-        let index =
-            index.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such person"))?;
-        if self.is_forced_admin(&by.org.id, &rows[index].email) {
+        let person = rows.iter().find(|row| row.id == id);
+        let person =
+            person.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such person"))?;
+        if self.is_forced_admin(&by.org.id, &person.email) {
             let why = "The server sets the level of this person (adminEmail).";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }
@@ -93,7 +105,8 @@ impl Server {
         .await
         .map_err(Failure::from)?;
         change.commit().await.map_err(Failure::from)?;
-        Ok(cursor_of(index, ROWS_OF_PAGE))
+        let index = rows.iter().filter(|row| row.found).position(|row| row.id == id);
+        Ok(index.map(|index| cursor_of(index, ROWS_OF_PAGE)))
     }
 
     /// Turns the code mode of a person on or off.

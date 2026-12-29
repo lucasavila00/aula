@@ -67,7 +67,7 @@ pub struct ListedRun {
 
 /// The runs of the end of a query, which can name each column of `runs` and `tasks`.
 macro_rules! runs {
-    ($end:literal $(, $value:expr)* $(,)?) => {
+    ($($end:literal)+ $(, $value:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT runs.id AS "id: RunId", tasks.id AS "task: TaskId", project AS "project: ProjectId",
                  downloads.title AS "title?", downloads.narrator AS "narrator?", downloads.height AS "height?",
@@ -79,7 +79,7 @@ macro_rules! runs {
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
                FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id
-                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) "# + $end
+                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) "# $(+ $end)+
             $(, $value)*
         )
         .map(|row| {
@@ -111,6 +111,30 @@ macro_rules! runs {
                 stopped_by: row.stopped_by,
             }
         })
+    };
+}
+
+/// The runs of [`Server::ended_runs`], with the end of the query. The words are in the texts of a row of the list. A list of one
+/// project does not name it.
+macro_rules! ended_runs {
+    ($end:literal, $project:expr, $org:expr, $words:expr, $run:expr, $many:expr) => {
+        runs!(
+            "WHERE state NOT IN ('queued', 'running') AND (project = $1
+               OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $2 AND archived_at IS NULL)))
+             AND has_words($3, 'Run ' || runs.id,
+               CASE WHEN downloads.task IS NULL THEN 'Build ' || tasks.id || ' ' || subject
+               ELSE concat_ws(' ', 'Download', tasks.id, downloads.title,
+                 (SELECT name FROM build_names WHERE build_names.build = builds.task),
+                 split_part(downloads.narrator, '/', -1), downloads.height || 'p', downloads.fps || ' fps') END,
+               (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), branch,
+               (SELECT email FROM people WHERE people.id = asked_by))"
+            $end,
+            $project,
+            $org,
+            $words,
+            $run,
+            $many,
+        )
     };
 }
 
@@ -182,43 +206,40 @@ impl Server {
         .await
     }
 
-    /// The page at `cursor` of the runs that ended, newest first, or why there is none. They are of one project, or of all the
-    /// projects of `org` that are not archived.
+    /// The page at `cursor` of the runs that ended and have `words`, newest first, or why there is none. They are of one project, or
+    /// of all the projects of `org` that are not archived.
     pub async fn ended_runs(
         &self,
         org: &OrgId,
         project: Option<&ProjectId>,
+        words: &[String],
         cursor: Option<&str>,
     ) -> Result<Result<PageAfter<ListedRun>, String>, Failure> {
-        let project = project.map(ProjectId::key);
+        let (org, project) = (org.key(), project.map(ProjectId::key));
         let after = match asked::<i64>(cursor) {
             Ok(Asked::First) => None,
             Ok(Asked::After(run)) => Some(run),
             // The run that is right before that page. `None`: it is the first page.
-            Ok(Asked::Before(run)) => {
-                sqlx::query_scalar!(
-                    "SELECT runs.id FROM runs JOIN tasks ON tasks.id = runs.task
-                     WHERE state NOT IN ('queued', 'running') AND runs.id > $2 AND (project = $1
-                       OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
-                     ORDER BY runs.id LIMIT 1 OFFSET $3",
-                    project,
-                    run,
-                    i64::try_from(RUNS_OF_PAGE)?,
-                    org.key(),
-                )
-                .fetch_optional(&self.store.database)
-                .await?
-            }
+            Ok(Asked::Before(run)) => ended_runs!(
+                " AND runs.id > $4 ORDER BY runs.id LIMIT 1 OFFSET $5",
+                project,
+                org,
+                words,
+                run,
+                i64::try_from(RUNS_OF_PAGE)?
+            )
+            .fetch_optional(&self.store.database)
+            .await?
+            .map(|run| run.id.key()),
             Err(why) => return Ok(Err(why)),
         };
-        let items = runs!(
-            "WHERE state NOT IN ('queued', 'running') AND ($2::BIGINT IS NULL OR runs.id < $2) AND (project = $1
-               OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))
-             ORDER BY runs.id DESC LIMIT $3",
+        let items = ended_runs!(
+            " AND ($4::BIGINT IS NULL OR runs.id < $4) ORDER BY runs.id DESC LIMIT $5",
             project,
+            org,
+            words,
             after,
-            i64::try_from(RUNS_OF_PAGE + 1)?,
-            org.key(),
+            i64::try_from(RUNS_OF_PAGE + 1)?
         )
         .fetch_all(&self.store.database)
         .await?;

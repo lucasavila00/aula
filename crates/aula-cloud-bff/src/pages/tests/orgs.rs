@@ -308,6 +308,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
     };
     let link = format!("/beta/v/{}", two.link_id);
     let page = json!({ "cursor": null });
+    let list = json!({ "query": {}, "cursor": null });
     let bodies = [
         ("org/rename", json!({ "address": "beta", "name": "Beta", "back": back })),
         ("project/create", json!({ "address": "new", "name": "New" })),
@@ -335,16 +336,16 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("issues/closed", json!({ "link": link, "cursor": null })),
         ("issues/show", json!({ "address": "finance", "view": "open", "cursor": null })),
         ("commits/show", of_draft(page.clone())),
-        ("runs/show", json!({ "address": null, "cursor": null })),
+        ("runs/show", json!({ "address": null, "query": {}, "cursor": null })),
         (
             "run/warnings",
             json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
         ),
         ("activity/show", json!({ "view": "all", "cursor": null })),
-        ("people/show", page.clone()),
-        ("narration-urls/show", page.clone()),
+        ("people/show", list.clone()),
+        ("narration-urls/show", list),
         ("projects/show", page),
-        ("people/level", json!({ "person": "ana", "level": "write" })),
+        ("people/level", json!({ "person": "ana", "level": "write", "query": {} })),
         ("run/retry", of_run.clone()),
         ("run/stop", of_run.clone()),
         ("run/move-to-top", of_run),
@@ -588,8 +589,9 @@ async fn an_organization_keeps_an_admin() {
     assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
     install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
     let changes = async |by: &str, person: &str, level: &str| {
-        let (status, page) =
-            install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
+        let (status, page) = install
+            .act_of(by, "people/level", json!({ "person": person, "level": level, "query": {} }))
+            .await;
         (status, page["props"]["message"].clone())
     };
     let done = (StatusCode::OK, json!(null));

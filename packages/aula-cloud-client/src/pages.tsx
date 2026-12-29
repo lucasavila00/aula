@@ -119,7 +119,7 @@ import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { usePageSearch } from "./use-list-search.ts";
+import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerSearch } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -1781,11 +1781,13 @@ function PersonItem({
   capabilities,
   org,
   person: { id, email, level, forced, lastAdmin, levelSet },
+  search: { words, query },
   refusal,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly person: PersonRow;
+  readonly search: ListSearch;
   /** The id of the line that says why the signed-in person cannot change a level. Null: they can. */
   readonly refusal: string | null | undefined;
 }) {
@@ -1794,7 +1796,9 @@ function PersonItem({
   const reason = fixed == null ? refusal : fixedLine;
   return (
     <Table.Row>
-      <Table.Cell className="w-full wrap-anywhere">{email}</Table.Cell>
+      <Table.Cell className="w-full wrap-anywhere">
+        <Marked text={email} words={words} />
+      </Table.Cell>
       <Table.Cell>
         <div className="flex flex-col gap-x-3 gap-y-1 sm:flex-row sm:items-center">
           <Select
@@ -1809,7 +1813,7 @@ function PersonItem({
               void capabilities.inertia.post(
                 "/{org}/actions/people/level",
                 { org },
-                { person: id, level: next },
+                { person: id, level: next, query },
                 { preserveScroll: true, preserveState: true },
               );
             }}
@@ -1844,42 +1848,51 @@ export function People({
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const refusal = useId();
   const admin = bar.level === "admin";
+  const search = useServerSearch("Search people", (q) =>
+    navigate(capabilities, { to: "/{org}/people", params: { org }, search: { q } }, SEARCH_VISIT),
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead capabilities={capabilities} org={org} orgName={orgName} bar={bar} current="people" title="People" />
+      <ListHead search={search} />
       {!admin && (
         <Text variant="secondary" id={refusal}>
           Only an admin can change a level.
         </Text>
       )}
-      <LayerCard>
-        <Table>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head>Email</Table.Head>
-              <Table.Head>Level</Table.Head>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {people.items.map((person) => (
-              <PersonItem
-                key={person.id}
-                capabilities={capabilities}
-                org={org}
-                person={person}
-                refusal={admin ? null : refusal}
-              />
-            ))}
-          </Table.Body>
-        </Table>
-      </LayerCard>
+      {people.items.length === 0 ? (
+        <EmptyList search={search} what="person" title="No person yet" />
+      ) : (
+        <LayerCard>
+          <Table>
+            <Table.Header>
+              <Table.Row>
+                <Table.Head>Email</Table.Head>
+                <Table.Head>Level</Table.Head>
+              </Table.Row>
+            </Table.Header>
+            <Table.Body>
+              {people.items.map((person) => (
+                <PersonItem
+                  key={person.id}
+                  capabilities={capabilities}
+                  org={org}
+                  person={person}
+                  search={search}
+                  refusal={admin ? null : refusal}
+                />
+              ))}
+            </Table.Body>
+          </Table>
+        </LayerCard>
+      )}
       <PageControls
         page={people}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
             "/{org}/actions/people/show",
             { org },
-            { cursor },
+            { query: search.query, cursor },
             { only: ["people"], preserveScroll: true, preserveState: true },
           )
         }
@@ -1898,6 +1911,9 @@ export function NarrationUrls({
   orgName,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const search = useServerSearch("Search narration URLs", (q) =>
+    navigate(capabilities, { to: "/{org}/narration-urls", params: { org }, search: { q } }, SEARCH_VISIT),
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1911,14 +1927,15 @@ export function NarrationUrls({
       >
         <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
       </HomeHead>
-      <NarrationUrlsList capabilities={capabilities} urls={urls.items} />
+      <ListHead search={search} />
+      <NarrationUrlsList capabilities={capabilities} search={search} urls={urls.items} />
       <PageAfterControls
         page={urls}
         onCursor={(cursor) =>
           void capabilities.inertia.post(
             "/{org}/actions/narration-urls/show",
             { org },
-            { cursor },
+            { query: search.query, cursor },
             { only: ["urls"], preserveScroll: true, preserveState: true },
           )
         }
@@ -1938,6 +1955,9 @@ export function Runs({
   queue,
   runs,
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const search = useServerSearch("Search runs", (q) =>
+    navigate(capabilities, { to: "/{org}/runs", params: { org }, search: { q } }, SEARCH_VISIT),
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1949,7 +1969,7 @@ export function Runs({
         title="Runs"
         tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />}
       />
-      <RunsList capabilities={capabilities} org={org} address={null} queue={queue} runs={runs} />
+      <RunsList capabilities={capabilities} org={org} address={null} search={search} queue={queue} runs={runs} />
     </Shell>
   );
 }
@@ -1963,9 +1983,17 @@ export function ProjectRuns({
   queue,
   runs,
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { org, address } = project;
+  const search = useServerSearch("Search runs", (q) =>
+    navigate(
+      capabilities,
+      { to: "/{org}/projects/{address}/runs", params: { org, address }, search: { q } },
+      SEARCH_VISIT,
+    ),
+  );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
-      <RunsList capabilities={capabilities} org={project.org} address={project.address} queue={queue} runs={runs} />
+      <RunsList capabilities={capabilities} org={org} address={address} search={search} queue={queue} runs={runs} />
     </ProjectShell>
   );
 }
@@ -2416,12 +2444,22 @@ export function Downloads({
   project,
   ...files
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { org, address } = project;
+  const search = useServerSearch("Search downloads", (q) =>
+    navigate(
+      capabilities,
+      { to: "/{org}/projects/{address}/downloads", params: { org, address }, search: { q } },
+      SEARCH_VISIT,
+    ),
+  );
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
+      <ListHead search={search} />
       <DownloadsList
         capabilities={capabilities}
-        org={project.org}
-        address={project.address}
+        org={org}
+        address={address}
+        search={search}
         archived={bar.archived}
         codeMode={bar.codeMode}
         {...files}

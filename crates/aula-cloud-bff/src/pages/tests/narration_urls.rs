@@ -11,7 +11,7 @@ fn text_of(answer: &Value) -> &str {
 
 impl Install {
     /// An install whose agents can call many tools.
-    async fn of_agents() -> Self {
+    pub async fn of_agents() -> Self {
         let calls = NonZeroU32::MAX;
         let install =
             Self::with(|settings| settings.limits.mcp_tool_calls_per_person_per_hour = calls).await;
@@ -26,7 +26,7 @@ impl Install {
     }
 
     /// Makes a URL with the agent of Ana, and gives its secret.
-    async fn makes(&self, name: &str, days: i64) -> String {
+    pub async fn makes(&self, name: &str, days: i64) -> String {
         let made = self.tool("make_narration_url", json!({ "name": name, "days": days })).await;
         assert_ne!(made["isError"], true, "{made}");
         let url = text_of(&made).lines().nth(1).unwrap();
@@ -86,7 +86,9 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     let said = (&*component, &props["status"], &props["message"]);
     let why = json!("Only an admin can see the narration URLs.");
     assert_eq!(said, ("Error", &json!(403), &why));
-    let shown = install.act_of("bruno", "narration-urls/show", json!({ "cursor": null })).await;
+    let shown = install
+        .act_of("bruno", "narration-urls/show", json!({ "query": {}, "cursor": null }))
+        .await;
     assert_eq!((shown.0, &shown.1["props"]["message"]), (StatusCode::FORBIDDEN, &why));
     assert_eq!(install.urls().await, urls);
 
@@ -132,7 +134,7 @@ async fn only_an_admin_makes_lists_and_expires_a_narration_url() {
     ];
     assert_eq!(install.done("ana").await, of_admin);
     assert_eq!(install.done("bruno").await, [project]);
-    let level = json!({ "person": "bruno", "level": "admin" });
+    let level = json!({ "person": "bruno", "level": "admin", "query": {} });
     assert_eq!(install.act("people/level", level).await.0, StatusCode::OK);
     assert_eq!(install.done("bruno").await, of_admin);
 
@@ -165,15 +167,17 @@ async fn the_narration_urls_are_in_pages() {
     let newest: Vec<_> = (3..=12).rev().map(|n| format!("URL {n}")).collect();
     assert_eq!(names(&first), newest);
     let next = json!({ "cursor": first["nextCursor"] });
-    let (_, page) = install.act("narration-urls/show", next.clone()).await;
+    let show = async |cursor: &Value| {
+        install.act("narration-urls/show", json!({ "query": {}, "cursor": cursor })).await
+    };
+    let (_, page) = show(&first["nextCursor"]).await;
     assert_eq!(page["url"], "/acme/narration-urls");
     let second = &page["props"]["urls"];
     assert_eq!(names(second), ["URL 2", "URL 1"]);
     let listed = install.tool("narration_urls", next).await;
     assert_eq!(&listed["structuredContent"]["urls"], second);
-    let previous = json!({ "cursor": second["previousCursor"] });
-    let (_, page) = install.act("narration-urls/show", previous).await;
+    let (_, page) = show(&second["previousCursor"]).await;
     assert_eq!(page["props"]["urls"], first);
-    let wrong = install.act("narration-urls/show", json!({ "cursor": "3" })).await;
+    let wrong = show(&json!("3")).await;
     assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
 }

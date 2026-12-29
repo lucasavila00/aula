@@ -70,10 +70,11 @@ impl Server {
         Ok(Ok(Made { id, name, url, expires_at }))
     }
 
-    /// The page at `cursor` of the URLs of the organization, newest first, or why there is none.
+    /// The page at `cursor` of the URLs of the organization with `words`, newest first, or why there is none.
     pub async fn narration_urls(
         &self,
         by: &Allowed,
+        words: &[String],
         cursor: Option<&str>,
     ) -> Result<Result<PageAfter<NarrationUrl>, String>, Failure> {
         let after = match asked::<i64>(cursor) {
@@ -82,11 +83,14 @@ impl Server {
             // The URL that is right before that page. `None`: it is the first page.
             Ok(Asked::Before(id)) => {
                 sqlx::query_scalar!(
-                    "SELECT id FROM narration_urls WHERE id > $1 AND org = $3 ORDER BY id LIMIT 1 OFFSET $2",
-                    id,
-                    i64::try_from(ROWS_OF_PAGE)?,
-                    by.org.id.key(),
-                )
+                "SELECT urls.id FROM narration_urls urls JOIN people makers ON makers.id = made_by
+                     WHERE org = $3 AND urls.id > $1 AND has_words($4, name, makers.email)
+                     ORDER BY urls.id LIMIT 1 OFFSET $2",
+                id,
+                i64::try_from(ROWS_OF_PAGE)?,
+                by.org.id.key(),
+                words,
+            )
                 .fetch_optional(&self.store.database)
                 .await?
             }
@@ -97,11 +101,12 @@ impl Server {
                  (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,
                  expired_at IS NULL AND expires_at > now() AS "works!", sentences, characters, used_at
                FROM narration_urls urls JOIN people makers ON makers.id = made_by
-               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1)
+               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1) AND has_words($4, name, makers.email)
                ORDER BY urls.id DESC LIMIT $2"#,
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
             by.org.id.key(),
+            words,
         )
         .fetch_all(&self.store.database)
         .await?;

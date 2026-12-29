@@ -211,9 +211,12 @@ export function RunStateLabel({
 export function RunLink({
   capabilities,
   run: { org, address, run },
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Pick<RunRow, "org" | "address" | "run">;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <Link
@@ -227,7 +230,7 @@ export function RunLink({
         />
       }
     >
-      Run {run}
+      <Marked text={`Run ${String(run)}`} words={words} />
     </Link>
   );
 }

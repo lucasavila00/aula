@@ -124,12 +124,12 @@ export function EmptyList({
 }) {
   return (
     <div role="status">
-      {search.text === "" ? (
+      {search.shown === "" ? (
         <Empty title={title} {...(description == null ? {} : { description })} />
       ) : (
         <Empty
           className="text-center"
-          title={`No ${what} matches “${search.text}”`}
+          title={`No ${what} matches “${search.shown}”`}
           contents={
             <Button variant="secondary" onClick={search.onClear}>
               Clear the search

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, level, level_at,\n                 (SELECT admins.email FROM people admins WHERE admins.id = level_by) AS level_by\n               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
+  "query": "SELECT id, email, level, level_at, has_words($2, email) AS \"found!\",\n                 (SELECT admins.email FROM people admins WHERE admins.id = level_by) AS level_by\n               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,12 @@
       },
       {
         "ordinal": 4,
+        "name": "found!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
         "name": "level_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -56,7 +62,8 @@
     ],
     "parameters": {
       "Left": [
-        "Text"
+        "Text",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -64,8 +71,9 @@
       false,
       false,
       true,
+      null,
       null
     ]
   },
-  "hash": "9b15cbe629e0bd7e8b375172b4c6e0f848ecfa4aa24f728f66680da46e9141a4"
+  "hash": "199959eae793ca439d35c050e9a1560ad16cd7dd89735e21ef4f4dd3e96ede33"
 }

@@ -52,6 +52,7 @@ mod orgs;
 mod parents;
 mod rollout;
 mod routes;
+mod search;
 mod strangers;
 
 use strangers::PICTURE;
@@ -2421,7 +2422,7 @@ async fn the_runs_are_in_pages() {
         let path =
             address.map_or("/acme/runs".to_owned(), |at| format!("/acme/projects/{at}/runs"));
         let show = async |cursor: &Value| {
-            let body = json!({ "address": address, "cursor": cursor });
+            let body = json!({ "address": address, "query": {}, "cursor": cursor });
             let (status, mut page) = install.act("runs/show", body).await;
             assert_eq!(status, StatusCode::OK);
             page["props"]["runs"].take()
@@ -2473,7 +2474,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     install.sign_in("bruno").await;
     let ana = |last: bool| json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": last, "levelSet": null });
     let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
-    let set = |person: &str, level: &str| json!({ "person": person, "level": level });
+    let set = |person: &str, level: &str| json!({ "person": person, "level": level, "query": {} });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     };
@@ -2531,7 +2532,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let people = &page["props"]["people"];
     assert_eq!((&people["start"], &people["total"]), (&json!(10), &json!(11)));
     assert_eq!(people["items"][0]["level"], "admin");
-    let back = json!({ "cursor": people["previousCursor"] });
+    let back = json!({ "query": {}, "cursor": people["previousCursor"] });
     let (_, page) = install.act("people/show", back).await;
     assert_eq!(page["props"]["people"]["items"][0], ana(false));
 }
