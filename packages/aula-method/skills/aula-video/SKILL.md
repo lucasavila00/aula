@@ -34,7 +34,7 @@ Find two answers in the words of the person:
 
 **Sources**: use the sources that the request gives, or the files of `notes/<video>/`. When the request gives none and `notes/<video>/` has no file, or a change adds content that no source supports, follow [aula-video-research](../aula-video-research/SKILL.md) for that content first, and then continue with no stop.
 
-**Effort**: "quick", "fast" or "a draft" is `fast`: finish fast, and give the polish findings to the person. "Thorough" or "best quality" is `thorough`. Otherwise `standard`: use the time that the checks need (refer to [Effort](../../METHOD.md#effort)).
+**Effort**: "quick", "fast" or "rough" is `quick`: finish fast, and give the polish findings to the person. "Thorough" or "best quality" is `thorough`. Otherwise `standard`: use the time that the checks need (refer to [Effort](../../METHOD.md#effort)).
 
 ## Make a step again
 
