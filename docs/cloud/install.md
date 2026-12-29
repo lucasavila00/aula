@@ -240,7 +240,7 @@ The two files have some settings in common. Give them the same values, and start
 | `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
 | `cache.packages` | The git + build server | The same for the npm packages of the projects. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
-| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voice of aula. |
+| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
 
 Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
@@ -252,6 +252,8 @@ The runs together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce
 | --- | --- | --- |
 | 8 GiB | 2 | 2 |
 | 16 GiB | 2 | 4 |
+
+The git + build server also speaks the voices of aula for the people with a [narration URL](../adr/65-two-access-levels.md#a-narration-url). It uses only the memory that is more than `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`: 400 MiB for the server and the models of the voices, and 80 MiB for each sentence that it speaks at the same time. With less, it speaks one sentence at a time.
 
 The git + build server does not start when `limits.maxMemoryGigabytes` x `limits.buildsAtOnce` is more than the memory of the server or of its container. The error in its log has the numbers.
 
@@ -416,7 +418,7 @@ The image of the git + build server has `ffmpeg` 8.0 of Alpine Linux, which make
 
 ## The speech server
 
-aula-cloud speaks `aula/george` itself. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider. It gives [the price of each voice and the cost of each sentence](../contracts/speech-server.md#the-cost) in US dollars.
+aula-cloud speaks [the voices of aula](../contracts/speech-server.md#the-voices-of-aula) itself, for example `aula/george`. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider. It gives [the price of each voice and the cost of each sentence](../contracts/speech-server.md#the-cost) in US dollars.
 
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a free one, with English voices. Its CPU must have AVX2. Start it in the network of aula-cloud:
 
@@ -452,6 +454,7 @@ aula-cloud keeps in memory the last list of voices of each server of `speechServ
 | The sign-in, the web app, MCP and git | They work. The tool `voices` still gives the voices of the stopped server. |
 | A video that has a build that passed | It plays, with its audio. |
 | A build with only the voice of aula, `aula/george` | It passes. |
+| A sentence of a voice of aula at a narration URL | The person gets it. |
 | A build with a voice of a server that works | It passes. |
 | A build with a voice of the stopped server | It passes when the install has all its sentences. If not, it stops at the step `build`, and the error names the server. Start the server, then retry the build. |
 

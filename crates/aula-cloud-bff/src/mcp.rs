@@ -542,7 +542,7 @@ fn read<T: DeserializeOwned>(input: Map<String, Value>) -> Result<T, String> {
 }
 
 impl Tools {
-    /// The voices that the install makes: that of aula, and those of its speech servers.
+    /// The voices of the list of the git + build server that speak the language of the install.
     async fn voices(&self) -> Answer {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
@@ -564,7 +564,7 @@ impl Tools {
                 )));
             }
         };
-        let voices = catalog::cloud_voices(language, catalog::server_voices(&list)?);
+        let voices = catalog::speaking(language, catalog::server_voices(&list)?);
         let offered = voices.iter().map(|ServerVoice { voice, dollars_per_minute, .. }| Offered {
             id: &voice.id,
             name: &voice.name,

@@ -1,152 +1,36 @@
-//! The voice of aula and its G2P in native code (ADR 21): the speech and the times of a text (`aula-narration`), with the
-//! files of the asset cache. A run first gets each model file that is not there (`hosted`). The first call reads a model, and
-//! all the runs of the process use the same weights. Each call that runs at the same time as another one has a work space of
-//! its own.
+//! The voice of a run: the script of a text, and the speech and the times of its sentences, as nodes of the graph of the run.
+//! `aula-speech` speaks, with the files of the asset cache. A run first gets each model file that is not there (`hosted`).
 
 use std::cell::Cell;
-use std::collections::HashMap;
-use std::hash::Hash;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use aula_contract::{
-    MEASURED_FOLDER, NarrationLanguage, PinnedFile, SPEECH_FOLDER, SpokenSentence,
-};
+use aula_contract::{MEASURED_FOLDER, NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MEASURES, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
-use aula_narration::speech::{
-    self, Call, Frames, Said, SentenceSpeech, SentenceTime, SpokenSpeech, g2p_name,
-};
+use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
 use aula_narration::stored::SpeechKey;
-use aula_narration::text::{Reader, check_symbols};
-use aula_script::pace::speech_by_level;
-use aula_site::catalog::voice_files;
-use aula_site::text_models::text_model;
-use aula_site::{HostedFile, hosted_file};
-use aula_voice_g2p::neural::NeuralG2p;
-use aula_voice_tts::Engine;
-use cached_dag::{Claim, claim, in_order, kept_file};
+use aula_narration::text::Reader;
+use aula_site::HostedFile;
+use aula_speech::{Voice, g2p_file, new_g2p, weight_file};
+use cached_dag::{Claim, LockFiles, claim, in_order, kept_file};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
+use crate::Host;
 use crate::chapters::Failed;
 use crate::checking::tell;
 use crate::files::lock_files;
-use crate::host::{Failure, read};
+use crate::host::Failure;
 use crate::hosted::{self, Arrival, get_alone};
-use crate::kept::Kept;
 use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
 use crate::project::Project;
 use crate::run::State;
-use crate::{Files, Host, lock};
-
-/// The memory of the voice for one sentence, or for a part of the script: the models are there already.
-pub const SENTENCE_MEMORY: u64 = 80 << 20;
-
-/// The models of a process.
-#[derive(Default)]
-pub struct Models {
-    /// By the path of the file.
-    voices: ByKey<PathBuf, Engine>,
-    g2ps: ByKey<NarrationLanguage, NeuralG2p>,
-}
-
-/// The place of each model. It is empty until a call read the model.
-type ByKey<K, M> = Mutex<HashMap<K, Arc<Mutex<Option<Arc<Pool<M>>>>>>>;
-
-/// A model with its work space.
-trait Model: Sized {
-    /// One with the same weights in memory and a work space of its own.
-    fn another(&self) -> Self;
-}
-
-impl Model for Engine {
-    fn another(&self) -> Self {
-        self.another()
-    }
-}
-
-impl Model for NeuralG2p {
-    fn another(&self) -> Self {
-        self.another()
-    }
-}
-
-/// One model, and the work spaces of the calls that ran at the same time.
-struct Pool<M> {
-    first: M,
-    free: Mutex<Vec<M>>,
-}
-
-impl<M: Model> Pool<M> {
-    /// Does `call` in a work space.
-    fn with<T>(&self, call: impl FnOnce(&mut M) -> T) -> T {
-        let free = lock(&self.free).pop();
-        let mut model = free.unwrap_or_else(|| self.first.another());
-        let made = call(&mut model);
-        lock(&self.free).push(model);
-        made
-    }
-}
-
-/// Does `call` with the model `key` of `models`, which `load` reads the first time. The other calls wait for it. After an
-/// error of `load`, the next call reads the model again.
-fn with<K: Eq + Hash, M: Model, T, E>(
-    models: &ByKey<K, M>,
-    key: K,
-    load: impl FnOnce() -> Result<M, E>,
-    call: impl FnOnce(&mut M) -> Result<T, E>,
-) -> Result<T, E> {
-    let place = Arc::clone(lock(models).entry(key).or_default());
-    let mut place = lock(&place);
-    let pool = match &*place {
-        Some(pool) => Arc::clone(pool),
-        None => {
-            let first = load()?;
-            Arc::clone(place.insert(Arc::new(Pool { first, free: Mutex::default() })))
-        }
-    };
-    drop(place);
-    pool.with(call)
-}
-
-fn failed(error: &impl ToString) -> Failure {
-    error.to_string().into()
-}
-
-/// Drops the work spaces of the models that are loaded.
-fn trim<K, M>(models: &ByKey<K, M>) {
-    for place in lock(models).values() {
-        if let Some(pool) = &*lock(place) {
-            lock(&pool.free).clear();
-        }
-    }
-}
-
-impl Models {
-    /// Drops the work spaces that no call uses.
-    pub fn trim(&self) {
-        trim(&self.voices);
-        trim(&self.g2ps);
-    }
-}
-
-/// The G2P of `language` in the model file `file`.
-fn new_g2p(
-    files: &dyn Files,
-    language: NarrationLanguage,
-    file: &Path,
-) -> Result<NeuralG2p, Failure> {
-    let front_end = FrontEnd::of(language);
-    let g2p = NeuralG2p::new(front_end.language(), &read(files, &file.to_string_lossy())?)?;
-    check_symbols(front_end, g2p.symbols()).map_err(|error| error.message)?;
-    Ok(g2p)
-}
 
 /// A language, which has one G2P and one live voice.
 #[derive(Deserialize)]
@@ -157,129 +41,14 @@ pub(crate) struct VoiceCall {
 }
 
 impl VoiceCall {
-    /// The first one of `files`, which each language has.
-    fn first(&self, mut files: Vec<PinnedFile>) -> HostedFile {
-        hosted_file(&files.swap_remove(0), self.cloud.as_deref())
-    }
-
-    /// The model file of the G2P. The other files of a text model are its licenses.
-    pub fn g2p(&self) -> HostedFile {
-        self.first(text_model(self.language))
+    /// The model file of the G2P.
+    fn g2p(&self) -> HostedFile {
+        g2p_file(self.language, self.cloud.as_deref())
     }
 
     /// The weight file of the voice.
     fn weights(&self) -> HostedFile {
-        self.first(voice_files(self.language))
-    }
-}
-
-/// The live voice of a language, for a thread.
-pub struct Voice {
-    pub language: NarrationLanguage,
-    /// The paths of the model files of the G2P and of the voice.
-    pub g2p: PathBuf,
-    pub weights: PathBuf,
-    /// The asset cache.
-    pub cache: PathBuf,
-    pub kept: Arc<Kept>,
-    /// Those of the asset cache.
-    pub files: Arc<dyn Files>,
-}
-
-fn problem(failure: Failure) -> Diagnostic {
-    Diagnostic::error(failure.message)
-}
-
-impl Voice {
-    fn new(State { hosted, kept, .. }: &State, call: &VoiceCall) -> Self {
-        Self {
-            language: call.language,
-            g2p: hosted.path(&call.g2p()),
-            weights: hosted.path(&call.weights()),
-            cache: hosted.folder.clone(),
-            kept: Arc::clone(kept),
-            files: Arc::clone(&hosted.files),
-        }
-    }
-
-    /// The file of the speech of `sentence`.
-    pub fn speech_file(&self, sentence: &SpokenSentence) -> PathBuf {
-        kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
-    }
-
-    /// The file of the measured cue of `sentences` with `pause` seconds between them.
-    fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
-        let sentences: Vec<_> =
-            sentences.iter().map(|one| SpeechKey::live(self.language, one)).collect();
-        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
-    }
-
-    /// The measured cue in the file `path`, or `None` when it is not there.
-    fn kept(&self, path: &Path) -> Result<Option<MeasuredCue>, Diagnostic> {
-        let failed =
-            |why: &str| Diagnostic::error(format!("read {} failed: {why}", path.display()));
-        match self.files.read(path) {
-            Ok(bytes) => {
-                MeasuredCue::from_bytes(&bytes).map(Some).map_err(|error| failed(&error.message))
-            }
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(failed(&error.to_string())),
-        }
-    }
-
-    /// Does `work` with the G2P of the language.
-    pub fn reads<T>(
-        &self,
-        work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
-    ) -> Result<T, Diagnostic> {
-        let load = || new_g2p(&*self.files, self.language, &self.g2p).map_err(problem);
-        with(&self.kept.models.g2ps, self.language, load, |g2p| {
-            work(&mut Reader { front_end: FrontEnd::of(self.language), g2p })
-        })
-    }
-
-    /// Does `work` with the voice model.
-    fn runs<T>(
-        &self,
-        work: impl FnOnce(&mut Engine) -> Result<T, Failure>,
-    ) -> Result<T, Diagnostic> {
-        let load = || {
-            let engine = Engine::new(&read(&*self.files, &self.weights.to_string_lossy())?)
-                .map_err(|error| failed(&error))?;
-            engine.check_g2p(g2p_name(self.language)).map_err(|error| failed(&error))?;
-            Ok(engine)
-        };
-        with(&self.kept.models.voices, self.weights.clone(), load, work).map_err(problem)
-    }
-
-    /// The speech of `sentence`, which the model speaks.
-    pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
-        let model = |call: &Call| {
-            self.runs(|engine| {
-                let spoken = engine.speak(&call.tokens, &call.options());
-                let spoken = spoken.map_err(|error| failed(&error))?;
-                let equalize = |samples: &mut [f32]| engine.equalize(samples);
-                let rate = engine.rate();
-                let hertz = rate.hertz().into();
-                let (samples, sound) =
-                    speech_by_level(&spoken.audio, &sentence.plain, hertz, equalize)?;
-                Ok(Said { samples, sound, frames: Frames { tokens: spoken.durations, rate } })
-            })
-        };
-        self.reads(|reader| speech::speak(reader, sentence, model))
-    }
-
-    /// The predicted time of `sentence`, which the model gives.
-    pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let model = |call: &Call| {
-            self.runs(|engine| {
-                let rate = engine.rate();
-                let frames = engine.durations(&call.tokens, &call.options());
-                let tokens = frames.map_err(|error| failed(&error))?.to_vec();
-                Ok(Frames { tokens, rate })
-            })
-        };
-        self.reads(|reader| speech::predict(reader, sentence, model))
+        weight_file(self.language, self.cloud.as_deref())
     }
 }
 
@@ -292,6 +61,10 @@ fn no_file(failed: &hosted::Failed) -> Diagnostic {
 #[derive(Clone)]
 pub struct Narrator {
     voice: Arc<Voice>,
+    /// The asset cache.
+    cache: PathBuf,
+    /// Those of the asset cache.
+    files: Arc<dyn LockFiles>,
     pub runner: Runner,
     g2p: Arrival,
     weights: Arrival,
@@ -307,25 +80,29 @@ impl Narrator {
         project: Arc<Project>,
         call: &VoiceCall,
     ) -> Result<Self, Failure> {
-        let voice = Arc::new(Voice::new(state, call));
+        let (cache, files) = (state.hosted.folder.clone(), lock_files(&state.hosted.files));
+        let models = Arc::clone(&state.kept.models);
+        let voice = Voice::new(call.language, cache.clone(), models, Arc::clone(&files));
+        let voice = Arc::new(voice);
         let closed = || "only the first isolate of a run has a voice".to_owned();
         let isolate = Arc::clone(&state.isolates.as_ref().ok_or_else(closed)?.start);
         let first = First::of(state);
         let context = Context {
             files: Arc::clone(&state.files),
-            cache: voice.cache.clone(),
+            cache: cache.clone(),
             build_id: isolate.build_id.clone(),
             ffmpeg: Ffmpeg::new(state.host.ffmpeg(), Arc::clone(&state.programs.0)),
             progress: Progress::new(Arc::new(move |line, working| tell(&first, line, working))),
             of_project: Some(OfProject { project, voice: Arc::clone(&voice), isolate }),
         };
-        let files = lock_files(&state.hosted.files);
-        let runner = Runner::new(&state.kept.queue, state.own.run, files, context);
+        let runner = Runner::new(&state.kept.queue, state.own.run, Arc::clone(&files), context);
         if let Some(isolates) = &mut state.isolates {
             isolates.runner = Some(runner.clone());
         }
         Ok(Self {
             voice,
+            cache,
+            files,
             runner,
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
@@ -374,6 +151,26 @@ impl Narrator {
         run!(self.runner, place, Speak { sentence: sentence.clone() })
     }
 
+    /// The file of the measured cue of `sentences` with `pause` seconds between them.
+    fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
+        let sentences: Vec<_> =
+            sentences.iter().map(|one| SpeechKey::live(self.voice.language, one)).collect();
+        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
+    }
+
+    /// The measured cue in the file `path`, or `None` when it is not there.
+    fn kept(&self, path: &Path) -> Result<Option<MeasuredCue>, Diagnostic> {
+        let failed =
+            |why: &str| Diagnostic::error(format!("read {} failed: {why}", path.display()));
+        match self.files.read(path) {
+            Ok(bytes) => {
+                MeasuredCue::from_bytes(&bytes).map(Some).map_err(|error| failed(&error.message))
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(failed(&error.to_string())),
+        }
+    }
+
     /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the
     /// sentences that are not in the cache, and `done` that of the sentences that ended after its last call. `place` is that of the chapter.
     pub async fn measure(
@@ -384,12 +181,10 @@ impl Narrator {
         done: impl Fn(usize),
     ) -> Result<Vec<MeasuredCue>, Failed> {
         self.ready().await?;
-        let voice = &self.voice;
-        let files = lock_files(&voice.files);
         let kept = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
-            let file = voice.measured_file(&sentences, cue.sentence_pause);
-            let kept = voice.kept(&file)?;
+            let file = self.measured_file(&sentences, cue.sentence_pause);
+            let kept = self.kept(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
         let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
@@ -402,9 +197,9 @@ impl Narrator {
                     return Ok(kept);
                 }
                 let turn = || async {
-                    self.turns.acquire().await.map_err(|error| Failed::from(failed(&error)))
+                    self.turns.acquire().await.map_err(|error| Failed::Isolate(error.to_string()))
                 };
-                let (making, _turn) = match claim(&files, &file, turn).await? {
+                let (making, _turn) = match claim(&self.files, &file, turn).await? {
                     Claim::Here(bytes) => {
                         done(sentences.len());
                         return Ok(MeasuredCue::from_bytes(&bytes)?);
@@ -460,7 +255,7 @@ pub(crate) fn script_alone(
 ) -> Result<Script, Diagnostic> {
     let front_end = FrontEnd::of(call.language);
     let file = get_alone(host, call.g2p())?;
-    let mut g2p = new_g2p(&*host.own_files(), call.language, &file).map_err(problem)?;
+    let mut g2p = new_g2p(&*lock_files(&host.own_files()), call.language, &file)?;
     let mut reader = Reader { front_end, g2p: &mut g2p };
     let lexicon = Lexicon::default();
     let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();

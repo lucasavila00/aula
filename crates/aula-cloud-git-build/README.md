@@ -39,6 +39,7 @@ work of one run, and the one function that writes its end. `tasks.rs` gives the 
 makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
 download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
 `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
+`own_voices.rs` speaks the voices of aula for them.
 
 ## Change a query
 

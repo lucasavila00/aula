@@ -1,7 +1,8 @@
 //! The speech server in front of the real ones, those of `speechServers`, which can cost money
 //! (`docs/contracts/speech-server.md`). Only this module of aula-cloud asks the real ones, and knows that there can be more
 //! than one. It gives one list of their voices, and asks for a sentence only the server of its voice. It keeps each sentence in the volume `builds`, so an install pays for a
-//! sentence one time: for a build, or for a narration URL.
+//! sentence one time: for a build, or for a narration URL. The list also has the voices of aula, which this server speaks
+//! itself (`own_voices.rs`).
 //!
 //! A build asks it at `/narrator/<secret>`, on the listener of the calls. Each program in the network of the server
 //! reaches that listener, and a build has no token. So each build gets a random secret, which works until its end.
@@ -21,9 +22,11 @@ use std::time::Duration;
 use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
-use aula_contract::{Dollars, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest};
+use aula_contract::{
+    Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest,
+};
 use aula_diagnostic::causes;
-use aula_site::catalog::server_voices;
+use aula_site::catalog::{language_of, own_voices, voices_of_others};
 use axum::body::Body;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
@@ -40,6 +43,7 @@ use tokio::time::timeout;
 use url::Url;
 
 use crate::GitBuild;
+use crate::own_voices::Failed;
 use crate::s2s::failed;
 use crate::turns::{Locks, Turns};
 
@@ -194,7 +198,7 @@ impl Speech {
         Ok(Some(BuildSecret { speech: self, secret }))
     }
 
-    /// The voices of all the speech servers, in one list. A server with no correct list keeps its voices of the last
+    /// The voices of aula and those of all the speech servers, in one list. A server with no correct list keeps its voices of the last
     /// list. With no last list, or with a voice of two servers, it is an error: a shorter list would say that a voice is not
     /// there.
     async fn list(&self) -> Answer {
@@ -230,7 +234,7 @@ impl Speech {
                 known.push(Known { server: server.clone(), voice, checked });
             }
         }
-        let voices = known.iter().map(|one| one.voice.clone()).collect();
+        let voices = own_voices().chain(known.iter().map(|one| one.voice.clone())).collect();
         let list = serde_json::to_vec(&ServerVoices { voices });
         let list = list.map_err(|error| wrong(error.to_string()))?;
         *locked(&self.voices) = Some(known);
@@ -257,7 +261,7 @@ impl Speech {
                 status.as_u16()
             ));
         }
-        server_voices(&body)
+        voices_of_others(&body)
             .map_err(|why| format!("the speech server \"{name}\" gives a wrong list: {why}"))
     }
 
@@ -343,6 +347,39 @@ impl RealServer {
     }
 }
 
+/// The answer to a request that waits: ask again.
+fn later() -> SpeechRefusal {
+    let why = "the sentence waits for its turn: ask again".to_owned();
+    SpeechRefusal { retry_after: Some("1".to_owned()), ..refusal(StatusCode::ACCEPTED, why) }
+}
+
+/// The sound of the sentence `text` by `voice`, the voice of aula of `language`. It is free, so no row counts it.
+async fn of_aula(
+    server: &GitBuild,
+    language: NarrationLanguage,
+    SpeechRequest { voice, text }: &SpeechRequest,
+) -> Result<Answer, Failure> {
+    let mut stopping = server.stopping.subscribe();
+    let spoken = tokio::select! {
+        spoken = timeout(WAIT, server.own_voices.speech(language, text)) => spoken.ok(),
+        _ = stopping.wait_for(|stops| *stops) => None,
+    };
+    Ok(match spoken {
+        Some(Ok(body)) => Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }),
+        Some(Err(Failed::Refused(error))) => {
+            let fix = error.hint.map(|hint| format!(". {hint}")).unwrap_or_default();
+            let why = format!("{voice} cannot speak this text: {}{fix}", error.message);
+            Err(refusal(StatusCode::UNPROCESSABLE_ENTITY, why))
+        }
+        Some(Err(Failed::NoModel(why))) => {
+            let why = format!("aula-cloud has no model of {voice}: {why}");
+            Err(refusal(StatusCode::BAD_GATEWAY, why))
+        }
+        Some(Err(Failed::Broken(why))) => return Err(why.into()),
+        None => Err(later()),
+    })
+}
+
 /// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again. When the one who
 /// asks goes away, a sentence that waits for its turn is not made, and one that has its turn is.
 async fn sentence(
@@ -352,6 +389,9 @@ async fn sentence(
 ) -> Result<Answer, Failure> {
     let speech = &server.speech;
     let SpeechRequest { voice, text } = &request;
+    if let Some(language) = language_of(voice) {
+        return of_aula(&server, language, &request).await;
+    }
     let version = match speech.known(voice).await {
         Ok(known) => known.voice.version,
         Err(refusal) => return Ok(Err(refusal)),
@@ -371,12 +411,7 @@ async fn sentence(
             tokio::spawn(make(server.clone(), version, asker, request, new)).await?
         }
         Some(Err(error)) => Err(error.into()),
-        None => Ok(Err(SpeechRefusal {
-            status: StatusCode::ACCEPTED.as_u16(),
-            retry_after: Some("1".to_owned()),
-            why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
-            cost: None,
-        })),
+        None => Ok(Err(later())),
     }
 }
 

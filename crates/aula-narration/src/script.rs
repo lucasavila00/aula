@@ -445,6 +445,33 @@ fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
     }
 }
 
+/// The sentence of `text`, as a build speaks it in a paragraph: with no project lexicon, so each word has the reading of the
+/// language.
+///
+/// # Errors
+///
+/// `text` is not one sentence, or the sentence is too long.
+pub fn one_sentence(text: &str, front_end: FrontEnd) -> Result<SpokenSentence, Diagnostic> {
+    let of = |said| Read { said, place: None, pause: None, says: vec![] };
+    let texts =
+        [of(SayTexts::default()), of(say_texts(&[SpokenPart::Text(text.trim().to_owned())]))];
+    let [_, paragraph] = &texts;
+    if let Some(long) = paragraph.long_sentences(front_end).into_iter().next() {
+        return Err(long);
+    }
+    let line = lines(&texts).pop();
+    let cue = line.map(|line| cue(line, &paragraph.said.plain, front_end));
+    let mut sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.spoken_sentences())?;
+    match (sentences.pop(), sentences.len()) {
+        (Some(sentence), 0) => Ok(sentence),
+        (None, _) => Err(Diagnostic::error("the text has no words")),
+        (Some(_), others) => Err(Diagnostic::error(format!(
+            "the text has {} sentences, and a voice speaks one at a time",
+            others + 1
+        ))),
+    }
+}
+
 /// The cues of `texts`, to look at their words: their pauses are not used.
 fn lines(texts: &[Read]) -> Vec<Line> {
     let mut texts = texts.iter().map(Read::spoken);

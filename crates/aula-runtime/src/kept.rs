@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
+use aula_speech::Models;
+
 use crate::nodes::{NO_WORK, Queue};
 use crate::types::client::Open;
-use crate::voice::Models;
 use crate::wasm::Compiled;
 
 /// What a process keeps from one run to the next: the compiled WebAssembly modules, and the weights of the voices and of
@@ -15,7 +16,7 @@ use crate::wasm::Compiled;
 /// Nothing in it is a value that the code of a run made. The runs that go on at the same time share the cores and the memory with it.
 pub struct Kept {
     pub(crate) compiled: Compiled,
-    pub(crate) models: Models,
+    pub(crate) models: Arc<Models>,
     /// The `tsc` of the 10 projects used last.
     pub(crate) open: Open,
     /// Which work of the runs starts next.
@@ -29,7 +30,7 @@ impl Kept {
     pub fn new(cores: u32, max_memory: u64) -> Self {
         Self {
             compiled: Compiled::default(),
-            models: Models::default(),
+            models: Arc::default(),
             open: Open::default(),
             queue: Arc::new(Queue::new(cores.max(1) as usize, max_memory, NO_WORK)),
             last_run: AtomicU64::new(0),

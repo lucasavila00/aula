@@ -13,7 +13,7 @@ use aula_contract::{NarrationLanguage, ServerVoice, SpokenSentence};
 use aula_narration::script::Cue;
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
-use aula_site::catalog::{cloud_voices, default_voice, needs_speech_server, not_on_server};
+use aula_site::catalog::{default_voice, needs_speech_server, not_on_server, voices_of_run};
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
 
@@ -81,7 +81,7 @@ impl Checking {
             Some(server) if needs_speech_server(ids) => server.voices().await?,
             _ => vec![],
         };
-        Ok(cloud_voices(self.project.declared.json.language, voices))
+        Ok(voices_of_run(self.project.declared.json.language, voices))
     }
 
     /// The voices of a build of `videos`. An error when one of its prebuilt voices is not there.

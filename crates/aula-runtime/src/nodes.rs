@@ -21,6 +21,7 @@ use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
+use aula_speech::{SENTENCE_MEMORY, Voice};
 use cached_dag::{Error, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::de::IgnoredAny;
@@ -38,7 +39,6 @@ use crate::kept_answer::{self, AnswerKey, Build, build};
 use crate::load::Hash;
 use crate::mp4::{ChapterToRender, Ffmpeg, Progress, SoundToEncode};
 use crate::project::Project;
-use crate::voice::{SENTENCE_MEMORY, Voice};
 
 /// The memory of a process with no work: the program, the models of the voice, the first isolate of a run, and `tsc`.
 pub const NO_WORK: u64 = 360 << 20;

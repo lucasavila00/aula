@@ -360,8 +360,10 @@ dependencies = [
  "aula-diagnostic",
  "aula-git-server",
  "aula-machine",
+ "aula-narration",
  "aula-results",
  "aula-site",
+ "aula-speech",
  "axum",
  "cached-dag",
  "chrono",
@@ -626,9 +628,8 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-site",
+ "aula-speech",
  "aula-stage",
- "aula-voice-g2p",
- "aula-voice-tts",
  "cached-dag",
  "cap-std",
  "futures-util",
@@ -701,6 +702,20 @@ dependencies = [
  "sha2 0.10.9",
  "similar",
  "ts-rs",
+]
+
+[[package]]
+name = "aula-speech"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-narration",
+ "aula-script",
+ "aula-site",
+ "aula-voice-g2p",
+ "aula-voice-tts",
+ "cached-dag",
 ]
 
 [[package]]
