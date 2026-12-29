@@ -422,7 +422,7 @@ exports[`aula.json has two videos with one localId 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   25:22 error[id-duplicate]: two parts of the site have the name "ready"
-        fix: give each playlist its own id and each video its own localId: it is the name in the URL
+        fix: give each playlist its own id and each video its own localId: the commands and the URLs of a site use it
 exit 1
 "
 `;

@@ -132,7 +132,7 @@ export function VideoList({
       </Text>
       <LayerCard render={<ul />}>
         {current.videos.map((video) => (
-          <VideoItem key={video.localId} capabilities={capabilities} video={video} codeMode={codeMode} />
+          <VideoItem key={video.linkId} capabilities={capabilities} video={video} codeMode={codeMode} />
         ))}
       </LayerCard>
     </section>

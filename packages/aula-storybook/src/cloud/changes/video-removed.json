@@ -96,8 +96,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/what-inflation-is/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/hnqflzFB0OR192SuxxevHQ/feature/add-docs",
         "link": "http://app.test/acme/projects/video-removed/history/1/videos/what-inflation-is",
+        "linkId": "hnqflzFB0OR192SuxxevHQ",
         "localId": "what-inflation-is",
         "parts": [],
         "seconds": 23.3,
@@ -146,8 +147,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/wIVj52fRIrgyndG_AaFbng/feature/add-docs",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "wIVj52fRIrgyndG_AaFbng",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
@@ -196,8 +198,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/LNHxs3PoU3fe0p0Fp6Qr-Q/feature/add-docs",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "LNHxs3PoU3fe0p0Fp6Qr-Q",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
@@ -233,8 +236,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-removed/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/video-removed/changes/v6nCkfM-6vbE1xrrnZI39A/feature/add-docs",
         "link": "http://app.test/acme/projects/video-removed/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "v6nCkfM-6vbE1xrrnZI39A",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

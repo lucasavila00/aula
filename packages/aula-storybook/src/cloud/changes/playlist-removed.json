@@ -79,8 +79,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/playlist-removed/changes/what-a-bond-is/feature/add-docs",
+        "href": "/acme/projects/playlist-removed/changes/8QKCQiWiUGDCMUd6erQeXA/feature/add-docs",
         "link": "http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-bond-is",
+        "linkId": "8QKCQiWiUGDCMUd6erQeXA",
         "localId": "what-a-bond-is",
         "parts": [],
         "seconds": 14.9,
@@ -146,8 +147,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/playlist-removed/changes/what-a-share-is/feature/add-docs",
+        "href": "/acme/projects/playlist-removed/changes/CREySbi5iuhls0RfmS2XDg/feature/add-docs",
         "link": "http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-share-is",
+        "linkId": "CREySbi5iuhls0RfmS2XDg",
         "localId": "what-a-share-is",
         "parts": [],
         "seconds": 14.9,
@@ -196,8 +198,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/playlist-removed/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/playlist-removed/changes/y-l3xZxR27iITFukuQeilg/feature/add-docs",
         "link": "http://app.test/acme/projects/playlist-removed/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "y-l3xZxR27iITFukuQeilg",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
@@ -246,8 +249,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/playlist-removed/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/playlist-removed/changes/ofVkiIoXAMYPQ0--rAGikw/feature/add-docs",
         "link": "http://app.test/acme/projects/playlist-removed/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "ofVkiIoXAMYPQ0--rAGikw",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
@@ -283,8 +287,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/playlist-removed/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/playlist-removed/changes/1VFkcVhrgy039tiuN119IA/feature/add-docs",
         "link": "http://app.test/acme/projects/playlist-removed/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "1VFkcVhrgy039tiuN119IA",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

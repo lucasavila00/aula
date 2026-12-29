@@ -7,7 +7,7 @@
     - list:
       - listitem "First Video":
         - link "First Video":
-          - /url: /acme/projects/all-kinds/changes/first-video/feature/add-docs
+          - /url: /acme/projects/all-kinds/changes/pbVLGAWj-CwADHjWhCZVZg/feature/add-docs
         - button "Show First Video"
         - text: Added 1 chapter · 0:08
         - link "Watch":
@@ -18,7 +18,7 @@
     - list:
       - listitem "What inflation is":
         - link "What inflation is":
-          - /url: /acme/projects/all-kinds/changes/what-inflation-is/feature/add-docs
+          - /url: /acme/projects/all-kinds/changes/2CoSawyqiiZpMq_1XUeo3w/feature/add-docs
         - button "Show What inflation is"
         - text: Removed 3 chapters · 0:23
         - link "Watch":
@@ -29,7 +29,7 @@
     - list:
       - listitem "Compound interest":
         - link "Compound interest":
-          - /url: /acme/projects/all-kinds/changes/compound-interest/feature/add-docs
+          - /url: /acme/projects/all-kinds/changes/TaEmntE5rhmZJIAqyyrVwQ/feature/add-docs
         - button "Hide Compound interest" [expanded]
         - text: Changed 2 chapters changed, 1 added
         - link "Watch":

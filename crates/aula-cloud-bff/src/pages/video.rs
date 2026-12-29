@@ -91,7 +91,7 @@ pub async fn of_version(
 pub struct VideoAt {
     pub project: Project,
     pub of: VideoOf,
-    /// The `localId` of the video.
+    /// The `localId` of the video in the build of `of`.
     pub local_id: String,
     /// The path of its page, at the main address of the project.
     pub href: String,
@@ -99,8 +99,8 @@ pub struct VideoAt {
 
 /// The part of a project that has a video: the parent of its page.
 pub enum VideoOf {
-    /// The published version of now.
-    Published,
+    /// The published version, with its commit.
+    Published(CommitId),
     Revision {
         draft: Box<DraftRow>,
         revision: Revision,
@@ -109,19 +109,18 @@ pub enum VideoOf {
 }
 
 impl VideoOf {
-    /// `None`: the published version.
-    pub const fn commit(&self) -> Option<&CommitId> {
+    pub const fn commit(&self) -> &CommitId {
         match self {
-            Self::Published => None,
-            Self::Revision { revision, .. } => Some(&revision.commit),
-            Self::Version(version) => Some(&version.commit),
+            Self::Published(commit) => commit,
+            Self::Revision { revision, .. } => &revision.commit,
+            Self::Version(version) => &version.commit,
         }
     }
 
     pub fn draft(&self) -> Option<&DraftRow> {
         match self {
             Self::Revision { draft, .. } => Some(draft),
-            Self::Published | Self::Version(_) => None,
+            Self::Published(_) | Self::Version(_) => None,
         }
     }
 }
@@ -187,11 +186,12 @@ impl VideoAt {
             return Ok(Err(None));
         };
         let published = server.video_of_link(&row.project, &path.link_id).await?;
-        let Some((_, video)) = published else { return Ok(Err(None)) };
+        let Some((Passed { build, .. }, video)) = published else { return Ok(Err(None)) };
         let project = server.readable(row.address.as_str(), reader).await?;
         let Some(project) = project else { return Ok(Err(None)) };
         let href = watch_href(&project, &path.link_id);
-        Ok(Ok(Self { project, of: VideoOf::Published, local_id: video.id, href }))
+        let commit = CommitId::parse(&build.commit).ok_or("a build has no commit")?;
+        Ok(Ok(Self { project, of: VideoOf::Published(commit), local_id: video.id, href }))
     }
 
     /// The video of a revision of a draft.
@@ -221,7 +221,7 @@ impl VideoAt {
         path: &VersionVideoPath,
         reader: &Reader,
     ) -> Result<Result<Self, NoVideo>, Failure> {
-        let VersionVideoPath { address, version: number, video: local_id, .. } = path;
+        let VersionVideoPath { address, version: number, local_id, .. } = path;
         let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
         let versions = server.store.versions(&project.id).await?;
         let Some(version) = versions.into_iter().find(|version| version.number == *number) else {
@@ -272,7 +272,7 @@ fn revision_href(project: &Project, branch: &str, revision: i64, video: &str) ->
 /// The path of the page of the video `video` of the version `version`.
 fn version_href(project: &Project, version: i64, video: &str) -> String {
     let ProjectPath { org, address } = path_of(project);
-    let path = VersionVideoPath { org, address, version, video: video.to_owned() };
+    let path = VersionVideoPath { org, address, version, local_id: video.to_owned() };
     VERSION_VIDEO.href(&path, &VideoQuery::default())
 }
 
@@ -328,7 +328,7 @@ pub async fn video_page(
     let said = server.said(known).await?;
     let bar = bar_of(view, project, of, known).await?;
     let next = next_of(&site, local_id, |next| match of {
-        VideoOf::Published => watch_href(project, &next.link_id),
+        VideoOf::Published(_) => watch_href(project, &next.link_id),
         VideoOf::Revision { draft, revision } => {
             revision_href(project, &draft.branch, revision.number, &next.id)
         }
@@ -358,14 +358,14 @@ pub async fn video_page(
             };
             (Vec::new(), server.draft_issues(project, &of, Some(&known.link_id)).await?)
         }
-        VideoOf::Published | VideoOf::Version(_) => {
+        VideoOf::Published(_) | VideoOf::Version(_) => {
             (server.issues_of_video(&project.id, &said).await?, Vec::new())
         }
     };
     let words = words_of(query.q.as_deref());
     let closed = server.closed_issues(project, &said, &words, shown).await?;
     let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let shared = matches!(of, VideoOf::Published) && project.archived.is_none();
+    let shared = matches!(of, VideoOf::Published(_)) && project.archived.is_none();
     Ok(VideoProps {
         head: page_head(&[&known.title, &project.name]),
         org,
@@ -388,19 +388,9 @@ pub async fn video_page(
     })
 }
 
-/// The build whose videos a page shows: the newest one of `commit` that passed, or the published one when
-/// `commit` is `None`.
-async fn shown_build(
-    view: &View,
-    project: &Project,
-    commit: Option<&CommitId>,
-) -> Result<Passed, Reply> {
-    let at = match commit {
-        Some(commit) => Some(commit.clone()),
-        None => view.server.latest(&project.id).await?.map(|version| version.commit),
-    };
-    let at = at.ok_or_else(|| missing(format!("{} has no published video", project.address)))?;
-    let builds = view.server.store.builds_of(&project.id, at.as_str()).await?;
+/// The build whose videos a page shows: the newest one of `commit` that passed.
+async fn shown_build(view: &View, project: &Project, commit: &CommitId) -> Result<Passed, Reply> {
+    let builds = view.server.store.builds_of(&project.id, commit.as_str()).await?;
     let build = match ShownBuild::of(&builds) {
         ShownBuild::Passed(build) => build,
         ShownBuild::Active(_) => {
@@ -413,7 +403,7 @@ async fn shown_build(
                 "the video could not be prepared: the page of its draft says what to do",
             ));
         }
-        ShownBuild::None if view.server.draft_to_build(project, &at).await?.is_some() => {
+        ShownBuild::None if view.server.draft_to_build(project, commit).await?.is_some() => {
             return Err(missing(
                 "the video waits for its turn: open this link again in a few minutes",
             ));
@@ -434,7 +424,7 @@ async fn bar_of(
     video: &SiteVideo,
 ) -> Result<TopBarData, Failure> {
     let (draft, revision) = match of {
-        VideoOf::Published => return Ok(view.bar_in_project(project, project_href(project))),
+        VideoOf::Published(_) => return Ok(view.bar_in_project(project, project_href(project))),
         VideoOf::Version(version) => {
             return Ok(view.bar_in_level(project, version_level(project, version)));
         }
@@ -457,9 +447,11 @@ pub async fn bar_of_error(view: &View, path: &str) -> Result<Option<TopBarData>,
     let video = REVISION_VIDEO.read(path).map(|path| (path.address, path.branch));
     let of_draft =
         video.or_else(|| DRAFT_VIDEO_CHANGES.read(path).map(|path| (path.address, path.branch)));
-    let of_version = VERSION_VIDEO.read(path).or_else(|| VERSION_VIDEO_CHANGES.read(path));
+    let video = VERSION_VIDEO.read(path).map(|path| (path.address, path.version));
+    let of_version =
+        video.or_else(|| VERSION_VIDEO_CHANGES.read(path).map(|path| (path.address, path.version)));
     let address = of_draft.as_ref().map(|(address, _)| address);
-    let Some(address) = address.or(of_version.as_ref().map(|path| &path.address)) else {
+    let Some(address) = address.or(of_version.as_ref().map(|(address, _)| address)) else {
         return Ok(None);
     };
     let Some(project) = view.server.readable(address, &view.member.reader()).await? else {
@@ -470,9 +462,9 @@ pub async fn bar_of_error(view: &View, path: &str) -> Result<Option<TopBarData>,
         draft.map(|draft| level_of(&project, branch, &draft.name))
     } else {
         let versions = view.server.store.versions(&project.id).await?;
-        let version = versions
-            .iter()
-            .find(|version| of_version.as_ref().is_some_and(|path| path.version == version.number));
+        let version = versions.iter().find(|version| {
+            of_version.as_ref().is_some_and(|(_, number)| *number == version.number)
+        });
         version.map(|version| version_level(&project, version))
     };
     Ok(level.map(|level| view.bar_in_level(&project, level)))

@@ -206,8 +206,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/of-first-version/history/1/changes/compound-interest",
+        "href": "/acme/projects/of-first-version/history/1/changes/L6fkrlUxqeOmzarmEKsxdg",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/compound-interest",
+        "linkId": "L6fkrlUxqeOmzarmEKsxdg",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 48.1,
@@ -329,8 +330,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/of-first-version/history/1/changes/simple-interest",
+        "href": "/acme/projects/of-first-version/history/1/changes/dC8aVPLFZ-cKmHWfOCOfmg",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/simple-interest",
+        "linkId": "dC8aVPLFZ-cKmHWfOCOfmg",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 29.3,
@@ -452,8 +454,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/of-first-version/history/1/changes/your-first-budget",
+        "href": "/acme/projects/of-first-version/history/1/changes/3e9Q_KKB3U_t6HeOSzDihA",
         "link": "http://app.test/acme/projects/of-first-version/history/1/videos/your-first-budget",
+        "linkId": "3e9Q_KKB3U_t6HeOSzDihA",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 25.3,

@@ -51,8 +51,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-moved/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/video-moved/changes/lugnDzgcgoPnDrWpIjQOMw/feature/add-docs",
         "link": "http://app.test/acme/projects/video-moved/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "lugnDzgcgoPnDrWpIjQOMw",
         "localId": "simple-interest",
         "parts": [
           {
@@ -107,8 +108,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-moved/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/video-moved/changes/vU9WBj8unsqzunybl09zQQ/feature/add-docs",
         "link": "http://app.test/acme/projects/video-moved/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "vU9WBj8unsqzunybl09zQQ",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
@@ -144,8 +146,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/video-moved/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/video-moved/changes/r0PFjgLXJzsWNNS9ZO1Big/feature/add-docs",
         "link": "http://app.test/acme/projects/video-moved/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "r0PFjgLXJzsWNNS9ZO1Big",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

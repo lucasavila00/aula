@@ -232,7 +232,7 @@ impl Finance {
                     .replace("{...branch}", "ana/more-bonds")
                     .replace("{commit}", main)
                     .replace("{version}", "1")
-                    .replace("{video}", "bonds")
+                    .replace("{linkId}", "Ym9uZHMtYm9uZHMtYm9uZA")
                     .replace("{localId}", "bonds")
                     .replace("{revision}", "1")
                     .replace("{...path}", "videos/index.ts")

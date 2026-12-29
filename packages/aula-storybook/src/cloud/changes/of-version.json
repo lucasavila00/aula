@@ -40,8 +40,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/of-version/history/2/changes/first-video",
+        "href": "/acme/projects/of-version/history/2/changes/FuQva5xmMihvnPfvU9jgtA",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video",
+        "linkId": "FuQva5xmMihvnPfvU9jgtA",
         "localId": "first-video",
         "parts": [],
         "seconds": 8.5,
@@ -135,8 +136,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/of-version/history/2/changes/what-inflation-is",
+        "href": "/acme/projects/of-version/history/2/changes/7KdBrIXFpHf4rkJBY0XX5A",
         "link": "http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is",
+        "linkId": "7KdBrIXFpHf4rkJBY0XX5A",
         "localId": "what-inflation-is",
         "parts": [],
         "seconds": 23.3,
@@ -594,8 +596,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/of-version/history/2/changes/compound-interest",
+        "href": "/acme/projects/of-version/history/2/changes/irIQf7SEVwWMLWz9tpfyzQ",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest",
+        "linkId": "irIQf7SEVwWMLWz9tpfyzQ",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 50.1,
@@ -644,8 +647,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/of-version/history/2/changes/simple-interest",
+        "href": "/acme/projects/of-version/history/2/changes/1X-fy-MC9fYaAcroeYiurg",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/simple-interest",
+        "linkId": "1X-fy-MC9fYaAcroeYiurg",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
@@ -681,8 +685,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/of-version/history/2/changes/your-first-budget",
+        "href": "/acme/projects/of-version/history/2/changes/aMSUHUBUQ5GevuP3ImwG4A",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/your-first-budget",
+        "linkId": "aMSUHUBUQ5GevuP3ImwG4A",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

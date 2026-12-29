@@ -14,7 +14,7 @@ use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{VersionRow, current, open_threads};
+use aula_cloud_store::records::{current, open_threads};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
@@ -173,12 +173,8 @@ struct WarningsInput {
 
 #[derive(Deserialize, JsonSchema)]
 struct ExportInput {
-    /// The address of the project with its organization, as list gives it: acme/finance.
-    address: String,
-    /// The id of the video, as project or draft gives it.
-    video: String,
-    /// The whole id of the commit of a draft, as draft gives it. With no commit, the published version.
-    commit: Option<String>,
+    /// The link of the video, as project or draft gives it. The link of a published video gives the published version, and the link of a video of a draft gives its revision.
+    link: String,
     /// The id of the voice: one of theme.narration.prebuiltVoices of the video. With no narrator, the first narrator of the video.
     narrator: Option<String>,
     /// The height of the picture: 1080 (default) or 720.
@@ -748,7 +744,7 @@ impl Tools {
     /// Asks for the MP4 file of a video.
     async fn export(&self, person: &Person, input: ExportInput) -> Answer {
         let refused = |why: String| Ok(Err(format!("export refused: {why}")));
-        let ExportInput { address, video, commit, narrator, height, fps, captions } = input;
+        let ExportInput { link, narrator, height, fps, captions } = input;
         let height = height.unwrap_or(1080);
         if ![720, 1080].contains(&height) {
             return refused(format!(
@@ -759,38 +755,29 @@ impl Tools {
         if ![30, 60].contains(&fps) {
             return refused(format!("fps is 30 or 60, not {fps}"));
         }
-        let project = match self.unarchived(person, &address).await? {
-            Ok(project) => project,
-            Err(reason) => return refused(reason),
+        let (_, VideoAt { project, of, local_id, .. }) =
+            match card::linked(&self.server, person, &link).await? {
+                Ok(found) => found,
+                Err(reason) => return refused(reason),
+            };
+        let path = project.path();
+        let Some(project) = Owner::of(project).open() else {
+            return refused(Closed::Archived.why(&path));
         };
-        let commit = match commit {
-            Some(commit) => commit,
-            None => match self.server.latest(&project.id).await? {
-                Some(version) => version.commit.to_string(),
-                None => {
-                    return refused(format!(
-                        "{address} has no published version: give the commit of a draft, as draft gives it"
-                    ));
-                }
-            },
-        };
-        let builds = self.server.store.builds_of(&project.id, &commit).await?;
+        let builds = self.server.store.builds_of(&project.id, of.commit().as_str()).await?;
         let Some(passed) = self.server.passed(current(&builds)).await? else {
             return refused(format!(
-                "{address}@{commit} has no build that passed: call draft or project, and export it when the build passed"
+                "the build of {link} did not pass: call draft, and export the video when the build passed"
             ));
         };
-        let Some(found) = passed.site.video(&video) else {
-            let videos: Vec<_> = passed.site.videos.iter().map(|video| &*video.id).collect();
-            return refused(format!(
-                "{address}@{commit} has no video {video}. Its videos: {}",
-                videos.join(", ")
-            ));
+        let Some(found) = passed.site.video(&local_id) else {
+            return refused(format!("{link} is no video: its build has no video {local_id}"));
         };
         let narrator = narrator.unwrap_or_else(|| found.narrator.clone());
         if !found.voices.contains(&narrator) {
             return refused(format!(
-                "the video {video} has no audio of the voice {narrator}. Its voices: {}. To add one, change theme.narration.prebuiltVoices and push",
+                "the video {:?} has no audio of the voice {narrator}. Its voices: {}. To add one, change theme.narration.prebuiltVoices and push",
+                found.title,
                 found.voices.join(", ")
             ));
         }
@@ -989,7 +976,7 @@ impl Tools {
                 Ok(found) => found,
                 Err(reason) => return refused(&reason),
             };
-        if !matches!(of, VideoOf::Published) {
+        if !matches!(of, VideoOf::Published(_)) {
             return refused(&format!(
                 "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call start_thread"
             ));
@@ -1007,8 +994,7 @@ impl Tools {
             Ok(text) => text,
             Err(why) => return refused(why),
         };
-        let version = self.server.latest(&project.id).await?;
-        let VersionRow { commit, .. } = version.ok_or("a published video has no version")?;
+        let commit = of.commit();
         let published = self.server.site_of(&project.id, commit.as_str()).await?;
         let Some(found) = published.as_ref().and_then(|published| published.video(&local_id))
         else {
@@ -1024,7 +1010,7 @@ impl Tools {
             Err(why) => return refused(&why),
         };
         let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let issue = NewIssue { commit: &commit, chapter, number, text: &text, by };
+        let issue = NewIssue { commit, chapter, number, text: &text, by };
         let id = self.server.write_issue(&project, found, issue).await?;
         let id = id.ok_or("the published version changed")?;
         Ok(Ok(format!("Wrote the issue {id}. With the voice {voice}, the sentence is at {said}")))

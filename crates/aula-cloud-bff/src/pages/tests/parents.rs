@@ -40,7 +40,7 @@ async fn the_arrow_of_a_video_goes_to_the_parent_that_its_url_names() {
         let (_, props) = install.page(path(link)).await;
         assert_eq!(arrow(&props), parent, "{link}");
     }
-    let changes = format!("{PROJECT}/history/1/changes/bonds");
+    let changes = format!("{PROJECT}/history/1/changes/{}", finance.link_id("bonds").await);
     assert_eq!(arrow(&install.page(&changes).await.1), VERSION);
 }
 

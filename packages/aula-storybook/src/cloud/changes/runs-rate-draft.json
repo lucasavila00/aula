@@ -93,8 +93,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/central-bank/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/OdlFbYtnUs_XrsjHlihzuQ/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221",
+        "linkId": "OdlFbYtnUs_XrsjHlihzuQ",
         "localId": "central-bank",
         "parts": [],
         "seconds": 251.9,
@@ -169,8 +170,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/9NUd3wsU4aNH2xPO1g5cjg/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-funding-and-solvency/diego-rate-label-1221",
+        "linkId": "9NUd3wsU4aNH2xPO1g5cjg",
         "localId": "bank-funding-and-solvency",
         "parts": [],
         "seconds": 468.6,
@@ -219,8 +221,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bank-reserves/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/C1iJIhyO24Q10Ch8S35Dow/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-reserves/diego-rate-label-1221",
+        "linkId": "C1iJIhyO24Q10Ch8S35Dow",
         "localId": "bank-reserves",
         "parts": [],
         "seconds": 162.1,
@@ -256,8 +259,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/compound-interest/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/znKKVRq1GCPmoEszosTH1w/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/compound-interest/diego-rate-label-1221",
+        "linkId": "znKKVRq1GCPmoEszosTH1w",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 130.3,
@@ -319,8 +323,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/card-payment/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/7Jlgq47C4G_oRHIb10tG6w/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/card-payment/diego-rate-label-1221",
+        "linkId": "7Jlgq47C4G_oRHIb10tG6w",
         "localId": "card-payment",
         "parts": [],
         "seconds": 235.9,
@@ -369,8 +374,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/mortgage/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/62evV8EkBSiE42iEzTd01Q/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/mortgage/diego-rate-label-1221",
+        "linkId": "62evV8EkBSiE42iEzTd01Q",
         "localId": "mortgage",
         "parts": [],
         "seconds": 165.4,
@@ -393,8 +399,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/ShlQBkF88JmBxyV8pGJBpw/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/equity-in-one-line/diego-rate-label-1221",
+        "linkId": "ShlQBkF88JmBxyV8pGJBpw",
         "localId": "equity-in-one-line",
         "parts": [],
         "seconds": 46.2,
@@ -443,8 +450,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/dM1ybmx1SFQlv_b2HWYzWA/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/cash-is-not-profit/diego-rate-label-1221",
+        "linkId": "dM1ybmx1SFQlv_b2HWYzWA",
         "localId": "cash-is-not-profit",
         "parts": [],
         "seconds": 165.6,
@@ -493,8 +501,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/three-statements/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/bJOFGlUMzPGhiduOr0M40w/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/three-statements/diego-rate-label-1221",
+        "linkId": "bJOFGlUMzPGhiduOr0M40w",
         "localId": "three-statements",
         "parts": [],
         "seconds": 162.9,
@@ -530,8 +539,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/changes/bond-prices/diego-rate-label-1221",
+        "href": "/acme/projects/explainer-videos/changes/uJMx8RwrGIpPKmB-00QOQQ/diego-rate-label-1221",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bond-prices/diego-rate-label-1221",
+        "linkId": "uJMx8RwrGIpPKmB-00QOQQ",
         "localId": "bond-prices",
         "parts": [],
         "seconds": 138.3,

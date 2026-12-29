@@ -616,7 +616,9 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let other = install.other_server_with(&path);
 
     // The export: `aula`, its `ffmpeg`, and the program that `ffmpeg` started.
-    let options = json!({ "address": "acme/finance", "video": "one", "commit": good });
+    let app = &install.server.settings.app_url.url;
+    let link = format!("{app}/acme/projects/finance/revisions/1/videos/one/draft");
+    let options = json!({ "link": link });
     let asked = install.agent("export", options.clone()).await;
     let number = |text: &str, before: &str| -> i64 {
         text.split_once(before).unwrap().1.split([' ', '.']).next().unwrap().parse().unwrap()

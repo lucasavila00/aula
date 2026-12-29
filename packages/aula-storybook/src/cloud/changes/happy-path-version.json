@@ -182,8 +182,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/bank-funding-and-solvency",
+        "href": "/acme/projects/explainer-videos/history/3/changes/9NUd3wsU4aNH2xPO1g5cjg",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency",
+        "linkId": "9NUd3wsU4aNH2xPO1g5cjg",
         "localId": "bank-funding-and-solvency",
         "parts": [],
         "seconds": 468.6,
@@ -232,8 +233,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/bank-reserves",
+        "href": "/acme/projects/explainer-videos/history/3/changes/C1iJIhyO24Q10Ch8S35Dow",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-reserves",
+        "linkId": "C1iJIhyO24Q10Ch8S35Dow",
         "localId": "bank-reserves",
         "parts": [],
         "seconds": 162.1,
@@ -269,8 +271,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/compound-interest",
+        "href": "/acme/projects/explainer-videos/history/3/changes/znKKVRq1GCPmoEszosTH1w",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/compound-interest",
+        "linkId": "znKKVRq1GCPmoEszosTH1w",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 130.3,
@@ -332,8 +335,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/card-payment",
+        "href": "/acme/projects/explainer-videos/history/3/changes/7Jlgq47C4G_oRHIb10tG6w",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/card-payment",
+        "linkId": "7Jlgq47C4G_oRHIb10tG6w",
         "localId": "card-payment",
         "parts": [],
         "seconds": 235.9,
@@ -382,8 +386,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/mortgage",
+        "href": "/acme/projects/explainer-videos/history/3/changes/62evV8EkBSiE42iEzTd01Q",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/mortgage",
+        "linkId": "62evV8EkBSiE42iEzTd01Q",
         "localId": "mortgage",
         "parts": [],
         "seconds": 165.4,
@@ -445,8 +450,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/central-bank",
+        "href": "/acme/projects/explainer-videos/history/3/changes/OdlFbYtnUs_XrsjHlihzuQ",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/central-bank",
+        "linkId": "OdlFbYtnUs_XrsjHlihzuQ",
         "localId": "central-bank",
         "parts": [],
         "seconds": 251.9,
@@ -469,8 +475,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/equity-in-one-line",
+        "href": "/acme/projects/explainer-videos/history/3/changes/ShlQBkF88JmBxyV8pGJBpw",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/equity-in-one-line",
+        "linkId": "ShlQBkF88JmBxyV8pGJBpw",
         "localId": "equity-in-one-line",
         "parts": [],
         "seconds": 46.2,
@@ -519,8 +526,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/cash-is-not-profit",
+        "href": "/acme/projects/explainer-videos/history/3/changes/dM1ybmx1SFQlv_b2HWYzWA",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/cash-is-not-profit",
+        "linkId": "dM1ybmx1SFQlv_b2HWYzWA",
         "localId": "cash-is-not-profit",
         "parts": [],
         "seconds": 165.6,
@@ -569,8 +577,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/three-statements",
+        "href": "/acme/projects/explainer-videos/history/3/changes/bJOFGlUMzPGhiduOr0M40w",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/three-statements",
+        "linkId": "bJOFGlUMzPGhiduOr0M40w",
         "localId": "three-statements",
         "parts": [],
         "seconds": 162.9,
@@ -606,8 +615,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/explainer-videos/history/3/changes/bond-prices",
+        "href": "/acme/projects/explainer-videos/history/3/changes/uJMx8RwrGIpPKmB-00QOQQ",
         "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bond-prices",
+        "linkId": "uJMx8RwrGIpPKmB-00QOQQ",
         "localId": "bond-prices",
         "parts": [],
         "seconds": 138.3,

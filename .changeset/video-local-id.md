@@ -27,5 +27,6 @@ The other places with the new name:
 - `aula check --json`: the field `video` of a finding and of a note is `localId`.
 - `aula timeline --json`: the field `name` of the video is `localId`.
 - A rule of a theme: `VideoFacts.id` is `VideoFacts.localId`.
+- The MCP tools `project` and `draft` say `localId`. The tool `warnings` keeps the field `video`, which has the `localId`.
 
 When you update the server: the old builds, their links and their pages stay the same. An open draft whose `aula.json` still has `id` does not get a new version by itself: change the field in the draft.

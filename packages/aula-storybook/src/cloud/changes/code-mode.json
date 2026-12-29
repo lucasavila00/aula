@@ -40,8 +40,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/code-mode/changes/first-video/feature/add-docs",
+        "href": "/acme/projects/code-mode/changes/psJCeh1tPQRZKCb3e_fPPw/feature/add-docs",
         "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/first-video/feature/add-docs",
+        "linkId": "psJCeh1tPQRZKCb3e_fPPw",
         "localId": "first-video",
         "parts": [],
         "seconds": 8.5,
@@ -135,8 +136,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/code-mode/changes/what-inflation-is/feature/add-docs",
+        "href": "/acme/projects/code-mode/changes/jFKs95lzC2FocZxgf7hRRw/feature/add-docs",
         "link": "http://app.test/acme/projects/code-mode/history/1/videos/what-inflation-is",
+        "linkId": "jFKs95lzC2FocZxgf7hRRw",
         "localId": "what-inflation-is",
         "parts": [],
         "seconds": 23.3,
@@ -594,8 +596,9 @@
             "state": "added"
           }
         ],
-        "href": "/acme/projects/code-mode/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/code-mode/changes/nMp_WVZQ4wchyJthCK_HPQ/feature/add-docs",
         "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "nMp_WVZQ4wchyJthCK_HPQ",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 50.1,
@@ -644,8 +647,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/code-mode/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/code-mode/changes/lKHk1VDmV3lgkuDyiVpx0w/feature/add-docs",
         "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "lKHk1VDmV3lgkuDyiVpx0w",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
@@ -681,8 +685,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/code-mode/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/code-mode/changes/dT5Kh_3g-Lz-A0oF1g9i1Q/feature/add-docs",
         "link": "http://app.test/acme/projects/code-mode/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "dT5Kh_3g-Lz-A0oF1g9i1Q",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

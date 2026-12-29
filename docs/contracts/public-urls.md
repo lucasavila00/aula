@@ -30,11 +30,11 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<org>`        | The URL of an organization: `<app>/<org address>`.                                                               | `https://videos.example.com/acme`             |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |
 | `<commit>`       | A commit id: 40 lowercase hexadecimal characters.                                                          | `3f2a…`                                       |
-| `<video>`        | The `localId` of a video (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)).                                       | `first-week`                                  |
+| `<video>`        | The `localId` of a video in one build (`SiteVideo.id`, [`aula-contract`](../../crates/aula-contract/src/lib.rs)). It is always in a URL with a revision, a version or a site. | `first-week`                                  |
 | `<revision>`     | The number of a [revision](stored-data.md#revisions) of a draft: 1 is the first.                          | `2`                                           |
 | `<site>`         | The hash of the site file of a build (`docs/contracts/stored-data.md`).                                    | `5d1c…`                                       |
 | `<path>`         | A path in a site, from its root.                                                                           | `first-week/`                                 |
-| `<link id>`      | The `linkId` of a published video, from `aula.json` ([Video links](#video-links)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
+| `<link id>`      | The `linkId` of a video, from `aula.json` ([ADR 82](../adr/82-only-the-link-id-is-a-stable-reference.md)).                            | `3q2-7wAAECk0NTY3ODkxMg`                      |
 | `<aula version>` | The version of the aula of a video.                                                                        | `0.46.0`                                      |
 | `<key>`          | The key of a CDN file (`docs/contracts/cdn.md`).                                                           | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<token>`        | A signed token that the MCP tool `watch` makes for one site. It works while the MCP client is signed in.   |                                               |
@@ -70,10 +70,10 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/narration?q=<text>`, `<org>/people?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
 | `<the page of a video>?q=<text>` | The video, with the issues below it that match the text of the search. A stranger does not see the issues, and the text does nothing. |
 | `P/issues`, `P/issues?q=<text>` | The issues of the videos: the open ones, or the closed ones. With `q`, those that match the text of the search. The server finds them. |
-| `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
+| `P/changes/<link id>/<branch>`                                            | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
-| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<video>` | Published versions, one version and its changes to a video                |
+| `P/history`, `P/history/<version>`, `P/history/<version>/changes/<link id>` | Published versions, one version and its changes to a video                |
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
 | `P/downloads`                                                             | The MP4 files that people asked for. `?download=<download>` shows one [download](stored-data.md#downloads). |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |

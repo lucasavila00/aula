@@ -837,8 +837,9 @@
             "state": "removed"
           }
         ],
-        "href": "/acme/projects/many-chapters/changes/a-tour-of-a-bank/feature/add-docs",
+        "href": "/acme/projects/many-chapters/changes/sHaB5HmDS-GXbPCo1XOAdg/feature/add-docs",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs",
+        "linkId": "sHaB5HmDS-GXbPCo1XOAdg",
         "localId": "a-tour-of-a-bank",
         "parts": [],
         "seconds": 86.1,
@@ -887,8 +888,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/many-chapters/changes/compound-interest/feature/add-docs",
+        "href": "/acme/projects/many-chapters/changes/dx6PfXd10sO9f9zVt9ZfMg/feature/add-docs",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/compound-interest/feature/add-docs",
+        "linkId": "dx6PfXd10sO9f9zVt9ZfMg",
         "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
@@ -937,8 +939,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/many-chapters/changes/simple-interest/feature/add-docs",
+        "href": "/acme/projects/many-chapters/changes/DnCo1XLU2gZZhB3VNgD1nQ/feature/add-docs",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/simple-interest/feature/add-docs",
+        "linkId": "DnCo1XLU2gZZhB3VNgD1nQ",
         "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
@@ -974,8 +977,9 @@
             "state": "same"
           }
         ],
-        "href": "/acme/projects/many-chapters/changes/your-first-budget/feature/add-docs",
+        "href": "/acme/projects/many-chapters/changes/Q_cJ9TlwVmpgltu4_z9tPA/feature/add-docs",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/your-first-budget/feature/add-docs",
+        "linkId": "Q_cJ9TlwVmpgltu4_z9tPA",
         "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,

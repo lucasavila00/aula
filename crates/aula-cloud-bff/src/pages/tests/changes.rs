@@ -499,9 +499,8 @@ impl Install {
             let chapters = chapters.map(|(chapter, start)| {
                 json!({ "id": chapter.id, "heading": chapter.heading, "start": start })
             });
-            let link = Sha256::digest(format!("{address}/{}", video.link));
             videos.push(json!({
-                "id": video.id, "linkId": URL_SAFE_NO_PAD.encode(&link[..16]), "title": video.title,
+                "id": video.id, "linkId": link_id(address, &video.link), "title": video.title,
                 "description": video.description(), "seconds": starts["end"], "narrator": video.narrator,
                 "voices": video.voices, "picture": video.thumbnail,
                 "settings": {
@@ -588,7 +587,7 @@ impl Install {
             Page::Draft | Page::DraftAlone => ("ana", format!("drafts/{DRAFT}")),
             Page::DraftCodeMode => (CODER, format!("drafts/{DRAFT}")),
             Page::Commit => (CODER, format!("commit/{commit}")),
-            Page::Video(video) => ("ana", format!("changes/{video}/{DRAFT}")),
+            Page::Video(video) => ("ana", format!("changes/{}/{DRAFT}", link_id(name, video))),
             Page::Version => {
                 self.publishes_draft(name, DRAFT, &commit).await;
                 (CODER, format!("history/{}", if base.is_some() { 2 } else { 1 }))
@@ -596,6 +595,11 @@ impl Install {
         };
         self.changes_at(person, &format!("{project}/{path}"), &main).await
     }
+}
+
+/// The `linkId` of the video with the text `link` in the project at `address`.
+fn link_id(address: &str, link: &str) -> String {
+    URL_SAFE_NO_PAD.encode(&Sha256::digest(format!("{address}/{link}"))[..16])
 }
 
 /// Checks what each answer of a page has: the line has the numbers of the lists, and each change says what it is.

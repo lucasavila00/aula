@@ -594,10 +594,10 @@ const revisionLink = (address: string, branch: string, revision: number, localId
     to: "/{org}/projects/{address}/revisions/{revision}/videos/{localId}/{...branch}",
     params: { org: "acme", address, branch, revision, localId },
   });
-const versionLink = (address: string, version: number, video: string): string =>
+const versionLink = (address: string, version: number, localId: string): string =>
   cloudApp.href({
-    to: "/{org}/projects/{address}/history/{version}/videos/{video}",
-    params: { org: "acme", address, version, video },
+    to: "/{org}/projects/{address}/history/{version}/videos/{localId}",
+    params: { org: "acme", address, version, localId },
   });
 
 // The Branch page.
@@ -610,6 +610,7 @@ const draftCurrent = (
   commit,
   videos: videos.map(({ localId, title, chapters }) => ({
     localId,
+    linkId: localId,
     title,
     link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
@@ -1417,6 +1418,7 @@ const liquidityVideos = (commit: string, count: number, linkOf: (video: string) 
   commit,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ localId, title, seconds, art, chapters }) => ({
     localId,
+    linkId: localId,
     title,
     link: linkOf(localId),
     still: chartStill(art),

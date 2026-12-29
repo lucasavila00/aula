@@ -39,9 +39,14 @@ impl Install {
         self.asks_for(json!({})).await
     }
 
-    /// The agent of Ana asks for a file of the video Bonds with `options`.
+    /// The link of the published video `video` of `finance`.
+    pub async fn link_of(&self, video: &str) -> String {
+        format!("http://app.test{}", self.video("finance", video).await)
+    }
+
+    /// The agent of Ana asks for a file of the published video Bonds with `options`.
     pub async fn asks_for(&self, options: Value) -> Film {
-        let mut input = json!({ "address": "acme/finance", "video": "bonds" });
+        let mut input = json!({ "link": self.link_of("bonds").await });
         input.as_object_mut().unwrap().extend(options.as_object().unwrap().clone());
         let asked = self.tool("export", input).await;
         assert_ne!(asked["isError"], true, "{asked}");
@@ -287,9 +292,12 @@ async fn a_request_that_is_wrong_makes_no_file() {
     let install = &finance.install;
     install.agent().await;
     assert!(install.create("empty").await);
-    let main = &finance.main;
+    let link = install.link_of("bonds").await;
+    let of_draft = |video: &str| {
+        format!("http://app.test/acme/projects/finance/revisions/1/videos/{video}/ana/more-bonds")
+    };
     let with = |more: Value| {
-        let mut input = json!({ "address": "acme/finance", "video": "bonds" });
+        let mut input = json!({ "link": link });
         input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         input
     };
@@ -300,20 +308,16 @@ async fn a_request_that_is_wrong_makes_no_file() {
         ),
         (with(json!({ "fps": 24 })), "export refused: fps is 30 or 60, not 24".to_owned()),
         (
-            with(json!({ "video": "none" })),
-            format!("export refused: acme/finance@{main} has no video none. Its videos: bonds, loans"),
+            with(json!({ "link": of_draft("none") })),
+            format!("export refused: {} is no video: its build has no video none", of_draft("none")),
         ),
         (
             with(json!({ "narrator": "aula/george" })),
-            "export refused: the video bonds has no audio of the voice aula/george. Its voices: nova, dora. To add one, change theme.narration.prebuiltVoices and push".to_owned(),
+            "export refused: the video \"Bonds\" has no audio of the voice aula/george. Its voices: nova, dora. To add one, change theme.narration.prebuiltVoices and push".to_owned(),
         ),
         (
-            with(json!({ "commit": "0".repeat(40) })),
-            format!("export refused: acme/finance@{} has no build that passed: call draft or project, and export it when the build passed", "0".repeat(40)),
-        ),
-        (
-            with(json!({ "address": "acme/empty" })),
-            "export refused: acme/empty has no published version: give the commit of a draft, as draft gives it".to_owned(),
+            with(json!({ "link": "http://app.test/acme/v/bonds" })),
+            "export refused: http://app.test/acme/v/bonds is not a link of a video of this app".to_owned(),
         ),
     ];
     for (input, why) in refused {
@@ -335,7 +339,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
 
     // Each option, of a draft.
     let options = json!({
-        "commit": finance.draft, "narrator": "dora", "height": 720, "fps": 30, "captions": "picture",
+        "link": of_draft("bonds"), "narrator": "dora", "height": 720, "fps": 30, "captions": "picture",
     });
     let asked = install.tool("export", with(options)).await;
     let of = "(MP4 of Bonds, second, Dora, 720p, 30 fps, captions in the picture)";
@@ -369,7 +373,7 @@ async fn equal_requests_have_one_download() {
         let edit = |site: &mut SiteFile| site.videos[0].play.clone_from(&play);
         install.edits_site(commit, edit).await;
     }
-    let of_draft = || json!({ "commit": finance.draft });
+    let of_draft = || json!({ "link": "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds" });
 
     // At the same time, then while the work waits, runs, and when the file is there.
     let (id, other) = tokio::join!(install.asks(), install.asks_for(of_draft()));
@@ -395,7 +399,7 @@ async fn equal_requests_have_one_download() {
         json!({ "height": 720 }),
         json!({ "fps": 30 }),
         json!({ "captions": "off" }),
-        json!({ "video": "loans" }),
+        json!({ "link": install.link_of("loans").await }),
     ] {
         ids.push(install.asks_for(other).await.id);
     }
