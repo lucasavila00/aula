@@ -610,6 +610,7 @@ const draftCurrent = (
   commit,
   videos: videos.map(({ id, title, chapters }) => ({
     id,
+    linkId: id,
     title,
     link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
@@ -1417,6 +1418,7 @@ const liquidityVideos = (commit: string, count: number, linkOf: (video: string) 
   commit,
   videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
     id,
+    linkId: id,
     title,
     link: linkOf(id),
     still: chartStill(art),
