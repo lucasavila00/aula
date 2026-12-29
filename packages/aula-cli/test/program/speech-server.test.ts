@@ -150,6 +150,100 @@ test(
   },
 );
 
+/** Changes the chapter of the short video: `head` starts its module, and `moves` are after its last say. */
+async function changeChapter(file: string, head: string, moves: string): Promise<void> {
+  const text = await fs.readFile(file, "utf8");
+  await fs.writeFile(
+    file,
+    head + text.replace("say, show", "embed, say, show").replace("  ],\n});", `    ${moves}\n  ],\n});`),
+  );
+}
+
+test(
+  "a finding of a picture does not stop speak, and an error of a chapter stops only that chapter",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    const chapter = made.at("project/a-cup-shrinks.ts");
+    // A second move of the same say, with no note and no right timing, and a file that is not a clip.
+    await fs.writeFile(made.at("project/no.mp4"), "no clip");
+    const clip = "embed`a clip`(clip), embed` `(clip), show` ``25`(() => {}),";
+    await changeChapter(chapter, 'import clip from "./no.mp4";\n', clip);
+    const spoken = await made.speak(made.url, "1", "--video", SHORT);
+    expect([spoken.code, spoken.stderr]).toEqual([0, ""]);
+    expect([...spoken.files.keys()].toSorted()).toEqual(["L0022.wav", "L0029-2.wav", "L0029.wav", "index.html"]);
+    // A chapter whose text cannot be read, and one with a sentence that cannot be spoken, next to the good one.
+    const source = await fs.readFile(chapter, "utf8");
+    const other = (id: string, code: string) =>
+      source.replace('"a-cup-shrinks"', `"${id}"`).replace("timeline: () => [", code);
+    const none = 'timeline: () => [...((): [] => { throw new Error("no items"); })(),';
+    await fs.writeFile(made.at("project/no-text.ts"), other("no-text", none));
+    await fs.writeFile(made.at("project/no-sound.ts"), other("no-sound", "timeline: () => [ paragraph(), say`...`,"));
+    const json = made.at("project/aula.json");
+    const listed = await fs.readFile(json, "utf8");
+    await fs.writeFile(
+      json,
+      listed.replace(/"[^"]*a-cup-shrinks.ts"/, (one) => `"no-text.ts", ${one}, "no-sound.ts"`),
+    );
+    const some = await made.speak(made.url, "--video", SHORT);
+    expect(said(some)).toMatchInlineSnapshot(`
+      "<out>/title/title.wav  aula.json:1  1.4 s  One Frame Streak.
+      <out>/a-cup-shrinks/L0022.wav  a-cup-shrinks.ts:22  1.2 s  A cup shrinks.
+      <out>/a-cup-shrinks/L0029.wav  a-cup-shrinks.ts:29  0.7 s  Look.
+      <out>/a-cup-shrinks/L0029-2.wav  a-cup-shrinks.ts:29  0.5 s  Go.
+      <out>/index.html
+      no-text.ts
+        27:42 error[thrown]: no items
+      no-sound.ts
+        27:21 error[paragraph-no-spoken]: paragraph "..." has no spoken words
+              fix: give the say items words that the narrator can say
+      1 new sentence, $0.0041
+      exit 1
+      "
+    `);
+  },
+);
+
+test(
+  "the sentences that are spoken get their files when another one fails",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    // The first request gets this answer when the other three requests run too.
+    made.server.together = 4;
+    made.server.answers = [[422, {}, "this voice cannot say it"]];
+    const voices = ["--narrator", SERVER_VOICE, "--narrator", "aula/george"];
+    const spoken = await made.speak(made.url, "--video", SHORT, ...voices);
+    expect(spoken.code).toBe(1);
+    expect(spoken.stderr).toMatch(
+      /^error\[sentence-refused\]: the speech server refuses the sentence "[^"]+": this voice cannot say it\nfix: [^\n]+\n3 new sentences, \$0\.01\n$/,
+    );
+    const wavs = [...spoken.files.keys()].filter((file) => file.endsWith(".wav"));
+    expect(wavs.filter((file) => file.startsWith("aula/george/"))).toHaveLength(4);
+    expect(wavs.filter((file) => file.startsWith(`${SERVER_VOICE}/`))).toHaveLength(3);
+    const page = String(spoken.files.get("index.html"));
+    for (const file of wavs) {
+      expect(spoken.stdout).toContain(`<out>/${file}  `);
+      expect(page).toContain(`"${file}"`);
+    }
+    expect(spoken.stdout).toMatch(/<out>\/index\.html\n$/);
+  },
+);
+
+test("the cost of the speech is told after a type error", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await speaking(SERVER_VOICE);
+  // The types of this file take longer than the start of the speech, and the code of the chapter never loads it.
+  const types = Array.from({ length: 200 }, (_, i) => `export type T${String(i)} = Count<${String(700 + i)}>;`);
+  const count =
+    "type Count<N, All extends 0[] = []> = All['length'] extends N ? All['length'] : Count<N, [...All, 0]>;";
+  await fs.writeFile(made.at("project/slow.ts"), [count, ...types, ""].join("\n"));
+  const wrong = 'import type { T0 } from "./slow.ts";\nexport const wrong: T0 = "a";\n';
+  await changeChapter(made.at("project/a-cup-shrinks.ts"), wrong, "");
+  const { code, stdout, stderr, files, asked } = await made.speak(made.url, "--video", SHORT);
+  expect([code, stdout, files.size, asked.length]).toEqual([1, "", 0, 5]);
+  expect(stderr).toMatch(/error\[TS2322\][^]*\n4 new sentences, \$0\.02\n$/);
+});
+
 test(
   "speak --text needs no project, and says why it cannot speak",
   { tags: ["program"], timeout: 20_000 },

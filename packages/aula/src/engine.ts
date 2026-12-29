@@ -3636,7 +3636,7 @@ type TimelineItemData =
       readonly note: string;
       readonly move: ((s: Scene) => void) | undefined | null;
       /** The timing text after the note: a share of its `say` (`25%`) or seconds (`3s`). The
-       * engine reads it, and stops at the item when it is not a timing or when there is none. */
+       * engine reads it. Another text, or none, is an error at the item. */
       readonly timing: string | undefined | null;
     };
 

@@ -1,6 +1,7 @@
 //! `aula music`: the tracks of aula's music, and a file of the mix that each seed picks. It needs no project and runs no
 //! JavaScript.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use aula_command::Command;
@@ -194,9 +195,14 @@ fn write_mixes(
             mixes.push((track, seed, pick(track.id, seed).map_err(music_error)?));
         }
     }
-    let pinned = mixes.iter().flat_map(|(_, _, pick)| &pick.files);
-    let mut paths =
-        get_all_alone(host, pinned.map(|file| hosted_file(file, None)).collect())?.into_iter();
+    // Mixes share takes: each file is one time in the list.
+    let takes: BTreeMap<_, _> = mixes
+        .iter()
+        .flat_map(|(_, _, pick)| &pick.files)
+        .map(|file| (file.sha256.clone(), hosted_file(file, None)))
+        .collect();
+    let (hashes, takes): (Vec<_>, Vec<_>) = takes.into_iter().unzip();
+    let paths: BTreeMap<_, _> = hashes.into_iter().zip(get_all_alone(host, takes)?).collect();
     let files = host.files();
     let files: &dyn Files = &*files;
     let (mut made, mut lines, mut sounds) = (Vec::new(), Vec::new(), Vec::<SoundFile>::new());
@@ -205,11 +211,15 @@ fn write_mixes(
         let from = format!("seed \"{seed}\"");
         let path = out.join(&file).display().to_string();
         lines.push(format!("{path}  {}, {from}", track.id));
-        let stems: Vec<_> = pick.files.into_iter().zip(paths.by_ref()).collect();
         // Two seeds can pick the same mix: it is one file.
         if let Some(sound) = sounds.iter_mut().find(|sound| sound.file == file) {
             sound.from = sound.from.take().map(|other| format!("{other}, {from}"));
         } else {
+            let path_of = |file: PinnedFile| {
+                let path = paths[&file.sha256].clone();
+                (file, path)
+            };
+            let stems: Vec<_> = pick.files.into_iter().map(path_of).collect();
             let bed = bed_of(files, track.id, &stems)?;
             let samples = bed.alone(GAIN_DB).into_iter();
             let sound: Vec<_> = samples.map(|one| (one * 32_768.0).round() as i16).collect();
