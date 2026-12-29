@@ -821,10 +821,7 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let text = end(run(false, false));
     assert!(!text.ok);
     assert_eq!(text.lines.last().unwrap(), "next: aula timeline --video w");
-    assert!(
-        text.lines
-            .contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 open moves, 0 notes".into())
-    );
+    assert!(text.lines.contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 notes".into()));
     let json = end(run(true, true));
     let json: serde_json::Value = serde_json::from_str(&json.lines.join("\n")).unwrap();
     assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &2.into()));

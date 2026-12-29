@@ -111,7 +111,7 @@ impl Checking {
         Ok((all, files))
     }
 
-    /// `aula export`: checks and saves the video as a build does, with each open move an error, and writes one MP4 file (H.264
+    /// `aula export`: checks and saves the video as a build does, and writes one MP4 file (H.264
     /// and AAC) from the saved files, as `aula export-cloud` does.
     pub(super) async fn export(&self, cwd: &str, command: &Command) -> Result<CheckEnd, Failed> {
         enough_memory(command, self.kept.queue.most_memory())?;

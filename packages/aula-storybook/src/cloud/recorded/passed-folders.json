@@ -280,7 +280,7 @@
     {
       "ms": 24541,
       "step": "check",
-      "text": "bank-funding-and-solvency: 0 errors, 2 warnings, 0 open moves, 6 notes"
+      "text": "bank-funding-and-solvency: 0 errors, 2 warnings, 6 notes"
     },
     {
       "ms": 24542,
@@ -305,12 +305,12 @@
     {
       "ms": 24542,
       "step": "check",
-      "text": "card-payment: 0 errors, 2 warnings, 0 open moves, 0 notes"
+      "text": "card-payment: 0 errors, 2 warnings, 0 notes"
     },
     {
       "ms": 24542,
       "step": "check",
-      "text": "project: 10 videos, 0 errors, 4 warnings, 0 open moves, 6 notes"
+      "text": "project: 10 videos, 0 errors, 4 warnings, 6 notes"
     },
     {
       "ms": 24542,

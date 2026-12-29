@@ -45,16 +45,6 @@
           ]
         },
         {
-          "id": "first-video-draft",
-          "linkId": "fYgyr-VYK5zyH2NbDMw2ZA",
-          "title": "First Video (draft)",
-          "music": false,
-          "thumbnail": "first-video-draft/thumbnail.ts",
-          "chapters": [
-            "first-video-draft/double-the-side.ts"
-          ]
-        },
-        {
           "id": "light-theme",
           "linkId": "XgfT1tg_qsMftYE4Nl8-ow",
           "title": "A light theme",
@@ -118,16 +108,6 @@
           "thumbnail": "two-columns-short/thumbnail.ts",
           "chapters": [
             "two-columns-short/a-bank-in-two-columns.ts"
-          ]
-        },
-        {
-          "id": "two-columns-draft",
-          "linkId": "yEaQdVvR4cYdhUBW6gerzA",
-          "title": "Two Columns (draft)",
-          "music": false,
-          "thumbnail": "two-columns-draft/thumbnail.ts",
-          "chapters": [
-            "two-columns-draft/a-bank-in-two-columns.ts"
           ]
         },
         {

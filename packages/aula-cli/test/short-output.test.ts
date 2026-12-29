@@ -125,8 +125,8 @@ test(
   5:12 warning[layout-frame]: out of the safe area: dot 4
   5:12 warning[layout-frame]: out of the safe area: dot 5
 … 1 more layout-frame: aula check --video one --json gives all
-one: 0 errors, 6 warnings, 0 open moves, 0 notes
-${path.basename(folder)}: 1 video, 0 errors, 6 warnings, 0 open moves, 0 notes
+one: 0 errors, 6 warnings, 0 notes
+${path.basename(folder)}: 1 video, 0 errors, 6 warnings, 0 notes
 next: aula timeline --video one
 `,
         stderr: "",
