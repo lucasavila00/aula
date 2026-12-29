@@ -247,7 +247,9 @@ export const PlainRetryOverLimit: Story = {
       name="Branch"
       props={args}
       post={async (_action, _params, _body, options) => {
-        options?.onError?.({ text: "Too many changes in one hour. Retry after 18:04 UTC." } satisfies TextErrors);
+        options?.onError?.({
+          text: "Build limit reached: 30 builds in one hour (buildsPerPersonPerHour) for ana@acme.com. Try again after 18:04 UTC.",
+        } satisfies TextErrors);
       }}
     />
   ),
@@ -255,7 +257,7 @@ export const PlainRetryOverLimit: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
   },
 };
-/** The person is over the hourly limit: the server starts the preparation when the hour has room. */
+/** The server does not know the person who pushed: the preparation starts after they sign in. */
 export const PlainWaits: Story = { args: draftWaitsPlain };
 export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };

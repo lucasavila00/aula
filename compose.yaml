@@ -142,7 +142,6 @@ configs:
         },
         "speechServers": { "phonon": "http://127.0.0.1:8081" },
         "limits": {
-          "buildsPerPersonPerHour": 30,
           "buildsAtOnce": 2,
           "maxMemoryGigabytes": 2,
           "speechRequestsAtOnce": 16,

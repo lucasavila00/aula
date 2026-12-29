@@ -246,7 +246,7 @@ One row for each try to do a task. The rows are the queue of the git + build ser
 | `ended_at` | `TIMESTAMPTZ` | Yes | The time when the run ended. It is null while the run is queued or running. |
 | `stopped_by` | `TEXT`, foreign key of `people` | Yes | The person who stopped the run. When it is null, no person did. |
 | `stalled` | `BIGINT` | No | How many runs of the task, right before this one, were [lost](../adr/39-cloud-build-states.md#a-lost-run): 0 or 1. |
-| `by_server` | `BOOLEAN` | No | Whether the server made the run, after a lost run or a stop of the server. It does not count for the hourly limit. |
+| `by_server` | `BOOLEAN` | No | Whether the server made the run by itself: after a lost run or a stop of the server, for [the merge of a new version](git.md#a-new-version-in-the-open-drafts), or for a push whose work was lost. It does not count for the hourly limit. |
 | `log` | `TEXT` | Yes | `<hash>` of [its log](#the-log-of-a-run) in the bucket. It is null while the lines are in [`run_log`](#run_log), and for a run with no log. |
 
 | Index | Columns | Unique |

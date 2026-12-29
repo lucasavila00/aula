@@ -6,14 +6,13 @@
 //! them.
 
 use std::fmt::{self, Display, Formatter};
-use std::num::NonZeroU32;
 
 use aula_cloud_contract::RunState;
 use aula_contract::Finding;
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::{PgConnection, PgExecutor, Result};
+use sqlx::{PgConnection, Result};
 
 use crate::activity::{Action, Actor, OnRun, record};
 use crate::log::{self, Log, QUEUE};
@@ -152,7 +151,7 @@ impl Run {
         let mut log = Log::new();
         log.step(QUEUE);
         let by = (&self.asked_by, &*self.platform);
-        insert(change, self.task.id, by, New::ByServer { stalled }, &log).await?;
+        insert(change, self.task.id, by, New::AfterStop { stalled }, &log).await?;
         Ok(())
     }
 
@@ -175,18 +174,29 @@ fn tell_end(id: RunId, task: TaskId, state: RunState, errors: &[Finding], steps:
 }
 
 /// Starts a run of the task `task`, which has no run that is not ended.
-pub(crate) async fn start(change: &mut PgConnection, task: TaskId, by: Actor<'_>) -> Result<RunId> {
+pub(crate) async fn start(
+    change: &mut PgConnection,
+    task: TaskId,
+    by: Actor<'_>,
+    new: New,
+) -> Result<RunId> {
     let mut log = Log::new();
     log.step(QUEUE);
-    insert(change, task, (by.person, by.column()), New::Waits, &log).await
+    insert(change, task, (by.person, by.column()), new, &log).await
 }
 
-/// How a new run starts.
-enum New {
-    /// It waits in the queue.
-    Waits,
-    /// It waits at the top of the queue: the server made it, after a stop of the server ended the one before.
-    ByServer { stalled: i64 },
+/// Why there is a new run. The limits of a person count only what the person asked for.
+#[derive(Clone, Copy)]
+pub enum New {
+    /// A person or their agent asked for it.
+    Asked,
+    /// The server asked for it by itself, for example after a merge of a new version into a draft.
+    ByServer,
+    /// The server stopped in the middle of the run before it. It waits at the top of the queue.
+    AfterStop {
+        /// How many runs of the task before it the server lost.
+        stalled: i64,
+    },
 }
 
 /// Writes the row of a new run of the task `task`, with the lines of `log`. `by` is the person and the column `platform`.
@@ -197,67 +207,26 @@ async fn insert(
     new: New,
     log: &Log,
 ) -> Result<RunId> {
-    let (by_server, stalled) = match new {
-        New::Waits => (false, 0),
-        New::ByServer { stalled } => (true, stalled),
+    let (by_server, at_top, stalled) = match new {
+        New::Asked => (false, false, 0),
+        New::ByServer => (true, false, 0),
+        New::AfterStop { stalled } => (true, true, stalled),
     };
     let id = sqlx::query_scalar!(
         r#"INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, created_at, queued_at, moved_at)
-           VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $4 THEN now() END)
+           VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $6 THEN now() END)
            RETURNING id AS "id: RunId""#,
         task.key(),
         person.key(),
         platform,
         by_server,
         stalled,
+        at_top,
     )
     .fetch_one(&mut *change)
     .await?;
     log::write(change, id, log.news().lines()).await?;
     Ok(id)
-}
-
-/// Why a person can start no run of a build now: they started the most in this hour.
-pub struct OverLimit {
-    /// `buildsPerPersonPerHour`.
-    pub most: NonZeroU32,
-    /// The time in UTC when the hour has room again, for example `14:05`.
-    pub after: String,
-}
-
-/// [`over_limit`] for a start in the transaction `change`. Another start of `person` waits for its end, so two starts at the
-/// same time do not count the same builds.
-pub(crate) async fn start_over_limit(
-    change: &mut PgConnection,
-    person: &PersonId,
-    most: NonZeroU32,
-) -> Result<Option<OverLimit>> {
-    // `NO KEY`: a new row that names the person does not wait.
-    sqlx::query!("SELECT id FROM people WHERE id = $1 FOR NO KEY UPDATE", person.key())
-        .fetch_optional(&mut *change)
-        .await?;
-    over_limit(change, person, most).await
-}
-
-/// Whether `person` started `most` runs of builds in this hour. A run that the server made does not count.
-pub(crate) async fn over_limit(
-    database: impl PgExecutor<'_>,
-    person: &PersonId,
-    most: NonZeroU32,
-) -> Result<Option<OverLimit>> {
-    let hour = sqlx::query!(
-        r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
-           FROM runs JOIN tasks ON tasks.id = task WHERE kind = 'build' AND asked_by = $1 AND NOT by_server
-             AND queued_at >= now() - interval '1 hour'"#,
-        person.key(),
-    )
-    .fetch_one(database)
-    .await?;
-    let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(most.get())) else {
-        return Ok(None);
-    };
-    let after = (oldest + TimeDelta::hours(1)).format("%H:%M").to_string();
-    Ok(Some(OverLimit { most, after }))
 }
 
 /// What a person or an agent does with a run. The caller found it with a check of the person.

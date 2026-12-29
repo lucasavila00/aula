@@ -19,7 +19,7 @@ use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
 use aula_cloud_store::records::{VersionRow, current, open_threads};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
-use aula_cloud_store::tasks::{Asked, TaskId};
+use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
 use aula_contract::ServerVoice;
 use aula_diagnostic::plural;
 use aula_site::catalog;
@@ -687,10 +687,14 @@ impl Tools {
             Err(why) => return refused(why),
         };
         let (task, by) = (&found.run.task, Actor::agent(&person.id));
-        let most = server.settings.limits.builds_per_person_per_hour;
-        let next = match server.store.retry(&project, task, by, most).await? {
+        if let TaskKind::Build(_) = task.kind
+            && let Some(why) = limits::no_build(server, person).await?
+        {
+            return refused(why);
+        }
+        let next = match server.store.retry(&project, task, by).await? {
             Ok(next) => next,
-            Err(why) => return refused(why.to_string()),
+            Err(why) => return refused(why),
         };
         let call = server.store.next_call(&project, task, next).await?;
         Ok(Ok(format!("{task}, run {next}. {call}")))

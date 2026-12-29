@@ -37,7 +37,7 @@
   "cdnUrl": "https://aula.lucasavila.com",
 
   "limits": {
-    // The builds that one person starts in one hour, retries too. The two files have this limit.
+    // The builds that one person starts in one hour, retries too. Over it, a push and a retry are refused.
     "buildsPerPersonPerHour": 30,
     // The write tokens of git that the tool remote gives one person in one hour.
     "gitTokensPerPersonPerHour": 30,

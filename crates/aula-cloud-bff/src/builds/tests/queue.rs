@@ -159,7 +159,7 @@ async fn a_server_to_stop() {
         serde_json::from_str(&install).unwrap();
     // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let settings = git_settings(&folder, &fakes, git_limits(4), "052", port, database, &bucket);
+    let settings = git_settings(&folder, &fakes, git_limits(), "052", port, database, &bucket);
     let server = GitBuild::open(settings, listener.local_addr().unwrap().port()).await.unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
@@ -454,8 +454,7 @@ async fn a_log_that_moved_with_no_end_moves_again() {
 async fn a_run_with_an_error_at_each_look_does_not_stop_the_queue() {
     let two = 2.try_into().unwrap();
     let mut install =
-        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits(10) })
-            .await;
+        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits() }).await;
     install.stop_queue().await;
     let good = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW)).unwrap();
     let bad = install.push().await;
@@ -490,8 +489,7 @@ async fn a_run_with_an_error_at_each_look_does_not_stop_the_queue() {
 async fn a_build_that_waits_starts_when_another_one_ends() {
     let two = 2.try_into().unwrap();
     let mut install =
-        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits(10) })
-            .await;
+        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits() }).await;
     install.stop_queue().await;
     let mut commits = Vec::new();
     for at in 0..4 {
@@ -600,7 +598,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let calls = 20.try_into().unwrap();
     let mut install = Install::with(
         Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) },
-        git_limits(4),
+        git_limits(),
     )
     .await;
     install.sign_in().await;

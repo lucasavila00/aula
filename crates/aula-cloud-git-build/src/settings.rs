@@ -22,6 +22,7 @@ pub const OF_BFF: OfOther = OfOther {
         "canCreateOrgs",
         "cdnUrl",
         "gitBuildUrl",
+        "limits.buildsPerPersonPerHour",
         "limits.gitTokensPerPersonPerHour",
         "limits.mcpToolCallsPerPersonPerHour",
         "oidcClientId",
@@ -69,8 +70,6 @@ pub struct Settings {
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
-    /// The builds that one person starts in one hour.
-    pub builds_per_person_per_hour: NonZeroU32,
     /// The builds that run at the same time. The next one waits.
     pub builds_at_once: NonZeroU32,
     /// The most memory of one build, and of one export of an MP4 file.
@@ -122,8 +121,7 @@ impl Settings {
 
     /// The values of the settings that the frontend server has too.
     pub fn shared(&self) -> BTreeMap<String, String> {
-        let builds = self.limits.builds_per_person_per_hour;
-        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3, builds)
+        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3)
     }
 }
 

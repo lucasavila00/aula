@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, created_at, queued_at, moved_at)\n           VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $4 THEN now() END)\n           RETURNING id AS \"id: RunId\"",
+  "query": "INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, created_at, queued_at, moved_at)\n           VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $6 THEN now() END)\n           RETURNING id AS \"id: RunId\"",
   "describe": {
     "columns": [
       {
@@ -21,12 +21,13 @@
         "Text",
         "Text",
         "Bool",
-        "Int8"
+        "Int8",
+        "Bool"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8f29a88486b1526fb2280ba630110ac0091215b1a1b7f641f5ff641f5b628916"
+  "hash": "6534a29c4663df1891682d87fe58ba876618b27c7dc3fdd2888e1c40e7ce80bf"
 }

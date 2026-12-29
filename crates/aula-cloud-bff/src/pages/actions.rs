@@ -13,8 +13,8 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
-use aula_cloud_store::runs::{OverLimit, RunId};
-use aula_cloud_store::tasks::NoRetry;
+use aula_cloud_store::runs::RunId;
+use aula_cloud_store::tasks::TaskKind;
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -31,6 +31,7 @@ use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
 use crate::issues::{ClosedPage, NewIssue, WrittenText};
 use crate::levels::Allowed;
+use crate::limits::no_build;
 use crate::records::clean_name;
 use crate::runs::{ReadRun, run_href, run_path};
 use crate::search::words_of;
@@ -472,18 +473,17 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<R
     let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
     let found = run_of(&view, body.run).await?;
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
-    let by = Actor::web(&view.member.person.id);
-    let most = server.settings.limits.builds_per_person_per_hour;
-    let next = server.store.retry(&project, &found.run.task, by, most).await;
+    let (task, person) = (&found.run.task, &view.member.person);
+    if let TaskKind::Build(_) = task.kind
+        && let Some(why) = no_build(server, person).await?
+    {
+        return Ok(text_refused(back.unwrap_or_else(|| run_href(&project, found.run.id)), why));
+    }
+    let next = server.store.retry(&project, task, Actor::web(&person.id)).await;
     match next.map_err(Failure::from)? {
         Ok(next) => Ok(redirect(back.unwrap_or_else(|| run_href(&project, next)))),
         // Another person was faster, or the page is old.
-        Err(NoRetry::NoUse(_)) => Err(failure(StatusCode::CONFLICT, NO_RETRY)),
-        Err(NoRetry::OverLimit(OverLimit { after, .. })) => {
-            let text = format!("Too many changes in one hour. Retry after {after} UTC.");
-            let back = back.unwrap_or_else(|| run_href(&project, found.run.id));
-            Ok(text_refused(back, text))
-        }
+        Err(_) => Err(failure(StatusCode::CONFLICT, NO_RETRY)),
     }
 }
 

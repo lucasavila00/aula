@@ -105,9 +105,8 @@ pub fn limits(hourly: u32) -> Limits {
 }
 
 /// The limits of the git + build server of a test.
-pub fn git_limits(hourly: u32) -> git_build::Limits {
+pub fn git_limits() -> git_build::Limits {
     git_build::Limits {
-        builds_per_person_per_hour: hourly.try_into().unwrap(),
         builds_at_once: 1.try_into().unwrap(),
         max_memory_gigabytes: 4.0.try_into().unwrap(),
         speech_requests_at_once: 8.try_into().unwrap(),
@@ -165,7 +164,7 @@ pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>
 impl Install {
     /// An install that listens, with a project at `finance`. A person has `hourly` builds in an hour.
     pub async fn new(hourly: u32) -> Self {
-        Self::with(limits(hourly), git_limits(hourly)).await
+        Self::with(limits(hourly), git_limits()).await
     }
 
     /// An install that listens, with a project at `finance`.
@@ -338,7 +337,7 @@ impl Install {
             &self.fakes,
             &self.databases,
             &self.bucket,
-            (limits(10), git_limits(10)),
+            (limits(10), git_limits()),
             &self.speech,
             names,
             port,
@@ -488,9 +487,7 @@ impl Install {
         let store = &self.server.store;
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
         let run = self.run(newest.run).await;
-        let most = self.server.settings.limits.builds_per_person_per_hour;
-        let next = store.retry(project, &run.task, Actor::web(&ana()), most).await.unwrap();
-        next.map_err(|why| why.to_string())
+        store.retry(project, &run.task, Actor::web(&ana())).await.unwrap()
     }
 
     /// The build `id` when it ended: its state and its error.
@@ -1019,54 +1016,77 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
     assert_eq!(builds, 1);
 
-    // The two builds of this hour, then one more: no new run starts.
-    let second = install.retry(&commit).await.unwrap();
-    assert_eq!(install.ended(second).await.0, "Failed");
-    let runs = async |install: &Install| -> i64 {
-        let runs = "SELECT COUNT(*) FROM runs";
-        sqlx::query_scalar(runs).fetch_one(&install.server.store.database).await.unwrap()
-    };
-    let after = "SELECT to_char((MIN(queued_at) + interval '1 hour') AT TIME ZONE 'UTC', 'HH24:MI') FROM runs";
-    let after: String =
-        sqlx::query_scalar(after).fetch_one(&install.server.store.database).await.unwrap();
-    let over = install.retry(&commit).await.unwrap_err();
-    assert_eq!(
-        over,
-        format!(
-            "a person can start 2 builds in one hour (buildsPerPersonPerHour). Try again after {after} UTC"
-        )
+    let next = install.retry(&commit).await.unwrap();
+    assert_eq!(install.ended(next).await.0, "Failed");
+    assert_eq!(not_publishable(&install).await, json!([failed, next]));
+}
+
+/// The frontend server refuses the push and Retry before the work exists. The git + build server has no limit of a person.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_over_the_limit_of_builds_cannot_push_or_retry() {
+    const DRAFT: &str = "/acme/projects/finance/drafts/draft";
+    let mut install = Install::new(1).await;
+    install.sign_in().await;
+    // An empty project: its build fails at once.
+    install.fakes.files.remove("aula.json");
+    let commit = install.push().await;
+    let run = install.build(&commit, 1).await;
+    assert_eq!(install.ended(run).await.0, "Failed");
+    let database = install.server.store.database.clone();
+    let after =
+        "SELECT to_char((queued_at + interval '1 hour') AT TIME ZONE 'UTC', 'HH24:MI') FROM runs";
+    let after: String = sqlx::query_scalar(after).fetch_one(&database).await.unwrap();
+    let why = format!(
+        "Build limit reached: 1 build in one hour (buildsPerPersonPerHour) for {ANA}. Try again after {after} UTC."
     );
-    let back = "/acme/projects/finance/drafts/draft";
-    let (_, page) = install.act("run/retry", json!({ "run": second, "back": back })).await;
-    let text = format!("Too many changes in one hour. Retry after {after} UTC.");
-    assert_eq!((&page["url"], &page["props"]["errors"]["text"]), (&json!(back), &json!(text)));
-    assert_eq!(not_publishable(&install).await, json!([failed, second]));
+    let runs = async || -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM runs").fetch_one(&database).await.unwrap()
+    };
 
-    // A push waits, and says it to the agent, in the tool and on the page.
+    let url = format!("{}/acme/git/finance.git", install.server.settings.app_url.url);
+    let token = install.server.git_token(&install.project().await, CHAT).await.unwrap();
+    let header = format!("http.extraHeader=Authorization: Bearer {token}");
+    let clone = install.fakes.at("clone");
+    let git = async |args: &[&str]| {
+        let mut git = tokio::process::Command::new("git");
+        git.args(["-c", &header, "-c", "user.name=Ana", "-c", &format!("user.email={ANA}")]);
+        let output = git.args(args).env("LC_ALL", "C").output().await.unwrap();
+        (output.status.success(), String::from_utf8(output.stderr).unwrap())
+    };
+    let at = clone.to_str().unwrap();
+    let (cloned, said) = git(&["clone", "--branch", "draft", &url, at]).await;
+    assert!(cloned, "{said}");
+    let (made, said) = git(&["-C", at, "commit", "--allow-empty", "-m", "Next"]).await;
+    assert!(made, "{said}");
+    let push = ["-C", at, "push", "origin", "draft"];
+    assert_eq!(git(&push).await, (false, format!("fatal: remote error: {why}\n")));
+    let (fetched, said) = git(&["-C", at, "fetch", "origin"]).await;
+    assert!(fetched, "{said}");
+    // The second request of a push, with no first one.
+    let pack = install.http.post(format!("{url}/git-receive-pack"));
+    let pack = pack.header("authorization", format!("Bearer {token}")).send().await.unwrap();
+    assert_eq!(pack.text().await.unwrap()[4..], format!("\u{3}{why}\n"));
+    assert_eq!(install.props(DRAFT).await["commit"], json!(commit));
+
+    let (_, page) = install.act("run/retry", json!({ "run": run, "back": DRAFT })).await;
+    assert_eq!((&page["url"], &page["props"]["errors"]["text"]), (&json!(DRAFT), &json!(why)));
+    let (_, said) = install.tool("retry", json!({ "run": run })).await;
+    assert_eq!(said["content"][0]["text"], json!(format!("retry refused: {why}")));
+    assert_eq!(runs().await, 1);
+
+    // The build of a commit that is in git starts, and what the server starts by itself does not count.
     install.fakes.files.insert("more.txt".to_owned(), String::new());
-    let waits =
-        format!("The build waits: 2 builds in one hour. It starts by itself after {after} UTC");
     let commit = install.commit().await;
-    let told = install.pushed("ana", &commit).await.unwrap();
-    assert_eq!(told[0], waits, "{told:?}");
-    let input = json!({ "address": "acme/finance", "branch": "draft" });
-    let (_, now) = install.tool("draft", input).await;
-    let state = format!("  not built. {waits}\n");
-    assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
-    let page = install.props(back).await;
-    let text = format!("It starts by itself after {after} UTC.");
-    assert_eq!((&page["waits"], &page["newest"]["check"]), (&json!(text), &json!(null)));
     install.git_build.follow_git(None).await.unwrap();
-    assert_eq!(runs(&install).await, 2);
-
-    // The hour has room: the check of each minute starts the build.
-    install.sql("UPDATE runs SET queued_at = queued_at - interval '1 hour'").await;
-    assert_eq!(install.props(back).await["waits"], json!(null));
-    install.git_build.follow_git(None).await.unwrap();
-    assert_eq!(runs(&install).await, 3);
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Failed");
-    let pushed = ("ana".to_owned(), "mcp".to_owned(), "draftPushed".to_owned());
-    assert_eq!(install.activity().await.last(), Some(&pushed));
+    install.sql("UPDATE runs SET queued_at = now() - interval '1 hour' WHERE NOT by_server").await;
+    // The hour has room. A real push needs the program of the server (`packages/web-tests/tests/cloud.spec.ts`).
+    let (merged, said) = git(&["-C", at, "pull", "--no-rebase", "origin", "draft"]).await;
+    assert!(merged, "{said}");
+    let (pushed, said) = git(&["-C", at, "push", "--dry-run", "origin", "draft"]).await;
+    assert!(pushed, "{said}");
+    let (_, next) = install.act("run/retry", json!({ "run": run, "back": DRAFT })).await;
+    assert_eq!((next, runs().await), (json!(DRAFT), 3));
 }
 
 impl Install {
@@ -1856,7 +1876,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
 async fn one_of_two_builds_with_one_link_id_gets_it() {
     let mut install = Install::with(
         limits(10),
-        git_build::Limits { builds_at_once: 2.try_into().unwrap(), ..git_limits(10) },
+        git_build::Limits { builds_at_once: 2.try_into().unwrap(), ..git_limits() },
     )
     .await;
     assert!(

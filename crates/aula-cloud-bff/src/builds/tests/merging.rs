@@ -51,7 +51,8 @@ const FOUR: (&str, &str) = ("four", "Zm91ci1mb3VyLWZvdXItZg");
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_version_comes_into_the_drafts_of_other_videos() {
-    let mut install = Install::new(20).await;
+    // The person of the drafts is over the limit after the first one.
+    let mut install = Install::new(1).await;
     install.sign_in().await;
     // Another person publishes: a merge is by the person of the draft.
     install.server.add_person("bruno", "bruno@acme.com").await;
@@ -99,8 +100,12 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     let project = install.finance().await;
     let merged = install.server.store.draft(&project, "of-one").await.unwrap().unwrap();
     let commit = merged.newest.commit.to_string();
-    let (state, error) = install.ended(install.build(&commit, 1).await).await;
+    let build = install.build(&commit, 1).await;
+    let (state, error) = install.ended(build).await;
     assert_eq!(state, "Passed", "{error}");
+    let by_server = sqlx::query_scalar("SELECT by_server FROM runs WHERE id = $1").bind(build);
+    let by_server: bool = by_server.fetch_one(&install.server.store.database).await.unwrap();
+    assert!(by_server, "a merge does not count for the limit of the person");
     let draft = json!({ "address": "acme/finance", "branch": "of-one" });
     let (_, draft) = install.tool("draft", draft).await;
     let changes = "changes 1 video from version 2. The other 2 are the same";

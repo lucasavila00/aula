@@ -213,7 +213,6 @@ The two files have some settings in common. Give them the same values, and start
 | `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
 | `s3.region` | The two | The region of the bucket. |
 | `s3.bucketName` | The two | The name of the bucket. |
-| `limits.buildsPerPersonPerHour` | The two | The runs of builds that one person starts in one hour. A retry counts too. A run of an MP4 file does not. |
 | `limits.buildsAtOnce` | The git + build server | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
 | `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of all [the speech servers](#the-speech-server) at the same time. The next one waits. |
@@ -226,6 +225,7 @@ The two files have some settings in common. Give them the same values, and start
 | `agentSetups` | The frontend server | The steps that **Connect your agent** shows: a list with one or more of `"claude"` (each person adds the connector) and `"claudeTeam"` (the owner of [a team of Claude](#a-team-of-claude) added it), each one time. With two, each one has a tab, in this order. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
+| `limits.buildsPerPersonPerHour` | The frontend server | The runs of builds that one person starts in one hour, with a push or a retry. Over it, a push and a retry are refused. A run of an MP4 file does not count. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |

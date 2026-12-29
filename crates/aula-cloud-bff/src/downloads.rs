@@ -6,7 +6,7 @@ use aula_cloud_store::activity::{Action, Actor, OnTask, record};
 use aula_cloud_store::downloads::{self, Options};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::StateColumn;
-use aula_cloud_store::runs::{RunId, why};
+use aula_cloud_store::runs::{New, RunId, why};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskKind, ask};
 use aula_cloud_store::{Store, iso};
 use aula_contract::SiteVideo;
@@ -146,7 +146,7 @@ impl Server {
             content,
         });
         let mut change = self.store.database.begin().await?;
-        let asked = ask(&mut change, &self.store.bucket, project, &file, by).await?;
+        let asked = ask(&mut change, &self.store.bucket, project, &file, by, New::Asked).await?;
         let on = OnTask::of(&mut *change, &asked.task).await?;
         record(&mut change, by, &Action::DownloadRequested(on)).await?;
         change.commit().await?;

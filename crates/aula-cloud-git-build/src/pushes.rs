@@ -75,7 +75,7 @@ impl GitBuild {
             None => Ok(None),
         };
         let (started, waits) =
-            started.map_or_else(|why| (None, Some(why.to_string())), |run| (run, None));
+            started.map_or_else(|why| (None, Some(why.to_owned())), |run| (run, None));
         Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
     }
 

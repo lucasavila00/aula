@@ -1081,7 +1081,7 @@ const retried = place(bondPrice, 0);
 const failedInNarration = early(retried, 1);
 const stopped = early(retried, 2);
 const tooLong = place(rateLabel, 3);
-const overLimit = place(rateLabel, 5);
+const noPerson = place(rateLabel, 5);
 const queued = place(pictures, 1);
 const inCheck = place(darkPages, 0);
 /** The same build two seconds after its start. */
@@ -1227,8 +1227,11 @@ export const draftFailedInPackages = draftPage(failedInPackages);
 export const draftFailedInNarration = draftPage(failedInNarration);
 export const draftTooLong = draftPage(tooLong);
 export const draftStopped = draftPage(stopped);
-/** The person of its newest push is over the hourly limit. */
-export const draftWaits: BranchProps = { ...draftPage(overLimit), waits: "It starts by itself after 18:04 UTC." };
+/** The person of its newest push must sign in first. */
+export const draftWaits: BranchProps = {
+  ...draftPage(noPerson),
+  waits: "The person who pushed it must sign in first.",
+};
 export const draftQueued = draftPage(queued);
 export const draftAtStart = draftPage(atStart);
 export const draftInCheck = draftPage(inCheck);

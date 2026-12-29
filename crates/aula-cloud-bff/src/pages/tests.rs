@@ -133,7 +133,7 @@ impl Install {
         let mut of_git = git_settings(
             folder.path(),
             &fakes,
-            git_limits(10),
+            git_limits(),
             "054",
             80,
             database.clone(),
