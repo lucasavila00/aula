@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id AS \"id: RunId\" FROM runs\n           WHERE state NOT IN ('queued', 'running') AND id IN (SELECT run FROM run_log)",
+  "query": "SELECT id AS \"id: RunId\" FROM runs\n               WHERE state NOT IN ('queued', 'running') AND id IN (SELECT run FROM run_log)",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "35a32d12edf0aaf76425650c5e94d6f1f72db73d8651bf1bd508784442e52408"
+  "hash": "8d0654c32db2e25189f60dc5d53573cf7ffe7646cb0a1424345718690f521c8d"
 }

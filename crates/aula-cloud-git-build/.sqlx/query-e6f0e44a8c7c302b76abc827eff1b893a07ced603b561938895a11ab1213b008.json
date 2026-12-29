@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE runs SET state = 'running', started_at = now()\n           WHERE id = (SELECT run FROM queue WHERE place = 1)\n             AND state = 'queued'\n             AND $1 > (SELECT COUNT(*) FROM runs WHERE state = 'running')\n           RETURNING id AS \"id: RunId\",\n             (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS \"waited!\"",
+  "query": "UPDATE runs SET state = 'running', started_at = now()\n                   WHERE id = (SELECT run FROM queue WHERE place = 1)\n                     AND state = 'queued'\n                     AND $1 > (SELECT COUNT(*) FROM runs WHERE state = 'running')\n                   RETURNING id AS \"id: RunId\",\n                     (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS \"waited!\"",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "55611bbf15f9a22b67b34d7367d19c150b31c86e01dc2649804df9536f5f2c1c"
+  "hash": "e6f0e44a8c7c302b76abc827eff1b893a07ced603b561938895a11ab1213b008"
 }

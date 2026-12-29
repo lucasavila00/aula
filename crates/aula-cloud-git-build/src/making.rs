@@ -80,21 +80,18 @@ impl Making {
         &self.warnings
     }
 
-    /// Gives the project the link ids of its videos ([`take_link_ids`]).
-    pub async fn take_link_ids(
+    /// Gives the project the link ids of its videos ([`take_link_ids`]), and writes the site in the row of `builds`.
+    pub async fn take(
         &self,
         change: &mut PgConnection,
     ) -> Result<Result<(), Vec<Finding>>, Failure> {
-        let (_, site) = self.site.as_ref().ok_or("a build that passed has no site")?;
-        take_link_ids(change, &self.project, site).await
-    }
-
-    /// Writes the site in the row of `builds`.
-    pub async fn end(&self, change: &mut PgConnection) -> Result<(), Failure> {
-        let site = self.site.as_ref().map(|(hash, _)| hash.as_str());
-        sqlx::query!("UPDATE builds SET site = $1 WHERE task = $2", site, self.id.key())
+        let (hash, site) = self.site.as_ref().ok_or("a build that passed has no site")?;
+        if let Err(errors) = take_link_ids(change, &self.project, site).await? {
+            return Ok(Err(errors));
+        }
+        sqlx::query!("UPDATE builds SET site = $1 WHERE task = $2", hash, self.id.key())
             .execute(change)
             .await?;
-        Ok(())
+        Ok(Ok(()))
     }
 }
