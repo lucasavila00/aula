@@ -2,7 +2,6 @@
 // list-head.tsx shows the search and the filter, and page-controls.tsx the pages. The browser or the server finds the items.
 import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
-import { navigate } from "aula-inertia/react";
 import { type Ref, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -11,27 +10,35 @@ import { wordsOf } from "./search.ts";
 /** The values of some names of a query. Null: the URL does not have the name. */
 type Query = Readonly<Record<string, string | null | undefined>>;
 
-const queryOf = (url: string): URLSearchParams => new URLSearchParams(url.split("?")[1]);
+/** The path of `url`, and its query. A value in the query can have a `?`. */
+function partsOf(url: string): { readonly path: string; readonly query: URLSearchParams } {
+  const [path = "", ...query] = url.split("?");
+  return { path, query: new URLSearchParams(query.join("?")) };
+}
 
 /** The value of `name` in the query of `url`. Null: the URL does not have the name. */
-export const inQuery = (url: string, name: string): string | null | undefined => queryOf(url).get(name);
+export const inQuery = (url: string, name: string): string | null | undefined => partsOf(url).query.get(name);
 
 /** The URL `url` with the values of `change` in its query. It keeps each other name. */
 export function withQuery(url: string, change: Query): string {
-  const query = queryOf(url);
+  const { path, query } = partsOf(url);
   for (const [name, value] of Object.entries(change)) {
     if (value == null) query.delete(name);
     else query.set(name, value);
   }
   const text = query.toString();
-  return `${url.split("?")[0] ?? ""}${text === "" ? "" : `?${text}`}`;
+  return `${path}${text === "" ? "" : `?${text}`}`;
 }
 
-/** The names of a list in the query of its page. */
+/** The names of a list in the query of its page. Its page is always `cursor`. */
 interface ListNames {
   readonly q: string;
   readonly view: string;
 }
+
+/** The names of a list that the server searches. */
+export const namesOf = (names?: Partial<ListNames> | null | undefined): readonly string[] =>
+  Object.values({ q: "q", view: "view", cursor: "cursor", ...names });
 
 /** What each list says of itself. */
 interface ListOf<View extends string> {
@@ -132,10 +139,12 @@ export function useServerList<View extends string>(
   { only, ...list }: ListOf<View> & { readonly only: readonly string[] },
 ) {
   return useList(list, { cursor: null }, ({ url, adds }, onFinish) => {
-    navigate(
-      capabilities,
-      { href: url },
-      { only: [...only], replace: !adds, preserveState: true, preserveScroll: true, onFinish },
-    );
+    capabilities.inertia.visitQuery(url, namesOf(list.names), {
+      only: [...only],
+      replace: !adds,
+      preserveState: true,
+      preserveScroll: true,
+      onFinish,
+    });
   });
 }

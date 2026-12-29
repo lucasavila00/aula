@@ -42,11 +42,6 @@ impl<'a> Seen<'a> {
         };
         Self { member, person }
     }
-
-    /// The id of the one person whose rows these are.
-    pub const fn person(&self) -> Option<&'a str> {
-        self.person
-    }
 }
 
 /// The cost of the last days.

@@ -1943,7 +1943,6 @@ const LISTS: readonly ListPage[] = [
     props: (query) => ({
       ...narration,
       voices: [],
-      person: query.get("person"),
       calls: pageFor(query, (text) => ({ ...firstOf(narration.calls.items), text })),
     }),
     search: searchOf("Search sentences"),
@@ -2158,7 +2157,7 @@ const narrationOf = (person: string | null | undefined, q: string): NarrationPro
   const items = narration.calls.items.filter(
     (call) => (person == null || call.person === person) && call.text.includes(q),
   );
-  return { ...narration, person, calls: { items, previousCursor: null, nextCursor: "after:1" } };
+  return { ...narration, calls: { items, previousCursor: null, nextCursor: "after:1" } };
 };
 
 test("the person and the search of the page Narration are in the address together, and each page of the list keeps them", async ({
@@ -3184,13 +3183,15 @@ test("the lists below a video change with no load of the video, also with Back, 
     NO_SOUND,
   );
   const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
+  /** The number of the closed issues. */
+  let count = 2;
   const ofDraft = videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads });
   await using server = await appServer(
     app,
     {
       [draft]: {
         component: "Video",
-        props: (query) => ({ ...ofDraft(query), closed: closedFor(query) }),
+        props: (query) => ({ ...ofDraft(query), closed: { ...closedFor(query), count } }),
       },
       "/acme": { component: "Videos", props: () => videosManyProjects },
     },
@@ -3230,8 +3231,27 @@ test("the lists below a video change with no load of the video, also with Back, 
   await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana");
   await has({ commentsQ: "ana", commentsView: "closed", view: "closed", cursor: "2" });
 
-  // Each step of Back shows its lists, and asks the server for nothing.
-  const visits = app.visits.length;
+  // The person writes in the comments before the answer for the issues is there.
+  const held = Promise.withResolvers<null>();
+  const visits = `**${draft}?*`;
+  await page.route(visits, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((request) => request.url().includes(draft));
+  await tabOf(issues, /^Open/).click();
+  await asked;
+  await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana a");
+  held.resolve(null);
+  await has({ commentsQ: "ana a", commentsView: "closed" });
+  await expect(comments.getByRole("searchbox", { name: "Search comments" })).toHaveValue("ana a");
+  await page.unroute(visits);
+
+  // Each step of Back shows its lists. The closed issues are those of the server now, not those of the history.
+  count = 3;
+  await page.goBack();
+  await has({ commentsQ: "ana a", commentsView: "closed", view: "closed", cursor: "2" });
+  await expect(tabOf(issues, /^Closed/)).toHaveText("Closed3");
   await page.goBack();
   await has({ commentsQ: "a", view: "closed", cursor: "2" });
   await expect(tabOf(comments, /^Open/)).toHaveAttribute("aria-selected", "true");
@@ -3245,7 +3265,6 @@ test("the lists below a video change with no load of the video, also with Back, 
   await page.goForward();
   await has({ commentsQ: "a", view: "closed" });
   await expect(tabOf(issues, /^Closed/)).toHaveAttribute("aria-selected", "true");
-  expect(app.visits).toHaveLength(visits);
 
   // Back from another page is a visit, and the video loads one time. The steps before it keep that video.
   await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
@@ -3255,6 +3274,83 @@ test("the lists below a video change with no load of the video, also with Back, 
   await has({ commentsQ: "a", view: "closed" });
   await page.goBack();
   await has({ commentsQ: "a" });
+});
+
+test("after an update of the server, Back and Forward show the page of the address bar", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const HOME = "/acme";
+  await using server = await appServer(
+    app,
+    {
+      [VIDEO_PAGE]: { component: "Video", props: () => withNoPlayer(videoIssues) },
+      [HOME]: { component: "Videos", props: () => videosManyProjects },
+    },
+    () => true,
+  );
+  const search = page.getByRole("searchbox", { name: "Search projects and videos" });
+  const issues = page.getByRole("region", { name: "Issues", exact: true });
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
+  await expect(search).toBeVisible();
+  await page.goBack();
+  await expect(issues).toBeVisible();
+  app.version = "1.0.1";
+  await page.reload();
+  await expect(issues).toBeVisible();
+  for (let turn = 0; turn < 2; turn++) {
+    await page.goForward();
+    await expect(search).toBeVisible();
+    await expect(page).toHaveURL(new URL(HOME, server.url).href);
+    await page.goBack();
+    await expect(issues).toBeVisible();
+    await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
+  }
+});
+
+test("a reload in the background does not put the first page of the runs or the downloads under the URL of the second one", async ({
+  page,
+}) => {
+  const [RUNS, DOWNLOADS] = ["/acme/runs", "/acme/projects/demo-videos/downloads"];
+  const download = firstOf(downloadsPlain.downloads.items);
+  // The second page has nothing that waits: it asks for no reload, which would correct its rows.
+  const pages: Record<string, Shown> = {
+    [RUNS]: {
+      component: "Runs",
+      props: (query) => ({
+        ...allRuns,
+        runs: runsFor(query),
+        queue: { running: 1, runs: query.has("cursor") ? [] : [{ kind: "shown", run: RUNNING.run }] },
+      }),
+    },
+    [DOWNLOADS]: {
+      component: "Downloads",
+      props: (query) => {
+        const waits = { kind: "run", state: "queued", place: 1 };
+        const state = query.has("cursor") ? { kind: "expired" } : waits;
+        return { ...downloadsPlain, downloads: pageFor(query, (title) => ({ ...download, title, state })) };
+      },
+    },
+  };
+  await using server = await appServer({ version: "1.0.0", visits: [] }, pages, () => true, noLog);
+  const main = page.getByRole("main");
+  for (const path of Object.keys(pages)) {
+    const first = new URL(path, server.url).href;
+    await page.goto(first);
+    const held = Promise.withResolvers<null>();
+    await page.route(first, async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+    const cancelled = page.waitForEvent("requestfailed", (request) => request.url() === first);
+    await page.waitForRequest(first);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(main).toContainText("the item of cursor=2");
+    await cancelled;
+    held.resolve(null);
+    await expect(page).toHaveURL(`${first}?cursor=2`);
+    await expect(main).toContainText("the item of cursor=2");
+    await page.unroute(first);
+  }
 });
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {

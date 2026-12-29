@@ -105,7 +105,6 @@ export const narration: NarrationProps = {
   ...page,
   plan: planOf(1.2, 3.85, 21.4),
   people: { me: ANA, others: SPEAKERS.filter((person) => person !== ANA).map((email) => ({ id: email, email })) },
-  person: null,
   days: all,
   voices: voicesOf(all),
   calls: { items: callsOf(null), previousCursor: null, nextCursor: "after:1" },
@@ -117,7 +116,6 @@ export const narrationOfMember: NarrationProps = {
   bar: { ...homePage.bar, level: "write", user: BEN },
   plan: planOf(0.0052, 0.0052, 2.3),
   people: null,
-  person: BEN,
   days: ofBen,
   voices: voicesOf(ofBen).slice(0, 2),
   calls: {

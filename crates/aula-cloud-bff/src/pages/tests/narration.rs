@@ -49,7 +49,7 @@ async fn a_member_sees_only_their_own_sentences_and_an_admin_sees_all() {
     assert_eq!(all["voices"], voices);
     let people =
         json!({ "me": "ana", "others": [{ "id": "bruno", "email": "bruno@example.com" }] });
-    assert_eq!((&all["people"], &all["person"]), (&people, &json!(null)));
+    assert_eq!(all["people"], people);
 
     // The filter changes the list, the chart and the totals, but not the plan, which is of the person who looks.
     let (_, of_bruno) = install.page_of("ana", "/acme/narration?person=bruno").await;
@@ -65,7 +65,7 @@ async fn a_member_sees_only_their_own_sentences_and_an_admin_sees_all() {
         let sentences: &[&str] = if query.contains("bond") { &[] } else { &["A share does not."] };
         assert_eq!(texts(&props), sentences, "{query}");
         assert_eq!((today(&props), &props["voices"]), (&own, &voice), "{query}");
-        assert_eq!((&props["people"], &props["person"]), (&json!(null), &json!("bruno")));
+        assert_eq!(props["people"], json!(null));
         assert_eq!(props["plan"][0]["used"], json!(0.002));
     }
 }

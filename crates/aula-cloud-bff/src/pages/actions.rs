@@ -18,7 +18,7 @@ use axum::http::{HeaderMap, StatusCode};
 
 use super::WebApp;
 use super::changes::version_at;
-use super::drafts::{draft_href, draft_page};
+use super::drafts::draft_page;
 use super::view::{View, drafts_href, home, missing};
 use crate::answer::Failure;
 use crate::issues::{NewIssue, WrittenText};
@@ -151,11 +151,12 @@ pub async fn set_visibility(
 pub async fn rename_draft(
     app: WebApp,
     view: View,
-    request: Request,
+    _: Request,
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
-    let RenameDraft { address, branch, name } = &body;
+    let RenameDraft { address, branch, name, back } = &body;
     let project = view.unarchived(address).await?;
+    let back = page_of(&app, back)?;
     is_draft(branch)?;
     let name = clean_name(name);
     if name.is_empty() {
@@ -164,7 +165,7 @@ pub async fn rename_draft(
     if !app.server.rename_draft(&project, branch, &name, &view.member.person.id).await? {
         return Err(missing("the project has no such draft"));
     }
-    Ok(redirect(draft_here(&request, &project, branch)))
+    Ok(redirect(back))
 }
 
 /// Publishes a draft at its head: a new version, with the name of the draft.
@@ -174,15 +175,17 @@ pub async fn publish(
     request: Request,
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
-    let PublishDraft { address, branch, commit } = body;
+    let PublishDraft { address, branch, commit, back } = body;
     let project = view.unarchived(&address).await?;
+    let back = page_of(&app, &back)?;
     is_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
     match app.server.git.publish(&project.id, &branch, commit, &view.member.person).await? {
-        Ok(()) => Ok(redirect(draft_here(&request, &project, &branch))),
+        Ok(()) => Ok(redirect(back)),
         Err(why) => {
-            refused(&view, &request, &project, branch, format!("Publish refused: {why}")).await
+            refused(&view, &request, &project, branch, &back, format!("Publish refused: {why}"))
+                .await
         }
     }
 }
@@ -363,35 +366,29 @@ pub async fn close(
     request: Request,
     body: CloseDraft,
 ) -> Result<Reply, Reply> {
-    let CloseDraft { address, branch, commit } = body;
+    let CloseDraft { address, branch, commit, back } = body;
     let project = view.unarchived(&address).await?;
+    let back = page_of(&app, &back)?;
     is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match app.server.git.close(&project.id, &branch, commit, &view.member.person).await? {
         Ok(()) => Ok(redirect(drafts_href(&project))),
         Err(why) => {
-            refused(&view, &request, &project, branch, format!("Close refused: {why}")).await
+            refused(&view, &request, &project, branch, &back, format!("Close refused: {why}")).await
         }
     }
 }
 
-/// The link of the page of a draft. On this page, it is the URL that the person has: its tab stays open.
-fn draft_here(request: &Request, project: &Project, branch: &str) -> String {
-    let draft = draft_href(project, branch);
-    let here = request.sender().filter(|page| page.split('?').next() == Some(&draft));
-    here.unwrap_or(draft)
-}
-
-/// The page of a draft, with which action is refused and why.
+/// The page of a draft at its URL `back`, with which action is refused and why.
 async fn refused(
     view: &View,
     request: &Request,
     project: &Project,
     branch: String,
+    back: &str,
     why: String,
 ) -> Result<Reply, Reply> {
-    let here = draft_here(request, project, &branch);
-    let url = view.server.settings.app_url.root.join(&here).map_err(Failure::from)?;
+    let url = view.server.settings.app_url.root.join(back).map_err(Failure::from)?;
     let path =
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;

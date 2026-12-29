@@ -1124,7 +1124,8 @@ impl Install {
     }
 
     /// The same, for the person with the cookie `cookie`.
-    async fn act_as(&self, cookie: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    async fn act_as(&self, cookie: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
+        crate::pages::tests::from_its_page(path, &mut body);
         let app = &self.server.settings.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
         let session = format!("aula-session={cookie}");

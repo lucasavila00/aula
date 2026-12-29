@@ -35,6 +35,10 @@ export type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | und
 export interface Inertia<D extends Decl> {
   href(link: PageLink<D>): string;
   visit(url: string, options?: VisitOptions | null | undefined): void;
+  /** Visits another query of the page on the screen: `names` are the names of the query that the visit is about. The page and
+   * its address bar can change before the answer comes. So the answer keeps each other name as it is then, and cancels a
+   * reload in the background, which is of the old query. */
+  visitQuery(url: string, names: readonly string[], options: VisitOptions): void;
   /** Puts the link in the address bar: no request, no new step in the history, and the page keeps its state. `onFinish` runs
    * when the page has the new URL. */
   replace(link: Target<D>, onFinish?: (() => void) | null | undefined): void;
@@ -53,16 +57,30 @@ export interface Inertia<D extends Decl> {
 export type InertiaCapability<D extends Decl> = Capability<"inertia", Inertia<D>>;
 
 /** The part of Inertia's router that the capability uses. */
-export type InertiaRouter = Pick<Router, "visit" | "post" | "replace" | "push">;
+export type InertiaRouter = Pick<Router, "visit" | "post" | "replace" | "push" | "cancelAll">;
 
 /** The fields of a body, as the payload of Inertia's router. */
 function payloadOf(body: unknown): RequestPayload {
   return typeof body === "object" && body != null ? Object.fromEntries(Object.entries(body)) : {};
 }
 
-/** The capability, over Inertia's router. Only the entry calls it. `router.post` returns nothing:
+/** The path and the query of `here`, with the values that `names` have in the URL `answer`. */
+function queryFrom(answer: string, names: readonly string[], here: string): string {
+  const url = new URL(here);
+  const { pathname, searchParams } = new URL(answer, here);
+  // The answer can be another page, for example that of the sign-in.
+  if (pathname !== url.pathname) return answer;
+  for (const name of names) {
+    const value = searchParams.get(name);
+    if (value == null) url.searchParams.delete(name);
+    else url.searchParams.set(name, value);
+  }
+  return url.pathname + url.search;
+}
+
+/** The capability, over Inertia's router. `here` gives the URL in the address bar. Only the entry calls it. `router.post` returns nothing:
  * the promise of `post` ends in its `onFinish`, after the caller's own `onFinish`. */
-export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Inertia<D> {
+export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter, here: () => string): Inertia<D> {
   const inPage = (link: Target<D>, onFinish: (() => void) | null | undefined) => ({
     url: link.href ?? href(app, link),
     preserveState: true,
@@ -73,6 +91,15 @@ export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Ine
     href: (link) => href(app, link),
     visit: (url, options) => {
       router.visit(url, options ?? {});
+    },
+    visitQuery: (url, names, options) => {
+      router.visit(url, {
+        ...options,
+        onBeforeUpdate: (page) => {
+          router.cancelAll({ sync: false, prefetch: false });
+          page.url = queryFrom(page.url, names, here());
+        },
+      });
     },
     replace: (link, onFinish) => {
       router.replace(inPage(link, onFinish));

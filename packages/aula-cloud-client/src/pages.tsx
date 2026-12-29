@@ -1231,6 +1231,7 @@ function DraftActions({
   /** Runs after a click that shows the comments. */
   readonly onComments: () => void;
 }) {
+  const { url } = usePage();
   const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org });
   const close = useAction(capabilities, "/{org}/actions/draft/close", { org });
   const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
@@ -1255,7 +1256,7 @@ function DraftActions({
           size="lg"
           disabled={notPublishable != null}
           loading={publish.pending}
-          onClick={() => void publish.submit({ address, branch, commit }, { preserveScroll: true })}
+          onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
         >
           Publish revision {newest.number}
         </Button>
@@ -1266,7 +1267,7 @@ function DraftActions({
           <DropdownMenu.Item
             variant="danger"
             disabled={close.pending}
-            onClick={() => void close.submit({ address, branch, commit })}
+            onClick={() => void close.submit({ address, branch, commit, back: url })}
           >
             Close
           </DropdownMenu.Item>
@@ -1277,7 +1278,7 @@ function DraftActions({
         pending={rename.pending}
         open={renaming}
         onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
+        onRename={(next) => rename.submit({ address, branch, name: next, back: url }, { preserveScroll: true })}
       />
     </div>
   );
@@ -1873,7 +1874,7 @@ export function Narration({
     name: "Search sentences",
     views: people == null ? [EVERYONE] : [EVERYONE, people.me, ...others.map(({ id }) => id)],
     names: { view: "person" },
-    only: ["person", "days", "voices", "calls"],
+    only: ["days", "voices", "calls"],
   });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>

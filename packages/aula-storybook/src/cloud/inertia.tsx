@@ -24,6 +24,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   inertia: {
     href: (link) => cloudApp.href(link),
     visit: () => {},
+    visitQuery: () => {},
     replace: () => {},
     push: () => {},
     post: async () => {},
@@ -72,7 +73,7 @@ export function PageStory<P extends object>({
     http: http ?? storyCapabilities.http,
     inertia: {
       ...inertia,
-      ...(visit != null && { visit }),
+      ...(visit != null && { visit, visitQuery: (to, _, options) => visit(to, options) }),
       ...(post != null && { post }),
       push: (link) => setAt(link.href ?? cloudApp.href(link)),
     } satisfies typeof inertia,
