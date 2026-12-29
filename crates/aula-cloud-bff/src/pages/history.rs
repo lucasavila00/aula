@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionPath, VersionProps,
-    VersionVideoPath, VideoDiffProps,
+    VersionQuery, VersionVideoPath, VideoDiffProps,
 };
 use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
@@ -18,7 +18,7 @@ use super::view::{View, info, missing, page_head, path_of, tab_videos, version_o
 /// The link of the tab History of a project.
 pub fn history_href(project: &Project) -> String {
     aula_cloud_contract::HISTORY
-        .href(&path_of(project), &aula_cloud_contract::SearchQuery { q: None })
+        .href(&path_of(project), &aula_cloud_contract::SearchQuery::default())
 }
 
 fn version_href(project: &Project, version: &VersionRow) -> String {
@@ -27,7 +27,7 @@ fn version_href(project: &Project, version: &VersionRow) -> String {
         address: project.address.to_string(),
         version: version.number,
     };
-    aula_cloud_contract::VERSION.href(&path, &())
+    aula_cloud_contract::VERSION.href(&path, &VersionQuery::default())
 }
 
 /// The level above the pages of a video of a version: the version.
@@ -88,7 +88,7 @@ pub async fn version(
     view: View,
     request: Request,
     path: VersionPath,
-    (): (),
+    _: VersionQuery,
 ) -> Result<VersionProps, Reply> {
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;

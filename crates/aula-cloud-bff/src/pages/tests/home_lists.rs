@@ -80,14 +80,8 @@ async fn the_open_drafts_and_issues_of_all_the_projects() {
     }
 
     // The search reads the name of the project only in the list that shows it.
-    let search =
-        json!({ "address": null, "view": "open", "query": { "q": "second" }, "cursor": null });
-    let (status, page) = install.act("issues/show", search).await;
-    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/issues?q=second")));
-    assert_eq!(page["props"]["issues"]["total"], json!(1));
+    let (_, page) = install.page("/acme/issues?q=second").await;
+    assert_eq!(page["issues"]["total"], json!(1));
     let (_, page) = install.page("/acme/projects/second/issues?q=second").await;
     assert_eq!(page["issues"]["total"], json!(0));
-    // This list has only the open ones.
-    let closed = json!({ "address": null, "view": "closed", "query": {}, "cursor": null });
-    assert_eq!(install.act("issues/show", closed).await.0, StatusCode::BAD_REQUEST);
 }

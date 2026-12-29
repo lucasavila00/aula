@@ -4,35 +4,28 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, IssueView, NameErrors,
-    PROJECT, ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, Right,
-    RunAction, SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople,
-    ShowProjects, ShowRuns, ShowVideoIssues, ShowWarnings, StartThread, TextErrors, ThreadChange,
-    VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
+    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, ListQuery, NameErrors,
+    PEOPLE, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, Retry, Right,
+    RunAction, SetCodeMode, SetLevel, SetVisibility, StartThread, TextErrors, ThreadChange,
+    WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
-use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::TaskKind;
-use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
+use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
-use super::activity::activity_page;
+use super::WebApp;
 use super::changes::version_at;
-use super::drafts::{commits_page, draft_href, draft_page};
-use super::listed::home_page;
-use super::people::people_page;
-use super::runs::{project_runs_page, run_page, runs_page};
-use super::video::{VideoAt, VideoLink, no_video, video_page};
-use super::view::{View, drafts_href, home, missing, path_of};
-use super::{Visitor, WebApp, closed_home};
+use super::drafts::{draft_href, draft_page};
+use super::view::{View, drafts_href, home, missing};
 use crate::answer::Failure;
-use crate::issues::{ClosedPage, NewIssue, WrittenText};
+use crate::issues::{NewIssue, WrittenText};
 use crate::levels::Allowed;
 use crate::limits::no_build;
 use crate::records::clean_name;
-use crate::runs::{ReadRun, run_href, run_path};
+use crate::runs::{ReadRun, run_href};
 use crate::search::words_of;
 use crate::threads::{NO_MESSAGE, Write};
 
@@ -158,7 +151,7 @@ pub async fn set_visibility(
 pub async fn rename_draft(
     app: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
     let RenameDraft { address, branch, name } = &body;
@@ -171,7 +164,7 @@ pub async fn rename_draft(
     if !app.server.rename_draft(&project, branch, &name, &view.member.person.id).await? {
         return Err(missing("the project has no such draft"));
     }
-    Ok(redirect(draft_href(&project, branch)))
+    Ok(redirect(draft_here(&request, &project, branch)))
 }
 
 /// Publishes a draft at its head: a new version, with the name of the draft.
@@ -187,7 +180,7 @@ pub async fn publish(
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
     match app.server.git.publish(&project.id, &branch, commit, &view.member.person).await? {
-        Ok(()) => Ok(redirect(draft_href(&project, &branch))),
+        Ok(()) => Ok(redirect(draft_here(&request, &project, &branch))),
         Err(why) => {
             refused(&view, &request, &project, branch, format!("Publish refused: {why}")).await
         }
@@ -295,115 +288,6 @@ async fn write_in_thread(
     }
 }
 
-/// The page of a video, with its open issues or with a page of its closed ones.
-pub async fn show_video_issues(
-    _: WebApp,
-    view: View,
-    _: Request,
-    body: ShowVideoIssues,
-) -> Result<Reply, Reply> {
-    let ShowVideoIssues { link, view: chosen, query, cursor } = body;
-    let shown = (chosen == IssueView::Closed).then_some(ClosedPage { cursor: cursor.as_deref() });
-    let query = VideoQuery { at: None, q: query.q };
-    let of = VideoLink::read(&link).filter(|link| link.org() == view.org().org);
-    let of = of.ok_or_else(|| no_video(None))?;
-    let asked = VideoAt::read(&view.server, &of, &view.member.reader()).await?;
-    let page = video_page(&view, &asked.map_err(no_video)?, &query, shown).await?;
-    Ok(match &of {
-        VideoLink::Published(path) => page_at(&WATCH, path, &query, &page),
-        VideoLink::Revision(path) => page_at(&REVISION_VIDEO, path, &query, &page),
-        VideoLink::Version(path) => page_at(&VERSION_VIDEO, path, &query, &page),
-    })
-}
-
-/// The page of the commits of a branch, with another page of its list.
-pub async fn show_commits(
-    _: WebApp,
-    view: View,
-    _: Request,
-    body: ShowCommits,
-) -> Result<Reply, Reply> {
-    let ShowCommits { address, branch, cursor } = body;
-    let project = view.project(&address).await?;
-    let path =
-        BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
-    let page = commits_page(&view, &path, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::COMMITS, &path, &(), &page))
-}
-
-/// The page of a run, with another page of its warnings.
-pub async fn show_warnings(
-    _: WebApp,
-    view: View,
-    _: Request,
-    body: ShowWarnings,
-) -> Result<Reply, Reply> {
-    let ShowWarnings { address, run, group, cursor } = body;
-    let path = run_path(&view.project(&address).await?, RunId::of(run));
-    let page = run_page(&view, &path, group, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::RUN, &path, &(), &page))
-}
-
-/// The list of the runs, with another page of it.
-pub async fn show_runs(_: WebApp, view: View, _: Request, body: ShowRuns) -> Result<Reply, Reply> {
-    let ShowRuns { address, query, cursor } = body;
-    let cursor = cursor.as_deref();
-    let Some(address) = address else {
-        let page = runs_page(&view, &query, cursor).await?;
-        return Ok(page_at(&aula_cloud_contract::RUNS, &view.org(), &query, &page));
-    };
-    let path = path_of(&view.project(&address).await?);
-    let page = project_runs_page(&view, &path, &query, cursor).await?;
-    Ok(page_at(&aula_cloud_contract::PROJECT_RUNS, &path, &query, &page))
-}
-
-/// The page of the activity, with another page of its actions, or with those of the other choice.
-pub async fn show_activity(
-    _: WebApp,
-    view: View,
-    _: Request,
-    body: ShowActivity,
-) -> Result<Reply, Reply> {
-    let ShowActivity { view: shown, query, cursor } = body;
-    let page = activity_page(&view, shown, &query, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.org(), &query, &page))
-}
-
-/// The page of the people, with another page of its list.
-pub async fn show_people(
-    _: WebApp,
-    (view, allowed): (View, Allowed),
-    _: Request,
-    body: ShowPeople,
-) -> Result<Reply, Reply> {
-    let ShowPeople { query, cursor } = body;
-    let page = people_page(&view, &allowed, &query, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
-}
-
-/// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a
-/// signed-in person goes to the home page.
-pub async fn show_projects(
-    app: WebApp,
-    visitor: Visitor,
-    request: Request,
-    body: ShowProjects,
-) -> Result<Reply, Reply> {
-    let stranger = match visitor {
-        Visitor::Person(view) => return Ok(redirect(home(&view.member.org.address))),
-        Visitor::Stranger(stranger, ()) => stranger,
-    };
-    let listed = app.server.listed_projects(&stranger.org.id).await?;
-    if listed.is_empty() {
-        return Ok(closed_home(stranger.person.as_ref(), &request));
-    }
-    let home = home(&stranger.org.address);
-    let page = home_page(&app.server, &stranger, listed, body.cursor.as_deref()).await?;
-    let url = app.server.settings.app_url.root.join(&home).map_err(Failure::from)?;
-    let home = Request { url, ..request };
-    Ok(page_here(&home, &page, HeaderMap::new()))
-}
-
 /// Gives a person a level. An admin who takes their own level away goes to the home page: they no longer see the people.
 pub async fn set_level(
     app: WebApp,
@@ -411,17 +295,15 @@ pub async fn set_level(
     _: Request,
     body: SetLevel,
 ) -> Result<Reply, Reply> {
-    let SetLevel { person, level, query } = body;
-    let words = words_of(query.q.as_deref());
-    let cursor = app.server.set_level(&allowed, &person, level, &words).await?;
+    let SetLevel { person, level, q } = body;
+    let cursor = app.server.set_level(&allowed, &person, level, &words_of(q.as_deref())).await?;
     // An admin can change their own level: this reads it again.
     let member = app.server.member(&view.member.org, &view.member.person).await?;
-    let view = View { member: member.ok_or_else(|| missing("not found"))?, ..view };
-    let Ok(allowed) = view.member.allow(Right::ChangeLevels) else {
-        return Ok(redirect(home(&view.member.org.address)));
-    };
-    let page = people_page(&view, &allowed, &query, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
+    let member = member.ok_or_else(|| missing("not found"))?;
+    if !member.has(Right::ChangeLevels) {
+        return Ok(redirect(home(&member.org.address)));
+    }
+    Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q, cursor })))
 }
 
 /// The run with the number `number`, when the person can read its project.
@@ -493,6 +375,13 @@ pub async fn close(
     }
 }
 
+/// The link of the page of a draft. On this page, it is the URL that the person has: its tab stays open.
+fn draft_here(request: &Request, project: &Project, branch: &str) -> String {
+    let draft = draft_href(project, branch);
+    let here = request.sender().filter(|page| page.split('?').next() == Some(&draft));
+    here.unwrap_or(draft)
+}
+
 /// The page of a draft, with which action is refused and why.
 async fn refused(
     view: &View,
@@ -501,10 +390,12 @@ async fn refused(
     branch: String,
     why: String,
 ) -> Result<Reply, Reply> {
+    let here = draft_here(request, project, &branch);
+    let url = view.server.settings.app_url.root.join(&here).map_err(Failure::from)?;
     let path =
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;
-    Ok(page_at(&aula_cloud_contract::DRAFT, &path, &(), &page))
+    Ok(page_here(&Request { url, ..request.clone() }, &page, HeaderMap::new()))
 }
 
 pub async fn code_mode(

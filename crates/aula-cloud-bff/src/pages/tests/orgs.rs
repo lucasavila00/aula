@@ -110,6 +110,8 @@ impl Two {
     /// The answer to `asked`, a question to `beta`, has nothing of `acme` but what the question has.
     fn has_nothing(&self, asked: &str, answer: &str) {
         let ids = self.ids();
+        // The page Narration gives back the person of its query.
+        let asked = &asked.replace("person=ana", r#""person":"ana""#);
         // The two have these words of a project with nothing.
         let ids = ids.iter().map(|(id, _)| &**id).filter(|id| !asked.contains(id));
         for secret in SECRETS.into_iter().chain(ids) {
@@ -172,7 +174,18 @@ impl Two {
             download: self.film.id,
         };
         let (path, _) = examples.of(name);
-        if name == Name::GIT { format!("{path}?service=git-upload-pack") } else { path }
+        // The queries that ask for more than the page of the link.
+        let query = match name {
+            Name::GIT => "?service=git-upload-pack",
+            Name::WATCH | Name::REVISION_VIDEO | Name::VERSION_VIDEO | Name::ISSUES => {
+                "?view=closed"
+            }
+            Name::ACTIVITY => "?view=all",
+            // Carl is the admin of `beta`, so the filter of a person works for him.
+            Name::NARRATION => "?person=ana",
+            _ => "",
+        };
+        format!("{path}{query}")
     }
 
     /// The JSON-RPC answer of the MCP server to Carl.
@@ -308,9 +321,6 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         body.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
         body
     };
-    let link = format!("/beta/v/{}", two.link_id);
-    let page = json!({ "cursor": null });
-    let list = json!({ "query": {}, "cursor": null });
     let bodies = [
         ("org/rename", json!({ "address": "beta", "name": "Beta", "back": back })),
         ("project/create", json!({ "address": "new", "name": "New" })),
@@ -335,27 +345,10 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             "thread/write",
             of_draft(json!({ "thread": two.thread, "text": "Done.", "does": null, "back": back })),
         ),
-        ("issues/of-video", json!({ "link": link, "view": "closed", "query": {}, "cursor": null })),
-        (
-            "issues/show",
-            json!({ "address": "finance", "view": "open", "query": {}, "cursor": null }),
-        ),
-        ("commits/show", of_draft(page.clone())),
-        ("runs/show", json!({ "address": null, "query": {}, "cursor": null })),
-        (
-            "run/warnings",
-            json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
-        ),
-        ("activity/show", json!({ "view": "all", "query": {}, "cursor": null })),
-        // Carl is the admin of `beta`, so the filter of a person works for him.
-        ("narration/show", json!({ "query": { "person": "ana" }, "cursor": null })),
-        ("people/show", list),
-        ("projects/show", page),
-        ("people/level", json!({ "person": "ana", "level": "write", "query": {} })),
+        ("people/level", json!({ "person": "ana", "level": "write" })),
         ("run/retry", of_run.clone()),
         ("run/stop", of_run.clone()),
         ("run/move-to-top", of_run),
-        ("downloads/show", json!({ "address": "finance", "query": {}, "cursor": null })),
         ("code-mode", json!({ "codeMode": true, "back": back })),
         (
             "project/rename",
@@ -593,12 +586,11 @@ async fn an_organization_keeps_an_admin() {
     assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
     install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
     let changes = async |by: &str, person: &str, level: &str| {
-        let (status, page) = install
-            .act_of(by, "people/level", json!({ "person": person, "level": level, "query": {} }))
-            .await;
+        let (status, page) =
+            install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
         (status, page["props"]["message"].clone())
     };
-    let done = (StatusCode::OK, json!(null));
+    let done = (StatusCode::SEE_OTHER, json!(null));
     let refused = (
         StatusCode::FORBIDDEN,
         json!("An organization has one admin or more. Make another person an admin first."),

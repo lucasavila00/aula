@@ -16,7 +16,7 @@
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
 use aula_cloud_contract::{
-    DRAFT_VIDEO_CHANGES, LinkFilePath, NextVideo, PageHead, ProjectPath, REVISION_VIDEO,
+    DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, NextVideo, PageHead, ProjectPath, REVISION_VIDEO,
     RevisionVideoPath, SITE_FILE, Share, SiteFilePath, TopBarData, TopBarDraft, TopBarUp,
     VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath, VideoProps, VideoQuery, Visibility,
     WATCH, WATCH_FILE, WatchPath, WatchProps,
@@ -26,9 +26,9 @@ use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo};
-use aula_inertia::{Reply, Request, failure, page_here};
+use aula_inertia::{Reply, Request, page_here};
 use aula_site::snapshot::paragraph_at;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::HeaderMap;
 
 use super::changes::base_of;
 use super::drafts::{draft_href, level_of};
@@ -39,6 +39,7 @@ use crate::answer::Failure;
 use crate::embed::code;
 use crate::issues::{ClosedPage, DraftSaid, paragraphs_of, takes};
 use crate::levels::Reader;
+use crate::paging::at_url;
 use crate::search::words_of;
 use crate::server::Server;
 use crate::strangers::Opened;
@@ -58,7 +59,7 @@ pub async fn watch(
         }
         Visitor::Person(view) => {
             let asked = VideoAt::published(&view.server, &path, &view.member.reader()).await?;
-            video_page(&view, &asked.map_err(no_video)?, &query, None).await
+            video_page(&view, &request, &asked.map_err(no_video)?, &query).await
         }
     }
 }
@@ -67,24 +68,24 @@ pub async fn watch(
 pub async fn of_revision(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: RevisionVideoPath,
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
     let asked = VideoAt::of_revision(&view.server, &path, &view.member.reader()).await?;
-    video_page(&view, &asked.map_err(no_video)?, &query, None).await
+    video_page(&view, &request, &asked.map_err(no_video)?, &query).await
 }
 
 /// The video of a version.
 pub async fn of_version(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: VersionVideoPath,
     query: VideoQuery,
 ) -> Result<VideoProps, Reply> {
     let asked = VideoAt::of_version(&view.server, &path, &view.member.reader()).await?;
-    video_page(&view, &asked.map_err(no_video)?, &query, None).await
+    video_page(&view, &request, &asked.map_err(no_video)?, &query).await
 }
 
 /// The video of a video link, in a project that the person can read.
@@ -277,7 +278,7 @@ fn version_href(project: &Project, version: i64, video: &str) -> String {
 }
 
 /// The answer of a page whose link names no video.
-pub fn no_video(why: NoVideo) -> Reply {
+fn no_video(why: NoVideo) -> Reply {
     missing(why.unwrap_or_else(|| "no video at this link".to_owned()))
 }
 
@@ -312,16 +313,16 @@ async fn page_of_stranger(
     })
 }
 
-/// The page of a person, with the page `shown` of its closed issues. The server searches only the closed ones: the browser has
-/// all the open ones.
-pub async fn video_page(
+/// The page of a person. The server searches only the closed issues, and gives them only when the query asks for them: the
+/// browser has all the open ones.
+async fn video_page(
     view: &View,
+    request: &Request,
     asked: &VideoAt,
     query: &VideoQuery,
-    shown: Option<ClosedPage<'_>>,
 ) -> Result<VideoProps, Reply> {
     let server = &view.server;
-    let VideoAt { project, of, video, href } = asked;
+    let VideoAt { project, of, video, .. } = asked;
     let ProjectPath { org, address } = path_of(project);
     let Passed { build, id, site } = shown_build(view, project, of.commit()).await?;
     let known = site.video(video).ok_or_else(|| no_video(None))?;
@@ -363,8 +364,10 @@ pub async fn video_page(
         }
     };
     let words = words_of(query.q.as_deref());
+    let shown = (query.view == Some(IssueView::Closed))
+        .then_some(ClosedPage { cursor: query.cursor.as_deref() });
     let closed = server.closed_issues(project, &said, &words, shown).await?;
-    let closed = closed.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let closed = at_url(request, closed, |closed| closed.page.as_ref()?.previous_cursor.as_ref())?;
     let shared = matches!(of, VideoOf::Published) && project.archived.is_none();
     Ok(VideoProps {
         head: page_head(&[&known.title, &project.name]),
@@ -380,7 +383,6 @@ pub async fn video_page(
         issues,
         draft_issues,
         closed,
-        link: href.clone(),
         threads,
         takes,
         draft,

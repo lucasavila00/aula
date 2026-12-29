@@ -1,42 +1,26 @@
 //! The page Narration: what a person used of their plan, the cost of each day and of each voice, and the sentences.
 
-use aula_cloud_contract::{NARRATION, NarrationProps, NarrationQuery, OrgPath, ShowNarration};
-use aula_inertia::{Reply, Request, failure, page_at};
-use axum::http::StatusCode;
+use aula_cloud_contract::{NarrationProps, NarrationQuery, OrgPath};
+use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{View, page_head};
 use crate::limits::{SpeechUse, speech_use};
+use crate::paging::at_url;
 use crate::search::words_of;
 use crate::speech_calls::Seen;
 
 pub async fn narration(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     _: OrgPath,
-    query: NarrationQuery,
-) -> Result<NarrationProps, Reply> {
-    narration_page(&view, &query, None).await
-}
-
-/// The page, with another page of its sentences.
-pub async fn show(_: WebApp, view: View, _: Request, body: ShowNarration) -> Result<Reply, Reply> {
-    let ShowNarration { query, cursor } = body;
-    let page = narration_page(&view, &query, cursor.as_deref()).await?;
-    Ok(page_at(&NARRATION, &view.org(), &query, &page))
-}
-
-/// The page with the page at `cursor` of the sentences that `query` keeps.
-async fn narration_page(
-    view: &View,
-    query: &NarrationQuery,
-    cursor: Option<&str>,
+    NarrationQuery { q, person, cursor }: NarrationQuery,
 ) -> Result<NarrationProps, Reply> {
     let server = &view.server;
-    let seen = Seen::by(&view.member, query.person.as_deref());
-    let calls = server.speech_calls(&seen, &words_of(query.q.as_deref()), cursor).await?;
-    let calls = calls.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let seen = Seen::by(&view.member, person.as_deref());
+    let calls = server.speech_calls(&seen, &words_of(q.as_deref()), cursor.as_deref()).await?;
+    let calls = at_url(&request, calls, |page| page.previous_cursor.as_ref())?;
     let cost = server.speech_cost(&seen).await?;
     let plan = speech_use(server, &view.member.person.id).await?;
     Ok(NarrationProps {

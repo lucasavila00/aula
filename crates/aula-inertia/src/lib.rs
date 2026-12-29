@@ -133,7 +133,7 @@ mod texts;
 pub use axum::http::Method;
 pub use page::{Once, Props};
 pub use path::{Action, Endpoint, Page, Params};
-pub use reply::{Fault, Reply, away, failure, fault, page_again, page_at, page_here, redirect};
+pub use reply::{Fault, Reply, away, failure, fault, page_again, page_here, redirect};
 pub use routes::{ANY, Cache, Kind, Needs, NeedsNothing, Route, UNLIMITED, needs, needs_nothing};
 pub use server::{
     ActionHandler, App, EndpointHandler, Inertia, Let, Lets, PageHandler, Request, action_handler,

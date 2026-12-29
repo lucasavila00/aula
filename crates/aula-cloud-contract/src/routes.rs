@@ -56,8 +56,7 @@ aula_inertia::routes! {
 
     // The home page of an organization.
     scope who: PersonOrStranger, cache: Nobody {
-        page "/{org}" => VIDEOS(path: OrgPath, query: SearchQuery) -> VideosProps;
-        action "/{org}/actions/projects/show" => SHOW_PROJECTS(path: OrgPath, body: ShowProjects);
+        page "/{org}" => VIDEOS(path: OrgPath, query: ProjectsQuery) -> VideosProps;
     }
 
     // The page of a public project.
@@ -79,8 +78,8 @@ aula_inertia::routes! {
 
         // The drafts.
         page "/{org}/drafts" => ORG_DRAFTS(path: OrgPath, query: SearchQuery) -> OrgDraftsProps;
-        page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: SearchQuery) -> BranchesProps;
-        page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath) -> BranchProps;
+        page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: DraftsQuery) -> BranchesProps;
+        page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath, query: DraftQuery) -> BranchProps;
         page "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}"
             => REVISION_VIDEO(path: RevisionVideoPath, query: VideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/changes/{video}/{...branch}"
@@ -91,16 +90,15 @@ aula_inertia::routes! {
 
         // The published versions.
         page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath, query: SearchQuery) -> HistoryProps;
-        page "/{org}/projects/{address}/history/{version}" => VERSION(path: VersionPath) -> VersionProps;
+        page "/{org}/projects/{address}/history/{version}" => VERSION(path: VersionPath, query: VersionQuery) -> VersionProps;
         page "/{org}/projects/{address}/history/{version}/videos/{video}"
             => VERSION_VIDEO(path: VersionVideoPath, query: VideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/history/{version}/changes/{video}"
             => VERSION_VIDEO_CHANGES(path: VersionVideoPath) -> VideoDiffProps;
 
         // The commits.
-        page "/{org}/projects/{address}/commits/{...branch}" => COMMITS(path: BranchPath) -> CommitsProps;
+        page "/{org}/projects/{address}/commits/{...branch}" => COMMITS(path: BranchPath, query: CommitsQuery) -> CommitsProps;
         page "/{org}/projects/{address}/commit/{commit}" => COMMIT(path: CommitPath) -> CommitProps;
-        action "/{org}/actions/commits/show" => SHOW_COMMITS(path: OrgPath, body: ShowCommits);
 
         // The code.
         page "/{org}/projects/{address}/tree" => TREE_ROOT(path: ProjectPath) -> CodeProps;
@@ -111,14 +109,12 @@ aula_inertia::routes! {
         action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
 
         // The runs of the builds and of the downloads.
-        page "/{org}/runs" => RUNS(path: OrgPath, query: SearchQuery) -> RunsProps;
-        page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath, query: SearchQuery) -> ProjectRunsProps;
-        page "/{org}/projects/{address}/runs/{run}" => RUN(path: RunPath) -> RunProps;
+        page "/{org}/runs" => RUNS(path: OrgPath, query: ListQuery) -> RunsProps;
+        page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath, query: ListQuery) -> ProjectRunsProps;
+        page "/{org}/projects/{address}/runs/{run}" => RUN(path: RunPath, query: RunQuery) -> RunProps;
         // The lines that the page of the run asks for: after those that it has.
         get "/{org}/projects/{address}/runs/{run}/log" => RUN_LOG(path: RunPath);
         get "/{org}/projects/{address}/runs/{run}/log.txt" => RAW_RUN_LOG(path: RunPath);
-        action "/{org}/actions/runs/show" => SHOW_RUNS(path: OrgPath, body: ShowRuns);
-        action "/{org}/actions/run/warnings" => SHOW_WARNINGS(path: OrgPath, body: ShowWarnings);
         action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction);
         action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction);
         action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: Retry);
@@ -127,25 +123,20 @@ aula_inertia::routes! {
         page "/{org}/projects/{address}/downloads"
             => DOWNLOADS(path: ProjectPath, query: DownloadsQuery) -> DownloadsProps;
         get "/{org}/projects/{address}/downloads/{download}" => DOWNLOAD(path: DownloadPath);
-        action "/{org}/actions/downloads/show" => SHOW_DOWNLOADS(path: OrgPath, body: ShowDownloads);
 
         // The issues of the published videos, and the threads of the drafts.
-        page "/{org}/issues" => ORG_ISSUES(path: OrgPath, query: SearchQuery) -> OrgIssuesProps;
-        page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: SearchQuery) -> IssuesProps;
+        page "/{org}/issues" => ORG_ISSUES(path: OrgPath, query: ListQuery) -> OrgIssuesProps;
+        page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: IssuesQuery) -> IssuesProps;
         action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
         action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue);
-        action "/{org}/actions/issues/show" => SHOW_ISSUES(path: OrgPath, body: ShowIssues);
-        action "/{org}/actions/issues/of-video" => SHOW_VIDEO_ISSUES(path: OrgPath, body: ShowVideoIssues);
         action "/{org}/actions/thread/start" => START_THREAD(path: OrgPath, body: StartThread);
         action "/{org}/actions/thread/write" => WRITE_MESSAGE(path: OrgPath, body: WriteMessage);
 
         // The activity.
-        page "/{org}/activity" => ACTIVITY(path: OrgPath, query: SearchQuery) -> ActivityProps;
-        action "/{org}/actions/activity/show" => SHOW_ACTIVITY(path: OrgPath, body: ShowActivity);
+        page "/{org}/activity" => ACTIVITY(path: OrgPath, query: ActivityQuery) -> ActivityProps;
 
         // The use of the voices that cost money.
         page "/{org}/narration" => NARRATION(path: OrgPath, query: NarrationQuery) -> NarrationProps;
-        action "/{org}/actions/narration/show" => SHOW_NARRATION(path: OrgPath, body: ShowNarration);
     }
 
     // What only an admin can do.
@@ -153,8 +144,7 @@ aula_inertia::routes! {
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
-        page "/{org}/people" => PEOPLE(path: OrgPath, query: SearchQuery) -> PeopleProps, needs: Right::ChangeLevels;
-        action "/{org}/actions/people/show" => SHOW_PEOPLE(path: OrgPath, body: ShowPeople), needs: Right::ChangeLevels;
+        page "/{org}/people" => PEOPLE(path: OrgPath, query: ListQuery) -> PeopleProps, needs: Right::ChangeLevels;
         action "/{org}/actions/people/level" => SET_LEVEL(path: OrgPath, body: SetLevel), needs: Right::ChangeLevels;
     }
 
