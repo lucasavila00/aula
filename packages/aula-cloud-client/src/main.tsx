@@ -21,6 +21,9 @@ import { namesOf, withQuery } from "./use-list-search.ts";
 /** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
 
+/** The path that the server sends a visit to when the sign-in ended. */
+const SIGN_IN = "/login";
+
 // The bag of the web app: the entry makes it one time.
 const capabilities = Capabilities.create<CloudAppCapability>({
   inertia: inertia(cloudApp, router, () => window.location.href),
@@ -113,6 +116,11 @@ window.addEventListener("popstate", (event) => {
     // Another query of the same video: only its closed issues are of the query. The page stays, and its video with it.
     ...(pathname === shownPath && { only: ["closed"], preserveState: true }),
   });
+});
+// The sign-in ended: the server did not run the action, and the browser goes to the sign-in. Any other place says nothing
+// about a text: an action that a tab of an old version sent gets one after the server took it.
+router.on("location", ({ detail: { url } }) => {
+  if (url.pathname === SIGN_IN) capabilities.texts.keepSent();
 });
 // A visit that replaces the step of the history has no `navigate`.
 router.on("success", ({ detail: { page } }) => {

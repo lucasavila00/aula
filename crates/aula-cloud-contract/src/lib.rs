@@ -2185,6 +2185,7 @@ data! {
         pub draft: Option<String>,
         /// The id of the video.
         pub video: String,
+        pub link_id: String,
         pub title: String,
         /// The URL of the frame.
         pub frame: String,

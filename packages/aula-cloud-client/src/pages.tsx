@@ -2448,7 +2448,7 @@ export function Video({
           org={org}
           address={address}
           branch={draft}
-          video={video.video}
+          linkId={video.linkId}
           place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
           field={field}
           open={writing}

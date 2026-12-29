@@ -33,8 +33,11 @@ When the server finds the items, a change is a visit that asks only for the list
 A full load of the page, for example after an update of the server ([ADR 43](43-a-new-version-loads-in-full.md)), does not delete the text. Each text box of each person has a key of its own in `localStorage` ([`texts.ts`](../../packages/aula-cloud-client/src/texts.ts)).
 
 - The dialog starts with the text of its key. It never opens by itself.
-- The send removes the entry before the answer. So a text that the server took is never in the box again, and nobody sends it two times.
-- When the server refuses the text, or no answer comes, the entry is there again.
+- The key has the `linkId` of the video, for an issue and for a comment on a video. The id of a video can change.
+- The key stays the same while the dialog is open.
+- The send removes the entry before the answer, so a page that loads after the send does not show the text again.
+- When the server refuses the text, when the sign-in ended, or when no answer comes, the entry is there again.
+- The browser cannot always know that the server took the text. When the page after the send does not load, or another visit cancels the send, a text that the server took can be in the box again.
 - **Sign out** removes the texts of the person. The start of the app removes the texts that are older than 30 days.
 
 ## The one exception

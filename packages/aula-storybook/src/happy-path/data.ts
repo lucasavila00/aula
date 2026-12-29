@@ -65,6 +65,7 @@ import {
   VIDEO_TITLE,
   revisionLinkOf,
   videoLinkOf,
+  linkIdOf,
 } from "./team.ts";
 import { finishedReview, review } from "./threads.ts";
 
@@ -518,6 +519,7 @@ export const video = (frame: string): VideoProps => ({
   commit: VERSION_3,
   draft: null,
   video: VIDEO,
+  linkId: linkIdOf(ADDRESS, VIDEO),
   title: VIDEO_TITLE,
   frame,
   next: nextWith(videoLink),

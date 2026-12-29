@@ -773,6 +773,7 @@ async fn a_project_with_a_version_and_a_draft() {
     // The video links.
     let (_, props) = install.page(&video_link).await;
     assert_eq!(props["title"], "Bonds");
+    assert_eq!(video_link, format!("/acme/v/{}", props["linkId"].as_str().unwrap()));
     let frame = props["frame"].as_str().unwrap();
     assert_eq!(frame, format!("http://app.test/acme/s/{}/bonds/", install.site_of(main).await));
     let one = install

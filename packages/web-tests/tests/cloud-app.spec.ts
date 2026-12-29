@@ -35,6 +35,7 @@ import type {
   ShownRevision,
   VersionProps,
   VideosProps,
+  WelcomeProps,
   VideoProps,
   VideoParagraph,
   Watched,
@@ -97,6 +98,7 @@ const {
   videoOfPublishedDraft,
   videoOfUnlisted,
   videoTypical,
+  welcome,
 }: {
   branchChanges: BranchProps;
   branchesCodeModeOff: BranchesProps;
@@ -123,6 +125,7 @@ const {
   videoOfPublishedDraft: VideoProps;
   videoOfUnlisted: VideoProps;
   videoTypical: VideoProps;
+  welcome: WelcomeProps;
 } = await import(FIXTURES);
 /** The page of each kind of change, by the name of its story. */
 const { changesPages }: { changesPages: Record<string, { component: string; props: object }> } = await import(
@@ -3218,7 +3221,7 @@ const fromPlayer = async (page: Page): Promise<void> => {
 const ofVideo =
   (props: VideoProps): TextDialog["props"] =>
   (media, other) =>
-    videoProps(media, other ? { ...props, video: "another-video" } : props);
+    videoProps(media, other ? { ...props, linkId: "YW5vdGhlci12aWRlby1pZA" } : props);
 const TEXT_DRAFT = "/acme/projects/demo-videos/drafts/a?tab=comments";
 const IN_THREAD = {
   component: "Branch",
@@ -3340,14 +3343,14 @@ for (const [name, dialogOf] of Object.entries(TEXT_DIALOGS))
     if (otherPage === true) await page.goto(new URL("/another", server.url).href);
     await has("", otherPage === true ? 0 : 1);
     await escape();
-    await page.goto(new URL(path, server.url).href);
+    if (otherPage === true) await page.goto(new URL(path, server.url).href);
 
     // The send of a text that the person did not change.
     await has(one);
     await dialog.getByRole("button", { name: button }).click();
     await expect(dialog).toContainText("Not now.");
     await expect(box).toHaveValue(one);
-    await page.reload();
+    await escape();
     await has(one);
     await box.fill(two);
     refuses = false;
@@ -3392,23 +3395,137 @@ test("a text that the server did not take stays: the network fails, an error pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Error 404");
   expect(await textKeys(page)).toHaveLength(1);
 
-  // The first answer that the tab gets after a deploy: the page loads in full.
-  for (const [version, errors, text] of [
-    ["1.0.1", { text: "Not now." }, "Say it slowly."],
-    ["1.0.2", {}, ""],
+  // The sign-in ended: the page of the sign-in loads.
+  pages["/login"] = { component: "Welcome", props: () => welcome };
+  pages[action] = { ...draft, sends: { status: 409, url: "/login?next=%2Facme" } };
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await expect(box).toHaveValue("Say it slowly.");
+  await send();
+  await expect(page).toHaveURL(new URL("/login?next=%2Facme", server.url).href);
+  expect(await textKeys(page)).toHaveLength(1);
+
+  // The first answer that the tab gets after a deploy: the page loads in full. The page of a refusal is the answer of
+  // the action. After an action that the server ran, the browser asks for the page, and gets a 409 with its URL.
+  const refusal = { ...fourThreads, errors: { text: "Not now." } };
+  for (const [version, result, text] of [
+    ["1.0.1", { component, props: () => refusal, url: path, status: 200 }, "Say it slowly."],
+    ["1.0.2", { ...draft, sends: { status: 303, url: path } }, ""],
   ] as const) {
     await page.goto(new URL(path, server.url).href);
     await open(page, 0);
     await expect(box).toHaveValue("Say it slowly.");
     const loads = documents();
     app.version = version;
-    pages[action] = { component, props: () => ({ ...fourThreads, errors }), url: path, status: 200 };
+    app.visits.splice(0);
+    pages[action] = result;
     await send();
     await expect.poll(documents).toBe(loads + 1);
+    expect(app.visits).toEqual(text === "" ? [action, path] : [action]);
     await expect(dialog).toHaveCount(0);
     await open(page, 0);
     await expect(box).toHaveValue(text);
   }
+});
+
+for (const name of ["a new issue", "a comment on a video of a draft"])
+  test(`the text of ${name} stays when the video has a new id`, async ({ page }) => {
+    const { path, component, props, title, open } = TEXT_DIALOGS[name] ?? firstOf(Object.values(TEXT_DIALOGS));
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      NO_SOUND,
+    );
+    const shown = props(media.url, false);
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        [path]: { component, props: shown },
+        "/new-id": { component, props: (query) => ({ ...shown(query), video: "new-id" }) },
+      },
+      () => true,
+    );
+    appUrl = server.url;
+    const box = page.getByRole("dialog", { name: title }).getByRole("textbox");
+    await page.goto(new URL(path, server.url).href);
+    await open(page, 0);
+    await box.fill("Say it slowly.");
+    await page.goto(new URL("/new-id", server.url).href);
+    await open(page, 0);
+    await expect(box).toHaveValue("Say it slowly.");
+  });
+
+test("the text of an open dialog stays when the page loads again with a new address of the project", async ({
+  page,
+}) => {
+  const { path, component, title, button, action, open } =
+    TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  let address = fourThreads.address;
+  const props = () => ({ ...fourThreads, address, head: { title: address, description: null } });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [new URL(path, "http://app.test").pathname]: { component, props },
+      [action]: { component, props, sends: { status: 303, url: path } },
+    },
+    () => true,
+  );
+  const dialog = page.getByRole("dialog", { name: title });
+  const box = dialog.getByRole("textbox");
+  await page.clock.install();
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await box.fill("Say it");
+  const [old] = await textKeys(page);
+  address = "new-address";
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveTitle(address);
+  await expect(box).toHaveValue("Say it");
+  await box.press("End");
+  await box.pressSequentially(" slowly.");
+  await expect(box).toHaveValue("Say it slowly.");
+  expect(await textKeys(page)).toEqual([old]);
+  const sent = page.waitForRequest(`**${action}`);
+  await dialog.getByRole("button", { name: button }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ address, text: "Say it slowly." });
+  await expect(dialog).toHaveCount(0);
+  expect(await textKeys(page)).toEqual([]);
+});
+
+test("Sign out while a text is on its way removes the text", async ({ page }) => {
+  const { path, component, props, title, button, action, open } =
+    TEXT_DIALOGS["a new issue"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    NO_SOUND,
+  );
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [path]: { component, props: props(media.url, false) },
+      "/actions/sign-out": { component: "People", props: () => people, url: "/acme/people" },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  // The server gives no answer.
+  await page.route(`**${action}`, () => {});
+  const dialog = page.getByRole("dialog", { name: title });
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await dialog.getByRole("textbox").fill("Say it slowly.");
+  const sent = page.waitForRequest(`**${action}`);
+  await dialog.getByRole("button", { name: button }).click();
+  await sent;
+  await page.getByRole("button", { name: videoTypical.bar.user ?? "" }).click();
+  const cancelled = page.waitForEvent("requestfailed", (request) => request.url().endsWith(action));
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await cancelled;
+  await expect(page).toHaveURL(new URL("/acme/people", server.url).href);
+  expect(await textKeys(page)).toEqual([]);
 });
 
 test("a text is only of the person who wrote it, Sign out removes it, and an old one goes away", async ({ page }) => {

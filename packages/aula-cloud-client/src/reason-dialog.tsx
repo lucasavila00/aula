@@ -9,7 +9,7 @@ import { type ComponentProps, type FormEvent, type ReactNode, useId, useRef, use
 
 import type { TextsCapability } from "./capabilities.ts";
 import { textErrorsParser, type TopBarData } from "./generated/contract.ts";
-import { keyOf, type TextBox } from "./texts.ts";
+import { keyOf, subjectOf, type TextBox } from "./texts.ts";
 
 /** The text box of a dialog. */
 export const useField = () => useRef<HTMLTextAreaElement>(null);
@@ -36,10 +36,71 @@ export const ONLY_ISSUES = { only: ["issues", "draftIssues"], preserveScroll: tr
  * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video does not have it. */
 export const ONLY_THREADS = { ...ONLY_ISSUES, only: ["threads", "notPublishable"] };
 
-/** The text box. It starts with the text of `saved`, and then it has its own text. */
-function TextInput({ saved, ...props }: ComponentProps<typeof InputArea> & { readonly saved: () => string }) {
-  const [text] = useState(saved);
-  return <InputArea {...props} defaultValue={text} />;
+/** The form with the text box. It starts with the text that the browser keeps for `textKey`, and then it has its own text.
+ * The key in the storage stays the same while the dialog is open: the page can load again with a new address of the
+ * project while the person writes. */
+function TextForm({
+  capabilities,
+  textKey,
+  id,
+  label,
+  field,
+  pending,
+  onSend,
+  onTaken,
+}: Pick<ComponentProps<typeof ReasonDialog>, "textKey" | "label" | "pending" | "onSend"> & {
+  readonly capabilities: Capabilities<TextsCapability>;
+  readonly id: string;
+  readonly field: Field;
+  /** The server took the text. */
+  readonly onTaken: () => void;
+}) {
+  const { bar } = usePage<{ bar: TopBarData }>().props;
+  // Only a person who signed in opens a dialog.
+  const [key] = useState(() => keyOf(bar.user ?? "", textKey));
+  const [saved] = useState(() => capabilities.texts.read(key));
+  const [error, setError] = useState<string | null | undefined>(null);
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    const text = new FormData(event.currentTarget).get("text");
+    if (typeof text !== "string" || pending) return;
+    capabilities.texts.send(key, text);
+    const notTaken = (): void => capabilities.texts.notTaken(key);
+    onSend(text, {
+      // Also after `onHttpException`, with an error page: the text is then in the storage already.
+      onSuccess: () => {
+        capabilities.texts.taken(key);
+        onTaken();
+      },
+      onHttpException: notTaken,
+      onNetworkError: notTaken,
+      onCancel: notTaken,
+      onError: (refused) => {
+        notTaken();
+        setError(textErrorsParser.parse(refused).text);
+        field.current?.focus();
+      },
+    });
+  };
+  return (
+    <form id={id} onSubmit={submit}>
+      <InputArea
+        defaultValue={saved}
+        ref={field}
+        name="text"
+        label={label}
+        required
+        rows={3}
+        readOnly={pending}
+        onChange={(event) => {
+          setError(null);
+          capabilities.texts.write(key, event.currentTarget.value);
+        }}
+        className="w-full"
+        {...(error == null ? {} : { error })}
+      />
+    </form>
+  );
 }
 
 export function ReasonDialog({
@@ -77,46 +138,16 @@ export function ReasonDialog({
   /** What the text is about. */
   readonly children?: ReactNode | null | undefined;
 }) {
-  const { bar } = usePage<{ bar: TopBarData }>().props;
-  // Only a person who signed in opens a dialog.
-  const key = keyOf(bar.user ?? "", textKey);
   const form = useId();
   const own = useField();
   const field = besideVideo ?? own;
   const [place, setPlace] = useState<HTMLElement | null | undefined>(null);
-  const [error, setError] = useState<string | null | undefined>(null);
-  const show = (next: boolean): void => {
-    setError(null);
-    onOpenChange(next);
-  };
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    const text = new FormData(event.currentTarget).get("text");
-    if (typeof text !== "string" || pending) return;
-    capabilities.texts.send(key, text);
-    const notTaken = (): void => capabilities.texts.notTaken(key);
-    onSend(text, {
-      // Also after `onHttpException`, with an error page: the text is then in the storage already.
-      onSuccess: () => {
-        capabilities.texts.taken(key);
-        show(false);
-      },
-      onHttpException: notTaken,
-      onNetworkError: notTaken,
-      onCancel: notTaken,
-      onError: (refused) => {
-        notTaken();
-        setError(textErrorsParser.parse(refused).text);
-        field.current?.focus();
-      },
-    });
-  };
   return (
     <>
       {besideVideo != null && <div ref={setPlace} className={BESIDE_VIDEO} />}
       <LayerDialog
         open={open}
-        onOpenChange={show}
+        onOpenChange={onOpenChange}
         dismissDisabled={pending}
         {...(besideVideo == null ? {} : { modal: false, disablePointerDismissal: true })}
       >
@@ -130,24 +161,17 @@ export function ReasonDialog({
           <LayerDialog.Body>
             <div className="flex flex-col gap-4">
               {children}
-              <form id={form} onSubmit={submit}>
-                <TextInput
-                  key={key}
-                  saved={() => capabilities.texts.read(key)}
-                  ref={field}
-                  name="text"
-                  label={label}
-                  required
-                  rows={3}
-                  readOnly={pending}
-                  onChange={(event) => {
-                    setError(null);
-                    capabilities.texts.write(key, event.currentTarget.value);
-                  }}
-                  className="w-full"
-                  {...(error == null ? {} : { error })}
-                />
-              </form>
+              <TextForm
+                key={subjectOf(textKey)}
+                capabilities={capabilities}
+                textKey={textKey}
+                id={form}
+                label={label}
+                field={field}
+                pending={pending}
+                onSend={onSend}
+                onTaken={() => onOpenChange(false)}
+              />
             </div>
           </LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">

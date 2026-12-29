@@ -8,15 +8,15 @@ import parse from "../generated/texts/parser.js";
 
 /** What a text is about. */
 export type TextBox =
-  | { readonly kind: "issue"; readonly org: string; readonly address: string; readonly video: string }
+  | { readonly kind: "issue"; readonly org: string; readonly address: string; readonly linkId: string }
   | { readonly kind: "closeIssue"; readonly org: string; readonly address: string; readonly issue: string }
   | {
       readonly kind: "comment";
       readonly org: string;
       readonly address: string;
       readonly branch: string;
-      /** The video that the comment starts from. Absent: the comment is of the page of the draft. */
-      readonly video?: string | null | undefined;
+      /** The link id of the video that the comment starts from. Absent: the comment is of the page of the draft. */
+      readonly linkId?: string | null | undefined;
     }
   | {
       readonly kind: "answer" | "closeComment" | "openComment";
@@ -47,9 +47,9 @@ export interface Texts {
   readonly taken: (key: string) => void;
   /** The server did not take the text: it is in the storage again. */
   readonly notTaken: (key: string) => void;
-  /** The server did not take a text, and the page goes away: each text with no answer is in the storage again. */
+  /** The server did not take what the tab sent, and the page goes away: each text with no answer is in the storage again. */
   readonly keepSent: () => void;
-  /** Removes the texts of a person. */
+  /** Removes the texts of a person, also those with no answer. */
   readonly forget: (person: string) => void;
 }
 
@@ -60,15 +60,18 @@ const keysOf = (person: string): string => `${KEYS}${encodeURIComponent(person)}
 
 /** The fields of a box that are not in each kind. */
 function placeIn(box: TextBox): readonly string[] {
-  if (box.kind === "issue") return [box.video];
+  if (box.kind === "issue") return [box.linkId];
   if (box.kind === "closeIssue") return [box.issue];
-  if (box.kind === "comment") return box.video == null ? [box.branch] : [box.branch, box.video];
+  if (box.kind === "comment") return box.linkId == null ? [box.branch] : [box.branch, box.linkId];
   return [box.branch, box.thread];
 }
 
+/** The thing that the text of `box` is about, in its project. A new address of the project does not change it. */
+export const subjectOf = (box: TextBox): string => [box.kind, ...placeIn(box)].map(encodeURIComponent).join("/");
+
 /** The key of the box `box` of the person with the email `person`. */
 export const keyOf = (person: string, box: TextBox): string =>
-  keysOf(person) + [box.org, box.address, box.kind, ...placeIn(box)].map(encodeURIComponent).join("/");
+  `${keysOf(person)}${encodeURIComponent(box.org)}/${encodeURIComponent(box.address)}/${subjectOf(box)}`;
 
 /** The texts in `storage`. It first removes those that are old or not valid. `now` is in milliseconds since 1970. */
 export function texts(storage: Storage, now: () => number): Texts {
@@ -108,6 +111,10 @@ export function texts(storage: Storage, now: () => number): Texts {
     keepSent: () => {
       for (const key of sent.keys()) notTaken(key);
     },
-    forget: (person) => remove((key) => key.startsWith(keysOf(person))),
+    forget: (person) => {
+      const ofPerson = (key: string): boolean => key.startsWith(keysOf(person));
+      for (const key of sent.keys()) if (ofPerson(key)) sent.delete(key);
+      remove(ofPerson);
+    },
   };
 }

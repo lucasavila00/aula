@@ -27,8 +27,7 @@ const PLAYER_JOBS = [
     browsers: "chromium firefox",
     shard: 1,
     shards: 3,
-    select:
-      "--project=player-chromium --project=base-chromium --project=offline-chromium --project=player-firefox --project=offline-firefox --workers=2",
+    select: "--project=player-chromium --project=base-chromium --project=player-firefox --workers=2",
   },
   {
     browsers: "chromium firefox webkit",
@@ -38,11 +37,11 @@ const PLAYER_JOBS = [
       "--project=pages-chromium --project=site-chromium --project=pages-firefox --project=site-firefox --project=pages-webkit --workers=2",
   },
   {
-    browsers: "chromium webkit",
+    browsers: "chromium firefox webkit",
     shard: 3,
     shards: 3,
     select:
-      "--project=golden-chromium --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
+      "--project=golden-chromium --project=offline-chromium --project=offline-firefox --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
 const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;

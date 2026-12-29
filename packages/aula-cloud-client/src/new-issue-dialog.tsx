@@ -15,7 +15,7 @@ import { type Field, ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewIssueDialog({
   capabilities,
-  video: { org, address, commit, video, paragraphs },
+  video: { org, address, commit, video, linkId, paragraphs },
   narrator,
   at,
   onAt,
@@ -24,7 +24,7 @@ export function NewIssueDialog({
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
-  readonly video: Pick<VideoProps, "org" | "address" | "commit" | "video" | "paragraphs">;
+  readonly video: Pick<VideoProps, "org" | "address" | "commit" | "video" | "linkId" | "paragraphs">;
   /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
   readonly narrator: string | null | undefined;
   /** The index of the selected paragraph in `paragraphs`. */
@@ -47,7 +47,7 @@ export function NewIssueDialog({
   return (
     <ReasonDialog
       capabilities={capabilities}
-      textKey={{ kind: "issue", org, address, video }}
+      textKey={{ kind: "issue", org, address, linkId }}
       title="New issue"
       label="What must change?"
       action="Save"

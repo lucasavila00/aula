@@ -13,7 +13,7 @@ export function NewThreadDialog({
   org,
   address,
   branch,
-  video,
+  linkId,
   place,
   field,
   open,
@@ -23,8 +23,8 @@ export function NewThreadDialog({
   readonly org: string;
   readonly address: string;
   readonly branch: string;
-  /** The id of the video, for the dialog of a video. */
-  readonly video?: string | null | undefined;
+  /** The link id of the video, for the dialog of a video. */
+  readonly linkId?: string | null | undefined;
   /** The line that says where in the video the person was. */
   readonly place?: string | null | undefined;
   /** The text box, for the dialog of a video: it leaves the video free. */
@@ -37,7 +37,7 @@ export function NewThreadDialog({
   return (
     <ReasonDialog
       capabilities={capabilities}
-      textKey={{ kind: "comment", org, address, branch, video }}
+      textKey={{ kind: "comment", org, address, branch, linkId }}
       title="New comment"
       label="Comment"
       action="Save"
