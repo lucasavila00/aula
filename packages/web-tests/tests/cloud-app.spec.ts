@@ -1859,153 +1859,151 @@ const RUN_LIST = { search: searchOf("Search runs"), paged: true } as const;
 const CLOSED_ISSUES = optionsOf("Which issues", /^Closed/, { view: "closed" });
 const OTHER_PERSON = firstOf(narration.people?.others ?? []);
 const LISTS: readonly ListPage[] = [
-    {
-      path: "/acme/home",
-      component: "Videos",
-      props: () => homeWithArchived,
-      search: searchOf("Search projects and videos"),
-      filter: optionsOf("Which projects", /^Archived/, { view: "archived" }),
-      paged: false,
-    },
-    {
-      path: `${PROJECT}/drafts`,
-      component: "Branches",
-      props: () => manyDrafts,
-      search: searchOf("Search drafts"),
-      filter: optionsOf("Which drafts", /^Published/, { view: "published" }),
-      paged: false,
-    },
-    {
-      path: "/acme/drafts",
-      component: "OrgDrafts",
-      props: () => orgDrafts,
-      search: searchOf("Search drafts"),
-      paged: false,
-    },
-    {
-      path: `${PROJECT}/history`,
-      component: "History",
-      props: () => happyHistory,
-      search: searchOf("Search versions"),
-      paged: false,
-    },
-    {
-      path: `${PROJECT}/drafts/a?tab=comments`,
-      component: "Branch",
-      props: () => draftInReview,
-      search: { field: "Search comments", q: "commentsQ" },
-      filter: optionsOf("Which comments", /^Closed/, { commentsView: "closed" }),
-      paged: false,
-    },
-    {
-      path: "/acme/listed",
-      component: "ListedHome",
-      props: (query) => ({
-        ...listedHome,
-        projects: pageFor(query, (name) => ({ ...firstOf(listedHome.projects.items), name })),
-      }),
-      paged: true,
-    },
-    {
-      path: "/acme/issues",
-      component: "OrgIssues",
-      props: (query) => ({ ...orgIssues, issues: issuesFor(query) }),
-      ...ISSUE_LIST,
-    },
-    {
-      path: `${PROJECT}/issues`,
-      component: "Issues",
-      props: (query) => ({ ...projectIssues, issues: issuesFor(query) }),
-      ...ISSUE_LIST,
-      filter: CLOSED_ISSUES,
-    },
-    {
-      path: VIDEO_PAGE,
-      component: "Video",
-      props: (query) => ({ ...withNoPlayer(videoIssues), closed: closedFor(query) }),
-      ...ISSUE_LIST,
-      filter: CLOSED_ISSUES,
-    },
-    {
-      path: "/acme/activity",
-      component: "Activity",
-      props: (query) => ({
-        ...noActivity,
-        activity: pageFor(query, (text) => ({ ...firstOf(activityFrom("mine", 0).activity.items), text })),
-      }),
-      search: searchOf("Search activity"),
-      filter: optionsOf("Whose activity", /^All/, { view: "all" }),
-      paged: true,
-    },
-    {
-      path: "/acme/narration",
-      component: "Narration",
-      props: (query) => ({
-        ...narration,
-        voices: [],
-        person: query.get("person"),
-        calls: pageFor(query, (text) => ({ ...firstOf(narration.calls.items), text })),
-      }),
-      search: searchOf("Search sentences"),
-      filter: { choose: chooseUse(OTHER_PERSON.email), reset: chooseUse("Everyone"), query: { person: OTHER_PERSON.id } },
-      paged: true,
-    },
-    {
-      path: "/acme/people",
-      component: "People",
-      props: (query) => ({
-        ...people,
-        people: pageFor(query, (email) => ({ ...firstOf(people.people.items), email })),
-      }),
-      search: searchOf("Search people"),
-      paged: true,
-    },
-    { path: "/acme/runs", component: "Runs", props: (query) => ({ ...allRuns, runs: runsFor(query) }), ...RUN_LIST },
-    {
-      path: `${PROJECT}/runs`,
-      component: "ProjectRuns",
-      props: (query) => ({ ...projectRuns, runs: runsFor(query) }),
-      ...RUN_LIST,
-    },
-    {
-      path: RUN_PAGE,
-      component: "Run",
-      props: (query) => ({
-        ...RUNNING,
-        run: { ...RUNNING.run, state: "passed" },
-        warnings: {
-          groups: ["rule-a", "rule-b"].map((rule) => ({ video: "one", rule, count: 2 })),
-          page:
-            query.get("group") == null
-              ? null
-              : pageFor(query, (message) => ({ message, video: "one", rule: "rule-b" })),
-        },
-      }),
-      filter: { choose: pressGroup, reset: pressGroup, query: { group: "1" } },
-      paged: true,
-    },
-    {
-      path: `${PROJECT}/downloads`,
-      component: "Downloads",
-      props: (query) => ({
-        ...downloadsPlain,
-        downloads: pageFor(query, (title) => ({
-          ...downloadsPlain.downloads.items.find(({ state }) => state.kind === "ready"),
-          title,
-        })),
-      }),
-      search: searchOf("Search downloads"),
-      paged: true,
-    },
-    {
-      path: COMMITS,
-      component: "Commits",
-      props: (query) => ({
-        ...commitsFrom(0),
-        commits: pageFor(query, (subject) => ({ ...firstOf(commitsFrom(0).commits.items), subject })),
-      }),
-      paged: true,
-    },
+  {
+    path: "/acme/home",
+    component: "Videos",
+    props: () => homeWithArchived,
+    search: searchOf("Search projects and videos"),
+    filter: optionsOf("Which projects", /^Archived/, { view: "archived" }),
+    paged: false,
+  },
+  {
+    path: `${PROJECT}/drafts`,
+    component: "Branches",
+    props: () => manyDrafts,
+    search: searchOf("Search drafts"),
+    filter: optionsOf("Which drafts", /^Published/, { view: "published" }),
+    paged: false,
+  },
+  {
+    path: "/acme/drafts",
+    component: "OrgDrafts",
+    props: () => orgDrafts,
+    search: searchOf("Search drafts"),
+    paged: false,
+  },
+  {
+    path: `${PROJECT}/history`,
+    component: "History",
+    props: () => happyHistory,
+    search: searchOf("Search versions"),
+    paged: false,
+  },
+  {
+    path: `${PROJECT}/drafts/a?tab=comments`,
+    component: "Branch",
+    props: () => draftInReview,
+    search: { field: "Search comments", q: "commentsQ" },
+    filter: optionsOf("Which comments", /^Closed/, { commentsView: "closed" }),
+    paged: false,
+  },
+  {
+    path: "/acme/listed",
+    component: "ListedHome",
+    props: (query) => ({
+      ...listedHome,
+      projects: pageFor(query, (name) => ({ ...firstOf(listedHome.projects.items), name })),
+    }),
+    paged: true,
+  },
+  {
+    path: "/acme/issues",
+    component: "OrgIssues",
+    props: (query) => ({ ...orgIssues, issues: issuesFor(query) }),
+    ...ISSUE_LIST,
+  },
+  {
+    path: `${PROJECT}/issues`,
+    component: "Issues",
+    props: (query) => ({ ...projectIssues, issues: issuesFor(query) }),
+    ...ISSUE_LIST,
+    filter: CLOSED_ISSUES,
+  },
+  {
+    path: VIDEO_PAGE,
+    component: "Video",
+    props: (query) => ({ ...withNoPlayer(videoIssues), closed: closedFor(query) }),
+    ...ISSUE_LIST,
+    filter: CLOSED_ISSUES,
+  },
+  {
+    path: "/acme/activity",
+    component: "Activity",
+    props: (query) => ({
+      ...noActivity,
+      activity: pageFor(query, (text) => ({ ...firstOf(activityFrom("mine", 0).activity.items), text })),
+    }),
+    search: searchOf("Search activity"),
+    filter: optionsOf("Whose activity", /^All/, { view: "all" }),
+    paged: true,
+  },
+  {
+    path: "/acme/narration",
+    component: "Narration",
+    props: (query) => ({
+      ...narration,
+      voices: [],
+      person: query.get("person"),
+      calls: pageFor(query, (text) => ({ ...firstOf(narration.calls.items), text })),
+    }),
+    search: searchOf("Search sentences"),
+    filter: { choose: chooseUse(OTHER_PERSON.email), reset: chooseUse("Everyone"), query: { person: OTHER_PERSON.id } },
+    paged: true,
+  },
+  {
+    path: "/acme/people",
+    component: "People",
+    props: (query) => ({
+      ...people,
+      people: pageFor(query, (email) => ({ ...firstOf(people.people.items), email })),
+    }),
+    search: searchOf("Search people"),
+    paged: true,
+  },
+  { path: "/acme/runs", component: "Runs", props: (query) => ({ ...allRuns, runs: runsFor(query) }), ...RUN_LIST },
+  {
+    path: `${PROJECT}/runs`,
+    component: "ProjectRuns",
+    props: (query) => ({ ...projectRuns, runs: runsFor(query) }),
+    ...RUN_LIST,
+  },
+  {
+    path: RUN_PAGE,
+    component: "Run",
+    props: (query) => ({
+      ...RUNNING,
+      run: { ...RUNNING.run, state: "passed" },
+      warnings: {
+        groups: ["rule-a", "rule-b"].map((rule) => ({ video: "one", rule, count: 2 })),
+        page:
+          query.get("group") == null ? null : pageFor(query, (message) => ({ message, video: "one", rule: "rule-b" })),
+      },
+    }),
+    filter: { choose: pressGroup, reset: pressGroup, query: { group: "1" } },
+    paged: true,
+  },
+  {
+    path: `${PROJECT}/downloads`,
+    component: "Downloads",
+    props: (query) => ({
+      ...downloadsPlain,
+      downloads: pageFor(query, (title) => ({
+        ...downloadsPlain.downloads.items.find(({ state }) => state.kind === "ready"),
+        title,
+      })),
+    }),
+    search: searchOf("Search downloads"),
+    paged: true,
+  },
+  {
+    path: COMMITS,
+    component: "Commits",
+    props: (query) => ({
+      ...commitsFrom(0),
+      commits: pageFor(query, (subject) => ({ ...firstOf(commitsFrom(0).commits.items), subject })),
+    }),
+    paged: true,
+  },
 ];
 
 for (const { path, component, props, search, filter, paged } of LISTS)

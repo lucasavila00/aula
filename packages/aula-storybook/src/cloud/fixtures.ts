@@ -1012,7 +1012,10 @@ const small = {
   captions: "picture",
   options: "Emma, 720p, 30 fps, captions in the picture",
 } as const;
-const downloadsOf = (items: readonly DownloadRow[], other?: Partial<DownloadsProps> | null | undefined): DownloadsProps => ({
+const downloadsOf = (
+  items: readonly DownloadRow[],
+  other?: Partial<DownloadsProps> | null | undefined,
+): DownloadsProps => ({
   ...tabOf("demo-videos", TWO_PLAYLISTS),
   downloads: { items, previousCursor: null, nextCursor: null },
   ...other,
