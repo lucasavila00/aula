@@ -1,8 +1,13 @@
 // The search of a list: its text, the words of the text and its field. list-head.tsx shows it. The browser or the server keeps
 // the items that match the words.
+import type { Capabilities } from "@beff/diy";
 import { usePage, useRemember } from "@inertiajs/react";
+import type { PageLink } from "aula-inertia";
+import { navigate } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
+import type { CloudDecl } from "./app.ts";
+import type { CloudInertiaCapability } from "./capabilities.ts";
 import { wordsOf } from "./search.ts";
 
 /** `shown`: the text of the items on the page. While the server searches, it is the text before `text`. */
@@ -39,18 +44,27 @@ export function usePageSearch(name: string, replace: (q: string | null | undefin
   });
 }
 
-/** How a page visits its own link with the text of `useServerSearch`. A visit cancels the one before it. */
+/** How a page asks for the items that match. A visit cancels the one before it. */
 export const SEARCH_VISIT = { replace: true, preserveState: true, preserveScroll: true } as const;
 
-/** The same for a page whose list has pages: the server gives the first page of the items that match. `visit` asks for the page
- * with this `q`, with `SEARCH_VISIT`. */
-export function useServerSearch(name: string, visit: (q: string | null | undefined) => void): ListSearch {
+/** The text of a search that the server answers. `visit` asks for the items that match `q`. */
+function useServerText(name: string, visit: (q: string | null | undefined) => void): ListSearch {
   const { url } = usePage();
   const [text, setText] = useState(() => textOf(url));
   return useField(name, text, textOf(url), (next) => {
     setText(next);
     visit(next === "" ? null : next);
   });
+}
+
+/** The same for a page whose list has pages: the server gives the first page of the items that match. `page` is the page with
+ * this `q`. */
+export function useServerSearch(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  name: string,
+  page: (q: string | null | undefined) => PageLink<CloudDecl>,
+): ListSearch {
+  return useServerText(name, (q) => navigate(capabilities, page(q), SEARCH_VISIT));
 }
 
 /** What a person asks of a list: its choice and its text. */
@@ -74,7 +88,7 @@ export function useServerChoice<View extends string>(
     setAsked(ask);
     visit(ask, { ...SEARCH_VISIT, onFinish: () => setAsked((last) => (last === ask ? null : last)) });
   };
-  const search = useServerSearch(name, (q) => show({ view: value, q }));
+  const search = useServerText(name, (q) => show({ view: value, q }));
   return { search, value, onChange: (next) => show({ view: next, q: search.text === "" ? null : search.text }) };
 }
 

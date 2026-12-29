@@ -202,6 +202,22 @@ const CLICKS = {
   },
 } as const;
 
+/** A move to a page of the web app of aula-cloud is a link (ADR 37). */
+const PAGE_LINK_MESSAGE =
+  "A move to a page is a link: an InertiaLink, a PageButton (packages/aula-cloud-client/src/page-button.tsx) or a RowLink (link-row.tsx), or the LinkButton of Kumo for an address that is no page of the app (ADR 37).";
+
+/** The properties that no file of the web app of aula-cloud uses: those of `REACT`, and the ways to open an address with no
+ * link. */
+const WEB_APP_PROPERTIES = [
+  ...NO_MOCK_PROPERTIES,
+  ...NO_REACT_EFFECT_PROPERTIES,
+  ...NO_REACT_CONTEXT_PROPERTIES,
+  ...NO_MANUAL_MEMO_PROPERTIES,
+  NO_JSON_PARSE,
+  { object: "window", property: "open", message: PAGE_LINK_MESSAGE },
+  { object: "document", property: "createElement", message: PAGE_LINK_MESSAGE },
+];
+
 /** Video code: the top-level folders `examples/`, `fixtures/` and `projects/`. `packages/` is
  * aula's own code and has every rule. The rules for aula's implementation (DIY capabilities, no
  * mocks, the nullish and default-parameter rules, the re-export and catch rules, the style rules)
@@ -686,49 +702,43 @@ export default defineConfig({
         ],
       },
     },
-    // Each move inside the aula-cloud web app is an Inertia visit (#2246): no `<a>` (a `Link` of
-    // @inertiajs/react), no `window.location` and no `window.fetch` (`router`). Two files
-    // are exceptions. The top bar has plain links: it visits a page with `onNavigate` of the app, and the
-    // sign-in is no page of the app. The entry main.tsx loads the page again when a chunk of an old build
-    // is gone.
+    // The links of the aula-cloud web app (ADR 37). `CLICKS` above has the rule for `onClick`. The card of a chat
+    // (card-view.ts) is no page of the web app: it has no React.
     {
-      files: ["packages/aula-cloud-client/src/*.tsx"],
+      files: ["packages/aula-cloud-client/src/*.{ts,tsx}"],
+      excludeFiles: ["packages/aula-cloud-client/src/card-view.ts"],
       rules: {
-        "react-js/forbid-elements": [
+        "react-js/forbid-elements": ["error", { forbid: [{ element: "a", message: PAGE_LINK_MESSAGE }] }],
+        "no-restricted-imports": [
           "error",
-          { forbid: [{ element: "a", message: "a move inside the web app is an Inertia visit: use Link (#2246)" }] },
+          {
+            paths: [
+              NO_REACT_EFFECTS,
+              NO_REACT_CONTEXT,
+              NO_MANUAL_MEMO,
+              { name: "aula-inertia/react", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
+            ],
+          },
         ],
         "no-restricted-properties": [
           "error",
-          ...NO_MOCK_PROPERTIES,
-          ...NO_REACT_EFFECT_PROPERTIES,
-          ...NO_REACT_CONTEXT_PROPERTIES,
-          ...NO_MANUAL_MEMO_PROPERTIES,
-          NO_JSON_PARSE,
-          ...["location", "fetch"].map((property) => ({
-            object: "window",
-            property,
-            message: "A move inside the web app is an Inertia visit: use router of @inertiajs/react (#2246).",
-          })),
+          ...WEB_APP_PROPERTIES,
+          ...["location", "fetch"].map((property) => ({ object: "window", property, message: PAGE_LINK_MESSAGE })),
         ],
       },
     },
+    // The visits from code: the look of a button for a link, the search of a list, the code browser, whose links are those of
+    // Kumo, and the `onPlay` of a card that is a link.
     {
-      files: ["packages/aula-cloud-client/src/top-bar.tsx"],
-      rules: { "react-js/forbid-elements": "off" },
+      files: ["page-button.tsx", "use-list-search.ts", "code.tsx", "listed.tsx", "project.tsx"].map(
+        (file) => `packages/aula-cloud-client/src/${file}`,
+      ),
+      rules: { "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO] }] },
     },
+    // The entry loads the page again when a chunk of an old build is gone.
     {
       files: ["packages/aula-cloud-client/src/main.tsx"],
-      rules: {
-        "no-restricted-properties": [
-          "error",
-          ...NO_MOCK_PROPERTIES,
-          ...NO_REACT_EFFECT_PROPERTIES,
-          ...NO_REACT_CONTEXT_PROPERTIES,
-          ...NO_MANUAL_MEMO_PROPERTIES,
-          NO_JSON_PARSE,
-        ],
-      },
+      rules: { "no-restricted-properties": ["error", ...WEB_APP_PROPERTIES] },
     },
     // The one file with React effects (#1554): the DOM hooks of the pages. It keeps the other
     // restricted imports of the page code.

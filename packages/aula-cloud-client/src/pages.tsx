@@ -8,8 +8,8 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `InertiaLink` of aula-inertia, a row that is a link (link-row.tsx), `navigate` (the `onPlay` of the
-// playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
+// `InertiaLink` of aula-inertia, a button that is a link (page-button.tsx), a row that is a link (link-row.tsx), `navigate`
+// (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
 import {
@@ -30,7 +30,7 @@ import { MODE_FRAME, type ShownView } from "aula-engine/contract";
 import { usePage, useRemember } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
-import { InertiaLink, navigate, useAction } from "aula-inertia/react";
+import { InertiaLink, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
@@ -117,7 +117,7 @@ import { DraftComments } from "./draft-comments.tsx";
 import { DraftIssues, DraftIssuesLine, DraftVideoIssues } from "./draft-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
-import { follow } from "./links.ts";
+import { PageButton } from "./page-button.tsx";
 import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
@@ -181,9 +181,9 @@ function OpenVideo({
   readonly href: string;
 }) {
   return (
-    <LinkButton variant="primary" size="sm" href={href} onClick={(event) => follow(capabilities, event, href)}>
+    <PageButton capabilities={capabilities} variant="primary" size="sm" href={href}>
       Open video
-    </LinkButton>
+    </PageButton>
   );
 }
 
@@ -1646,15 +1646,15 @@ export function Commit({
         actions={
           <>
             {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
-            <LinkButton
+            <PageButton
+              capabilities={capabilities}
               variant="secondary"
               size="sm"
               icon={<FolderOpenIcon size={14} aria-hidden="true" />}
               href={files}
-              onClick={(event) => follow(capabilities, event, files)}
             >
               Browse files
-            </LinkButton>
+            </PageButton>
             {info != null && <InfoMenu name={commit.subject} info={info} />}
           </>
         }
@@ -1961,9 +1961,11 @@ export function People({
   openItems,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useServerSearch("Search people", (q) =>
-    navigate(capabilities, { to: "/{org}/people", params: { org }, search: { q } }, SEARCH_VISIT),
-  );
+  const search = useServerSearch(capabilities, "Search people", (q) => ({
+    to: "/{org}/people",
+    params: { org },
+    search: { q },
+  }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -2027,9 +2029,11 @@ export function NarrationUrls({
   openItems,
   urls,
 }: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useServerSearch("Search narration URLs", (q) =>
-    navigate(capabilities, { to: "/{org}/narration-urls", params: { org }, search: { q } }, SEARCH_VISIT),
-  );
+  const search = useServerSearch(capabilities, "Search narration URLs", (q) => ({
+    to: "/{org}/narration-urls",
+    params: { org },
+    search: { q },
+  }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -2073,9 +2077,11 @@ export function Runs({
   queue,
   runs,
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const search = useServerSearch("Search runs", (q) =>
-    navigate(capabilities, { to: "/{org}/runs", params: { org }, search: { q } }, SEARCH_VISIT),
-  );
+  const search = useServerSearch(capabilities, "Search runs", (q) => ({
+    to: "/{org}/runs",
+    params: { org },
+    search: { q },
+  }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -2103,13 +2109,11 @@ export function ProjectRuns({
   runs,
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address } = project;
-  const search = useServerSearch("Search runs", (q) =>
-    navigate(
-      capabilities,
-      { to: "/{org}/projects/{address}/runs", params: { org, address }, search: { q } },
-      SEARCH_VISIT,
-    ),
-  );
+  const search = useServerSearch(capabilities, "Search runs", (q) => ({
+    to: "/{org}/projects/{address}/runs",
+    params: { org, address },
+    search: { q },
+  }));
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
       <RunsList capabilities={capabilities} org={org} address={address} search={search} queue={queue} runs={runs} />
@@ -2554,13 +2558,11 @@ export function Downloads({
   ...files
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address } = project;
-  const search = useServerSearch("Search downloads", (q) =>
-    navigate(
-      capabilities,
-      { to: "/{org}/projects/{address}/downloads", params: { org, address }, search: { q } },
-      SEARCH_VISIT,
-    ),
-  );
+  const search = useServerSearch(capabilities, "Search downloads", (q) => ({
+    to: "/{org}/projects/{address}/downloads",
+    params: { org, address },
+    search: { q },
+  }));
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
       <ListHead search={search} />
@@ -2730,17 +2732,13 @@ export function Error({
       <p className="text-lg leading-6 text-kumo-subtle">{message}</p>
       <div className="flex gap-2">
         {back != null && (
-          <LinkButton variant="primary" href={back} onClick={(event) => follow(capabilities, event, back)}>
+          <PageButton capabilities={capabilities} variant="primary" href={back}>
             Go back
-          </LinkButton>
+          </PageButton>
         )}
-        <LinkButton
-          variant={back == null ? "primary" : "secondary"}
-          href={bar.home}
-          onClick={(event) => follow(capabilities, event, bar.home)}
-        >
+        <PageButton capabilities={capabilities} variant={back == null ? "primary" : "secondary"} href={bar.home}>
           Home
-        </LinkButton>
+        </PageButton>
       </div>
     </Shell>
   );
@@ -2844,9 +2842,9 @@ export function VideoDiff({
         }
       >
         {link != null && (
-          <LinkButton variant="secondary" size="lg" href={link} onClick={(event) => follow(capabilities, event, link)}>
+          <PageButton capabilities={capabilities} variant="secondary" size="lg" href={link}>
             Watch
-          </LinkButton>
+          </PageButton>
         )}
       </PageHeader>
       <section aria-label="Changes" className="flex flex-col gap-4">

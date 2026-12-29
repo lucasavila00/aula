@@ -4,6 +4,7 @@
 import { printErrors } from "@beff/client";
 import type { Capabilities, Capability } from "@beff/diy";
 import type { RequestPayload, Router, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
+import { plainClick } from "aula-ui/plain-click";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import {
@@ -27,8 +28,8 @@ interface ServerLink {
   readonly search?: null | undefined;
 }
 
-/** What `InertiaLink` and `navigate` take: a link that the web app makes, or one of the server, which stays as it is. */
-type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | undefined }) | ServerLink;
+/** What `InertiaLink`, `visitLink` and `navigate` take: a link that the web app makes, or one of the server, which stays as it is. */
+export type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | undefined }) | ServerLink;
 
 /** The visits and the actions of the app `D`. */
 export interface Inertia<D extends Decl> {
@@ -87,34 +88,27 @@ type LinkProps<D extends Decl> = {
 } & Target<D> &
   Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick" | "children">;
 
-function plainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey &&
-    !event.defaultPrevented
-  );
-}
-
 function urlOf<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>, target: Target<D>): string {
   return target.href == null ? capabilities.inertia.href(target) : target.href;
+}
+
+/** The address and the click of a link, for a component that draws its own `<a>`. A plain click visits the page. */
+export function visitLink<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>, target: Target<D>) {
+  const url = urlOf(capabilities, target);
+  return { href: url, onClick: plainClick(() => capabilities.inertia.visit(url)) };
 }
 
 /** An `<a>` with the URL of the link. A plain click visits the page. The props are the link. */
 export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
   const { capabilities, children, onClick, href: _href, to: _to, params: _params, search: _search, ...anchor } = props;
-  const url = urlOf(capabilities, props);
+  const link = visitLink(capabilities, props);
   return (
     <a
       {...anchor}
-      href={url}
+      href={link.href}
       onClick={(event) => {
         onClick?.(event);
-        if (!plainClick(event) || anchor.target === "_blank") return;
-        event.preventDefault();
-        capabilities.inertia.visit(url);
+        if (anchor.target !== "_blank") link.onClick(event);
       }}
     >
       {children}

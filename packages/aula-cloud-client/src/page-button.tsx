@@ -1,0 +1,21 @@
+// A link to a page of the app that looks as a button. It is an `<a>`, so a middle click, Ctrl+click, "Open link in new tab"
+// and "Copy link address" work (ADR 37).
+import type { Capabilities } from "@beff/diy";
+import { LinkButton, type LinkButtonProps } from "@cloudflare/kumo";
+import { type Target, visitLink } from "aula-inertia/react";
+
+import type { CloudDecl } from "./app.ts";
+import type { CloudInertiaCapability } from "./capabilities.ts";
+
+type Look = Pick<
+  LinkButtonProps,
+  "variant" | "size" | "shape" | "icon" | "className" | "title" | "aria-label" | "children"
+>;
+
+/** The look of Kumo's `LinkButton`, and the link and the click of `InertiaLink`. */
+export function PageButton(
+  props: { readonly capabilities: Capabilities<CloudInertiaCapability> } & Look & Target<CloudDecl>,
+) {
+  const { capabilities, href: _href, to: _to, params: _params, search: _search, ...look } = props;
+  return <LinkButton {...look} {...visitLink(capabilities, props)} />;
+}

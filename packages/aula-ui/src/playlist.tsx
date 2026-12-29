@@ -9,8 +9,10 @@
 
 import { Button } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { type MouseEvent, type ReactNode, type Ref, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type Ref, type RefObject, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+
+import { plainClick } from "./plain-click.ts";
 
 /** One video of a playlist, with its link and its still. */
 export interface PlaylistVideo {
@@ -78,16 +80,6 @@ export interface PlaylistsProps {
 export const sizeOf = ({ chapters, length }: PlaylistVideo, strings: Pick<PlaylistStrings, "chaptersCount">): string =>
   [strings.chaptersCount(chapters), ...(length == null ? [] : [length])].join(" · ");
 
-/** The click handler of a link that gives a plain click (the left button with no key held) to
- * `activate`. A click with a key or another button is the browser's. */
-export const onPlainClick =
-  (activate: () => void) =>
-  (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    activate();
-  };
-
 /** An anchor that gives its plain click to `onActivate`, when the host gives it. */
 function Anchor({
   href,
@@ -106,7 +98,7 @@ function Anchor({
     <a
       href={href}
       className={className ?? ""}
-      {...(onActivate == null ? {} : { onClick: onPlainClick(onActivate) })}
+      {...(onActivate == null ? {} : { onClick: plainClick(onActivate) })}
       {...(dataId == null ? {} : { "data-id": dataId })}
     >
       {children}

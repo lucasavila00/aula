@@ -174,30 +174,6 @@ export function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
-export function plainTextUrl(data: ArtifactsFile) {
-  return URL.createObjectURL(
-    new Blob([data.file.contents], { type: "text/plain;charset=utf-8" }),
-  );
-}
-
-/** @internal Saves a file from its raw URL, or its text. */
-export function downloadFile(data: ArtifactsFile) {
-  const name = baseName(data.path);
-  const url = data.url ?? plainTextUrl(data);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  // Cross-origin hosts can ignore download. Keep the repository page intact.
-  if (anchor.protocol === "http:" || anchor.protocol === "https:") {
-    if (anchor.origin !== window.location.origin) {
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
-    }
-  }
-  anchor.click();
-  if (!data.url) URL.revokeObjectURL(url);
-}
-
 /** A fuzzy token matches in order, within one filename. Folder terms stay literal. */
 function subsequence(name: string, word: string, positions?: Set<number>) {
   if (word.length < 2) return false;
