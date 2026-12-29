@@ -506,6 +506,7 @@ test("Back shows a draft and a version with the tab that was open, and a video a
   const tab = (name: string) => page.getByRole("tab", { name, exact: true });
   const videos = page.getByRole("region", { name: "Videos", exact: true });
   const place = () => page.evaluate(() => scrollY);
+  const placeInHistory = () => page.evaluate(() => history.state.documentScrollPosition?.top);
   const comesBack = async (): Promise<void> => {
     await expect(page.locator("main iframe")).toBeVisible();
     await expect.poll(place).toBe(300);
@@ -518,7 +519,7 @@ test("Back shows a draft and a version with the tab that was open, and a video a
     expect(await place()).toBe(0);
     await page.evaluate(() => scrollTo(0, 300));
     // Inertia writes the place in the history a moment after the scroll.
-    await expect.poll(() => page.evaluate(() => history.state.documentScrollPosition?.top)).toBe(300);
+    await expect.poll(placeInHistory).toBe(300);
     // An event and not a click: a click scrolls to the link first.
     await page.locator(`a[href="${other}"]`).first().dispatchEvent("click");
     // Another draft has its own tab, and opens at its top.
@@ -526,7 +527,23 @@ test("Back shows a draft and a version with the tab that was open, and a video a
     expect(await place()).toBe(0);
 
     app.visits.length = 0;
-    await page.goBack();
+    // The person scrolls at the moment of Back. Inertia writes that place 100 ms later, in the step of the video, and the
+    // answer of the server comes after that.
+    await page.route(
+      new URL(VIDEO_PAGE, server.url).href,
+      async (route) => {
+        await expect.poll(placeInHistory).toBe(200);
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page.evaluate(() => {
+      scrollTo(0, 200);
+      history.back();
+    });
+    // The history has the place at once: a reload can come before Inertia writes it.
+    const back = await page.waitForFunction(() => scrollY === 300 && { ...history.state.documentScrollPosition });
+    expect(await back.jsonValue()).toEqual({ top: 300, left: 0 });
     await comesBack();
     // The video is from the server and not from the history.
     expect(app.visits).toEqual([VIDEO_PAGE]);

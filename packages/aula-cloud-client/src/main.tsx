@@ -99,6 +99,10 @@ window.addEventListener("popstate", (event) => {
     preserveScroll: true,
     onSuccess: () => {
       window.scrollTo(place);
+      // The page that the person left can have put its place in this step. Inertia writes the new place only 100 ms after
+      // the scroll, and a reload can come before that.
+      const state: unknown = window.history.state;
+      window.history.replaceState({ ...Object(state), documentScrollPosition: place }, "");
     },
   });
 });

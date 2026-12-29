@@ -183,37 +183,37 @@ test(
 );
 
 /** Sentences for the moves: they start with a vowel with stress, another vowel, a plosive, a fricative, a nasal and a
- * liquid. */
+ * liquid. They are short: the program speaks all of each one, and the test looks only at its start. */
 const SAID = {
   en: [
-    say`All of it stays in the bank.`,
-    say`Every loan makes a deposit.`,
-    say`A bank keeps a part of the money.`,
-    say`Even a small rate grows.`,
-    say`People take the rest home.`,
-    say`She pays the loan each month.`,
-    say`Money moves to a new account.`,
-    say`Rates go up again.`,
+    say`All of it.`,
+    say`Every loan.`,
+    say`A bank pays.`,
+    say`Even now.`,
+    say`People pay.`,
+    say`She pays.`,
+    say`Money moves.`,
+    say`Rates go up.`,
   ],
   "pt-BR": [
-    say`Essa conta é nova.`,
-    say`Ele paga o banco todo mês.`,
-    say`O banco guarda uma parte.`,
-    say`Hoje a taxa subiu.`,
-    say`Todo empréstimo cria um depósito.`,
-    say`Uma parte fica no banco.`,
-    say`Mais dinheiro entra na conta.`,
-    say`Isso muda o preço.`,
+    say`Essa conta.`,
+    say`Ele paga.`,
+    say`O banco paga.`,
+    say`Hoje subiu.`,
+    say`Todo mês.`,
+    say`Uma parte.`,
+    say`Mais dinheiro.`,
+    say`Isso muda.`,
   ],
   es: [
-    say`Esa cuenta es nueva.`,
-    say`Ella paga al banco cada mes.`,
-    say`El banco guarda una parte.`,
-    say`Hoy la tasa sube.`,
-    say`Todo préstamo crea un depósito.`,
-    say`Una parte queda en el banco.`,
-    say`Más dinero entra en la cuenta.`,
-    say`La tasa cambia el precio.`,
+    say`Esa cuenta.`,
+    say`Ella paga.`,
+    say`El banco paga.`,
+    say`Hoy sube.`,
+    say`Todo cambia.`,
+    say`Una parte.`,
+    say`Más dinero.`,
+    say`La tasa sube.`,
   ],
 } as const satisfies Record<NarrationLanguage, readonly unknown[]>;
 
