@@ -1014,7 +1014,7 @@ const draftPage = (at: Place): BranchProps => {
     version: null,
     retry: check?.detail != null && isRetryable(commit.runs) ? check.detail.run : null,
     waits: null,
-    errors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
+    buildErrors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
       const { hash, subject, time } = one;

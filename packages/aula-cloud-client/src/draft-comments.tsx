@@ -7,7 +7,7 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { ISSUE_VIEWS } from "./closed-issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
@@ -27,15 +27,25 @@ const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
 /** What a person writes in a thread. */
 type Writing = "answer" | ThreadChange;
 
-const DIALOGS: Record<Writing, { readonly title: string; readonly label: string; readonly action: string }> = {
-  answer: { title: "Answer this comment", label: "Answer", action: "Answer" },
-  close: { title: "Close this comment", label: "Why do you close it?", action: "Close comment" },
-  open: { title: "Open this comment again", label: "Why do you open it again?", action: "Open again" },
-};
+const DIALOGS = {
+  answer: { kind: "answer", title: "Answer this comment", label: "Answer", action: "Answer" },
+  close: {
+    kind: "closeComment",
+    title: "Close this comment",
+    label: "Why do you close it?",
+    action: "Close comment",
+  },
+  open: {
+    kind: "openComment",
+    title: "Open this comment again",
+    label: "Why do you open it again?",
+    action: "Open again",
+  },
+} as const satisfies Record<Writing, object>;
 
 /** The dialog that writes in a thread, and the function that opens it. */
 function useWriting(
-  capabilities: Capabilities<CloudInertiaCapability>,
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   /** What gets the focus when the "…" button of the thread is not on the page any more. */
   instead: () => HTMLElement | null | undefined,
@@ -46,7 +56,7 @@ function useWriting(
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly thread: Thread } | null | undefined>(null);
   const button = useRef<HTMLButtonElement | null | undefined>(null);
-  const writing = about?.writing ?? "answer";
+  const { kind, ...words } = DIALOGS[about?.writing ?? "answer"];
   const last = about?.thread.messages.at(-1);
   return {
     ask: (next: Writing, thread: Thread, more: HTMLButtonElement | null | undefined): void => {
@@ -54,16 +64,17 @@ function useWriting(
       setAbout({ writing: next, thread });
       setOpen(true);
     },
-    dialog: (
+    dialog: about != null && (
       <ReasonDialog
-        {...DIALOGS[writing]}
+        {...words}
+        capabilities={capabilities}
+        textKey={{ kind, org, address, branch, thread: about.thread.id }}
         pending={write.pending}
         open={open}
         onOpenChange={setOpen}
         finalFocus={() => (button.current?.isConnected === true ? button.current : instead())}
         onSend={(text, sent) => {
-          if (about == null) return;
-          const does = writing === "answer" ? null : writing;
+          const does = about.writing === "answer" ? null : about.writing;
           const message = { address, branch, thread: about.thread.id, text, does, back: url };
           void write.submit(message, { ...ONLY_THREADS, ...sent });
         }}
@@ -138,7 +149,7 @@ export function DraftComments({
   draft: { org, address, branch, threads, takesComment },
   belowVideo,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "threads" | "takesComment">;
   /** On the page of a video of the draft: the speech balloon of the video writes a comment. */

@@ -106,6 +106,7 @@ import type {
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
+  TextsCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
@@ -191,12 +192,15 @@ function OpenVideo({
  * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
  * menu. */
 const profileActions = (
-  capabilities: Capabilities<CloudInertiaCapability>,
-  { org }: TopBarData,
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
+  { org, user }: TopBarData,
   back: string,
 ): Pick<TopBarProps, "onSignOut" | "onCodeModeChange"> => {
   /** Ends the session in the app and at the issuer. */
-  const onSignOut = (): void => void capabilities.inertia.post("/actions/sign-out", {}, {});
+  const onSignOut = (): void => {
+    if (user != null) capabilities.texts.forget(user);
+    void capabilities.inertia.post("/actions/sign-out", {}, {});
+  };
   if (org == null) return { onSignOut };
   const stays = { preserveState: true, preserveScroll: true };
   return {
@@ -1305,7 +1309,7 @@ export function Branch({
   version,
   retry,
   waits,
-  errors,
+  buildErrors,
   runs,
   commits,
   commitCount,
@@ -1450,8 +1454,12 @@ export function Branch({
                 : ` The tab Videos shows revision ${String(shown)}.`)}
           </NotReadyBanner>
           {/* The server gives the errors only in code mode. */}
-          {check?.detail != null && errors.length > 0 && (
-            <DraftErrors capabilities={capabilities} run={{ ...check.detail, commit, org, address }} errors={errors} />
+          {check?.detail != null && buildErrors.length > 0 && (
+            <DraftErrors
+              capabilities={capabilities}
+              run={{ ...check.detail, commit, org, address }}
+              errors={buildErrors}
+            />
           )}
           {view === "revisions" ? (
             <Revisions
@@ -2440,6 +2448,7 @@ export function Video({
           org={org}
           address={address}
           branch={draft}
+          linkId={video.linkId}
           place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
           field={field}
           open={writing}
@@ -2740,7 +2749,9 @@ export function Watch({
   head,
   frame,
   next,
-}: WatchProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: WatchProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
+}) {
   const { title, description } = head;
   return (
     <PlayerPage

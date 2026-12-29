@@ -5,7 +5,7 @@ import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { type Field, ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewThreadDialog({
@@ -13,15 +13,18 @@ export function NewThreadDialog({
   org,
   address,
   branch,
+  linkId,
   place,
   field,
   open,
   onOpenChange,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
   readonly org: string;
   readonly address: string;
   readonly branch: string;
+  /** The link id of the video, for the dialog of a video. */
+  readonly linkId?: string | null | undefined;
   /** The line that says where in the video the person was. */
   readonly place?: string | null | undefined;
   /** The text box, for the dialog of a video: it leaves the video free. */
@@ -33,6 +36,8 @@ export function NewThreadDialog({
   const start = useAction(capabilities, "/{org}/actions/thread/start", { org });
   return (
     <ReasonDialog
+      capabilities={capabilities}
+      textKey={{ kind: "comment", org, address, branch, linkId }}
       title="New comment"
       label="Comment"
       action="Save"

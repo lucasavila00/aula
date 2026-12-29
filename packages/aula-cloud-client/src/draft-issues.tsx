@@ -5,7 +5,7 @@ import type { Capabilities } from "@beff/diy";
 import { Badge, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
 import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
 import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
@@ -241,7 +241,7 @@ export function DraftVideoIssues({
   closed,
   video,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
   readonly draft: DraftOf;
   /** The project is archived: nobody closes an issue. */

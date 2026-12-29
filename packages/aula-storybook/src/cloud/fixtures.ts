@@ -709,7 +709,7 @@ export const branchEmptyWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   retry: null,
-  errors: [],
+  buildErrors: [],
   current: null,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -732,7 +732,7 @@ export const branchTypicalWriter: BranchProps = {
   branch: "feature/add-docs",
   commit: DEMO_FEATURE,
   retry: null,
-  errors: [],
+  buildErrors: [],
   current: typicalCurrent,
   state: "open",
   name: "Add the docs page and its screenshots",
@@ -755,7 +755,7 @@ export const branchLongNames: BranchProps = {
   branch: LONG_BRANCH,
   commit: LONG_FEATURE,
   retry: null,
-  errors: [],
+  buildErrors: [],
   current: draftCurrent(LONG_FEATURE, [
     {
       id: "long-video",
@@ -1127,6 +1127,7 @@ const VIDEO_DATA = {
   draft: null,
   share: null,
   video: "intro",
+  linkId: "3q2-7wAAECk0NTY3ODkxMg",
   paragraphs: spoken([
     ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
     [
@@ -1462,7 +1463,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     closed: null,
     version: null,
     retry: null,
-    errors: [],
+    buildErrors: [],
     runs: [liquidityRun],
     commits: liquidityRows,
     commitCount: liquidityRows.length,

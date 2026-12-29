@@ -94,7 +94,7 @@ export default defineConfig({
   reporter: [["list", { printSteps: true }]],
   use: { trace: "retain-on-failure" },
   projects: BROWSERS.flatMap(([browser, device]) =>
-    GROUPS.flatMap(({ name, testMatch, workers: limit }) => {
+    GROUPS.flatMap(({ name, testMatch, workers: limit, fullyParallel }) => {
       const server = SERVERS[name];
       if (server == null) throw new Error(`playwright.config.ts: the group ${name} of groups.ts has no server here`);
       const { port, path } = server;
@@ -105,6 +105,7 @@ export default defineConfig({
         {
           name: `${name}-${browser}`,
           ...(workers != null ? { workers } : {}),
+          fullyParallel: fullyParallel === true,
           testMatch: files,
           // The tests of a file that do not need this browser (groups.ts).
           ...(browser === "chromium" ? {} : { grepInvert: browser === "firefox" ? /@chromium|@safari/ : /@chromium/ }),

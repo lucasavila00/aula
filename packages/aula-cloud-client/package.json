@@ -10,8 +10,8 @@
     "./appearance": "./src/appearance.ts"
   },
   "scripts": {
-    "prepare": "beff -p beff.json",
-    "build:parsers": "beff -p beff.json",
+    "prepare": "pnpm build:parsers",
+    "build:parsers": "beff -p beff.json && beff -p beff.texts.json",
     "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },

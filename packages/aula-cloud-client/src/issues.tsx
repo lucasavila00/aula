@@ -7,7 +7,7 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useState } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import type { OpenIssue, VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
 import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
@@ -32,7 +32,10 @@ export function LostIssues({ count }: { readonly count: number }) {
 const idIn = (codeMode: boolean, { id }: Issue): string | null | undefined => (codeMode ? id : null);
 
 /** The dialog that closes an issue on a published video, and the function that opens it. */
-export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, { org }: Pick<VideoProps, "org">) {
+export function useClosing(
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
+  { org }: Pick<VideoProps, "org">,
+) {
   const { url } = usePage();
   const action = useAction(capabilities, "/{org}/actions/issue/close", { org });
   const [open, setOpen] = useState(false);
@@ -44,8 +47,10 @@ export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, {
       setClosing({ address, issue });
       setOpen(true);
     },
-    dialog: (
+    dialog: closing != null && (
       <ReasonDialog
+        capabilities={capabilities}
+        textKey={{ kind: "closeIssue", org, address: closing.address, issue: closing.issue.id }}
         title="Close this issue"
         label="Why do you close it?"
         action="Close issue"
@@ -53,7 +58,6 @@ export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, {
         open={open}
         onOpenChange={setOpen}
         onSend={(text, sent) => {
-          if (closing == null) return;
           void action.submit(
             { address: closing.address, issue: closing.issue.id, text, back: url },
             {
@@ -64,11 +68,9 @@ export function useClosing(capabilities: Capabilities<CloudInertiaCapability>, {
           );
         }}
       >
-        {closing != null && (
-          <div className="max-h-32 overflow-y-auto">
-            <MessageText text={closing.issue.text} said={closing.issue} />
-          </div>
-        )}
+        <div className="max-h-32 overflow-y-auto">
+          <MessageText text={closing.issue.text} said={closing.issue} />
+        </div>
       </ReasonDialog>
     ),
   };
@@ -96,7 +98,7 @@ export function VideoIssues({
   closed,
   video,
 }: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes or closes an issue. */
   readonly archived: boolean;

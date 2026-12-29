@@ -29,6 +29,8 @@ export const TIME = "2026-12-19T14:05:00Z";
 export const revisionLinkOf = (revision: number, id: string): string =>
   `/acme/projects/${ADDRESS}/revisions/${String(revision)}/videos/${id}/${BRANCH}`;
 
+/** The link id of a video: it stays the same in each version. */
+export const linkIdOf = (address: string, id: string): string =>
+  btoa(`${address}/${id}`).replaceAll("=", "").slice(-22).padStart(22, "A");
 /** The link of a published video. It has the key of the video, and no address. */
-export const videoLinkOf = (address: string, id: string): string =>
-  `/acme/v/${btoa(`${address}/${id}`).replaceAll("=", "").slice(-22).padStart(22, "A")}`;
+export const videoLinkOf = (address: string, id: string): string => `/acme/v/${linkIdOf(address, id)}`;

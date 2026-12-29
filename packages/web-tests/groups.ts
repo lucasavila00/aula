@@ -52,6 +52,8 @@ export type Group = {
   packages: readonly string[];
   /** The number of tests of the group that run at the same time, when it has a limit. */
   workers?: number | null | undefined;
+  /** The tests of one file run at the same time too. Else one worker runs a file from its start to its end. */
+  fullyParallel?: true | null | undefined;
   testMatch: readonly string[];
 };
 
@@ -64,7 +66,13 @@ export const GROUPS: readonly Group[] = [
     testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts", "cloud-lock.spec.ts"],
   },
   { name: "one-vm", packages: [], workers: 1, testMatch: ["one-vm.spec.ts"] },
-  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts", "cloud-rows.spec.ts", "video-page.spec.ts"] },
+  {
+    name: "cloud-app",
+    packages: CLOUD,
+    // cloud-app.spec.ts takes about 6 minutes in CI: with one worker for it, the other one has nothing to do at the end.
+    fullyParallel: true,
+    testMatch: ["cloud-app.spec.ts", "cloud-rows.spec.ts", "video-page.spec.ts"],
+  },
   {
     name: "player",
     packages: PLAYER,
@@ -133,11 +141,15 @@ export function groupsOfFile(file: string): readonly string[] {
 
 /** The CI jobs of the web tests: 3 jobs of about the same time, each with the groups that it runs in each browser. The
  * second job has the most tests and builds only 2 sites. Only the third job builds the site `golden`, which takes
- * the longest. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
+ * the longest, and the sites of the group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["cloud-app", "player", "base", "offline"], firefox: ["cloud-app", "player", "offline"] },
+  { chromium: ["cloud-app", "player", "base"], firefox: ["cloud-app", "player"] },
   { chromium: ["pages", "site"], firefox: ["pages", "site"], webkit: ["pages"] },
-  { chromium: ["golden"], webkit: ["cloud-app", "player", "site", "golden", "offline"] },
+  {
+    chromium: ["golden", "offline"],
+    firefox: ["offline"],
+    webkit: ["cloud-app", "player", "site", "golden", "offline"],
+  },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups

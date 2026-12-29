@@ -32,6 +32,16 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
   http: () => Promise.reject(new Error("The Storybook has no server.")),
   clipboard: { writeText: async () => {} },
   calendar: calendar(window, () => window.Date.parse(NOW), ZONE),
+  // No text stays: each story starts with an empty box.
+  texts: {
+    read: () => "",
+    write: () => {},
+    send: () => {},
+    taken: () => {},
+    notTaken: () => {},
+    keepSent: () => {},
+    forget: () => {},
+  },
   // The toolbar of the Storybook sets the mode.
   appearance: {
     choice: () => "automatic",
