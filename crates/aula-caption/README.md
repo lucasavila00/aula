@@ -23,7 +23,9 @@ the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high, so
 text of an export is about 2 % of the height; the line height 1.35; the lines centred; the box
 black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6 in the same pixels,
 its bottom edge 8 % of the height above the bottom of the frame, inside the caption band
-(`CAPTION_BAND`). White text or yellow text; with a mark, the other words are dimmer.
+(`CAPTION_BAND`). White text or yellow text. With a mark, the spoken word is bold and in the
+other of the two colours: a line around its letters makes it bold, so no word moves and no
+line breaks in another place.
 
 The size on a screen: a player of any height shows the caption at the size of a player
 `EXPORT_HEIGHT` (1080) CSS pixels high, which is the export's picture. So small is about

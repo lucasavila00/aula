@@ -107,7 +107,7 @@ export interface Caption {
   shape: Int32Array;
   size: CaptionSize;
   colors: CaptionColors;
-  /** The index of the spoken word: it has the colour of the text, and the others are dimmer. */
+  /** The index of the spoken word: it is bold and in the other colour. */
   mark: number | null | undefined;
   /** The height of the picture on the screen in CSS pixels: the caption has the same CSS size at
    * each height. */

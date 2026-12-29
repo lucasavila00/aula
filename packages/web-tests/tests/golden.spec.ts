@@ -354,3 +354,34 @@ for (const { name, golden: of, width, height, caption, shows } of IN_STRIPS) {
     expect(await stagePicture(page)).toMatchSnapshot(`${name}.png`, { threshold: 0, maxDiffPixels: 0 });
   });
 }
+
+/** The captions with the spoken word (#3824): the render worker draws it bold and in the other colour. Each still is
+ * the canvas of the caption alone, at the size that a viewer sees. */
+for (const colors of ["white-on-dark", "yellow-on-dark"]) {
+  for (const size of ["small", "medium", "large"]) {
+    test(`the player draws the spoken word in the ${size} captions, ${colors}`, async ({ page }) => {
+      test.setTimeout(4 * 60_000);
+      await page.addInitScript(
+        (kept) => {
+          for (const [key, value] of kept) localStorage.setItem(key, value);
+        },
+        [
+          ["aula.captions", JSON.stringify({ on: true, size })],
+          ["aula.captions.colors", JSON.stringify({ colors })],
+          ["aula.captionWords", JSON.stringify({ on: true })],
+        ] as const,
+      );
+      await using server = await goldenServer(["two-columns"]);
+      await openStage(page, server.url, "two-columns", 854, 480);
+      await showFrame(page, 1, 620);
+      await expect(page.locator("main .caption-text")).toHaveText(/\S/u);
+      const caption = page.locator(".stage > canvas.caption");
+      await expect(caption).toBeVisible();
+      const png = await caption.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL("image/png").split(",")[1]);
+      expect(Buffer.from(png ?? "", "base64")).toMatchSnapshot(`caption-${colors}-${size}.png`, {
+        threshold: 0,
+        maxDiffPixels: 0,
+      });
+    });
+  }
+}

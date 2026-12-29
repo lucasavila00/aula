@@ -19,7 +19,9 @@
 //! text of an export is about 2 % of the height; the line height 1.35; the lines centred; the box
 //! black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6 in the same pixels,
 //! its bottom edge 8 % of the height above the bottom of the frame, inside the caption band
-//! (`CAPTION_BAND`). White text or yellow text; with a mark, the other words are dimmer.
+//! (`CAPTION_BAND`). White text or yellow text. With a mark, the spoken word is bold and in the
+//! other of the two colours: a line around its letters makes it bold, so no word moves and no
+//! line breaks in another place.
 //!
 //! The size on a screen: a player of any height shows the caption at the size of a player
 //! `EXPORT_HEIGHT` (1080) CSS pixels high, which is the export's picture. So small is about
@@ -65,23 +67,44 @@ pub const EXPORT_HEIGHT: f64 = 1080.0;
 /// The widest box on a small player, as a share of the width of the frame.
 const WIDEST: f64 = 0.9;
 
-/// The text and the dim words of `colors`.
+/// The two colours of a caption: one for the text, the other for the spoken word.
+const WHITE: &str = "#ffffff";
+const YELLOW: &str = "#ffe14d";
+/// The width of the line around the letters of the spoken word, which makes it bold, in ems.
+const BOLD: f64 = 0.05;
+/// A round cap and a round join of a `STROKE`: `cap | join << 8`.
+const ROUND: u32 = 2 | 2 << 8;
+
+/// The text and the spoken word of `colors`.
 fn inks(colors: CaptionColors) -> (Color, Color) {
-    match colors {
-        CaptionColors::WhiteOnDark => (Color::hex("#ffffff"), Color::hex("#b8bcc4")),
-        CaptionColors::YellowOnDark => (Color::hex("#ffe14d"), Color::hex("#b8a64a")),
-    }
+    let (text, spoken) = match colors {
+        CaptionColors::WhiteOnDark => (WHITE, YELLOW),
+        CaptionColors::YellowOnDark => (YELLOW, WHITE),
+    };
+    (Color::hex(text), Color::hex(spoken))
 }
 
 impl Commands {
     /// Fills the outline at word `at` of the geometry with `color`: its origin is at `origin` (units
     /// of the frame, y up, from the centre), and one of its units is `unit` units of the frame.
     fn fill(&mut self, at: u32, unit: f64, origin: P, color: Color, opacity: f64) {
+        self.shape(op::FILL, at, unit, origin, color, opacity);
+    }
+
+    /// Strokes the outline as [`Commands::fill`] fills it, with a round line `width` units of the
+    /// outline wide.
+    fn stroke(&mut self, at: u32, unit: f64, origin: P, color: Color, width: f64) {
+        self.shape(op::STROKE, at, unit, origin, color, 1.0);
+        self.commands.extend([(width as f32).to_bits(), ROUND]);
+    }
+
+    /// The words that a `FILL` and a `STROKE` start with.
+    fn shape(&mut self, op: u32, at: u32, unit: f64, origin: P, color: Color, opacity: f64) {
         let scale = unit * SCALE;
         let x = f64::from(PIXEL_WIDTH) / 2.0 + origin[0] * SCALE;
         let y = f64::from(PIXEL_HEIGHT) / 2.0 - origin[1] * SCALE;
         let numbers = [scale, 0.0, 0.0, -scale, x, y, color.r, color.g, color.b, opacity];
-        self.commands.extend([op::FILL, 0, at]);
+        self.commands.extend([op, 0, at]);
         self.commands.extend(numbers.map(|n| (n as f32).to_bits()));
     }
 
@@ -115,7 +138,8 @@ fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
 /// The caption block of the shape `shape` ([`Outlines::block`]) with the outlines `outlines` of its
 /// video, over the frame, in `size` and `colors`, for a picture `height` CSS pixels high on the
 /// screen ([`EXPORT_HEIGHT`] for the export). With `mark`, the word of that index (in the order of
-/// the words of the lines) is in the colour of the text and the other words are dimmer.
+/// the words of the lines) is bold and in the colour of the spoken word. The other words and the
+/// place of each word are as with no mark.
 pub fn picture(
     outlines: &[i32],
     shape: &[i32],
@@ -184,7 +208,7 @@ pub fn picture(
         .collect();
     out.path(points.into_iter());
     out.fill(0, 1.0, [0.0, bottom + h / 2.0], BLACK, BOX_OPACITY);
-    let (bright, dim) = inks(colors);
+    let (text, spoken) = inks(colors);
     let unit = em / EM;
     // Where each outline is in the geometry: a glyph that shows two times is there one time.
     let mut placed: Vec<(i32, u32)> = Vec::new();
@@ -207,8 +231,12 @@ pub fn picture(
                 start
             });
             let origin = [left + f64::from(x) * unit, baseline + f64::from(y) * unit];
-            let color = if mark.is_none_or(|m| m as usize == word) { bright } else { dim };
-            out.fill(geometry, unit, origin, color, 1.0);
+            if mark.is_some_and(|m| m as usize == word) {
+                out.fill(geometry, unit, origin, spoken, 1.0);
+                out.stroke(geometry, unit, origin, spoken, BOLD * EM);
+            } else {
+                out.fill(geometry, unit, origin, text, 1.0);
+            }
         }
     }
     out
@@ -255,12 +283,17 @@ mod tests {
 
     /// The FILLs of `c`: the outline word, the transform and the colour with its opacity.
     fn fills(c: &Commands) -> Vec<(usize, [f64; 6], [f64; 4])> {
+        shapes(c, op::FILL)
+    }
+
+    /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as [`fills`].
+    fn shapes(c: &Commands, wanted: u32) -> Vec<(usize, [f64; 6], [f64; 4])> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < c.commands.len() {
             let f = &c.commands[i..];
             assert_eq!(f[1], 0, "every outline is in the geometry of the overlay");
-            if f[0] == op::FILL {
+            if f[0] == wanted {
                 let n = |k: usize| float(f[k]);
                 out.push((
                     f[2] as usize,
@@ -268,7 +301,7 @@ mod tests {
                     [n(9), n(10), n(11), n(12)],
                 ));
             }
-            i += if f[0] == op::FILL { 13 } else { 15 };
+            i += if f[0] == op::FILL { op::FILL_WORDS } else { op::STROKE_WORDS } as usize;
         }
         out
     }
@@ -336,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn the_size_the_colours_and_the_mark_of_the_spoken_word() {
+    fn the_size_of_the_box() {
         let height = |size| {
             let c = picture(&["One line."], size, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT);
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
@@ -344,28 +377,42 @@ mod tests {
         };
         assert!(near(height(CaptionSize::Small), player(1.35 * 15.0 + 8.0)));
         assert!(near(height(CaptionSize::Large), player(1.35 * 24.0 + 8.0)));
-        let c = picture(
-            &["One two three."],
-            CaptionSize::Medium,
-            CaptionColors::YellowOnDark,
-            Some(1),
-            EXPORT_HEIGHT,
-        );
-        let colors: Vec<[f64; 3]> =
-            fills(&c)[1..].iter().map(|(_, _, c)| [c[0], c[1], c[2]]).collect();
-        let is = |a: [f64; 3], b: Color| {
-            a.iter().zip([b.r, b.g, b.b]).all(|(x, y)| (x - y).abs() < 1e-3)
-        };
-        let (ink, dim) = inks(CaptionColors::YellowOnDark);
-        // "One" dim, "two" in the ink, "three." dim.
-        assert!(colors[..3].iter().all(|&c| is(c, dim)));
-        assert!(colors[3..6].iter().all(|&c| is(c, ink)));
-        assert!(colors[6..].iter().all(|&c| is(c, dim)));
         // No text, no commands.
         assert_eq!(
             picture(&[], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT),
             Commands::default()
         );
+    }
+
+    #[test]
+    fn the_spoken_word_is_bold_in_the_other_colour_and_no_word_moves() {
+        let is = |c: [f64; 4], b: &str| {
+            let b = Color::hex(b);
+            c.iter().zip([b.r, b.g, b.b, 1.0]).all(|(x, y)| (x - y).abs() < 1e-3)
+        };
+        for (colors, text, spoken) in [
+            (CaptionColors::WhiteOnDark, "#ffffff", "#ffe14d"),
+            (CaptionColors::YellowOnDark, "#ffe14d", "#ffffff"),
+        ] {
+            let of = |mark| {
+                picture(&["One two three."], CaptionSize::Medium, colors, mark, EXPORT_HEIGHT)
+            };
+            let (plain, marked) = (of(None), of(Some(1)));
+            // The same outlines at the same places, the box included.
+            assert_eq!(marked.geometry, plain.geometry);
+            let (before, after) = (fills(&plain), fills(&marked));
+            let places = |f: &[(usize, [f64; 6], [f64; 4])]| {
+                f.iter().map(|&(at, m, _)| (at, m)).collect::<Vec<_>>()
+            };
+            assert_eq!(places(&after), places(&before));
+            // "two" has the other colour; "One" and "three." have the colour of the text.
+            assert!(before[1..].iter().all(|f| is(f.2, text)));
+            assert!(after[1..4].iter().chain(&after[7..]).all(|f| is(f.2, text)));
+            assert!(after[4..7].iter().all(|f| is(f.2, spoken)));
+            // A line around each letter of "two", and around no other letter.
+            assert_eq!(shapes(&plain, op::STROKE), []);
+            assert_eq!(shapes(&marked, op::STROKE), after[4..7]);
+        }
     }
 
     #[test]
