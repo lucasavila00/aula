@@ -102,8 +102,8 @@ test("the focus has its own area and blur, and the light is over it", async () =
   expect(lights[59]?.areas).toHaveLength(1);
   expect(lights[59]?.areas[0]?.x).toBeCloseTo(middle(-4), 0);
   expect(lights[59]?.ops).not.toContain("LIGHT");
-  // The blur is half of the strongest one at the start of a chapter.
-  expect(lights[119]?.blur).toBeCloseTo((lights[59]?.blur ?? 0) * 2, 1);
+  // The blur is 0.35 of the strongest one at the start of a chapter.
+  expect(lights[59]?.blur).toBeCloseTo((lights[119]?.blur ?? 0) * 0.35, 1);
   const both = lights[121]?.ops.filter((op) => ["AREA", "FOCUS", "LIGHT"].includes(op));
   expect(both).toEqual(["AREA", "FOCUS", "AREA", "LIGHT"]);
   expect(lights[121]?.areas.map((area) => Math.round(area.x))).toEqual([middle(-4), middle(3)]);
@@ -120,10 +120,32 @@ test("the focus comes on in 1.5 seconds, and the runTime of the play replaces it
     s.wait(0.2);
   });
   const full = lights[89]?.blur ?? 0;
-  expect(full).toBeGreaterThan(2);
+  expect(full).toBeGreaterThan(1.5);
   expect(lights[44]?.blur).toBeCloseTo(full / 2, 0);
   expect(lights[104]?.blur).toBeCloseTo(full / 2, 0);
   expect(lights[120]?.ops).not.toContain("FOCUS");
+});
+
+test("the focus changes with easeInOutSine, the light with smooth, and a rateFunc of the play wins", async () => {
+  const lights = await lightsOf((s) => {
+    const part = box(0);
+    s.add(part);
+    s.play(s.camera.autoFocus(part), { runTime: 1 });
+    s.play(s.camera.focus.animate.set({ blur: 0.7 }), { runTime: 1 });
+    s.play(m.Restore(s.camera.focus), { runTime: 1 });
+    s.play(s.camera.autoFocus(part), { runTime: 1, rateFunc: m.linear });
+    s.play(s.camera.autoLight(part), { runTime: 1 });
+  });
+  const blur = (k: number) => lights[k]?.blur ?? 0;
+  const full = blur(59);
+  // A quarter of the way: easeInOutSine is at 0.146, linear at 0.25.
+  const soft = (1 - Math.cos(Math.PI / 4)) / 2;
+  expect(blur(14) / full).toBeCloseTo(soft, 1);
+  expect((blur(74) - full) / full).toBeCloseTo(soft, 1);
+  expect(1 - blur(134) / blur(119)).toBeCloseTo(soft, 1);
+  expect(blur(194) / full).toBeCloseTo(0.25, 1);
+  // `smooth` is at 0.07.
+  expect((lights[254]?.strength ?? 0) / (lights[299]?.strength ?? 1)).toBeCloseTo(0.07, 1);
 });
 
 test.each(["light", "focus"] as const)(
@@ -138,7 +160,11 @@ test.each(["light", "focus"] as const)(
       s.add(code, moon);
       const parts = [line, moon];
       s.play(effect === "light" ? s.camera.autoLight(parts) : s.camera.autoFocus(parts), { runTime: 0.2 });
-      s.play(m.Restore(s.camera[effect]), code.animate.scale(0.1).moveTo([-4, 1]), { runTime: 0.4 });
+      // One curve for the two: with two curves, the scene keeps a key shape for most steps of the play.
+      s.play(m.Restore(s.camera[effect]), code.animate.scale(0.1).moveTo([-4, 1]), {
+        runTime: 0.4,
+        rateFunc: m.smooth,
+      });
     });
     const width = (k: number) => lights[k]?.areas[0]?.width ?? 0;
     // The code goes away from the moon, and the effect is on the two.

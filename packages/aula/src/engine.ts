@@ -4161,7 +4161,7 @@ interface CameraLightSettings extends CameraAreaSettings {
 /** The values of `s.camera.focus`. A value that you do not name stays as it is, also for the next
  * `s.camera.autoFocus`, until `m.Restore(s.camera.focus)`. */
 interface CameraFocusSettings extends CameraAreaSettings {
-  /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 0.5: the shapes
+  /** How blurred the rest of the picture gets, from 0 (sharp) to 1. The start value is 0.35: the shapes
    * can still be recognized, and small text is hard to read. For the strongest blur:
    * `s.camera.focus.set({ blur: 1 })`. */
   blur?: number | null | undefined;
@@ -4187,7 +4187,8 @@ export interface CameraLight {
  *
  * The part of the picture in its area stays sharp, and the rest is blurred. `s.camera.autoFocus(parts)`
  * is the short way. It has the same area and the same rules as the light ({@link CameraLight}), and the
- * two can be on together. A change of the focus takes 1.5 seconds when the play has no `runTime`. */
+ * two can be on together. A change of the focus takes 1.5 seconds when the play has no `runTime`, and
+ * follows `m.easeInOutSine` when the play has no `rateFunc`. */
 export interface CameraFocus {
   /** Changes the focus now: `s.camera.focus.set({ area: m.Outline(pump, { buff: 0.1 }) })`. */
   set(settings: CameraFocusSettings): this;

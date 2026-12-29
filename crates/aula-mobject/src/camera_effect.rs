@@ -36,14 +36,23 @@ impl CameraEffect {
     /// Each effect.
     const ALL: [CameraEffect; 2] = [CameraEffect::Light, CameraEffect::Focus];
 
-    /// Its values at the start of a chapter. The shapes of a picture with half of the blur can still be
-    /// recognized.
+    /// Its values at the start of a chapter. With this blur, the shapes of a picture can still be
+    /// recognized, and small text is hard to read.
     fn start(self) -> Values {
         let strength = match self {
             CameraEffect::Light => 1.0,
-            CameraEffect::Focus => 0.5,
+            CameraEffect::Focus => 0.35,
         };
         Values { soft_edge: SOFT_EDGE, strength }
+    }
+
+    /// The curve of a change when the play has no `rateFunc`. A small blur already hides small details,
+    /// so the focus has a curve that is less fast in the middle than `smooth`.
+    fn default_rate(self) -> Named {
+        match self {
+            CameraEffect::Light => Named::Smooth,
+            CameraEffect::Focus => Named::EaseInOutSine,
+        }
     }
 }
 
@@ -310,7 +319,7 @@ struct ChangeEffect {
 
 impl ChangeEffect {
     fn new(effect: CameraEffect, goal: Goal) -> ChangeEffect {
-        ChangeEffect { effect, goal, rate: Rate::Named(Named::Smooth), leaves: None }
+        ChangeEffect { effect, goal, rate: effect.default_rate().into(), leaves: None }
     }
 
     /// The values after the animation, from the values `before` it.
