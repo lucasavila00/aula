@@ -1,0 +1,4 @@
+{
+  "parser": "./src/texts.ts",
+  "outputDir": "./generated/texts"
+}

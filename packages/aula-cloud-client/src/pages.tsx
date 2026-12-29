@@ -106,6 +106,7 @@ import type {
   CloudInertiaCapability,
   CloudShellCapability,
   HttpCapability,
+  TextsCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
@@ -191,12 +192,15 @@ function OpenVideo({
  * setting, the server sends the browser back to the page `back` (303): Inertia loads its new props and keeps the open
  * menu. */
 const profileActions = (
-  capabilities: Capabilities<CloudInertiaCapability>,
-  { org }: TopBarData,
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
+  { org, user }: TopBarData,
   back: string,
 ): Pick<TopBarProps, "onSignOut" | "onCodeModeChange"> => {
   /** Ends the session in the app and at the issuer. */
-  const onSignOut = (): void => void capabilities.inertia.post("/actions/sign-out", {}, {});
+  const onSignOut = (): void => {
+    if (user != null) capabilities.texts.forget(user);
+    void capabilities.inertia.post("/actions/sign-out", {}, {});
+  };
   if (org == null) return { onSignOut };
   const stays = { preserveState: true, preserveScroll: true };
   return {
@@ -2439,6 +2443,7 @@ export function Video({
           org={org}
           address={address}
           branch={draft}
+          video={video.video}
           place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
           field={field}
           open={writing}

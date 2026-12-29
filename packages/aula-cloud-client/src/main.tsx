@@ -15,6 +15,7 @@ import { keepVersion, versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
+import { texts } from "./texts.ts";
 import { withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
@@ -26,6 +27,7 @@ const capabilities = Capabilities.create<CloudAppCapability>({
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
   appearance: appearance(window),
+  texts: texts(window.localStorage, () => window.Date.now()),
   calendar: calendar(window, () => window.Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone),
 });
 
@@ -142,7 +144,8 @@ void createInertiaApp({
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
     // The document names the files of its own version, so its version is that of the code of this tab.
-    keepVersion(http, props.initialPage.version, (url) => {
+    keepVersion(http, props.initialPage.version, (url, refused) => {
+      if (refused) capabilities.texts.keepSent();
       window.location.assign(url);
     });
     root.show(<App {...props} />);

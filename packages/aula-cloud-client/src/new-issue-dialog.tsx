@@ -7,7 +7,7 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import type { MouseEvent } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import type { VideoProps } from "./generated/contract.ts";
 import { placeOf } from "./clock.ts";
 import { goTo } from "./player-messages.ts";
@@ -23,7 +23,7 @@ export function NewIssueDialog({
   open,
   onOpenChange,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
   readonly video: Pick<VideoProps, "org" | "address" | "commit" | "video" | "paragraphs">;
   /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
   readonly narrator: string | null | undefined;
@@ -46,6 +46,8 @@ export function NewIssueDialog({
   };
   return (
     <ReasonDialog
+      capabilities={capabilities}
+      textKey={{ kind: "issue", org, address, video }}
       title="New issue"
       label="What must change?"
       action="Save"

@@ -12,21 +12,22 @@ type Answers = Pick<typeof http, "onResponse" | "onError">;
 /** An answer of the server to Inertia. */
 type Answer = Parameters<Parameters<Answers["onResponse"]>[0]>[0];
 
-/** Shows only pages of `version`, the version of this tab: for a page of another one, `loadInFull` gets its URL, and
- * the old code never reads it. Inertia gets each page of the server through this check: a visit, a reload in the
+/** Shows only pages of `version`, the version of this tab: for a page of another one, `loadInFull` gets its URL and
+ * whether the server refused what the tab sent, and the old code never reads it. Inertia gets each page of the server through this check: a visit, a reload in the
  * background, the answer of an action and an error page. So the page of Inertia, whose version it sends with each
  * visit, always has the version of this tab. */
 export function keepVersion(
   answers: Answers,
   version: string | null | undefined,
-  loadInFull: (url: string) => void,
+  loadInFull: (url: string, refused: boolean) => void,
 ): void {
-  const check = async ({ data, headers }: Answer): Promise<void> => {
+  const check = async ({ status, data, headers }: Answer): Promise<void> => {
     if (headers["x-inertia"] == null) return;
     const page = parseJson(data);
     if (page._tag === "Left") throw page.left;
     if (Reflect.get(Object(page.right), "version") === version) return;
-    loadInFull(String(Reflect.get(Object(page.right), "url")));
+    const errors: unknown = Reflect.get(Object(Reflect.get(Object(page.right), "props")), "errors");
+    loadInFull(String(Reflect.get(Object(page.right), "url")), status >= 400 || Object.keys(Object(errors)).length > 0);
     // The visit does not end: the page stays as it is until the new document comes.
     await new Promise<never>(() => {});
   };

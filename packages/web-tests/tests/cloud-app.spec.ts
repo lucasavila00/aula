@@ -3171,6 +3171,287 @@ test("no action on the page of a video loads the player again", async ({ page })
   await same(2);
 });
 
+/** A dialog with a text box, on a page of the web app. */
+interface TextDialog {
+  component: "Branch" | "Issues" | "Video";
+  path: string;
+  /** The props of the page of `path`, or of another one: another video. */
+  props: (media: string, other: boolean) => (query: URLSearchParams) => object;
+  title: string;
+  /** The button that sends. */
+  button: string;
+  /** The path of the action. */
+  action: string;
+  /** Opens the dialog of one item: `at` is its place in the list. */
+  open: (page: Page, at: number) => Promise<void>;
+  /** The other thing to write about is on a page of its own. Else it is the second item of the list. */
+  otherPage?: boolean | null | undefined;
+}
+
+const threadOf = (id: string, open: boolean) => ({ ...firstOf(draftInReview.threads), id, open, archived: false });
+/** A draft with two open comments and two closed ones. */
+const fourThreads: BranchProps = {
+  ...draftInReview,
+  threads: [threadOf("t_1", true), threadOf("t_2", true), threadOf("t_3", false), threadOf("t_4", false)],
+};
+/** Presses the item `item` of the menu "…" of an issue or of a comment. */
+const fromMenu = (item: string) => async (page: Page, at: number) => {
+  await page
+    .getByRole("button", { name: /^More about the (issue|comment) of / })
+    .nth(at)
+    .click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+};
+/** Presses the speech balloon of the player: the player sends the message. */
+const fromPlayer = async (page: Page): Promise<void> => {
+  const player = page.frameLocator("main iframe");
+  await expect(player.getByRole("alert")).toBeVisible();
+  const [paragraph] = videoTypical.paragraphs;
+  await player.locator("html").evaluate(
+    (_, at) => {
+      parent.postMessage({ type: "aula-write", at }, "*");
+    },
+    { chapterNumber: paragraph?.chapterNumber, number: paragraph?.number },
+  );
+};
+const ofVideo =
+  (props: VideoProps): TextDialog["props"] =>
+  (media, other) =>
+    videoProps(media, other ? { ...props, video: "another-video" } : props);
+const TEXT_DRAFT = "/acme/projects/demo-videos/drafts/a?tab=comments";
+const IN_THREAD = {
+  component: "Branch",
+  path: TEXT_DRAFT,
+  props: () => () => fourThreads,
+  action: "/acme/actions/thread/write",
+} as const;
+const TEXT_DIALOGS: Record<string, TextDialog> = {
+  "a new issue": {
+    component: "Video",
+    path: VIDEO_PAGE,
+    props: ofVideo(videoTypical),
+    title: "New issue",
+    button: "Save",
+    action: "/acme/actions/issue/write",
+    open: fromPlayer,
+    otherPage: true,
+  },
+  "the close of an issue": {
+    component: "Issues",
+    path: "/acme/projects/demo-videos/issues",
+    props: () => () => projectIssues,
+    title: "Close this issue",
+    button: "Close issue",
+    action: "/acme/actions/issue/close",
+    open: fromMenu("Close"),
+  },
+  "a comment on a video of a draft": {
+    component: "Video",
+    path: "/acme/projects/demo-videos/revisions/2/videos/one/a",
+    props: ofVideo(videoOfOpenDraft),
+    title: "New comment",
+    button: "Save",
+    action: "/acme/actions/thread/start",
+    open: fromPlayer,
+    otherPage: true,
+  },
+  "an answer": { ...IN_THREAD, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
+  "the close of a comment": {
+    ...IN_THREAD,
+    title: "Close this comment",
+    button: "Close comment",
+    open: fromMenu("Close"),
+  },
+  "a comment that opens again": {
+    ...IN_THREAD,
+    path: `${TEXT_DRAFT}&commentsView=closed`,
+    title: "Open this comment again",
+    button: "Open again",
+    open: fromMenu("Open again"),
+  },
+};
+/** The keys of the texts that the browser keeps. */
+const textKeys = (page: Page): Promise<string[]> =>
+  page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("aula-cloud.text/")));
+
+for (const [name, dialogOf] of Object.entries(TEXT_DIALOGS))
+  test(`the text of ${name} stays after a reload and after a refusal, and goes away when the server took it`, async ({
+    page,
+  }) => {
+    const { component, path, props, title, button, action, open, otherPage } = dialogOf;
+    let appUrl = "";
+    await using media = await mediaServer(
+      () => appUrl,
+      () => true,
+      NO_SOUND,
+    );
+    let refuses = true;
+    const shown = props(media.url, false);
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        [new URL(path, "http://app.test").pathname]: { component, props: shown },
+        "/another": { component, props: props(media.url, true) },
+        [action]: {
+          component,
+          props: (query) => ({ ...shown(query), ...(refuses ? { errors: { text: "Not now." } } : {}) }),
+          url: path,
+        },
+      },
+      () => true,
+    );
+    appUrl = server.url;
+    const dialog = page.getByRole("dialog", { name: title });
+    const box = dialog.getByRole("textbox");
+    const has = async (text: string, at = 0): Promise<void> => {
+      await open(page, at);
+      await expect(box).toHaveValue(text);
+    };
+    const escape = async (): Promise<void> => {
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+    };
+    const [one, two] = ["Say it slowly.", "Say it slowly, please."];
+    await page.goto(new URL(path, server.url).href);
+    await has("");
+    await box.fill(one);
+    await escape();
+    await has(one);
+    await page.reload();
+    await settled(page);
+    await expect(dialog).toHaveCount(0);
+    // Another video, issue or comment has a text of its own.
+    if (otherPage === true) await page.goto(new URL("/another", server.url).href);
+    await has("", otherPage === true ? 0 : 1);
+    await escape();
+    await page.goto(new URL(path, server.url).href);
+
+    // The send of a text that the person did not change.
+    await has(one);
+    await dialog.getByRole("button", { name: button }).click();
+    await expect(dialog).toContainText("Not now.");
+    await expect(box).toHaveValue(one);
+    await page.reload();
+    await has(one);
+    await box.fill(two);
+    refuses = false;
+    await dialog.getByRole("button", { name: button }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await textKeys(page)).toEqual([]);
+    await has("");
+    // An empty box has no entry.
+    await box.fill(one);
+    expect(await textKeys(page)).toHaveLength(1);
+    await box.fill("");
+    expect(await textKeys(page)).toEqual([]);
+  });
+
+test("a text that the server did not take stays: the network fails, an error page, or the refusal of a new version", async ({
+  page,
+}) => {
+  const { path, component, title, button, action, open } =
+    TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  const app: App = { version: "1.0.0", visits: [] };
+  const draft: Shown = { component, props: () => fourThreads };
+  const pages: Record<string, Shown> = { [new URL(path, "http://app.test").pathname]: draft };
+  await using server = await appServer(app, pages, () => true);
+  const documents = countLoads(page, () => server.url);
+  const dialog = page.getByRole("dialog", { name: title });
+  const box = dialog.getByRole("textbox");
+  const send = () => dialog.getByRole("button", { name: button }).click();
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await box.fill("Say it slowly.");
+
+  await page.route(`**${action}`, (route) => route.abort());
+  await send();
+  await expect.poll(() => textKeys(page)).toHaveLength(1);
+  await page.unroute(`**${action}`);
+
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await expect(box).toHaveValue("Say it slowly.");
+  pages[action] = { component: "Error", props: () => errorNotFound, url: path, status: 404 };
+  await send();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Error 404");
+  expect(await textKeys(page)).toHaveLength(1);
+
+  // The first answer that the tab gets after a deploy: the page loads in full.
+  for (const [version, errors, text] of [
+    ["1.0.1", { text: "Not now." }, "Say it slowly."],
+    ["1.0.2", {}, ""],
+  ] as const) {
+    await page.goto(new URL(path, server.url).href);
+    await open(page, 0);
+    await expect(box).toHaveValue("Say it slowly.");
+    const loads = documents();
+    app.version = version;
+    pages[action] = { component, props: () => ({ ...fourThreads, errors }), url: path, status: 200 };
+    await send();
+    await expect.poll(documents).toBe(loads + 1);
+    await expect(dialog).toHaveCount(0);
+    await open(page, 0);
+    await expect(box).toHaveValue(text);
+  }
+});
+
+test("a text is only of the person who wrote it, Sign out removes it, and an old one goes away", async ({ page }) => {
+  const { path, component, title, open } = TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  let user = "ana@example.com";
+  const { pathname } = new URL(path, "http://app.test");
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [pathname]: { component, props: () => ({ ...fourThreads, bar: { ...fourThreads.bar, user } }) },
+      "/actions/sign-out": { component: "People", props: () => people, url: "/acme/people" },
+    },
+    () => true,
+  );
+  const box = page.getByRole("dialog", { name: title }).getByRole("textbox");
+  const as = async (person: string, text: string): Promise<void> => {
+    user = person;
+    await page.goto(new URL(path, server.url).href);
+    await open(page, 0);
+    await expect(box).toHaveValue(text);
+  };
+  await as("ana@example.com", "");
+  await box.fill("Say it slowly.");
+  const { org, address, branch } = fourThreads;
+  const threads = fourThreads.threads.filter((thread) => thread.open).map(({ id }) => id);
+  const key = (person: string, thread: string | null | undefined): string =>
+    `aula-cloud.text/${[person, org, address, "answer", branch, thread ?? ""].map(encodeURIComponent).join("/")}`;
+  // The newest comment is the first of the list.
+  const newest = threads.at(-1);
+  expect(await textKeys(page)).toEqual([key("ana@example.com", newest)]);
+  await as("ben@example.com", "");
+  await box.fill("Say it fast.");
+  await page.keyboard.press("Escape");
+  await as("ana@example.com", "Say it slowly.");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "ana@example.com" }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(new URL("/acme/people", server.url).href);
+  expect(await textKeys(page)).toEqual([key("ben@example.com", newest)]);
+  await as("ana@example.com", "");
+  await as("ben@example.com", "Say it fast.");
+
+  // The start of the app removes an entry of 31 days, and one that is not valid. Another key stays.
+  await page.evaluate(
+    ([old, wrong, noJson]) => {
+      const text = "Say it slowly.";
+      localStorage.setItem(old ?? "", JSON.stringify({ text, changedAt: Date.now() - 31 * 86_400_000 }));
+      localStorage.setItem(wrong ?? "", JSON.stringify({ text }));
+      localStorage.setItem(noJson ?? "", "{");
+      localStorage.setItem("aula-cloud.other", "{");
+    },
+    ["t_7", "t_8", "t_9"].map((thread) => key("ben@example.com", thread)),
+  );
+  expect(await textKeys(page)).toHaveLength(4);
+  await page.reload();
+  await expect.poll(() => textKeys(page)).toEqual([key("ben@example.com", newest)]);
+  expect(await page.evaluate(() => localStorage.getItem("aula-cloud.other"))).toBe("{");
+});
+
 const tabOf = (list: Locator, name: RegExp) => list.getByRole("tab", { name });
 
 test("the lists below a video change with no load of the video, also with Back, and each keeps the query of the other", async ({
