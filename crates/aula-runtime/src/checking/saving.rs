@@ -99,6 +99,11 @@ impl StoredVoice {
         Ok((all, hash.finalize().into()))
     }
 
+    /// Whether the speech of `sentence` is there.
+    pub(super) fn has(&self, sentence: &SpokenSentence) -> Result<bool, Failure> {
+        self.cache.has(&self.cache.file(&key(&self.voice, self.language, sentence)))
+    }
+
     /// The speech of `sentence`.
     pub(super) fn sentence(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Failed> {
         Ok(stored::read(&self.file(sentence)?)?)

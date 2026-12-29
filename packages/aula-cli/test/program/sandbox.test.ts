@@ -82,6 +82,22 @@ test("the command writes only in its folders", LIMITS, async () => {
   await expect(fs.access(outside)).rejects.toThrow("ENOENT");
 });
 
+test("speak writes only into the current folder, and says so before it speaks", LIMITS, async () => {
+  await using made = await sandboxFolder();
+  const speak = (cwd: string, ...args: string[]) =>
+    made.run("sandbox", ["speak", ...args, "--video", GOOD, "1:22"], cwd, "");
+  const outside = await speak(made.cwd, "../speech");
+  expect(said(outside).replaceAll(made.at("."), "<temp>")).toMatchInlineSnapshot(`
+    "error[thrown]: cannot write into <temp>/speech: the path is outside the folders of the run: with --isolation sandbox, a command uses only the files in <temp>/project
+      fix: run it in a folder that has both the project and the output, for example with <out> = out and --project videos
+    exit 1
+    "
+  `);
+  const inside = await speak(made.at("."), "speech", "--project", "project");
+  expect([inside.code, inside.stderr]).toEqual([0, ""]);
+  expect(await fs.readdir(made.at("speech"))).toContain("index.html");
+});
+
 test("a command reads the asset cache, and only aula itself writes it", LIMITS, async () => {
   await using made = await sandboxFolder();
   await using outside = await temporary();
