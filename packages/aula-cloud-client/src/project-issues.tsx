@@ -19,7 +19,7 @@ import { oldParagraph } from "./page-texts.ts";
 import { WHOLE_ROW } from "./part.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-import { SEARCH_VISIT, useServerSearch } from "./use-list-search.ts";
+import { type SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
 
 /** The video and the sentence of an issue. When the published version has the sentence, the video is the link of the whole
  * row. */
@@ -136,23 +136,22 @@ export function ProjectIssues({
     void capabilities.inertia.post(
       "/{org}/actions/issues/show",
       { org },
-      { address, view: next, query: { q: q === "" ? null : q }, cursor },
+      { address, view: next, query: { q }, cursor },
       { only: ["issues", "view", "open", "closed", "project"], ...how },
     );
-  const search = useServerSearch("Search issues", (q) => show(view, q, null, SEARCH_VISIT));
+  const { search, ...choice } = useServerChoice("Search issues", view, (ask, how) => show(ask.view, ask.q, null, how));
   const { words } = search;
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
       <ListHead
         search={search}
         choice={{
+          ...choice,
           name: "Which issues",
-          value: view,
           options: [
             { id: "open", word: "Open", count: open },
             { id: "closed", word: "Closed", count: closed },
           ],
-          onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
         }}
       />
       {issues.items.length === 0 ? (
@@ -171,7 +170,7 @@ export function ProjectIssues({
           {issues.items.map((issue) => (
             <li
               key={issue.id}
-              className={`relative px-4 py-3 ${ITEM} ${issue.at.kind === "sentence" ? "hover:bg-kumo-tint" : ""}`}
+              className={`relative isolate px-4 py-3 ${ITEM} ${issue.at.kind === "sentence" ? "hover:bg-kumo-tint" : ""}`}
             >
               <MessageText
                 text={issue.text}
@@ -192,7 +191,10 @@ export function ProjectIssues({
                 }
                 menu={
                   archived || issue.state.kind === "closed" ? null : (
-                    <span className="relative flex">
+                    <span
+                      // Above the link of the whole row (`WHOLE_ROW`), which is after it.
+                      className="relative z-1 flex"
+                    >
                       <MoreMenu name={`the issue of ${issue.person}`}>
                         {issue.at.kind !== "noVideo" && (
                           <DropdownMenu.Item
@@ -219,7 +221,7 @@ export function ProjectIssues({
           ))}
         </LayerCard>
       )}
-      <PageControls page={issues} onCursor={(cursor) => show(view, search.shown, cursor, { preserveState: true })} />
+      <PageControls page={issues} onCursor={(cursor) => show(view, search.query.q, cursor, { preserveState: true })} />
       {prompt.dialog}
       {dialog}
     </section>

@@ -1260,6 +1260,101 @@ test("the search of the issues of a project keeps the choice, and reads the two 
   await expect(options).toHaveText(["Open3", "Closed1"]);
 });
 
+/** What the body of a list of issues asks for: the choice and the text. */
+const askOf = (body: unknown): readonly [view: IssuesProps["view"], q: string] => {
+  const q: unknown = Reflect.get(Object(Reflect.get(Object(body), "query")), "q");
+  return [Reflect.get(Object(body), "view") === "closed" ? "closed" : "open", typeof q === "string" ? q : ""];
+};
+
+test("a list whose choice the server answers keeps the newest choice and the newest text of a person who does not wait", async ({
+  page,
+}) => {
+  const ISSUES = "/acme/projects/finance/issues";
+  const [ofProject, ofVideo] = ["/acme/actions/issues/show", "/acme/actions/issues/of-video"];
+  const NONE = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
+  let last = "";
+  let refuses = false;
+  const project = (_: URLSearchParams, body: unknown): IssuesProps => {
+    const [asked, q] = askOf(body);
+    const view = refuses ? "open" : asked;
+    last = q;
+    const { issues } = view === "open" ? projectIssues : projectIssuesClosed;
+    const items = issues.items.filter(({ text }) => text.includes(q));
+    return { ...projectIssues, view, issues: { ...issues, items, total: items.length } };
+  };
+  const below = (_: URLSearchParams, body: unknown): VideoProps => {
+    const [asked, q] = askOf(body);
+    const view = refuses ? "open" : asked;
+    last = q;
+    return { ...plain(videoIssues), closed: { count: 0, page: view === "closed" ? NONE : null } };
+  };
+  // The address of an answer has the text of its request.
+  const urlOf = (path: string) => (): string => (last === "" ? path : `${path}?q=${last}`);
+  const pages: Record<string, Shown> = {
+    [ISSUES]: { component: "Issues", props: () => projectIssues },
+    [ofProject]: { component: "Issues", props: project, url: urlOf(ISSUES) },
+    [VIDEO_PAGE]: { component: "Video", props: () => plain(videoIssues) },
+    [ofVideo]: { component: "Video", props: below, url: urlOf(VIDEO_PAGE) },
+    "/acme/actions/issue/close": {
+      component: "Issues",
+      props: () => ({ ...projectIssues, open: projectIssues.open - 1 }),
+      url: ISSUES,
+    },
+  };
+  await using server = await appServer({ version: "1.0.0", visits: [] }, pages, () => true);
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  const options = page.getByRole("tablist", { name: "Which issues" }).getByRole("tab");
+  const [open, closed] = [options.filter({ hasText: "Open" }), options.filter({ hasText: "Closed" })];
+  for (const [path, action] of [
+    [ISSUES, ofProject],
+    [VIDEO_PAGE, ofVideo],
+  ] as const) {
+    for (const first of ["the choice", "the text"] as const) {
+      const held = Promise.withResolvers<null>();
+      const asked: (readonly [view: string, q: string])[] = [];
+      await page.route(`**${action}`, async (route) => {
+        const turn = asked.push(askOf(route.request().postDataJSON()));
+        if (turn === 1) await held.promise;
+        await route.continue();
+      });
+      await page.goto(new URL(path, server.url).href);
+      if (first === "the choice") await closed.click();
+      else await field.fill("name");
+      await expect.poll(() => asked.length).toBe(1);
+      // The first answer is not there.
+      if (first === "the choice") await field.fill("name");
+      else await closed.click();
+      await expect.poll(() => asked.at(-1), `${path}: ${first} first`).toEqual(["closed", "name"]);
+      held.resolve(null);
+      await expect(page).toHaveURL(new URL(`${path}?q=name`, server.url).href);
+      await expect(closed).toHaveAttribute("aria-selected", "true");
+      await expect(field).toHaveValue("name");
+      await page.unroute(`**${action}`);
+    }
+    // A visit that brings no closed issue: the buttons are of the rows on the page.
+    await page.goto(new URL(path, server.url).href);
+    refuses = true;
+    const answered = page.waitForResponse(`**${action}`);
+    await closed.click();
+    await answered;
+    await expect(open).toHaveAttribute("aria-selected", "true");
+    refuses = false;
+  }
+
+  // A close changes the number of the open issues too.
+  await page.goto(new URL(ISSUES, server.url).href);
+  await expect(open).toContainText(String(projectIssues.open));
+  await page
+    .getByRole("button", { name: /^More about the issue of / })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: "Close" }).click();
+  const dialog = page.getByRole("dialog", { name: "Close this issue" });
+  await dialog.getByRole("textbox").fill("The next chapter says it.");
+  await dialog.getByRole("button", { name: "Close issue" }).click();
+  await expect(open).toContainText(String(projectIssues.open - 1));
+});
+
 test("a person stops a run on its page, and Retry opens the new run", async ({ page }) => {
   const newPath = "/acme/projects/demo-videos/runs/458";
   const [stop, retry] = ["/acme/actions/run/stop", "/acme/actions/run/retry"];

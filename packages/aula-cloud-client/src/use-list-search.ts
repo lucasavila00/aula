@@ -53,6 +53,31 @@ export function useServerSearch(name: string, visit: (q: string | null | undefin
   });
 }
 
+/** What a person asks of a list: its choice and its text. */
+interface Ask<View> {
+  readonly view: View;
+  readonly q: string | null | undefined;
+}
+
+/** The same with a choice that the server answers, for example Open or Closed. The person can choose and type before an answer
+ * is there: a visit cancels the one before it, so each visit asks for the newest choice and the newest text.
+ * `view`: the choice of the items on the page. `visit` gives `how` to its visit. */
+export function useServerChoice<View extends string>(
+  name: string,
+  view: View,
+  visit: (ask: Ask<View>, how: typeof SEARCH_VISIT & { readonly onFinish: () => void }) => void,
+): { readonly search: ListSearch; readonly value: View; readonly onChange: (next: View) => void } {
+  // The choice of the last visit while it has no answer. After its end, also after an error, the choice is that of the items.
+  const [asked, setAsked] = useState<Ask<View> | null | undefined>(null);
+  const value = asked?.view ?? view;
+  const show = (ask: Ask<View>): void => {
+    setAsked(ask);
+    visit(ask, { ...SEARCH_VISIT, onFinish: () => setAsked((last) => (last === ask ? null : last)) });
+  };
+  const search = useServerSearch(name, (q) => show({ view: value, q }));
+  return { search, value, onChange: (next) => show({ view: next, q: search.text === "" ? null : search.text }) };
+}
+
 /** The search of a list in another page. The history entry of the page keeps its text, by `key`. */
 export function useRememberedSearch(name: string, key: string): ListSearch {
   const [text, setText] = useRemember("", key);
