@@ -96,9 +96,9 @@ impl Examples<'_> {
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::ORGS => page!(ORGS, ()),
-            Name::VIDEOS => page!(VIDEOS, of_org(), HomeQuery { q: None }),
+            Name::VIDEOS => page!(VIDEOS, of_org(), SearchQuery { q: None }),
             Name::PROJECT => page!(PROJECT, ProjectPath { org, address }),
-            Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
+            Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }, SearchQuery { q: None }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
             Name::REVISION_VIDEO => {
                 let params = RevisionVideoPath { org, address, revision: 1, video, branch };
@@ -109,7 +109,7 @@ impl Examples<'_> {
             }
             Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
             Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
-            Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
+            Name::HISTORY => page!(HISTORY, ProjectPath { org, address }, SearchQuery { q: None }),
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
                 let params = VersionVideoPath { org, address, version: 1, video };

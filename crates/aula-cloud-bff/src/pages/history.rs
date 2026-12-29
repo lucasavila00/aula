@@ -17,7 +17,8 @@ use super::view::{View, info, missing, page_head, path_of, tab_videos, version_o
 
 /// The link of the tab History of a project.
 pub fn history_href(project: &Project) -> String {
-    aula_cloud_contract::HISTORY.href(&path_of(project), &())
+    aula_cloud_contract::HISTORY
+        .href(&path_of(project), &aula_cloud_contract::SearchQuery { q: None })
 }
 
 fn version_href(project: &Project, version: &VersionRow) -> String {
@@ -59,7 +60,7 @@ pub async fn history(
     view: View,
     _: Request,
     path: ProjectPath,
-    (): (),
+    _: aula_cloud_contract::SearchQuery,
 ) -> Result<HistoryProps, Reply> {
     let project = view.project(&path.address).await?;
     let versions = app.server.store.versions(&project.id).await?;

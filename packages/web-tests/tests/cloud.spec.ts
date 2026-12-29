@@ -3403,9 +3403,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("Yes, Bob asked for it.");
         await dialog.getByRole("button", { name: "Close comment" }).click();
         await expect(dialog).toHaveCount(0);
-        // The list hides a closed comment. The button that shows it has the focus.
-        const closed = comments.getByRole("button", { name: "Show 1 closed", exact: true });
-        await expect(closed).toBeFocused();
+        // The comment is in the other option now. The option that the list shows has the focus.
+        const closed = comments.getByRole("tab", { name: /^Closed\s*1$/ });
+        await expect(comments.getByRole("tab", { name: /^Open/ })).toBeFocused();
         await expect(comments.getByText("Is the title right?")).toHaveCount(0);
         await closed.click();
         await expect(comments).toContainText("Yes, Bob asked for it.");

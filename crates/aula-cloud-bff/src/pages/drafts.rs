@@ -67,7 +67,7 @@ pub async fn drafts(
     view: View,
     _: Request,
     path: ProjectPath,
-    (): (),
+    _: aula_cloud_contract::SearchQuery,
 ) -> Result<BranchesProps, Reply> {
     let project = view.project(&path.address).await?;
     let mut branches = Vec::new();

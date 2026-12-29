@@ -10,7 +10,7 @@ import { useState } from "react";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { OpenIssue, VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { placeOf, startOf } from "./clock.ts";
-import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
+import { ClosedRow, IssuesHead, useClosedList } from "./closed-issues.tsx";
 import { ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { type Issue, oldParagraph, plural } from "./page-texts.ts";
@@ -149,9 +149,9 @@ export function VideoIssues({
   return (
     <section aria-label="Issues">
       <div className="flex max-w-[880px] flex-col gap-4">
-        <ListHead name="Issues" count={issues.length} closed={list.button}>
+        <IssuesHead count={issues.length} closed={list.button}>
           {wayBack}
-        </ListHead>
+        </IssuesHead>
         {issues.length === 0 && list.items.length === 0 && (
           <Empty
             title="No open issue"

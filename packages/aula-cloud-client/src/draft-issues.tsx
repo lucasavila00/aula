@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Watch } from "./changes.tsx";
-import { ClosedRow, ListHead, useClosedList } from "./closed-issues.tsx";
+import { ClosedRow, IssuesHead, useClosedList } from "./closed-issues.tsx";
 import type { BranchProps, DraftIssue, VideoProps } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
@@ -233,9 +233,9 @@ export function DraftVideoIssues({
   const prompt = usePromptDialog(capabilities);
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-4">
-      <ListHead name="Issues" count={draft.issues.length} closed={list.button}>
+      <IssuesHead count={draft.issues.length} closed={list.button}>
         {video.way.button}
-      </ListHead>
+      </IssuesHead>
       {draft.issues.length + list.items.length === 0 ? (
         <Empty title="No open issue" />
       ) : (

@@ -1,8 +1,8 @@
 //! The home page of an organization, and the page of a project: the published videos.
 
 use aula_cloud_contract::{
-    HomeQuery, OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps,
-    ProjectRow, ProjectSettingsProps, PublishedVideo, Right, Share, VideosProps, Visibility,
+    OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
+    ProjectSettingsProps, PublishedVideo, Right, SearchQuery, Share, VideosProps, Visibility,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, page_here};
@@ -19,7 +19,7 @@ pub async fn videos(
     visitor: Visitor,
     request: Request,
     _: OrgPath,
-    _: HomeQuery,
+    _: SearchQuery,
 ) -> Result<VideosProps, Reply> {
     let view = match visitor {
         Visitor::Person(view) => view,

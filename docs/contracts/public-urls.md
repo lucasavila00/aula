@@ -66,6 +66,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>?q=<text>` | Home, with the projects, the playlists and the videos that match the text of its search. The browser finds them. With no sign-in, the text does nothing. |
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
+| `P/drafts?q=<text>`, `P/history?q=<text>` | The drafts and the versions that match the text of the search. The browser finds them. |
 | `P/issues`                                                                | The issues of the videos: the open ones, or the closed ones               |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |

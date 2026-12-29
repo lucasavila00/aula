@@ -25,6 +25,7 @@ pub async fn people_page(view: &View, cursor: Option<&str>) -> Result<PeopleProp
         bar: view.bar_of_home(),
         head: page_head(&["People"]),
         org: view.org().org,
+        org_name: view.member.org.name.clone(),
         people,
     })
 }

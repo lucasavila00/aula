@@ -125,10 +125,13 @@ const happyPath = (file: string) =>
 const {
   draft: happyDraft,
   draftInReview,
+  history: happyHistory,
   projectIssues,
   projectIssuesClosed,
-}: Record<"draft" | "draftInReview", BranchProps> &
-  Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
+}: Record<"draft" | "draftInReview", BranchProps> & { history: HistoryProps } & Record<
+    "projectIssues" | "projectIssuesClosed",
+    IssuesProps
+  > = await happyPath("data");
 const {
   activityFrom,
   noActivity,
@@ -137,7 +140,11 @@ const {
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
 const { people }: { people: PeopleProps } = await happyPath("people");
-const { homeOfBen, homeWithArchived }: Record<"homeOfBen" | "homeWithArchived", VideosProps> = await happyPath("lists");
+const {
+  homeOfBen,
+  homeWithArchived,
+  manyDrafts,
+}: Record<"homeOfBen" | "homeWithArchived", VideosProps> & { manyDrafts: BranchesProps } = await happyPath("lists");
 const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
@@ -771,6 +778,76 @@ test("an admin chooses the archived projects, and the search counts its matches 
   await expect(choice).toHaveCount(0);
 });
 
+test("Drafts, History and the comments of a draft find an item by its words in any order, and mark them", async ({
+  page,
+}) => {
+  const drafts = "/acme/projects/explainers/drafts";
+  const history = "/acme/projects/explainers/history";
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [drafts]: { component: "Branches", props: () => manyDrafts },
+      [history]: { component: "History", props: () => happyHistory },
+      "/acme/review": { component: "Branch", props: () => draftInReview },
+      [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  const marks = page.locator("mark");
+  const options = (which: string) => page.getByRole("tablist", { name: which }).getByRole("tab");
+
+  // The text is in the URL, so a reload keeps it. The choice is not: a new visit starts with the open drafts.
+  await page.goto(at(drafts));
+  const field = page.getByRole("searchbox", { name: "Search drafts" });
+  const rows = page
+    .getByRole("table")
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell") });
+  await expect(options("Which drafts")).toHaveText(["Open3", "Published5", "Closed1"]);
+  await expect(rows).toHaveCount(3);
+  await field.fill("EQUITY ben");
+  await expect(options("Which drafts")).toHaveText(["Open0", "Published1", "Closed0"]);
+  await expect(page.getByRole("status")).toContainText("No open draft matches “EQUITY ben”");
+  await options("Which drafts").nth(1).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Add the equity video");
+  await expect(marks.first()).toHaveText("equity");
+  await expect(page).toHaveURL(`${at(drafts)}?q=EQUITY+ben`);
+  await page.reload();
+  await expect(field).toHaveValue("EQUITY ben");
+  await expect(rows).toHaveCount(1);
+  await page.goto(at(VIDEO_PAGE));
+  await page.goBack();
+  await expect(rows).toHaveCount(1);
+  await page.goto(`${at(drafts)}?q=clara`);
+  await expect(options("Which drafts").first()).toHaveAttribute("aria-selected", "true");
+  await expect(rows).toHaveCount(1);
+  await page.goto(`${at(drafts)}?q=nothing-has-this`);
+  await page.getByRole("button", { name: "Clear the search" }).last().click();
+  await expect(field).toBeFocused();
+  await expect(rows).toHaveCount(3);
+  await expect(page).toHaveURL(at(drafts));
+
+  await page.goto(`${at(history)}?q=equity`);
+  const versions = page.getByRole("list", { name: "Versions" }).getByRole("listitem");
+  await expect(versions).toHaveCount(1);
+  await expect(versions.locator("mark")).toHaveText(["equity"]);
+
+  // The history entry of the page of a draft keeps the text and the choice of its comments.
+  await page.goto(at("/acme/review"));
+  await page.getByRole("tab", { name: /^Comments/ }).click();
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  const search = comments.getByRole("searchbox", { name: "Search comments" });
+  await options("Which comments").last().click();
+  await expect(options("Which comments").last()).toHaveAttribute("aria-selected", "true");
+  await search.fill("ana");
+  await expect(comments.locator("mark").first()).toHaveText(/^ana$/i);
+  await expect(page).toHaveURL(at("/acme/review"));
+  await search.fill("nothing has this");
+  await expect(comments.getByRole("status")).toContainText("No closed comment matches “nothing has this”");
+});
+
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
 test("with code mode off, no regular page has a word or a link of code mode", async ({ page }) => {
   const pages: Record<string, [component: string, props: object]> = {
@@ -906,7 +983,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     queue: { running: 0, runs: [] },
     runs: { items: [], previousCursor: null, nextCursor: null },
   };
-  const allRuns: RunsProps = { ...lists, org: "acme" };
+  const allRuns: RunsProps = { ...lists, org: "acme", orgName: "Acme" };
   const projectRuns: ProjectRunsProps = { ...lists, project: projectCodeModeOff.project };
   const run: RunProps = { ...RUNNING, run: FILE_RUN };
   const commit: CommitProps = {
@@ -1017,6 +1094,7 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
     bar: codeFileWriter.bar,
     head: { title: "Runs · aula-cloud", description: null },
     org: "acme",
+    orgName: "Acme",
     queue: { running: 1, runs: [RUNNING.run, FILE_RUN].map((run) => ({ kind: "shown", run })) },
     runs: { items: [], previousCursor: null, nextCursor: null },
   };
@@ -1232,6 +1310,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
       bar: versionTypicalWriter.bar,
       head: { title: "Activity · aula-cloud", description: null },
       org: "acme",
+      orgName: "Acme",
       view: "mine",
       activity: {
         items: times.map((time) => ({
@@ -1626,7 +1705,7 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
   });
   await open("/acme/closed", /^Comments/);
   await expect(comments).toHaveCount(0);
-  await page.getByRole("button", { name: /^Show \d+ closed$/ }).focus();
+  await page.getByRole("tab", { name: /^Closed/ }).focus();
   await page.keyboard.press("Enter");
   await eachItem(comments.first(), { "Open again": "Open this comment again" });
 
