@@ -7,7 +7,8 @@ import { LayerCard, LinkButton } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import { PageHeader } from "./page-header.tsx";
-import { onPlainClick, PlayLink, type PlaylistStrings, type PlaylistVideo, sizeOf, Thumbnail } from "./playlist.tsx";
+import { plainClick } from "./plain-click.ts";
+import { PlayLink, type PlaylistStrings, type PlaylistVideo, sizeOf, Thumbnail } from "./playlist.tsx";
 
 /** One video of the page of a playlist. */
 export interface PlaylistPageVideo extends PlaylistVideo {
@@ -61,7 +62,7 @@ export function ListHead<V extends PlaylistVideo>({
           className="play-first"
           data-id={video.id}
           href={video.href}
-          onClick={onPlainClick(() => {
+          onClick={plainClick(() => {
             onPlay(video);
           })}
         >

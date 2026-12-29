@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Button, Link, Table, cn } from "@cloudflare/kumo";
+import { Button, Link, LinkButton, Table, cn } from "@cloudflare/kumo";
 import { ArtifactsLink, useArtifactsView } from "./artifacts-context";
 import {
   ArtifactsDiffList,
@@ -34,7 +34,6 @@ import type {
 } from "./artifacts-types";
 import {
   baseName,
-  downloadFile,
   fileByteSize,
   formatBytes,
   parentPath,
@@ -74,13 +73,14 @@ function PdfDownload({ file }: { file: ArtifactsFile }) {
         size === formatBytes(MAX_PDF_BYTES) ? undefined : size,
       )}
       contents={
-        <Button
+        <LinkButton
           size="sm"
           variant="secondary"
-          onClick={() => downloadFile(file)}
+          href={file.url}
+          download={baseName(file.path)}
         >
           {labels.download}
-        </Button>
+        </LinkButton>
       }
     />
   );
@@ -762,9 +762,14 @@ function PreviewLimit({
       <span role="status" className="text-kumo-subtle">
         {children}
       </span>
-      <Button size="sm" variant="secondary" onClick={() => downloadFile(file)}>
+      <LinkButton
+        size="sm"
+        variant="secondary"
+        href={file.url}
+        download={baseName(file.path)}
+      >
         {labels.download}
-      </Button>
+      </LinkButton>
     </div>
   );
 }

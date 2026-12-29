@@ -1,7 +1,7 @@
 // The parts of a project that its panel on the home page and its own page share: the lines under its name, and its
 // playlists (`Playlists` of aula-ui).
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, LinkButton, Tooltip } from "@cloudflare/kumo";
+import { LayerCard, Tooltip } from "@cloudflare/kumo";
 import type { PageLink } from "aula-inertia";
 import { InertiaLink, navigate } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
@@ -15,7 +15,7 @@ import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostIssues } from "./issues.tsx";
-import { follow } from "./links.ts";
+import { PageButton } from "./page-button.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import type { ShownPlaylist, ShownProject } from "./search.ts";
@@ -264,9 +264,9 @@ export function ProjectBox({
       {playlists.length > 0 && <div className="border-t border-kumo-interact">{children}</div>}
       {more && (
         <div className="border-t border-kumo-interact px-6 py-4 upto640:px-4">
-          <LinkButton variant="secondary" href={href} onClick={(event) => follow(capabilities, event, href)}>
+          <PageButton capabilities={capabilities} variant="secondary" href={href}>
             Show all {playlists.length} playlists
-          </LinkButton>
+          </PageButton>
         </div>
       )}
     </LayerCard>

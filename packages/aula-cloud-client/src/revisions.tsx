@@ -1,7 +1,7 @@
 // The revisions of a draft: the number of one with the state of its videos, the list of all of them, and the line of a page
 // that says which one it shows. A revision is one push to the draft. Code mode adds its commit and its run.
 import type { Capabilities } from "@beff/diy";
-import { Badge, LayerCard, LinkButton } from "@cloudflare/kumo";
+import { Badge, LayerCard } from "@cloudflare/kumo";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { Person } from "./done-by.tsx";
@@ -9,7 +9,7 @@ import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Check, Revision, ShownRevision } from "./generated/contract.ts";
 import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
 import { RowPart } from "./link-row.tsx";
-import { follow } from "./links.ts";
+import { PageButton } from "./page-button.tsx";
 import { ITEM } from "./message.tsx";
 import { buildState, dayTime, isActive, shortTime } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
@@ -117,14 +117,14 @@ export function Revisions({
           </div>
         </div>
         {video != null && (
-          <LinkButton
+          <PageButton
+            capabilities={capabilities}
             variant="secondary"
             href={video}
             aria-label={`Watch revision ${String(number)}`}
-            onClick={(event) => follow(capabilities, event, video)}
           >
             Watch
-          </LinkButton>
+          </PageButton>
         )}
       </li>
     );
@@ -170,14 +170,9 @@ export function ShownRevisionLine({
         building={active}
         action={
           ready == null ? null : (
-            <LinkButton
-              variant="secondary"
-              size="sm"
-              href={ready.link}
-              onClick={(event) => follow(capabilities, event, ready.link)}
-            >
+            <PageButton capabilities={capabilities} variant="secondary" size="sm" href={ready.link}>
               Watch revision {ready.number}
-            </LinkButton>
+            </PageButton>
           )
         }
       >

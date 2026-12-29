@@ -22,8 +22,9 @@ import type { AppearanceCapability, CloudInertiaCapability } from "./capabilitie
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
-import { follow } from "./links.ts";
+import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
+import { InertiaLink } from "aula-inertia/react";
 
 /** What the bar shows, and what it does on a sign-out, a change of a choice or a copy. */
 export interface TopBarProps {
@@ -56,9 +57,9 @@ function Up({
   readonly archived: boolean;
 }) {
   return (
-    <a
+    <InertiaLink
+      capabilities={capabilities}
       href={up.href}
-      onClick={(event) => follow(capabilities, event, up.href)}
       className="flex h-9 min-w-0 items-center gap-1.5 rounded-md pr-2.5 pl-1.5 text-kumo-default no-underline hover:bg-kumo-tint upto640:h-11"
     >
       <CaretLeftIcon aria-hidden="true" className="size-4 flex-none" />
@@ -79,7 +80,7 @@ function Up({
           <span className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">{up.project}</span>
         </span>
       )}
-    </a>
+    </InertiaLink>
   );
 }
 
@@ -106,22 +107,18 @@ function LevelUp({
   const wide = draft == null ? "hidden md:block" : "hidden lg:block";
   return (
     <>
-      <a
+      <InertiaLink
+        capabilities={capabilities}
         href={href}
         aria-label={`Up to ${title}`}
-        onClick={(event) => follow(capabilities, event, href)}
         className="flex h-9 w-7 flex-none items-center justify-center rounded-md text-kumo-default hover:bg-kumo-tint focus-visible:-outline-offset-2"
       >
         <CaretLeftIcon aria-hidden="true" className="size-4" />
-      </a>
-      <a
-        href={up.href}
-        onClick={(event) => follow(capabilities, event, up.href)}
-        className={`${wide} shrink-[2] ${LEVEL}`}
-      >
+      </InertiaLink>
+      <InertiaLink capabilities={capabilities} href={up.href} className={`${wide} shrink-[2] ${LEVEL}`}>
         <span className="sr-only">Project </span>
         {up.project}
-      </a>
+      </InertiaLink>
       {/* The mark of the project stays when its name has no space. */}
       {archived && (
         <span className="mx-1 inline-flex flex-none">
@@ -131,13 +128,13 @@ function LevelUp({
       <span aria-hidden className={`${wide} flex-none text-kumo-subtle`}>
         /
       </span>
-      <a
+      <InertiaLink
+        capabilities={capabilities}
         href={href}
-        onClick={(event) => follow(capabilities, event, href)}
         className={`${LEVEL} font-semibold ${draft == null ? "" : "upto640:hidden"}`}
       >
         {title}
-      </a>
+      </InertiaLink>
     </>
   );
 }
@@ -152,13 +149,13 @@ export function DraftName({
   readonly level: TopBarLevel;
 }) {
   return (
-    <a
+    <InertiaLink
+      capabilities={capabilities}
       href={href}
-      onClick={(event) => follow(capabilities, event, href)}
       className="hidden min-w-0 rounded-md font-semibold wrap-anywhere text-kumo-default no-underline upto640:block"
     >
       {title}
-    </a>
+    </InertiaLink>
   );
 }
 
@@ -188,16 +185,11 @@ function Draft({
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
-      <LinkButton
-        variant="primary"
-        className={BAR_BUTTON}
-        href={draft.href}
-        onClick={(event) => follow(capabilities, event, draft.href)}
-      >
+      <PageButton capabilities={capabilities} variant="primary" className={BAR_BUTTON} href={draft.href}>
         <span>
           Review<span className="upto640:sr-only"> and publish</span>
         </span>
-      </LinkButton>
+      </PageButton>
     </div>
   );
 }
@@ -301,17 +293,17 @@ export function TopBar({
         className={`aula-top-bar w-full border-b border-kumo-line bg-kumo-base font-app text-[14px] leading-5 text-kumo-default ${FOCUS}`}
       >
         <div className={`flex h-12 w-full items-center gap-2 ${inner}`}>
-          <LinkButton
+          <PageButton
+            capabilities={capabilities}
             variant="ghost"
             shape="square"
             className={mark}
             href={data.home}
             aria-label="Home"
-            onClick={(event) => follow(capabilities, event, data.home)}
           >
             {/* The ink of the mark is below the centre of its box: move it up to the centre of the row. */}
             <Icon name="aula" className="size-5 -translate-y-0.5" />
-          </LinkButton>
+          </PageButton>
           <nav aria-label="Up" className="flex min-w-0 flex-1 items-center overflow-hidden">
             {up != null && level != null ? (
               <LevelUp capabilities={capabilities} up={up} draft={draft} archived={archived} level={level} />
@@ -327,17 +319,17 @@ export function TopBar({
           </nav>
           {draft != null && <Draft capabilities={capabilities} draft={draft} archived={archived} />}
           {next != null && (
-            <LinkButton
+            <PageButton
+              capabilities={capabilities}
               variant="secondary"
               className={BAR_BUTTON}
               href={next.link}
               title={next.title}
               aria-label={`Next: ${next.title}`}
-              onClick={(event) => follow(capabilities, event, next.link)}
             >
               <span className="upto640:sr-only">Next</span>
               <CaretRightIcon aria-hidden="true" className="-mr-1 size-4 upto640:mr-0" />
-            </LinkButton>
+            </PageButton>
           )}
           {children}
           <Profile

@@ -8,6 +8,7 @@
     "./playlist": "./src/playlist.tsx",
     "./playlist-page": "./src/playlist-page.tsx",
     "./up-link": "./src/up-link.tsx",
+    "./plain-click": "./src/plain-click.ts",
     "./page-header": "./src/page-header.tsx",
     "./kumo": "./src/kumo.ts",
     "./clock": "./src/clock.ts",

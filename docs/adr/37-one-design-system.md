@@ -20,7 +20,14 @@ The player and the aula-cloud web app look and behave as one product.
 
 ## Links
 
-**What opens a page is an `<a href>`.** A browser can then open it in a new tab and copy its address. A click listener that opens a page is not a link.
+**A move to a page is an `<a>` with the address of the page.** A browser can then open it in a new tab and copy its address. A button changes data, or the page that is open.
 
-- A row of a table or of a list that opens a page is a `LinkRow` of the web app. Its `RowLink` is the one link that covers the row. Each other link, button and menu of the row is in a `RowPart`, above that link.
-- In the web app, the lint refuses `onClick` on what is no button, link or menu item.
+| In the web app of aula-cloud | Component |
+| --- | --- |
+| A link to a page | `InertiaLink` |
+| A link to a page that looks as a button | `PageButton` |
+| A row of a table or of a list that opens a page | `LinkRow`. Its `RowLink` is the one link that covers the row. Each other link, button and menu of the row is in a `RowPart`, above that link. |
+| A link to an address that is no page of the app: a file, the sign-in | Kumo's `LinkButton`, or `DropdownMenu.LinkItem` in a menu |
+
+- A plain click on a link to a page is a visit. Each other click is for the browser. `plainClick` of `aula-ui` is the one place with this rule.
+- The lint refuses each other way: an `<a>`, a visit from code, `window.open`, and `onClick` on what is no button, link or menu item. `oxlint.config.ts` has the few files that visit a page from code.

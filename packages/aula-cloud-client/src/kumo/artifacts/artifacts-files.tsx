@@ -20,7 +20,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Badge, Button, DropdownMenu, Tabs, cn } from "@cloudflare/kumo";
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  LinkButton,
+  Tabs,
+  cn,
+} from "@cloudflare/kumo";
 import { ArtifactsFileIcon } from "./artifacts-file-icon";
 import { CodeView, MAX_LINES } from "./artifacts-code";
 import {
@@ -66,8 +73,6 @@ import {
 import type { ArtifactsFile, ArtifactsTreeEntry } from "./artifacts-types";
 import {
   baseName,
-  downloadFile,
-  plainTextUrl,
   countLines,
   formatBytes,
   joinPath,
@@ -368,17 +373,8 @@ export interface ArtifactsFileViewProps {
   readme?: boolean;
 }
 
-/** A file can be downloaded from its raw URL, or as its text. Binary text is empty, so not then. */
-export const canDownload = (data: ArtifactsFile) =>
-  Boolean(data.url) || !data.isBinary;
-
-function viewRaw(data: ArtifactsFile) {
-  // A remote download URL may serve HTML or SVG as an active document.
-  const url = plainTextUrl(data);
-  window.open(url, "_blank", "noopener,noreferrer");
-  // Let the new tab finish navigating before releasing the object URL.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+/** A file can be downloaded from its raw URL. */
+export const canDownload = (data: ArtifactsFile) => Boolean(data.url);
 
 /** The toolbar and phone sheet only act on a file displayed in the viewer.
  * A README below a directory listing is a separate, read-only excerpt. */
@@ -533,22 +529,24 @@ function LargeTextFile({ file, size }: { file: ArtifactsFile; size: number }) {
             {labels.largeFileHint}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button
+            <LinkButton
               variant="primary"
               className={actionSize}
-              onClick={() => viewRaw(file)}
+              href={file.url}
+              target="_blank"
             >
               {labels.viewRaw}
               <ArrowSquareOutIcon />
-            </Button>
-            <Button
+            </LinkButton>
+            <LinkButton
               variant="secondary"
               className={actionSize}
               icon={<DownloadSimpleIcon />}
-              onClick={() => downloadFile(file)}
+              href={file.url}
+              download={baseName(file.path)}
             >
               {labels.download}
-            </Button>
+            </LinkButton>
           </div>
         </>
       }
@@ -623,12 +621,14 @@ function FileActions({
               {labels.copyPath}
             </DropdownMenu.Item>
             {canDownload(file) && (
-              <DropdownMenu.Item
+              <DropdownMenu.LinkItem
                 icon={<DownloadSimpleIcon className="size-3.5" />}
-                onClick={() => downloadFile(file)}
+                href={file.url}
+                download={baseName(file.path)}
+                closeOnClick
               >
                 {labels.download}
-              </DropdownMenu.Item>
+              </DropdownMenu.LinkItem>
             )}
           </DropdownMenu.Group>
         </DropdownMenu.Content>
@@ -844,7 +844,7 @@ function FileViewInner({
                 className="shrink-0 @max-[640px]/artifacts:hidden"
               />
               {canDownload(data) && (
-                <Button
+                <LinkButton
                   size="sm"
                   shape="square"
                   variant="ghost"
@@ -852,7 +852,8 @@ function FileViewInner({
                   icon={<DownloadSimpleIcon />}
                   aria-label={labels.download}
                   title={labels.download}
-                  onClick={() => downloadFile(data)}
+                  href={data.url}
+                  download={baseName(data.path)}
                 />
               )}
             </div>
@@ -915,14 +916,15 @@ function FileViewInner({
                     {labels.showAllLines(lines.length)}
                   </Button>
                   {canDownload(data) && (
-                    <Button
+                    <LinkButton
                       size="sm"
                       variant="ghost"
                       icon={<DownloadSimpleIcon />}
-                      onClick={() => downloadFile(data)}
+                      href={data.url}
+                      download={baseName(data.path)}
                     >
                       {labels.download}
-                    </Button>
+                    </LinkButton>
                   )}
                 </div>
               </div>

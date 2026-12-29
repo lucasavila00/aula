@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
@@ -17,8 +18,11 @@ import type {
   ErrorProps,
   HistoryProps,
   IssuesProps,
+  ListedHomeProps,
+  ListedProjectProps,
   OrgDraftsProps,
   OrgIssuesProps,
+  OrgsProps,
   NarrationUrlsProps,
   PeopleProps,
   ProjectProps,
@@ -81,6 +85,9 @@ const {
   errorConflict,
   errorNotFound,
   historyTypicalWriter,
+  listedHome,
+  listedProject,
+  orgs,
   projectCodeModeOff,
   settingsPrivate,
   versionTypicalWriter,
@@ -105,6 +112,9 @@ const {
   errorConflict: ErrorProps;
   errorNotFound: ErrorProps;
   historyTypicalWriter: HistoryProps;
+  listedHome: ListedHomeProps;
+  listedProject: ListedProjectProps;
+  orgs: OrgsProps;
   settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
@@ -1162,43 +1172,50 @@ const FILE_RUN: RunProps["run"] = {
   rawLog: `${FILE_PAGE}/log.txt`,
 };
 
+const { bar, head } = branchChangesCodeMode;
+const lists = {
+  bar,
+  head,
+  queue: { running: 0, runs: [] },
+  runs: { items: [], previousCursor: null, nextCursor: null },
+};
+const allRuns: RunsProps = { ...lists, org: "acme", orgName: "Acme", openItems: { drafts: 0, issues: 0 } };
+const projectRuns: ProjectRunsProps = { ...lists, project: projectCodeModeOff.project };
+const downloadRun: RunProps = { ...RUNNING, run: FILE_RUN };
+const commitPage: CommitProps = {
+  bar,
+  head,
+  org: "acme",
+  address: "demo-videos",
+  name: "Add the docs page",
+  branch: "feature/add-docs",
+  commit: {
+    parent: null,
+    video: null,
+    build: null,
+    hash: RUNNING.commit,
+    subject: "Add the docs page",
+    body: "",
+    author: "ana@acme.test",
+    time: "2026-12-22T16:59:00.000Z",
+    check: null,
+  },
+  newest: null,
+  changes: null,
+  base: { kind: "first" },
+  codeChanges: { files: [], omitted: 0 },
+  info: null,
+};
+
+/** The log of a run with no line. */
+const noLog = (_: string, response: ServerResponse): void => {
+  const log: RunLog = { lines: [], next: 0, until: 0 };
+  response.end(JSON.stringify(log));
+};
+
 test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
   page,
 }) => {
-  const { bar, head } = branchChangesCodeMode;
-  const lists = {
-    bar,
-    head,
-    queue: { running: 0, runs: [] },
-    runs: { items: [], previousCursor: null, nextCursor: null },
-  };
-  const allRuns: RunsProps = { ...lists, org: "acme", orgName: "Acme", openItems: { drafts: 0, issues: 0 } };
-  const projectRuns: ProjectRunsProps = { ...lists, project: projectCodeModeOff.project };
-  const run: RunProps = { ...RUNNING, run: FILE_RUN };
-  const commit: CommitProps = {
-    bar,
-    head,
-    org: "acme",
-    address: "demo-videos",
-    name: "Add the docs page",
-    branch: "feature/add-docs",
-    commit: {
-      parent: null,
-      video: null,
-      build: null,
-      hash: RUNNING.commit,
-      subject: "Add the docs page",
-      body: "",
-      author: "ana@acme.test",
-      time: "2026-12-22T16:59:00.000Z",
-      check: null,
-    },
-    newest: null,
-    changes: null,
-    base: { kind: "first" },
-    codeChanges: { files: [], omitted: 0 },
-    info: null,
-  };
   const home = ["People Admin", "Narration URLs Admin", "Runs Code mode"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
@@ -1226,9 +1243,9 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     "project-runs": ["ProjectRuns", projectRuns, project],
     code: ["Code", codeTreeWriter, project],
     file: ["Code", codeFileWriter, project],
-    run: ["Run", run, [], "Code mode"],
+    run: ["Run", downloadRun, [], "Code mode"],
     commits: ["Commits", commitsFrom(0), [], "Code mode"],
-    commit: ["Commit", commit, [], "Code mode"],
+    commit: ["Commit", commitPage, [], "Code mode"],
     draft: ["Branch", branchChangesCodeMode, views],
     version: ["Version", versionTypicalWriter, views],
     video: ["Video", plain(videoIssues), []],
@@ -1241,13 +1258,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     ([name, [component, props]]) =>
       [`/acme/${name}`, { component, props: () => ({ ...props, bar: { ...props.bar, ...as } }) }] as const,
   );
-  const noLog: RunLog = { lines: [], next: 0, until: 0 };
-  await using server = await appServer(
-    { version: "1.0.0", visits: [] },
-    Object.fromEntries(shown),
-    () => true,
-    (_, response) => response.end(JSON.stringify(noLog)),
-  );
+  await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
   const main = page.getByRole("main");
   const tag = /^(Admin|Code mode)$/;
   const tabs = main.getByRole("tab").filter({ has: page.getByText(tag) });
@@ -1280,6 +1291,290 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
       if (level === "write") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
   }
+});
+
+/** The page of a text file that is too large to show, with its links. */
+const LARGE_FILE = "/acme/projects/demo-videos/blob/main/src/large.tsx";
+const RAW_FILE = "/acme/projects/demo-videos/raw/8831a6c/src/pages.tsx";
+const codeLargeFile: CodeProps = {
+  ...codeFileWriter,
+  file: { kind: "text", text: "export const one = 1;\n", size: 2_000_000, url: RAW_FILE },
+};
+
+/** What a person can press that is no link. */
+const CONTROLS = [
+  "button",
+  "summary",
+  "[type=checkbox]",
+  "[type=radio]",
+  ...["button", "tab", "menuitem", "menuitemradio", "menuitemcheckbox", "option", "combobox", "switch"].map(
+    (role) => `[role=${role}]`,
+  ),
+].join();
+
+/** The page of a video with no player. A message to the player needs the origin of its frame. */
+const withNoPlayer = (props: VideoProps): VideoProps => ({ ...props, frame: "/no-player" });
+
+/** A control of a page, with its key. The controls of two rows of a list have the same key. */
+interface Control {
+  name: string;
+  key: string;
+  inBar: boolean;
+}
+
+/** A page that just loaded, and the presses to do on it: the last one after those that make it show. */
+interface Visit {
+  path: string;
+  presses: Control[];
+}
+
+/** The controls of the page that a person can press, with their elements: with an open dialog or menu, only those in it. */
+const controlsOf = (page: Page) =>
+  page.evaluateHandle((selector) => {
+    const open = [...document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+      .at(-1);
+    return [...document.querySelectorAll(selector)].flatMap((element) => {
+      const off = element.matches(":disabled, [aria-disabled=true]");
+      if (off || element.closest("a[href], [inert], [aria-hidden=true]") != null) return [];
+      if (open?.contains(element) === false || !element.checkVisibility({ visibilityProperty: true })) return [];
+      const name = (element.getAttribute("aria-label") ?? element.textContent).trim();
+      const start = name.split(/\s+/).slice(0, 2).join(" ");
+      const key = `${element.tagName} ${element.role ?? ""} ${element.className} ${start}`;
+      return [{ element, control: { name, key, inBar: element.closest(".aula-top-bar") != null } }];
+    });
+  }, CONTROLS);
+
+/** Waits until the page ended its own changes: for three frames nothing changes or scrolls, no menu or dialog opens or
+ * closes, and no part waits for its data. */
+const settled = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const popups = ["dialog", "alertdialog", "menu", "listbox"].map((role) => `[role=${role}][data-closed]`);
+        const changing = ["[data-starting-style]", "[data-ending-style]", "[aria-busy=true]", "[data-status=loading]"];
+        const parts = [...popups, ...changing].join();
+        let still = 0;
+        const changed = (): void => {
+          still = 0;
+        };
+        const observer = new MutationObserver(changed);
+        observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+        document.addEventListener("scroll", changed, { capture: true });
+        let start = 0;
+        const frame = (now: number): void => {
+          if (start === 0) start = now;
+          // A closed panel that the find of the browser can open keeps `data-starting-style`, and changes no more.
+          const part = [...document.querySelectorAll(parts)].find(
+            (one) => one.closest("[hidden]") == null && one.checkVisibility(),
+          );
+          still = part == null ? still + 1 : 0;
+          if (still <= 3 && now - start < 5000) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          observer.disconnect();
+          document.removeEventListener("scroll", changed, { capture: true });
+          if (still > 3) done();
+          else
+            fail(new Error(`the page changes for more than 5 s: ${part?.outerHTML.slice(0, 200) ?? "no known part"}`));
+        };
+        requestAnimationFrame(frame);
+      }),
+  );
+
+test("only a link opens a page or a tab: no press on a button, a tab, a menu item or a row does", async ({
+  context,
+}) => {
+  // It loads a page for each press, about 140 times.
+  test.setTimeout(120_000);
+  const project = "/acme/projects/demo-videos";
+  const pages: Record<string, [component: string, props: object]> = {
+    "/": ["Orgs", orgs],
+    "/listed": ["ListedHome", listedHome],
+    "/listed/projects/demo-videos": ["ListedProject", listedProject],
+    "/acme/error": ["Error", errorConflict],
+    "/acme": ["Videos", homeWithArchived],
+    "/acme/activity": ["Activity", activityFrom("all", 10)],
+    "/acme/drafts": ["OrgDrafts", orgDrafts],
+    "/acme/issues": ["OrgIssues", orgIssues],
+    "/acme/people": ["People", people],
+    "/acme/narration-urls": ["NarrationUrls", narrationUrls],
+    "/acme/runs": ["Runs", allRuns],
+    [project]: ["Project", projectCodeModeOff],
+    [`${project}/drafts`]: ["Branches", manyDrafts],
+    [`${project}/issues`]: ["Issues", projectIssues],
+    [`${project}/history`]: ["History", happyHistory],
+    [`${project}/downloads`]: ["Downloads", downloadsPlain],
+    [`${project}/settings`]: ["ProjectSettings", settingsPrivate],
+    [`${project}/runs`]: ["ProjectRuns", projectRuns],
+    [RUN_PAGE]: ["Run", RUNNING],
+    [CODE]: ["Code", codeTreeWriter],
+    [FILE]: ["Code", codeFileWriter],
+    [LARGE_FILE]: ["Code", codeLargeFile],
+    [COMMITS]: ["Commits", commitsFrom(0)],
+    [`${project}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
+    [`${project}/drafts/a`]: ["Branch", draftInReview],
+    [`${project}/drafts/b`]: ["Branch", branchChangesCodeMode],
+    [`${project}/history/1`]: ["Version", versionTypicalWriter],
+    [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
+    [`${project}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
+  };
+  const shown = Object.entries(pages).map(
+    ([path, [component, props]]) => [path, { component, props: () => props }] as const,
+  );
+  await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
+  // The button that copies a text.
+  await context.grantPermissions(["clipboard-write"]);
+  const wrong: string[] = [];
+  /** A tab of the browser. The function loads a page, does the presses, and gives the controls that show then. */
+  const openTab = async () => {
+    const page = await context.newPage();
+    let [path, pressed] = ["", ""];
+    page.on("request", (request) => {
+      if (request.method() !== "GET" || request.frame() !== page.mainFrame()) return;
+      if (!request.isNavigationRequest() && request.headers()["x-inertia"] == null) return;
+      const asked = new URL(request.url()).pathname;
+      if (asked !== path) wrong.push(`${path}: ${pressed} asks for ${asked}`);
+    });
+    page.on("popup", () => wrong.push(`${path}: ${pressed} opens a tab`));
+    return async (visit: Visit): Promise<Control[]> => {
+      const { presses } = visit;
+      // The page before this one loads itself again no more (`ReloadPage`), and this one is no reload: a reload keeps its tab.
+      await page.goto("about:blank");
+      [path, pressed] = [visit.path, presses.map(({ name }) => name).join(", then ")];
+      await page.goto(new URL(path, server.url).href);
+      await expect(page.getByRole("banner"), path).toBeVisible();
+      await settled(page);
+      for (const { key, name } of presses) {
+        // The element, and not its place in the page: a menu that goes away moves the places of all after it.
+        const controls = await controlsOf(page);
+        const found = await controls.evaluateHandle(
+          (all, of) => all.find(({ control }) => control.key === of)?.element,
+          key,
+        );
+        const element = found.asElement();
+        if (element == null) throw new Error(`${path}: ${pressed}: the page has no ${name}`);
+        await element.click({ timeout: 5000 });
+        await settled(page);
+      }
+      const controls = await (await controlsOf(page)).evaluate((all) => all.map((one) => one.control));
+      if (presses.length > 0) return controls;
+      // A row with a listener for the click, at a place of it that is no link.
+      pressed = "a row";
+      await page.locator("tr, li").evaluateAll((rows) => {
+        for (const row of rows) row.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      });
+      await settled(page);
+      return controls;
+    };
+  };
+  const tabs = await Promise.all(Array.from({ length: 6 }, openTab));
+  const known = new Set<string>();
+  let round: Visit[] = Object.keys(pages).map((path) => ({ path, presses: [] }));
+  while (round.length > 0) {
+    const shows = new Map<Visit, Control[]>();
+    const queue = [...round];
+    await Promise.all(
+      tabs.map(async (controlsAfter) => {
+        for (let visit = queue.shift(); visit != null; visit = queue.shift())
+          shows.set(visit, await controlsAfter(visit));
+      }),
+    );
+    // In the order of the pages, not in that of the tabs: each run then presses the same controls on the same pages.
+    round = round.flatMap((visit) =>
+      (shows.get(visit) ?? []).flatMap((control) => {
+        const { path, presses } = visit;
+        // A control that shows after a press can be one that another page has: they are the same component.
+        const id = presses.length > 0 || control.inBar ? control.key : `${pages[path]?.[0] ?? ""} ${control.key}`;
+        if (known.has(id)) return [];
+        known.add(id).add(control.key);
+        return [{ path, presses: [...presses, control] }];
+      }),
+    );
+  }
+  expect(wrong).toEqual([]);
+  expect(known.size).toBeGreaterThan(100);
+});
+
+test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
+  const path = "/acme/projects/demo-videos/drafts/b";
+  const shown = { [path]: { component: "Branch", props: () => branchChangesCodeMode } };
+  await using server = await appServer({ version: "1.0.0", visits: [] }, shown, () => true);
+  await page.goto(new URL(path, server.url).href);
+  await page.getByRole("button", { name: "Diff options" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await settled(page);
+  const covered = await page.getByRole("menuitemradio").evaluateAll((items) =>
+    items.flatMap((item) => {
+      const { x, y, width, height } = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(x + width / 2, y + height / 2)) ? [] : [item.textContent];
+    }),
+  );
+  expect(covered).toEqual([]);
+});
+
+test("a middle click on each kind of link opens its page in a new tab, and Download saves the file", async ({
+  page,
+  context,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const [error, project] = ["/acme/error", "/acme/projects/demo-videos"];
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      [project]: { component: "Project", props: () => projectCodeModeOff },
+      [error]: { component: "Error", props: () => ({ ...errorNotFound, back: "/acme" }) },
+      [LARGE_FILE]: { component: "Code", props: () => codeLargeFile },
+      [FOLDER]: { component: "Code", props: () => codeTreeWriter },
+      [VIDEO_PAGE]: { component: "Video", props: () => withNoPlayer(videoTypical) },
+    },
+    () => true,
+  );
+  // The headers of a file of a repository, as the server sends them (pages/code.rs of aula-cloud-bff).
+  await context.route(`**${RAW_FILE}`, (route) =>
+    route.fulfill({
+      body: "export const one = 1;\n",
+      contentType: "text/plain;charset=utf-8",
+      headers: { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
+    }),
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  const main = page.getByRole("main");
+  const links: [kind: string, from: string, link: Locator, to: string][] = [
+    ["InertiaLink", project, page.getByRole("navigation", { name: "Up" }).getByRole("link").first(), "/acme"],
+    ["PageButton", error, main.getByRole("link", { name: "Go back" }), "/acme"],
+    ["PageButton of the bar", project, page.getByRole("banner").getByRole("link", { name: "Home" }), "/acme"],
+    ["card of a video", project, main.locator("a[data-id]").first(), VIDEO_PAGE],
+    ["link of the code browser", LARGE_FILE, main.getByRole("link", { name: "src", exact: true }), FOLDER],
+    ["View raw", LARGE_FILE, main.getByRole("link", { name: "View raw" }), RAW_FILE],
+  ];
+  for (const [kind, from, link, to] of links) {
+    await page.goto(at(from));
+    app.visits.length = 0;
+    const tab = context.waitForEvent("page", { timeout: 5000 });
+    await link.click({ button: "middle", timeout: 5000 });
+    const opened = await tab;
+    await expect(opened, kind).toHaveURL(at(to));
+    await expect(opened.locator(to === RAW_FILE ? "pre" : "main"), kind).toBeVisible();
+    await opened.close();
+    await expect(page, kind).toHaveURL(at(from));
+    expect(app.visits, kind).toEqual([]);
+  }
+  // The page of the file is open. Its two links with the name Download: below "View raw", and in the menu of the file.
+  for (const inMenu of [false, true]) {
+    if (inMenu) await page.getByRole("button", { name: "File actions" }).click();
+    const link = inMenu
+      ? page.getByRole("menuitem", { name: "Download" })
+      : main.getByRole("link", { name: "Download", exact: true }).last();
+    await expect(link).toHaveAttribute("href", RAW_FILE);
+    const saved = page.waitForEvent("download", { timeout: 5000 });
+    await link.click();
+    expect((await saved).suggestedFilename()).toBe("pages.tsx");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  await expect(page).toHaveURL(at(LARGE_FILE));
 });
 
 test("the tab Runs has the runs of builds and of downloads", async ({ page }) => {

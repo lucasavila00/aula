@@ -43,7 +43,6 @@ import type {
 } from "./artifacts-types";
 import {
   baseName,
-  downloadFile,
   defaultCloneCommands,
   httpsRemote,
   NAME_MAX_LENGTH,
@@ -291,51 +290,65 @@ export function ArtifactsRepoMenu({ className }: { className?: string }) {
   );
 }
 
-/** One row of the phone action sheet. */
+/** One row of the phone action sheet: a button, or the link that saves a file. */
+// aula: `href` and `download`.
 export function SheetAction({
   icon: Icon,
   label,
   hint,
   danger,
   disabled,
-  onClick,
+  ...action
 }: {
   icon: typeof TerminalIcon;
   label: string;
   hint?: string;
   danger?: boolean;
   disabled?: boolean;
-  onClick: () => void;
-}) {
+} & (
+  | { onClick: () => void }
+  | { href: string | undefined; download: string }
+)) {
+  const row = (
+    <>
+      <Icon
+        aria-hidden
+        className={cn(
+          "size-5 shrink-0",
+          danger ? "text-kumo-danger" : "text-kumo-subtle",
+        )}
+      />
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate">{label}</span>
+        {hint && (
+          <ArtifactsFileLabel
+            name={hint}
+            className="text-sm text-kumo-subtle"
+          />
+        )}
+      </span>
+    </>
+  );
   return (
     <li>
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        className={cn(
-          SHEET_ROW_CLASSES,
-          "disabled:cursor-default disabled:opacity-50",
-          danger && "text-kumo-danger",
-        )}
-      >
-        <Icon
-          aria-hidden
+      {"href" in action ? (
+        <a {...action} className={SHEET_ROW_CLASSES}>
+          {row}
+        </a>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          {...action}
           className={cn(
-            "size-5 shrink-0",
-            danger ? "text-kumo-danger" : "text-kumo-subtle",
+            SHEET_ROW_CLASSES,
+            "disabled:cursor-default disabled:opacity-50",
+            danger && "text-kumo-danger",
           )}
-        />
-        <span className="grid min-w-0 flex-1">
-          <span className="truncate">{label}</span>
-          {hint && (
-            <ArtifactsFileLabel
-              name={hint}
-              className="text-sm text-kumo-subtle"
-            />
-          )}
-        </span>
-      </button>
+        >
+          {row}
+        </button>
+      )}
     </li>
   );
 }
@@ -430,7 +443,8 @@ function RepoActionRows({
           <SheetAction
             icon={DownloadSimpleIcon}
             label={labels.download}
-            onClick={() => downloadFile(file)}
+            href={file.url}
+            download={baseName(file.path)}
           />
         )}
       </ul>,
