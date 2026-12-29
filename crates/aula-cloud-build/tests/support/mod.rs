@@ -37,6 +37,8 @@ pub struct Shared {
     /// The speech server does not speak the sentences that have this text, and gives this status. With no status, it
     /// gives no answer until this changes.
     pub unspoken: watch::Sender<Option<(&'static str, Option<StatusCode>)>>,
+    /// While it is true, the registry gives no tarball: the requests wait.
+    pub holds_tarballs: watch::Sender<bool>,
 }
 
 /// An install, its project and its servers.
@@ -263,25 +265,27 @@ impl Server {
     /// Makes `name` the one package of the project, with `package` as its package.json.
     pub fn package(&mut self, name: &str, package: &Value) {
         let archive = tarball(&[("package/package.json", package.to_string().as_bytes())]);
-        self.lock(name, &archive, |_| ());
+        self.lock(&[name], &archive, |_| ());
     }
 
-    /// Makes the tarball `archive` the one package `name` of the project. `change` changes its entry in
+    /// Makes `names` the packages of the project, each one with the tarball `archive`. `change` changes their entries in
     /// package-lock.json.
-    pub fn lock(&mut self, name: &str, archive: &[u8], change: impl Fn(&mut Value)) {
-        let path = format!("{name}/-/package-1.0.0.tgz");
-        let mut entry = json!({
-            "version": "1.0.0",
-            "resolved": format!("https://registry.npmjs.org/{path}"),
-            "integrity": Integrity::from(archive).to_string(),
-        });
-        change(&mut entry);
-        self.shared.files.lock().unwrap().insert(format!("/registry/{path}"), archive.to_vec());
-        let dependencies = json!({ "dependencies": { name: "1.0.0" } });
-        let lock = json!({
-            "lockfileVersion": 3,
-            "packages": { "": dependencies, format!("node_modules/{name}"): entry },
-        });
+    pub fn lock(&mut self, names: &[&str], archive: &[u8], change: impl Fn(&mut Value)) {
+        let dependencies: BTreeMap<_, _> = names.iter().map(|name| (*name, "1.0.0")).collect();
+        let dependencies = json!({ "dependencies": dependencies });
+        let mut packages = BTreeMap::from([(String::new(), dependencies.clone())]);
+        for name in names {
+            let path = format!("{name}/-/package-1.0.0.tgz");
+            let mut entry = json!({
+                "version": "1.0.0",
+                "resolved": format!("https://registry.npmjs.org/{path}"),
+                "integrity": Integrity::from(archive).to_string(),
+            });
+            change(&mut entry);
+            self.shared.files.lock().unwrap().insert(format!("/registry/{path}"), archive.to_vec());
+            packages.insert(format!("node_modules/{name}"), entry);
+        }
+        let lock = json!({ "lockfileVersion": 3, "packages": packages });
         self.files.insert("package.json".to_owned(), dependencies.to_string());
         self.files.insert("package-lock.json".to_owned(), lock.to_string());
     }
@@ -327,6 +331,20 @@ impl Server {
         let speech = Some(self.speech.clone());
         let commit = Commit { git, id, subject: "a commit", speech };
         build(&self.install, commit, &work, happens).await
+    }
+
+    /// The packages that the builds asked of the registry since the last call, in the order of their names.
+    pub fn asked_packages(&self) -> Vec<String> {
+        let mut requests = self.shared.requests.lock().unwrap();
+        let mut packages: Vec<_> = requests
+            .extract_if(.., |request| request.contains("/registry/"))
+            .map(|request| {
+                let path = request.strip_prefix("GET /registry/").unwrap();
+                path.split("/-/").next().unwrap().to_owned()
+            })
+            .collect();
+        packages.sort();
+        packages
     }
 
     /// The requests for a sentence, in the order of their texts.
@@ -422,6 +440,9 @@ async fn found(
             }
             _ => (StatusCode::OK, tone(&body)),
         };
+    }
+    if uri.path().ends_with(".tgz") {
+        shared.holds_tarballs.subscribe().wait_for(|holds| !holds).await.unwrap();
     }
     let kept = shared.cdn.get(uri.path()).map(|file| fs::read(file).unwrap());
     match kept.or_else(|| shared.files.lock().unwrap().get(uri.path()).cloned()) {

@@ -522,6 +522,8 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     "{",
     '{ "caches": {} }',
     '{ "cache": { "music": {} } }',
+    // Only aula-cloud keeps packages.
+    '{ "cache": { "packages": { "maxGigabytes": 5, "unusedDays": 30 } } }',
     speechLimit('{ "maxGigabytes": 20 }'),
     speechLimit('{ "maxGigabytes": 0, "unusedDays": 90 }'),
     speechLimit('{ "maxGigabytes": 20, "unusedDays": 2 }'),
@@ -540,6 +542,8 @@ test("a wrong settings file of the computer stops a command", { timeout: 10_000,
     error: the settings file <file> is wrong: caches: unknown field \`caches\`, expected \`cache\` or \`limits\` on line 1 column 1
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: cache.music: unknown field \`music\`, expected one of \`speech\`, \`measured\`, \`check\`, \`draw\`, \`mix\`, \`render\`, \`sound\` on line 1 column 12
+      fix: correct the file, or remove it
+    error: the settings file <file> is wrong: cache.packages: unknown field \`packages\`, expected one of \`speech\`, \`measured\`, \`check\`, \`draw\`, \`mix\`, \`render\`, \`sound\` on line 1 column 12
       fix: correct the file, or remove it
     error: the settings file <file> is wrong: cache.speech: missing field \`unusedDays\` on line 1 column 24
       fix: correct the file, or remove it

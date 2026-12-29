@@ -2,11 +2,14 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{self, BufReader, Read as _};
+use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
+use aula_contract::PACKAGES_FOLDER;
 use aula_diagnostic::plural;
+use cached_dag::{Claim, Disk, LockFiles, claim_as, kept_file, mark_used};
 use flate2::read::MultiGzDecoder;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde::Deserialize;
@@ -74,34 +77,44 @@ struct Tarball {
     folder: String,
     url: Url,
     integrity: Integrity,
+    /// The file that keeps it for all the builds. Its name comes from the URL and the hash of the lock file, so another
+    /// version is another file.
+    kept: PathBuf,
 }
 
-/// Installs the packages of the lock file in `node_modules` of `project`.
+/// Installs the packages of the lock file in `node_modules` of `project`. Only a package that no build used before comes from
+/// the registry.
 pub async fn install(
     install: &Install,
     work: &Work,
     project: &Path,
     say: Say<'_>,
 ) -> Result<(), BuildFailure> {
-    let archives = work.path().join("packages");
-    let (registry, from, folder) = (install.registry.clone(), project.to_owned(), archives.clone());
+    let (registry, from) = (install.registry.clone(), project.to_owned());
+    let packages = install.cache.join(PACKAGES_FOLDER);
     let tarballs = work.blocking(move || {
-        let tarballs = tarballs(&registry, &from).map_err(BuildFailure::failed)?;
+        let tarballs = tarballs(&registry, &packages, &from).map_err(BuildFailure::failed)?;
         // The commit can have the folder, or a link in its place.
         let modules = from.join("node_modules");
         if modules.symlink_metadata().is_ok() {
             fs::remove_dir_all(&modules)?;
         }
-        fs::create_dir(folder)?;
-        Ok(tarballs)
+        let mut here = 0;
+        for tarball in &tarballs {
+            here += usize::from(is_here(&tarball.kept)?);
+        }
+        Ok((tarballs, here))
     });
-    let tarballs = tarballs.await?;
+    let (tarballs, here) = tarballs.await?;
     let count = tarballs.len();
-    say(&format!("package-lock.json has {} to install", plural(count, "package", "packages")));
-    let all = stream::iter(tarballs.into_iter().enumerate()).map(|(number, tarball)| {
-        let archive = archives.join(number.to_string());
-        one(install, work, tarball, archive, project)
-    });
+    say(&format!(
+        "package-lock.json has {}: {}, {} from npm",
+        plural(count, "package", "packages"),
+        plural(here, "is here", "are here"),
+        plural(count - here, "comes", "come"),
+    ));
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let all = stream::iter(tarballs).map(|tarball| one(install, work, &disk, tarball, project));
     let mut all = all.buffer_unordered(AT_ONCE);
     let all = async {
         let mut done = 0;
@@ -114,8 +127,18 @@ pub async fn install(
     within(Step::NpmCi, TIME, all).await
 }
 
-/// The packages of the lock file, or the line that says why this server does not install them.
-fn tarballs(registry: &Url, project: &Path) -> Result<Vec<Tarball>, String> {
+/// Whether the package `kept` is there. The build unpacks it only later, so this is a use of the file: the cleaning keeps it.
+fn is_here(kept: &Path) -> io::Result<bool> {
+    match File::open(kept) {
+        Ok(file) => mark_used(&file).map(|()| true),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// The packages of the lock file, which the folder `packages` keeps, or the line that says why this server does not install
+/// them.
+fn tarballs(registry: &Url, packages: &Path, project: &Path) -> Result<Vec<Tarball>, String> {
     let wanted: Dependencies = json(project, "package.json")?;
     if project.join("package-lock.json").symlink_metadata().is_err() {
         return Err(
@@ -136,14 +159,19 @@ fn tarballs(registry: &Url, project: &Path) -> Result<Vec<Tarball>, String> {
             ));
         }
     }
-    let packages = lock.packages.into_iter();
-    packages
-        .filter_map(|(folder, package)| tarball(registry, folder, package).transpose())
+    let locked = lock.packages.into_iter();
+    locked
+        .filter_map(|(folder, package)| tarball(registry, packages, folder, package).transpose())
         .collect()
 }
 
 /// The tarball of the package `folder`: `None` when there is nothing to install.
-fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Tarball>, String> {
+fn tarball(
+    registry: &Url,
+    packages: &Path,
+    folder: String,
+    package: Package,
+) -> Result<Option<Tarball>, String> {
     if package.link || !in_node_modules(&folder) {
         return Err(format!(
             "{folder} is a folder of the project: aula-cloud installs only packages of {REGISTRY}"
@@ -167,7 +195,8 @@ fn tarball(registry: &Url, folder: String, package: Package) -> Result<Option<Ta
     // Not `Url::join`: the path can be a whole URL.
     let url = Url::parse(&format!("{registry}{path}"))
         .map_err(|error| format!("{folder} is from {resolved:?}: {error}"))?;
-    Ok(Some(Tarball { folder, url, integrity }))
+    let kept = kept_file(packages, &(&resolved, &integrity));
+    Ok(Some(Tarball { folder, url, integrity, kept }))
 }
 
 /// Whether `folder` is `node_modules/<name>`, also in another package, with no part that leaves it.
@@ -176,28 +205,39 @@ fn in_node_modules(folder: &str) -> bool {
         && folder.starts_with("node_modules/")
 }
 
-/// Downloads `tarball` to `archive`, checks it and unpacks it: its folder.
+/// Unpacks `tarball`: its folder. When the server does not have it, this downloads it and checks it first, or waits for the
+/// build that does.
 async fn one(
     install: &Install,
     work: &Work,
+    disk: &Arc<dyn LockFiles>,
     tarball: Tarball,
-    archive: PathBuf,
     project: &Path,
 ) -> Result<String, BuildFailure> {
-    let Tarball { folder, url, integrity } = tarball;
-    registry::tarball(install, &url, integrity, &folder, &archive).await?;
+    let Tarball { folder, url, integrity, kept } = tarball;
+    let claimed = claim_as(disk, &kept, || File::open(&kept), async || Ok::<_, BuildFailure>(()));
+    let archive = match claimed.await? {
+        Claim::Here(archive) => archive,
+        Claim::Own(making, ()) => {
+            let mut file = making.file()?.into();
+            registry::tarball(install, &url, integrity, &folder, &mut file).await?;
+            // No build checks the hash again: the bytes are on the disk before the file has its name.
+            file.sync_all().await?;
+            making.finish()?;
+            File::open(&kept)?
+        }
+    };
     let to = project.join(&folder);
     let unpacked = work.blocking(move || {
-        let unpacked = unpack(&archive, &to).and_then(|()| fs::remove_file(&archive));
-        unpacked.map_err(|error| BuildFailure::failed(format!("{folder}: {error}")))?;
+        unpack(archive, &to).map_err(|error| BuildFailure::failed(format!("{folder}: {error}")))?;
         Ok(folder)
     });
     unpacked.await
 }
 
 /// Unpacks a tarball of npm: the files below its one top folder, whose name can be any.
-fn unpack(archive: &Path, to: &Path) -> io::Result<()> {
-    let plain = MultiGzDecoder::new(BufReader::new(File::open(archive)?)).take(LARGEST);
+fn unpack(archive: File, to: &Path) -> io::Result<()> {
+    let plain = MultiGzDecoder::new(BufReader::new(archive)).take(LARGEST);
     for entry in Archive::new(plain).entries()? {
         let mut entry = entry?;
         let path = entry.path()?.into_owned();

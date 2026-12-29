@@ -53,7 +53,7 @@ To watch a video and to build a video have different needs:
 | --- | --- | --- |
 | Postgres and `data` | What nobody can make again. The git repositories in `data` are the source of truth, and not a cache. | Yes, of the same moment |
 | The bucket | All that a viewer needs, and the files of the web app. It is the only place of the published videos. | Yes. It can be of a later moment, because an object never changes. The MP4 files in `downloads/` need none: the bucket deletes them after some days. |
-| `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech and the CDN files, the sounds of the speech server, and the aula programs. All the builds share it. The frontend server never reads it. | None |
+| `builds` | Only a cache of what is expensive to make or to download: the asset cache of `aula build-cloud`, with the speech, the CDN files and the npm packages of the projects, the sounds of the speech server, and the aula programs. All the builds share it. The frontend server never reads it. | None |
 
 - **When `builds` is lost,** no video stops and no data is lost. The next builds only take longer. With a provider that you pay, [they cost money again](../cloud/install.md#the-cost-of-a-lost-volume).
 - **A published video never goes down.** After a loss of the bucket, a person puts its backup back. Do not write code that repairs or builds again the lost files of the bucket.

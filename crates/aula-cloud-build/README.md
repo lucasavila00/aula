@@ -39,7 +39,7 @@ The caller gets each step when it starts. The web app shows its name.
 | Step | What it does |
 | --- | --- |
 | `git checkout` | Writes the files of the commit in the work folder. |
-| `npm ci` | Gets each package of `package-lock.json` from npm, checks its `integrity` and unpacks it. There is no npm and no Node, and no install script runs. |
+| `npm ci` | Unpacks each package of `package-lock.json` in the `node_modules` of the build. The server keeps each package: only one that no build used before comes from npm, with a check of its `integrity`. There is no npm and no Node, and no install script runs. |
 | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
 | `build` | Starts `aula build-cloud`, which checks the videos, speaks the new sentences and saves each video, at the same time. |
 
@@ -59,7 +59,8 @@ the program, and `out`: the folder that `aula build-cloud` writes. Two builds ne
 ### The asset cache
 
 All builds share one asset cache, the folder `cache` of the install. [The contract](../../docs/contracts/build-play.md#the-asset-cache)
-has what it keeps, and how two builds use it at the same time. The program gets the CDN files from the server, at
+has what it keeps, and how two builds use it at the same time. The runner keeps the npm packages there: when two builds need
+the same new package, one downloads it and the other waits (`claim_as` of `crates/cached-dag`). The program gets the CDN files from the server, at
 `<app>/aula-cdn/<key>`. A build that is killed loses only the work that it did not end, and the next one does it.
 
 ### The sandbox

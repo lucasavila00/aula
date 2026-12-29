@@ -98,18 +98,18 @@ pub(crate) fn lock_at(file: File, path: &Path) -> io::Result<Option<File>> {
     take_lock(file, || path.metadata().map(|at| (at.dev(), at.ino())))
 }
 
-/// What [`claim`] gives.
-pub enum Claim<T> {
-    /// The bytes of the file.
-    Here(Vec<u8>),
+/// What [`claim`] and [`claim_as`] give.
+pub enum Claim<T, R = Vec<u8>> {
+    /// The result that is there: the bytes of the file, or what [`claim_as`] read of it.
+    Here(R),
     /// The caller makes the result, in its turn.
     Own(Making, T),
 }
 
 /// A result at one moment.
-enum Now {
-    /// The bytes of the file.
-    Here(Vec<u8>),
+enum Now<R> {
+    /// What was read of the file.
+    Here(R),
     /// It is not there, and this is its lock.
     Free(Making),
     /// Another program or another piece of work makes it.
@@ -132,11 +132,28 @@ impl Making {
     ///
     /// [`Error::File`].
     pub fn keep(mut self, bytes: &[u8]) -> Result<(), Error> {
-        // A program that was killed can leave a part of its bytes.
-        let written = self.file.set_len(0).and_then(|()| self.file.write_all(bytes));
-        let written = written.and_then(|()| self.files.rename(&self.part, &self.path));
-        self.kept = written.is_ok();
-        written.map_err(failed("write", &self.path))
+        self.file.write_all(bytes).map_err(failed("write", &self.path))?;
+        self.finish()
+    }
+
+    /// The file of the result, which has no bytes: to write a large result in parts, and then call [`Making::finish`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn file(&self) -> Result<File, Error> {
+        self.file.try_clone().map_err(failed("write", &self.path))
+    }
+
+    /// Gives the result its name. All its bytes are in [`Making::file`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn finish(mut self) -> Result<(), Error> {
+        let named = self.files.rename(&self.part, &self.path);
+        self.kept = named.is_ok();
+        named.map_err(failed("write", &self.path))
     }
 }
 
@@ -154,14 +171,15 @@ fn failed(work: &str, path: &Path) -> impl FnOnce(io::Error) -> Error {
     move |error| Error::File(format!("cannot {work}: {error}"))
 }
 
-fn read(files: &dyn LockFiles, path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    present(files.read(path)).map_err(failed("read", path))
-}
-
-/// The result at `path`, or its lock. It does not wait.
-fn look(files: &Arc<dyn LockFiles>, path: &Path) -> Result<Now, Error> {
-    if let Some(bytes) = read(&**files, path)? {
-        return Ok(Now::Here(bytes));
+/// The result at `path`, as `read` reads it, or its lock. It does not wait.
+fn look<R>(
+    files: &Arc<dyn LockFiles>,
+    path: &Path,
+    read: impl Fn() -> io::Result<R>,
+) -> Result<Now<R>, Error> {
+    let read = || present(read()).map_err(failed("read", path));
+    if let Some(here) = read()? {
+        return Ok(Now::Here(here));
     }
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(".part");
@@ -170,10 +188,12 @@ fn look(files: &Arc<dyn LockFiles>, path: &Path) -> Result<Now, Error> {
     let Some(file) = files.lock(&part).map_err(failed("lock", &part))? else {
         return Ok(Now::Taken);
     };
+    // A program that was killed can leave a part of its bytes.
+    file.set_len(0).map_err(failed("write", &part))?;
     let making =
         Making { files: Arc::clone(files), path: path.to_owned(), part, file, kept: false };
     // Another one can have made it before this lock.
-    Ok(read(&**files, path)?.map_or(Now::Free(making), Now::Here))
+    Ok(read()?.map_or(Now::Free(making), Now::Here))
 }
 
 /// The result at `path`, or its lock and a turn to make it.
@@ -189,17 +209,32 @@ pub async fn claim<T, E: From<Error>, F: Future<Output = Result<T, E>>>(
     path: &Path,
     turn: impl Fn() -> F,
 ) -> Result<Claim<T>, E> {
+    claim_as(files, path, || files.read(path), turn).await
+}
+
+/// As [`claim`], for a large result: `read` reads the file that is there, for example with [`File::open`]. The bytes of an
+/// open file stay until its drop, also when the cleaning removes the file.
+///
+/// # Errors
+///
+/// As [`claim`].
+pub async fn claim_as<R, T, E: From<Error>, F: Future<Output = Result<T, E>>>(
+    files: &Arc<dyn LockFiles>,
+    path: &Path,
+    read: impl Fn() -> io::Result<R>,
+    turn: impl Fn() -> F,
+) -> Result<Claim<T, R>, E> {
     loop {
-        if let Some(bytes) = read(&**files, path)? {
-            return Ok(Claim::Here(bytes));
+        if let Some(here) = present(read()).map_err(failed("read", path))? {
+            return Ok(Claim::Here(here));
         }
         let turn = turn().await?;
-        match look(files, path)? {
-            Now::Here(bytes) => return Ok(Claim::Here(bytes)),
+        match look(files, path, &read)? {
+            Now::Here(here) => return Ok(Claim::Here(here)),
             Now::Free(making) => return Ok(Claim::Own(making, turn)),
             Now::Taken => drop(turn),
         }
-        while matches!(look(files, path)?, Now::Taken) {
+        while matches!(look(files, path, &read)?, Now::Taken) {
             sleep(LOOK).await;
         }
     }
@@ -235,7 +270,7 @@ mod tests {
     /// The result at `path`, which `make` makes when no other thread does.
     fn one_time(files: &Arc<dyn LockFiles>, path: &Path, make: impl Fn() -> Vec<u8>) -> Vec<u8> {
         loop {
-            match look(files, path).unwrap() {
+            match look(files, path, || fs::read(path)).unwrap() {
                 Now::Here(bytes) => return bytes,
                 Now::Free(making) => {
                     let bytes = make();
@@ -287,6 +322,10 @@ mod tests {
         fs::write(&part, "half").unwrap();
         clean();
         assert!(!part.exists());
+        // The next program that makes the result writes over it.
+        fs::write(&part, "half").unwrap();
+        one_time(&disk(), &path, || b"b".to_vec());
+        assert_eq!(fs::read(&path).unwrap(), b"b");
     }
 
     /// For the cleaning, each file is old. It removes what the threads made, also between two of their steps.
@@ -314,10 +353,12 @@ mod tests {
     fn work_that_ends_with_no_result_leaves_no_file() {
         let folder = folder();
         let (files, path) = (disk(), folder.path().join("a"));
-        let Now::Free(making) = look(&files, &path).unwrap() else { panic!("no one has it") };
-        assert!(matches!(look(&files, &path).unwrap(), Now::Taken));
+        let Now::Free(making) = look(&files, &path, || fs::read(&path)).unwrap() else {
+            panic!("no one has it")
+        };
+        assert!(matches!(look(&files, &path, || fs::read(&path)).unwrap(), Now::Taken));
         drop(making);
         assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
-        assert!(matches!(look(&files, &path).unwrap(), Now::Free(_)));
+        assert!(matches!(look(&files, &path, || fs::read(&path)).unwrap(), Now::Free(_)));
     }
 }

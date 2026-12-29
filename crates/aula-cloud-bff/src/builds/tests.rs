@@ -27,6 +27,7 @@ use aula_cloud_store::settings::{Origin, Secrets};
 use aula_cloud_store::stored::RunReport;
 use aula_contract::{NarrationLanguage, PlayerList, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
+use aula_results::{BUILT_IN, CloudLimits};
 use axum::http::{HeaderMap, StatusCode, header};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
@@ -141,7 +142,7 @@ pub fn git_settings(
         secrets: secrets(),
         repositories_folder_name: format!("repositories-{names}"),
         builds_folder: folder.join("builds"),
-        cache: aula_results::BUILT_IN,
+        cache: CloudLimits { results: BUILT_IN, packages: BUILT_IN.sound },
         video_language: NarrationLanguage::En,
         speech_servers: at_fakes(fakes),
         limits,
@@ -1694,15 +1695,16 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_server_cleans_the_results_in_the_asset_cache() {
     let install = Install::new(1).await;
-    let [speech, cdn] =
-        ["aula-speech/a", "cdn/a"].map(|file| install.git_build.install.cache.join(file));
-    for file in [&speech, &cdn] {
+    let [speech, package, cdn] = ["aula-speech/a", "aula-packages/a", "cdn/a"]
+        .map(|file| install.git_build.install.cache.join(file));
+    for file in [&speech, &package, &cdn] {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, "a").unwrap();
     }
     let year = || SystemTime::now() + Duration::from_secs(365 * 24 * 60 * 60);
     let rounds = cleaning::start(&install.git_build, Duration::from_millis(20), year);
-    support::until(support::SOON, "the cleaning", async || !speech.exists()).await;
+    support::until(support::SOON, "the cleaning", async || !speech.exists() && !package.exists())
+        .await;
     assert!(cdn.exists());
     rounds.abort();
 }

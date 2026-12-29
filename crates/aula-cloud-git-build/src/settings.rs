@@ -9,7 +9,7 @@ use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::Place;
 use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, wrong};
 use aula_contract::{MaxMemoryGigabytes, NarrationLanguage};
-use aula_results::CacheLimits;
+use aula_results::CloudLimits;
 use serde::Deserialize;
 use url::Url;
 
@@ -51,7 +51,7 @@ pub struct Settings {
     /// The volume of what only the builds use, and can make again: the speech and the aula programs.
     pub builds_folder: PathBuf,
     /// The limits of the folders of the asset cache in `builds_folder`.
-    pub cache: CacheLimits,
+    pub cache: CloudLimits,
     /// npm's registry. It ends with `/`.
     pub npm_registry_url: Url,
     /// The URL of each speech server, by its name: they speak the voices that are not of aula
@@ -189,12 +189,19 @@ mod tests {
         let path = folder.path().join("aula-cloud-git-build.jsonc");
         let speech = "\"speech\": { \"maxGigabytes\": 10, \"unusedDays\": 90 },";
         assert!(example.contains(speech));
+        let packages = "\"packages\": { \"maxGigabytes\": 1,";
         for (from, to, says) in [
             ("\"cache\"", "\"cached\"", "unknown field `cached`"),
             (speech, "", "missing field `speech`"),
             (speech, "\"speech\": { \"maxGigabytes\": 10 },", "missing field `unusedDays`"),
             (speech, "\"speech\": { \"unusedDays\": 90 },", "missing field `maxGigabytes`"),
             ("\"measured\"", "\"other\"", "unknown field `other`"),
+            ("\"packages\"", "// \"packages\"", "cache: missing field `packages`"),
+            (
+                packages,
+                "\"packages\": { \"maxGigabytes\": 0,",
+                "cache.packages.maxGigabytes is 0, but",
+            ),
             ("\"npmRegistryUrl\"", "// \"npmRegistryUrl\"", "missing field `npmRegistryUrl`"),
             (
                 "npmjs.org/",

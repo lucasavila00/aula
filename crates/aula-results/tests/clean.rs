@@ -9,7 +9,7 @@ use cached_dag::{Disk, clean};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The files of a real disk, with the table of aula.
+/// The files of a real disk, with the table of a computer.
 #[test]
 fn only_the_folders_of_the_results_are_cleaned() {
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clean");
@@ -31,6 +31,7 @@ fn only_the_folders_of_the_results_are_cleaned() {
     ]
     .map(write);
     let cdn = write("cdn/a/voice.bin");
+    let packages = write("aula-packages/a");
     let there = || results.each_ref().map(|path| path.exists());
     let start = SystemTime::now();
     let clean_on = |day| clean(&folders(&cache, &BUILT_IN), start + DAY * day, &Disk).unwrap();
@@ -46,6 +47,6 @@ fn only_the_folders_of_the_results_are_cleaned() {
     assert_eq!(there(), [true, false, false, false, false, false, false]);
     clean_on(91);
     assert_eq!(there(), [false; 7]);
-    assert!(cdn.exists() && cache.join("aula-measured").exists());
+    assert!(cdn.exists() && packages.exists() && cache.join("aula-measured").exists());
     fs::remove_dir_all(&cache).unwrap();
 }

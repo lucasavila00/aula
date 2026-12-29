@@ -198,6 +198,9 @@ let bytes = match claim(&files, &file, || server.turn()).await? {
 
 When the work fails, drop `making`: the lock is free, and no file stays.
 
+`claim` gives the bytes of the file in memory. For a large result, use `claim_as` with `File::open`: it gives the open file.
+The one that makes the result writes it in parts to `making.file()`, and then calls `making.finish()`.
+
 ## The lock
 
 The lock of the result `<name>` is a lock of the system on the file `<name>.part`. The bytes go to this file, and then it gets
@@ -228,7 +231,7 @@ The last use of a file is the later one of its access time and its modified time
 | `relatime`, the default of Linux | The last read, but it can be 24 hours too early: Linux writes it one time in 24 hours |
 | `noatime` | The time when the file was made. A read does not change it. |
 
-So a program that finds a file and reads it only later must set its modified time, when that time is older than one day. Work
-that takes less than one day then never loses a file that it made or found.
+So a program that finds a file and reads it only later must call `mark_used`: it sets the modified time, when that time is
+older than one day. Work that takes less than one day then never loses a file that it made or found.
 
 <!-- cargo-rdme end -->
