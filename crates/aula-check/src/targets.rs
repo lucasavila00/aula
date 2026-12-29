@@ -37,12 +37,12 @@ fn wrong_argument(message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(message).code("wrong-argument")
 }
 
-/// The ids of the videos of `command`, in the order of `videos`, those of the project whose `aula.json` is `file`: the one
+/// The `localId`s of the videos of `command`, in the order of `videos`, those of the project whose `aula.json` is `file`: the one
 /// of `--video <id>` (`only`), or all of them.
 ///
 /// # Errors
 ///
-/// No video has the id `only`, or the command needs one video (`one`) and `only` is none.
+/// No video has the `localId` `only`, or the command needs one video (`one`) and `only` is none.
 pub fn run_videos(
     command: &str,
     file: &str,
@@ -50,9 +50,11 @@ pub fn run_videos(
     only: Option<&str>,
     one: bool,
 ) -> Result<Vec<String>, Diagnostic> {
-    let hint = format!("the ids of the videos: {}", videos.join(", "));
+    let hint = format!("the localIds of the videos: {}", videos.join(", "));
     let message = match only {
-        Some(only) if videos.iter().any(|id| id == only) => return Ok(vec![only.to_owned()]),
+        Some(only) if videos.iter().any(|local_id| local_id == only) => {
+            return Ok(vec![only.to_owned()]);
+        }
         Some(only) => format!("aula {command}: {file} has no video {only}"),
         None if one => format!("aula {command} needs one video of {file}: give --video <id>"),
         None => return Ok(videos),

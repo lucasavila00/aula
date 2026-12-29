@@ -8,7 +8,7 @@
       "title": "Music and time",
       "videos": [
         {
-          "id": "a-long-music-video",
+          "localId": "a-long-music-video",
           "linkId": "h0AgUXms4Ty_BY-fLqcpbw",
           "title": "A Long Music Video",
           "music": {
@@ -24,7 +24,7 @@
           ]
         },
         {
-          "id": "a-second-music-video",
+          "localId": "a-second-music-video",
           "linkId": "jmLLKxruGGXYKbMRQDph2Q",
           "title": "A Second Music Video",
           "music": {
@@ -39,7 +39,7 @@
           ]
         },
         {
-          "id": "a-late-video",
+          "localId": "a-late-video",
           "linkId": "yGG7Bof_inrdfttT-xwl9g",
           "title": "A Late Video Arrives Slowly",
           "music": false,

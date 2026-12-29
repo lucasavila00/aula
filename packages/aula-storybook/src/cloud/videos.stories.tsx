@@ -147,7 +147,7 @@ const searching = (text: string): NonNullable<Story["render"]> =>
 export const SearchVideos: Story = { args: videosManyProjects, render: searching("bond") };
 /** A project, as without a search. */
 export const SearchProject: Story = { args: videosManyProjects, render: searching("finance") };
-/** Words that only the id of a video has: the id shows. */
+/** Words that only the `localId` of a video has: the `localId` shows. */
 export const SearchId: Story = { args: videosManyProjects, render: searching("reserves") };
 export const SearchTwoWords: Story = { args: videosManyProjects, render: searching("Solvncy course") };
 export const SearchNone: Story = { args: videosManyProjects, render: searching("insurance") };

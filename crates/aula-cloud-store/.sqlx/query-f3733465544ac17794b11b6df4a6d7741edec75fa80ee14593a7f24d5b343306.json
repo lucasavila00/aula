@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO downloads (task, build, video, title, narrator, height, fps, captions)\n                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+  "query": "INSERT INTO downloads (task, build, local_id, title, narrator, height, fps, captions)\n                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -17,5 +17,5 @@
     },
     "nullable": []
   },
-  "hash": "c118d6bbbad4510c8b0df2bc6717a228f636ca817f1b5fb5f69769156cd45115"
+  "hash": "f3733465544ac17794b11b6df4a6d7741edec75fa80ee14593a7f24d5b343306"
 }

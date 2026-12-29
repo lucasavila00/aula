@@ -29,14 +29,14 @@ const HOSTED: SiteList["hosted"] = [
 
 const VIDEOS: SiteListVideo[] = [
   {
-    id: "a",
+    localId: "a",
     title: "A",
     description: "The text of a.",
     chapters: 2,
     thumbnail: "https://example.org/site/aula-mix/a2.png",
   },
   {
-    id: "b c",
+    localId: "b c",
     title: "B",
     description: null,
     chapters: 1,
@@ -99,7 +99,7 @@ const START: PageStart = {
   files: "https://example.org/site/aula-mix/",
   videos: {
     a: {
-      id: "a",
+      localId: "a",
       title: "A",
       language: "en",
       narrator: "acme/zoey",
@@ -153,7 +153,7 @@ test("the page of a host lists its one video from its start, with no request", a
   const { files, asked } = site(null, { ...START, live: null });
   expect(await files.listing()).toMatchObject({
     title: "A",
-    playlists: [{ videos: [{ id: "a", title: "A" }] }],
+    playlists: [{ videos: [{ localId: "a", title: "A" }] }],
   });
   expect(files.music).toBeNull();
   expect(asked).toEqual([]);
@@ -194,7 +194,7 @@ test("a malformed list did not load, naming the parser's failure path", async ()
   const bodies = [
     // No count of chapters.
     [
-      shaped(withVideo({ id: "a", title: "A", description: null, thumbnail: "aula-mix/a2.png" })),
+      shaped(withVideo({ localId: "a", title: "A", description: null, thumbnail: "aula-mix/a2.png" })),
       "(playlists[0].videos[0].chapters) expected number, received: undefined",
     ],
     // `files` is not a list of strings.

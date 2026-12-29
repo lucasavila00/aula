@@ -8,7 +8,7 @@
       "title": "Español latinoamericano",
       "videos": [
         {
-          "id": "language-es",
+          "localId": "language-es",
           "linkId": "z_j_8JoHCjU-Bz5yBK9muw",
           "title": "Un video en español latinoamericano",
           "music": false,

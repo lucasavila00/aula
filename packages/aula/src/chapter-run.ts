@@ -312,7 +312,7 @@ export const traceScene = (draw: (s: Scene) => void, background: Color, options:
 /** Reads chapter `index` (from 1) of `project`: its text and its text problems, with no move
  * run. The paragraph checks run only when the chapter is checked (`checkChapter`). */
 export function readChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ReadOptions,
 ): ChapterResult<ChapterText> {
@@ -336,7 +336,7 @@ export interface ChapterCheckOptions extends ReadOptions {
  * engine's checks of the picture after each animation, the kit findings and the paragraph
  * checks. With sync by construction, no check depends on the length of a `say`. */
 export function checkChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: ChapterCheckOptions,
 ): ChapterResult<{ diagnostics: Diagnostic[] }> {
@@ -415,7 +415,7 @@ export interface RenderOptions extends ReadOptions {
  * length in frames, the waits of the narration and the warnings at the moves that the
  * narration waits for. */
 export function renderChapter(
-  project: Pick<ResolvedVideo, "id" | "title" | "chapters" | "theme" | "place" | "language">,
+  project: Pick<ResolvedVideo, "localId" | "title" | "chapters" | "theme" | "place" | "language">,
   index: number,
   options: RenderOptions,
 ): ChapterResult<ChapterRun> {

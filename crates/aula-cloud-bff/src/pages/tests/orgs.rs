@@ -333,7 +333,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("draft/close", of_draft(json!({ "commit": draft }))),
         (
             "issue/write",
-            json!({ "address": "finance", "video": "bonds", "commit": main, "back": back,
+            json!({ "address": "finance", "localId": "bonds", "commit": main, "back": back,
                 "chapter": "one", "number": 1, "text": "Slow." }),
         ),
         (

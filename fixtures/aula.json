@@ -10,7 +10,7 @@
       "description": "Whole videos with the kit: a first video, a formula and a bank, and a light theme.",
       "videos": [
         {
-          "id": "bank-funding-and-solvency",
+          "localId": "bank-funding-and-solvency",
           "linkId": "8o7itQn-w5QDsDatN-CBMA",
           "title": "Bank Funding and Solvency",
           "music": false,
@@ -25,7 +25,7 @@
           ]
         },
         {
-          "id": "equity-formula",
+          "localId": "equity-formula",
           "linkId": "qCXTD9rV06MWfxi8ja2ClA",
           "title": "Equity Formula",
           "music": false,
@@ -35,7 +35,7 @@
           ]
         },
         {
-          "id": "first-video",
+          "localId": "first-video",
           "linkId": "ITzFgZG3dHjaoMiy0VBbgA",
           "title": "First Video",
           "music": false,
@@ -45,7 +45,7 @@
           ]
         },
         {
-          "id": "light-theme",
+          "localId": "light-theme",
           "linkId": "XgfT1tg_qsMftYE4Nl8-ow",
           "title": "A light theme",
           "music": false,
@@ -63,7 +63,7 @@
       "description": "Two videos of a few seconds, each with one sentence.",
       "videos": [
         {
-          "id": "short-dot",
+          "localId": "short-dot",
           "linkId": "VRLNl_1BQwfWA2516QWFvA",
           "title": "Short Dot",
           "music": false,
@@ -73,7 +73,7 @@
           ]
         },
         {
-          "id": "short-formula",
+          "localId": "short-formula",
           "linkId": "kyGtpO6lsyjSNT2OEqUSMQ",
           "title": "Short Formula",
           "music": false,
@@ -90,7 +90,7 @@
       "description": "Two columns, pictures, pictures that overlap, the light and the zoomed camera, one-frame moves and the clips of embed items.",
       "videos": [
         {
-          "id": "two-columns",
+          "localId": "two-columns",
           "linkId": "1lLH76ktByqm4_DKZlB2rg",
           "title": "Two Columns",
           "music": false,
@@ -100,7 +100,7 @@
           ]
         },
         {
-          "id": "two-columns-short",
+          "localId": "two-columns-short",
           "linkId": "oT-8xSYaFdUoJt4u5rCDQw",
           "title": "Two Columns Short",
           "music": false,
@@ -111,7 +111,7 @@
           ]
         },
         {
-          "id": "image-scene",
+          "localId": "image-scene",
           "linkId": "84Ea1oBeI9Zj8YDq5Rx_9A",
           "title": "Image Scene",
           "music": false,
@@ -122,7 +122,7 @@
           ]
         },
         {
-          "id": "picture-overlap",
+          "localId": "picture-overlap",
           "linkId": "8LdyB15K-BC4IWa6z3awag",
           "title": "Picture Overlap",
           "music": false,
@@ -132,7 +132,7 @@
           ]
         },
         {
-          "id": "camera-light",
+          "localId": "camera-light",
           "linkId": "sCq8FTCG9gGjXACbK2cSvg",
           "title": "Camera light",
           "music": false,
@@ -143,7 +143,7 @@
           ]
         },
         {
-          "id": "zoomed-camera",
+          "localId": "zoomed-camera",
           "linkId": "JROaCZJhB2mAeO5bidk6lA",
           "title": "Zoomed camera",
           "music": false,
@@ -153,7 +153,7 @@
           ]
         },
         {
-          "id": "one-frame-streak",
+          "localId": "one-frame-streak",
           "linkId": "_9S2Fdp7azN1aFEjiKu9dQ",
           "title": "One Frame Streak",
           "music": false,
@@ -163,7 +163,7 @@
           ]
         },
         {
-          "id": "counter",
+          "localId": "counter",
           "linkId": "wymbgkCqtHxWKZQDW6S1Pw",
           "title": "Counter",
           "music": false,
@@ -173,7 +173,7 @@
           ]
         },
         {
-          "id": "embed-clip",
+          "localId": "embed-clip",
           "linkId": "xMrBKdKDZ6_pzLI3dWbFRg",
           "title": "Embed Clip",
           "music": false,
@@ -183,7 +183,7 @@
           ]
         },
         {
-          "id": "embed-top-band",
+          "localId": "embed-top-band",
           "linkId": "h8rpebYE-ksRWx3IUJESXQ",
           "title": "Embed Top Band",
           "music": false,
@@ -200,7 +200,7 @@
       "description": "The fonts and the lexicon of a video, and a voice of the speech server.",
       "videos": [
         {
-          "id": "video-fonts",
+          "localId": "video-fonts",
           "linkId": "7JcUp7kjhAyYY2BsqS720w",
           "title": "Project Fonts",
           "music": false,
@@ -212,7 +212,7 @@
           ]
         },
         {
-          "id": "video-lexicon",
+          "localId": "video-lexicon",
           "linkId": "5ryKicJo0Gr72sBlGQFoHA",
           "title": "The lexicon of aula, read aloud",
           "music": false,
@@ -223,7 +223,7 @@
           ]
         },
         {
-          "id": "server-voice",
+          "localId": "server-voice",
           "linkId": "tC-xnUxdLlV-5jeF2Pgiug",
           "title": "Another Voice",
           "music": false,
@@ -241,7 +241,7 @@
       "description": "Each area of m in one still that a test compares pixel by pixel.",
       "videos": [
         {
-          "id": "m-gallery",
+          "localId": "m-gallery",
           "linkId": "IGRH7MjJpXHHNM2ZQS9AQQ",
           "title": "The m Gallery",
           "music": false,
@@ -262,7 +262,7 @@
       "description": "A playlist of two videos.",
       "videos": [
         {
-          "id": "start-here",
+          "localId": "start-here",
           "linkId": "hrrYl46D4PDcpeWopWX09g",
           "title": "Start Here",
           "music": false,
@@ -272,7 +272,7 @@
           ]
         },
         {
-          "id": "next-steps",
+          "localId": "next-steps",
           "linkId": "qiAsnvRjh6_FxKaKuKuRJg",
           "title": "Next Steps",
           "music": false,
@@ -290,7 +290,7 @@
       "theme": "shared/logo-kit/theme.ts",
       "videos": [
         {
-          "id": "own-logo",
+          "localId": "own-logo",
           "linkId": "FHm-95DIrsOWLDiGbHRBNg",
           "title": "Our Own Logo",
           "music": false,
@@ -301,7 +301,7 @@
           ]
         },
         {
-          "id": "talk",
+          "localId": "talk",
           "linkId": "TmtAEJnW9k563_s4uvk8eQ",
           "title": "A Kit Logo",
           "music": false,
@@ -321,7 +321,7 @@
       "description": "A video that turns off a rule of the project theme.",
       "videos": [
         {
-          "id": "rule-off",
+          "localId": "rule-off",
           "linkId": "YqQG-RXZO1yOHG2GwfNqLA",
           "title": "Rule off",
           "music": false,

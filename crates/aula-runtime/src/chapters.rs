@@ -47,7 +47,7 @@ impl From<Diagnostic> for Failed {
 /// The steps of the chapters of one video.
 pub struct Steps {
     runner: Runner,
-    video: String,
+    local_id: String,
     /// That of the video.
     place: Place,
     /// What the code of the chapters wrote, in the order of the steps and of the chapters.
@@ -70,12 +70,12 @@ pub type Drawn = (Vec<u8>, Vec<Vec<u8>>);
 impl Steps {
     pub fn new(
         runner: &Runner,
-        video: &str,
+        local_id: &str,
         place: Place,
         working: Option<Box<dyn Fn(String)>>,
     ) -> Self {
-        let (runner, video) = (runner.clone(), video.to_owned());
-        Self { runner, video, place, printed: RefCell::default(), working }
+        let (runner, local_id) = (runner.clone(), local_id.to_owned());
+        Self { runner, local_id, place, printed: RefCell::default(), working }
     }
 
     /// What the code of the chapters wrote.
@@ -121,7 +121,7 @@ impl Steps {
             run!(
                 self.runner,
                 self.place(chapter),
-                ReadChapter { video: self.video.clone(), chapter }
+                ReadChapter { local_id: self.local_id.clone(), chapter }
             )
         };
         let done = |done, count| format!("read {done}/{count} chapters");
@@ -130,8 +130,8 @@ impl Steps {
 
     async fn order(&self, passes: &[CheckedPasses]) -> Result<Vec<Vec<Diagnostic>>, Failed> {
         let answer = async |one: &CheckedPasses| {
-            let (video, chapter, text) = (self.video.clone(), one.chapter, one.text.clone());
-            run!(self.runner, self.place(chapter), OrderChapter { video, chapter, text })
+            let (local_id, chapter, text) = (self.local_id.clone(), one.chapter, one.text.clone());
+            run!(self.runner, self.place(chapter), OrderChapter { local_id, chapter, text })
         };
         let done = |done, count| format!("ran {done}/{count} chapters");
         self.all(passes.iter().map(answer), |answer| of_json(&answer.value), done).await
@@ -143,7 +143,7 @@ impl Steps {
             run!(
                 self.runner,
                 self.place(chapter),
-                DrawChapter { video: self.video.clone(), chapter, drawing }
+                DrawChapter { local_id: self.local_id.clone(), chapter, drawing }
             )
         };
         let done = |done, count| format!("drew {done}/{count} chapters");

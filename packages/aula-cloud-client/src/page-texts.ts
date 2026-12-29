@@ -139,7 +139,7 @@ export const VIDEO_PART: { readonly [Part in VideoPart]: string } = {
   music: "Music",
   captions: "Captions",
   playlist: "Playlist",
-  id: "Id",
+  localId: "localId",
   chapterOrder: "Order of the chapters",
   settings: "Other settings",
 };

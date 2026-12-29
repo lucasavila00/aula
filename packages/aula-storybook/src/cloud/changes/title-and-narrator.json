@@ -52,9 +52,9 @@
           }
         ],
         "href": "/acme/projects/title-and-narrator/changes/mxQFAfXY2z3WYA2z4rbWnA/feature/add-docs",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/title-and-narrator/revisions/1/videos/simple-interest/feature/add-docs",
         "linkId": "mxQFAfXY2z3WYA2z4rbWnA",
+        "localId": "simple-interest",
         "parts": [
           {
             "after": "Interest with an easy sum",
@@ -114,9 +114,9 @@
           }
         ],
         "href": "/acme/projects/title-and-narrator/changes/Er9RUD2SxCY_IIMW0R5D4g/feature/add-docs",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/title-and-narrator/revisions/1/videos/compound-interest/feature/add-docs",
         "linkId": "Er9RUD2SxCY_IIMW0R5D4g",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
         "state": "same",
@@ -152,9 +152,9 @@
           }
         ],
         "href": "/acme/projects/title-and-narrator/changes/MIUiDwsFjQA4RQjh3_wVTw/feature/add-docs",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/title-and-narrator/revisions/1/videos/your-first-budget/feature/add-docs",
         "linkId": "MIUiDwsFjQA4RQjh3_wVTw",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

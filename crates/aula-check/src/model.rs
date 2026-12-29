@@ -269,7 +269,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     let (mut errors, mut warnings) = count(&own);
     let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
-        name: o.name.clone(),
+        local_id: o.local_id.clone(),
         title: o.title.clone(),
         errors: 0,
         warnings: 0,

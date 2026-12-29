@@ -31,25 +31,28 @@ pub enum ProjectStep<'a> {
 
 /// The videos to load.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct LoadStep {
-    /// The ids of the videos.
-    pub videos: Vec<String>,
+    /// The `localId`s of the videos.
+    pub local_ids: Vec<String>,
     /// The chapters to load of each video, from 1: every chapter when none.
     pub chapters: Option<Vec<u32>>,
 }
 
 /// The thumbnail to draw.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ThumbnailStep<'a> {
-    /// The id of the video.
-    pub video: &'a str,
+    /// The `localId` of the video.
+    pub local_id: &'a str,
 }
 
 /// The default card to draw, for the hashes of the pictures of a video.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct CardStep<'a> {
-    /// The id of the video.
-    pub video: &'a str,
+    /// The `localId` of the video.
+    pub local_id: &'a str,
 }
 
 /// What the drawing of a thumbnail gives. The bytes of its scene and those of `pictures` are next to it: there are none after
@@ -65,9 +68,10 @@ pub struct ThumbnailDrawn {
 
 /// The texts to draw. A scene shows one paragraph after the other. All the paragraphs of a video have one text size.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct SlideTextsStep {
-    /// The id of the video.
-    pub video: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// The text of each paragraph of each chapter.
     pub chapters: Vec<Vec<String>>,
     /// The seconds of the scene that show one paragraph.
@@ -130,9 +134,10 @@ pub struct RulesStep<'a> {
 
 /// A checked video, for the hook `playlist`.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct RulesVideo {
-    /// Its id.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// The name of its music bed. A video with no music has none, and a video that did not load.
     pub bed: Option<String>,
 }
@@ -141,8 +146,8 @@ pub struct RulesVideo {
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ListedVideo {
-    /// Its id.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// The id of its narrator, as its author wrote it.
     pub narrator: String,
     /// The ids of its prebuilt voices, as its author wrote them.

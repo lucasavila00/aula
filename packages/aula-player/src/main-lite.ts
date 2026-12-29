@@ -153,14 +153,14 @@ const app = createApp(platform, {
   caches: null,
   events,
   mode: browserMode(window),
-  react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, player.id),
+  react: async (shell) => (await import("./pages/controls.tsx")).showControls(shell, document, player.localId),
 });
 // The app's handler takes each error from now.
 removeEventListener("error", early);
 removeEventListener("unhandledrejection", earlyRejection);
 const { chapters } = start;
 app.start({
-  place: { video: player.id, view: "video" },
+  place: { video: player.localId, view: "video" },
   player: true,
   plays: false,
   first: chapters == null ? null : chapterAtLoad(chapters, location.search),

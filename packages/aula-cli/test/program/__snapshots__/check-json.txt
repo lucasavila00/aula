@@ -4,7 +4,7 @@
   "warnings": 4,
   "findings": [
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "before-first-paragraph",
       "message": "say: called before the first paragraph()",
@@ -19,7 +19,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "paragraph-no-say",
       "message": "the paragraph before has no say",
@@ -43,7 +43,7 @@
       ]
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "show-before-say",
       "message": "show: called before the first say of its paragraph",
@@ -57,7 +57,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "pronounce-ipa",
       "message": "pronounce: the reading of \"GB\": British English has no sound \"ɑ\". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː",
@@ -71,7 +71,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "pronounce-word",
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
@@ -85,7 +85,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "asset-kind",
       "message": "embed: \"errors/shot.png\" is not a clip: MP4 or WebM video, WAV or MP3 sound",
@@ -99,7 +99,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "api-error",
       "message": "embed: give an imported file, not the string \"clips/demo.mp4\"",
@@ -114,7 +114,7 @@
       "related": []
     },
     {
-      "video": "errors",
+      "localId": "errors",
       "severity": "error",
       "code": "paragraph-no-spoken",
       "message": "paragraph \"...\" has no spoken words",
@@ -128,7 +128,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "bad-argument",
       "message": "Circle: radius must be a finite number; got the number NaN",
@@ -142,7 +142,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "thrown",
       "message": "the updater broke",
@@ -156,7 +156,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "thrown",
       "message": "thing: no \"colr\"; use color or size",
@@ -179,7 +179,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "api-error",
       "message": "MathTex: part 2, \"\\frac{b}\", does not parse: Missing argument for \\frac",
@@ -194,7 +194,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "api-error",
       "message": "say: called while a move runs",
@@ -209,7 +209,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "asset-path",
       "message": "m.Image: give an imported file, not the string \"pictures/photo.png\"",
@@ -224,7 +224,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "asset-kind",
       "message": "m.Image: \"move-errors/clip.mp4\" is not a picture: PNG, JPEG, WebP, GIF or SVG",
@@ -239,7 +239,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "asset-file",
       "message": "m.Image: \"move-errors/broken.png\" has an unknown format: aula draws PNG, JPEG, WebP, GIF (its first frame) or SVG",
@@ -253,7 +253,7 @@
       "related": []
     },
     {
-      "video": "move-errors",
+      "localId": "move-errors",
       "severity": "error",
       "code": "asset-missing",
       "message": "m.Image: no file \"move-errors/gone.png\"",
@@ -268,7 +268,7 @@
       "related": []
     },
     {
-      "video": "unloaded",
+      "localId": "unloaded",
       "severity": "warning",
       "code": "fixture-good-ran",
       "message": "the good chapter ran",
@@ -281,7 +281,7 @@
       "related": []
     },
     {
-      "video": "unloaded",
+      "localId": "unloaded",
       "severity": "error",
       "code": "type-error",
       "message": "m.Nothing is not a function",
@@ -295,7 +295,7 @@
       "related": []
     },
     {
-      "video": "notes",
+      "localId": "notes",
       "severity": "error",
       "code": "test-missing-glyph",
       "message": "no glyph for 日本: ok 日本",
@@ -308,7 +308,7 @@
       "related": []
     },
     {
-      "video": "ambient-motion",
+      "localId": "ambient-motion",
       "severity": "error",
       "code": "chapter-no-ambient-motion",
       "message": "AulaChapter: the chapter has no ambient motion",
@@ -322,7 +322,7 @@
       "related": []
     },
     {
-      "video": "held-picture",
+      "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "the chapter speaks 22 words",
@@ -335,7 +335,7 @@
       "related": []
     },
     {
-      "video": "held-picture",
+      "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "20 words in 9 s, word times true, says at 2.5 7.3 11.2",
@@ -348,7 +348,7 @@
       "related": []
     },
     {
-      "video": "held-picture",
+      "localId": "held-picture",
       "severity": "warning",
       "code": "test-clock",
       "message": "the move runs 1.2 s, 1.0 s in Manim",
@@ -361,7 +361,7 @@
       "related": []
     },
     {
-      "video": "voice-language",
+      "localId": "voice-language",
       "severity": "error",
       "code": "voice-language",
       "message": "theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
@@ -375,7 +375,7 @@
       "related": []
     },
     {
-      "video": "bad-font",
+      "localId": "bad-font",
       "severity": "error",
       "code": "font-file",
       "message": "fonts: \"bad-font/notes.ttf\" is not a font file: aula reads TTF and OTF files",
@@ -389,7 +389,7 @@
       "related": []
     },
     {
-      "video": "bad-title",
+      "localId": "bad-title",
       "severity": "error",
       "code": "title-no-spoken",
       "message": "the title \"…\" has no spoken words",
@@ -403,7 +403,7 @@
       "related": []
     },
     {
-      "video": "bad-lexicon",
+      "localId": "bad-lexicon",
       "severity": "error",
       "code": "lexicon-key",
       "message": "lexicon: the key \"two words\" is not one word",
@@ -417,7 +417,7 @@
       "related": []
     },
     {
-      "video": "bad-lexicon",
+      "localId": "bad-lexicon",
       "severity": "error",
       "code": "thumbnail-invalid",
       "message": "the function of the thumbnail does not give a mobject",
@@ -431,7 +431,7 @@
       "related": []
     },
     {
-      "video": "open",
+      "localId": "open",
       "severity": "error",
       "code": "show-open-move",
       "message": "show: the move \"a square fades in\" has no animation yet",
@@ -447,7 +447,7 @@
   ],
   "notes": [
     {
-      "video": "errors",
+      "localId": "errors",
       "word": "GB",
       "kind": "ambiguous",
       "reading": "gigabytes",
@@ -459,7 +459,7 @@
       }
     },
     {
-      "video": "notes",
+      "localId": "notes",
       "word": "Vrelkin",
       "kind": "unknown",
       "uses": 2,
@@ -470,7 +470,7 @@
       }
     },
     {
-      "video": "notes",
+      "localId": "notes",
       "word": "sin",
       "kind": "ambiguous",
       "reading": "sine",
@@ -482,7 +482,7 @@
       }
     },
     {
-      "video": "notes",
+      "localId": "notes",
       "word": "GB",
       "kind": "ambiguous",
       "reading": "gigabytes",
@@ -494,7 +494,7 @@
       }
     },
     {
-      "video": "notes",
+      "localId": "notes",
       "word": "Ca2+",
       "kind": "unread",
       "reading": "Ca two",

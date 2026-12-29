@@ -17,7 +17,7 @@ An aula-cloud install stores its data in a Postgres database, in an S3 bucket an
 | `<path>` | The path of a file of the player, in the folder that `aula player` writes. | `assets/index-3f9a1c2b.js` |
 | `<key>` | The key of a CDN file (`docs/contracts/cdn.md`). | `aula-ost/stems/major-125-pad-0-4c1e09ab.wav` |
 | `<hash>` | The SHA-256 of the bytes of a file: 64 lowercase hexadecimal characters. | `0a7f…` |
-| `<video>` | The id of a video in one build. | `first-week` |
+| `<video>` | The `localId` of a video in one build. | `first-week` |
 | `<link id>` | The `linkId` of a video, from `aula.json`. | `3q2-7wAAECk0NTY3ODkxMg` |
 | `<draft>` | The name of a draft branch (`docs/contracts/git.md`). | `ana-intro-1219` |
 
@@ -212,7 +212,7 @@ The MP4 file of one video.
 | --- | --- | --- | --- |
 | `task` | `BIGINT`, primary key, foreign key of `tasks` | No | `<download>`. It names the file in the bucket, and it is in the links. |
 | `build` | `BIGINT`, foreign key of `builds` | No | The build that has the video, at the time of the first request. |
-| `video` | `TEXT` | No | The id of the video in that build. |
+| `local_id` | `TEXT` | No | The `localId` of the video in that build. |
 | `title` | `TEXT` | No | The title of the video in that build. |
 | `narrator` | `TEXT` | No | The id of the voice. |
 | `height` | `BIGINT` | No | 720 or 1080. |
@@ -558,6 +558,7 @@ A build that passed has one site file, and each of its videos has a text file an
 }
 ```
 
+- In these files, the `id` of a video is its `localId`. A playlist lists its videos by it.
 - **A video changed when its `text` is different in two builds.** Another voice or another version of aula changes only the play file.
 - `settings` has a hash of the title card, of the music and of the captions. When only one of them is different in two builds, the page of a draft says which one.
 - The picture hash of a chapter in the text file does not have the number and the heading of the default chapter card. So a removed chapter does not change the picture of the chapters after it. A card of the project itself can show anything, so it is in the hash.

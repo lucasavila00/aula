@@ -1,19 +1,19 @@
 $ aula check --project none
 error[no-aula-json]: no aula.json in none
-fix: create none/aula.json: {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}
+fix: create none/aula.json: {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}
 exit 1
 
 $ aula check --project no-files
 no-files/aula.json
   1:26 error[bad-module]: theme: "theme.ts" does not exist
        fix: create the module, or correct the path
-  1:227 error[bad-module]: playlists[0].videos[0].chapters[0]: "chapter.ts" does not exist
+  1:232 error[bad-module]: playlists[0].videos[0].chapters[0]: "chapter.ts" does not exist
 exit 1
 
 $ aula check --project extra
 extra/aula.json
-  1:251 error[bad-aula-json]: extra: unknown field `extra`, expected one of `language`, `theme`, `title`, `description`, `playlists`, `warningsAreErrors`, `cloud`
-        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
+  1:256 error[bad-aula-json]: extra: unknown field `extra`, expected one of `language`, `theme`, `title`, `description`, `playlists`, `warningsAreErrors`, `cloud`
+        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
 exit 1
 
 $ aula check --project not-chapter
@@ -48,12 +48,12 @@ exit 1
 
 $ aula check 1 --project <findings>
 error[wrong-argument]: aula check needs one video of <findings>/aula.json: give --video <id>
-fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
+fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
 $ aula check --video nobody --project <findings>
 error[wrong-argument]: aula check: <findings>/aula.json has no video nobody
-fix: the ids of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
+fix: the localIds of the videos: errors, move-errors, unloaded, notes, ambient-motion, held-picture, voice-language, bad-font, bad-title, bad-lexicon, clean, open
 exit 1
 
 $ aula export out/a.mov --video notes --project <findings>

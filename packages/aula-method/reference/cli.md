@@ -7,7 +7,7 @@ The `aula` command is in `@beff/aula-cli`. Run it as `npx aula <command>`. `aula
 - The project is the current folder. Its `aula.json` is [the project file](#the-project-file).
 - `--project <folder>` reads the `aula.json` of `<folder>` in place of the current folder.
 - `<chapter>` is the number of the chapter in the chapter list of the page: `1` is the first item of `chapters`, and `0` is the title card. A command loads only the chapters that it names.
-- `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`.
+- `timeline`, `preview`, `speak`, `export` and `check <chapter>` always need `--video <id>`: the `localId` of the video.
 
 When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build` print one line on stderr: `aula <version> is out of date`. Refer to [Update aula](../METHOD.md#update-aula).
 
@@ -28,7 +28,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
       "title": "Basics",
       "videos": [
         {
-          "id": "compound-interest",
+          "localId": "compound-interest",
           "title": "Compound Interest",
           "music": { "seed": "compound-interest" },
           "thumbnail": "compound-interest/thumbnail.ts",
@@ -64,7 +64,7 @@ A playlist:
 
 | Field | Required | Value |
 | --- | --- | --- |
-| `id` | Yes | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
+| `localId` | Yes | Its name in the commands and in the files of one build. It is a local reference for the work on the video, and it can change. The [`linkId`](#the-link-of-a-video) is the stable one. |
 | `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
 | `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
@@ -72,9 +72,9 @@ A playlist:
 | `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
 | `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
-- An id has lowercase letters and digits, in words joined by one `-`. It is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
+- The `id` of a playlist and the `localId` of a video have lowercase letters and digits, in words joined by one `-`. Each one is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
-- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal ids, or one chapter two times in a video, are `id-duplicate`.
+- A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal names (the `id` of a playlist or the `localId` of a video), or one chapter two times in a video, are `id-duplicate`.
 - A path with no file, or a module with the wrong default export, is `bad-module`.
 
 ### What a command needs
@@ -83,7 +83,7 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 | Part | The commands that use it |
 | --- | --- |
-| `aula.json`: its fields and its ids | Each command that runs the code of a project |
+| `aula.json`: its fields and its names | Each command that runs the code of a project |
 | The theme of the project | The same commands, `draw` too |
 | The theme of the playlist and of the video | Each command on the video |
 | A chapter | A command on this chapter, or on the whole video |
@@ -95,10 +95,10 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 ### The link of a video
 
-`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`. It is the only stable reference to a video: aula-cloud never finds a video again by its `id`.
+`linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`. It is the only stable reference to a video: aula-cloud never finds a video again by its `localId`.
 
 - Never write one by hand. With `cloud` in `aula.json` and no `linkId`, the fix of `aula check` has a new one: copy it.
-- Never change it: aula-cloud then removes one video and adds another one. The old link opens nothing, and the issues do not go to the new video. The `linkId` stays the same with a new `id`, title or folder, and the link and the issues stay too.
+- Never change it: aula-cloud then removes one video and adds another one. The old link opens nothing, and the issues do not go to the new video. The `linkId` stays the same with a new `localId`, title or folder, and the link and the issues stay too.
 - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
 ## Isolation
@@ -194,7 +194,7 @@ finance/
 ├── aula.json                   the playlists and their videos
 ├── package.json  theme.ts
 ├── shared/                     code that any video can import
-└── compound-interest/          one video: the folder has the name of the video id
+└── compound-interest/          one video: the folder has the name of the localId
     ├── thumbnail.ts
     ├── theme.ts                only when this video changes the theme
     ├── what-interest-is.ts     a chapter
@@ -207,11 +207,11 @@ finance/
 - It checks each video of the project, or the one that `--video` names.
 - With `--video`, aula reads only the files of that video and its themes. The rules of the project read only these files, and say nothing about another file. A check with no `--video` reads all of them.
 - With `--video` and chapter numbers, it loads and runs only those chapters. Another chapter can be half-written.
-- After the findings of a video comes its count line: `<id>: N errors, M warnings, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, N notes`.
+- After the findings of a video comes its count line: `<localId>: N errors, M warnings, N notes`. A clean video prints no line. The last count line gives the totals of the project: `<name>: N videos, N errors, M warnings, N notes`.
 - A run that is not clean ends with one `next:` line. With an error, it gives `aula check --video <id>` to fix the first error of each file, or `aula check` when only the project has errors. With only warnings or notes, it gives `aula timeline --video <id>`.
 - An open move (a `show` with no function) is the error `show-open-move`, also in `build` and `export`. Use `timeline` and `preview` until each move has its function.
 - The core has only error rules. The style warnings come from the rules of the theme (`method` of `@beff/aula-method`, [Kits](./kits.md#editorial-rules)).
-- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `video` is the id of the video of a finding or a note. A finding of the project has no `video`. An error of a theme is a finding of the project. Assert on `code`, never on `message`.
+- `--json` gives one JSON object with `findings` and `notes`, also when an error stops the check. `localId` is that of the video of a finding or a note. A finding of the project has no `localId`. An error of a theme is a finding of the project. Assert on `code`, never on `message`.
 
 ## timeline
 
@@ -224,7 +224,7 @@ finance/
 - With a chapter as target, only that chapter is timed: it has no start, and there is no `Length`.
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
-- An open move is a hold. It is not a finding: the count line counts it, `<id>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
+- An open move is a hold. It is not a finding: the count line counts it, `<localId>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
 - `--words` prints only the spoken words, to read the script as a story: the number and the heading of each chapter, then each paragraph. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
 
 ## preview

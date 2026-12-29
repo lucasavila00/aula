@@ -125,7 +125,7 @@ impl Checking {
                 return Err(Failed::Problems(problems));
             }
             Err(NotSaved::Wrong(checked)) => {
-                let lines = checked.selected.ids.iter().map(|id| stopped_line(id)).collect();
+                let lines = checked.selected.local_ids.iter().map(|id| stopped_line(id)).collect();
                 return Ok(CheckEnd { lines, ok: false });
             }
             Err(NotSaved::Failed(failed)) => return Err(failed),

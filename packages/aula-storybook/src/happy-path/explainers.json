@@ -4,7 +4,7 @@
     "title": "How banks work",
     "videos": [
       {
-        "id": "bank-funding-and-solvency",
+        "localId": "bank-funding-and-solvency",
         "title": "Bank Funding and Solvency",
         "chapters": [
           ["A bank in two columns", 87.5],
@@ -15,7 +15,7 @@
         ]
       },
       {
-        "id": "bank-reserves",
+        "localId": "bank-reserves",
         "title": "Why Banks Keep a Reserve",
         "chapters": [
           ["Most of the money is lent", 48.3],
@@ -24,7 +24,7 @@
         ]
       },
       {
-        "id": "compound-interest",
+        "localId": "compound-interest",
         "title": "How Interest Compounds",
         "chapters": [
           ["Interest on interest", 58.4],
@@ -32,7 +32,7 @@
         ]
       },
       {
-        "id": "card-payment",
+        "localId": "card-payment",
         "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
         "chapters": [
           ["The tap", 39.6],
@@ -42,7 +42,7 @@
         ]
       },
       {
-        "id": "mortgage",
+        "localId": "mortgage",
         "title": "How a Mortgage Is Paid Off",
         "chapters": [
           ["The same payment each month", 44.7],
@@ -51,7 +51,7 @@
         ]
       },
       {
-        "id": "central-bank",
+        "localId": "central-bank",
         "title": "What a Central Bank Does",
         "chapters": [
           ["The bank of the banks", 51.4],
@@ -67,12 +67,12 @@
     "title": "Reading the numbers",
     "videos": [
       {
-        "id": "equity-in-one-line",
+        "localId": "equity-in-one-line",
         "title": "Equity in One Line",
         "chapters": [["Equity as a formula", 46.2]]
       },
       {
-        "id": "cash-is-not-profit",
+        "localId": "cash-is-not-profit",
         "title": "Cash Is Not Profit",
         "chapters": [
           ["A good year on paper", 49.9],
@@ -81,7 +81,7 @@
         ]
       },
       {
-        "id": "three-statements",
+        "localId": "three-statements",
         "title": "The Three Statements",
         "chapters": [
           ["What it owns", 57.6],
@@ -96,7 +96,7 @@
     "title": "Markets",
     "videos": [
       {
-        "id": "bond-prices",
+        "localId": "bond-prices",
         "title": "Why Bond Prices Fall When Rates Rise",
         "chapters": [
           ["A bond is a promise", 60.9],

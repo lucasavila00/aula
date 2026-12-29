@@ -413,16 +413,16 @@ exports[`aula.json has a video with no music 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   30:9 error[bad-aula-json]: playlists[1].videos[0]: missing field \`music\`
-       fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
+       fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
 exit 1
 "
 `;
 
-exports[`aula.json has two videos with one id 1`] = `
+exports[`aula.json has two videos with one localId 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
-  25:17 error[id-duplicate]: two parts of the site have the id "ready"
-        fix: give each playlist and each video its own id: the commands and the URLs of a site use it
+  25:22 error[id-duplicate]: two parts of the site have the name "ready"
+        fix: give each playlist its own id and each video its own localId: the commands and the URLs of a site use it
 exit 1
 "
 `;
@@ -431,7 +431,7 @@ exports[`aula.json is cut 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 aula.json
   20:12 error[bad-aula-json]: playlists[1].id: EOF while parsing a value
-        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
+        fix: write {"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}. "language" is one of "en", "pt-BR", "es". The optional fields are "description", "warningsAreErrors": true and "cloud": "https://videos.example.com"; "description" and "theme" of a playlist; "linkId" and "theme" of a video
 exit 1
 "
 `;
@@ -490,7 +490,7 @@ exports[`check --json gives an error of a playlist theme one time 1`] = `
   "warnings": 2,
   "findings": [
     {
-      "video": "ready",
+      "localId": "ready",
       "severity": "warning",
       "code": "test-warning",
       "message": "a warning of a move",
@@ -503,7 +503,7 @@ exports[`check --json gives an error of a playlist theme one time 1`] = `
       "related": []
     },
     {
-      "video": "ready",
+      "localId": "ready",
       "severity": "warning",
       "code": "test-warning",
       "message": "a warning of a move",

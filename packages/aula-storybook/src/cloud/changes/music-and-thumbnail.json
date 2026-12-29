@@ -52,9 +52,9 @@
           }
         ],
         "href": "/acme/projects/music-and-thumbnail/changes/rc4_gp9Ahtgc3Wr-MXVrtQ/feature/add-docs",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/music-and-thumbnail/revisions/1/videos/simple-interest/feature/add-docs",
         "linkId": "rc4_gp9Ahtgc3Wr-MXVrtQ",
+        "localId": "simple-interest",
         "parts": [
           {
             "after": null,
@@ -124,9 +124,9 @@
           }
         ],
         "href": "/acme/projects/music-and-thumbnail/changes/S4Q1ZmCSqZpjzObyS3SD0A/feature/add-docs",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/music-and-thumbnail/revisions/1/videos/compound-interest/feature/add-docs",
         "linkId": "S4Q1ZmCSqZpjzObyS3SD0A",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
         "state": "same",
@@ -162,9 +162,9 @@
           }
         ],
         "href": "/acme/projects/music-and-thumbnail/changes/99kZYaH84Cj8mJM6nB0fjQ/feature/add-docs",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/music-and-thumbnail/revisions/1/videos/your-first-budget/feature/add-docs",
         "linkId": "99kZYaH84Cj8mJM6nB0fjQ",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

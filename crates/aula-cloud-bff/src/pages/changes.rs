@@ -43,7 +43,7 @@ impl Before {
 
 impl Server {
     /// What the videos of `head` change from `base`. `None` when the build of one of the two did not pass. `link`
-    /// gives the page of the video of `head` with an id, and `href` that of the diff of the video with a link id. On the page of a version, `head` is of the
+    /// gives the page of the video of `head` with a `localId`, and `href` that of the diff of the video with a link id. On the page of a version, `head` is of the
     /// commit of the draft that it published.
     pub async fn changes(
         &self,
@@ -255,7 +255,7 @@ fn parts_of(
     let others = [
         (VideoPart::Voices, was.voices != is.voices, NO_TEXT),
         (VideoPart::Playlist, moved, playlists),
-        (VideoPart::Id, was.id != is.id, texts(&was.id, &is.id)),
+        (VideoPart::LocalId, was.id != is.id, texts(&was.id, &is.id)),
         (
             VideoPart::ChapterOrder,
             is_reordered(ids(old).into_iter(), ids(new).into_iter()),
@@ -316,7 +316,7 @@ fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
         link: None,
     });
     VideoChange {
-        id: video.id.clone(),
+        local_id: video.id.clone(),
         link_id: video.link_id.clone(),
         title: video.title.clone(),
         state: ChangeState::Same,
@@ -383,9 +383,9 @@ fn video_change(
         }
     });
     let chapters = chapters.collect();
-    let (id, link_id, title) = (video.id.clone(), video.link_id.clone(), video.title.clone());
+    let (local_id, link_id, title) = (video.id.clone(), video.link_id.clone(), video.title.clone());
     VideoChange {
-        id,
+        local_id,
         link_id,
         title,
         state,

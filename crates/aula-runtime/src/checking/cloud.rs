@@ -73,7 +73,8 @@ impl Out {
         (text, settings): (SnapshotVideo, SiteSettings),
         saved: SavedVideo,
     ) -> Result<SiteVideo, Failure> {
-        let wrong = |what: &str| Failure::from(format!("the video {} has no {what}", listed.id));
+        let wrong =
+            |what: &str| Failure::from(format!("the video {} has no {what}", listed.local_id));
         let narrator = loaded.look.narrator.clone();
         let SavedVideo { files, picture, starts, player } = saved;
         let first = starts.get(&narrator).ok_or_else(|| wrong("start of its narrator"))?;
@@ -87,7 +88,7 @@ impl Out {
         let said = self.add(TEXTS, &text)?;
         let chapters = text.chapters.into_iter().zip(chapters);
         Ok(SiteVideo {
-            id: listed.id.clone(),
+            id: listed.local_id.clone(),
             link_id: link_id.ok_or_else(|| wrong("link id"))?,
             title: loaded.title.clone(),
             description: first_paragraph(read),
@@ -201,9 +202,9 @@ impl Checking {
         }
         let listed = videos.iter().zip(texts).zip(saved);
         let json = &self.project.declared.json;
-        let link_id = |video: &Written| json.video(&video.listed.id)?.link_id.clone();
+        let link_id = |video: &Written| json.video(&video.listed.local_id)?.link_id.clone();
         let listed = listed.map(|((video, text), saved)| {
-            let reached = self.project.files(&video.listed.id)?;
+            let reached = self.project.files(&video.listed.local_id)?;
             out.video(link_id(video), reached, video, text, saved)
         });
         let listed = listed.collect::<Result<Vec<_>, _>>()?;
@@ -211,7 +212,7 @@ impl Checking {
             id: playlist.id.clone(),
             title: playlist.title.clone(),
             description: playlist.description.clone(),
-            videos: playlist.videos.iter().map(|video| video.id.clone()).collect(),
+            videos: playlist.videos.iter().map(|video| video.local_id.clone()).collect(),
         };
         let playlists = json.playlists.iter().map(playlist).collect();
         let line = format!("built {}", plural(listed.len(), "video", "videos"));

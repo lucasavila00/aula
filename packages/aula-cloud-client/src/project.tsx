@@ -34,10 +34,10 @@ export const PLAYLIST_STRINGS: PlaylistStrings = {
 
 /** A video, for the lists of aula-ui. Only a page for a person with no sign-in shows its length. */
 export const videoOfList = (
-  { video, title, chapters, seconds, link, still }: Video,
+  { localId, title, chapters, seconds, link, still }: Video,
   showLength: boolean,
 ): PlaylistVideo => ({
-  id: video,
+  localId,
   title,
   chapters,
   length: showLength ? clockOf(seconds) : null,
@@ -138,7 +138,7 @@ export function PlaylistRows({
   archived,
   shown,
   words,
-  byId,
+  byLocalId,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -147,12 +147,12 @@ export function PlaylistRows({
   readonly shown?: readonly ShownPlaylist[] | null | undefined;
   /** The words of the search. */
   readonly words?: readonly string[] | null | undefined;
-  /** The videos that show their id. */
-  readonly byId?: ReadonlySet<string> | null | undefined;
+  /** The videos that show their `localId`. */
+  readonly byLocalId?: ReadonlySet<string> | null | undefined;
   /** The heading of the name of a playlist: one level below the name of the project. */
   readonly headingLevel: 2 | 3;
 }) {
-  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.video, video.lostIssues]));
+  const lost = new Map(playlists.flatMap((one) => one.videos).map((video) => [video.localId, video.lostIssues]));
   const project = codeMode ? `${quoted(name)} (address: ${org}/${address})` : quoted(name);
   return (
     <Playlists
@@ -173,12 +173,12 @@ export function PlaylistRows({
       renderTitle={(title) => <Marked text={title} words={words} />}
       renderNote={(video) => (
         <>
-          {byId?.has(video.id) && (
+          {byLocalId?.has(video.localId) && (
             <CodeId>
-              <Marked text={video.id} words={words} />
+              <Marked text={video.localId} words={words} />
             </CodeId>
           )}
-          <LostIssues count={lost.get(video.id) ?? 0} />
+          <LostIssues count={lost.get(video.localId) ?? 0} />
         </>
       )}
       renderMenu={(one, video) => {
@@ -284,7 +284,7 @@ export function ProjectBox({
 export function ProjectPanel({
   capabilities,
   codeMode,
-  shown: { project, playlists, more, byAddress, byId },
+  shown: { project, playlists, more, byAddress, byLocalId },
   words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
@@ -326,7 +326,7 @@ export function ProjectPanel({
         {...rest}
         shown={playlists}
         words={words}
-        byId={byId}
+        byLocalId={byLocalId}
         headingLevel={3}
       />
     </ProjectBox>

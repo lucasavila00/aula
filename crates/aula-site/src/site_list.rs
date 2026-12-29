@@ -11,8 +11,8 @@ use crate::HostedFile;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteListVideo {
-    /// The id of the video.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The first paragraph of its text.

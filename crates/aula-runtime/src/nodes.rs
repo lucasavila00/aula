@@ -107,11 +107,11 @@ pub(crate) use run;
 
 nodes! {
     /// Runs the code of `chapter` to read its text. An isolate does it, as the three next ones.
-    ReadChapter { video: String, chapter: u32 } -> Answer,
+    ReadChapter { local_id: String, chapter: u32 } -> Answer,
     /// Runs the moves of `chapter` in order, with no clock. `text` is that of the read.
-    OrderChapter { video: String, chapter: u32, text: Option<Value> } -> Answer,
+    OrderChapter { local_id: String, chapter: u32, text: Option<Value> } -> Answer,
     /// Draws `chapter` on its narration. The asset cache keeps the drawing of a scene.
-    DrawChapter { video: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
+    DrawChapter { local_id: String, chapter: u32, drawing: ChapterDrawing } -> Answer,
     /// Draws the texts of the slides of a video.
     SlideTexts { step: SlideTextsStep } -> Answer,
     /// Reads a part of the script: the title or a chapter. The asset cache keeps it.
@@ -167,24 +167,24 @@ impl Context {
         Some(kept_file(&self.cache.join(folder), key))
     }
 
-    /// The file in `folder` of the answer of the work with `input` on `chapter` of `video`, or on all of `video`. `None`: the
+    /// The file in `folder` of the answer of the work with `input` on `chapter` of the video `local_id`, or on all of it. `None`: the
     /// work gives an error.
     fn answer_file(
         &self,
         folder: &str,
-        video: &str,
+        local_id: &str,
         chapter: Option<u32>,
         input: impl Serialize,
     ) -> Option<PathBuf> {
         let project = &self.of_project().ok()?.project;
-        let video = project.video(video).ok()?;
+        let video = project.video(local_id).ok()?;
         self.kept(folder, &AnswerKey::new(self.build(), project, video, chapter, input)?)
     }
 
     /// The same for a step of the check of a chapter. `None`: the command keeps no check.
-    fn check_file(&self, video: &str, chapter: u32, input: impl Serialize) -> Option<PathBuf> {
+    fn check_file(&self, local_id: &str, chapter: u32, input: impl Serialize) -> Option<PathBuf> {
         let keeps = self.of_project().ok()?.project.keeps_checks;
-        keeps.then(|| self.answer_file(CHECK_FOLDER, video, Some(chapter), input)).flatten()
+        keeps.then(|| self.answer_file(CHECK_FOLDER, local_id, Some(chapter), input)).flatten()
     }
 
     fn of_project(&self) -> Result<&OfProject, Failed> {
@@ -213,18 +213,19 @@ pub type OutputOf = fn(Answer) -> Output;
 impl VideoNode {
     /// The step of a node that an isolate does, and what makes the output of its answer.
     pub fn step(&self) -> (Step, OutputOf) {
-        let step = |video: &String, chapter: &u32, work| {
-            Step::Chapter(ChapterStep { video: video.clone(), chapter: *chapter, work })
+        let step = |local_id: &String, chapter: &u32, work| {
+            Step::Chapter(ChapterStep { local_id: local_id.clone(), chapter: *chapter, work })
         };
         match self {
-            Self::ReadChapter { video, chapter } => {
-                (step(video, chapter, StepWork::Read), Output::ReadChapter)
+            Self::ReadChapter { local_id, chapter } => {
+                (step(local_id, chapter, StepWork::Read), Output::ReadChapter)
             }
-            Self::OrderChapter { video, chapter, text } => {
-                (step(video, chapter, StepWork::Order { text: text.clone() }), Output::OrderChapter)
-            }
-            Self::DrawChapter { video, chapter, drawing } => {
-                (step(video, chapter, StepWork::Draw(drawing.clone())), Output::DrawChapter)
+            Self::OrderChapter { local_id, chapter, text } => (
+                step(local_id, chapter, StepWork::Order { text: text.clone() }),
+                Output::OrderChapter,
+            ),
+            Self::DrawChapter { local_id, chapter, drawing } => {
+                (step(local_id, chapter, StepWork::Draw(drawing.clone())), Output::DrawChapter)
             }
             Self::SlideTexts { step } => {
                 (Step::Video(ProjectStep::SlideTexts(step.clone())), Output::SlideTexts)
@@ -308,22 +309,24 @@ impl cached_dag::Node for VideoNode {
             // With no voice, `run` gives the error.
             Self::Speak { sentence } => Some(context.voice().ok()?.speech_file(sentence)),
             Self::Mix { chapter } => context.kept(CACHED_MIX_FOLDER, &chapter.key(context.build())),
-            Self::ReadChapter { video, chapter } => context.check_file(video, *chapter, "read"),
-            Self::OrderChapter { video, chapter, text } => {
-                context.check_file(video, *chapter, ("order", text))
+            Self::ReadChapter { local_id, chapter } => {
+                context.check_file(local_id, *chapter, "read")
             }
-            Self::DrawChapter { video, chapter, drawing } => match drawing.keeps {
+            Self::OrderChapter { local_id, chapter, text } => {
+                context.check_file(local_id, *chapter, ("order", text))
+            }
+            Self::DrawChapter { local_id, chapter, drawing } => match drawing.keeps {
                 DrawKeeps::Scene => {
-                    context.answer_file(DRAW_FOLDER, video, Some(*chapter), drawing)
+                    context.answer_file(DRAW_FOLDER, local_id, Some(*chapter), drawing)
                 }
                 DrawKeeps::Timeline | DrawKeeps::Files => {
-                    context.check_file(video, *chapter, ("draw", drawing))
+                    context.check_file(local_id, *chapter, ("draw", drawing))
                 }
                 DrawKeeps::Pictures => None,
             },
             Self::SlideTexts { step } => {
                 let input = (&step.chapters, step.seconds);
-                context.answer_file(DRAW_FOLDER, &step.video, None, input)
+                context.answer_file(DRAW_FOLDER, &step.local_id, None, input)
             }
             Self::ReadScript { text, part, .. } => {
                 let language = context.voice().ok()?.language;

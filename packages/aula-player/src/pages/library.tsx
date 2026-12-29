@@ -51,12 +51,12 @@ function playlistStrings(strings: UiStrings): PlaylistStrings {
 
 /** A video of the list as the shared playlist takes it, with its link and its thumbnail. */
 const playlistVideo = (video: SiteListVideo, href: (video: string) => string): PlaylistPageVideo => ({
-  id: video.id,
+  localId: video.localId,
   title: video.title,
   description: video.description,
   chapters: video.chapters,
   still: video.thumbnail,
-  href: href(video.id),
+  href: href(video.localId),
 });
 
 /** The playlists of the list as the shared component takes them, with the link of each playlist and
@@ -118,7 +118,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
         video={videos[0] == null ? null : playlistVideo(videos[0], href)}
         play={library.playFirst}
         onPlay={(video) => {
-          shell.playback.choose(video.id);
+          shell.playback.choose(video.localId);
         }}
       />
       <LayerCard>
@@ -126,7 +126,7 @@ function Landing({ shell, listing }: { shell: Pick<Shell, ListPageShell>; listin
           playlists={playlistRows(listing.playlists, href)}
           strings={playlistStrings(shell.strings)}
           onPlay={(video) => {
-            shell.playback.choose(video.id);
+            shell.playback.choose(video.localId);
           }}
           onPlaylist={(playlist) => {
             void navigate({ to: "/$video/", params: { video: playlist.id } });
@@ -152,7 +152,7 @@ function PageOfPlaylist({ shell, playlist }: { shell: Pick<Shell, ListPageShell>
         videos={playlist.videos.map((video) => playlistVideo(video, href))}
         strings={{ ...playlistStrings(shell.strings), play: shell.strings.library.play }}
         onPlay={(video) => {
-          shell.playback.choose(video.id);
+          shell.playback.choose(video.localId);
         }}
       />
     </div>

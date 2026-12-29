@@ -8,7 +8,7 @@
       "title": "Findings",
       "videos": [
         {
-          "id": "errors",
+          "localId": "errors",
           "title": "Errors",
           "music": false,
           "thumbnail": "errors/thumbnail.ts",
@@ -23,7 +23,7 @@
           ]
         },
         {
-          "id": "move-errors",
+          "localId": "move-errors",
           "title": "Errors of moves",
           "music": false,
           "thumbnail": "move-errors/thumbnail.ts",
@@ -40,7 +40,7 @@
           ]
         },
         {
-          "id": "unloaded",
+          "localId": "unloaded",
           "title": "Unloaded",
           "music": false,
           "thumbnail": "unloaded/thumbnail.ts",
@@ -50,7 +50,7 @@
           ]
         },
         {
-          "id": "notes",
+          "localId": "notes",
           "title": "Notes on Vello",
           "music": false,
           "theme": "notes/theme.ts",
@@ -61,7 +61,7 @@
           ]
         },
         {
-          "id": "ambient-motion",
+          "localId": "ambient-motion",
           "title": "Ambient motions",
           "music": false,
           "thumbnail": "ambient-motion/thumbnail.ts",
@@ -73,7 +73,7 @@
           ]
         },
         {
-          "id": "held-picture",
+          "localId": "held-picture",
           "title": "Held picture",
           "music": false,
           "theme": "held-picture/theme.ts",
@@ -83,7 +83,7 @@
           ]
         },
         {
-          "id": "voice-language",
+          "localId": "voice-language",
           "title": "Wrong language",
           "music": false,
           "theme": "voice-language/theme.ts",
@@ -91,7 +91,7 @@
           "chapters": []
         },
         {
-          "id": "bad-font",
+          "localId": "bad-font",
           "title": "Bad font",
           "music": false,
           "theme": "bad-font/theme.ts",
@@ -99,14 +99,14 @@
           "chapters": []
         },
         {
-          "id": "bad-title",
+          "localId": "bad-title",
           "title": "…",
           "music": false,
           "thumbnail": "bad-title/thumbnail.ts",
           "chapters": []
         },
         {
-          "id": "bad-lexicon",
+          "localId": "bad-lexicon",
           "title": "Bad lexicon",
           "music": false,
           "theme": "bad-lexicon/theme.ts",
@@ -114,7 +114,7 @@
           "chapters": []
         },
         {
-          "id": "clean",
+          "localId": "clean",
           "title": "Clean",
           "music": false,
           "thumbnail": "clean/thumbnail.ts",
@@ -123,7 +123,7 @@
           ]
         },
         {
-          "id": "open",
+          "localId": "open",
           "title": "Open",
           "music": false,
           "thumbnail": "open/thumbnail.ts",

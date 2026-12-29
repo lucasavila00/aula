@@ -155,11 +155,13 @@ test("the playlist hook gets the videos of the folder", async () => {
   const counted: Rule = {
     summary: "A rule reports a finding.",
     options: {},
-    create: () => ({ playlist: (videos, report) => report({ message: videos.map((v) => v.id).join(" "), at: place }) }),
+    create: () => ({
+      playlist: (videos, report) => report({ message: videos.map((v) => v.localId).join(" "), at: place }),
+    }),
   };
   const videos = [
-    { id: "a", place, music: undefined },
-    { id: "b", place, music: { seed: "b", bed: "x" } },
+    { localId: "a", place, music: undefined },
+    { localId: "b", place, music: { seed: "b", bed: "x" } },
   ];
   expect(playlistFindings({ counted }, videos, "en").map((d) => d.message)).toEqual(["a b"]);
 });

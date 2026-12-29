@@ -8,7 +8,7 @@
       "title": "How banks work",
       "videos": [
         {
-          "id": "bank-funding-and-solvency",
+          "localId": "bank-funding-and-solvency",
           "linkId": "8o7itQn-w5QDsDatN-CBMA",
           "title": "Bank Funding and Solvency",
           "music": false,
@@ -23,7 +23,7 @@
           ]
         },
         {
-          "id": "bank-reserves",
+          "localId": "bank-reserves",
           "linkId": "zEest1rCaI-nl5BTP3g28g",
           "title": "Why Banks Keep a Reserve",
           "music": false,
@@ -35,7 +35,7 @@
           ]
         },
         {
-          "id": "compound-interest",
+          "localId": "compound-interest",
           "linkId": "XY4-lRlapu9_pXIX4uaxYg",
           "title": "How Interest Compounds",
           "music": false,
@@ -46,7 +46,7 @@
           ]
         },
         {
-          "id": "card-payment",
+          "localId": "card-payment",
           "linkId": "bNZQMRQLhdKMIFfRIhS4EQ",
           "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
           "music": false,
@@ -59,7 +59,7 @@
           ]
         },
         {
-          "id": "mortgage",
+          "localId": "mortgage",
           "linkId": "5xIGGmTVqWZNP7y-GAfNOg",
           "title": "How a Mortgage Is Paid Off",
           "music": false,
@@ -71,7 +71,7 @@
           ]
         },
         {
-          "id": "central-bank",
+          "localId": "central-bank",
           "linkId": "OlNyhAteGWQetEZeYSxYmw",
           "title": "What a Central Bank Does",
           "music": false,
@@ -91,7 +91,7 @@
       "theme": "shared/reading-the-numbers-theme.ts",
       "videos": [
         {
-          "id": "equity-in-one-line",
+          "localId": "equity-in-one-line",
           "linkId": "cTaZwTuD8rmzpnDHvEfc8A",
           "title": "Equity in One Line",
           "music": false,
@@ -101,7 +101,7 @@
           ]
         },
         {
-          "id": "cash-is-not-profit",
+          "localId": "cash-is-not-profit",
           "linkId": "XHM0L5tG8ibWnp5mhjogzQ",
           "title": "Cash Is Not Profit",
           "music": false,
@@ -113,7 +113,7 @@
           ]
         },
         {
-          "id": "three-statements",
+          "localId": "three-statements",
           "linkId": "2aq_zGCEZcUVPzuKVr7Ntw",
           "title": "The Three Statements",
           "music": false,
@@ -131,7 +131,7 @@
       "title": "Markets",
       "videos": [
         {
-          "id": "bond-prices",
+          "localId": "bond-prices",
           "linkId": "De9aPVVBVFPKNBtzbn8Mww",
           "title": "Why Bond Prices Fall When Rates Rise",
           "music": false,
@@ -149,7 +149,7 @@
       "theme": "shared/first-week-theme.ts",
       "videos": [
         {
-          "id": "first-day",
+          "localId": "first-day",
           "linkId": "01sLnx5HFZmc0aD1Bd2uMA",
           "title": "Your First Day",
           "music": false,
@@ -161,7 +161,7 @@
           ]
         },
         {
-          "id": "plan-the-week",
+          "localId": "plan-the-week",
           "linkId": "qlKeI_5aSnMYrgtSGG3x0A",
           "title": "How We Plan the Week",
           "music": false,
@@ -172,7 +172,7 @@
           ]
         },
         {
-          "id": "bug-report",
+          "localId": "bug-report",
           "linkId": "Q-_rLdSrCxI_7R1Lwc9q0A",
           "title": "Write a Bug Report That Helps",
           "music": false,
@@ -184,7 +184,7 @@
           ]
         },
         {
-          "id": "safe-account",
+          "localId": "safe-account",
           "linkId": "lb5DJ1WpRM0OJaag-shhYQ",
           "title": "Keep Your Account Safe",
           "music": false,

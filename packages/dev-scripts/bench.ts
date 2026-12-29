@@ -1,5 +1,5 @@
 // `pnpm bench [<folder>]`: the time of the commands on the folder of one video (default:
-// fixtures/bank-funding-and-solvency, the largest example), whose name is the id of the video:
+// fixtures/bank-funding-and-solvency, the largest example), whose name is the `localId` of the video:
 // - `aula check`;
 // - `aula preview` of one chapter and of one line (`<chapter>:<line>`).
 // It writes a Markdown table to stdout and to $GITHUB_STEP_SUMMARY, and the numbers to

@@ -642,7 +642,7 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(props["bar"]["user"], ANA);
     assert_eq!(props["bar"]["up"], json!(null));
     let video = json!({
-        "video": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
+        "localId": "bonds", "title": "Bonds", "description": null, "chapters": 1, "seconds": 7.0,
         "link": format!("http://app.test{video_link}"),
         "still": format!("/acme/s/{}/bonds/{PICTURE}", install.site_of(main).await), "lostIssues": 0,
     });
@@ -938,7 +938,7 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     install.git(&["fetch", "-q", "origin", "main"]);
     let main = install.git(&["rev-parse", "FETCH_HEAD"]);
     for (chapter, text) in [("one", "Same"), ("two", "Changed"), ("three", "Gone")] {
-        let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/",
+        let body = json!({ "address": "finance", "localId": "bonds", "commit": main, "back": "/",
             "chapter": chapter, "number": 1, "text": text });
         assert_eq!(install.act("issue/write", body).await.0, StatusCode::SEE_OTHER);
     }
@@ -1026,7 +1026,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
 
     // Two issues on the published video. The server reads the paragraph.
     let write = async |commit: &str, chapter: &str, number: u32, text: &str| {
-        let body = json!({ "address": "finance", "video": "bonds", "commit": commit, "back": video,
+        let body = json!({ "address": "finance", "localId": "bonds", "commit": commit, "back": video,
             "chapter": chapter, "number": number, "text": text });
         install.act("issue/write", body).await
     };
@@ -1058,7 +1058,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert!(link.ends_with("/bonds?at=two.1"), "{link}");
     // The page has the paragraphs of the video, for the dialog of a new issue.
     let (_, page) = install.page(video).await;
-    assert_eq!((&page["commit"], &page["video"]), (&json!(main), &json!("bonds")));
+    assert_eq!((&page["commit"], &page["localId"]), (&json!(main), &json!("bonds")));
     let paragraph = json!({ "chapter": "two", "chapterNumber": 2, "title": "TWO", "number": 1,
         "starts": { "dora": 3.75, "nova": 7.5 }, "text": WRONG });
     assert_eq!(
@@ -1851,7 +1851,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         .unwrap()
         .commit
         .to_string();
-    let body = json!({ "address": "finance", "video": "bonds", "commit": main, "back": video,
+    let body = json!({ "address": "finance", "localId": "bonds", "commit": main, "back": video,
         "chapter": "two", "number": 1, "text": "Wrong." });
     assert_eq!(install.act("issue/write", body).await.0, StatusCode::SEE_OTHER);
     let of_ana = issues().await[1].clone();

@@ -28,7 +28,7 @@ interface AulaJson {
   readonly playlists: readonly {
     readonly theme?: string | null | undefined;
     readonly videos: readonly {
-      readonly id: string;
+      readonly localId: string;
       readonly title: string;
       readonly music: false | { readonly seed: string };
       readonly theme?: string | null | undefined;
@@ -40,24 +40,24 @@ interface AulaJson {
 
 type LoadCapabilities = Capabilities<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>;
 
-/** The video `videoId` (or the first video) of the project `folder` (`loadFixtures`), and the host
+/** The video `localId` (or the first video) of the project `folder` (`loadFixtures`), and the host
  * of its files. */
 export async function loadFixture(
   capabilities: LoadCapabilities,
   folder: string,
-  videoId?: string | null | undefined,
+  localId?: string | null | undefined,
 ): Promise<{ video: ResolvedVideo; host: Host }> {
-  const { videos, host } = await loadFixtures(capabilities, folder, videoId);
+  const { videos, host } = await loadFixtures(capabilities, folder, localId);
   const [video] = videos;
-  if (video == null) throw new Error(`the project has no video ${String(videoId)}`);
+  if (video == null) throw new Error(`the project has no video ${String(localId)}`);
   return { video, host };
 }
 
-/** The videos of the project `folder`, or the one with the id `videoId`, with the host of its files. */
+/** The videos of the project `folder`, or the one with the `localId`, with the host of its files. */
 export async function loadFixtures(
   capabilities: LoadCapabilities,
   folder: string,
-  videoId?: string | null | undefined,
+  localId?: string | null | undefined,
 ): Promise<{ videos: ResolvedVideo[]; host: Host }> {
   const project = path.resolve(folder);
   const json: AulaJson = JSON.parse(await fs.readFile(path.join(project, "aula.json"), "utf8"));
@@ -67,7 +67,7 @@ export async function loadFixtures(
     theme: json.theme,
     videos: json.playlists.flatMap(({ theme, videos }) =>
       videos
-        .filter(({ id }) => videoId == null || id === videoId)
+        .filter(({ localId: each }) => localId == null || each === localId)
         .map(({ music, theme: own, ...video }) => ({
           ...video,
           theme: own,

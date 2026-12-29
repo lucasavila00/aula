@@ -406,10 +406,10 @@ pub fn export_sync(out: &str, video: f64, narration: f64, fps: u32) -> Result<()
     Ok(())
 }
 
-/// The line of an export of the video `name` that stops after its check.
+/// The line of an export of the video `local_id` that stops after its check.
 #[must_use]
-pub fn stopped_line(name: &str) -> String {
-    format!("export {name}: stopped at check: fix the errors above")
+pub fn stopped_line(local_id: &str) -> String {
+    format!("export {local_id}: stopped at check: fix the errors above")
 }
 
 /// The result of an export: the MP4 file, its length in seconds, its voice and the track of its music.

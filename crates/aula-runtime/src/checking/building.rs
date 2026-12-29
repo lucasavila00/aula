@@ -52,7 +52,7 @@ impl Checking {
             let Written { listed, loaded, text, .. } = &**video;
             let music = loaded.look.music.clone();
             SiteSourceVideo {
-                id: listed.id.clone(),
+                local_id: listed.local_id.clone(),
                 title: loaded.title.clone(),
                 description: first_paragraph(text),
                 chapters: loaded.last_chapter(),
@@ -162,10 +162,12 @@ impl Checking {
         };
         let names: BTreeSet<_> = saved.iter().flat_map(|video| video.files.keys()).collect();
         let names = names.into_iter().cloned().collect();
-        let ids = checked.videos.iter().map(|video| video.listed.id.clone());
+        let local_ids = checked.videos.iter().map(|video| video.listed.local_id.clone());
         let page = |one: SavedVideo| PageVideo { player: one.player, thumbnail: one.picture };
-        let saved =
-            SavedVideos { files: names, videos: ids.zip(saved.into_iter().map(page)).collect() };
+        let saved = SavedVideos {
+            files: names,
+            videos: local_ids.zip(saved.into_iter().map(page)).collect(),
+        };
         let files = self.site(command, &checked, saved).await?;
         let size = self.write_site(&files, &out, &work.path).await?;
         let line = site_line(project, &out, checked.videos.len(), files.len(), size);

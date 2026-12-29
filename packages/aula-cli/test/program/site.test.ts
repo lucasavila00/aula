@@ -269,7 +269,7 @@ test(
         `${stdout}${stderr}exit ${String(code)}`.replaceAll(written.cwd, "<project>").replaceAll(out, "<site>"),
       );
     };
-    // Two videos with one id.
+    // Two videos with one localId.
     await build(out);
     await written.write({
       "aula.json": aulaJson({ one: videoIn("one"), two: { theme: "two/theme.ts", ...videoIn("two") } }, {}),
@@ -293,9 +293,9 @@ test(
     await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
       "aula.json
-        1:110 error[id-duplicate]: two parts of the site have the id "one"
-              fix: give each playlist and each video its own id: the commands and the URLs of a site use it
-        1:206 error[id-duplicate]: two parts of the site have the id "one"
+        1:115 error[id-duplicate]: two parts of the site have the name "one"
+              fix: give each playlist its own id and each video its own localId: the commands and the URLs of a site use it
+        1:216 error[id-duplicate]: two parts of the site have the name "one"
       exit 1
 
       project: 2 videos, 0 errors, 0 warnings, 0 notes

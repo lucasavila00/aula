@@ -163,7 +163,7 @@ struct ErrorsInput {
 struct WarningsInput {
     /// The number of the run of a build: draft, project, retry and git push give it.
     run: i64,
-    /// Only the warnings of this video, by its id.
+    /// Only the warnings of this video, by its `localId`.
     video: Option<String>,
     /// Only the warnings of this rule.
     rule: Option<String>,
@@ -755,7 +755,7 @@ impl Tools {
         if ![30, 60].contains(&fps) {
             return refused(format!("fps is 30 or 60, not {fps}"));
         }
-        let (_, VideoAt { project, of, video, .. }) =
+        let (_, VideoAt { project, of, local_id, .. }) =
             match card::linked(&self.server, person, &link).await? {
                 Ok(found) => found,
                 Err(reason) => return refused(reason),
@@ -770,8 +770,8 @@ impl Tools {
                 "the build of {link} did not pass: call draft, and export the video when the build passed"
             ));
         };
-        let Some(found) = passed.site.video(&video) else {
-            return refused(format!("{link} is no video: its build has no video {video}"));
+        let Some(found) = passed.site.video(&local_id) else {
+            return refused(format!("{link} is no video: its build has no video {local_id}"));
         };
         let narrator = narrator.unwrap_or_else(|| found.narrator.clone());
         if !found.voices.contains(&narrator) {
@@ -971,7 +971,7 @@ impl Tools {
     async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
         let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
-        let (_, VideoAt { project, of, video, .. }) =
+        let (_, VideoAt { project, of, local_id, .. }) =
             match card::linked(&self.server, person, link).await? {
                 Ok(found) => found,
                 Err(reason) => return refused(&reason),
@@ -996,8 +996,9 @@ impl Tools {
         };
         let commit = of.commit();
         let published = self.server.site_of(&project.id, commit.as_str()).await?;
-        let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
-            return refused(&format!("the published version has no video {video}"));
+        let Some(found) = published.as_ref().and_then(|published| published.video(&local_id))
+        else {
+            return refused(&format!("the published version has no video {local_id}"));
         };
         let found = &self.server.said(found).await?;
         let (voice, starts) = match voice_of(found, narrator.as_deref()) {

@@ -174,7 +174,7 @@ pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
 /// The video `id` of an `aula.json`, with the chapter `chapter`. Its theme is `video-theme.ts` ([`video_theme`]).
 pub fn video(id: &str, link_id: &str, chapter: &str) -> serde_json::Value {
     json!({
-        "id": id, "linkId": link_id, "title": "The first video", "music": false,
+        "localId": id, "linkId": link_id, "title": "The first video", "music": false,
         "theme": "video-theme.ts", "thumbnail": "thumbnail.ts", "chapters": [chapter],
     })
 }

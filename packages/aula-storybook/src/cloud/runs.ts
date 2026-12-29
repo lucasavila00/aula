@@ -812,8 +812,8 @@ const videosAt = ({ branch, commits }: StoryDraft, commit: string): TabVideos["v
   const revision = commits.findIndex(({ hash }) => hash === commit) + 1;
   return VIDEOS.map((video) => {
     const link = cloudApp.href({
-      to: "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}",
-      params: { org: "acme", address: ADDRESS, branch, revision, video: video.id },
+      to: "/{org}/projects/{address}/revisions/{revision}/videos/{localId}/{...branch}",
+      params: { org: "acme", address: ADDRESS, branch, revision, localId: video.localId },
     });
     const chapters = video.chapters.map((chapter) => ({ ...chapter, link: `${link}?at=${chapter.id}` }));
     return { ...video, link, chapters };
@@ -823,8 +823,16 @@ const BOND = "bond-prices";
 const INFO: Info = {
   aula: "0.53.1",
   voices: [
-    { videos: VIDEOS.filter(({ id }) => id !== BOND).map(({ title }) => title), narrator: "aula/george", others: [] },
-    { videos: VIDEOS.filter(({ id }) => id === BOND).map(({ title }) => title), narrator: "acme/zoey", others: [] },
+    {
+      videos: VIDEOS.filter(({ localId }) => localId !== BOND).map(({ title }) => title),
+      narrator: "aula/george",
+      others: [],
+    },
+    {
+      videos: VIDEOS.filter(({ localId }) => localId === BOND).map(({ title }) => title),
+      narrator: "acme/zoey",
+      others: [],
+    },
   ],
 };
 

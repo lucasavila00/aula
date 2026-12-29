@@ -260,7 +260,7 @@ impl Checking {
     ) -> Result<CheckEnd, Failed> {
         let selected = self.select().await?;
         let listed = selected.one()?;
-        let video = self.project.video(&listed.id)?;
+        let video = self.project.video(&listed.local_id)?;
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
         let RunPlan { targets, chapters } = run_targets(video.count(), given)?;
@@ -277,7 +277,7 @@ impl Checking {
         let loaded = self.load_one(&selected, chapters.clone()).await?;
         let count = loaded.last_chapter();
         let chapters = chapters.unwrap_or_else(|| (0..=count).collect());
-        let steps = Steps::new(&self.runner, &listed.id, Place::default(), None);
+        let steps = Steps::new(&self.runner, &listed.local_id, Place::default(), None);
         let read = script_of(&steps, &self.speaker.narrator, loaded.text, count, &chapters).await;
         self.print(steps.printed());
         let (ScriptRead { text: written, script, passes, .. }, mut errors) = read?;
@@ -298,7 +298,8 @@ impl Checking {
                 lines.push(line);
             }
         }
-        let sounds = Sounds { out: resolve(cwd, out).into(), title: listed.id.clone(), lines };
+        let sounds =
+            Sounds { out: resolve(cwd, out).into(), title: listed.local_id.clone(), lines };
         let page = Path::new(&self.sounds_page);
         let write = self.speaker.write(sounds, voices, &*self.files, page, self.may_change());
         let (lines, unspoken) = write.await?;

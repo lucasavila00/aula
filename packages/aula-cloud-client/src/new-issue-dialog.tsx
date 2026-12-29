@@ -15,7 +15,7 @@ import { type Field, ONLY_ISSUES, ReasonDialog } from "./reason-dialog.tsx";
 
 export function NewIssueDialog({
   capabilities,
-  video: { org, address, commit, video, linkId, paragraphs },
+  video: { org, address, commit, localId, linkId, paragraphs },
   narrator,
   at,
   onAt,
@@ -24,7 +24,7 @@ export function NewIssueDialog({
   onOpenChange,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | TextsCapability>;
-  readonly video: Pick<VideoProps, "org" | "address" | "commit" | "video" | "linkId" | "paragraphs">;
+  readonly video: Pick<VideoProps, "org" | "address" | "commit" | "localId" | "linkId" | "paragraphs">;
   /** The voice of the time. Null: the page does not know the time, and shows the chapter. */
   readonly narrator: string | null | undefined;
   /** The index of the selected paragraph in `paragraphs`. */
@@ -58,7 +58,7 @@ export function NewIssueDialog({
       onSend={(text, sent) => {
         if (paragraph == null) return;
         const { chapter, number } = paragraph;
-        const issue = { address, commit, video, chapter, number, text, back: url };
+        const issue = { address, commit, localId, chapter, number, text, back: url };
         void write.submit(issue, { ...ONLY_ISSUES, ...sent });
       }}
     >

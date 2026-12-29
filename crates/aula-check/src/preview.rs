@@ -18,7 +18,7 @@ use crate::types::{ChapterFindings, CheckEnd};
 ///
 /// The text of a checked chapter is not one of a chapter.
 pub fn preview_end(
-    name: &str,
+    local_id: &str,
     findings: Vec<Diagnostic>,
     checked: CheckedChapters,
     mut timing: HashMap<u32, Vec<Diagnostic>>,
@@ -44,11 +44,11 @@ pub fn preview_end(
     }
     let found = order_check(video, title_card, &others);
     let stopped = found.errors > 0;
-    let count = count_line(name, found.errors, found.warnings, found.open_moves, notes);
+    let count = count_line(local_id, found.errors, found.warnings, found.open_moves, notes);
     let mut out = if stopped {
         let errors = found.findings.iter().filter(|d| d.is_error());
         let errors: Vec<_> = errors.map(report::Entry::from).collect();
-        report::lines(&errors, Some(name), &mut HashSet::new())
+        report::lines(&errors, Some(local_id), &mut HashSet::new())
     } else {
         written
     };

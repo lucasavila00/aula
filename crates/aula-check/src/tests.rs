@@ -109,7 +109,7 @@ fn model() -> CheckedVideo {
     embed.clip = Some(ItemClip { path: "clips/demo.mp4".into(), length: "1.5 s".into() });
     embed.still = Some("E0009".into());
     CheckedVideo {
-        name: "v".into(),
+        local_id: "v".into(),
         title: "Squares".into(),
         errors: 1,
         warnings: 1,
@@ -273,7 +273,7 @@ fn chapter_with_moves(moves: Vec<Move>) -> CheckedChapter {
 
 fn options(open_moves_are_errors: bool) -> CheckOptions {
     CheckOptions {
-        name: "demo".into(),
+        local_id: "demo".into(),
         title: "Demo".into(),
         findings: vec![finding(Severity::Warning, "font", "font", None)],
         title_card: passes(&[], None, &[]),
@@ -680,7 +680,7 @@ fn check(chapters: Vec<CheckedChapter>, found: Vec<Diagnostic>) -> CheckedVideo 
         .map(|chapter| CheckTarget { chapter, line: None, cue: None })
         .collect();
     let options = CheckOptions {
-        name: "v".into(),
+        local_id: "v".into(),
         title: "How speech is made".into(),
         findings: found,
         title_card: ChapterFindings::default(),
@@ -826,10 +826,10 @@ fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
 fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let run = |warnings_are_errors, json| CheckRun {
         label: "videos".into(),
-        ids: vec!["v".into(), "w".into()],
+        local_ids: vec!["v".into(), "w".into()],
         videos: vec![
             VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
-            VideoOutcome::Failed { name: "w".into(), findings: vec![warning("stopped", 3)] },
+            VideoOutcome::Failed { local_id: "w".into(), findings: vec![warning("stopped", 3)] },
         ],
         playlist: vec![finding(Severity::Warning, "music", "the same music", None)],
         json,
@@ -844,6 +844,6 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let json: serde_json::Value = serde_json::from_str(&json.lines.join("\n")).unwrap();
     assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &2.into()));
     let found = json["findings"].as_array().unwrap().iter();
-    let found: Vec<_> = found.map(|one| (one["video"].as_str(), one["code"].as_str())).collect();
+    let found: Vec<_> = found.map(|one| (one["localId"].as_str(), one["code"].as_str())).collect();
     assert_eq!(found, [(Some("w"), Some("test")), (None, Some("music"))]);
 }

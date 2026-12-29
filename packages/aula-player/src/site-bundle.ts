@@ -33,12 +33,12 @@ function decode(url: string, bytes: Uint8Array): SiteList {
 const listingOf = ({ videos }: PageStart): Listing => {
   const [video] = Object.values(videos);
   if (video == null) return fault("the start of the page has no video", "report it");
-  const { id, title } = video;
-  const listed = { id, title, description: null };
+  const { localId, title } = video;
+  const listed = { title, description: null };
   return {
     title,
     description: null,
-    playlists: [{ ...listed, videos: [{ ...listed, chapters: 0, thumbnail: "" }] }],
+    playlists: [{ id: localId, ...listed, videos: [{ localId, ...listed, chapters: 0, thumbnail: "" }] }],
     pages: false,
   };
 };

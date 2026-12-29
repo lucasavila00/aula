@@ -98,7 +98,8 @@ impl Examples<'_> {
             Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
             Name::REVISION_VIDEO => {
-                let params = RevisionVideoPath { org, address, revision: 1, video, branch };
+                let params =
+                    RevisionVideoPath { org, address, revision: 1, local_id: video, branch };
                 page!(REVISION_VIDEO, params)
             }
             Name::DRAFT_VIDEO_CHANGES => {
@@ -109,7 +110,7 @@ impl Examples<'_> {
             Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
-                let params = VersionVideoPath { org, address, version: 1, video };
+                let params = VersionVideoPath { org, address, version: 1, local_id: video };
                 page!(VERSION_VIDEO, params)
             }
             Name::VERSION_VIDEO_CHANGES => {

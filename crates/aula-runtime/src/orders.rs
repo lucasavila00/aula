@@ -114,9 +114,9 @@ fn project(folder: &Path) {
         "aula.json",
         r#"{"theme":"theme.ts","language":"en","title":"Short","playlists":[
 {"id":"short","title":"Short","description":"Two videos.","videos":[
-{"id":"one","linkId":"VRLNl_1BQwfWA2516QWFvA","title":"one","music":false,
+{"localId":"one","linkId":"VRLNl_1BQwfWA2516QWFvA","title":"one","music":false,
  "thumbnail":"one/thumbnail.ts","chapters":["one/chapter.ts"]},
-{"id":"two","linkId":"kyGtpO6lsyjSNT2OEqUSMQ","title":"two","music":false,
+{"localId":"two","linkId":"kyGtpO6lsyjSNT2OEqUSMQ","title":"two","music":false,
  "thumbnail":"two/thumbnail.ts","chapters":["two/chapter.ts"]}]}]}"#,
     );
     write(

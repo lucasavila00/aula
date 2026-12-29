@@ -65,7 +65,7 @@ export async function drawingScene(
     return { default: { ...made, call } };
   };
   const video = Engine.resolveVideo({
-    id: "drawing",
+    localId: "drawing",
     title: "Drawing",
     place,
     // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.

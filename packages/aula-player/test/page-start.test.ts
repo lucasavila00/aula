@@ -8,7 +8,7 @@ import type { Start } from "aula-engine/contract";
 import { hostedPage, hostedRoot, hostStart, staticPage, videoOf } from "../src/page-start.ts";
 
 const VIDEO = {
-  id: "first-week",
+  localId: "first-week",
   title: "The first week",
   language: "pt-BR" as const,
   narrator: "aula/dora-pt",

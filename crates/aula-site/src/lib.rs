@@ -12,7 +12,7 @@
 //! each file of the list; the page reads the paths from the site list and builds
 //! none. It also plans the load of a project (`project`), reads the folder of an earlier
 //! site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
-//! and writes the summary line of `aula build`. The id of a video or of a playlist is percent-encoded
+//! and writes the summary line of `aula build`. The `localId` of a video or the `id` of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
 //! file (a weight file of a voice, a stem of the music) is at
 //! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never

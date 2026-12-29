@@ -146,7 +146,7 @@ impl Checking {
         let videos = selected.videos.clone();
         let chapters = videos.iter().map(|video| {
             let voices = if prebuilt { video.voices().len() } else { 1 };
-            self.project.video(&video.id).map(|of| (of.chapters.len() + 1) * voices)
+            self.project.video(&video.local_id).map(|of| (of.chapters.len() + 1) * voices)
         });
         let chapters = chapters.sum::<Result<_, _>>()?;
         let progress = Progress::new(self.first.clone(), videos.len(), chapters);

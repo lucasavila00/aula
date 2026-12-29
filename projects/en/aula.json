@@ -9,7 +9,7 @@
       "title": "How aula works",
       "videos": [
         {
-          "id": "from-request-to-video",
+          "localId": "from-request-to-video",
           "title": "From Request to Video",
           "music": {
             "seed": "from-request-to-video"
@@ -26,7 +26,7 @@
           ]
         },
         {
-          "id": "from-chapter-module-to-video",
+          "localId": "from-chapter-module-to-video",
           "title": "From Chapter Module to Video",
           "music": {
             "seed": "from-chapter-module-to-video"
@@ -43,7 +43,7 @@
           ]
         },
         {
-          "id": "inside-the-rust-engine",
+          "localId": "inside-the-rust-engine",
           "title": "Inside the Rust Engine",
           "music": {
             "seed": "inside-the-rust-engine"

@@ -351,7 +351,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("draft/close", with(json!({ "commit": draft }))),
         (
             "issue/write",
-            json!({ "address": "finance", "video": "bonds", "commit": main, "back": video,
+            json!({ "address": "finance", "localId": "bonds", "commit": main, "back": video,
             "chapter": "one", "number": 1, "text": "Slow." }),
         ),
         (

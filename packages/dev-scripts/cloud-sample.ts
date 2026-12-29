@@ -23,16 +23,16 @@ const APP = "http://localhost:8787";
 const ORG = `${APP}/acme`;
 const PROJECT = "aula-sample";
 const BRANCH = "sample";
-/** The videos of the sample. The id is also the folder. */
+/** The videos of the sample. The `localId` is also the folder. */
 const VIDEOS = [
   {
-    id: "first-video-emma",
+    localId: "first-video-emma",
     linkId: "Zmlyc3QtdmlkZW8tZW1tYQ",
     title: "First video: Emma of the speech server",
     voice: "kokoro/emma",
   },
   {
-    id: "first-video-george",
+    localId: "first-video-george",
     linkId: "Zmlyc3QtdmlkLWdlb3JnZQ",
     title: "First video: George of aula",
     voice: "aula/george",
@@ -171,25 +171,25 @@ function writeSample(folder: string): void {
   );
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
   const fixture = path.join(ROOT, "fixtures/first-video");
-  const { playlists: fixtures }: { playlists: { videos: { id: string; chapters: string[] }[] }[] } = JSON.parse(
+  const { playlists: fixtures }: { playlists: { videos: { localId: string; chapters: string[] }[] }[] } = JSON.parse(
     readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"),
   );
-  const first = fixtures.flatMap(({ videos }) => videos).find(({ id }) => id === "first-video");
+  const first = fixtures.flatMap(({ videos }) => videos).find(({ localId }) => localId === "first-video");
   if (first == null) throw new Error("fixtures/aula.json has no first-video");
-  for (const { id, voice } of VIDEOS) {
-    cpSync(fixture, path.join(folder, id), { recursive: true });
+  for (const { localId, voice } of VIDEOS) {
+    cpSync(fixture, path.join(folder, localId), { recursive: true });
     const narration = { narrator: voice, prebuiltVoices: [voice] };
-    write(`${id}/theme.ts`, `export default ${JSON.stringify({ narration })};\n`);
+    write(`${localId}/theme.ts`, `export default ${JSON.stringify({ narration })};\n`);
   }
   write("theme.ts", 'export { method as default } from "@beff/aula-method";\n');
-  const videos = VIDEOS.map(({ id, title, linkId }) => ({
-    id,
+  const videos = VIDEOS.map(({ localId, title, linkId }) => ({
+    localId,
     linkId,
     title,
     music: false,
-    theme: `${id}/theme.ts`,
-    thumbnail: `${id}/thumbnail.ts`,
-    chapters: first.chapters.map((chapter) => chapter.replace("first-video", id)),
+    theme: `${localId}/theme.ts`,
+    thumbnail: `${localId}/thumbnail.ts`,
+    chapters: first.chapters.map((chapter) => chapter.replace("first-video", localId)),
   }));
   const playlists = [{ id: "sample", title: "Sample", videos }];
   write("aula.json", jsonFile({ language: "en", theme: "theme.ts", title: "Sample", playlists, cloud: APP }));
@@ -242,8 +242,8 @@ while (/^ {2}(?:building|not built)/m.test(sample)) {
   await setTimeout(5000);
   sample = await sampleOf(access);
 }
-const links = VIDEOS.flatMap(({ id, voice }) => {
-  const link = new RegExp(`^ {4}\\S+ ${id} .*: (http\\S+)$`, "m").exec(sample)?.[1];
+const links = VIDEOS.flatMap(({ localId, voice }) => {
+  const link = new RegExp(`^ {4}\\S+ ${localId} .*: (http\\S+)$`, "m").exec(sample)?.[1];
   return link == null ? [] : [`${voice}: ${link}`];
 });
 if (links.length < VIDEOS.length) {

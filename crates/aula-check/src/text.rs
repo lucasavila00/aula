@@ -32,14 +32,14 @@ fn note_fix(note: &WordNote) -> String {
 
 /// The last line of `timeline` and `preview`: the counts of the video, with its open moves.
 pub(crate) fn count_line(
-    name: &str,
+    local_id: &str,
     errors: u32,
     warnings: u32,
     open_moves: u32,
     notes: u32,
 ) -> String {
     format!(
-        "{name}: {}, {}, {}, {}",
+        "{local_id}: {}, {}, {}, {}",
         plural(errors as usize, "error", "errors"),
         plural(warnings as usize, "warning", "warnings"),
         plural(open_moves as usize, "open move", "open moves"),
@@ -119,11 +119,11 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
 
 /// The lines of the report of a check run of `videos` (the checked videos, in order) and the
 /// findings of the playlist checks. A clean video prints no line, and the last count line gives the
-/// totals of the project `label` with the videos `ids`. A run that is not clean ends with one `next:` line, unless
+/// totals of the project `label` with the videos `local_ids`. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
-    ids: &[String],
+    local_ids: &[String],
     videos: &[CheckedVideo],
     playlist: &[Diagnostic],
     site: bool,
@@ -142,20 +142,20 @@ pub(crate) fn check_report(
         errors += v.errors;
         warnings += v.warnings;
         notes_count += count;
-        first_non_clean.get_or_insert(&v.name);
+        first_non_clean.get_or_insert(&v.local_id);
         if v.errors > 0 {
-            first_wrong.get_or_insert(&v.name);
+            first_wrong.get_or_insert(&v.local_id);
         }
-        lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
-        lines.push(format!("{}: {}", v.name, counts(v.errors, v.warnings, count)));
+        lines.extend(report::lines(&video_entries(v), Some(&v.local_id), &mut seen_fixes));
+        lines.push(format!("{}: {}", v.local_id, counts(v.errors, v.warnings, count)));
     }
     let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
     lines.extend(report::lines(&entries, None, &mut seen_fixes));
     let counts = counts(errors, warnings, notes_count);
-    lines.push(format!("{label}: {}, {counts}", plural(ids.len(), "video", "videos")));
+    lines.push(format!("{label}: {}, {counts}", plural(local_ids.len(), "video", "videos")));
     if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
-        let first = first_non_clean.or(ids.first().map(String::as_str)).unwrap_or(label);
-        lines.push(match first_wrong.or((ids.len() == 1).then_some(first)) {
+        let first = first_non_clean.or(local_ids.first().map(String::as_str)).unwrap_or(label);
+        lines.push(match first_wrong.or((local_ids.len() == 1).then_some(first)) {
             _ if errors == 0 => format!("next: aula timeline --video {first}"),
             Some(id) => {
                 format!("next: fix the first error of each file, then run aula check --video {id}")
@@ -372,6 +372,12 @@ pub fn timeline_text(v: &CheckedVideo) -> String {
     if let Some(length) = &v.length {
         out.push_str(&length_text(length));
     }
-    out.push_str(&count_line(&v.name, v.errors, v.warnings, v.open_moves, notes(v).len() as u32));
+    out.push_str(&count_line(
+        &v.local_id,
+        v.errors,
+        v.warnings,
+        v.open_moves,
+        notes(v).len() as u32,
+    ));
     out
 }

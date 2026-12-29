@@ -475,7 +475,7 @@ pub fn snapshot_video(
     let chapters = v.checked.chapters.iter().zip(&v.chapters).zip(&bytes.chapters);
     let card = bytes.card.as_ref().map(|card| &*card.chapter);
     let video = aula_contract::SnapshotVideo {
-        id: v.checked.name.clone(),
+        id: v.checked.local_id.clone(),
         title: v.checked.title.clone(),
         head: head_fingerprint(v, bytes),
         chapters: chapters

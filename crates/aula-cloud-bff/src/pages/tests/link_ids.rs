@@ -73,7 +73,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     let first = install.draft_with("ana/first", &[["bonds", "Bonds", BONDS]]).await;
     assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
     let link = format!("/acme/v/{BONDS}");
-    let body = json!({ "address": "finance", "video": "bonds", "commit": install.main(), "back": link,
+    let body = json!({ "address": "finance", "localId": "bonds", "commit": install.main(), "back": link,
         "chapter": "one", "number": 1, "text": "Too fast." });
     assert_eq!(install.act("issue/write", body).await, (SEE, json!(link)));
 
@@ -109,7 +109,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     // Another id.
     let second = install.draft_with("ana/second", &[["notes", "Notes", BONDS]]).await;
     assert_eq!(of_draft("ana/second").await, (json!("1 video changed."), vec![]));
-    // The page of the second revision of the same video is ready, also when its id is not the same.
+    // The page of the second revision of the same video is ready, also when its `localId` is not the same.
     let third = install.draft_with("ana/second", &[["papers", "Papers", BONDS]]).await;
     let (_, page) =
         install.page("/acme/projects/finance/revisions/1/videos/notes/ana/second").await;
@@ -119,7 +119,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     assert_ne!(second, third);
     assert_eq!(install.publish_draft("ana/second", &third).await, Value::Null);
     let (_, page) = install.page(&link).await;
-    assert_eq!(json!([page["video"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
+    assert_eq!(json!([page["localId"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
     let at = json!({ "kind": "sentence", "link": format!("{link}?at=one.1"), "seconds": 3.0 });
     assert_eq!(listed("").await, [json!(["Papers", BONDS, at])]);
     assert_eq!(listed("papers").await.len(), 1);
@@ -249,7 +249,7 @@ async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
     let first = install.draft_with("ana/first", &[bonds]).await;
     assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
     let main = install.main();
-    let body = json!({ "address": "finance", "video": "bonds", "commit": main,
+    let body = json!({ "address": "finance", "localId": "bonds", "commit": main,
         "back": format!("/acme/v/{BONDS}"), "chapter": "one", "number": 1, "text": "Too fast." });
     assert_eq!(install.act("issue/write", body).await.0, SEE);
     let second = install.draft_with("ana/second", &[bonds]).await;
@@ -291,7 +291,7 @@ async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
     assert_eq!(install.act("issue/close", body).await.0, SEE);
 }
 
-/// A draft removes a video, and gives its id to another one: each of the two has its page of the changes. It is the same in the
+/// A draft removes a video, and gives its `localId` to another one: each of the two has its page of the changes. It is the same in the
 /// version.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_changes_of_a_video_are_at_its_link_id() {
@@ -310,7 +310,7 @@ async fn the_changes_of_a_video_are_at_its_link_id() {
             let (_, page) = install.page(&link(link_id)).await;
             let video = &page["video"];
             assert_eq!(
-                json!([video["id"], video["title"], video["state"]]),
+                json!([video["localId"], video["title"], video["state"]]),
                 json!(["bonds", title, state])
             );
         }
@@ -328,7 +328,7 @@ async fn the_changes_of_a_video_are_at_its_link_id() {
     .await;
 }
 
-/// The link of a published video gives the file of the same video when it has another id, and that of a revision the video of the
+/// The link of a published video gives the file of the same video when it has another `localId`, and that of a revision the video of the
 /// revision.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_exports_the_video_of_a_link() {

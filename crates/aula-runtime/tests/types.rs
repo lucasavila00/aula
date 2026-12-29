@@ -111,8 +111,8 @@ fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunEr
     host.cwd = folder.display().to_string();
     let modules = steps::modules(
         "export const serve = (declared, host) => {
-            const { id, chapters } = declared.videos.find(({ id }) => id === 'v');
-            const list = () => right([{ _tag: 'Right', right: { id, narrator: 'aula/george' } }]);
+            const { localId, chapters } = declared.videos.find(({ localId }) => localId === 'v');
+            const list = () => right([{ _tag: 'Right', right: { localId, narrator: 'aula/george' } }]);
             const task = async (_, chapter) => {
                 if (chapter > 0) await host.project.load(chapters[chapter - 1]);
                 return { value: 'it ran' };
@@ -522,7 +522,7 @@ fn a_check_of_one_chapter_reads_no_other_chapter_of_a_large_project() {
         files.extend(own.iter().map(|file| (file.clone(), text.to_owned())));
         chapters.push(own);
     }
-    // The video of the command has the id `v`.
+    // The video of the command has the localId `v`.
     let ids = folders.iter().map(|id| if id == "v7" { "v" } else { id });
     let videos: Vec<_> = ids.zip(&chapters).map(|(id, chapters)| (id, &chapters[..])).collect();
     files.insert("aula.json".to_owned(), aula_json(&videos));

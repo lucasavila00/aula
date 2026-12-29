@@ -80,7 +80,7 @@ aula_inertia::routes! {
         page "/{org}/drafts" => ORG_DRAFTS(path: OrgPath, query: SearchQuery) -> OrgDraftsProps;
         page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: DraftsQuery) -> BranchesProps;
         page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath, query: DraftQuery) -> BranchProps;
-        page "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}"
+        page "/{org}/projects/{address}/revisions/{revision}/videos/{localId}/{...branch}"
             => REVISION_VIDEO(path: RevisionVideoPath, query: VideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/changes/{linkId}/{...branch}"
             => DRAFT_VIDEO_CHANGES(path: BranchVideoPath) -> VideoDiffProps;
@@ -91,7 +91,7 @@ aula_inertia::routes! {
         // The published versions.
         page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath, query: SearchQuery) -> HistoryProps;
         page "/{org}/projects/{address}/history/{version}" => VERSION(path: VersionPath, query: VersionQuery) -> VersionProps;
-        page "/{org}/projects/{address}/history/{version}/videos/{video}"
+        page "/{org}/projects/{address}/history/{version}/videos/{localId}"
             => VERSION_VIDEO(path: VersionVideoPath, query: VideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/history/{version}/changes/{linkId}"
             => VERSION_VIDEO_CHANGES(path: VersionChangesPath) -> VideoDiffProps;

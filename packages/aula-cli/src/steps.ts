@@ -117,13 +117,14 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   /** The videos whose themes load. */
   const right = (): LazyVideo[] => valueOf(loaded).flatMap((each) => (each._tag === "Right" ? [each.right] : []));
 
-  const video = (id: string): LazyVideo => right().find((each) => each.id === id) ?? fault(`no listed video ${id}`);
+  const video = (localId: string): LazyVideo =>
+    right().find((each) => each.localId === localId) ?? fault(`no listed video ${localId}`);
 
-  const withChapter = (id: string, chapter: number): Promise<ResolvedVideo> => {
-    const key = JSON.stringify([id, chapter]);
+  const withChapter = (localId: string, chapter: number): Promise<ResolvedVideo> => {
+    const key = JSON.stringify([localId, chapter]);
     const before = chapters.get(key);
     if (before != null) return before;
-    const now = resolveChapters(video(id), [chapter]);
+    const now = resolveChapters(video(localId), [chapter]);
     chapters.set(key, now);
     return now;
   };
@@ -131,17 +132,17 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   const list = (): Either<readonly Diagnostic[], ListedVideo>[] =>
     valueOf(loaded).map((each) => {
       if (each._tag === "Left") return each;
-      const { id, theme } = each.right;
+      const { localId, theme } = each.right;
       const { narrator, prebuiltVoices } = theme.narration;
-      return { _tag: "Right", right: { id, narrator, prebuiltVoices } };
+      return { _tag: "Right", right: { localId, narrator, prebuiltVoices } };
     });
 
   const load = async ({
-    videos,
+    localIds,
     chapters: numbers,
   }: LoadStep): Promise<Either<readonly Diagnostic[], LoadedVideo>[]> => {
     // The errors of a video are at its title in `aula.json` when its chapters are not the ones that the person asked for.
-    const loading = videos
+    const loading = localIds
       .map(video)
       .map(async (each) =>
         numbers == null
@@ -161,8 +162,8 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     );
   };
 
-  const thumbnail = async (id: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
-    const each = video(id);
+  const thumbnail = async (localId: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
+    const each = video(localId);
     const loadedOne = await loadedThumbnail(capabilities, each, host);
     const scene = loadedOne._tag === "Left" ? loadedOne : thumbnailScene(each, loadedOne.right, host);
     const { value, bytes } = drawnThumbnail(scene);
@@ -172,7 +173,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   const rules = async ({ videos: checked, facts }: RulesStep): Promise<RuleFindings> => {
     return {
       playlist: playlistChecks(
-        checked.map(({ id, bed }) => ({ video: video(id), bed })),
+        checked.map(({ localId, bed }) => ({ video: video(localId), bed })),
         host,
       ),
       project: facts == null ? [] : await projectFindings(rulesOf(right()), project.language, async () => facts),
@@ -182,18 +183,18 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
   const made = async (step: ChapterStep | ProjectStep): Promise<Pick<StepAnswer, "value" | "bytes">> => {
     if (step.step === "list") return { value: { _tag: "Right", right: list() } };
     if (step.step === "load") return { value: { _tag: "Right", right: await load(step) } };
-    if (step.step === "thumbnail") return await thumbnail(step.video);
+    if (step.step === "thumbnail") return await thumbnail(step.localId);
     if (step.step === "card") {
-      const scenes = exampleCards(video(step.video), { host });
+      const scenes = exampleCards(video(step.localId), { host });
       return { value: { _tag: "Right", right: null }, bytes: scenes.map((scene) => scene.bytes) };
     }
     if (step.step === "slide-texts") {
       const { chapters: texts, seconds } = step;
-      const scenes = slideTextScenes(capabilities, video(step.video), texts, seconds, host);
+      const scenes = slideTextScenes(capabilities, video(step.localId), texts, seconds, host);
       return { value: { _tag: "Right", right: null }, bytes: scenes.map((scene) => scene.bytes) };
     }
     if (step.step === "rules") return { value: { _tag: "Right", right: await rules(step) } };
-    const one = await withChapter(step.video, step.chapter);
+    const one = await withChapter(step.localId, step.chapter);
     const { value, bytes } = chapterStep(one, step, host);
     return { value: { _tag: "Right", right: value }, bytes };
   };

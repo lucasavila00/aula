@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use aula_runtime::Module;
 
 /// JavaScript for `main.js`: `steps(ids, task)` gives what `serve` gives. `ids` are videos of `aula.json`, each with one
-/// chapter, or with `chapters` ones. `task` gets the id of a video and the number of a
+/// chapter, or with `chapters` ones. `task` gets the `localId` of a video and the number of a
 /// chapter, and does the step of the chapter in another isolate. It gives `{ value, last }`, and the value is the message of an error of the chapter, as JSON. `first` replaces steps of the first isolate.
 const STEPS: &str = r#"
     export const provided = {};
@@ -25,8 +25,8 @@ const STEPS: &str = r#"
     };
     const steps = (ids, task, first, chapters = 1) => {
         const own = {
-            list: () => right(ids.map((id) => ({ _tag: 'Right', right: { id, narrator: 'aula/george' } }))),
-            load: ({ videos }) => right(videos.map(() => ({
+            list: () => right(ids.map((localId) => ({ _tag: 'Right', right: { localId, narrator: 'aula/george' } }))),
+            load: ({ localIds }) => right(localIds.map(() => ({
                 _tag: 'Right',
                 right: { ...loaded, names: Array.from({ length: chapters + 1 }, (_, at) => `${at}`), ambientMotions: Array(chapters + 1).fill('off') },
             }))),
@@ -36,7 +36,7 @@ const STEPS: &str = r#"
         };
         return async (step) => {
             if (own[step.step] != null) return await own[step.step](step);
-            const { value, last } = await task(step.video, step.chapter);
+            const { value, last } = await task(step.localId, step.chapter);
             return left(JSON.stringify(value), last);
         };
     };

@@ -100,13 +100,14 @@ pub async fn watch(
             return Ok(Ok(Told { text: "error".to_owned(), data }));
         }
     };
-    let video = &linked.at.video;
-    let of = site.video(video).ok_or_else(|| format!("the site {id} has no video {video}"))?;
+    let local_id = &linked.at.local_id;
+    let of =
+        site.video(local_id).ok_or_else(|| format!("the site {id} has no video {local_id}"))?;
     let Played { aula, player, picture, .. } = server.played(&site, of).await?;
     let app = server.settings.app_url.url.clone();
     let path = players::player(&server.store.bucket, &aula).await?.lite;
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
-    let files = card_url(server, &linked.member, &id, &format!("{video}/"))?;
+    let files = card_url(server, &linked.member, &id, &format!("{local_id}/"))?;
     let text = format!("{files}\n{page}");
     let still = format!("{files}{picture}");
     let start = Start { app, files, player, takes, fills: None, page: None, chapters: None };
@@ -133,7 +134,7 @@ async fn read(
         Ok(found) => found,
         Err(why) => return Ok(Err(why)),
     };
-    let VideoAt { project, of, video, .. } = &at;
+    let VideoAt { project, of, local_id, .. } = &at;
     let id = &project.id;
     let commit = of.commit();
     let builds = server.store.builds_of(id, commit.as_str()).await?;
@@ -141,8 +142,8 @@ async fn read(
         ShownBuild::Passed(build) => {
             let passed =
                 server.passed(Some(build)).await?.ok_or("a build that passed has no site")?;
-            let Some(video) = passed.site.video(video) else {
-                return no(format!("is no video: the build of {commit} has no video {video}"));
+            let Some(video) = passed.site.video(local_id) else {
+                return no(format!("is no video: the build of {commit} has no video {local_id}"));
             };
             let paragraphs = paragraphs_of(&server.said(video).await?);
             State::Ready { passed: Box::new(passed), paragraphs }
@@ -188,16 +189,16 @@ pub async fn linked(
 
 /// The card of a link. Its line has the ids of git, which the card does not show.
 async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure> {
-    let Linked { link, at: VideoAt { project, of, video, .. }, state, .. } = linked;
+    let Linked { link, at: VideoAt { project, of, local_id, .. }, state, .. } = linked;
     let (name, address) = (project.name.clone(), project.path());
     let mark = if project.archived.is_some() { ", archived" } else { "" };
     let site = match &state {
         State::Ready { passed, .. } => Some(&passed.site),
         State::Loading | State::Error => None,
     };
-    let title = match site.and_then(|site| site.video(&video)) {
+    let title = match site.and_then(|site| site.video(&local_id)) {
         Some(video) => &video.title,
-        None => &video,
+        None => &local_id,
     };
     if matches!(of, VideoOf::Published(_)) {
         let line = format!("{title} ({name}{mark}, published): {link}");

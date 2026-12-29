@@ -39,8 +39,8 @@ pub struct DeclaredProject {
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RunVideo {
-    /// The id of the video.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The place of its title in `aula.json`: that of an error of the video that no module has.
@@ -82,10 +82,10 @@ pub struct RunProject {
 }
 
 impl DeclaredProject {
-    /// The project for a command that uses the videos `ids`.
+    /// The project for a command that uses the videos `local_ids`.
     #[must_use]
-    pub fn run(&self, ids: &[String]) -> RunProject {
-        let videos = self.videos.iter().filter(|video| ids.contains(&video.id));
+    pub fn run(&self, local_ids: &[String]) -> RunProject {
+        let videos = self.videos.iter().filter(|video| local_ids.contains(&video.local_id));
         RunProject {
             language: self.json.language,
             warnings_are_errors: self.json.warnings_are_errors,
@@ -153,7 +153,7 @@ pub fn declared(
             let path = format!("{path}/videos/{at}");
             let chapters = video.chapters.iter().enumerate();
             RunVideo {
-                id: video.id.clone(),
+                local_id: video.local_id.clone(),
                 title: video.title.clone(),
                 place: Location { file: "aula.json".to_owned(), ..place(&format!("{path}/title")) },
                 seed: video.music.clone(),
@@ -175,9 +175,9 @@ mod tests {
     use super::*;
 
     const TEXT: &str = r#"{"language": "en", "theme": "./theme.ts", "title": "All", "playlists": [
-{"id": "a", "title": "A", "theme": "./a.ts", "videos": [{"id": "one", "title": "One", "music": false, "theme": "./one/look.ts",
+{"id": "a", "title": "A", "theme": "./a.ts", "videos": [{"localId": "one", "title": "One", "music": false, "theme": "./one/look.ts",
  "thumbnail": "./one/t.ts", "chapters": ["./one/2.ts", "./one/1.ts"]}]},
-{"id": "b", "title": "B", "videos": [{"id": "two", "title": "Two", "music": {"seed": "two"},
+{"id": "b", "title": "B", "videos": [{"localId": "two", "title": "Two", "music": {"seed": "two"},
  "thumbnail": "./two/t.ts", "chapters": []}]}
 ]}"#;
 

@@ -168,7 +168,7 @@ pub async fn card_file(
     Ok(answer)
 }
 
-/// The file at `path` of the site `hash`, for a person with the access `access`: the id of its video, `/` and its name. `denied` is why there is none.
+/// The file at `path` of the site `hash`, for a person with the access `access`: the `localId` of its video, `/` and its name. `denied` is why there is none.
 async fn with_access(
     server: &Server,
     headers: &HeaderMap,
@@ -210,7 +210,7 @@ pub fn not_found() -> Response {
     text(StatusCode::NOT_FOUND, "not found")
 }
 
-/// The id of the video whose page is at `path` of a site: a view of the video.
+/// The `localId` of the video whose page is at `path` of a site: a view of the video.
 pub fn page_of(path: &str) -> Option<&str> {
     let folders = View::ALL.map(|view| format!("/{}", view.folder()));
     let mut videos = folders.iter().filter_map(|folder| path.strip_suffix(folder.as_str()));

@@ -191,7 +191,7 @@ const videoIssues: VideoProps = {
   issues: [
     {
       id: "a4c81f37-6b1d-4e8a-a3f7-2c90d5e41b86",
-      linkId: videoTypical.video,
+      linkId: videoTypical.localId,
       chapter: WITH_ISSUE?.chapter ?? "",
       paragraph: WITH_ISSUE?.text ?? "",
       text: "Say it slowly.",
@@ -3429,7 +3429,7 @@ test("a text that the server did not take stays: the network fails, an error pag
 });
 
 for (const name of ["a new issue", "a comment on a video of a draft"])
-  test(`the text of ${name} stays when the video has a new id`, async ({ page }) => {
+  test(`the text of ${name} stays when the video has a new localId`, async ({ page }) => {
     const { path, component, props, title, open } = TEXT_DIALOGS[name] ?? firstOf(Object.values(TEXT_DIALOGS));
     let appUrl = "";
     await using media = await mediaServer(
@@ -3442,7 +3442,7 @@ for (const name of ["a new issue", "a comment on a video of a draft"])
       { version: "1.0.0", visits: [] },
       {
         [path]: { component, props: shown },
-        "/new-id": { component, props: (query) => ({ ...shown(query), video: "new-id" }) },
+        "/new-id": { component, props: (query) => ({ ...shown(query), localId: "new-id" }) },
       },
       () => true,
     );

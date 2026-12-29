@@ -20,8 +20,8 @@ const PLAYLISTS: PlaylistRow[] = [
     title: "Basics",
     href: "/basics/",
     videos: [
-      { id: "first", title: "First", chapters: 3, href: "/first/", still: "https://example.test/first.png" },
-      { id: "second", title: "Second", chapters: 1, href: "/second/" },
+      { localId: "first", title: "First", chapters: 3, href: "/first/", still: "https://example.test/first.png" },
+      { localId: "second", title: "Second", chapters: 1, href: "/second/" },
     ],
   },
 ];
@@ -37,7 +37,7 @@ test("the list draws the title of a playlist, its videos with the still URL, and
       createElement(Playlists, {
         playlists: PLAYLISTS,
         strings: STRINGS,
-        onPlay: (video) => played.push(video.id),
+        onPlay: (video) => played.push(video.localId),
         onPlaylist: (playlist) => opened.push(playlist.id),
       }),
     );

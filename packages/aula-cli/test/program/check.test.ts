@@ -140,8 +140,8 @@ const linkedJson = (
   linkIds: Readonly<Record<string, string | null | undefined>>,
   fields: Readonly<Record<string, unknown>>,
 ): string => {
-  const videos = Object.entries(linkIds).map(([id, linkId]) => [id, { linkId, ...videoIn(id) }]);
-  return aulaJson(Object.fromEntries(videos), fields).replaceAll('{"id"', '\n{"id"');
+  const videos = Object.entries(linkIds).map(([localId, linkId]) => [localId, { linkId, ...videoIn(localId) }]);
+  return aulaJson(Object.fromEntries(videos), fields).replaceAll(/{"(?:id|localId)"/g, "\n$&");
 };
 
 test("check gives a new linkId for one that is missing or wrong", { tags: ["program"], timeout: 10_000 }, async () => {
@@ -159,11 +159,11 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
     });
   expect(await check()).toMatchInlineSnapshot(`
     "aula.json
-      3:68 error[link-id-missing]: the video missing has no linkId: each video of a project of aula-cloud needs one for its link
+      3:73 error[link-id-missing]: the video missing has no linkId: each video of a project of aula-cloud needs one for its link
            fix: write in the video missing of aula.json: "linkId": "<new>"
-      4:64 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
+      4:69 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
            fix: write in the video wrong of aula.json: "linkId": "<new>"
-      6:62 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
+      6:67 error[link-id-duplicate]: the videos first and copy have the same linkId: a link opens one video
            fix: write in the video copy of aula.json: "linkId": "<new>"
     exit 1
     "
@@ -616,7 +616,7 @@ test(
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
-        1:124 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
+        1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
               fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
         9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks

@@ -655,7 +655,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     // The page needs no list of the speech server.
     let voice = serde_json::to_value(&support::voices().voices[0].voice).unwrap();
     let player = json!({
-        "id": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
+        "localId": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
         "times": video["times"], "thumbnail": video["thumbnail"],
     });
     assert_eq!(start, json!({ "app": app, "files": page, "player": player }));
@@ -1877,17 +1877,17 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     assert_eq!(install.props(LINK).await["address"], "finance");
     assert_eq!(install.props(&format!("/acme/v/{of_copy}")).await["address"], "copy");
 
-    // The video has another id: the link stays.
+    // The video has another localId: the link stays.
     let json = install.fakes.files.get_mut("aula.json").unwrap();
-    *json = json.replace(r#""id":"one""#, r#""id":"two""#);
+    *json = json.replace(r#""localId":"one""#, r#""localId":"two""#);
     let main = install.main().await;
     let second = drafts(&install, "finance", "second", Some(&main)).await;
     let changes = install.props("/acme/projects/finance/drafts/second").await["changes"].clone();
     assert_eq!(changes["line"], "1 video changed.");
-    let part = json!({ "part": "id", "before": "one", "after": "two" });
+    let part = json!({ "part": "localId", "before": "one", "after": "two" });
     assert_eq!(changes["videos"][0]["parts"], json!([part]));
     assert_eq!(publish(&install, second).await, (true, json!(null)));
-    assert_eq!(install.props(LINK).await["video"], "two");
+    assert_eq!(install.props(LINK).await["localId"], "two");
 
     // The video has another link id: it is another video, and the old link opens nothing.
     let new = "dHdvLXR3by10d28tdHdvLQ";
@@ -1897,7 +1897,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let page = install.props("/acme/projects/finance/drafts/third").await;
     assert_eq!(page["changes"]["line"], "1 video added, 1 removed.");
     assert_eq!(publish(&install, third).await, (true, json!(null)));
-    assert_eq!(install.props(&format!("/acme/v/{new}")).await["video"], "two");
+    assert_eq!(install.props(&format!("/acme/v/{new}")).await["localId"], "two");
     let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;
     assert_eq!(old.0, StatusCode::NOT_FOUND);
 

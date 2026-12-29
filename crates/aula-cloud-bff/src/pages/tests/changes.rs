@@ -630,7 +630,7 @@ fn agrees(name: &str, answer: &Value) {
     let has = |value: &Value| !value["parts"].as_array().unwrap().is_empty();
     for video in videos {
         let chapters = video["chapters"].as_array().unwrap();
-        let id = &video["id"];
+        let id = &video["localId"];
         if video["state"] == "changed" {
             let changed = chapters.iter().any(|chapter| chapter["state"] != "same");
             assert!(has(video) || changed, "{name}: {id} does not say why it changed");
@@ -695,8 +695,9 @@ struct Explainers {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Explainer {
-    id: String,
+    local_id: String,
     title: String,
     /// The heading and the seconds of each chapter.
     chapters: Vec<(String, f64)>,
@@ -716,8 +717,8 @@ fn explainers() -> Site {
             });
             // The pages of the Storybook count no title card.
             Video {
-                id: one.id.clone(),
-                link: one.id,
+                id: one.local_id.clone(),
+                link: one.local_id,
                 card: 0,
                 ..video(&one.title, chapters.collect())
             }

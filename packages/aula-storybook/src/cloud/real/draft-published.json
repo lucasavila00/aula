@@ -51,7 +51,7 @@
     "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
     "videos": [
       {
-        "id": "what-is-aula-cloud",
+        "localId": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
         "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "still": "",
@@ -78,7 +78,7 @@
     "line": "1 video added.",
     "videos": [
       {
-        "id": "what-is-aula-cloud",
+        "localId": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
         "state": "added",
         "seconds": 58.166666666666664,
@@ -251,9 +251,7 @@
     "aula": "0.43.0",
     "voices": [
       {
-        "videos": [
-          "What is aula-cloud?"
-        ],
+        "videos": ["What is aula-cloud?"],
         "narrator": "aula/george",
         "others": []
       }

@@ -406,8 +406,8 @@ impl Checking {
         one: &OfVideo<'_>,
         place: Place,
     ) -> Result<Vec<Option<SavedScene>>, Failed> {
-        let (video, chapters) = (one.video.listed.id.clone(), one.texts.clone());
-        let step = SlideTextsStep { video, chapters, seconds: TEXT_SECONDS };
+        let (local_id, chapters) = (one.video.listed.local_id.clone(), one.texts.clone());
+        let step = SlideTextsStep { local_id, chapters, seconds: TEXT_SECONDS };
         let Answer { value, bytes, .. } = run!(self.runner, place, SlideTexts { step })?;
         of_json::<()>(&value)?;
         let mut scenes = bytes.into_iter();
@@ -459,7 +459,7 @@ impl Checking {
             }
         };
 
-        let steps = Steps::new(&self.runner, &video.listed.id, place, None);
+        let steps = Steps::new(&self.runner, &video.listed.local_id, place, None);
         let drawing = ChapterDrawing::new(&video.cues[index], times, DrawKeeps::Scene)?;
         let made = steps.draw(vec![(index as u32, drawing)]).await;
         texts.printed.borrow_mut().insert(place, steps.printed());
@@ -588,7 +588,7 @@ impl Checking {
         let speech = &saving.speech;
         let own = Own::new(&saving.folder);
         let Written { listed, loaded, text, thumbnail, .. } = video;
-        let (id, voices) = (&listed.id, listed.voices());
+        let (local_id, voices) = (&listed.local_id, listed.voices());
         let language = self.project.declared.json.language;
         let title = || std::iter::once(loaded.title.clone());
         let titles: Vec<_> = title().chain(text.headings()).collect();
@@ -634,7 +634,7 @@ impl Checking {
             all_starts.insert(id, starts);
         }
 
-        let no_thumbnail = || Failed::Isolate(format!("the video {id} has no thumbnail"));
+        let no_thumbnail = || Failed::Isolate(format!("the video {local_id} has no thumbnail"));
         // The speech and the chapters did not wait for it.
         let thumbnail = thumbnail.as_ref().ok_or_else(no_thumbnail)?.get().await?;
         let thumbnail = thumbnail.as_ref().as_ref().map_err(|_| no_thumbnail())?;
@@ -642,7 +642,7 @@ impl Checking {
         let picture = own.add_as(format!("{}.png", file_name(&picture)), &picture)?.name;
         let thumbnail = own.scene(thumbnail)?;
         let player = serde_json::to_value(PlayerVideo {
-            id: id.clone(),
+            local_id: local_id.clone(),
             title: loaded.title.clone(),
             language,
             narrator: narrator.clone(),

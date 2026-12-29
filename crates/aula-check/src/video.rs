@@ -24,8 +24,8 @@ pub type Made = (CheckedVideo, Option<(SnapshotVideo, SnapshotBytes)>);
 /// A video to check.
 #[derive(Clone, Debug)]
 pub struct VideoToCheck {
-    /// Its id.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// The language of its narration.
     pub language: NarrationLanguage,
     /// What its load gave.
@@ -81,7 +81,7 @@ impl VideoToCheck {
                 .map_err(|error| Diagnostic::error(format!("the text of a chapter: {error}")))?;
             findings.insert(chapter, one);
         }
-        let Self { id, language, loaded, plan, parts, .. } = self;
+        let Self { local_id, language, loaded, plan, parts, .. } = self;
         let mut bytes = HashMap::new();
         let mut run_of = |chapter: u32| {
             let (mut findings, text) = findings.remove(&chapter).unwrap_or_default();
@@ -133,7 +133,7 @@ impl VideoToCheck {
         let model = video_check(
             chapters,
             CheckOptions {
-                name: id,
+                local_id,
                 title: loaded.title,
                 findings,
                 title_card,
