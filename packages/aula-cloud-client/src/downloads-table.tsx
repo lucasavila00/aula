@@ -1,6 +1,6 @@
 // The downloads of a project, which are the MP4 files of its videos: the list of the Downloads tab.
 import type { Capabilities } from "@beff/diy";
-import { Empty, LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
+import { LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
 
@@ -8,12 +8,15 @@ import { cloudApp } from "./app.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
+import { EmptyList } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
+import type { ListSearch } from "./use-list-search.ts";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
 
@@ -82,7 +85,7 @@ function DownloadStateCell({
             back={cloudApp.href({
               to: "/{org}/projects/{address}/downloads",
               params: { org, address },
-              search: { download: query.download },
+              search: query,
             })}
           />
           {state.kind === "run" && state.state === "failed" && (
@@ -102,6 +105,7 @@ function DownloadItem({
   archived,
   codeMode,
   query,
+  words,
   row,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
@@ -110,6 +114,8 @@ function DownloadItem({
   readonly archived: boolean;
   readonly codeMode: boolean;
   readonly query: DownloadsProps["query"];
+  /** The words of the search. */
+  readonly words: ListSearch["words"];
   readonly row: DownloadRow;
 }) {
   const time = (
@@ -117,6 +123,9 @@ function DownloadItem({
       {row.time}
     </time>
   );
+  const version = <Marked text={row.version} words={words} />;
+  const options = <Marked text={row.options} words={words} />;
+  const person = <Marked text={actorOf(row)} words={words} />;
   return (
     <Table.Row className="align-top">
       <Table.Cell className="wrap-anywhere">
@@ -125,19 +134,19 @@ function DownloadItem({
           className="font-medium text-kumo-strong"
           render={<InertiaLink capabilities={capabilities} href={row.link} />}
         >
-          {row.title}
+          <Marked text={row.title} words={words} />
         </Link>
         {codeMode && <span className="block text-kumo-subtle">Download {row.id}</span>}
         <span className="mt-1 hidden flex-col gap-0.5 text-kumo-subtle upto640:flex">
-          <span>{row.version}</span>
-          <span>{row.options}</span>
-          <span>{actorOf(row)}</span>
+          <span>{version}</span>
+          <span>{options}</span>
+          <span>{person}</span>
           {time}
         </span>
       </Table.Cell>
-      <Table.Cell className="wrap-anywhere upto640:hidden">{row.version}</Table.Cell>
-      <Table.Cell className="upto640:hidden">{row.options}</Table.Cell>
-      <Table.Cell className="wrap-anywhere upto640:hidden">{actorOf(row)}</Table.Cell>
+      <Table.Cell className="wrap-anywhere upto640:hidden">{version}</Table.Cell>
+      <Table.Cell className="upto640:hidden">{options}</Table.Cell>
+      <Table.Cell className="wrap-anywhere upto640:hidden">{person}</Table.Cell>
       <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
       <Table.Cell>
         <DownloadStateCell
@@ -184,6 +193,7 @@ export function DownloadsList({
   address,
   archived,
   codeMode,
+  search,
   query,
   downloads,
 }: Pick<DownloadsProps, "query" | "downloads"> & {
@@ -192,12 +202,15 @@ export function DownloadsList({
   readonly address: string;
   readonly archived: boolean;
   readonly codeMode: boolean;
+  readonly search: ListSearch;
 }) {
   return (
     <>
       {query.download != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
       {downloads.items.length === 0 ? (
-        <Empty
+        <EmptyList
+          search={search}
+          what="download"
           title="No download yet"
           description="To get the MP4 file of a video, select Download on the page of the video, or Download video in its menu."
         />
@@ -232,6 +245,7 @@ export function DownloadsList({
                   archived={archived}
                   codeMode={codeMode}
                   query={query}
+                  words={search.words}
                   row={row}
                 />
               ))}

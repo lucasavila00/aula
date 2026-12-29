@@ -41,7 +41,7 @@ impl Install {
     }
 
     /// The agent of Ana asks for a file of the video Bonds with `options`.
-    async fn asks_for(&self, options: Value) -> Film {
+    pub async fn asks_for(&self, options: Value) -> Film {
         let mut input = json!({ "address": "acme/finance", "video": "bonds" });
         input.as_object_mut().unwrap().extend(options.as_object().unwrap().clone());
         let asked = self.tool("export", input).await;
@@ -57,7 +57,7 @@ impl Install {
     }
 
     /// Ends the work on each file as the queue does.
-    async fn all_pass(&self) {
+    pub async fn all_pass(&self) {
         self.sql(
             "UPDATE runs SET state = 'passed', started_at = '2026-12-27T10:00:00Z', ended_at = '2026-12-27T10:02:05Z'
              WHERE task IN (SELECT task FROM downloads);

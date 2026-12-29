@@ -1,0 +1,239 @@
+//! The search of the lists that have pages: People, Narration URLs, Downloads and the two pages of the runs.
+
+use super::strangers::Finance;
+use super::*;
+
+/// A page of a list that a search keeps.
+struct Found {
+    /// The text of each row in the field that the test reads.
+    rows: Vec<String>,
+    next: Value,
+    previous: Value,
+}
+
+/// The list `prop` of a page, with the field `field` of each row.
+fn found(props: &Value, prop: &str, field: &str) -> Found {
+    let list = &props[prop];
+    let items = list["items"].as_array().unwrap();
+    let text = |row: &Value| match &row[field] {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    };
+    Found {
+        rows: items.iter().map(text).collect(),
+        next: list["nextCursor"].clone(),
+        previous: list["previousCursor"].clone(),
+    }
+}
+
+/// A list with a search: its page, its action, its prop and the field that the test reads.
+struct List<'a> {
+    install: &'a Install,
+    page: &'a str,
+    action: &'a str,
+    prop: &'a str,
+    field: &'a str,
+}
+
+impl List<'_> {
+    /// The first page of the rows that `search` finds. `search` is as in a URL.
+    async fn finds(&self, search: &str) -> Vec<String> {
+        self.of("ana", search).await.rows
+    }
+
+    async fn of(&self, person: &str, search: &str) -> Found {
+        let (_, props) = self.install.page_of(person, &format!("{}?q={search}", self.page)).await;
+        found(&props, self.prop, self.field)
+    }
+
+    /// The page at `cursor` of the rows that `search` finds. The URL of the page keeps the search.
+    async fn shows(&self, search: &str, cursor: &Value) -> Found {
+        let mut body = json!({ "query": { "q": search }, "cursor": cursor });
+        if self.action == "runs/show" || self.action == "downloads/show" {
+            let of_project = self.page.contains("/projects/");
+            body["address"] = if of_project { json!("finance") } else { json!(null) };
+        }
+        let (status, page) = self.install.act(self.action, body).await;
+        assert_eq!(
+            (status, &page["url"]),
+            (StatusCode::OK, &json!(format!("{}?q={search}", self.page)))
+        );
+        found(&page["props"], self.prop, self.field)
+    }
+
+    /// `search` finds the rows `all`, in pages of `size`, forward and back.
+    async fn finds_in_pages(&self, search: &str, all: &[String], size: usize) {
+        let mut page = self.of("ana", search).await;
+        let pages: Vec<_> = all.chunks(size).collect();
+        assert!(pages.len() > 1, "{search}: one page");
+        for (at, rows) in pages.iter().enumerate() {
+            assert_eq!(page.rows, *rows, "{search}: page {at}");
+            assert_eq!(page.next.is_null(), at + 1 == pages.len());
+            if !page.next.is_null() {
+                page = self.shows(search, &page.next).await;
+            }
+        }
+        for rows in pages.iter().rev().skip(1) {
+            page = self.shows(search, &page.previous).await;
+            assert_eq!(page.rows, *rows, "{search}: back");
+        }
+        assert!(page.previous.is_null());
+    }
+}
+
+const NONE: [&str; 0] = [];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_people_by_their_email() {
+    let install = Install::new().await;
+    for n in 10..22 {
+        install.sign_in(&format!("person-{n}")).await;
+    }
+    install.sign_in("gone").await;
+    install
+        .sql("UPDATE people SET email = 'zoë.müller@example.com' WHERE id = 'person-10'; DELETE FROM members WHERE person = 'gone'")
+        .await;
+    let people = List {
+        install: &install,
+        page: "/acme/people",
+        action: "people/show",
+        prop: "people",
+        field: "email",
+    };
+    for search in ["muller%20ZOE", "M%C3%9CLLER", "zoe%CC%88", "%20zoe,%20", "zo%C3%AB%25"] {
+        assert_eq!(people.finds(search).await, ["zoë.müller@example.com"], "{search}");
+    }
+    for search in ["zoe%20ana", "gone", "write"] {
+        assert_eq!(people.finds(search).await, NONE, "{search}");
+    }
+    let all: Vec<_> = (11..22).map(|n| format!("person-{n}@example.com")).collect();
+    people.finds_in_pages("person", &all, 10).await;
+
+    // A change of a level keeps the search, and shows the page with the person.
+    let set = json!({ "person": "person-21", "level": "admin", "query": { "q": "person" } });
+    let (_, page) = install.act("people/level", set).await;
+    assert_eq!(page["url"], "/acme/people?q=person");
+    assert_eq!(page["props"]["people"]["start"], 10);
+    assert_eq!(page["props"]["people"]["items"][0]["level"], "admin");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_narration_urls_by_their_name_and_their_person() {
+    let install = Install::of_agents().await;
+    for n in 1..=11 {
+        install.makes(&format!("Série {n}"), 30).await;
+        install.makes(&format!("Other {n}"), 30).await;
+    }
+    install
+        .sql(
+            "INSERT INTO orgs (id, name) VALUES ('beta', 'Beta');
+             UPDATE narration_urls SET org = 'beta' WHERE name = 'Other 11'",
+        )
+        .await;
+    let urls = List {
+        install: &install,
+        page: "/acme/narration-urls",
+        action: "narration-urls/show",
+        prop: "urls",
+        field: "name",
+    };
+    for search in ["10%20SERIE", "ana%20serie%2010"] {
+        assert_eq!(urls.finds(search).await, ["Série 10"], "{search}");
+    }
+    for search in ["bruno", "other%2011"] {
+        assert_eq!(urls.finds(search).await, NONE, "{search}");
+    }
+    let all: Vec<_> = (1..=11).rev().map(|n| format!("Série {n}")).collect();
+    urls.finds_in_pages("serie", &all, 10).await;
+}
+
+/// Each run of a build has a number, a subject, a branch and a person. A list of the organization has the project too.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_runs_by_what_a_row_shows() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    let film = install.asks_for(json!({ "height": 720 })).await;
+    install.all_pass().await;
+    // 60 builds of one branch, and 60 of another.
+    install
+        .sql(
+            r#"WITH new AS (
+                 INSERT INTO tasks (project, kind, key)
+                 SELECT (SELECT id FROM projects), 'build', 'copy-' || i FROM generate_series(1, 120) AS i RETURNING id, key
+               ), build AS (
+                 INSERT INTO builds (task, branch, "commit", subject)
+                 SELECT id, CASE WHEN id % 2 = 0 THEN 'ana/even' ELSE 'ana/odd' END, key, key FROM new
+               )
+               INSERT INTO runs (task, asked_by, platform, state, created_at, ended_at)
+               SELECT id, 'ana', 'mcp', 'failed', now(), now() FROM new ORDER BY id"#,
+        )
+        .await;
+    let even = r#"SELECT runs.id FROM runs JOIN builds ON builds.task = runs.task WHERE branch = 'ana/even' ORDER BY runs.id DESC"#;
+    let even: Vec<i64> =
+        sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
+    let even: Vec<_> = even.iter().map(i64::to_string).collect();
+    install.sql("UPDATE projects SET name = 'Finanças'").await;
+    for page in ["/acme/runs", "/acme/projects/finance/runs"] {
+        let runs = List { install, page, action: "runs/show", prop: "runs", field: "run" };
+        let film_run = [film.run.to_string()];
+        for search in ["bonds%20720P", "nova%20v1%20fps", &format!("download%20{}", film.id)] {
+            assert_eq!(runs.finds(search).await, film_run, "{search}");
+        }
+        let subject = List { field: "detail", ..runs };
+        assert_eq!(subject.finds("SECOND%20build%20more-bonds").await, ["second"]);
+        for search in ["bruno", "even%20odd", "passed"] {
+            assert_eq!(subject.finds(search).await, NONE, "{search}");
+        }
+        List { field: "run", ..subject }.finds_in_pages("even", &even, 50).await;
+    }
+    let of_org =
+        |field| List { install, page: "/acme/runs", action: "runs/show", prop: "runs", field };
+    assert_eq!(of_org("detail").finds("financas%20second").await, ["second"]);
+    let of_project = List { page: "/acme/projects/finance/runs", ..of_org("detail") };
+    assert_eq!(of_project.finds("financas%20second").await, NONE);
+
+    // The list of the organization has no archived project, for an admin too.
+    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
+    assert_eq!(of_org("detail").finds("second").await, NONE);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_downloads_by_what_a_row_shows() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    let film = install.asks_for(json!({ "height": 720 })).await;
+    install.asks_for(json!({ "video": "loans" })).await;
+    install.all_pass().await;
+    let page = "/acme/projects/finance/downloads";
+    let files = List { install, page, action: "downloads/show", prop: "downloads", field: "id" };
+    let id = [film.id.to_string()];
+    for search in ["BONDS", "720p%20bonds", "ana%20nova%20720%20v1"] {
+        assert_eq!(files.finds(search).await, id, "{search}");
+    }
+    for search in ["bruno", "bonds%201080p", "ready"] {
+        assert_eq!(files.finds(search).await, NONE, "{search}");
+    }
+    assert_eq!(files.finds(&format!("loans&download={}", film.id)).await, NONE);
+
+    install
+        .sql(
+            "WITH new AS (
+               INSERT INTO tasks (project, kind, key)
+               SELECT (SELECT id FROM projects), 'download', 'copy-' || i FROM generate_series(1, 44) AS i RETURNING id, key
+             ), file AS (
+               INSERT INTO downloads (task, build, video, title, narrator, height, fps, captions)
+               SELECT new.id, build, video, CASE WHEN new.id % 2 = 0 THEN 'Even' ELSE 'Odd' END, narrator, height, fps, captions
+               FROM new, (SELECT * FROM downloads LIMIT 1) AS one
+             )
+             INSERT INTO runs (task, asked_by, platform, state, created_at, ended_at)
+             SELECT id, 'ana', 'mcp', 'failed', now(), now() FROM new ORDER BY id",
+        )
+        .await;
+    let even = "SELECT task FROM downloads WHERE title = 'Even' ORDER BY task DESC";
+    let even: Vec<i64> =
+        sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
+    let even: Vec<_> = even.iter().map(i64::to_string).collect();
+    files.finds_in_pages("even", &even, 20).await;
+}

@@ -17,6 +17,7 @@ use crate::answer::Failure;
 use crate::pages::downloads::file_href;
 use crate::pages::view::Passed;
 use crate::paging::{Asked as At, asked, page_after};
+use crate::search::words_of;
 use crate::server::Server;
 
 /// The most downloads of a page of their list.
@@ -66,7 +67,7 @@ pub struct Download {
 
 /// The downloads of the end of a query, each with its newest run.
 macro_rules! downloads {
-    ($end:literal $(, $value:expr)* $(,)?) => {
+    ($($end:literal)+ $(, $value:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT tasks.id AS "id: TaskId", project AS "project: ProjectId", video, title, builds."commit",
                  (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS "version!",
@@ -77,7 +78,7 @@ macro_rules! downloads {
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
                FROM downloads JOIN tasks ON tasks.id = downloads.task JOIN builds ON builds.task = downloads.build
-                 JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id) "# + $end
+                 JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id) "# $(+ $end)+
             $(, $value)*
         )
         .map(|row| Download {
@@ -105,6 +106,24 @@ macro_rules! downloads {
             started_at: row.started_at,
             ended_at: row.ended_at,
         })
+    };
+}
+
+/// The downloads of [`Server::downloads`], with the end of the query. The words are in the texts of a row of the list.
+macro_rules! listed_downloads {
+    ($end:literal, $project:expr, $only:expr, $words:expr, $run:expr, $many:expr) => {
+        downloads!(
+            "WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2)
+             AND has_words($3, title, (SELECT name FROM build_names WHERE build_names.build = downloads.build),
+               split_part(narrator, '/', -1), height || 'p', fps || ' fps',
+               (SELECT email FROM people WHERE people.id = asked_by))"
+            $end,
+            $project,
+            $only,
+            $words,
+            $run,
+            $many,
+        )
     };
 }
 
@@ -169,33 +188,31 @@ impl Server {
         cursor: Option<&str>,
     ) -> Result<Result<PageAfter<Download>, String>, Failure> {
         let (project, only) = (project.key(), query.download);
+        let words = &words_of(query.q.as_deref());
         let after = match asked::<i64>(cursor) {
             Ok(At::First) => None,
             Ok(At::After(run)) => Some(run),
             // The run that is right before that page. `None`: it is the first page.
-            Ok(At::Before(run)) => {
-                sqlx::query_scalar!(
-                    "SELECT runs.id FROM downloads JOIN tasks ON tasks.id = downloads.task
-                       JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id)
-                     WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2) AND runs.id > $3
-                     ORDER BY runs.id LIMIT 1 OFFSET $4",
-                    project,
-                    only,
-                    run,
-                    i64::try_from(DOWNLOADS_OF_PAGE)?,
-                )
-                .fetch_optional(&self.store.database)
-                .await?
-            }
+            Ok(At::Before(run)) => listed_downloads!(
+                " AND runs.id > $4 ORDER BY runs.id LIMIT 1 OFFSET $5",
+                project,
+                only,
+                words,
+                run,
+                i64::try_from(DOWNLOADS_OF_PAGE)?
+            )
+            .fetch_optional(&self.store.database)
+            .await?
+            .map(|download| download.run.key()),
             Err(why) => return Ok(Err(why)),
         };
-        let items = downloads!(
-            "WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2) AND ($3::BIGINT IS NULL OR runs.id < $3)
-             ORDER BY runs.id DESC LIMIT $4",
+        let items = listed_downloads!(
+            " AND ($4::BIGINT IS NULL OR runs.id < $4) ORDER BY runs.id DESC LIMIT $5",
             project,
             only,
+            words,
             after,
-            i64::try_from(DOWNLOADS_OF_PAGE + 1)?,
+            i64::try_from(DOWNLOADS_OF_PAGE + 1)?
         )
         .fetch_all(&self.store.database)
         .await?;

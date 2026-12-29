@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT urls.id, name, makers.email AS made_by, made_at, expires_at, expired_at,\n                 (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,\n                 expired_at IS NULL AND expires_at > now() AS \"works!\", sentences, characters, used_at\n               FROM narration_urls urls JOIN people makers ON makers.id = made_by\n               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1)\n               ORDER BY urls.id DESC LIMIT $2",
+  "query": "SELECT urls.id, name, makers.email AS made_by, made_at, expires_at, expired_at,\n                 (SELECT email FROM people WHERE people.id = expired_by) AS expired_by,\n                 expired_at IS NULL AND expires_at > now() AS \"works!\", sentences, characters, used_at\n               FROM narration_urls urls JOIN people makers ON makers.id = made_by\n               WHERE org = $3 AND ($1::BIGINT IS NULL OR urls.id < $1) AND has_words($4, name, makers.email)\n               ORDER BY urls.id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -119,7 +119,8 @@
       "Left": [
         "Int8",
         "Int8",
-        "Text"
+        "Text",
+        "TextArray"
       ]
     },
     "nullable": [
@@ -136,5 +137,5 @@
       true
     ]
   },
-  "hash": "df575ce06b97998aed8b59668cc00c334c863b30f5b2bdbc95c75442517aa988"
+  "hash": "6a6079c2e9f91fa4a349666187dc8169cce530b35d5253ecbbab1a1562d79f1f"
 }

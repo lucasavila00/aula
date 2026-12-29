@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task) AS \"version!\",\n                 builds.\"commit\", branch, subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) WHERE state NOT IN ('queued', 'running') AND ($2::BIGINT IS NULL OR runs.id < $2) AND (project = $1\n               OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $4 AND archived_at IS NULL)))\n             ORDER BY runs.id DESC LIMIT $3",
+  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task) AS \"version!\",\n                 builds.\"commit\", branch, subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) WHERE state NOT IN ('queued', 'running') AND (project = $1\n               OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $2 AND archived_at IS NULL)))\n             AND has_words($3, 'Run ' || runs.id,\n               CASE WHEN downloads.task IS NULL THEN 'Build ' || tasks.id || ' ' || subject\n               ELSE concat_ws(' ', 'Download', tasks.id, downloads.title,\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task),\n                 split_part(downloads.narrator, '/', -1), downloads.height || 'p', downloads.fps || ' fps') END,\n               (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), branch,\n               (SELECT email FROM people WHERE people.id = asked_by)) AND runs.id > $4 ORDER BY runs.id LIMIT 1 OFFSET $5",
   "describe": {
     "columns": [
       {
@@ -262,9 +262,10 @@
     "parameters": {
       "Left": [
         "Text",
+        "Text",
+        "TextArray",
         "Int8",
-        "Int8",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
@@ -295,5 +296,5 @@
       null
     ]
   },
-  "hash": "1992c72395b4178dc557f72fc60ddf655e64ebb307f5a6ee548fc3882407148d"
+  "hash": "48228f4640f3c0df1cc5b629cfabceaa51a342d7a37165584b8f78e7a56ed782"
 }

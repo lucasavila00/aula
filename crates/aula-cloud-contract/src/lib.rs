@@ -332,6 +332,8 @@ pub struct ShowCommits {
 pub struct ShowRuns {
     /// The project of the list. `null`: the list of all the projects.
     pub address: Option<String>,
+    /// The query of the page.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -379,6 +381,8 @@ pub enum ActivityView {
 /// Shows another page of the people. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowPeople {
+    /// The query of the page.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -386,6 +390,8 @@ pub struct ShowPeople {
 /// Shows another page of the narration URLs. It changes nothing on the server. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct ShowNarrationUrls {
+    /// The query of the page.
+    pub query: SearchQuery,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
     pub cursor: Option<String>,
 }
@@ -404,6 +410,8 @@ pub struct SetLevel {
     /// The id of the person.
     pub person: String,
     pub level: Level,
+    /// The query of the page.
+    pub query: SearchQuery,
 }
 
 /// A way to connect an agent to the app. The settings of the server say which ones the web app shows.
@@ -587,10 +595,10 @@ pub struct NarrationPath {
 }
 
 /// The query of a page that is a list.
-#[derive(Deserialize, Serialize, TS)]
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct SearchQuery {
-    /// The text of the search. The browser filters the list: the server gives all of it.
+    /// The text of the search. The server searches a list that has pages. The browser searches one that it has in full.
     pub q: Option<String>,
 }
 
@@ -609,6 +617,8 @@ pub struct VideoQuery {
 pub struct DownloadsQuery {
     /// Only this download, by its number.
     pub download: Option<i64>,
+    /// The text of the search.
+    pub q: Option<String>,
 }
 
 /// The path of an MP4 file of a project.

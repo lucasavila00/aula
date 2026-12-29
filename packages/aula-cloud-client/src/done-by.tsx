@@ -20,11 +20,20 @@ export function Person({
 }
 
 /** "Closed by ana@example.com · 18 Dec, 14:05". `what` is the word before "by". */
-export function DoneByLine({ what, by: { person, time } }: { readonly what: string; readonly by: DoneBy }) {
+export function DoneByLine({
+  what,
+  by: { person, time },
+  words,
+}: {
+  readonly what: string;
+  readonly by: DoneBy;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
+}) {
   return (
     <span className="flex max-w-full min-w-0 whitespace-pre">
       {`${what} by `}
-      <Person email={person} />
+      <Person email={person} words={words} />
       {" · "}
       <time dateTime={time} title={shortTime(time)}>
         {dayTime(time)}

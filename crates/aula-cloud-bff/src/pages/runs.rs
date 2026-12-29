@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use aula_cloud_contract::{
     COMMIT, CommitPath, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps, QueuedRun,
-    RAW_RUN_LOG, RUN_LOG, RunDetail, RunPath, RunProps, RunQueue, RunRow, RunsProps, ShownWarnings,
-    TaskKind, TopBarLevel,
+    RAW_RUN_LOG, RUN_LOG, RunDetail, RunPath, RunProps, RunQueue, RunRow, RunsProps, SearchQuery,
+    ShownWarnings, TaskKind, TopBarLevel,
 };
 use aula_cloud_store::activity::platform;
 use aula_cloud_store::iso;
@@ -22,6 +22,7 @@ use super::view::{View, missing, page_head, path_of};
 use crate::builds::{errors, summary_of};
 use crate::paging::page;
 use crate::runs::ListedRun;
+use crate::search::words_of;
 
 /// The runs of all the projects of the organization.
 pub async fn runs(
@@ -29,19 +30,24 @@ pub async fn runs(
     view: View,
     _: Request,
     _: OrgPath,
-    (): (),
+    query: SearchQuery,
 ) -> Result<RunsProps, Reply> {
-    runs_page(&view, None).await
+    runs_page(&view, &query, None).await
 }
 
 /// The page at `cursor` of the runs of all the projects of the organization. The runs of the other organizations are in the
-/// same queue, and the page does not show them: it counts them only in `running`.
-pub async fn runs_page(view: &View, cursor: Option<&str>) -> Result<RunsProps, Reply> {
+/// same queue, and the page does not show them: it counts them only in `running`. `query` keeps some of the runs that ended: the
+/// browser searches the queue, which it has in full.
+pub async fn runs_page(
+    view: &View,
+    query: &SearchQuery,
+    cursor: Option<&str>,
+) -> Result<RunsProps, Reply> {
     let (server, org) = (&view.server, &view.member.org.id);
     let mut queue = server.queue().await?;
     let of_org = server.store.projects(org).await?;
     queue.retain(|run| of_org.iter().any(|project| project.id == run.project));
-    let page = server.ended_runs(org, None, cursor).await?;
+    let page = server.ended_runs(org, None, &words_of(query.q.as_deref()), cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut projects = HashMap::new();
     for project in server.readable_projects(&view.member.reader()).await? {
@@ -80,21 +86,24 @@ pub async fn project_runs(
     view: View,
     _: Request,
     path: ProjectPath,
-    (): (),
+    query: SearchQuery,
 ) -> Result<ProjectRunsProps, Reply> {
-    project_runs_page(&view, &path, None).await
+    project_runs_page(&view, &path, &query, None).await
 }
 
-/// The page at `cursor` of the runs of one project.
+/// The page at `cursor` of the runs of one project. `query` is as in [`runs_page`].
 pub async fn project_runs_page(
     view: &View,
     path: &ProjectPath,
+    query: &SearchQuery,
     cursor: Option<&str>,
 ) -> Result<ProjectRunsProps, Reply> {
     let (server, project) = (&view.server, view.project(&path.address).await?);
     let queue = server.queue().await?.into_iter().filter(|run| run.project == project.id);
     let queue = queue.map(|run| QueuedRun::Shown { run: Box::new(row_of(&project, &run)) });
-    let page = server.ended_runs(&view.member.org.id, Some(&project.id), cursor).await?;
+    let page = server
+        .ended_runs(&view.member.org.id, Some(&project.id), &words_of(query.q.as_deref()), cursor)
+        .await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ProjectRunsProps {
         bar: view.bar_of_project(&project),
@@ -209,8 +218,10 @@ pub async fn run_page(
     let warnings = report.as_ref().map_or(&[][..], |report| &report.warnings);
     let warnings = shown_warnings(warnings, group, cursor)
         .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
-    let level =
-        TopBarLevel { title: "Runs".to_owned(), href: PROJECT_RUNS.href(&path_of(&project), &()) };
+    let level = TopBarLevel {
+        title: "Runs".to_owned(),
+        href: PROJECT_RUNS.href(&path_of(&project), &SearchQuery::default()),
+    };
     Ok(RunProps {
         bar: view.bar_in_level(&project, level),
         head: page_head(&[&format!("Run {}", run.id), &project.name]),

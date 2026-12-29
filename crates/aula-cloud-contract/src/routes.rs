@@ -110,8 +110,8 @@ aula_inertia::routes! {
         action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
 
         // The runs of the builds and of the downloads.
-        page "/{org}/runs" => RUNS(path: OrgPath) -> RunsProps;
-        page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath) -> ProjectRunsProps;
+        page "/{org}/runs" => RUNS(path: OrgPath, query: SearchQuery) -> RunsProps;
+        page "/{org}/projects/{address}/runs" => PROJECT_RUNS(path: ProjectPath, query: SearchQuery) -> ProjectRunsProps;
         page "/{org}/projects/{address}/runs/{run}" => RUN(path: RunPath) -> RunProps;
         // The lines that the page of the run asks for: after those that it has.
         get "/{org}/projects/{address}/runs/{run}/log" => RUN_LOG(path: RunPath);
@@ -139,14 +139,14 @@ aula_inertia::routes! {
 
         // The people.
         page "/{org}/activity" => ACTIVITY(path: OrgPath) -> ActivityProps;
-        page "/{org}/people" => PEOPLE(path: OrgPath) -> PeopleProps;
+        page "/{org}/people" => PEOPLE(path: OrgPath, query: SearchQuery) -> PeopleProps;
         action "/{org}/actions/activity/show" => SHOW_ACTIVITY(path: OrgPath, body: ShowActivity);
         action "/{org}/actions/people/show" => SHOW_PEOPLE(path: OrgPath, body: ShowPeople);
     }
 
     // What only an admin can do.
     scope who: Admin, cache: Nobody {
-        page "/{org}/narration-urls" => NARRATION_URLS(path: OrgPath) -> NarrationUrlsProps, needs: Right::NarrationUrls;
+        page "/{org}/narration-urls" => NARRATION_URLS(path: OrgPath, query: SearchQuery) -> NarrationUrlsProps, needs: Right::NarrationUrls;
         action "/{org}/actions/narration-urls/show"
             => SHOW_NARRATION_URLS(path: OrgPath, body: ShowNarrationUrls), needs: Right::NarrationUrls;
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;

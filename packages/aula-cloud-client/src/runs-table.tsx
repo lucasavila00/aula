@@ -10,10 +10,14 @@ import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.
 import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
 import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LocalTime } from "./local-time.tsx";
+import { EmptyList, ListHead } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { actorOf, duration } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RunMenu } from "./run-actions.tsx";
+import { matches } from "./search.ts";
+import type { ListSearch } from "./use-list-search.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
 
@@ -36,9 +40,12 @@ export function RunTime({ run: { place, milliseconds } }: { readonly run: Pick<R
 export function RunTask({
   capabilities,
   run: { kind, id, detail, href },
+  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Pick<RunRow, "kind" | "id" | "detail" | "href">;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <span className="text-kumo-default">
@@ -46,10 +53,10 @@ export function RunTask({
         variant="plain"
         render={<InertiaLink capabilities={capabilities} href={href} onClick={(event) => event.stopPropagation()} />}
       >
-        {KINDS[kind]} {id}
+        <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
       </Link>
       {" · "}
-      {detail}
+      <Marked text={detail} words={words} />
     </span>
   );
 }
@@ -74,11 +81,14 @@ function RunItem({
   capabilities,
   run,
   scope,
+  words,
   menu,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly run: RunRow;
   readonly scope: Scope;
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
   /** The menu of a run of the queue. Null: the table has no such column. */
   readonly menu?: ReactNode | null | undefined;
 }) {
@@ -88,7 +98,9 @@ function RunItem({
   const start = (
     <>
       <LocalTime capabilities={capabilities} time={run.createdAt} /> ·{" "}
-      <span className="inline-block max-w-full">{actorOf(run)}</span>
+      <span className="inline-block max-w-full">
+        <Marked text={actorOf(run)} words={words} />
+      </span>
     </>
   );
   const time = <RunTime run={run} />;
@@ -104,11 +116,11 @@ function RunItem({
         />
       }
     >
-      {run.projectName}
+      <Marked text={run.projectName} words={words} />
     </Link>
   );
   const branch = hasBranch(scope) && (
-    <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} />
+    <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} words={words} />
   );
   return (
     <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
@@ -121,11 +133,11 @@ function RunItem({
         <div className="flex flex-col items-start gap-1 wrap-anywhere text-kumo-subtle">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium">
-              <RunLink capabilities={capabilities} run={run} />
+              <RunLink capabilities={capabilities} run={run} words={words} />
             </span>
             {warningCount > 0 && <WarningBadge count={warningCount} />}
           </span>
-          {scope !== "build" && <RunTask capabilities={capabilities} run={run} />}
+          {scope !== "build" && <RunTask capabilities={capabilities} run={run} words={words} />}
           {note != null && note !== "" && <span>{note}</span>}
           <StateOnPhone run={run} />
           {(project !== false || branch !== false) && (
@@ -255,62 +267,88 @@ export function BranchRuns({
   );
 }
 
-/** The queue, then the runs that ended, of all the projects or of one. With no run that runs or waits, there is no queue. */
+/** The texts of a row that the search reads: those of the server for a run that ended (`crates/aula-cloud-bff/src/runs.rs`). */
+const textsOf = (run: RunRow, scope: Scope): readonly string[] => [
+  `Run ${String(run.run)}`,
+  `${KINDS[run.kind]} ${String(run.id)}`,
+  run.detail,
+  run.branch,
+  run.person,
+  ...(scope === "all" ? [run.projectName] : []),
+];
+
+/** The queue, then the runs that ended, of all the projects or of one. With no run that runs or waits, there is no queue. The
+ * page has the whole queue, so the browser searches it. */
 export function RunsList({
   capabilities,
   org,
   address,
+  search,
   queue,
   runs,
 }: Pick<RunsProps, "org" | "queue" | "runs"> & {
   readonly capabilities: Capabilities<TableCapability>;
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
+  readonly search: ListSearch;
 }) {
   const scope = address == null ? "all" : "project";
-  const hasQueue = queue.runs.length > 0;
-  const ended = <EndedRuns capabilities={capabilities} org={org} address={address} menus={hasQueue} runs={runs} />;
-  if (!hasQueue) return ended;
+  const { words, query } = search;
+  const waiting = queue.runs.filter(
+    (queued) => words.length === 0 || (queued.kind === "shown" && matches(words, textsOf(queued.run, scope))),
+  );
+  const hasQueue = waiting.length > 0;
   const page =
     address == null
-      ? cloudApp.href({ to: "/{org}/runs", params: { org } })
-      : cloudApp.href({ to: "/{org}/projects/{address}/runs", params: { org, address } });
+      ? cloudApp.href({ to: "/{org}/runs", params: { org }, search: query })
+      : cloudApp.href({ to: "/{org}/projects/{address}/runs", params: { org, address }, search: query });
   // A reload gives the first page of the runs, so the other pages load only the queue again.
   const only = runs.previousCursor == null ? null : ["queue"];
+  const ended = (
+    <EndedRuns capabilities={capabilities} org={org} address={address} search={search} menus={hasQueue} runs={runs} />
+  );
   return (
     <>
-      <ReloadPage every="building" key={String(only)} only={only} />
-      <section aria-label="Queue" className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <ListHead search={search} />
+      {queue.runs.length > 0 && <ReloadPage every="building" key={String(only)} only={only} />}
+      {hasQueue && (
+        <section aria-label="Queue" className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <Text variant="heading" as="h2">
+              Queue
+            </Text>
+            <Text variant="secondary" as="span">
+              {queue.running} running
+            </Text>
+          </div>
+          <RunsTable scope={scope} menus>
+            {waiting.map((queued, at) =>
+              queued.kind === "shown" ? (
+                <RunItem
+                  key={queued.run.run}
+                  capabilities={capabilities}
+                  run={queued.run}
+                  scope={scope}
+                  words={words}
+                  menu={<RunMenu capabilities={capabilities} run={queued.run} back={page} />}
+                />
+              ) : (
+                <HiddenItem key={at} run={queued} />
+              ),
+            )}
+          </RunsTable>
+        </section>
+      )}
+      {hasQueue ? (
+        <section aria-label="Ended" className="flex flex-col gap-2">
           <Text variant="heading" as="h2">
-            Queue
+            Ended
           </Text>
-          <Text variant="secondary" as="span">
-            {queue.running} running
-          </Text>
-        </div>
-        <RunsTable scope={scope} menus>
-          {queue.runs.map((queued, at) =>
-            queued.kind === "shown" ? (
-              <RunItem
-                key={queued.run.run}
-                capabilities={capabilities}
-                run={queued.run}
-                scope={scope}
-                menu={<RunMenu capabilities={capabilities} run={queued.run} back={page} />}
-              />
-            ) : (
-              <HiddenItem key={at} run={queued} />
-            ),
-          )}
-        </RunsTable>
-      </section>
-      <section aria-label="Ended" className="flex flex-col gap-2">
-        <Text variant="heading" as="h2">
-          Ended
-        </Text>
-        {ended}
-      </section>
+          {ended}
+        </section>
+      ) : (
+        ended
+      )}
     </>
   );
 }
@@ -320,20 +358,25 @@ function EndedRuns({
   capabilities,
   org,
   address,
+  search,
   menus,
   runs,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
   readonly org: string;
   readonly address: string | null | undefined;
+  readonly search: ListSearch;
   /** Whether the table has the empty column of the menus, so that its columns are those of the queue. */
   readonly menus: boolean;
   readonly runs: RunsProps["runs"];
 }) {
   const scope = address == null ? "all" : "project";
+  const { words, query } = search;
   if (runs.items.length === 0) {
     return (
-      <Empty
+      <EmptyList
+        search={search}
+        what={menus ? "ended run" : "run"}
         title="No run ended yet"
         description="A run starts when an agent pushes to a draft or asks for an MP4 file. It shows here when it ends."
       />
@@ -343,7 +386,14 @@ function EndedRuns({
     <>
       <RunsTable scope={scope} menus={menus}>
         {runs.items.map((run) => (
-          <RunItem key={run.run} capabilities={capabilities} run={run} scope={scope} menu={menus ? "" : null} />
+          <RunItem
+            key={run.run}
+            capabilities={capabilities}
+            run={run}
+            scope={scope}
+            words={words}
+            menu={menus ? "" : null}
+          />
         ))}
       </RunsTable>
       <PageAfterControls
@@ -352,7 +402,7 @@ function EndedRuns({
           void capabilities.inertia.post(
             "/{org}/actions/runs/show",
             { org },
-            { address, cursor },
+            { address, query, cursor },
             { only: ["runs"], preserveState: true },
           )
         }

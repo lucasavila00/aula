@@ -3972,7 +3972,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(archive).toHaveAccessibleDescription(/Only an admin changes this\.$/);
     await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
     const setLevel = (as: string, person: string, level: string) =>
-      actionAs(as, "/acme/actions/people/level", "POST", { person, level });
+      actionAs(as, "/acme/actions/people/level", "POST", { person, level, query: {} });
     const refusedArchive = async () => {
       const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
       expect(answer.status).toBe(403);

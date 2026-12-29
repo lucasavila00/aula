@@ -200,7 +200,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     install.sign_in("bruno").await;
     // Bruno is an admin at first.
     let level = async |level: &str| {
-        let body = json!({ "person": "bruno", "level": level });
+        let body = json!({ "person": "bruno", "level": level, "query": {} });
         assert_eq!(install.act("people/level", body).await.0, StatusCode::OK);
     };
     level("admin").await;

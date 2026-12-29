@@ -1,14 +1,17 @@
 // The list of the narration URLs. It has no URL: the server keeps only a hash of each secret.
 import type { Capabilities } from "@beff/diy";
-import { DropdownMenu, Empty, LayerCard, Table } from "@cloudflare/kumo";
+import { DropdownMenu, LayerCard, Table } from "@cloudflare/kumo";
 
 import type { ClipboardCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import type { NarrationUrl } from "./generated/contract.ts";
+import { EmptyList } from "./list-head.tsx";
+import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { dayTime, shortTime } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { expirePrompt } from "./prompts.ts";
+import type { ListSearch } from "./use-list-search.ts";
 
 function Time({ time }: { readonly time: string }) {
   return (
@@ -38,21 +41,39 @@ const number = (count: number): string => count.toLocaleString("en");
 /** The list. On a phone, each URL is one column with all its facts. */
 export function NarrationUrlsList({
   capabilities,
+  search,
   urls,
 }: {
   readonly capabilities: Capabilities<ClipboardCapability>;
+  readonly search: ListSearch;
   readonly urls: readonly NarrationUrl[];
 }) {
   const { ask, dialog } = usePromptDialog(capabilities);
   if (urls.length === 0) {
-    return <Empty title="No narration URL yet" description="Your agent makes one when you ask for it." />;
+    return (
+      <EmptyList
+        search={search}
+        what="narration URL"
+        title="No narration URL yet"
+        description="Your agent makes one when you ask for it."
+      />
+    );
   }
   return (
     <LayerCard>
-      <Table>
+      {/* Fixed columns: they stay while a person types. */}
+      <Table layout="fixed">
+        <colgroup>
+          <col />
+          <col className="w-[300px] upto640:hidden" />
+          <col className="w-[132px] upto640:hidden" />
+          <col className="w-[120px] upto640:hidden" />
+          <col className="w-[150px] upto640:hidden" />
+          <col className="w-[60px]" />
+        </colgroup>
         <Table.Header>
           <Table.Row>
-            <Table.Head className="upto640:w-full">Name</Table.Head>
+            <Table.Head>Name</Table.Head>
             <Table.Head className="upto640:hidden">Last day</Table.Head>
             <Table.Head className="upto640:hidden">New sentences</Table.Head>
             <Table.Head className="upto640:hidden">Characters</Table.Head>
@@ -66,11 +87,13 @@ export function NarrationUrlsList({
           {urls.map((url) => (
             <Table.Row key={url.id}>
               <Table.Cell>
-                <div className="font-medium wrap-anywhere text-kumo-strong">{url.name}</div>
-                <div className="flex max-w-72 text-kumo-subtle upto640:w-0 upto640:max-w-none upto640:min-w-full">
-                  <DoneByLine what="Made" by={url.made} />
+                <div className="font-medium wrap-anywhere text-kumo-strong">
+                  <Marked text={url.name} words={search.words} />
                 </div>
-                <div className="hidden flex-col text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
+                <div className="flex text-kumo-subtle">
+                  <DoneByLine what="Made" by={url.made} words={search.words} />
+                </div>
+                <div className="hidden flex-col text-kumo-subtle upto640:flex">
                   <LastDay url={url} />
                   <span>
                     New sentences: {number(url.sentences)} · Characters: {number(url.characters)}
@@ -81,7 +104,7 @@ export function NarrationUrlsList({
                 </div>
               </Table.Cell>
               <Table.Cell className="upto640:hidden">
-                <div className="flex max-w-72">
+                <div className="flex">
                   <LastDay url={url} />
                 </div>
               </Table.Cell>

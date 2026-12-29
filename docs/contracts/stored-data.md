@@ -464,6 +464,15 @@ One row for each browser and each MCP client that is signed in. [ADR 28](../adr/
 | `unknown_down` | `BOOLEAN` | Yes | `true`: the provider was down at `unknown_at`. `false`: it refused the app, or its answer was not valid. It is null when `unknown_at` is null. |
 | `cookie` | `TEXT`, unique | Yes | The SHA-256 of the cookie of the browser, in hexadecimal. `NULL` for an MCP client. |
 
+### The search of a list
+
+Two SQL functions find the rows of a list that has pages. No table has a column or an index for the search.
+
+| Function | What it gives |
+| --- | --- |
+| `plain(said)` | The text with no accents and no capital letters: `Ação` is `acao`. |
+| `has_words(words, texts…)` | Whether each of `words` is in one of `texts`, in any order. With no words, it is true. |
+
 ### The tokens
 
 These tables have only the SHA-256 of each secret, code and token of aula-cloud. A row is written only after a person signed in. The comments of the SQL file give the meaning of each column.
