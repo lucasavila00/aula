@@ -1,6 +1,5 @@
-// The issues on all the videos of a project: the list of the tab Issues. It has the open or the closed ones. The home page has
-// the open ones of all the projects. The server
-// gives each list in pages (ADR 52).
+// The list of the tab Issues. In a project it has the open or the closed issues on all its videos. On the home page it has the
+// open ones of all the projects. The server gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
 import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
@@ -20,7 +19,7 @@ import { oldParagraph } from "./page-texts.ts";
 import { WHOLE_ROW } from "./part.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-import { SEARCH_VISIT, useServerSearch } from "./use-list-search.ts";
+import { type SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
 
 /** The issues of a list: of one project, or of all of them. Then a row has the name of its project. */
 type Scope = "project" | "all";
@@ -151,10 +150,10 @@ export function ProjectIssues({
     void capabilities.inertia.post(
       "/{org}/actions/issues/show",
       { org },
-      { address, view: next, query: { q: q === "" ? null : q }, cursor },
+      { address, view: next, query: { q }, cursor },
       { only: ["issues", "view", "open", "closed", "project", "openItems"], ...how },
     );
-  const search = useServerSearch("Search issues", (q) => show(view, q, null, SEARCH_VISIT));
+  const { search, ...choice } = useServerChoice("Search issues", view, (ask, how) => show(ask.view, ask.q, null, how));
   const { words } = search;
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
@@ -164,13 +163,12 @@ export function ProjectIssues({
           counts == null
             ? null
             : {
+                ...choice,
                 name: "Which issues",
-                value: view,
                 options: [
                   { id: "open", word: "Open", count: counts.open },
                   { id: "closed", word: "Closed", count: counts.closed },
                 ],
-                onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
               }
         }
       />
@@ -190,7 +188,7 @@ export function ProjectIssues({
           {issues.items.map((issue) => (
             <li
               key={issue.id}
-              className={`relative px-4 py-3 ${ITEM} ${issue.at.kind === "sentence" ? "hover:bg-kumo-tint" : ""}`}
+              className={`relative isolate px-4 py-3 ${ITEM} ${issue.at.kind === "sentence" ? "hover:bg-kumo-tint" : ""}`}
             >
               <MessageText
                 text={issue.text}
@@ -216,7 +214,10 @@ export function ProjectIssues({
                 }
                 menu={
                   archived || issue.state.kind === "closed" ? null : (
-                    <span className="relative flex">
+                    <span
+                      // Above the link of the whole row (`WHOLE_ROW`), which is after it.
+                      className="relative z-1 flex"
+                    >
                       <MoreMenu name={`the issue of ${issue.person}`}>
                         {issue.at.kind !== "noVideo" && (
                           <DropdownMenu.Item
@@ -243,7 +244,7 @@ export function ProjectIssues({
           ))}
         </LayerCard>
       )}
-      <PageControls page={issues} onCursor={(cursor) => show(view, search.shown, cursor, { preserveState: true })} />
+      <PageControls page={issues} onCursor={(cursor) => show(view, search.query.q, cursor, { preserveState: true })} />
       {prompt.dialog}
       {dialog}
     </section>

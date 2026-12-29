@@ -1,5 +1,5 @@
 import { execFile, spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { cp, mkdtempDisposable, readFile, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -718,22 +718,39 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const [task] = await local.rows(`SELECT id FROM tasks WHERE key = '${project}@${commit}'`);
     return `(build ${String(task?.["id"])}, run ${String(await runOf(project, commit, n))})`;
   };
-  /** Writes `count` builds that alice's agent asked for, each with a run that has the state `state`. `commit` is the SQL of a
-   * commit: `i` is the number of the build. */
-  const addBuilds = async (project: string, commit: string, count: number, state: "running" | "failed") => {
-    const report = state === "failed" ? "'none'" : "NULL";
-    await local.run(
-      `WITH task AS (
-         INSERT INTO tasks (project, kind, key)
-         SELECT '${project}', 'build', '${project}@' || ${commit} FROM generate_series(1, ${String(count)}) AS i
-         RETURNING id, key
-       ), build AS (
-         INSERT INTO builds (task, branch, "commit", subject) SELECT id, 'draft', split_part(key, '@', 2), '' FROM task
-       )
-       INSERT INTO runs (task, asked_by, platform, state, report, created_at, queued_at, ended_at)
-       SELECT id, '${await personId("alice@example.com")}', 'mcp', '${state}', ${report}, now(), now(),
-         ${state === "failed" ? "now()" : "NULL"} FROM task`,
-    );
+  /** Pushes `count` commits of the new draft `name`, whose builds wait for the word plugh of the voices, and waits until all run.
+   * Its disposal stops the runs and closes the draft. */
+  const heldBuilds = async (name: string, count: number) => {
+    await branch(name, base, () => edit(CHAPTER, "say`it owes deposits.`", "say`it owes plugh deposits.`"));
+    for (let i = 1; i < count; i++) {
+      gitOk(work, "commit", "--allow-empty", "-m", `${name} ${String(i)}`);
+      gitOk(work, "push", "origin", name);
+    }
+    const commit = gitOk(work, "rev-parse", "HEAD");
+    delete commits[name];
+    const active = async () =>
+      local.rows(
+        `SELECT runs.id, state FROM runs JOIN builds USING (task) WHERE branch = '${name}' AND state IN ('queued', 'running')`,
+      );
+    await expect
+      .poll(async () => (await active()).filter(({ state }) => state === "running").length, { timeout: 10_000 })
+      .toBe(count);
+    /** Stops the runs, as the button Stop. */
+    const stop = async () => {
+      for (const { id } of await active()) {
+        const back = `/acme/projects/finance/runs/${String(id)}`;
+        expect((await actionAs(session, "/acme/actions/run/stop", "POST", { run: id, back })).status).toBe(303);
+      }
+    };
+    return {
+      stop,
+      [Symbol.asyncDispose]: async () => {
+        await stop();
+        const draft = { address: "finance", branch: name, commit, back: "/acme/projects/finance/drafts" };
+        expect((await actionAs(session, "/acme/actions/draft/close", "POST", draft)).status).toBe(303);
+        await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'runStopped'");
+      },
+    };
   };
   const personId = async (email: string): Promise<string> =>
     String((await local.rows(`SELECT id FROM people WHERE email = '${email}'`))[0]?.["id"]);
@@ -1790,29 +1807,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   await step(
     "a card of a link says that its video is being prepared, and says when it could not be prepared",
     async () => {
-      const commit = "e".repeat(40);
-      await addBuilds(financeId, `'${commit}'`, 1, "running");
-      const run = String(await runOf(financeId, commit, 1));
-      const draft = `'${financeId}', 'draft'`;
-      await local.run(`INSERT INTO drafts (project, branch, name) VALUES (${draft}, 'draft')`);
-      await local.run(
-        `INSERT INTO revisions (project, branch, number, "commit", subject, pushed_at)
-         VALUES (${draft}, 1, '${commit}', 'draft', now())`,
-      );
-      const link = preview("draft", "two-columns");
+      await using held = await heldBuilds("held/card", 1);
+      const link = preview("held/card", "two-columns");
       await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
       const { view } = await showInHost(chat.page, bearer, [link]);
       const card = view.getByRole("article");
       await expect(card.getByText("The video is being prepared. It shows here when it is ready.")).toBeVisible();
       await expect(card.locator("iframe")).toHaveCount(0);
-      const report = local.keep("reports", JSON.stringify({ errors: [], warnings: [], steps: [] }));
-      await local.run(`UPDATE runs SET state = 'failed', ended_at = now(), report = '${report}' WHERE id = ${run}`);
+      await held.stop();
       await expect(card.getByText(/^The video could not be prepared\./)).toBeVisible({ timeout: 10_000 });
       await expect(card.locator("iframe")).toHaveCount(0);
       await expect(card.getByRole("link", { name: "Review and publish", exact: true })).toBeVisible();
-      await local.run(`DELETE FROM tasks WHERE key = '${financeId}@${commit}'`);
-      await local.run(`DELETE FROM revisions WHERE (project, branch) = (${draft})`);
-      await local.run(`DELETE FROM drafts WHERE (project, branch) = (${draft})`);
     },
   );
 
@@ -2307,12 +2312,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A run that waits is in the queue. When it ends, it goes to the list below, with no click.
     await expect(page.getByRole("region", { name: "Queue" })).toHaveCount(0);
     const failedId = String(await runOf(financeId, broken, 1));
-    // Runs of a project with no address, which no page shows, have all the places: the server does not start the
-    // run that waits.
+    // Other builds have all the places: the server does not start the run that waits.
     const places = HIGH_LIMITS.buildsAtOnce;
-    const hidden = randomUUID();
-    await local.run(`INSERT INTO projects (id, org, name) SELECT '${hidden}', id, 'Hidden' FROM orgs`);
-    await addBuilds(hidden, "i", places, "running");
+    const held = await heldBuilds("held/queue", places);
     const [ended] = await local.rows(`SELECT report FROM runs WHERE id = ${failedId}`);
     await local.run(`UPDATE runs SET state = 'queued', ended_at = NULL, report = NULL WHERE id = ${failedId}`);
     await page.reload();
@@ -2330,8 +2332,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await local.run(
       `UPDATE runs SET state = 'failed', ended_at = now(), report = '${String(ended?.["report"])}' WHERE id = ${failedId}`,
     );
-    await local.run(`DELETE FROM tasks WHERE project = '${hidden}'`);
-    await local.run(`DELETE FROM projects WHERE id = '${hidden}'`);
+    await held[Symbol.asyncDispose]();
     await expect(queue).toHaveCount(0);
     await expect(failedRow).toContainText("Failed");
 
@@ -2486,14 +2487,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const carol = commits["carol/columns"] ?? "";
     // A retry of a build whose newest run is not ended is refused, and its pages have no Retry. A request with no
     // session goes to the sign-in page. Only a build with no site takes a new run, so this one has none until the
-    // end of the step.
+    // end of the step. Other builds have all the places, so the new run waits.
+    await using _held = await heldBuilds("held/retry", HIGH_LIMITS.buildsAtOnce);
     const [passed] = await local.rows(`SELECT site FROM builds WHERE "commit" = '${carol}'`);
     await local.run(`UPDATE builds SET site = NULL WHERE "commit" = '${carol}'`);
-    await local.run(
-      `INSERT INTO runs (task, asked_by, platform, state, created_at)
-       SELECT id, '${await personId("alice@example.com")}', 'web', 'running', now() FROM tasks WHERE key = '${financeId}@${carol}'`,
-    );
-    const [second, third] = [await runOf(financeId, carol, 2), await runOf(financeId, carol, 3)];
+    const second = await runOf(financeId, carol, 2);
+    const retried = await tool(bearer, "retry", { run: second });
+    expect(retried.refused, retried.text).toBe(false);
+    const third = await runOf(financeId, carol, 3);
     const refused = await tool(bearer, "retry", { run: second });
     expect(refused.refused, refused.text).toBe(true);
     expect(refused.text).toContain(`retry refused: run ${String(third)} makes build `);
@@ -2519,7 +2520,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toBeEnabled();
     await page.goto(`${ORG}/projects/finance/commit/${carol}`);
     await expect(retryOfCommit).toBeEnabled();
-    await local.run("DELETE FROM activity WHERE action ->> 'kind' = 'runStopped'");
     await local.run(
       `DELETE FROM runs WHERE id = ${String(third)};
        UPDATE builds SET site = '${String(passed?.["site"])}' WHERE "commit" = '${carol}'`,
@@ -4027,7 +4027,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a project
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       await local.run("INSERT INTO projects (id, org, name) SELECT 'limits-fill', id, 'limits-fill' FROM orgs");
-      await addBuilds("limits-fill", "i", limit, "failed");
+      await local.run(
+        `WITH task AS (
+           INSERT INTO tasks (project, kind, key)
+           SELECT 'limits-fill', 'build', 'limits-fill@' || i FROM generate_series(1, ${String(limit)}) AS i
+           RETURNING id, key
+         ), build AS (
+           INSERT INTO builds (task, branch, "commit", subject) SELECT id, 'draft', split_part(key, '@', 2), '' FROM task
+         )
+         INSERT INTO runs (task, asked_by, platform, state, report, created_at, queued_at, ended_at)
+         SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
+      );
       const reached = `Build limit reached: ${String(limit)} builds in one hour (buildsPerPersonPerHour) for ${email}.`;
       // A new push over the limit is refused. From the commit of portuguese: under the limit, its
       // build runs and fails at once.

@@ -123,7 +123,7 @@ import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerSearch } from "./use-list-search.ts";
+import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerChoice, useServerSearch } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -293,8 +293,12 @@ function PageTabs<Id extends string>({
 
 type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "narrationUrls" | "runs";
 
-/** The tabs of the home pages: Projects, Drafts and Issues with their open ones, Activity and People, Narration URLs for who makes them, then Runs with
- * code mode on. The tab of this page stays when a person turns code mode off on it. */
+/** The number of the open items of a tab. With none, the tab has no number. */
+const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
+  count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
+
+/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and People, Narration
+ * URLs for who makes them, then Runs with code mode on. The tab of this page stays when a person turns code mode off on it. */
 function HomeTabs({
   capabilities,
   org,
@@ -308,8 +312,6 @@ function HomeTabs({
   readonly openItems: OpenItems;
   readonly current: HomeTab;
 }) {
-  const counterOf = (label: string, count: number) =>
-    count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
   const tabs: TabItem<HomeTab>[] = [
     { id: "projects", link: { to: "/{org}", params: { org } }, label: "Projects" },
     {
@@ -1844,10 +1846,12 @@ export function Activity({
     void capabilities.inertia.post(
       "/{org}/actions/activity/show",
       { org },
-      { view: next, query: { q: q === "" ? null : q }, cursor },
+      { view: next, query: { q }, cursor },
       { only: ["activity", "view"], ...how },
     );
-  const search = useServerSearch("Search activity", (q) => show(view, q, null, SEARCH_VISIT));
+  const { search, ...choice } = useServerChoice("Search activity", view, (ask, how) =>
+    show(ask.view, ask.q, null, how),
+  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1862,13 +1866,12 @@ export function Activity({
       <ListHead
         search={search}
         choice={{
+          ...choice,
           name: "Whose activity",
-          value: view,
           options: [
             { id: "mine", word: "Mine" },
             { id: "all", word: "All" },
           ],
-          onChange: (next) => show(next, search.text, null, SEARCH_VISIT),
         }}
       />
       {items.length === 0 ? (

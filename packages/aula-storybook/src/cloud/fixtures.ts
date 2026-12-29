@@ -102,6 +102,16 @@ const typicalVideos: PublishedVideo[] = [
 const longTitle =
   "An extremely long video title that keeps going to show how the card wraps on a narrow screen and with a very long project name";
 
+/** The names of the projects by id. A project with no name here shows its id. */
+const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
+  ["demo-videos", "Demo videos"],
+  ["product-launch", "Product launch 2027"],
+  ["safety", "Safety training"],
+  ["bank-funding", "Bank funding and solvency"],
+  ["finance", "Finance course"],
+]);
+const projectName = (address: string): string => PROJECT_NAMES.get(address) ?? address;
+
 const branchRow = (
   name: string,
   branch: string,
@@ -200,16 +210,6 @@ const everyState: BranchRow[] = [
 ];
 
 export const LONG_BRANCH = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
-/** The names of the projects by id. A project with no name here shows its id. */
-const PROJECT_NAMES: ReadonlyMap<string, string> = new Map([
-  ["demo-videos", "Demo videos"],
-  ["product-launch", "Product launch 2027"],
-  ["safety", "Safety training"],
-  ["bank-funding", "Bank funding and solvency"],
-  ["finance", "Finance course"],
-]);
-const projectName = (address: string): string => PROJECT_NAMES.get(address) ?? address;
-
 export const LONG_ADDRESS = "a-really-long-address-name-for-a-company-video-catalog";
 
 const longFile =

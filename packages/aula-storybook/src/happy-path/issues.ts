@@ -364,7 +364,6 @@ const OPEN: readonly ListedIssue[] = [
   })),
   ofDeleted,
 ];
-/** The open issues of all the projects: those of the project, and two of another one. */
 const ofOnboarding = (id: string, person: string, time: string, seconds: number, text: string): ListedIssue => ({
   id,
   address: "team-onboarding",
@@ -380,6 +379,7 @@ const ofOnboarding = (id: string, person: string, time: string, seconds: number,
   at: { kind: "sentence", link: `${videoLinkOf("team-onboarding", "first-day")}?at=your-accounts.1`, seconds },
   state: { kind: "open", drafts: [] },
 });
+/** The open issues of all the projects: those of the project, and two of another one. */
 export const openIssuesOfAll: IssuesProps["issues"] = pageOf(
   [
     ofOnboarding(

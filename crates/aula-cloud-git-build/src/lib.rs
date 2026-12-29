@@ -29,7 +29,8 @@
 //! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
 //! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `cleaning.rs`
 //! cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
-//! starts the runs that wait: it reads the rows each second. `tasks.rs` gives the work to the code of the kind. `making.rs`
+//! compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the
+//! work of one run, and the one function that writes its end. `tasks.rs` gives the work to the code of the kind. `making.rs`
 //! makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
 //! download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
 //! `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
@@ -67,6 +68,7 @@ mod players;
 mod project_git;
 mod pushes;
 pub mod queue;
+mod running;
 mod s2s;
 pub mod settings;
 mod sites;
@@ -191,7 +193,7 @@ pub async fn serve(
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let app = router(server)?;
-    let queue = queue::start(server).await;
+    let queue = queue::start(server);
     let checks = checks::start(server, checked, checks::EVERY);
     let cleaning = cleaning::start(server, cached_dag::CLEAN_EVERY, SystemTime::now);
     let stopped = server.clone();

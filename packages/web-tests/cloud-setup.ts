@@ -125,6 +125,8 @@ interface SpeechCall {
 
 /** A word that the speech server of the tests refuses. */
 const UNSPOKEN = /xyzzy/i;
+/** A word that the speech server of the tests never speaks: the build waits for it until a person stops the run. */
+const HELD = /plugh/i;
 
 /** `server`, whose output goes to the file `log` of the test's results when it stops. */
 const logged = (server: Running, log: string): Running => ({
@@ -351,7 +353,7 @@ export const streamsOf = (file: string): readonly string[] => {
 };
 
 /** The speech server of the voices: the image phonon-native-en, behind a server that records each
- * sentence and refuses `UNSPOKEN`. Its files are in the asset cache. */
+ * sentence, refuses `UNSPOKEN` and does not answer `HELD`. Its files are in the asset cache. */
 async function speechServer(): Promise<{
   url: string;
   calls: SpeechCall[];
@@ -380,6 +382,7 @@ async function speechServer(): Promise<{
         response.writeHead(422).end("a word that the test refuses");
         return;
       }
+      if (HELD.test(call.text)) return;
     }
     const answer = await fetch(`${origin}${request.url ?? ""}`, {
       method: request.method ?? "GET",

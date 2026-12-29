@@ -118,7 +118,7 @@ impl Downloading {
     }
 
     /// Writes the file in the row of `downloads`.
-    pub async fn end(&self, change: &mut PgConnection) -> Result<(), Failure> {
+    pub async fn take(&self, change: &mut PgConnection) -> Result<(), Failure> {
         let Made { size, days } = self.made.ok_or("a download that passed has no file")?;
         sqlx::query!(
             "UPDATE downloads SET size = $1, expires_at = now() + make_interval(days => $2) WHERE task = $3",

@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use aula_cloud_build::BuildFailure;
-use aula_cloud_contract::RunState;
 use aula_cloud_store::Failure;
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::tasks::TaskKind;
@@ -59,28 +58,15 @@ impl Work {
         }
     }
 
-    /// Takes what a run that passed must have for its project alone, or gives the errors with which it fails. The caller
-    /// writes the end of the run in the same transaction.
+    /// Writes the result of a run that passed in the table of its kind, and takes what it must have for its project alone. When
+    /// another project has it, it gives the errors with which the run fails, and the caller drops what it wrote.
     pub async fn take(
         &self,
         change: &mut PgConnection,
     ) -> Result<Result<(), Vec<Finding>>, Failure> {
         match self {
-            Self::Build(build) => build.take_link_ids(change).await,
-            Self::Download(_) => Ok(Ok(())),
-        }
-    }
-
-    /// Writes the result of a run that ends with `state` in the table of its kind. The caller writes the row of `runs` in the same
-    /// transaction.
-    pub async fn end(&self, change: &mut PgConnection, state: RunState) -> Result<(), Failure> {
-        // A stop of the server can come after the work.
-        if state != RunState::Passed {
-            return Ok(());
-        }
-        match self {
-            Self::Build(build) => build.end(change).await,
-            Self::Download(download) => download.end(change).await,
+            Self::Build(build) => build.take(change).await,
+            Self::Download(download) => Ok(Ok(download.take(change).await?)),
         }
     }
 }
