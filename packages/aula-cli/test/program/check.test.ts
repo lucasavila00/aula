@@ -100,7 +100,7 @@ test("check gives a new linkId for one that is missing or wrong", { tags: ["prog
     });
   expect(await check()).toMatchInlineSnapshot(`
     "aula.json
-      3:68 error[link-id-missing]: the video missing has no linkId: with cloud in aula.json, each video needs one for its link
+      3:68 error[link-id-missing]: the video missing has no linkId: each video of a project of aula-cloud needs one for its link
            fix: write in the video missing of aula.json: "linkId": "<new>"
       4:64 error[link-id-invalid]: the linkId "my-first-video" of the video wrong has a wrong form: aula makes each linkId, 22 random characters
            fix: write in the video wrong of aula.json: "linkId": "<new>"

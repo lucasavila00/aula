@@ -4,7 +4,6 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
-use aula_contract::{Finding, aula_json};
 use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
@@ -12,7 +11,6 @@ use semver::Version;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tokio::process::Command;
-use url::Url;
 
 use crate::group::Group;
 use crate::steps::within;
@@ -77,15 +75,10 @@ pub fn text(project: &Path, path: &str) -> io::Result<Option<String>> {
     Ok(Some(text))
 }
 
-/// The text of the file `path`, which the project must have, or the line that says why there is none.
-fn needed(project: &Path, path: &str) -> Result<String, String> {
-    let text = text(project, path).map_err(|error| format!("{path}: {error}"))?;
-    text.ok_or_else(|| format!("the project has no {path}"))
-}
-
 /// The JSON file `path` of the project, or the line that says why there is none.
 pub fn json<T: DeserializeOwned>(project: &Path, path: &str) -> Result<T, String> {
-    let text = needed(project, path)?;
+    let text = text(project, path).map_err(|error| format!("{path}: {error}"))?;
+    let text = text.ok_or_else(|| format!("the project has no {path}"))?;
     serde_json::from_str(&text).map_err(|error| format!("{path}: {error}"))
 }
 
@@ -93,22 +86,6 @@ pub fn json<T: DeserializeOwned>(project: &Path, path: &str) -> Result<T, String
 #[derive(Deserialize)]
 struct Cli {
     version: String,
-}
-
-/// Fails when the project is not one of an aula-cloud. The web app is at `app`.
-pub fn check(app: &Url, project: &Path) -> Result<(), BuildFailure> {
-    const FILE: &str = "aula.json";
-    let text = needed(project, FILE).map_err(BuildFailure::failed)?;
-    let config = aula_json::read(FILE, Some(&text)).map_err(|problems| {
-        BuildFailure::check(problems.into_iter().map(Finding::from).collect())
-    })?;
-    if config.cloud.is_none() {
-        let app = app.origin().ascii_serialization();
-        return Err(BuildFailure::failed(format!(
-            "aula.json has no cloud: set \"cloud\": \"{app}\""
-        )));
-    }
-    Ok(())
 }
 
 /// The version of aula that the project installed.

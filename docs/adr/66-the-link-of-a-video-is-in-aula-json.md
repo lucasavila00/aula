@@ -10,6 +10,6 @@ The `id` can change, and the link stays the same. With another `linkId`, the old
 
 - **A `linkId` is 128 random bits**, with no relation to the `id`. A hash of the `id` would be no secret: a person could calculate the link of an unlisted video.
 - **aula makes the value, and nobody writes one by hand.** The fix of the error of `aula check` has a new one.
-- With `cloud` in `aula.json`, a video with no `linkId` is an error.
+- Each video of a project of aula-cloud needs a `linkId`. With none, the build of aula-cloud has an error, and also `aula check` with `cloud` in `aula.json`.
 - **One project of an organization owns a `linkId`, [from its first build that passed](../contracts/public-urls.md#video-links).** The error of the build of another project has a new one. So the first push of a copied project shows that each of its videos needs a new `linkId`, and no person finds it at the publish.
 - A person who reads the source reads the link. In a public repository, an unlisted video is not hidden.

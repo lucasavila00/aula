@@ -19,7 +19,6 @@ use serde_json::Value;
 use crate::host::{Either, Failure};
 use crate::isolates::Answer;
 use crate::nodes::{Place, Runner, run};
-use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::voice::{Narrator, VoiceCall};
 
@@ -277,16 +276,10 @@ pub async fn checked(
     Ok(Checked { chapters: CheckedChapters { chapters: passes, script, timed }, drawn })
 }
 
-/// The aula-cloud install that the hosted files of the open project come from: the server that builds, or the `cloud` of
-/// `aula.json`.
-pub fn cloud_of(state: &State, project: &Project) -> Option<String> {
-    state.host.env().cloud.or_else(|| project.declared.json.cloud.clone())
-}
-
 /// The voice of the open project.
 pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
     let project = state.project.get().cloned().ok_or_else(|| "no project is open".to_owned())?;
     let language = project.declared.json.language;
-    let call = VoiceCall { language, cloud: cloud_of(state, &project) };
+    let call = VoiceCall { language, cloud: project.declared.json.cloud.clone() };
     Narrator::new(state, project, &call)
 }
