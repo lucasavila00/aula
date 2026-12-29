@@ -12,35 +12,20 @@ import { Marked } from "./marked.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { day, oldParagraph, shortTime } from "./page-texts.ts";
-import { type ListSearch, SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
+import { type ListSearch, useServerList } from "./use-list-search.ts";
 import { type BelowVideo, GoTo } from "./way-back.tsx";
+
+/** The filter of each list of issues and of comments, the default first. */
+export const ISSUE_VIEWS = ["open", "closed"] as const satisfies readonly IssueView[];
 
 /** The issues below a video: the choice between the open and the closed ones, the search, the closed ones, and the controls of
  * their pages. The page has all the open ones, so its parent searches them. The server searches the closed ones. */
-export function useVideoIssues(
-  capabilities: Capabilities<CloudInertiaCapability>,
-  org: string,
-  /** The link of the page of the video. */
-  link: string,
-  closed: ClosedIssues,
-) {
-  const { page } = closed;
-  const show = (
-    view: IssueView,
-    q: string | null | undefined,
-    cursor: string | null | undefined,
-    how: typeof SEARCH_VISIT,
-  ): void =>
-    void capabilities.inertia.post(
-      "/{org}/actions/issues/of-video",
-      { org },
-      { link, view, query: { q }, cursor },
-      { only: ["closed"], ...how },
-    );
-  const view = page == null ? "open" : "closed";
-  const { search, value, onChange } = useServerChoice("Search issues", view, (ask, how) =>
-    show(ask.view, ask.q, null, how),
-  );
+export function useVideoIssues(capabilities: Capabilities<CloudInertiaCapability>, { count, page }: ClosedIssues) {
+  const { search, value, onChange, onCursor } = useServerList(capabilities, {
+    name: "Search issues",
+    views: ISSUE_VIEWS,
+    only: ["closed"],
+  });
   return {
     search,
     /** Null: the list shows the open issues. */
@@ -51,14 +36,11 @@ export function useVideoIssues(
       value,
       options: [
         { id: "open", word: "Open", count: open },
-        { id: "closed", word: "Closed", count: closed.count },
+        { id: "closed", word: "Closed", count },
       ],
       onChange,
     }),
-    controls:
-      page == null ? null : (
-        <PageControls page={page} onCursor={(cursor) => show(view, search.query.q, cursor, SEARCH_VISIT)} />
-      ),
+    controls: page == null ? null : <PageControls page={page} onCursor={onCursor} />,
   };
 }
 

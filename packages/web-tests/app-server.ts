@@ -33,7 +33,7 @@ export interface Shown {
   props: (query: URLSearchParams, body: unknown) => object;
   /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
   once?: (() => { prop: string; key: string }) | null | undefined;
-  url?: string | (() => string) | null | undefined;
+  url?: string | ((query: URLSearchParams) => string) | null | undefined;
   /** The status of an answer that the server makes before it compares the version: the error page of a path that does
    * not exist or of a refusal, and each answer of an action. */
   status?: number | null | undefined;
@@ -73,19 +73,21 @@ export async function appServer(
         `<script>parent.postMessage(${JSON.stringify(FILE_MISSING)}, "*"); parent.postMessage("sent", "*")</script>`,
       );
     // An action that the test gives no page for changes nothing: the server sends the browser back to its page.
-    const from = request.method === "POST" ? new URL(request.headers.referer ?? url).pathname : null;
-    const shown = pages[path] ?? (from == null || pages[from] == null ? null : { url: from, ...pages[from] });
+    const from = request.method === "POST" ? new URL(request.headers.referer ?? url) : null;
+    const back = from == null ? null : pages[from.pathname];
+    const shown = pages[path] ?? (from == null || back == null ? null : { url: from.pathname + from.search, ...back });
     if (shown == null) return false;
+    const query = pages[path] == null && from != null ? from.searchParams : url.searchParams;
     void consumers.text(request).then((sent) => {
       const body: unknown = sent === "" ? null : JSON.parse(sent);
-      const props: Record<string, unknown> = { errors: {}, ...shown.props(url.searchParams, body) };
+      const props: Record<string, unknown> = { errors: {}, ...shown.props(query, body) };
       const once = shown.once?.();
       const kept = request.headers["x-inertia-except-once-props"]?.toString().split(",") ?? [];
       if (once != null && kept.includes(once.key)) delete props[once.prop];
       const page = {
         component: shown.component,
         props,
-        url: (typeof shown.url === "function" ? shown.url() : shown.url) ?? url.pathname + url.search,
+        url: (typeof shown.url === "function" ? shown.url(query) : shown.url) ?? url.pathname + url.search,
         version: app.version,
         ...(once == null ? {} : { onceProps: { [once.key]: { prop: once.prop } } }),
       };

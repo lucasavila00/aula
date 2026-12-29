@@ -1,109 +1,141 @@
-// The search of a list: its text, the words of the text and its field. list-head.tsx shows it. The browser or the server keeps
-// the items that match the words.
+// The search, the filter and the page of a list: they are in the query of the page (ADR 48), with the same names on each page.
+// list-head.tsx shows the search and the filter, and page-controls.tsx the pages. The browser or the server finds the items.
 import type { Capabilities } from "@beff/diy";
-import { usePage, useRemember } from "@inertiajs/react";
-import type { PageLink } from "aula-inertia";
+import { usePage } from "@inertiajs/react";
 import { navigate } from "aula-inertia/react";
-import { useRef, useState } from "react";
+import { type Ref, useRef, useState } from "react";
 
-import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { wordsOf } from "./search.ts";
 
-/** `shown`: the text of the items on the page. While the server searches, it is the text before `text`. */
-function useField(name: string, text: string, shown: string, onChange: (text: string) => void) {
+/** The values of some names of a query. Null: the URL does not have the name. */
+type Query = Readonly<Record<string, string | null | undefined>>;
+
+const queryOf = (url: string): URLSearchParams => new URLSearchParams(url.split("?")[1]);
+
+/** The value of `name` in the query of `url`. Null: the URL does not have the name. */
+export const inQuery = (url: string, name: string): string | null | undefined => queryOf(url).get(name);
+
+/** The URL `url` with the values of `change` in its query. It keeps each other name. */
+export function withQuery(url: string, change: Query): string {
+  const query = queryOf(url);
+  for (const [name, value] of Object.entries(change)) {
+    if (value == null) query.delete(name);
+    else query.set(name, value);
+  }
+  const text = query.toString();
+  return `${url.split("?")[0] ?? ""}${text === "" ? "" : `?${text}`}`;
+}
+
+/** The names of a list in the query of its page. */
+interface ListNames {
+  readonly q: string;
+  readonly view: string;
+}
+
+/** What each list says of itself. */
+interface ListOf<View extends string> {
+  /** The name of the field, for example "Search drafts". */
+  readonly name: string;
+  /** The values of the filter, the default first: the URL does not have the default. A list with no filter has `ONE_VIEW`. */
+  readonly views: readonly [View, ...View[]];
+  /** The names of the list. Null: `q` and `view`. */
+  readonly names?: Partial<ListNames> | null | undefined;
+}
+
+/** The filter of a list that has none. */
+export const ONE_VIEW = ["all"] as const;
+
+/** The search of a list. `shown`: the text of the items on the page. While the server searches, it is the text before
+ * `text`. */
+export interface ListSearch {
+  readonly name: string;
+  readonly text: string;
+  readonly shown: string;
+  readonly words: readonly string[];
+  readonly field: Ref<HTMLInputElement>;
+  readonly onChange: (text: string) => void;
+  /** Makes the text empty. */
+  readonly onClear: () => void;
+}
+
+/** How the page goes to a URL. A key press replaces the step of the history, and a click adds one. */
+interface Move {
+  readonly url: string;
+  readonly adds: boolean;
+}
+
+/** A list whose state is in the query of the page. `start` is the change that shows its first page. `go` puts a URL in the address bar, and says when the page has it. */
+function useList<View extends string>(
+  { name, views, names }: ListOf<View>,
+  start: Query,
+  go: (move: Move, onFinish: () => void) => void,
+) {
+  const { q, view } = { q: "q", view: "view", ...names };
+  const { url } = usePage();
+  /** The last move while the page does not have its URL. After its end, also after an error, the state is that of the page. */
+  const [asked, setAsked] = useState<Move | null | undefined>(null);
   const field = useRef<HTMLInputElement>(null);
+  const viewIn = (at: string): View => {
+    const text = inQuery(at, view);
+    return views.find((one) => one === text) ?? views[0];
+  };
+  const textIn = (at: string): string => inQuery(at, q) ?? "";
+  const now = asked?.url ?? url;
+  const change = (values: Query, click: boolean): void => {
+    // A move that takes the place of one that adds a step adds it too.
+    const move = { url: withQuery(now, values), adds: click || asked?.adds === true };
+    setAsked(move);
+    go(move, () => setAsked((last) => (last === move ? null : last)));
+  };
+  const search = (text: string): void => change({ ...start, [q]: text === "" ? null : text }, false);
   return {
-    name,
-    text,
-    shown,
-    words: wordsOf(shown),
-    /** For the server: the query of the items on the page. */
-    query: { q: shown === "" ? null : shown },
-    field,
-    onChange,
-    /** Makes the text empty. The field takes the focus, because the button that clears goes away. */
-    onClear: (): void => {
-      onChange("");
-      field.current?.focus();
-    },
+    search: {
+      name,
+      text: textIn(now),
+      shown: textIn(url),
+      words: wordsOf(textIn(url)),
+      field,
+      onChange: search,
+      onClear: () => {
+        search("");
+        // The button that clears goes away.
+        field.current?.focus();
+      },
+    } satisfies ListSearch,
+    /** The value of the filter. */
+    value: viewIn(now),
+    /** The value of the filter of the items on the page. */
+    shown: viewIn(url),
+    onChange: (next: View): void => change({ ...start, [view]: next === views[0] ? null : next }, true),
+    onCursor: (cursor: string | null | undefined): void => change({ cursor }, true),
   };
 }
-export type ListSearch = ReturnType<typeof useField>;
 
-const textOf = (url: string): string => new URLSearchParams(url.split("?")[1]).get("q") ?? "";
-
-/** The search of a page that has all its list, with the name `name`, for example "Search drafts". Its text is `?q=` of the page,
- * so a reload and Back keep it. `replace` puts the page with this `q` in the address bar. */
-export function usePageSearch(name: string, replace: (q: string | null | undefined) => void): ListSearch {
-  const { url } = usePage();
-  const [text, setText] = useState(() => textOf(url));
-  return useField(name, text, text, (next) => {
-    setText(next);
-    replace(next === "" ? null : next);
-  });
-}
-
-/** How a page asks for the items that match. A visit cancels the one before it. */
-export const SEARCH_VISIT = { replace: true, preserveState: true, preserveScroll: true } as const;
-
-/** The text of a search that the server answers. `visit` asks for the items that match `q`. */
-function useServerText(name: string, visit: (q: string | null | undefined) => void): ListSearch {
-  const { url } = usePage();
-  const [text, setText] = useState(() => textOf(url));
-  return useField(name, text, textOf(url), (next) => {
-    setText(next);
-    visit(next === "" ? null : next);
-  });
-}
-
-/** The same for a page whose list has pages: the server gives the first page of the items that match. `page` is the page with
- * this `q`. */
-export function useServerSearch(
+/** A list whose items the page has all: the browser finds those that match. */
+export function usePageList<View extends string>(
   capabilities: Capabilities<CloudInertiaCapability>,
-  name: string,
-  page: (q: string | null | undefined) => PageLink<CloudDecl>,
-): ListSearch {
-  return useServerText(name, (q) => navigate(capabilities, page(q), SEARCH_VISIT));
+  list: ListOf<View>,
+) {
+  const { search, value, onChange } = useList(list, {}, ({ url, adds }, onFinish) => {
+    if (adds) capabilities.inertia.push({ href: url }, onFinish);
+    else capabilities.inertia.replace({ href: url }, onFinish);
+  });
+  // The browser has the items of each key press at once.
+  return { search: { ...search, shown: search.text, words: wordsOf(search.text) }, value, onChange };
 }
 
-/** What a person asks of a list: its choice and its text. */
-interface Ask<View> {
-  readonly view: View;
-  readonly q: string | null | undefined;
-}
-
-/** The same with a choice that the server answers, for example Open or Closed. The person can choose and type before an answer
- * is there: a visit cancels the one before it, so each visit asks for the newest choice and the newest text.
- * `view`: the choice of the items on the page. `visit` gives `how` to its visit. */
-export function useServerChoice<View extends string>(
-  name: string,
-  view: View,
-  visit: (ask: Ask<View>, how: typeof SEARCH_VISIT & { readonly onFinish: () => void }) => void,
-): { readonly search: ListSearch; readonly value: View; readonly onChange: (next: View) => void } {
-  // The choice of the last visit while it has no answer. After its end, also after an error, the choice is that of the items.
-  const [asked, setAsked] = useState<Ask<View> | null | undefined>(null);
-  const value = asked?.view ?? view;
-  const show = (ask: Ask<View>): void => {
-    setAsked(ask);
-    visit(ask, { ...SEARCH_VISIT, onFinish: () => setAsked((last) => (last === ask ? null : last)) });
-  };
-  const search = useServerText(name, (q) => show({ view: value, q }));
-  return { search, value, onChange: (next) => show({ view: next, q: search.text === "" ? null : search.text }) };
-}
-
-/** The same for a choice that is in the query of the page, as the text is. `page` is the page with this choice and this text. */
-export function useServerFilter<View extends string>(
+/** A list whose items the server finds, in pages. `only`: the props of the list. The person can choose and type before an
+ * answer is there: a visit cancels the one before it, and asks for the newest filter and the newest text. */
+export function useServerList<View extends string>(
   capabilities: Capabilities<CloudInertiaCapability>,
-  name: string,
-  view: View,
-  page: (ask: Ask<View>) => PageLink<CloudDecl>,
-): ReturnType<typeof useServerChoice<View>> {
-  return useServerChoice(name, view, (ask, how) => navigate(capabilities, page(ask), how));
-}
-
-/** The search of a list in another page. The history entry of the page keeps its text, by `key`. */
-export function useRememberedSearch(name: string, key: string): ListSearch {
-  const [text, setText] = useRemember("", key);
-  return useField(name, text, text, setText);
+  { only, ...list }: ListOf<View> & { readonly only: readonly string[] },
+) {
+  return useList(list, { cursor: null }, ({ url, adds }, onFinish) => {
+    navigate(
+      capabilities,
+      { href: url },
+      { only: [...only], replace: !adds, preserveState: true, preserveScroll: true, onFinish },
+    );
+  });
 }

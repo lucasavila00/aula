@@ -19,10 +19,10 @@ const bag = { capabilities: storyCapabilities };
 export const Mine: Story = { render: () => <ActivityPage view="mine" from={0} /> };
 export const All: Story = { render: () => <ActivityPage view="all" from={0} /> };
 export const MineEmpty: Story = {
-  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity("mine"), ...bag }} />,
+  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity, ...bag }} />,
 };
 export const AllEmpty: Story = {
-  render: () => <PageStory component={Activity} name="Activity" props={{ ...noActivity("all"), ...bag }} />,
+  render: () => <PageStory component={Activity} name="Activity" url="/?view=all" props={{ ...noActivity, ...bag }} />,
 };
 export const Pages: Story = { render: () => <ActivityPage view="all" from={30} /> };
 export const LongNames: Story = {

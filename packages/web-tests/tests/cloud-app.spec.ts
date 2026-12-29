@@ -18,6 +18,7 @@ import type {
   ErrorProps,
   HistoryProps,
   IssuesProps,
+  IssueView,
   ListedHomeProps,
   ListedProjectProps,
   OrgDraftsProps,
@@ -154,7 +155,7 @@ const {
   noActivity,
 }: {
   activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
-  noActivity: (view: ActivityView) => ActivityProps;
+  noActivity: ActivityProps;
 } = await happyPath("activity");
 const {
   narration,
@@ -428,7 +429,7 @@ test("a reload in the background that fails changes nothing on the page, and the
   expect(errors).toEqual([]);
 });
 
-test("the tabs of a draft and of a version ask for no page, and the tab Commits of the code is a link", async ({
+test("the tabs of a draft and of a version are in the URL and ask for no page, and the tab Commits of the code is a page", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -453,9 +454,19 @@ test("the tabs of a draft and of a version ask for no page, and the tab Commits 
     await tab("Videos").click();
     await expect(page.getByRole("region", { name: "Videos", exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(new URL(`${path}?tab=videos`, server.url).href);
     await tab("Changes").click();
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
-    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(path);
+    await expect(page).toHaveURL(new URL(path, server.url).href);
+    // Back shows the tab before, and a load shows the tab of the URL.
+    await page.goBack();
+    await expect(tab("Videos")).toHaveAttribute("aria-selected", "true");
+    await page.goBack();
+    await expect(tab("Changes")).toHaveAttribute("aria-selected", "true");
+    await page.goForward();
+    await expect(tab("Videos")).toHaveAttribute("aria-selected", "true");
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Videos", exact: true })).toBeVisible();
   }
   expect(app.visits).toEqual([]);
   // The code of a file, then the page of the commits of its branch, and the file again.
@@ -559,7 +570,7 @@ test("Back shows a draft and a version with the tab that was open, and a video a
     await page.goBack();
     await expect(tab("Videos")).toHaveAttribute("aria-selected", "true");
     await expect(videos).toBeVisible();
-    await expect(page).toHaveURL(new URL(path, server.url).href);
+    await expect(page).toHaveURL(new URL(`${path}?tab=videos`, server.url).href);
   }
 });
 
@@ -959,29 +970,21 @@ test("each member sees on a project if it is private, unlisted or public, and no
 });
 
 test("the home page has a tab for the open drafts and for the open issues of all the projects", async ({ page }) => {
-  const [DRAFTS, ISSUES, SHOW] = ["/acme/drafts", "/acme/issues", "/acme/actions/issues/show"];
+  const [DRAFTS, ISSUES] = ["/acme/drafts", "/acme/issues"];
   const ofOnboarding = orgIssues.issues.items.filter(({ projectName }) => projectName === "Team onboarding");
   const found: OrgIssuesProps = {
     ...orgIssues,
     issues: { ...orgIssues.issues, items: ofOnboarding, total: ofOnboarding.length },
   };
-  const asked: unknown[] = [];
+  const app: App = { version: "1.0.0", visits: [] };
   const draft = "/acme/projects/product-launch/drafts/diego-one-minute-1218";
   await using server = await appServer(
-    { version: "1.0.0", visits: [] },
+    app,
     {
       "/acme": { component: "Videos", props: () => homeWithArchived },
       [DRAFTS]: { component: "OrgDrafts", props: () => orgDrafts },
       [draft]: { component: "Branch", props: () => draftInReview },
-      [ISSUES]: { component: "OrgIssues", props: () => orgIssues },
-      [SHOW]: {
-        component: "OrgIssues",
-        props: (_, body) => {
-          asked.push(body);
-          return found;
-        },
-        url: `${ISSUES}?q=onboarding`,
-      },
+      [ISSUES]: { component: "OrgIssues", props: (query) => (query.get("q") === "onboarding" ? found : orgIssues) },
     },
     () => true,
   );
@@ -1010,7 +1013,7 @@ test("the home page has a tab for the open drafts and for the open issues of all
   await page.getByRole("searchbox", { name: "Search issues" }).fill("onboarding");
   await expect(issues).toHaveCount(2);
   await expect(issues.first().locator("mark")).toHaveText("onboarding");
-  expect(asked).toEqual([{ address: null, view: "open", query: { q: "onboarding" }, cursor: null }]);
+  expect(app.visits.at(-1)).toBe(`${ISSUES}?q=onboarding`);
   await expect(issues.first().getByRole("link", { name: /^Your First Day/ })).toHaveAttribute(
     "href",
     /^\/acme\/v\/.+\?at=your-accounts\.1$/,
@@ -1149,8 +1152,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   const marks = page.locator("mark");
   const options = (which: string) => page.getByRole("tablist", { name: which }).getByRole("tab");
 
-  // The text is in the URL, so a reload keeps it. The choice is not: Back keeps it, and a load starts with the open
-  // drafts.
+  // The text and the choice are in the URL, so a reload and Back keep them.
   await page.goto(at(drafts));
   const field = page.getByRole("searchbox", { name: "Search drafts" });
   const rows = page
@@ -1166,11 +1168,9 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Add the equity video");
   await expect(marks.first()).toHaveText("equity");
-  await expect(page).toHaveURL(`${at(drafts)}?q=EQUITY+ben`);
+  await expect(page).toHaveURL(`${at(drafts)}?q=EQUITY+ben&view=published`);
   await page.reload();
   await expect(field).toHaveValue("EQUITY ben");
-  await expect(rows).toHaveCount(0);
-  await options("Which drafts").nth(1).click();
   await expect(rows).toHaveCount(1);
   await page.goto(at(VIDEO_PAGE));
   await page.goBack();
@@ -1189,7 +1189,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(versions).toHaveCount(1);
   await expect(versions.locator("mark")).toHaveText(["equity"]);
 
-  // The history entry of the page of a draft keeps the text and the choice of its comments.
+  // The comments have their own names: below a video, the issues have a list too.
   await page.goto(at("/acme/review"));
   await page.getByRole("tab", { name: /^Comments/ }).click();
   const comments = page.getByRole("region", { name: "Comments", exact: true });
@@ -1198,12 +1198,11 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(options("Which comments").last()).toHaveAttribute("aria-selected", "true");
   await search.fill("ana");
   await expect(comments.locator("mark").first()).toHaveText(/^ana$/i);
-  await expect(page).toHaveURL(at("/acme/review"));
+  await expect(page).toHaveURL(at("/acme/review?tab=comments&commentsView=closed&commentsQ=ana"));
   await search.fill("nothing has this");
   await expect(comments.getByRole("status")).toContainText("No closed comment matches “nothing has this”");
   await page.goto(at(VIDEO_PAGE));
   await page.goBack();
-  await page.getByRole("tab", { name: /^Comments/ }).click();
   await expect(search).toHaveValue("nothing has this");
   await expect(options("Which comments").last()).toHaveAttribute("aria-selected", "true");
 });
@@ -1315,8 +1314,7 @@ const RUNNING: RunProps = {
   commit: "3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
   warnings: {
     groups: [],
-    group: 0,
-    page: { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null },
+    page: null,
   },
   retryable: false,
 };
@@ -1687,6 +1685,7 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
   const [error, project] = ["/acme/error", "/acme/projects/demo-videos"];
+  const draft = `${project}/drafts/a`;
   await using server = await appServer(
     app,
     {
@@ -1696,6 +1695,7 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
       [LARGE_FILE]: { component: "Code", props: () => codeLargeFile },
       [FOLDER]: { component: "Code", props: () => codeTreeWriter },
       [VIDEO_PAGE]: { component: "Video", props: () => withNoPlayer(videoTypical) },
+      [draft]: { component: "Branch", props: () => draftInReview },
     },
     () => true,
   );
@@ -1713,6 +1713,8 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
     ["InertiaLink", project, page.getByRole("navigation", { name: "Up" }).getByRole("link").first(), "/acme"],
     ["PageButton", error, main.getByRole("link", { name: "Go back" }), "/acme"],
     ["PageButton of the bar", project, page.getByRole("banner").getByRole("link", { name: "Home" }), "/acme"],
+    ["tab of a draft", draft, main.getByRole("tab", { name: "Videos" }), `${draft}?tab=videos`],
+    ["open comments of a draft", draft, main.getByRole("link", { name: /open comments?$/ }), `${draft}?tab=comments`],
     ["card of a video", project, main.locator("a[data-id]").first(), VIDEO_PAGE],
     ["link of the code browser", LARGE_FILE, main.getByRole("link", { name: "src", exact: true }), FOLDER],
     ["View raw", LARGE_FILE, main.getByRole("link", { name: "View raw" }), RAW_FILE],
@@ -1785,10 +1787,315 @@ test("the tab Runs has the runs of builds and of downloads", async ({ page }) =>
   await expect(page.getByRole("status")).toContainText("No run matches “nothing-has-this”");
 });
 
+/** A list of a page of the web app. Its state is in the query of the page (ADR 48). */
+interface ListPage {
+  /** The path, and the query that is not of the list. */
+  path: string;
+  component: string;
+  props: (query: URLSearchParams) => object;
+  /** The name of its search, and the name in the query. Absent: it has no search. */
+  search?: { field: string; q: string } | null | undefined;
+  /** Chooses another value and then the default one, and what the first is in the query. */
+  filter?:
+    | { choose: (page: Page) => Promise<void>; reset: (page: Page) => Promise<void>; query: object }
+    | null
+    | undefined;
+  /** The list has a second page. */
+  paged: boolean;
+}
+
+/** A page of a list from the server: its one item has the words `text`, which say what the query asks for. */
+const pageFor = <T>(query: URLSearchParams, itemOf: (text: string) => T) => {
+  const second = query.get("cursor") === "2";
+  return {
+    items: [itemOf(`the item of ${query.toString()}`)],
+    total: 2,
+    start: second ? 1 : 0,
+    size: 1,
+    previousCursor: second ? "first" : null,
+    nextCursor: second ? null : "2",
+  };
+};
+/** The first item of a fixture. */
+const firstOf = <T>(items: readonly T[]): T => {
+  const [first] = items;
+  if (first == null) throw new Error("the fixture has no item");
+  return first;
+};
+/** Presses the option `other` of the filter `which`, then its first one. */
+const optionsOf = (which: string, other: RegExp, query: object) => {
+  const tabs = (page: Page) => page.getByRole("tablist", { name: which }).getByRole("tab");
+  return {
+    choose: (page: Page) => tabs(page).filter({ hasText: other }).click(),
+    reset: (page: Page) => tabs(page).first().click(),
+    query,
+  };
+};
+const chooseUse = (name: string) => async (page: Page) => {
+  await page.getByRole("combobox", { name: "Whose use" }).click();
+  await page.getByRole("option", { name }).click();
+};
+const pressGroup = (page: Page) => page.getByRole("button", { name: /^rule-b/ }).click();
+const searchOf = (field: string) => ({ field, q: "q" });
+const issuesFor = (query: URLSearchParams) => {
+  const { items } = (query.get("view") === "closed" ? projectIssuesClosed : projectIssues).issues;
+  return pageFor(query, (text) => ({ ...firstOf(items), text }));
+};
+/** The closed issues below a video. */
+const closedFor = (query: URLSearchParams): VideoProps["closed"] => {
+  const page = pageFor(query, (text) => ({
+    ...firstOf(videoIssues.issues),
+    text,
+    answer: { kind: "person", person: "ana@acme.test", text: "The next chapter says it." } as const,
+    closed: "2026-12-19T09:20:00.000Z",
+  }));
+  return { count: 2, page: query.get("view") === "closed" ? page : null };
+};
+const runsFor = (query: URLSearchParams) =>
+  pageFor(query, (detail) => ({ ...RUNNING.run, state: "passed", endedAt: RUNNING.run.createdAt, detail }));
+const PROJECT = "/acme/projects/demo-videos";
+const ISSUE_LIST = { search: searchOf("Search issues"), paged: true } as const;
+const RUN_LIST = { search: searchOf("Search runs"), paged: true } as const;
+const CLOSED_ISSUES = optionsOf("Which issues", /^Closed/, { view: "closed" });
+const OTHER_PERSON = firstOf(narration.people?.others ?? []);
+const LISTS: readonly ListPage[] = [
+    {
+      path: "/acme/home",
+      component: "Videos",
+      props: () => homeWithArchived,
+      search: searchOf("Search projects and videos"),
+      filter: optionsOf("Which projects", /^Archived/, { view: "archived" }),
+      paged: false,
+    },
+    {
+      path: `${PROJECT}/drafts`,
+      component: "Branches",
+      props: () => manyDrafts,
+      search: searchOf("Search drafts"),
+      filter: optionsOf("Which drafts", /^Published/, { view: "published" }),
+      paged: false,
+    },
+    {
+      path: "/acme/drafts",
+      component: "OrgDrafts",
+      props: () => orgDrafts,
+      search: searchOf("Search drafts"),
+      paged: false,
+    },
+    {
+      path: `${PROJECT}/history`,
+      component: "History",
+      props: () => happyHistory,
+      search: searchOf("Search versions"),
+      paged: false,
+    },
+    {
+      path: `${PROJECT}/drafts/a?tab=comments`,
+      component: "Branch",
+      props: () => draftInReview,
+      search: { field: "Search comments", q: "commentsQ" },
+      filter: optionsOf("Which comments", /^Closed/, { commentsView: "closed" }),
+      paged: false,
+    },
+    {
+      path: "/acme/listed",
+      component: "ListedHome",
+      props: (query) => ({
+        ...listedHome,
+        projects: pageFor(query, (name) => ({ ...firstOf(listedHome.projects.items), name })),
+      }),
+      paged: true,
+    },
+    {
+      path: "/acme/issues",
+      component: "OrgIssues",
+      props: (query) => ({ ...orgIssues, issues: issuesFor(query) }),
+      ...ISSUE_LIST,
+    },
+    {
+      path: `${PROJECT}/issues`,
+      component: "Issues",
+      props: (query) => ({ ...projectIssues, issues: issuesFor(query) }),
+      ...ISSUE_LIST,
+      filter: CLOSED_ISSUES,
+    },
+    {
+      path: VIDEO_PAGE,
+      component: "Video",
+      props: (query) => ({ ...withNoPlayer(videoIssues), closed: closedFor(query) }),
+      ...ISSUE_LIST,
+      filter: CLOSED_ISSUES,
+    },
+    {
+      path: "/acme/activity",
+      component: "Activity",
+      props: (query) => ({
+        ...noActivity,
+        activity: pageFor(query, (text) => ({ ...firstOf(activityFrom("mine", 0).activity.items), text })),
+      }),
+      search: searchOf("Search activity"),
+      filter: optionsOf("Whose activity", /^All/, { view: "all" }),
+      paged: true,
+    },
+    {
+      path: "/acme/narration",
+      component: "Narration",
+      props: (query) => ({
+        ...narration,
+        voices: [],
+        person: query.get("person"),
+        calls: pageFor(query, (text) => ({ ...firstOf(narration.calls.items), text })),
+      }),
+      search: searchOf("Search sentences"),
+      filter: { choose: chooseUse(OTHER_PERSON.email), reset: chooseUse("Everyone"), query: { person: OTHER_PERSON.id } },
+      paged: true,
+    },
+    {
+      path: "/acme/people",
+      component: "People",
+      props: (query) => ({
+        ...people,
+        people: pageFor(query, (email) => ({ ...firstOf(people.people.items), email })),
+      }),
+      search: searchOf("Search people"),
+      paged: true,
+    },
+    { path: "/acme/runs", component: "Runs", props: (query) => ({ ...allRuns, runs: runsFor(query) }), ...RUN_LIST },
+    {
+      path: `${PROJECT}/runs`,
+      component: "ProjectRuns",
+      props: (query) => ({ ...projectRuns, runs: runsFor(query) }),
+      ...RUN_LIST,
+    },
+    {
+      path: RUN_PAGE,
+      component: "Run",
+      props: (query) => ({
+        ...RUNNING,
+        run: { ...RUNNING.run, state: "passed" },
+        warnings: {
+          groups: ["rule-a", "rule-b"].map((rule) => ({ video: "one", rule, count: 2 })),
+          page:
+            query.get("group") == null
+              ? null
+              : pageFor(query, (message) => ({ message, video: "one", rule: "rule-b" })),
+        },
+      }),
+      filter: { choose: pressGroup, reset: pressGroup, query: { group: "1" } },
+      paged: true,
+    },
+    {
+      path: `${PROJECT}/downloads`,
+      component: "Downloads",
+      props: (query) => ({
+        ...downloadsPlain,
+        downloads: pageFor(query, (title) => ({
+          ...downloadsPlain.downloads.items.find(({ state }) => state.kind === "ready"),
+          title,
+        })),
+      }),
+      search: searchOf("Search downloads"),
+      paged: true,
+    },
+    {
+      path: COMMITS,
+      component: "Commits",
+      props: (query) => ({
+        ...commitsFrom(0),
+        commits: pageFor(query, (subject) => ({ ...firstOf(commitsFrom(0).commits.items), subject })),
+      }),
+      paged: true,
+    },
+];
+
+for (const { path, component, props, search, filter, paged } of LISTS)
+  test(`${component}: a reload and Back show the same items of the list, and its default state is not in the URL`, async ({
+    page,
+  }) => {
+    const { pathname, searchParams } = new URL(path, "http://app.test");
+    const base = Object.fromEntries(searchParams);
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        "/acme": { component: "People", props: () => people },
+        [pathname]: {
+          component,
+          props: (query) => {
+            if (query.get("cursor") === "first") query.delete("cursor");
+            return props(query);
+          },
+          // The first page has no cursor: the server sends the browser to that URL.
+          url: (query) => {
+            const text = query.toString();
+            return pathname + (text === "" ? "" : `?${text}`);
+          },
+        },
+      },
+      () => true,
+      noLog,
+    );
+    const app = page.locator("#app");
+    const field = page.getByRole("searchbox", { name: search?.field ?? "" });
+    const query = () => Object.fromEntries(new URL(page.url()).searchParams);
+    /** What the page shows, after its changes. */
+    const shown = async (wanted: object): Promise<{ query: object; text: string }> => {
+      await expect.poll(query).toEqual(wanted);
+      await settled(page);
+      return { query: wanted, text: await app.innerText() };
+    };
+    const shows = async (wanted: { query: object; text: string } | null | undefined): Promise<void> => {
+      if (wanted == null) throw new Error("no step");
+      await expect.poll(query).toEqual(wanted.query);
+      await expect.poll(() => app.innerText()).toBe(wanted.text);
+      if (search != null) await expect(field).toHaveValue(String(Reflect.get(wanted.query, search.q) ?? ""));
+    };
+    await page.goto(new URL(path, server.url).href);
+    const first = await shown(base);
+    const steps = [first];
+    if (search != null) {
+      await field.pressSequentially("an");
+      // A key press adds no step.
+      steps[0] = await shown({ ...base, [search.q]: "an" });
+    }
+    if (filter != null) {
+      await filter.choose(page);
+      steps.push(await shown({ ...steps[0]?.query, ...filter.query }));
+    }
+    if (paged) {
+      await page.getByRole("button", { name: "Next page" }).click();
+      steps.push(await shown({ ...steps.at(-1)?.query, cursor: "2" }));
+    }
+    expect(new Set(steps.map(({ text }) => text)).size).toBe(steps.length);
+
+    await page.reload();
+    await shows(steps.at(-1));
+    await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
+    await expect(page).toHaveURL(new URL("/acme", server.url).href);
+    await page.goBack();
+    await shows(steps.at(-1));
+    for (const step of steps.slice(0, -1).toReversed()) {
+      await page.goBack();
+      await shows(step);
+    }
+    for (const step of steps.slice(1)) {
+      await page.goForward();
+      await shows(step);
+    }
+
+    // A change of the search or of the filter starts at the first page.
+    if (search != null) {
+      await field.fill("");
+      await shown({ ...base, ...filter?.query });
+    } else if (filter == null) await page.getByRole("button", { name: "Previous page" }).click();
+    await filter?.reset(page);
+    await shown(base);
+    await shows(first);
+  });
+
 test("the server searches the people: the list is that of the last text, and each page and a reload keep it", async ({
   page,
 }) => {
-  const [PEOPLE, SHOW] = ["/acme/people", "/acme/actions/people/show"];
+  const PEOPLE = "/acme/people";
   const FOUND = `${PEOPLE}?q=person-1`;
   const all = Array.from({ length: 24 }, (_, at) => `person-${String(at + 1)}@acme.test`);
   const [row] = people.people.items;
@@ -1807,18 +2114,12 @@ test("the server searches the people: the list is that of the last text, and eac
       },
     };
   };
-  const asked: unknown[] = [];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [PEOPLE]: { component: "People", props: (query) => listOf(query.get("q") ?? "", 0) },
-      [SHOW]: {
+      [PEOPLE]: {
         component: "People",
-        props: (_, body) => {
-          asked.push(body);
-          return listOf("person-1", 10);
-        },
-        url: FOUND,
+        props: (query) => listOf(query.get("q") ?? "", Number(query.get("cursor") ?? 0)),
       },
     },
     () => true,
@@ -1841,10 +2142,10 @@ test("the server searches the people: the list is that of the last text, and eac
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(rows).toHaveCount(1);
   await expect(field).toHaveValue("person-1");
-  expect(asked).toEqual([{ query: { q: "person-1" }, cursor: "10" }]);
+  await expect(page).toHaveURL(new URL(`${FOUND}&cursor=10`, server.url).href);
   await page.reload();
   await expect(field).toHaveValue("person-1");
-  await expect(page.getByText("1–10 of 11")).toBeVisible();
+  await expect(page.getByText("11–11 of 11")).toBeVisible();
 
   await field.fill("nobody");
   await expect(page.getByRole("status")).toContainText("No person matches “nobody”");
@@ -1865,20 +2166,11 @@ const narrationOf = (person: string | null | undefined, q: string): NarrationPro
 test("the person and the search of the page Narration are in the address together, and each page of the list keeps them", async ({
   page,
 }) => {
-  const [NARRATION, SHOW, BEN] = ["/acme/narration", "/acme/actions/narration/show", "ben@acme.test"];
-  const asked: unknown[] = [];
+  const [NARRATION, BEN] = ["/acme/narration", "ben@acme.test"];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
       [NARRATION]: { component: "Narration", props: (query) => narrationOf(query.get("person"), query.get("q") ?? "") },
-      [SHOW]: {
-        component: "Narration",
-        props: (_, body) => {
-          asked.push(body);
-          return narrationOf(BEN, "Equity");
-        },
-        url: `${NARRATION}?person=${encodeURIComponent(BEN)}&q=Equity`,
-      },
     },
     () => true,
   );
@@ -1893,7 +2185,7 @@ test("the person and the search of the page Narration are in the address togethe
   const query = () => Object.fromEntries(new URL(page.url()).searchParams);
   await expect.poll(query).toEqual({ person: BEN, q: "Equity" });
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect.poll(() => asked).toEqual([{ query: { person: BEN, q: "Equity" }, cursor: "after:1" }]);
+  await expect.poll(query).toEqual({ person: BEN, q: "Equity", cursor: "after:1" });
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Whose use" })).toContainText(BEN);
   await page.getByRole("combobox", { name: "Whose use" }).click();
@@ -1936,31 +2228,24 @@ test("a member asks the agent on the page Narration: each item gives its text to
   }
 });
 
+/** The issues of a project that have `q`. */
+const issuesWith = (view: IssueView, q: string): IssuesProps => {
+  const of = ({ issues }: IssuesProps) => issues.items.filter(({ text }) => text.includes(q));
+  const [open, closed] = [of(projectIssues), of(projectIssuesClosed)];
+  const items = view === "open" ? open : closed;
+  const issues = { ...projectIssues.issues, items, total: items.length };
+  return { ...projectIssues, open: open.length, closed: closed.length, issues };
+};
+
 test("the search of the issues of a project keeps the choice, and reads the two options", async ({ page }) => {
-  const [ISSUES, SHOW] = ["/acme/projects/finance/issues", "/acme/actions/issues/show"];
-  const listOf = (view: IssuesProps["view"], q: string): IssuesProps => {
-    const of = ({ issues }: IssuesProps) => issues.items.filter(({ text }) => text.includes(q));
-    const [open, closed] = [of(projectIssues), of(projectIssuesClosed)];
-    const items = view === "open" ? open : closed;
-    const issues = { ...projectIssues.issues, items, total: items.length };
-    return { ...projectIssues, view, open: open.length, closed: closed.length, issues };
-  };
-  const asked: unknown[] = [];
+  const ISSUES = "/acme/projects/finance/issues";
+  const app: App = { version: "1.0.0", visits: [] };
   await using server = await appServer(
-    { version: "1.0.0", visits: [] },
+    app,
     {
-      [ISSUES]: { component: "Issues", props: (query) => listOf("open", query.get("q") ?? "") },
-      [SHOW]: {
+      [ISSUES]: {
         component: "Issues",
-        props: (_, body) => {
-          asked.push(body);
-          const q: unknown = Reflect.get(Object(Reflect.get(Object(body), "query")), "q");
-          return listOf(
-            Reflect.get(Object(body), "view") === "closed" ? "closed" : "open",
-            typeof q === "string" ? q : "",
-          );
-        },
-        url: `${ISSUES}?q=name`,
+        props: (query) => issuesWith(query.get("view") === "closed" ? "closed" : "open", query.get("q") ?? ""),
       },
     },
     () => true,
@@ -1977,62 +2262,41 @@ test("the search of the issues of a project keeps the choice, and reads the two 
   await expect(rows.locator("mark").first()).toHaveText("name");
   await options.filter({ hasText: "Open" }).click();
   await expect(rows).toHaveCount(3);
-  const at = { address: projectIssues.project.address, cursor: null };
-  expect(asked).toEqual([
-    { ...at, view: "closed", query: { q: null } },
-    { ...at, view: "closed", query: { q: "name" } },
-    { ...at, view: "open", query: { q: "name" } },
-  ]);
-  // The page with the text opens with the open ones.
+  expect(app.visits).toEqual([`${ISSUES}?view=closed`, `${ISSUES}?view=closed&q=name`, `${ISSUES}?q=name`]);
   await expect(page).toHaveURL(new URL(`${ISSUES}?q=name`, server.url).href);
   await page.reload();
   await expect(field).toHaveValue("name");
   await expect(options).toHaveText(["Open3", "Closed1"]);
 });
 
-/** What the body of a list asks for: the choice and the text. */
-const askOf = (body: unknown): readonly [view: unknown, q: string] => {
-  const q: unknown = Reflect.get(Object(Reflect.get(Object(body), "query")), "q");
-  return [Reflect.get(Object(body), "view"), typeof q === "string" ? q : ""];
-};
+/** What the query of a list asks for: the choice and the text. */
+const askOf = (query: URLSearchParams): readonly [view: string | null | undefined, q: string] => [
+  query.get("view"),
+  query.get("q") ?? "",
+];
 
 test("a list whose choice the server answers keeps the newest choice and the newest text of a person who does not wait", async ({
   page,
 }) => {
-  const ISSUES = "/acme/projects/finance/issues";
-  const [ofProject, ofVideo] = ["/acme/actions/issues/show", "/acme/actions/issues/of-video"];
-  const [ACTIVITY, ofActivity] = ["/acme/activity", "/acme/actions/activity/show"];
+  const [ISSUES, ACTIVITY] = ["/acme/projects/finance/issues", "/acme/activity"];
   const NONE = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
-  let last = "";
-  let refuses = false;
-  const project = (_: URLSearchParams, body: unknown): IssuesProps => {
-    const [asked, q] = askOf(body);
-    const view = asked === "closed" && !refuses ? "closed" : "open";
-    last = q;
-    const { issues } = view === "open" ? projectIssues : projectIssuesClosed;
+  const project = (query: URLSearchParams): IssuesProps => {
+    const [view, q] = askOf(query);
+    const { issues } = view === "closed" ? projectIssuesClosed : projectIssues;
     const items = issues.items.filter(({ text }) => text.includes(q));
-    return { ...projectIssues, view, issues: { ...issues, items, total: items.length } };
+    return { ...projectIssues, issues: { ...issues, items, total: items.length } };
   };
-  const below = (_: URLSearchParams, body: unknown): VideoProps => {
-    const [asked, q] = askOf(body);
-    const view = asked === "closed" && !refuses ? "closed" : "open";
-    last = q;
+  const below = (query: URLSearchParams): VideoProps => {
+    const [view] = askOf(query);
     return { ...plain(videoIssues), closed: { count: 0, page: view === "closed" ? NONE : null } };
   };
-  const activity = (_: URLSearchParams, body: unknown): ActivityProps => {
-    const [asked, q] = askOf(body);
-    last = q;
-    return activityFrom(asked === "all" && !refuses ? "all" : "mine", 0, q);
-  };
-  // The address of an answer has the text of its request.
-  const urlOf = (path: string) => (): string => (last === "" ? path : `${path}?q=${last}`);
   const pages: Record<string, Shown> = {
-    [ISSUES]: { component: "Issues", props: () => projectIssues },
-    [ofProject]: { component: "Issues", props: project, url: urlOf(ISSUES) },
-    [VIDEO_PAGE]: { component: "Video", props: () => plain(videoIssues) },
-    [ofVideo]: { component: "Video", props: below, url: urlOf(VIDEO_PAGE) },
-    [ACTIVITY]: { component: "Activity", props: () => activityFrom("mine", 0) },
-    [ofActivity]: { component: "Activity", props: activity, url: urlOf(ACTIVITY) },
+    [ISSUES]: { component: "Issues", props: project },
+    [VIDEO_PAGE]: { component: "Video", props: below },
+    [ACTIVITY]: {
+      component: "Activity",
+      props: (query) => activityFrom(query.get("view") === "all" ? "all" : "mine", 0, query.get("q")),
+    },
     "/acme/actions/issue/close": {
       component: "Issues",
       props: () => ({ ...projectIssues, open: projectIssues.open - 1 }),
@@ -2043,26 +2307,24 @@ test("a list whose choice the server answers keeps the newest choice and the new
   const choice = page.getByRole("tablist", { name: /^Wh(ich issues|ose activity)$/ });
   const field = page.getByRole("searchbox", { name: /^Search (issues|activity)$/ });
   const open = choice.getByRole("tab", { name: /^Open/ });
-  const ofIssues = { before: open, after: choice.getByRole("tab", { name: /^Closed/ }), view: "closed" };
-  const ofActions = {
-    before: choice.getByRole("tab", { name: "Mine" }),
-    after: choice.getByRole("tab", { name: "All" }),
-  };
-  // `before`: the choice of the page. `after`: the one that the person clicks.
-  for (const { path, action, before, after, view } of [
-    { path: ISSUES, action: ofProject, ...ofIssues },
-    { path: VIDEO_PAGE, action: ofVideo, ...ofIssues },
-    { path: ACTIVITY, action: ofActivity, ...ofActions, view: "all" },
+  const closed = choice.getByRole("tab", { name: /^Closed/ });
+  const all = choice.getByRole("tab", { name: "All" });
+  // `after`: the choice that the person clicks.
+  for (const { path, after, view } of [
+    { path: ISSUES, after: closed, view: "closed" },
+    { path: VIDEO_PAGE, after: closed, view: "closed" },
+    { path: ACTIVITY, after: all, view: "all" },
   ]) {
     for (const first of ["the choice", "the text"] as const) {
+      await page.goto(new URL(path, server.url).href);
       const held = Promise.withResolvers<null>();
       const asked: ReturnType<typeof askOf>[] = [];
-      await page.route(`**${action}`, async (route) => {
-        const turn = asked.push(askOf(route.request().postDataJSON()));
+      const visits = `**${path}?*`;
+      await page.route(visits, async (route) => {
+        const turn = asked.push(askOf(new URL(route.request().url()).searchParams));
         if (turn === 1) await held.promise;
         await route.continue();
       });
-      await page.goto(new URL(path, server.url).href);
       if (first === "the choice") await after.click();
       else await field.fill("name");
       await expect.poll(() => asked.length).toBe(1);
@@ -2071,19 +2333,14 @@ test("a list whose choice the server answers keeps the newest choice and the new
       else await after.click();
       await expect.poll(() => asked.at(-1), `${path}: ${first} first`).toEqual([view, "name"]);
       held.resolve(null);
-      await expect(page).toHaveURL(new URL(`${path}?q=name`, server.url).href);
+      await expect.poll(() => askOf(new URL(page.url()).searchParams)).toEqual([view, "name"]);
       await expect(after).toHaveAttribute("aria-selected", "true");
       await expect(field).toHaveValue("name");
-      await page.unroute(`**${action}`);
+      await page.unroute(visits);
+      // The click adds a step to the history, also when the text took the place of its visit.
+      await page.goBack();
+      await expect(after).toHaveAttribute("aria-selected", "false");
     }
-    // An answer with the rows of the choice before: the buttons are of the rows on the page.
-    await page.goto(new URL(path, server.url).href);
-    refuses = true;
-    const answered = page.waitForResponse(`**${action}`);
-    await after.click();
-    await answered;
-    await expect(before).toHaveAttribute("aria-selected", "true");
-    refuses = false;
   }
 
   // A close changes the number of the open issues too.
@@ -2262,34 +2519,33 @@ test("the log of a run: a request that fails changes nothing, and an error of th
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("Next and Previous show the other commits of a branch, and the URL stays", async ({ page }) => {
+test("Next and Previous show the other commits of a branch, and the first page has no cursor", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
-  const show = "/acme/actions/commits/show";
-  let start = 0;
   await using server = await appServer(
     app,
     {
-      [COMMITS]: { component: "Commits", props: () => commitsFrom(0) },
-      [show]: { component: "Commits", props: () => commitsFrom(start), url: COMMITS },
+      [COMMITS]: {
+        component: "Commits",
+        props: (query) => commitsFrom(Number(query.get("cursor") ?? 0)),
+        // The server sends the browser to the page with no cursor.
+        url: (query) => (query.get("cursor") === "10" ? `${COMMITS}?cursor=10` : COMMITS),
+      },
     },
     () => true,
   );
   await page.goto(new URL(COMMITS, server.url).href);
   const rows = page.getByRole("table", { name: "Published versions" }).getByRole("row");
   await expect(rows).toHaveCount(10);
-  for (const [button, cursor, count, range] of [
-    ["Next page", "10", 2, "11–12 of 12"],
-    ["Previous page", "0", 10, "1–10 of 12"],
+  for (const [button, query, count, range] of [
+    ["Next page", "?cursor=10", 2, "11–12 of 12"],
+    ["Previous page", "", 10, "1–10 of 12"],
   ] as const) {
-    start = Number(cursor);
-    const asked = page.waitForRequest((request) => request.url().endsWith(show));
     await page.getByRole("button", { name: button }).click();
-    expect((await asked).postDataJSON()).toEqual({ address: "demo-videos", branch: "main", cursor });
     await expect(rows).toHaveCount(count);
     await expect(page.getByText(range, { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(new URL(COMMITS, server.url).href);
+    await expect(page).toHaveURL(new URL(`${COMMITS}${query}`, server.url).href);
   }
-  expect(app.visits).toEqual([show, show]);
+  expect(app.visits).toEqual([`${COMMITS}?cursor=10`, `${COMMITS}?cursor=0`]);
 });
 
 test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
@@ -2303,7 +2559,6 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
       org: "acme",
       orgName: "Acme",
       openItems: { drafts: 0, issues: 0 },
-      view: "mine",
       activity: {
         items: times.map((time) => ({
           person: "ana@acme.test",
@@ -2334,18 +2589,13 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
 test("Activity opens with the actions of the person, and All has those of the other people", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
   const ACTIVITY = "/acme/activity";
-  const SHOW = "/acme/actions/activity/show";
-  const asked: unknown[] = [];
-  const show = (body: unknown): ActivityProps => {
-    asked.push(body);
-    if (typeof body !== "object" || body == null || !("view" in body && "cursor" in body)) throw new Error("no choice");
-    return activityFrom(body.view === "all" ? "all" : "mine", Number(body.cursor ?? 0));
-  };
   await using server = await appServer(
     app,
     {
-      [ACTIVITY]: { component: "Activity", props: () => activityFrom("mine", 0) },
-      [SHOW]: { component: "Activity", props: (_, body) => show(body), url: ACTIVITY },
+      [ACTIVITY]: {
+        component: "Activity",
+        props: (query) => activityFrom(query.get("view") === "all" ? "all" : "mine", Number(query.get("cursor") ?? 0)),
+      },
       "/acme/people": { component: "People", props: () => people },
     },
     () => true,
@@ -2367,15 +2617,9 @@ test("Activity opens with the actions of the person, and All has those of the ot
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByRole("button", { name: "Previous page" })).toBeEnabled();
   await expect(all).toHaveAttribute("aria-selected", "true");
-  await expect
-    .poll(() => asked)
-    .toEqual([
-      { view: "mine", query: { q: null }, cursor: "10" },
-      { view: "all", query: { q: null }, cursor: null },
-      { view: "all", query: { q: null }, cursor: "10" },
-    ]);
-  // The choice is not in the URL, and each visit starts with Mine.
-  await expect(page).toHaveURL(new URL(ACTIVITY, server.url).href);
+  // Another choice starts at its first page.
+  expect(app.visits).toEqual(["?cursor=10", "?view=all", "?view=all&cursor=10"].map((query) => ACTIVITY + query));
+  // The tab opens the page with Mine.
   await page.getByRole("tab", { name: "People" }).click();
   await page.getByRole("tab", { name: "Activity" }).click();
   await expect(mine).toHaveAttribute("aria-selected", "true");
@@ -2383,20 +2627,14 @@ test("Activity opens with the actions of the person, and All has those of the ot
 });
 
 test("the search of Drafts also finds the actions of the draft in Activity", async ({ page }) => {
-  const [DRAFTS, ACTIVITY, SHOW] = ["/acme/drafts-of-project", "/acme/activity", "/acme/actions/activity/show"];
-  const asked: unknown[] = [];
+  const [DRAFTS, ACTIVITY] = ["/acme/drafts-of-project", "/acme/activity"];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
       [DRAFTS]: { component: "Branches", props: () => manyDrafts },
-      [ACTIVITY]: { component: "Activity", props: (query) => activityFrom("mine", 0, query.get("q")) },
-      [SHOW]: {
+      [ACTIVITY]: {
         component: "Activity",
-        props: (_, body) => {
-          asked.push(body);
-          return activityFrom(Reflect.get(Object(body), "view") === "all" ? "all" : "mine", 0, "insured line");
-        },
-        url: `${ACTIVITY}?q=insured+line`,
+        props: (query) => activityFrom(query.get("view") === "all" ? "all" : "mine", 0, query.get("q")),
       },
     },
     () => true,
@@ -2416,28 +2654,14 @@ test("the search of Drafts also finds the actions of the draft in Activity", asy
   await expect(rows.filter({ hasText: DRAFT })).toHaveCount(10);
   await expect(rows.first().locator("mark")).toHaveText(["insured", "line"]);
   await expect(page.getByRole("tab", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Next page" }).click();
-  await expect
-    .poll(() => asked)
-    .toEqual([
-      { view: "all", query: { q: null }, cursor: null },
-      { view: "all", query: { q: "insured line" }, cursor: null },
-      { view: "all", query: { q: "insured line" }, cursor: "10" },
-    ]);
-  // A reload opens Mine with the text.
-  await page.reload();
-  await expect(field).toHaveValue("insured line");
-  await expect(page.getByRole("tab", { name: "Mine" })).toHaveAttribute("aria-selected", "true");
-  await expect(rows.first().locator("mark")).toHaveText(["insured", "line"]);
 });
 
 test("with no action, Activity says so for each choice, and the choice stays", async ({ page }) => {
-  const [ACTIVITY, SHOW] = ["/acme/activity", "/acme/actions/activity/show"];
+  const ACTIVITY = "/acme/activity";
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [ACTIVITY]: { component: "Activity", props: () => noActivity("mine") },
-      [SHOW]: { component: "Activity", props: () => noActivity("all"), url: ACTIVITY },
+      [ACTIVITY]: { component: "Activity", props: () => noActivity },
     },
     () => true,
   );
@@ -2805,25 +3029,23 @@ test("no action on the page of a video loads the player again", async ({ page })
   const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
   const published = videoProps(media.url, videoTypical);
   const withIssue = videoProps(media.url, videoIssues);
+  const none = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
   const ofDraft = videoProps(media.url, videoOfOpenDraft);
   await using server = await appServer(
     app,
     {
-      [VIDEO_PAGE]: { component: "Video", props: published },
+      [VIDEO_PAGE]: {
+        component: "Video",
+        props: (query) => ({
+          ...published(query),
+          // The issue is open: no closed issue matches.
+          closed: { count: 0, page: query.get("view") === "closed" ? none : null },
+        }),
+      },
       [draft]: { component: "Video", props: ofDraft },
       "/acme/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
       "/acme/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
       "/acme/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
-      // The issue is open: no closed issue matches.
-      "/acme/actions/issues/of-video": {
-        component: "Video",
-        props: (query, body) => {
-          const none = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
-          const closed = { count: 0, page: Reflect.get(Object(body), "view") === "closed" ? none : null };
-          return { ...withIssue(query), closed };
-        },
-        url: `${VIDEO_PAGE}?q=slowly`,
-      },
     },
     () => true,
   );
@@ -2949,6 +3171,92 @@ test("no action on the page of a video loads the player again", async ({ page })
   await open(draft);
   await write("New comment", "Comment", "Save");
   await same(2);
+});
+
+const tabOf = (list: Locator, name: RegExp) => list.getByRole("tab", { name });
+
+test("the lists below a video change with no load of the video, also with Back, and each keeps the query of the other", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    NO_SOUND,
+  );
+  const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
+  const ofDraft = videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads });
+  await using server = await appServer(
+    app,
+    {
+      [draft]: {
+        component: "Video",
+        props: (query) => ({ ...ofDraft(query), closed: closedFor(query) }),
+      },
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  const players = countLoads(page, () => media.url);
+  const player = page.frameLocator("main iframe");
+  const issues = page.getByRole("region", { name: "Issues", exact: true });
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  let loads = 0;
+  /** A video that loaded: marks its document. */
+  const loaded = async (): Promise<void> => {
+    await expect(player.getByRole("alert")).toBeVisible();
+    loads += 1;
+    await player.locator("html").evaluate((html) => {
+      html.dataset["mark"] = "loaded";
+    });
+  };
+  /** The page has the query, and the video did not load again. */
+  const has = async (query: object): Promise<void> => {
+    await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toEqual(query);
+    await settled(page);
+    await expect(player.locator("html")).toHaveAttribute("data-mark", "loaded");
+    expect(players()).toBe(loads);
+  };
+  await page.goto(new URL(`${draft}?at=a-quiet-arrival.1&commentsQ=a`, server.url).href);
+  await loaded();
+  // Only the place of the link goes away.
+  await has({ commentsQ: "a" });
+  await tabOf(issues, /^Closed/).click();
+  await has({ commentsQ: "a", view: "closed" });
+  await issues.getByRole("button", { name: "Next page" }).click();
+  await has({ commentsQ: "a", view: "closed", cursor: "2" });
+  await expect(issues).toContainText("cursor=2");
+  await tabOf(comments, /^Closed/).click();
+  await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana");
+  await has({ commentsQ: "ana", commentsView: "closed", view: "closed", cursor: "2" });
+
+  // Each step of Back shows its lists, and asks the server for nothing.
+  const visits = app.visits.length;
+  await page.goBack();
+  await has({ commentsQ: "a", view: "closed", cursor: "2" });
+  await expect(tabOf(comments, /^Open/)).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await has({ commentsQ: "a", view: "closed" });
+  await expect(issues).toContainText("view=closed");
+  await expect(issues).not.toContainText("cursor=2");
+  await page.goBack();
+  await has({ commentsQ: "a" });
+  await expect(tabOf(issues, /^Open/)).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await has({ commentsQ: "a", view: "closed" });
+  await expect(tabOf(issues, /^Closed/)).toHaveAttribute("aria-selected", "true");
+  expect(app.visits).toHaveLength(visits);
+
+  // Back from another page is a visit, and the video loads one time. The steps before it keep that video.
+  await page.getByRole("banner").getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search projects and videos" })).toBeVisible();
+  await page.goBack();
+  await loaded();
+  await has({ commentsQ: "a", view: "closed" });
+  await page.goBack();
+  await has({ commentsQ: "a" });
 });
 
 test("the web app ignores the message of a player from another window and from another origin", async ({ page }) => {

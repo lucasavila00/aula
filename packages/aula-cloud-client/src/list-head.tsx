@@ -1,7 +1,7 @@
 // The line above a list: the search, the choice of what the list shows, and an action of the list. Each list of aula-cloud
 // has it at the same place, so a person who goes to another tab finds the search where it was. It only shows: its parent
 // filters the list and has the text of the empty one (`EmptyList`).
-import { Button, Empty, InputGroup, Tabs, Text } from "@cloudflare/kumo";
+import { Button, Empty, InputGroup, Select, Tabs, Text } from "@cloudflare/kumo";
 import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
@@ -22,6 +22,8 @@ export interface ListChoice<Id extends string> {
   readonly name: string;
   readonly value: Id;
   readonly options: readonly ListOption<Id>[];
+  /** The set has no fixed size, for example the people: a select in the place of the control with all the options. */
+  readonly long?: boolean | null | undefined;
   readonly onChange: (id: Id) => void;
 }
 
@@ -58,10 +60,23 @@ function SearchField({ search: { name, text, field, onChange, onClear } }: { rea
 }
 
 function Choice<Id extends string>({
-  choice: { name, value, options, onChange },
+  choice: { name, value, options, long, onChange },
 }: {
   readonly choice: ListChoice<Id>;
 }) {
+  if (long === true)
+    return (
+      <Select
+        aria-label={name}
+        className="w-80 upto640:w-full"
+        items={Object.fromEntries(options.map(({ id, word }) => [id, word]))}
+        value={value}
+        onValueChange={(id) => {
+          const next = options.find((option) => option.id === id);
+          if (next != null && next.id !== value) onChange(next.id);
+        }}
+      />
+    );
   return (
     <Tabs
       variant="segmented"
@@ -87,7 +102,8 @@ export function ListHead<Id extends string>({
 }: {
   /** The heading of a list that is not alone on its page. */
   readonly heading?: string | null | undefined;
-  readonly search: ListSearch;
+  /** Null: the list has no search, or its search is at another place. */
+  readonly search?: ListSearch | null | undefined;
   readonly choice?: ListChoice<Id> | null | undefined;
   /** At the end of the line: a button of the list. */
   readonly children?: ReactNode | null | undefined;
@@ -100,7 +116,7 @@ export function ListHead<Id extends string>({
         </Text>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <SearchField search={search} />
+        {search != null && <SearchField search={search} />}
         {choice != null && <Choice choice={choice} />}
         {children != null && <div className="ml-auto flex items-center gap-3">{children}</div>}
       </div>

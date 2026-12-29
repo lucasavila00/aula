@@ -2,10 +2,10 @@
 import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
+import { usePage } from "@inertiajs/react";
 import { InertiaLink } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
-import { cloudApp } from "./app.ts";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
 import { BranchRef, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
@@ -18,7 +18,7 @@ import { actorOf, duration } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RunMenu } from "./run-actions.tsx";
 import { matches } from "./search.ts";
-import type { ListSearch } from "./use-list-search.ts";
+import type { ListSearch, useServerList } from "./use-list-search.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
 
@@ -283,36 +283,37 @@ const textsOf = (run: RunRow, scope: Scope): readonly string[] => [
  * page has the whole queue, so the browser searches it. */
 export function RunsList({
   capabilities,
-  org,
   address,
-  search,
+  list: { search, onCursor },
   queue,
   runs,
-}: Pick<RunsProps, "org" | "queue" | "runs"> & {
+}: Pick<RunsProps, "queue" | "runs"> & {
   readonly capabilities: Capabilities<TableCapability>;
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
-  readonly search: ListSearch;
+  readonly list: Pick<ReturnType<typeof useServerList>, "search" | "onCursor">;
 }) {
   const scope = address == null ? "all" : "project";
-  const { words, query } = search;
+  const { url } = usePage();
+  const { words } = search;
   const waiting = queue.runs.filter(
     (queued) => words.length === 0 || (queued.kind === "shown" && matches(words, textsOf(queued.run, scope))),
   );
   const hasQueue = waiting.length > 0;
-  const page =
-    address == null
-      ? cloudApp.href({ to: "/{org}/runs", params: { org }, search: query })
-      : cloudApp.href({ to: "/{org}/projects/{address}/runs", params: { org, address }, search: query });
-  // A reload gives the first page of the runs, so the other pages load only the queue again.
-  const only = runs.previousCursor == null ? null : ["queue"];
   const ended = (
-    <EndedRuns capabilities={capabilities} org={org} address={address} search={search} menus={hasQueue} runs={runs} />
+    <EndedRuns
+      capabilities={capabilities}
+      scope={scope}
+      search={search}
+      menus={hasQueue}
+      runs={runs}
+      onCursor={onCursor}
+    />
   );
   return (
     <>
       <ListHead search={search} />
-      {queue.runs.length > 0 && <ReloadPage every="building" key={String(only)} only={only} />}
+      {queue.runs.length > 0 && <ReloadPage every="building" />}
       {hasQueue && (
         <section aria-label="Queue" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -332,7 +333,7 @@ export function RunsList({
                   run={queued.run}
                   scope={scope}
                   words={words}
-                  menu={<RunMenu capabilities={capabilities} run={queued.run} back={page} />}
+                  menu={<RunMenu capabilities={capabilities} run={queued.run} back={url} />}
                 />
               ) : (
                 <HiddenItem key={at} run={queued} />
@@ -358,22 +359,21 @@ export function RunsList({
 /** A page of the runs that ended. */
 function EndedRuns({
   capabilities,
-  org,
-  address,
+  scope,
   search,
   menus,
   runs,
+  onCursor,
 }: {
   readonly capabilities: Capabilities<TableCapability>;
-  readonly org: string;
-  readonly address: string | null | undefined;
+  readonly scope: "all" | "project";
   readonly search: ListSearch;
   /** Whether the table has the empty column of the menus, so that its columns are those of the queue. */
   readonly menus: boolean;
   readonly runs: RunsProps["runs"];
+  readonly onCursor: (cursor: string | null | undefined) => void;
 }) {
-  const scope = address == null ? "all" : "project";
-  const { words, query } = search;
+  const { words } = search;
   if (runs.items.length === 0) {
     return <EmptyList search={search} what={menus ? "ended run" : "run"} title="No run ended yet" />;
   }
@@ -391,17 +391,7 @@ function EndedRuns({
           />
         ))}
       </RunsTable>
-      <PageAfterControls
-        page={runs}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/runs/show",
-            { org },
-            { address, query, cursor },
-            { only: ["runs"], preserveState: true },
-          )
-        }
-      />
+      <PageAfterControls page={runs} onCursor={onCursor} />
     </>
   );
 }

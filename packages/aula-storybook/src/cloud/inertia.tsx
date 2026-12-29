@@ -3,7 +3,7 @@
 // with a fake bag that visits, posts and copies nothing. The bag stays out of the page props that Inertia keeps in the history state.
 import { Capabilities } from "@beff/diy";
 import { App, router } from "@inertiajs/react";
-import type { ComponentType } from "react";
+import { type ComponentType, useState } from "react";
 
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import { calendar } from "../../../aula-cloud-client/src/calendar.ts";
@@ -25,6 +25,7 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
     href: (link) => cloudApp.href(link),
     visit: () => {},
     replace: () => {},
+    push: () => {},
     post: async () => {},
   },
   http: () => Promise.reject(new Error("The Storybook has no server.")),
@@ -40,14 +41,16 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
 });
 
 type Post = typeof storyCapabilities.inertia.post;
-/** A page with the props `props`. The bag of the props (the args of a story have it) stays out of
- * the page data; the page gets `storyCapabilities`, with `http` and `post`. */
+/** A page with the props `props` and the URL `url`. The bag of the props (the args of a story have it) stays out of
+ * the page data; the page gets `storyCapabilities`, with `http`, `visit` and `post`. A click on a tab of a draft shows the
+ * page at the URL of the tab. */
 export function PageStory<P extends object>({
   component: Component,
   name,
   props,
   url,
   http,
+  visit,
   post,
 }: {
   readonly component: ComponentType<P & { readonly capabilities: Capabilities<CloudAppCapability> }>;
@@ -56,25 +59,34 @@ export function PageStory<P extends object>({
   readonly url?: string | null | undefined;
   /** The network: by default, none. */
   readonly http?: typeof storyCapabilities.http | null | undefined;
+  /** What a visit does: by default, nothing. */
+  readonly visit?: typeof storyCapabilities.inertia.visit | null | undefined;
   /** What an action does: by default, nothing. */
   readonly post?: Post | null | undefined;
 }) {
   const data = Object.fromEntries(Object.entries(props).filter(([key]) => key !== "capabilities"));
+  const [at, setAt] = useState(url ?? "/");
   const { inertia } = storyCapabilities;
   const bag = {
     ...storyCapabilities,
     http: http ?? storyCapabilities.http,
-    inertia: post == null ? inertia : { ...inertia, post },
+    inertia: {
+      ...inertia,
+      ...(visit != null && { visit }),
+      ...(post != null && { post }),
+      push: (link) => setAt(link.href ?? cloudApp.href(link)),
+    } satisfies typeof inertia,
   };
   const Page = (pageProps: P) => <Component {...pageProps} capabilities={bag} />;
   return (
     <App
+      key={at}
       initialComponent={Page}
       resolveComponent={() => Page}
       initialPage={{
         component: name,
         props: { errors: {}, ...data },
-        url: url ?? "/",
+        url: at,
         version: null,
         rescuedProps: [],
         flash: {},

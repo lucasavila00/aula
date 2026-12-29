@@ -42,7 +42,7 @@ export function useWayBack() {
 }
 
 /** The video above a list of issues. */
-export interface BelowVideo extends Pick<VideoProps, "paragraphs" | "link"> {
+export interface BelowVideo extends Pick<VideoProps, "paragraphs"> {
   /** The voice of the times. Null: the page does not know them. */
   readonly narrator: string | null | undefined;
   readonly way: ReturnType<typeof useWayBack>;

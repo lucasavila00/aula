@@ -3,11 +3,12 @@
 // on a published video is an issue: issues.tsx.
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, DropdownMenu, LayerCard } from "@cloudflare/kumo";
-import { usePage, useRemember } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import { ISSUE_VIEWS } from "./closed-issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import type { BranchProps, Message, Thread, ThreadChange } from "./generated/contract.ts";
 import { CommitRef } from "./git-parts.tsx";
@@ -18,7 +19,10 @@ import { usePromptDialog } from "./prompt-dialog.tsx";
 import { threadPrompt } from "./prompts.ts";
 import { ONLY_THREADS, ReasonDialog } from "./reason-dialog.tsx";
 import { matches } from "./search.ts";
-import { useRememberedSearch } from "./use-list-search.ts";
+import { usePageList } from "./use-list-search.ts";
+
+/** The names of the list in the query: below a video of a draft, the issues have a list too. */
+const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
 
 /** What a person writes in a thread. */
 type Writing = "answer" | ThreadChange;
@@ -141,8 +145,11 @@ export function DraftComments({
   readonly belowVideo: boolean;
 }) {
   const [starting, setStarting] = useState(false);
-  const [view, setView] = useRemember<"open" | "closed">("open", "comments");
-  const search = useRememberedSearch("Search comments", "comments-search");
+  const {
+    search,
+    value: view,
+    onChange,
+  } = usePageList(capabilities, { name: "Search comments", views: ISSUE_VIEWS, names: COMMENTS });
   const start = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLElement>(null);
   const { ask, dialog } = useWriting(
@@ -226,7 +233,7 @@ export function DraftComments({
             { id: "open", word: "Open", count: open.length },
             { id: "closed", word: "Closed", count: closed.length },
           ],
-          onChange: setView,
+          onChange,
         }}
       >
         {takesComment && !belowVideo && (

@@ -526,7 +526,6 @@ export const video = (frame: string): VideoProps => ({
   issues,
   draftIssues: [],
   closed: { ...closedOfVideo, page: null },
-  link: videoLink(VIDEO),
   threads: [],
   takes: "issue",
 });
@@ -561,7 +560,6 @@ export const videoOfDraft = (frame: string): VideoProps => {
     share: null,
     next: nextWith(draftLink),
     issues: [],
-    link: draftLink(VIDEO),
     draftIssues: issuesBelowDraft(draftLink(VIDEO)),
     threads: review,
     takes: "comment",
@@ -578,7 +576,6 @@ export const videoOfOldRevision =
     return {
       ...newest,
       commit: SECOND_COMMIT,
-      link: revisionLinkOf(2, VIDEO),
       next: nextWith((id) => revisionLinkOf(2, id)),
       bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
     };
@@ -650,12 +647,11 @@ export const projectLostIssues: ProjectProps = {
 /** The tab Issues. */
 export const projectIssues: IssuesProps = {
   ...projectTab,
-  view: "open",
   open: openIssues.total,
   closed: closedIssues.items.length,
   issues: openIssues,
 };
-export const projectIssuesClosed: IssuesProps = { ...projectIssues, view: "closed", issues: closedIssues };
+export const projectIssuesClosed: IssuesProps = { ...projectIssues, issues: closedIssues };
 export const projectNoIssue: IssuesProps = {
   ...projectIssues,
   project: { ...projectTab.project, openIssues: 0 },

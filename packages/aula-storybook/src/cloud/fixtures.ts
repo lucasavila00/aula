@@ -1012,9 +1012,8 @@ const small = {
   captions: "picture",
   options: "Emma, 720p, 30 fps, captions in the picture",
 } as const;
-const downloadsOf = (items: readonly DownloadRow[], other: Partial<DownloadsProps>): DownloadsProps => ({
+const downloadsOf = (items: readonly DownloadRow[], other?: Partial<DownloadsProps> | null | undefined): DownloadsProps => ({
   ...tabOf("demo-videos", TWO_PLAYLISTS),
-  query: {},
   downloads: { items, previousCursor: null, nextCursor: null },
   ...other,
 });
@@ -1059,7 +1058,7 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
   {},
 );
 export const downloadsPlain = plain(downloadsAllStates);
-export const downloadsOne: DownloadsProps = downloadsOf([readyFile], { query: { download: 124 } });
+export const downloadsOne: DownloadsProps = downloadsOf([readyFile]);
 export const downloadsLongNames: DownloadsProps = downloadsOf(
   [
     file(
@@ -1151,7 +1150,6 @@ export const videoTypical: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
   threads: [],
   takes: "issue",
 };
@@ -1288,7 +1286,6 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: revisionLink("demo-videos", "feature/add-docs", 2, "intro"),
   threads: [],
   takes: state === "open" ? "comment" : null,
 });
@@ -1311,7 +1308,6 @@ export const videoOfVersion: VideoProps = {
   ),
   share: null,
   next: { title: "Publish a video", link: versionLink("demo-videos", 2, "publishing") },
-  link: versionLink("demo-videos", 2, "intro"),
 };
 export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
 export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
@@ -1327,7 +1323,6 @@ export const videoLongNames: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  link: revisionLink(LONG_ADDRESS, LONG_BRANCH, 2, "intro"),
   threads: [],
   takes: "issue",
 };

@@ -10,9 +10,9 @@ import { activityFrom } from "./activity.ts";
 /** The page with the choice `view`, from the row `from`. */
 export function ActivityPage({ view, from }: { readonly view: ActivityView; readonly from: number }) {
   const [shown, setShown] = useState({ view, from });
-  const post: typeof storyCapabilities.inertia.post = async (_action, _params, body) => {
-    if ("view" in body && (body.view === "mine" || body.view === "all"))
-      setShown({ view: body.view, from: Number(body.cursor ?? 0) });
+  const visit: typeof storyCapabilities.inertia.visit = (url) => {
+    const query = new URLSearchParams(url.split("?")[1]);
+    setShown({ view: query.get("view") === "all" ? "all" : "mine", from: Number(query.get("cursor") ?? 0) });
   };
   return (
     <PageStory
@@ -20,7 +20,8 @@ export function ActivityPage({ view, from }: { readonly view: ActivityView; read
       component={Activity}
       name="Activity"
       props={{ ...activityFrom(shown.view, shown.from), capabilities: storyCapabilities }}
-      post={post}
+      url={shown.view === "all" ? "/?view=all" : "/"}
+      visit={visit}
     />
   );
 }
