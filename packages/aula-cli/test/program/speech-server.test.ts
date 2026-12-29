@@ -69,9 +69,12 @@ test(
     const [list, ...sentences] = built.asked;
     expect(list).toBe(LIST);
     expect(sentences).toHaveLength(4);
+    expect(built.stdout).toMatch(/\n4 new sentences, \$0\.02\n$/);
     for (const one of sentences) expect(one).toContain(`POST ${SECRET}/speech application/json {"voice":"acme/maeve"`);
     // The name of a kept sentence has the version of the voice, which is in the list.
-    expect((await made.build(made.url)).asked).toEqual([LIST]);
+    const again = await made.build(made.url);
+    expect(again.asked).toEqual([LIST]);
+    expect(again.stdout).not.toContain("new sentence");
     const exported = await made.export(made.url);
     expect([exported.code, exported.stderr, [...exported.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(exported.asked).toEqual([LIST]);
@@ -177,9 +180,11 @@ test(
     await using made = await speaking(SERVER_VOICE);
     // The first request gets this answer when the other three requests run too.
     made.server.together = 4;
-    made.server.answers = [[500, {}, "no voice today"]];
+    // The service took money for the sentence.
+    made.server.answers = [[500, { "Speech-Cost-Dollars": "1.5" }, "no voice today"]];
     const failed = await made.export(made.url);
     expect(said(failed)).toContain("failed: HTTP 500: no voice today\n");
+    expect(failed.stderr).toMatch(/\n3 new sentences, \$1\.51\n$/);
     expect(failed.asked).toHaveLength(5);
     const again = await made.export(made.url);
     expect([again.code, again.stderr]).toEqual([0, ""]);
@@ -187,6 +192,37 @@ test(
     expect(again.asked).toHaveLength(2);
   },
 );
+
+test("a server that does not say what it costs is an error", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await speaking(SERVER_VOICE);
+  const { server } = made;
+  const { voices } = server;
+  server.voices = voices.replace(',"dollarsPerMinute":0.072', "");
+  const noPrice = await made.export(made.url);
+  expect(noPrice.asked).toEqual([LIST]);
+  expect(noPrice.stderr).toContain(
+    "error[speech-server]: the list of the speech server is wrong: missing field `dollarsPerMinute`",
+  );
+  server.voices = voices;
+  server.answers = Array.from({ length: 4 }, () => [200, {}, "a sound"]);
+  const noCost = (await made.export(made.url)).stderr;
+  expect(noCost).toMatch(
+    /error\[speech-server\]: the speech of "[^"]+" failed: the speech server gave a sound, but the answer has no header Speech-Cost-Dollars\n/,
+  );
+  expect(noCost).not.toContain("new sentence");
+});
+
+test("aula does not ask again for a sentence after a 402", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await speaking(SERVER_VOICE);
+  const why = "You spoke for $5.02 this month, and the limit is $5.00.";
+  made.server.answers = Array.from({ length: 4 }, () => [402, { "Retry-After": "1" }, why]);
+  const { code, stderr, asked } = await made.export(made.url);
+  expect(code).toBe(1);
+  expect(stderr).toMatch(/^error\[speech-server\]: the speech of "[^"]+" failed: the speech is over a limit: HTTP 402: /);
+  expect(stderr).toContain(`HTTP 402: ${why}\nfix: wait until the limit permits more speech, or ask the person who runs `);
+  expect(stderr).not.toContain("new sentence");
+  expect(asked).toEqual([...new Set(asked)]);
+});
 
 test("an error of the server has its text, and not the URL", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await speaking(SERVER_VOICE);

@@ -8,7 +8,7 @@
 //! | --- | --- |
 //! | A type with `Call` | A `POST` to its path, with its JSON. The answer is the JSON of `Call::Answer`. |
 //! | `ReadFile` | A `POST` with JSON. The answer is the bytes of the file, or 404. |
-//! | `AskSpeech` | A `POST` with JSON. The answer is the bytes of the speech server, or 422 and the JSON of a `SpeechRefusal`. |
+//! | `AskSpeech` | A `POST` with JSON. The answer is the bytes of the speech server, with the header `Speech-Cost-Dollars` for a sentence, or 422 and the JSON of a `SpeechRefusal`. |
 //! | `/git/<repository>.git/…` | A clone, a fetch or a push of git, as a stream. `PERSON` and `EMAIL` say who does it. |
 //!
 //! Each request has `Authorization: Bearer <token>`, with the token of the table `s2s` of Postgres, and `contract()`
@@ -34,7 +34,7 @@ pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};
 pub use git::{Commit, Entry, Signature, Version, not_in_draft, text_of};
 pub use ids::{RepositoryId, is_name};
-pub use speech::{ASK_SPEECH, AskSpeech, SpeechRefusal, answered};
+pub use speech::{ASK_SPEECH, AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 
 /// The header with the `contract()` of the server that asks.
 pub const CONTRACT: &str = "aula-s2s-contract";

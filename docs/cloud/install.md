@@ -416,7 +416,7 @@ The image of the git + build server has `ffmpeg` 8.0 of Alpine Linux, which make
 
 ## The speech server
 
-aula-cloud speaks `aula/george` itself. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider.
+aula-cloud speaks `aula/george` itself. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider. It gives [the price of each voice and the cost of each sentence](../contracts/speech-server.md#the-cost) in US dollars.
 
 [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) is a free one, with English voices. Its CPU must have AVX2. Start it in the network of aula-cloud:
 
@@ -431,7 +431,7 @@ docker run --detach --name phonon-native-en --restart unless-stopped \
 - Add it to `speechServers`: `"speechServers": { "phonon": "http://phonon-native-en:8080" }`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - A speech server has no authentication. Keep it in a private network.
 
-An agent sees the voices with the MCP tool `voices`. To add a voice, change only the speech server.
+An agent sees the voices and their prices with the MCP tool `voices`. To add a voice, change only the speech server.
 
 ### Move from one speech server to another
 

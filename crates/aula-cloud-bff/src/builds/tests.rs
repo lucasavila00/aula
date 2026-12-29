@@ -12,6 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::slice;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_contract::AgentSetup;
@@ -25,7 +26,7 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::{Origin, Secrets};
 use aula_cloud_store::stored::RunReport;
-use aula_contract::{NarrationLanguage, PlayerList, STILL_PLACE, SpeechRequest};
+use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
 use aula_results::{BUILT_IN, CloudLimits};
 use axum::http::{HeaderMap, StatusCode, header};
