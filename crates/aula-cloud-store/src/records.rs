@@ -409,8 +409,9 @@ impl Display for NotPublishable {
 }
 
 /// Why a draft cannot be published, or `None` when it can: it is open, its build passed, it has the newest version, and it
-/// has no open thread. Only after the build it is known that aula-cloud does not add the version. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
-/// number of its open threads. Git refuses more: a draft or a `main` that moved after the review.
+/// has no open thread. Only after the build it is known that aula-cloud does not add the version. `missing` is the version
+/// that it does not have, `shown` the build of its head, and `open_threads` the number of its open threads. Git refuses
+/// more: a draft or a `main` that moved after the review.
 pub fn not_publishable(
     draft: &DraftRow,
     missing: Option<i64>,
