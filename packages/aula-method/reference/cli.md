@@ -224,6 +224,7 @@ finance/
 - `--json` gives the same values in seconds: `start` of each chapter, and `length` with `seconds` and `titleCard`. A value that is not known is `null`.
 - With an error, nothing is timed: each second is `-`.
 - An open move is a hold. It is not a finding: the count line counts it, `<id>: N errors, M warnings, T open moves, N notes`. The count line of `preview` is the same.
+- `--words` prints only the spoken words, to read the script as a story: the number and the heading of each chapter, then each paragraph. A `pronounce` word has its written form. It prints no notes, times, sources or findings, and the exit code is 0 when the script can be read. You cannot use it with `--json`.
 
 ## preview
 

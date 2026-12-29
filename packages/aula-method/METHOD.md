@@ -119,7 +119,7 @@ The script and the storyboard are written together (Scripts 6), in the chapter m
 
 **Check**: `aula timeline` has no error and no script [warning](#the-warnings). It also checks that each path in `sources` is a file. Do not run `aula check` or `aula build` yet: each move with no function is an error there. Then one [text review](REVIEW.md#the-text-review) of the finished text, against the sources and RULES.md.
 
-When the project skill has a text gate, the person approves the text here: give the person the script and the notes of each chapter, as `aula timeline` prints them.
+When the project skill has a text gate, the person approves the text here: give the person the script and the notes of each chapter, as `aula timeline` prints them. `aula timeline --words` prints only the spoken words, to read the script as a story.
 
 ### Animation
 

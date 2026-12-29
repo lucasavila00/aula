@@ -25,6 +25,65 @@ test("check and timeline give each finding at its line", { tags: ["program"], ti
   await expect(timelines.join("\n")).toMatchFileSnapshot("__snapshots__/timeline.txt");
 });
 
+/** A chapter with notes, a source, a `pronounce` word and two paragraphs. */
+const STORY = `import { AulaChapter, paragraph, pronounce, say, show } from "@beff/aula";
+export default AulaChapter({
+  id: "price",
+  heading: say\`The price of bread\`,
+  metaphor: "a price tag",
+  ambientMotion: "off",
+  timeline: () => [
+    paragraph({ mechanism: "the two prices stand side by side", sources: ["prices.txt"] }, {}),
+    say\`Bread has two prices.\`,
+    show\`two tags\`\`25%\`,
+    say\`The \${pronounce("POS", { ipa: "ˈpiː ˈoʊ ˈɛs" })} can use only one.\`,
+    paragraph({ mechanism: "one tag goes", sources: ["prices.txt"] }, {}),
+    say\`The price of the shop wins.\`,
+  ],
+});
+`;
+
+test("timeline --words prints only the spoken words, by chapter", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using written = await writtenProject({
+    "aula.json": aulaJson({ one: videoIn(".", "chapter.ts", "story.ts") }, {}),
+    "theme.ts": NO_THEME,
+    "chapter.ts": CHAPTER,
+    "story.ts": STORY,
+    "prices.txt": "Bread costs 2 in this shop.\n",
+  });
+  const words = async (...args: string[]): Promise<string> =>
+    said(await written.run(["timeline", "--video", "one", "--words", ...args]));
+  // An open move and a warning of a move do not change the words.
+  expect(await words()).toMatchInlineSnapshot(`
+    "1. One
+
+    Vello draws a square.
+
+    2. The price of bread
+
+    Bread has two prices. The POS can use only one.
+
+    The price of the shop wins.
+    exit 0
+    "
+  `);
+  expect(await words("2")).toMatchInlineSnapshot(`
+    "2. The price of bread
+
+    Bread has two prices. The POS can use only one.
+
+    The price of the shop wins.
+    exit 0
+    "
+  `);
+  expect(await words("--json")).toMatchInlineSnapshot(`
+    "error[wrong-argument]: aula timeline takes --words or --json, not the two
+    fix: remove one: --words prints only the spoken words
+    exit 1
+    "
+  `);
+});
+
 test(
   "a show with no function is an error of check and build, and timeline and preview count it",
   { tags: ["program"], timeout: 30_000 },
