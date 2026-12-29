@@ -1290,7 +1290,7 @@ async fn the_settings_of_a_project() {
     );
     let archived = install.act("project/archive", archive("money")).await;
     assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
-    assert_eq!(install.get("/acme/projects/money/settings").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(install.get("/acme/projects/money/settings").await.0, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test(flavor = "multi_thread")]
