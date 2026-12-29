@@ -809,9 +809,10 @@ fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
 fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let run = |warnings_are_errors, json| CheckRun {
         label: "videos".into(),
+        ids: vec!["v".into(), "w".into()],
         videos: vec![
             VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
-            VideoOutcome::Failed { names: vec!["w".into()], findings: vec![warning("stopped", 3)] },
+            VideoOutcome::Failed { name: "w".into(), findings: vec![warning("stopped", 3)] },
         ],
         playlist: vec![finding(Severity::Warning, "music", "the same music", None)],
         json,

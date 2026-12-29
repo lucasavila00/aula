@@ -63,7 +63,7 @@ test(
         1:1 error[file-names]: the file name Chart Final (2).svg is not snake_case (the pattern one/**)
             fix: rename it to chart_final_2.svg
       project: 2 videos, 1 error, 0 warnings, 0 notes
-      next: fix the first error of each file, then run aula check --video one
+      next: fix the first error of each file, then run aula check
       exit 1
       "
     `);

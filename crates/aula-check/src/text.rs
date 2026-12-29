@@ -9,7 +9,6 @@ use aula_narration::unclear::UnclearKind;
 use aula_stage::numbers::duration_text;
 
 use crate::model::{count, findings, notes};
-use crate::run::Outcome;
 use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
@@ -119,12 +118,13 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
 }
 
 /// The lines of the report of a check run of `videos` (the checked videos, in order) and the
-/// findings of the playlist checks. A clean video prints no line, videos that one error stopped have one line together, and the last count line gives the
-/// totals of the project `label`. A run that is not clean ends with one `next:` line, unless
+/// findings of the playlist checks. A clean video prints no line, and the last count line gives the
+/// totals of the project `label` with the videos `ids`. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
-    videos: &[Outcome],
+    ids: &[String],
+    videos: &[CheckedVideo],
     playlist: &[Diagnostic],
     site: bool,
 ) -> Vec<String> {
@@ -134,7 +134,7 @@ pub(crate) fn check_report(
     let mut notes_count = 0u32;
     let mut first_non_clean: Option<&str> = None;
     let mut first_wrong: Option<&str> = None;
-    for Outcome { names, model: v } in videos {
+    for v in videos {
         let count = notes(v).len() as u32;
         if v.errors == 0 && v.warnings == 0 && count == 0 {
             continue;
@@ -147,26 +147,21 @@ pub(crate) fn check_report(
             first_wrong.get_or_insert(&v.name);
         }
         lines.extend(report::lines(&video_entries(v), Some(&v.name), &mut seen_fixes));
-        let counts = counts(v.errors, v.warnings, count);
-        lines.push(match &names[..] {
-            [name] => format!("{name}: {counts}"),
-            names => format!("{}: not checked, {counts}", names.join(", ")),
-        });
+        lines.push(format!("{}: {}", v.name, counts(v.errors, v.warnings, count)));
     }
     let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
     lines.extend(report::lines(&entries, None, &mut seen_fixes));
     let counts = counts(errors, warnings, notes_count);
-    let all = videos.iter().map(|one| one.names.len()).sum();
-    lines.push(format!("{label}: {}, {counts}", plural(all, "video", "videos")));
+    lines.push(format!("{label}: {}, {counts}", plural(ids.len(), "video", "videos")));
     if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
-        let id = first_wrong
-            .or(first_non_clean)
-            .or(videos.first().map(|one| one.model.name.as_str()))
-            .unwrap_or(label);
-        lines.push(if errors > 0 {
-            format!("next: fix the first error of each file, then run aula check --video {id}")
-        } else {
-            format!("next: aula timeline --video {id}")
+        let first = first_non_clean.or(ids.first().map(String::as_str)).unwrap_or(label);
+        lines.push(match first_wrong.or((ids.len() == 1).then_some(first)) {
+            _ if errors == 0 => format!("next: aula timeline --video {first}"),
+            Some(id) => {
+                format!("next: fix the first error of each file, then run aula check --video {id}")
+            }
+            // No video has the errors of the project.
+            None => "next: fix the first error of each file, then run aula check".to_owned(),
         });
     }
     lines

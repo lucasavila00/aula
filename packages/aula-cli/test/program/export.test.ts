@@ -82,7 +82,7 @@ async function exporting() {
     export: (...args: string[]) => run(["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30", ...args]),
     /** Exports the video on a terminal: `stdout` has all that the terminal gets. */
     onTerminal: () => {
-      const command = `${AULA} export ${path.join(out, "a.mp4")} --video ${SHORT} --fps 30`;
+      const command = `${AULA} export ${path.join(out, "a.mp4")} --video ${SHORT} --resolution 720 --fps 30`;
       const env = { AULA_CACHE, PATH };
       return aula(["-qec", command, "/dev/null"], { cwd, out, input: "", env, program: "script" });
     },
@@ -186,7 +186,7 @@ test(
       fix: give one of the voices aula/george, aula/dora-pt, aula/dora-es, or the id <family>/<speaker> of a voice of your aula-cloud install
       "
     `);
-    const done = await made.export("--narrator", "aula/george");
+    const done = await made.export("--narrator", "aula/george", "--resolution", "720");
     expect([done.code, done.stderr, [...done.files.keys()]]).toEqual([0, "", ["a.mp4"]]);
     expect(done.stdout).toContain(`<out>/a.mp4: ${(FRAMES / 30).toFixed(1)} s, voice aula/george\n`);
     expect(loudest(await made.video(done))).toBeGreaterThan(-12);
@@ -196,7 +196,7 @@ test(
 test("export --captions picture draws the captions, also with the captions off in the theme", LIMITS, async () => {
   await using made = await exporting();
   await fs.writeFile(made.at("project/theme.ts"), "export default { captions: { on: false } };\n");
-  const done = await made.export("--captions", "picture");
+  const done = await made.export("--captions", "picture", "--resolution", "720");
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);
   const video = await made.video(done);
   expect(Object.keys(streamsOf(video)).toSorted()).toEqual(["audio", "video"]);

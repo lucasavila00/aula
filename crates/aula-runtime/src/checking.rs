@@ -15,7 +15,6 @@ mod speaking;
 pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -93,18 +92,18 @@ struct Selected {
     ids: Vec<String>,
     /// Those whose themes load.
     videos: Vec<ListedVideo>,
-    /// The errors of the themes of the others, by the id of the video.
-    failed: HashMap<String, Vec<Diagnostic>>,
+    /// The errors of the themes of the others. The theme of a playlist gives its errors to each of its videos: they are here one
+    /// time.
+    failed: Vec<Diagnostic>,
 }
 
 impl Selected {
     /// The video of a command that needs one.
     fn one(&self) -> Result<&ListedVideo, Failed> {
-        let failed = || match self.failed.values().next() {
-            Some(problems) => Failed::Problems(problems.clone()),
-            None => Failed::Isolate("no video".to_owned()),
-        };
-        self.videos.first().ok_or_else(failed)
+        self.videos.first().ok_or_else(|| match &self.failed[..] {
+            [] => Failed::Isolate("no video".to_owned()),
+            failed => Failed::Problems(failed.to_vec()),
+        })
     }
 }
 
@@ -205,14 +204,11 @@ fn findings_of_model(model: &CheckedVideo) -> Vec<(Severity, Finding)> {
     all
 }
 
-/// The findings of `video`. Those that stopped more than one video name none.
+/// The findings of `video`.
 fn findings_of_outcome(video: &VideoOutcome) -> Vec<(Severity, Finding)> {
     match video {
         VideoOutcome::Checked { model } => findings_of_model(model),
-        VideoOutcome::Failed { names, findings } => {
-            let one = if let [name] = &names[..] { Some(name.as_str()) } else { None };
-            findings_of(one, None, findings)
-        }
+        VideoOutcome::Failed { name, findings } => findings_of(Some(name), None, findings),
     }
 }
 
@@ -289,11 +285,17 @@ impl Checking {
         let (listed, ..) =
             self.step::<Vec<Either<Vec<Diagnostic>, ListedVideo>>>(&ProjectStep::List).await?;
         let ids: Vec<_> = self.project.run.videos.iter().map(|video| video.id.clone()).collect();
-        let (mut videos, mut failed) = (Vec::new(), HashMap::new());
-        for (id, listed) in ids.iter().zip(listed) {
+        let (mut videos, mut failed) = (Vec::new(), Vec::new());
+        for listed in listed {
             match listed.result() {
                 Ok(video) => videos.push(video),
-                Err(problems) => drop(failed.insert(id.clone(), problems)),
+                Err(problems) => {
+                    for problem in problems {
+                        if !failed.contains(&problem) {
+                            failed.push(problem);
+                        }
+                    }
+                }
             }
         }
         Ok(Selected { ids, videos, failed })
@@ -501,7 +503,7 @@ impl Checking {
             },
         };
         let beds = loaded.iter().map(bed_name).collect::<Result<Vec<_>, _>>()?;
-        let count = selected.ids.len();
+        let count = selected.videos.len();
         let (to, progress) = match ahead {
             Some(Ahead { videos, progress }) => (videos, Some(progress)),
             None => (vec![], None),
@@ -570,18 +572,13 @@ impl Checking {
         let coming = coming.into_iter().map(|one| Some(ComingThumbnail(one.shared())));
         let coming = coming.chain(std::iter::repeat_with(|| None));
         let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
-        let mut of_videos = loaded.into_iter().zip(coming).zip(to);
-        let of_ids = selected.ids.iter().map(|id| match selected.failed.get(id) {
-            Some(problems) => (id, Err(problems.clone()), None, None),
-            None => {
-                let ((loaded, thumbnail), to) = of_videos.next().expect("each listed video loads");
-                (id, loaded, thumbnail, to)
-            }
-        });
-        let running = (1..).zip(of_ids).map(|(at, (id, loaded, thumbnail, to))| {
-            self.told(format!("checking {at}/{count} {id}"), false);
-            one(at, id, loaded, thumbnail, to)
-        });
+        let of_videos = selected.videos.iter().zip(loaded).zip(coming).zip(to);
+        let running = (1..).zip(of_videos).map(
+            |(at, (((ListedVideo { id, .. }, loaded), thumbnail), to))| {
+                self.told(format!("checking {at}/{count} {id}"), false);
+                one(at, id, loaded, thumbnail, to)
+            },
+        );
         let mut running: FuturesOrdered<_> = running.collect();
         let mut ends = Vec::with_capacity(count);
         let checks = async {
@@ -591,7 +588,8 @@ impl Checking {
                 match progress {
                     Some(progress) => self.checked(progress),
                     None => {
-                        self.told(format!("checked {at}/{count} {}", selected.ids[at - 1]), false);
+                        let id = &selected.videos[at - 1].id;
+                        self.told(format!("checked {at}/{count} {id}"), false);
                     }
                 }
             }
@@ -603,7 +601,7 @@ impl Checking {
         let mut videos = Vec::new();
         let mut texts = Vec::new();
         let mut all_written = Vec::new();
-        for (id, (made, printed)) in selected.ids.iter().zip(ends) {
+        for (ListedVideo { id, .. }, (made, printed)) in selected.videos.iter().zip(ends) {
             self.print(printed);
             match made {
                 Ok((model, said, written)) => {
@@ -613,29 +611,15 @@ impl Checking {
                 }
                 Err(problems) if problems.is_empty() => {}
                 Err(problems) => {
-                    // The theme of a playlist gives its errors to each of its videos: they are one time in the report. The errors
-                    // of two chapters are two, also with one text.
-                    let of_theme = |id: &String| selected.failed.contains_key(id);
-                    let same = videos.iter_mut().find_map(|video| match video {
-                        VideoOutcome::Failed { names, findings }
-                            if of_theme(id) && of_theme(&names[0]) && *findings == problems =>
-                        {
-                            Some(names)
-                        }
-                        _ => None,
-                    });
-                    match same {
-                        Some(names) => names.push(id.clone()),
-                        None => videos.push(VideoOutcome::Failed {
-                            names: vec![id.clone()],
-                            findings: problems,
-                        }),
-                    }
+                    videos.push(VideoOutcome::Failed { name: id.clone(), findings: problems });
                 }
             }
         }
         let mut findings: Vec<_> = videos.iter().flat_map(findings_of_outcome).collect();
-        let playlist = if stopped { vec![] } else { self.rules(&selected, beds, whole).await? };
+        let mut playlist = selected.failed.clone();
+        if !stopped {
+            playlist.extend(self.rules(&selected, beds, whole).await?);
+        }
         findings.extend(findings_of(None, None, &playlist));
         if warnings_are_errors {
             for (severity, _) in &mut findings {
@@ -644,6 +628,7 @@ impl Checking {
         }
         let end = end(CheckRun {
             label: base_name(&declared.folder).to_owned(),
+            ids: selected.ids.clone(),
             videos,
             playlist,
             json,
