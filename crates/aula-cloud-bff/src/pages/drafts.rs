@@ -18,7 +18,6 @@ use aula_cloud_store::records::{
 };
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::tasks::NO_PERSON;
-use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 
@@ -262,15 +261,6 @@ pub async fn draft_page(
     let current_videos = now.ready.as_ref().map(|(number, shown)| {
         tab_videos(&project, shown, |video| server.revision_link(&project, branch, *number, video))
     });
-    let published = now.before.published();
-    let new_link = |video: &&SiteVideo| {
-        matches!(state, DraftState::Open)
-            && published
-                .and_then(|main| main.video(&video.id))
-                .is_some_and(|main| main.link_id != video.link_id)
-    };
-    let new_links = now.site().into_iter().flat_map(|site| &site.videos).filter(new_link);
-    let new_links = new_links.map(|video| video.title.clone()).collect();
     let version = draft.version.as_ref();
     let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let code_changes = view.code_changes_from(request, &project, &now.base, head).await?;
@@ -310,7 +300,6 @@ pub async fn draft_page(
         runs: squashed.runs,
         commits: squashed.commits,
         commit_count: squashed.count,
-        new_links,
         current: current_videos,
         info: now.ready.as_ref().map(|(_, shown)| info(&shown.site)),
         changes: now.changes.map(|changes| view.shown_changes(changes)),
@@ -358,7 +347,6 @@ pub async fn video(
         video,
         from: DiffFrom { kind: DiffFromKind::Draft, name, href: draft_href(&project, branch) },
         base,
-        changes,
     })
 }
 

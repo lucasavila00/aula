@@ -4,7 +4,6 @@ use std::num::NonZeroU32;
 
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::TEXTS;
-use aula_diagnostic::plural;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
@@ -40,23 +39,21 @@ impl Install {
         answer["content"][0]["text"].as_str().unwrap().to_owned()
     }
 
-    /// `project` says for the open draft `branch` the count of the videos that `draft` lists.
-    async fn same_count(&self, branch: &str, count: usize) {
+    /// The tab Changes of the open draft `branch`, `draft` and `project` say `line`, and `draft` lists `count` videos.
+    async fn same_line(&self, branch: &str, line: &str, count: usize) {
+        let (_, page) = self.page(&format!("/acme/projects/finance/drafts/{branch}")).await;
+        assert_eq!(page["changes"]["line"], line);
         let input = json!({ "address": "acme/finance", "branch": branch });
         let draft = self.says("draft", input).await;
-        let states = ["    new ", "    changed ", "    removed "];
+        let states = ["    added ", "    changed ", "    removed "];
         let listed =
             draft.lines().filter(|line| states.iter().any(|state| line.starts_with(state)));
         assert_eq!(listed.count(), count, "{draft}");
+        assert!(draft.contains(&format!(": {line}\n")), "{draft}");
         let project = self.says("project", json!({ "address": "acme/finance" })).await;
-        let line =
+        let of_draft =
             project.lines().find(|line| line.contains(&format!("({branch}) revision "))).unwrap();
-        let changes = match count {
-            0 => "changes no video".to_owned(),
-            _ => format!("changes {}", plural(count, "video", "videos")),
-        };
-        assert!(line.ends_with(&format!(": passed, {changes}")), "{line}");
-        assert!(draft.contains(&format!("\n  {changes}")), "{draft}");
+        assert!(of_draft.ends_with(&format!(": passed. {line}")), "{of_draft}");
     }
 
     /// The numbers of the build of `commit` and of its first run.
@@ -137,17 +134,17 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
         format!(
             "first (ana/first) in acme/finance: revision 1 @{first}, pushed by {ANA}
   passed {numbers}: check 0 s (total 0 s)
-  changes 3 videos. There is no version to compare with
-    new bonds \"Bonds\": {}/ana/first
-    new loans \"Loans\": {}/ana/first
-    new rates \"Rates\": {}/ana/first
+  the first version: 3 videos added.
+    added bonds \"Bonds\": {}/ana/first
+    added loans \"Loans\": {}/ana/first
+    added rates \"Rates\": {}/ana/first
   draft page: {drafts}/ana/first",
             videos("bonds"),
             videos("loans"),
             videos("rates")
         )
     );
-    install.same_count("ana/first", 3).await;
+    install.same_line("ana/first", "3 videos added.", 3).await;
     let publish = json!({ "address": "finance", "branch": "ana/first", "commit": first });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     install.git(&["fetch", "-q", "origin", "main"]);
@@ -195,7 +192,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     rates \"Rates\": http://app.test/acme/v/rates-rates-rates-rates
   2 open drafts: call draft with this address and the branch
     Use the new theme (ana/theme) revision 1, pushed by {ANA}: building
-    Correct the rate (ana/rates) revision 1, pushed by {ANA}: passed, changes 1 video"
+    Correct the rate (ana/rates) revision 1, pushed by {ANA}: passed. 1 video changed, 2 unchanged."
         )
     );
     assert_eq!(
@@ -203,7 +200,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
         format!(
             "Correct the rate (ana/rates) in acme/finance: revision 1 @{rates}, pushed by {ANA}
   passed {numbers}: check 0 s (total 0 s)
-  changes 1 video from version 1. The other 2 are the same: project gives their links
+  changes from version 1: 1 video changed, 2 unchanged.
     changed rates \"Rates\": {}/ana/rates
   draft page: {drafts}/ana/rates",
             videos("rates")
@@ -228,14 +225,14 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     row.bind(site).bind(&theme).execute(&install.server.store.database).await.unwrap();
     assert_eq!(
         install.says("draft", of("ana/theme")).await,
-        format!("{of_theme}  passed {waits}\n  changes no video from version 1{page}")
+        format!("{of_theme}  passed {waits}\n  changes from version 1: No video changed.{page}")
     );
-    install.same_count("ana/theme", 0).await;
-    install.same_count("ana/rates", 1).await;
+    install.same_line("ana/theme", "No video changed.", 0).await;
+    install.same_line("ana/rates", "1 video changed, 2 unchanged.", 1).await;
     // A draft that removes a video, changes one, and has a new one.
-    let edit = |site: &mut SiteFile| site.videos[0].id = "stocks".to_owned();
+    let edit = |site: &mut SiteFile| site.videos[0].link_id = "stocks-stocks-stocks-s".to_owned();
     install.edits_site(&rates, edit).await;
-    install.same_count("ana/rates", 3).await;
+    install.same_line("ana/rates", "1 video added, 1 removed, 1 changed, 1 unchanged.", 3).await;
 
     // After the publish of one, the other one does not have the newest version: the page says it too.
     let publish = json!({ "address": "finance", "branch": "ana/theme", "commit": theme });
@@ -245,7 +242,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     let end = format!("\n  cannot be published: {why}\n  draft page: {drafts}/ana/rates");
     assert!(says.ends_with(&end), "{says}");
     // The base of this draft is not the newest version.
-    install.same_count("ana/rates", 3).await;
+    install.same_line("ana/rates", "1 video added, 1 removed, 1 changed, 1 unchanged.", 3).await;
     let (_, page) = install.page("/acme/projects/finance/drafts/ana/rates").await;
     let why = page["notPublishable"].as_str().unwrap();
     assert!(why.starts_with("version 2 is not in this draft: "), "{why}");

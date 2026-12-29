@@ -5,8 +5,9 @@
     "number": 1
   },
   "changes": {
-    "line": "4 videos: 23 chapters changed. The picture changed in 12 chapters, the narration in 12.",
+    "line": "1 video changed, 3 unchanged.",
     "many": true,
+    "project": null,
     "videos": [
       {
         "chapters": [
@@ -18,9 +19,9 @@
             "heading": "The tour starts",
             "id": "the-tour-starts",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -31,7 +32,7 @@
             "heading": "The door",
             "id": "the-door",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-door",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -80,7 +81,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -91,7 +95,7 @@
             "heading": "The desk",
             "id": "the-desk",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-desk",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -140,7 +144,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -151,7 +158,7 @@
             "heading": "The safe",
             "id": "the-safe",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-safe",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -200,7 +207,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -211,7 +221,7 @@
             "heading": "The vault",
             "id": "the-vault",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-vault",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -260,7 +270,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -271,7 +284,7 @@
             "heading": "The screens",
             "id": "the-screens",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-screens",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -320,7 +333,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -331,7 +347,7 @@
             "heading": "The loans",
             "id": "the-loans",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-loans",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -380,7 +396,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -391,7 +410,7 @@
             "heading": "The savings",
             "id": "the-savings",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-savings",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -440,7 +459,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -451,7 +473,7 @@
             "heading": "The cards",
             "id": "the-cards",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-cards",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -500,7 +522,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -511,7 +536,7 @@
             "heading": "The reserve",
             "id": "the-reserve",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-reserve",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -560,7 +585,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -571,7 +599,7 @@
             "heading": "The branch",
             "id": "the-branch",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-branch",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -620,7 +648,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -631,7 +662,7 @@
             "heading": "The auditor",
             "id": "the-auditor",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-auditor",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -680,7 +711,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -691,7 +725,7 @@
             "heading": "The regulator",
             "id": "the-regulator",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-regulator",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -740,7 +774,10 @@
                 "state": "changed"
               }
             ],
-            "picture": true,
+            "parts": [
+              "narration",
+              "picture"
+            ],
             "state": "changed"
           },
           {
@@ -751,7 +788,7 @@
             "heading": "The shop",
             "id": "the-shop",
             "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-shop",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -765,11 +802,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-shop.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -779,7 +816,7 @@
             "heading": "The way out",
             "id": "the-way-out",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -796,18 +833,14 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/many-chapters/changes/a-tour-of-a-bank/feature/add-docs",
         "id": "a-tour-of-a-bank",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs",
+        "parts": [],
         "seconds": 86.1,
         "state": "changed",
         "title": "A tour of a bank"
@@ -822,9 +855,9 @@
             "heading": "What interest is",
             "id": "what-interest-is",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -835,9 +868,9 @@
             "heading": "The formula",
             "id": "the-formula",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -848,20 +881,16 @@
             "heading": "Doubling time",
             "id": "doubling-time",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/many-chapters/changes/compound-interest/feature/add-docs",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/compound-interest/feature/add-docs",
+        "parts": [],
         "seconds": 42.1,
         "state": "same",
         "title": "Compound interest"
@@ -876,9 +905,9 @@
             "heading": "A fee for a loan",
             "id": "a-fee-for-a-loan",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -889,9 +918,9 @@
             "heading": "Ten years",
             "id": "ten-years",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -902,20 +931,16 @@
             "heading": "An easy sum",
             "id": "an-easy-sum",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/many-chapters/changes/simple-interest/feature/add-docs",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/simple-interest/feature/add-docs",
+        "parts": [],
         "seconds": 21.7,
         "state": "same",
         "title": "Simple interest"
@@ -930,9 +955,9 @@
             "heading": "What comes in",
             "id": "what-comes-in",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -943,26 +968,21 @@
             "heading": "What goes out",
             "id": "what-goes-out",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/many-chapters/changes/your-first-budget/feature/add-docs",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/your-first-budget/feature/add-docs",
+        "parts": [],
         "seconds": 14.1,
         "state": "same",
         "title": "Your first budget"
       }
     ]
   },
-  "newLinks": [],
   "notPublishable": null
 }

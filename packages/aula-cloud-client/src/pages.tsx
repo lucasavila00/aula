@@ -91,7 +91,7 @@ import {
   isActive,
   plural,
   shortTime,
-  videoChangesLine,
+  videoRowLine,
 } from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
@@ -109,7 +109,7 @@ import type {
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
-import { changesHeading, VideoChapterChanges, VideoChanges } from "./changes.tsx";
+import { ChangeBadge, changesHeading, VideoBody, VideoChanges } from "./changes.tsx";
 import { VideoIssues } from "./issues.tsx";
 import { useWayBack } from "./way-back.tsx";
 import { DraftComments } from "./draft-comments.tsx";
@@ -1330,7 +1330,6 @@ export function Branch({
   base,
   codeChanges,
   notPublishable,
-  newLinks,
   refused,
   issues,
   threads,
@@ -1469,13 +1468,6 @@ export function Branch({
           {/* The server gives the errors only in code mode. */}
           {check?.detail != null && errors.length > 0 && (
             <DraftErrors capabilities={capabilities} run={{ ...check.detail, commit, org, address }} errors={errors} />
-          )}
-          {newLinks.length > 0 && (
-            <StateBanner tone="alert">
-              {newLinks.length === 1
-                ? `Publish changes the link of the video ${newLinks.join()}. The old link then opens nothing.`
-                : `Publish changes the links of these videos: ${newLinks.join(", ")}. The old links then open nothing.`}
-            </StateBanner>
           )}
           {view === "revisions" ? (
             <Revisions
@@ -2862,7 +2854,6 @@ export function VideoDiff({
   bar,
   head,
   video,
-  changes,
   from,
   base,
 }: VideoDiffProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
@@ -2872,6 +2863,7 @@ export function VideoDiff({
       <PageHeader
         type="Changes of a video"
         title={video.title}
+        tag={<ChangeBadge state={video.state} />}
         stacked
         below={
           <p className="m-0 text-kumo-subtle">
@@ -2891,12 +2883,10 @@ export function VideoDiff({
       <section aria-label="Changes" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <Text variant="heading">{changesHeading(base)}</Text>
-          <p>
-            {base.kind === "version" ? videoChangesLine(video) : plural(video.chapters.length, "chapter", "chapters")}
-          </p>
+          <p>{videoRowLine(video)}</p>
         </div>
-        <LayerCard className="px-4 pt-3 pb-1">
-          <VideoChapterChanges capabilities={capabilities} video={video} codeMode={bar.codeMode} many={changes.many} />
+        <LayerCard className="p-4">
+          <VideoBody capabilities={capabilities} video={video} codeMode={bar.codeMode} />
         </LayerCard>
       </section>
     </Shell>

@@ -440,7 +440,6 @@ export const draft = draftWith(changesOfDraft, {
   takesComment: true,
   waits: null,
   notPublishable: null,
-  newLinks: [],
   refused: null,
 });
 /** A published draft keeps its list, and no paragraph of `main` is lost. */
@@ -624,7 +623,7 @@ export const history: HistoryProps = {
       publishedBy: BEN,
       date: "2026-12-17T11:00:00Z",
       commit: BASE,
-      summary: "10 videos: 1 new, 9 unchanged.",
+      summary: "1 video added, 9 unchanged.",
     },
     {
       ...version3,

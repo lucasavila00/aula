@@ -324,7 +324,7 @@ One row for each published version: a copy of the [repository](git.md) ([ADR 31]
 | `title` | `TEXT` | No | The title of the version. |
 | `published_by` | `TEXT`, foreign key of `people` | No | The person who published it. A version whose publisher is in no row of `people` gets no row. |
 | `published_at` | `TIMESTAMPTZ` | No | The time of the commit of `main`. |
-| `summary` | `TEXT` | No | What the version changes from the version before it, in one line: `3 videos: 1 new, 2 unchanged.` It is a copy, from the site files of the two versions, because the tab History shows it for each version. |
+| `summary` | `TEXT` | No | What the version changes from the version before it, in one line: `1 video added, 2 unchanged.` It is a copy, from the site files of the two versions, because the tab History shows it for each version. |
 
 The primary key is (`project`, `number`). A commit and a draft are each in one row of a project only.
 
@@ -539,6 +539,7 @@ A build that passed has one site file, and each of its videos has a text file an
       "narrator": "aula/george", "voices": ["aula/george"], "picture": "5d1c….png",
       "chapters": [{ "id": "loans", "heading": "Loans", "start": 2.5 }],
       "text": "0a7f…", "play": "77c1…",
+      "settings": { "titleCard": "b41e…", "music": "90d2…", "captions": "3c7a…" },
       "files": ["mortgage/loans.ts", "mortgage/thumbnail.ts", "package-lock.json", "package.json", "theme.ts"]
     }
   ]
@@ -546,6 +547,8 @@ A build that passed has one site file, and each of its videos has a text file an
 ```
 
 - **A video changed when its `text` is different in two builds.** Another voice or another version of aula changes only the play file.
+- `settings` has a hash of the title card, of the music and of the captions. When only one of them is different in two builds, the page of a draft says which one.
+- The picture hash of a chapter in the text file does not have the number and the heading of the default chapter card. So a removed chapter does not change the picture of the chapters after it. A card of the project itself can show anything, so it is in the hash.
 - Builds share each file that is the same. Two builds that make the same files have the same site. The site file has the project, so two projects never have the same site.
 - For a file of a video, the server reads the site file and the play file, and gives only a file that they name. For a link, a published version of the project must have that site.
 - The frontend server keeps in its memory at most 64 MB of the site, text, play and report files that it read. The file that nobody read for the longest time goes first.

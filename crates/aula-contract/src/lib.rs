@@ -568,6 +568,22 @@ pub struct SiteVideo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub files: Option<Vec<String>>,
+    /// The hash of each of its settings that the site has no text of. Absent: the aula that built it does not write them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub settings: Option<SiteSettings>,
+}
+
+/// The hashes of the settings of a video. The same setting has the same hash in two builds.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSettings {
+    /// That of its title card, without its title when the card is the default one.
+    pub title_card: String,
+    /// That of its music.
+    pub music: String,
+    /// That of its captions.
+    pub captions: String,
 }
 
 /// A chapter of a video of a site.
@@ -744,14 +760,14 @@ pub struct SnapshotChapter {
     pub heading: String,
     /// The hash of all that it says and shows.
     pub fingerprint: String,
-    /// The hash of what it shows.
+    /// The hash of what it shows. With the default card, it does not have the number and the heading of the chapter.
     pub picture: String,
     /// What it says and shows, in order.
     pub items: Vec<SnapshotItem>,
 }
 
 /// An item of what a chapter says and shows.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct SnapshotItem {
     /// What it is.
     pub kind: ItemKind,
@@ -784,9 +800,25 @@ pub enum ChangeState {
     /// It is in the two snapshots, and it is not the same.
     Changed,
     /// It is only in the new snapshot.
-    New,
+    Added,
     /// It is only in the old snapshot.
     Removed,
+}
+
+/// What is not the same in a changed chapter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ChapterPart {
+    /// Its heading.
+    Heading,
+    /// The words of its narration.
+    Narration,
+    /// What it shows, without the number and the heading of the default card.
+    Picture,
+    /// Only something that no other part has: a pause, the time of a clip, or a pronunciation.
+    Timing,
+    /// Only the text of a `show` or of an `embed`, which a viewer does not see.
+    MoveText,
 }
 
 /// Some words of the old or of the new text of a paragraph.
@@ -794,7 +826,7 @@ pub enum ChangeState {
 pub struct ChangeSpan {
     /// The words, with their spaces.
     pub text: String,
-    /// The other text of a changed paragraph does not have these words. A new and a removed paragraph have no other text:
+    /// The other text of a changed paragraph does not have these words. An added and a removed paragraph have no other text:
     /// `false`.
     pub changed: bool,
 }

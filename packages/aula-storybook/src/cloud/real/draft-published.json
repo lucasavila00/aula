@@ -75,31 +75,26 @@
   },
   "changes": {
     "many": false,
-    "line": "1 video: 1 new.",
+    "line": "1 video added.",
     "videos": [
       {
         "id": "what-is-aula-cloud",
         "title": "What is aula-cloud?",
-        "state": "new",
-        "whole": false,
+        "state": "added",
         "seconds": 58.166666666666664,
-        "head": {
-          "changed": false,
-          "before": null,
-          "after": "7e5894171e59db3d8d5c7fcef5e8254c414679dafabc17163c11aaa4fdd79521"
-        },
+        "parts": [],
         "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "href": "/acme/projects/test123/changes/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "chapters": [
           {
             "id": "one-place",
             "heading": "One place for the team's videos",
-            "state": "new",
-            "narration": true,
-            "picture": true,
+            "oldHeading": null,
+            "state": "added",
+            "parts": [],
             "paragraphs": [
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 3.1166666666666667,
@@ -113,7 +108,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 16.7,
@@ -127,7 +122,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 27.566666666666666,
@@ -150,12 +145,12 @@
           {
             "id": "from-request-to-link",
             "heading": "From a request to a published link",
-            "state": "new",
-            "narration": true,
-            "picture": true,
+            "oldHeading": null,
+            "state": "added",
+            "parts": [],
             "paragraphs": [
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 3.0833333333333335,
@@ -169,7 +164,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 10.783333333333333,
@@ -183,7 +178,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 19.733333333333334,
@@ -197,7 +192,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 29.883333333333333,
@@ -211,7 +206,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 41.233333333333334,
@@ -225,7 +220,7 @@
                 "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220"
               },
               {
-                "state": "new",
+                "state": "added",
                 "before": null,
                 "after": {
                   "seconds": 53.06666666666667,
@@ -247,7 +242,8 @@
           }
         ]
       }
-    ]
+    ],
+    "project": null
   },
   "issues": [],
   "refused": null,
@@ -267,7 +263,6 @@
     "kind": "first"
   },
   "threads": [],
-  "newLinks": [],
   "takesComment": false,
   "newest": {
     "number": 1,

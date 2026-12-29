@@ -37,6 +37,7 @@ export {
   renderChapter,
   renderScene,
   traceScene,
+  exampleCards,
   renderThumbnail,
   withProjectFonts,
 } from "./chapter-run.ts";

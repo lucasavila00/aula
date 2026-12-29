@@ -7,12 +7,16 @@ import type { CloudDecl } from "./app.ts";
 import type { Calendar } from "./calendar.ts";
 import type {
   ChapterChange,
+  ChapterPart,
   Check,
   Finding,
   OpenIssue,
   Platform,
+  PlaylistChange,
+  PlaylistPart,
   RunState,
   VideoChange,
+  VideoPart,
 } from "./generated/contract.ts";
 
 /** An issue, in each list of issues. */
@@ -124,35 +128,59 @@ export const dayTime = (time: string): string => `${day(time)}, ${hour(time)}`;
 /** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
-/** The chapters of one video, in one line: "5 chapters: 3 changed, 1 new, 1 unchanged." */
-export function videoChangesLine(video: VideoChange): string {
-  const count = (state: ChapterChange["state"]): number =>
-    video.chapters.filter((chapter) => chapter.state === state).length;
-  const parts = [
-    count("changed") > 0 ? `${String(count("changed"))} changed` : null,
-    count("new") > 0 ? `${String(count("new"))} new` : null,
-    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
-    count("same") > 0 ? `${String(count("same"))} unchanged` : null,
-  ].filter((part) => part != null);
-  return `${plural(video.chapters.length, "chapter", "chapters")}: ${parts.join(", ")}.`;
-}
+/** The part of a video that is not the same. */
+export const VIDEO_PART: { readonly [Part in VideoPart]: string } = {
+  title: "Title",
+  description: "Description",
+  narrator: "Narrator",
+  voices: "Voices",
+  thumbnail: "Thumbnail",
+  titleCard: "Title card",
+  music: "Music",
+  captions: "Captions",
+  playlist: "Playlist",
+  id: "Id",
+  chapterOrder: "Order of the chapters",
+  settings: "Other settings",
+};
 
-/** The line of a video row: "3 chapters changed, 1 new", or "1 chapter · 0:21". */
-export function videoRowLine(video: VideoChange, many: boolean): string {
-  if (many || video.state === "new" || video.state === "removed") {
-    const chapters = plural(video.chapters.length, "chapter", "chapters");
-    const narration = video.chapters.filter((chapter) => chapter.narration).length;
-    if (many && narration > 0) return `${chapters} · narration changed in ${String(narration)}`;
-    return `${chapters} · ${clockOf(video.seconds)}`;
-  }
-  const count = (state: ChapterChange["state"]): number =>
-    video.chapters.filter((chapter) => chapter.state === state).length;
-  const parts = [
-    count("changed") > 0 ? `${plural(count("changed"), "chapter", "chapters")} changed` : null,
-    count("new") > 0 ? `${String(count("new"))} new` : null,
-    count("removed") > 0 ? `${String(count("removed"))} removed` : null,
-  ].filter((part) => part != null);
-  return parts.join(", ");
+const CHAPTER_PART: { readonly [Part in ChapterPart]: string } = {
+  heading: "Heading",
+  narration: "Narration",
+  picture: "Picture",
+  timing: "Timing or pronunciation",
+  moveText: "Text of a move",
+};
+
+export const PLAYLIST_PART: { readonly [Part in PlaylistPart]: string } = {
+  title: "Title",
+  description: "Description",
+  videoOrder: "Order of the videos",
+};
+
+/** The names of parts in one line: "Title, narrator". */
+const partsLine = (names: readonly string[]): string =>
+  names.map((name, at) => (at === 0 ? name : name.toLowerCase())).join(", ");
+
+/** What is not the same in a chapter: "Narration, picture". */
+export const chapterLine = ({ parts }: ChapterChange): string => partsLine(parts.map((part) => CHAPTER_PART[part]));
+
+/** What is not the same in a playlist, without the parts whose old and new text show below: "Order of the videos". */
+export const playlistLine = ({ parts }: PlaylistChange): string =>
+  partsLine(
+    parts.filter(({ before, after }) => before == null && after == null).map(({ part }) => PLAYLIST_PART[part]),
+  );
+
+/** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
+export function videoRowLine(video: VideoChange): string {
+  if (video.state !== "changed")
+    return `${plural(video.chapters.length, "chapter", "chapters")} · ${clockOf(video.seconds)}`;
+  const counts = (["changed", "added", "removed"] as const)
+    .map((state) => ({ state, count: video.chapters.filter((chapter) => chapter.state === state).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ state, count }, at) => `${at === 0 ? plural(count, "chapter", "chapters") : String(count)} ${state}`);
+  const parts = partsLine(video.parts.map(({ part }) => VIDEO_PART[part]));
+  return [counts.join(", "), parts].filter((text) => text !== "").join(" · ");
 }
 
 /** Who did something: the person on a page, or the agent of the person with a tool. */

@@ -4,7 +4,7 @@ use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
-use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
+use aula_cloud_store::stored::{SITES, SiteFile};
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
 use aula_site::link_id;
@@ -117,8 +117,7 @@ impl GitBuild {
         let summary = match site_before(&mut *change, project, *number).await? {
             Some(before) => {
                 let before = self.site(&before).await?;
-                let changes = site.changes_from(Some(&before)).into_iter().map(|(_, state)| state);
-                changes_line(&changes.collect::<Vec<_>>())
+                site.changes_from(Some(&before)).line()
             }
             None => "The first version.".to_owned(),
         };

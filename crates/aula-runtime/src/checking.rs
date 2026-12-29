@@ -22,18 +22,18 @@ use aula_check::project::project_facts;
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep, RulesVideo,
+    CardStep, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep, RulesVideo,
     ThumbnailDrawn, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::timeline_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, SnapshotChapter, SnapshotMusic,
-    VideoOutcome,
+    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter,
+    SnapshotMusic, VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_command::{Command, CommandName};
-use aula_contract::{Finding, SPEECH_FOLDER, SnapshotVideo};
+use aula_contract::{Finding, SPEECH_FOLDER, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
@@ -154,7 +154,7 @@ struct ProjectChecked {
     /// The videos, for a build whose check found no error.
     videos: Vec<Arc<Written>>,
     /// What each of `videos` says and shows, for `aula build-cloud`.
-    texts: Vec<SnapshotVideo>,
+    texts: Vec<(SnapshotVideo, SiteSettings)>,
 }
 
 /// What a check of a project checks.
@@ -328,6 +328,14 @@ impl Checking {
         let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
         let (ThumbnailDrawn { diagnostics, pictures }, bytes, last) = self.step(&step).await?;
         Ok((Scene::of(bytes, pictures).ok_or(diagnostics), last))
+    }
+
+    /// The scenes of the default card of the video `id` with the text of an example. A video with its own card has none.
+    async fn card_of(&self, id: &str) -> Result<Option<ExampleCard>, Failed> {
+        let step = ProjectStep::Card(CardStep { video: id });
+        let ((), bytes, _) = self.step(&step).await?;
+        let mut scenes = bytes.into_iter();
+        Ok(scenes.next().zip(scenes.next()).map(|(title, chapter)| ExampleCard { title, chapter }))
     }
 
     /// Draws the thumbnails of the videos `ids` into `to`, and says whether one of them stopped the engine: the next ones then
@@ -549,7 +557,12 @@ impl Checking {
                     Some(thumbnail) => Some(thumbnail.get().await?),
                     None => None,
                 };
+                let card = match &said {
+                    Some(_) => self.card_of(id).await?,
+                    None => None,
+                };
                 let said = said.map(|(video, mut bytes)| {
+                    bytes.card = card;
                     if let Some(Ok(scene)) = drawn.as_deref() {
                         bytes.thumbnail.clone_from(&scene.bytes);
                     }

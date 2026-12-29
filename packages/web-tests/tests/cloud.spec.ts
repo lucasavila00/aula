@@ -1069,9 +1069,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect((await draftOf("finance", name)).split("\n")).toEqual([
           `${draftName} (${name}) in acme/finance: revision 1 @${commit}, pushed by alice@example.com`,
           passed(await numbersOf(financeId, commit, 1)),
-          "  changes 2 videos. There is no version to compare with",
-          `    new two-columns "${heading}": ${preview(name, "two-columns")}`,
-          `    new two-columns-short "Two Columns Short": ${preview(name, "two-columns-short")}`,
+          "  the first version: 2 videos added.",
+          `    added two-columns "${heading}": ${preview(name, "two-columns")}`,
+          `    added two-columns-short "Two Columns Short": ${preview(name, "two-columns-short")}`,
           `  draft page: ${ORG}/projects/finance/drafts/${name}`,
         ]);
       }
@@ -1095,7 +1095,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const run = await runOf(financeId, commits["warned"] ?? "", 1);
       expect(warned).toContain(`)
   2 warnings: call warnings with run ${String(run)}, correct those that are right, and push again
-  changes 2 videos`);
+  the first version: 2 videos added.`);
       const slow = {
         chapterNumber: 1,
         message: "part 1 is slow",
@@ -3579,6 +3579,35 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /version \d+ is not in this draft: ask your agent to update the draft, then review its changes again/,
     );
     expect(main()).toBe(merge);
+  });
+
+  await step("a draft that replaces a video shows one added and one removed, and Watch plays each one", async () => {
+    const replaced = "alice/replaced";
+    await branch(replaced, main(), async () => {
+      await edit("aula.json", linkIdOf("finance", "two-columns-short"), linkIdOf("finance", "the-gap"));
+      await edit("aula.json", '"id": "two-columns-short"', '"id": "the-gap"');
+      await edit("aula.json", '"Two Columns Short"', '"The Gap"');
+    });
+    const line = "1 video added, 1 removed, 1 unchanged.";
+    await expect
+      .poll(async () => await draftOf("finance", replaced), { timeout: 180_000, intervals: [2000] })
+      .toContain(`  changes from version 3: ${line}\n`);
+    const removed = `${ORG}/projects/finance/history/3/videos/two-columns-short`;
+    expect(await draftOf("finance", replaced)).toContain(
+      `    added the-gap "The Gap": ${preview(replaced, "the-gap")}\n    removed two-columns-short "Two Columns Short": ${removed}\n`,
+    );
+    for (const [group, name, video] of [
+      ["Added", "The Gap", preview(replaced, "the-gap")],
+      ["Removed", "Two Columns Short", removed],
+    ] as const) {
+      await page.goto(`${ORG}/projects/finance/drafts/${replaced}`);
+      await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText(line);
+      const rows = page.getByRole("region", { name: group, exact: true }).getByRole("listitem", { name });
+      await expect(rows).toHaveCount(1);
+      await rows.getByRole("link", { name: "Watch", exact: true }).click();
+      await page.waitForURL(video);
+      await plays(page);
+    }
   });
 
   await step("Close ends a draft: a push opens it again", async () => {

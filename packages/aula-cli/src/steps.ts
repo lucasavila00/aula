@@ -5,6 +5,7 @@
 import {
   checkFonts,
   checkLexicon,
+  exampleCards,
   type LazyVideo,
   noticeText,
   projectFindings,
@@ -182,6 +183,10 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
     if (step.step === "list") return { value: { _tag: "Right", right: list() } };
     if (step.step === "load") return { value: { _tag: "Right", right: await load(step) } };
     if (step.step === "thumbnail") return await thumbnail(step.video);
+    if (step.step === "card") {
+      const scenes = exampleCards(video(step.video), { host });
+      return { value: { _tag: "Right", right: null }, bytes: scenes.map((scene) => scene.bytes) };
+    }
     if (step.step === "slide-texts") {
       const { chapters: texts, seconds } = step;
       const scenes = slideTextScenes(capabilities, video(step.video), texts, seconds, host);

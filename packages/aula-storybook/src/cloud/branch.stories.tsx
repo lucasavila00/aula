@@ -44,7 +44,6 @@ import {
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
-  branchNewLink,
   branchOutOfDate,
   branchOutOfDateBuilding,
   branchPublishRefused,
@@ -116,8 +115,6 @@ export const LongNames: Story = { args: branchLongNames, play: showVideos };
 /** Another draft was published: this one does not have the newest version. */
 export const OutOfDate: Story = { args: branchOutOfDate };
 export const OutOfDateBuilding: Story = { args: branchOutOfDateBuilding };
-/** Publish changes the link of a video. */
-export const NewLink: Story = { args: branchNewLink };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
 /** Shows a tab. */
 const showTab =

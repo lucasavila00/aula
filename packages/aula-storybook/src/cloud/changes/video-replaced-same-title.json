@@ -5,8 +5,9 @@
     "number": 1
   },
   "changes": {
-    "line": "Every video changed: 2 videos, 14 chapters. The picture changed in 0 chapters, the narration in 0.",
-    "many": true,
+    "line": "1 video added, 1 removed.",
+    "many": false,
+    "project": null,
     "videos": [
       {
         "chapters": [
@@ -18,7 +19,7 @@
             "heading": "Start",
             "id": "start",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=start",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -32,11 +33,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=start.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -46,7 +47,7 @@
             "heading": "The door",
             "id": "the-door",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-door",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -60,11 +61,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-door.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -74,7 +75,7 @@
             "heading": "The desk",
             "id": "the-desk",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-desk",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -88,11 +89,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-desk.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -102,7 +103,7 @@
             "heading": "The safe",
             "id": "the-safe",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-safe",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -116,11 +117,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-safe.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -130,7 +131,7 @@
             "heading": "The screens",
             "id": "the-screens",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-screens",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -144,11 +145,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-screens.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -158,7 +159,7 @@
             "heading": "The people",
             "id": "the-people",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-people",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -172,11 +173,11 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=the-people.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           },
           {
             "fingerprint": {
@@ -186,7 +187,7 @@
             "heading": "End",
             "id": "end",
             "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=end",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -200,23 +201,19 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs?at=end.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/video-replaced-same-title/changes/the-new-tour/feature/add-docs",
         "id": "the-new-tour",
         "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs",
+        "parts": [],
         "seconds": 46.9,
-        "state": "new",
+        "state": "added",
         "title": "The old tour"
       },
       {
@@ -229,7 +226,7 @@
             "heading": "Start",
             "id": "start",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -246,7 +243,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -257,7 +254,7 @@
             "heading": "The door",
             "id": "the-door",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -274,7 +271,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -285,7 +282,7 @@
             "heading": "The desk",
             "id": "the-desk",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -302,7 +299,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -313,7 +310,7 @@
             "heading": "The safe",
             "id": "the-safe",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -330,7 +327,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -341,7 +338,7 @@
             "heading": "The screens",
             "id": "the-screens",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -358,7 +355,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -369,7 +366,7 @@
             "heading": "The people",
             "id": "the-people",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -386,7 +383,7 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           },
           {
@@ -397,7 +394,7 @@
             "heading": "End",
             "id": "end",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": null,
@@ -414,24 +411,19 @@
                 "state": "removed"
               }
             ],
-            "picture": false,
+            "parts": [],
             "state": "removed"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/video-replaced-same-title/changes/the-old-tour/feature/add-docs",
         "id": "the-old-tour",
         "link": "http://app.test/acme/projects/video-replaced-same-title/history/1/videos/the-old-tour",
+        "parts": [],
         "seconds": 46.5,
         "state": "removed",
         "title": "The old tour"
       }
     ]
   },
-  "newLinks": [],
   "notPublishable": null
 }

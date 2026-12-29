@@ -1,101 +1,117 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: "5 videos: 1 new, 1 changed, 1 removed, 2 unchanged."
-  - list:
-    - listitem:
-      - link "First Video":
-        - /url: /acme/projects/all-kinds/changes/first-video/feature/add-docs
-      - button "Show First Video"
-      - text: new 1 chapter · 0:08
-      - link "Watch":
-        - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs
-    - listitem:
-      - link "Compound interest":
-        - /url: /acme/projects/all-kinds/changes/compound-interest/feature/add-docs
-      - button "Hide Compound interest" [expanded]
-      - text: changed 2 chapters changed, 1 new
-      - link "Watch":
-        - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs
-      - list:
-        - listitem "Chapter What interest is":
-          - text: What interest is
-          - button "1 paragraph unchanged"
-          - paragraph:
-            - text: "Before: 0:09 Interest is the price of"
-            - mark: money.
-          - paragraph:
-            - text: "Now:"
-            - link "0:09":
-              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.2
-            - text: Interest is the price of
-            - mark: time.
-          - paragraph:
-            - text: "Before: 0:11"
-            - mark: You
-            - mark: pay
-            - mark: it
-            - mark: every
-            - mark: month,
-            - mark: and
-            - text: the
-            - mark: bank
-            - mark: keeps
-            - text: a
-            - mark: part
-            - mark: of
-            - mark: it.
-            - mark: The
-            - mark: part
-            - text: is
-            - mark: small at first.
-          - paragraph:
-            - text: "Now:"
-            - link "0:11":
-              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.3
-            - mark: Think of a house. At first,
-            - mark: most
-            - mark: of
-            - mark: what
-            - mark: you pay
-            - mark: is
-            - text: the
-            - mark: price
-            - mark: of
-            - text: a
-            - mark: loan,
-            - mark: and
-            - mark: only
-            - mark: a
-            - mark: little
-            - text: is
-            - mark: yours.
-          - paragraph: "Before: 0:19 This is a reserve."
-          - button "1 paragraph unchanged"
-          - paragraph:
-            - text: "Now:"
-            - link "0:23":
-              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.5
-            - text: You pay it each year.
-          - button "2 paragraphs unchanged"
-        - listitem "Chapter The formula":
-          - text: The formula Picture changed
-          - link "Watch the chapter":
-            - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
-        - listitem:
-          - paragraph: Doubling time — unchanged
-        - listitem "Chapter An example":
-          - text: An example new
-          - paragraph:
-            - text: "Now:"
-            - link "0:47":
-              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=an-example.1
-            - text: Put 100 in the bank.
-    - listitem: Simple interest — unchanged
-    - listitem: Your first budget — unchanged
-    - listitem:
-      - link "What inflation is":
-        - /url: /acme/projects/all-kinds/changes/what-inflation-is/feature/add-docs
-      - button "Show What inflation is"
-      - text: removed 3 chapters · 0:23
-      - link "Watch":
-        - /url: http://app.test/acme/projects/all-kinds/history/1/videos/what-inflation-is
+  - paragraph: 1 video added, 1 removed, 1 changed, 2 unchanged.
+  - region "Added":
+    - heading "Added" [level=2]
+    - text: "1"
+    - list:
+      - listitem "First Video":
+        - link "First Video":
+          - /url: /acme/projects/all-kinds/changes/first-video/feature/add-docs
+        - button "Show First Video"
+        - text: Added 1 chapter · 0:08
+        - link "Watch":
+          - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs
+  - region "Removed":
+    - heading "Removed" [level=2]
+    - text: "1"
+    - list:
+      - listitem "What inflation is":
+        - link "What inflation is":
+          - /url: /acme/projects/all-kinds/changes/what-inflation-is/feature/add-docs
+        - button "Show What inflation is"
+        - text: Removed 3 chapters · 0:23
+        - link "Watch":
+          - /url: http://app.test/acme/projects/all-kinds/history/1/videos/what-inflation-is
+  - region "Changed":
+    - heading "Changed" [level=2]
+    - text: "1"
+    - list:
+      - listitem "Compound interest":
+        - link "Compound interest":
+          - /url: /acme/projects/all-kinds/changes/compound-interest/feature/add-docs
+        - button "Hide Compound interest" [expanded]
+        - text: Changed 2 chapters changed, 1 added
+        - link "Watch":
+          - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs
+        - list:
+          - listitem "Chapter What interest is":
+            - text: What interest is Changed Narration
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is
+            - button "1 paragraph unchanged"
+            - paragraph:
+              - text: "Before: 0:09 Interest is the price of"
+              - mark: money.
+            - paragraph:
+              - text: "Now:"
+              - link "0:09":
+                - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.2
+              - text: Interest is the price of
+              - mark: time.
+            - paragraph:
+              - text: "Before: 0:11"
+              - mark: You
+              - mark: pay
+              - mark: it
+              - mark: every
+              - mark: month,
+              - mark: and
+              - text: the
+              - mark: bank
+              - mark: keeps
+              - text: a
+              - mark: part
+              - mark: of
+              - mark: it.
+              - mark: The
+              - mark: part
+              - text: is
+              - mark: small at first.
+            - paragraph:
+              - text: "Now:"
+              - link "0:11":
+                - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.3
+              - mark: Think of a house. At first,
+              - mark: most
+              - mark: of
+              - mark: what
+              - mark: you pay
+              - mark: is
+              - text: the
+              - mark: price
+              - mark: of
+              - text: a
+              - mark: loan,
+              - mark: and
+              - mark: only
+              - mark: a
+              - mark: little
+              - text: is
+              - mark: yours.
+            - paragraph: "Before: 0:19 This is a reserve."
+            - button "1 paragraph unchanged"
+            - paragraph:
+              - text: "Now:"
+              - link "0:23":
+                - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.5
+              - text: You pay it each year.
+            - button "2 paragraphs unchanged"
+          - listitem "Chapter The formula":
+            - text: The formula Changed Picture
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
+          - listitem:
+            - button "1 chapter unchanged"
+          - listitem "Chapter An example":
+            - text: An example Added
+            - link "Watch the chapter":
+              - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=an-example
+            - paragraph:
+              - text: "Now:"
+              - link "0:47":
+                - /url: http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs?at=an-example.1
+              - text: Put 100 in the bank.
+  - region "Unchanged":
+    - heading "Unchanged 2" [level=2]:
+      - button "Unchanged 2"

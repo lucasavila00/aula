@@ -5,8 +5,9 @@
     "number": 1
   },
   "changes": {
-    "line": "5 videos: 1 new, 1 changed, 1 removed, 2 unchanged.",
+    "line": "1 video added, 1 removed, 1 changed, 2 unchanged.",
     "many": false,
+    "project": null,
     "videos": [
       {
         "chapters": [
@@ -18,7 +19,7 @@
             "heading": "Hello, and all the other things that this long chapter says",
             "id": "hello",
             "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs?at=hello",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -32,24 +33,115 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs?at=hello.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/long-titles/changes/first-video/feature/add-docs",
         "id": "first-video",
         "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/first-video/feature/add-docs",
+        "parts": [],
         "seconds": 8.5,
-        "state": "new",
+        "state": "added",
         "title": "First Video: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The same bread, and all the other things that this long chapter says",
+            "id": "the-same-bread",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bread costs more than last year."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A basket of things, and all the other things that this long chapter says",
+            "id": "a-basket-of-things",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 12.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Take the price of a full basket."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Your salary, and all the other things that this long chapter says",
+            "id": "your-salary",
+            "link": null,
+            "oldHeading": null,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 19.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A salary that stays the same buys less."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "parts": [],
+            "state": "removed"
+          }
+        ],
+        "href": "/acme/projects/long-titles/changes/what-inflation-is/feature/add-docs",
+        "id": "what-inflation-is",
+        "link": "http://app.test/acme/projects/long-titles/history/1/videos/what-inflation-is",
+        "parts": [],
+        "seconds": 23.3,
+        "state": "removed",
+        "title": "What inflation is: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
       },
       {
         "chapters": [
@@ -61,7 +153,7 @@
             "heading": "What interest is, and all the other things that this long chapter says",
             "id": "what-interest-is",
             "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
-            "narration": true,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -393,7 +485,7 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.5",
-                "state": "new"
+                "state": "added"
               },
               {
                 "after": {
@@ -440,7 +532,9 @@
                 "state": "same"
               }
             ],
-            "picture": false,
+            "parts": [
+              "narration"
+            ],
             "state": "changed"
           },
           {
@@ -451,32 +545,11 @@
             "heading": "The formula, and all the other things that this long chapter says",
             "id": "the-formula",
             "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": {
-                  "seconds": 35.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The formula has three letters."
-                    }
-                  ]
-                },
-                "before": {
-                  "seconds": 33.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The formula has three letters."
-                    }
-                  ]
-                },
-                "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula.1",
-                "state": "same"
-              }
+            "oldHeading": null,
+            "paragraphs": [],
+            "parts": [
+              "picture"
             ],
-            "picture": true,
             "state": "changed"
           },
           {
@@ -487,9 +560,9 @@
             "heading": "Doubling time, and all the other things that this long chapter says",
             "id": "doubling-time",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -500,7 +573,7 @@
             "heading": "An example, and all the other things that this long chapter says",
             "id": "an-example",
             "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=an-example",
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [
               {
                 "after": {
@@ -514,21 +587,17 @@
                 },
                 "before": null,
                 "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs?at=an-example.1",
-                "state": "new"
+                "state": "added"
               }
             ],
-            "picture": false,
-            "state": "new"
+            "parts": [],
+            "state": "added"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/long-titles/changes/compound-interest/feature/add-docs",
         "id": "compound-interest",
         "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/compound-interest/feature/add-docs",
+        "parts": [],
         "seconds": 50.1,
         "state": "changed",
         "title": "Compound interest: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
@@ -543,9 +612,9 @@
             "heading": "A fee for a loan, and all the other things that this long chapter says",
             "id": "a-fee-for-a-loan",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -556,9 +625,9 @@
             "heading": "Ten years, and all the other things that this long chapter says",
             "id": "ten-years",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -569,20 +638,16 @@
             "heading": "An easy sum, and all the other things that this long chapter says",
             "id": "an-easy-sum",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/long-titles/changes/simple-interest/feature/add-docs",
         "id": "simple-interest",
         "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/simple-interest/feature/add-docs",
+        "parts": [],
         "seconds": 21.7,
         "state": "same",
         "title": "Simple interest: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
@@ -597,9 +662,9 @@
             "heading": "What comes in, and all the other things that this long chapter says",
             "id": "what-comes-in",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           },
           {
@@ -610,125 +675,21 @@
             "heading": "What goes out, and all the other things that this long chapter says",
             "id": "what-goes-out",
             "link": null,
-            "narration": false,
+            "oldHeading": null,
             "paragraphs": [],
-            "picture": false,
+            "parts": [],
             "state": "same"
           }
         ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
         "href": "/acme/projects/long-titles/changes/your-first-budget/feature/add-docs",
         "id": "your-first-budget",
         "link": "http://app.test/acme/projects/long-titles/revisions/1/videos/your-first-budget/feature/add-docs",
+        "parts": [],
         "seconds": 14.1,
         "state": "same",
         "title": "Your first budget: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
-      },
-      {
-        "chapters": [
-          {
-            "fingerprint": {
-              "after": null,
-              "before": null
-            },
-            "heading": "The same bread, and all the other things that this long chapter says",
-            "id": "the-same-bread",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 5.5,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "The bread costs more than last year."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          },
-          {
-            "fingerprint": {
-              "after": null,
-              "before": null
-            },
-            "heading": "A basket of things, and all the other things that this long chapter says",
-            "id": "a-basket-of-things",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 12.3,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "Take the price of a full basket."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          },
-          {
-            "fingerprint": {
-              "after": null,
-              "before": null
-            },
-            "heading": "Your salary, and all the other things that this long chapter says",
-            "id": "your-salary",
-            "link": null,
-            "narration": false,
-            "paragraphs": [
-              {
-                "after": null,
-                "before": {
-                  "seconds": 19.1,
-                  "text": [
-                    {
-                      "changed": false,
-                      "text": "A salary that stays the same buys less."
-                    }
-                  ]
-                },
-                "link": null,
-                "state": "removed"
-              }
-            ],
-            "picture": false,
-            "state": "removed"
-          }
-        ],
-        "head": {
-          "after": null,
-          "before": null,
-          "changed": false
-        },
-        "href": "/acme/projects/long-titles/changes/what-inflation-is/feature/add-docs",
-        "id": "what-inflation-is",
-        "link": "http://app.test/acme/projects/long-titles/history/1/videos/what-inflation-is",
-        "seconds": 23.3,
-        "state": "removed",
-        "title": "What inflation is: Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests"
       }
     ]
   },
-  "newLinks": [],
   "notPublishable": null
 }

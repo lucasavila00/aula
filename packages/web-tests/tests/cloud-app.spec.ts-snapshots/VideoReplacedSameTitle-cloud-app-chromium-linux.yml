@@ -1,18 +1,25 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: "Every video changed: 2 videos, 14 chapters. The picture changed in 0 chapters, the narration in 0."
-  - list:
-    - listitem:
-      - link "The old tour":
-        - /url: /acme/projects/video-replaced-same-title/changes/the-new-tour/feature/add-docs
-      - button "Show The old tour"
-      - text: 7 chapters · 0:46
-      - link "Watch":
-        - /url: http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs
-    - listitem:
-      - link "The old tour":
-        - /url: /acme/projects/video-replaced-same-title/changes/the-old-tour/feature/add-docs
-      - button "Show The old tour"
-      - text: 7 chapters · 0:46
-      - link "Watch":
-        - /url: http://app.test/acme/projects/video-replaced-same-title/history/1/videos/the-old-tour
+  - paragraph: 1 video added, 1 removed.
+  - region "Added":
+    - heading "Added" [level=2]
+    - text: "1"
+    - list:
+      - listitem "The old tour":
+        - link "The old tour":
+          - /url: /acme/projects/video-replaced-same-title/changes/the-new-tour/feature/add-docs
+        - button "Show The old tour"
+        - text: Added 7 chapters · 0:46
+        - link "Watch":
+          - /url: http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs
+  - region "Removed":
+    - heading "Removed" [level=2]
+    - text: "1"
+    - list:
+      - listitem "The old tour":
+        - link "The old tour":
+          - /url: /acme/projects/video-replaced-same-title/changes/the-old-tour/feature/add-docs
+        - button "Show The old tour"
+        - text: Removed 7 chapters · 0:46
+        - link "Watch":
+          - /url: http://app.test/acme/projects/video-replaced-same-title/history/1/videos/the-old-tour

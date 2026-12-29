@@ -1,21 +1,28 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: "5 videos: 2 removed, 3 unchanged."
-  - list:
-    - listitem: Compound interest — unchanged
-    - listitem: Simple interest — unchanged
-    - listitem: Your first budget — unchanged
-    - listitem:
-      - link "What a bond is":
-        - /url: /acme/projects/playlist-removed/changes/what-a-bond-is/feature/add-docs
-      - button "Show What a bond is"
-      - text: removed 2 chapters · 0:14
-      - link "Watch":
-        - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-bond-is
-    - listitem:
-      - link "What a share is":
-        - /url: /acme/projects/playlist-removed/changes/what-a-share-is/feature/add-docs
-      - button "Show What a share is"
-      - text: removed 2 chapters · 0:14
-      - link "Watch":
-        - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-share-is
+  - paragraph: 2 videos removed, 3 unchanged. The project changed.
+  - region "Removed":
+    - heading "Removed" [level=2]
+    - text: "2"
+    - list:
+      - listitem "What a bond is":
+        - link "What a bond is":
+          - /url: /acme/projects/playlist-removed/changes/what-a-bond-is/feature/add-docs
+        - button "Show What a bond is"
+        - text: Removed 2 chapters · 0:14
+        - link "Watch":
+          - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-bond-is
+      - listitem "What a share is":
+        - link "What a share is":
+          - /url: /acme/projects/playlist-removed/changes/what-a-share-is/feature/add-docs
+        - button "Show What a share is"
+        - text: Removed 2 chapters · 0:14
+        - link "Watch":
+          - /url: http://app.test/acme/projects/playlist-removed/history/1/videos/what-a-share-is
+  - region "Unchanged":
+    - heading "Unchanged 3" [level=2]:
+      - button "Unchanged 3"
+  - region "Project":
+    - heading "Project" [level=2]
+    - list:
+      - listitem: Playlist Investing Removed
