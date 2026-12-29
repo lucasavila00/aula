@@ -150,7 +150,6 @@ export function StateLabel({
       to="/{org}/projects/{address}/runs/{run}"
       params={{ org: run.org, address: run.address, run: run.run }}
       {...box}
-      onClick={(event) => event.stopPropagation()}
     >
       {look}
     </InertiaLink>
@@ -172,7 +171,7 @@ export function RunStateLabel({
   readonly address: string;
   /** Null: the commit has no build. */
   readonly run: (Pick<RunRow, "run" | "state"> & Progress & Partial<Pick<RunRow, "warningCount">>) | null | undefined;
-  /** Whether a click opens the run. Not on the page of the run. */
+  /** Whether it is a link to the run. Not on the page of the run, and not in a row that opens the run. */
   readonly link: boolean;
   readonly word?: Word | null | undefined;
   /** As in `StateLabel`. */
@@ -207,12 +206,9 @@ export function RunStateLabel({
 export function RunLink({
   capabilities,
   run: { org, address, run },
-  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Pick<RunRow, "org" | "address" | "run">;
-  /** The words of the search of the list. */
-  readonly words?: readonly string[] | null | undefined;
 }) {
   return (
     <Link
@@ -222,11 +218,10 @@ export function RunLink({
           capabilities={capabilities}
           to="/{org}/projects/{address}/runs/{run}"
           params={{ org, address, run }}
-          onClick={(event) => event.stopPropagation()}
         />
       }
     >
-      <Marked text={`Run ${String(run)}`} words={words} />
+      Run {run}
     </Link>
   );
 }
@@ -243,7 +238,7 @@ export function CommitRef({
   readonly org: string;
   readonly address: string;
   readonly commit: string;
-  /** False on the page of the commit: a click does nothing. */
+  /** False on the page of the commit, and in a row that opens the commit. */
   readonly link?: boolean | null | undefined;
 }) {
   const box = "inline-flex flex-none items-center gap-1 align-middle font-mono text-[13px] whitespace-nowrap";
@@ -270,7 +265,6 @@ export function CommitRef({
           capabilities={capabilities}
           to="/{org}/projects/{address}/commit/{commit}"
           params={{ org, address, commit }}
-          onClick={(event) => event.stopPropagation()}
         />
       }
     >
@@ -286,6 +280,7 @@ export function BranchRef({
   address,
   branch,
   words,
+  link,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
@@ -293,22 +288,33 @@ export function BranchRef({
   readonly branch: string;
   /** The words of the search of the list. */
   readonly words?: readonly string[] | null | undefined;
+  /** False in a row that opens the draft. */
+  readonly link?: boolean | null | undefined;
 }) {
-  const link =
-    branch === "main"
-      ? ({ to: "/{org}/projects/{address}", params: { org, address } } as const)
-      : ({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org, address, branch } } as const);
-  return (
-    <Link
-      variant="plain"
-      render={<InertiaLink capabilities={capabilities} {...link} onClick={(event) => event.stopPropagation()} />}
-      className="inline-flex h-5 max-w-80 min-w-0 items-center gap-1 rounded-md bg-kumo-info-tint px-1.5 align-middle font-mono text-[13px] upto640:max-w-full"
-      title={branch}
-    >
+  const box =
+    "inline-flex h-5 max-w-80 min-w-0 items-center gap-1 rounded-md bg-kumo-info-tint px-1.5 align-middle font-mono text-[13px] upto640:max-w-full";
+  const look = (
+    <>
       <GitBranchIcon size={14} aria-hidden="true" className="flex-none" />
       <span className="truncate">
         <Marked text={branch} words={words} />
       </span>
+    </>
+  );
+  if (link === false) {
+    return (
+      <span className={box} title={branch}>
+        {look}
+      </span>
+    );
+  }
+  const page =
+    branch === "main"
+      ? ({ to: "/{org}/projects/{address}", params: { org, address } } as const)
+      : ({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org, address, branch } } as const);
+  return (
+    <Link variant="plain" render={<InertiaLink capabilities={capabilities} {...page} />} className={box} title={branch}>
+      {look}
     </Link>
   );
 }

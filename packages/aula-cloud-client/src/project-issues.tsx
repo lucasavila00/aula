@@ -2,7 +2,6 @@
 // open ones of all the projects. The server gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
 import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -11,12 +10,12 @@ import { DraftLink } from "./draft-link.tsx";
 import type { IssuesProps, IssueView, ListedIssue } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
+import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { Marked } from "./marked.tsx";
-import { ITEM, MessageText } from "./message.tsx";
+import { MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { oldParagraph } from "./page-texts.ts";
-import { WHOLE_ROW } from "./part.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { type SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
@@ -48,14 +47,10 @@ function Place({
       <>
         <p className="m-0">
           {project}
-          <InertiaLink
-            capabilities={capabilities}
-            href={at.link}
-            className={`font-medium text-kumo-default ${WHOLE_ROW}`}
-          >
+          <RowLink capabilities={capabilities} href={at.link}>
             <Marked text={title} words={words} />
             {at.seconds != null && ` · ${clockOf(at.seconds)}`}
-          </InertiaLink>
+          </RowLink>
         </p>
         <p className="m-0">
           <Marked text={`“${paragraph}”`} words={words} />
@@ -113,7 +108,9 @@ function Closing({
   return state.drafts.map(({ branch, name }) => (
     <p key={branch} className="m-0">
       The draft{" "}
-      <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} words={words} />{" "}
+      <RowPart inText>
+        <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} words={words} />
+      </RowPart>{" "}
       closes it when it is published.
     </p>
   ));
@@ -186,10 +183,7 @@ export function ProjectIssues({
       ) : (
         <LayerCard render={<ul />}>
           {issues.items.map((issue) => (
-            <li
-              key={issue.id}
-              className={`relative isolate px-4 py-3 ${ITEM} ${issue.at.kind === "sentence" ? "hover:bg-kumo-tint" : ""}`}
-            >
+            <LinkRow key={issue.id} as="li">
               <MessageText
                 text={issue.text}
                 said={issue}
@@ -214,10 +208,7 @@ export function ProjectIssues({
                 }
                 menu={
                   archived || issue.state.kind === "closed" ? null : (
-                    <span
-                      // Above the link of the whole row (`WHOLE_ROW`), which is after it.
-                      className="relative z-1 flex"
-                    >
+                    <RowPart>
                       <MoreMenu name={`the issue of ${issue.person}`}>
                         {issue.at.kind !== "noVideo" && (
                           <DropdownMenu.Item
@@ -236,11 +227,11 @@ export function ProjectIssues({
                         )}
                         <DropdownMenu.Item onClick={() => close(issue.address, issue)}>Close</DropdownMenu.Item>
                       </MoreMenu>
-                    </span>
+                    </RowPart>
                   )
                 }
               />
-            </li>
+            </LinkRow>
           ))}
         </LayerCard>
       )}

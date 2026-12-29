@@ -7,6 +7,7 @@ import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { ClosedIssue, ClosedIssues, IssueAnswer, IssueView } from "./generated/contract.ts";
 import { DraftLink } from "./draft-link.tsx";
 import { EmptyList, type ListChoice } from "./list-head.tsx";
+import { RowPart } from "./link-row.tsx";
 import { Marked } from "./marked.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
@@ -96,33 +97,35 @@ export function Answer({
           {ofProject ? (
             <>
               The draft{" "}
-              <DraftLink
-                capabilities={capabilities}
-                org={org}
-                address={address}
-                branch={answer.branch}
-                name={answer.name}
-                words={words}
-              />{" "}
+              <RowPart inText>
+                <DraftLink
+                  capabilities={capabilities}
+                  org={org}
+                  address={address}
+                  branch={answer.branch}
+                  name={answer.name}
+                  words={words}
+                />
+              </RowPart>{" "}
               fixed it in{" "}
             </>
           ) : (
             "Fixed in "
           )}
-          <Link
-            variant="plain"
-            // Above the link of the whole row (`WHOLE_ROW`).
-            className="relative"
-            render={
-              <InertiaLink
-                capabilities={capabilities}
-                to="/{org}/projects/{address}/history/{version}"
-                params={{ org, address, version: answer.version }}
-              />
-            }
-          >
-            <Marked text={`version ${String(answer.version)}`} words={words} />
-          </Link>{" "}
+          <RowPart inText>
+            <Link
+              variant="plain"
+              render={
+                <InertiaLink
+                  capabilities={capabilities}
+                  to="/{org}/projects/{address}/history/{version}"
+                  params={{ org, address, version: answer.version }}
+                />
+              }
+            >
+              <Marked text={`version ${String(answer.version)}`} words={words} />
+            </Link>
+          </RowPart>{" "}
           <span className="text-[13px] text-kumo-subtle">
             ·{" "}
             <time dateTime={time} title={shortTime(time)}>
