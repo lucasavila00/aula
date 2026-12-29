@@ -14,6 +14,7 @@ use aula_command::{Captions, Command};
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
+use aula_stage::facts::EXPORT_HEIGHT;
 use aula_stage::mix::{Part, join};
 use aula_stage::music;
 use cached_dag::{both, in_order};
@@ -275,17 +276,15 @@ pub struct Made {
 }
 
 impl Mp4 {
-    /// The file `out` of `command`, which gives a relative path from the folder `cwd`. `height` is its height with no
-    /// `--resolution`. An error when the memory of `kept` cannot hold a chapter of it.
+    /// The file `out` of `command`, which gives a relative path from the folder `cwd`. An error when the memory of `kept` cannot hold a chapter of it.
     pub fn new(
         command: &Command,
         cwd: &str,
         out: Option<&String>,
-        height: u32,
         kept: &Kept,
     ) -> Result<Self, Failed> {
         let out = mp4_file(cwd, out.map_or("", String::as_str))?;
-        let format = VideoFormat::new(command.resolution.unwrap_or(height), command.fps);
+        let format = VideoFormat::new(command.resolution.unwrap_or(EXPORT_HEIGHT), command.fps);
         holds_clip(kept, format)?;
         Ok(Self { out, format, captions: command.captions })
     }

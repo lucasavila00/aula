@@ -156,14 +156,6 @@ fn a_value_is_one_of_the_choices_of_its_option() {
     ] {
         assert_eq!(error(&[&["export", "a.mp4"], args].concat()).0, message);
     }
-    for (args, message) in [
-        (["--fps", "24"], "--fps 24 must be one of 30, 60"),
-        (["--resolution", "1440"], "--resolution 1440 must be one of 720, 1080"),
-        (["--resolution", "2160"], "--resolution 2160 must be one of 720, 1080"),
-        (["--captions", "srt"], "--captions srt must be one of picture, track, off"),
-    ] {
-        assert_eq!(error(&[&["export-cloud", "video", "a.mp4"], &args[..]].concat()).0, message);
-    }
     let given = ["export", "a.mp4", "--fps", "30", "--resolution", "1080", "--captions", "srt"];
     let expected = Command {
         positional: vec!["a.mp4".to_owned()],

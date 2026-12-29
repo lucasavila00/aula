@@ -1,6 +1,6 @@
 // The stills of a chapter for its article (#1265), painted with the player's painter: the sampler
 // of `aula-engine` reads the scene at a time in seconds and `paint.ts` draws it on a canvas of
-// 1280×720, the size of the exported video, with the textures of its pictures made first as the
+// 1280×720, with the textures of its pictures made first as the
 // render task makes them. A still is the picture of the video at that time.
 // The render task (render-task.ts) runs it on its worker with OffscreenCanvas, so the page has
 // one sampler; the unit tests give a fake surface.
@@ -9,7 +9,7 @@ import { fault, type SamplerModule, type SceneFile, type TextureLevel } from "au
 
 import { type ContextLike, fitOf, paint, type PaintedScene, type PathLike, type Scratch, type Tools } from "./paint.ts";
 
-/** The size of a still of an article: 1280×720, the size of the exported video. */
+/** The size of a still of an article. */
 const STILL_SIZE = { width: 1280, height: 720 };
 
 /** A canvas to paint a still (or a texture blend) on, and its picture. */

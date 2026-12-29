@@ -17,8 +17,8 @@ use crate::ambient_motion::SAFE_AREA;
 use crate::chapter::Chapter;
 use aula_diagnostic::Location;
 
-/// The default height in pixels of the frames of `aula export`: the size of a picture in the export plans for it.
-pub const EXPORT_HEIGHT: u32 = 720;
+/// The height in pixels of an MP4 file with no `--resolution`: the size of a picture in the export plans for it.
+pub const EXPORT_HEIGHT: u32 = 1080;
 
 /// A text narrower than this (in scene units) is an empty text: it is not a fact.
 const EMPTY_TEXT: f64 = 0.05;

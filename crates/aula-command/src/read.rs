@@ -3,7 +3,7 @@
 use aula_diagnostic::Diagnostic;
 
 use crate::help::{command_help, command_list};
-use crate::table::{COMMANDS, CommandRow, EXPORT_CLOUD_OPTIONS, OPTIONS, OptionRow, PROJECT};
+use crate::table::{COMMANDS, CommandRow, OPTIONS, OptionRow, PROJECT};
 use crate::{Captions, Command, CommandName};
 
 /// What a command line asks for.
@@ -78,8 +78,7 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
             command.positional.push(arg.clone());
             continue;
         }
-        let Some(option) = row.rows().iter().chain(OPTIONS).find(|option| option.name == arg)
-        else {
+        let Some(option) = OPTIONS.iter().find(|option| option.name == arg) else {
             return Err(error(format!("unknown option {arg}")));
         };
         if !row.takes(option) {
@@ -167,11 +166,6 @@ impl CommandRow {
     /// Whether the command works on a project. It then takes `--project`.
     pub(crate) fn has_project(&self) -> bool {
         !matches!(self.name, CommandName::ExportCloud | CommandName::Player)
-    }
-
-    /// The options with the texts and the values that they have for the command, in the order of the usage line.
-    pub(crate) fn rows(&self) -> &'static [OptionRow] {
-        if self.name == CommandName::ExportCloud { EXPORT_CLOUD_OPTIONS } else { OPTIONS }
     }
 
     fn takes(&self, option: &OptionRow) -> bool {

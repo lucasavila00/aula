@@ -271,11 +271,11 @@ Open the picture with your image tool.
 - It narrates the video in the run, with the initial narrator. The speech of each sentence is kept in the `aula-speech/` folder of the asset cache: the next export speaks only the new sentences.
 - It speaks the voice of aula of the language ([Voices](./narration.md#voices)). Each other voice needs [`--speech-server <url>`](#a-voice-that-is-not-of-aula).
 - `--narrator <voice>` makes the file with this voice and does not change the source, for example `--narrator aula/george`. Ask the person before you use this option: the file then has another voice than the video. A voice that is not there is the error `wrong-argument`.
-- It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` draws them in the picture, as the player shows them, with the size and colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
+- It writes the captions as a soft subtitle track in the MP4, on by default in the language of the video, and a clean picture: the player turns them on or off. `--captions picture` always draws them in the picture, with the size and the colours of `theme.captions`; `--captions srt` gives a clean picture and `<file>.srt` next to the MP4, and `--captions off` no captions.
 - The notice band is at the bottom of every frame, with or without a notice. The file shows the [notice](./kits.md#the-notice) of the video.
 - It needs `ffmpeg` on the `PATH`.
 - It keeps the video of each chapter and the sound of the file in the asset cache. After a change, the next export makes only the chapters that changed, and the sound. Another `--resolution`, another `--fps`, captions in the picture or another `ffmpeg` makes them all again.
-- `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 720).
+- `--resolution <720|1080|1440|2160>` gives the height of the picture (default: 1080).
 
 A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at once with the error `not-enough-memory`: aula could make only one or two chapters at a time, and the export would be very slow, or fail. The memory that aula can use is [`limits.maxMemoryGigabytes`](#the-settings-of-the-computer), which is 4 when no file sets it, or the memory of the computer or container when that is less. To export in 4K, do one of these:
 
@@ -318,7 +318,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 
 ## export-cloud
 
-A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes `--narrator` (one of the prebuilt voices of the video), `--resolution` (720 or 1080), `--fps` and `--captions` (`track`, `picture` or `off`). For a project on your machine, use [`export`](#export).
+A server runs `aula export-cloud <video> <file.mp4>` to make the MP4 file of a video that it has built. `<video>` is a folder with the saved files of the video. The command needs no project, runs no code of a video and makes no speech. It takes the options `--narrator` (one of the prebuilt voices of the video), `--resolution`, `--fps` and `--captions` of [`export`](#export). For a project on your machine, use `aula export`.
 
 ## build-cloud
 

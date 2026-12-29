@@ -27,9 +27,6 @@ use crate::progress::{ProgressLine, Reader};
 use crate::run::Printed;
 use crate::{Files, StartFfmpeg, lock};
 
-/// The height of the file, in pixels, with no `--resolution`.
-const HEIGHT: u32 = 1080;
-
 /// What `aula export-cloud` gets from its process.
 pub struct ExportCloud {
     /// The files of the disk.
@@ -155,7 +152,7 @@ pub fn export_cloud(command: &Command, with: &ExportCloud) -> Result<(), Vec<Dia
 
 async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print } = with;
-    let file = Mp4::new(command, cwd, command.positional.get(1), HEIGHT, kept)?;
+    let file = Mp4::new(command, cwd, command.positional.get(1), kept)?;
     let folder = command.positional.first().map_or("", String::as_str);
     let folder = Folder { files: Arc::clone(files), path: resolve(cwd, folder).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
