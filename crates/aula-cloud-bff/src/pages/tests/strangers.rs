@@ -792,7 +792,7 @@ async fn the_home_page_of_a_stranger_is_the_same_for_each_install() {
     assert_eq!(install.read("/acme").await, expected, "a private project");
     assert_eq!(install.rows().await, before);
     finance.set("public-unlisted").await;
-    assert_eq!(install.read("/acme").await, expected, "a public, unlisted project");
+    assert_eq!(install.read("/acme").await, expected, "an unlisted project");
 
     // A signed-in person has the projects at the same path.
     let visit = [("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
@@ -1304,6 +1304,8 @@ async fn only_an_admin_makes_a_project_public() {
         assert_eq!(changed, (StatusCode::SEE_OTHER, json!("/acme/projects/finance")));
         let after = install.page("/acme/projects/finance").await.1["project"].take();
         assert_eq!(after["visibility"], visibility);
+        let (_, home) = install.page("/acme").await;
+        assert_eq!(home["projects"][0]["visibility"], visibility);
         if before["visibility"] == visibility {
             assert_eq!(before, after);
         } else {
@@ -1317,8 +1319,8 @@ async fn only_an_admin_makes_a_project_public() {
         texts,
         [
             "made the project finance private",
-            "made the project finance public, listed",
-            "made the project finance public, unlisted",
+            "made the project finance public",
+            "made the project finance unlisted",
             "created the project finance"
         ]
     );

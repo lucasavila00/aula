@@ -13,8 +13,8 @@ import {
   projectEmptyWriter,
   projectFailedBuild,
   projectLongNames,
-  projectListed,
   projectPublic,
+  projectUnlisted,
   projectTypicalWriter,
 } from "./fixtures.ts";
 import { projectLostIssues } from "../happy-path/data.ts";
@@ -38,13 +38,13 @@ export const LongNames: Story = { args: projectLongNames };
 export const FailedBuild: Story = { args: projectFailedBuild };
 export const Building: Story = { args: projectBuilding };
 export const CodeModeOff: Story = { args: projectCodeModeOff };
-/** With the label **Public, unlisted**. */
-export const Public: Story = { args: projectPublic };
+/** With the label **Unlisted**. */
+export const Unlisted: Story = { args: projectUnlisted };
 
-/** With the label **Public, listed** and the button **Share**. */
-export const Listed: Story = { args: projectListed };
-export const ListedShareOpen: Story = {
-  args: projectListed,
+/** With the label **Public** and the button **Share**. */
+export const Public: Story = { args: projectPublic };
+export const PublicShareOpen: Story = {
+  args: projectPublic,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Share" }));
   },

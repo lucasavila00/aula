@@ -1,0 +1,14 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "4 videos: 1 new, 3 unchanged."
+  - list:
+    - listitem: Compound interest — unchanged
+    - listitem: Simple interest — unchanged
+    - listitem:
+      - link "What inflation is":
+        - /url: /acme/projects/video-added/changes/what-inflation-is/feature/add-docs
+      - button "Show What inflation is"
+      - text: new 3 chapters · 0:23
+      - link "Watch":
+        - /url: http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs
+    - listitem: Your first budget — unchanged

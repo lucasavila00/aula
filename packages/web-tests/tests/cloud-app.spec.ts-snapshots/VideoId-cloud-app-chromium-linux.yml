@@ -1,0 +1,20 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "4 videos: 1 new, 1 removed, 2 unchanged."
+  - list:
+    - listitem: Compound interest — unchanged
+    - listitem:
+      - link "Simple interest":
+        - /url: /acme/projects/video-id/changes/easy-interest/feature/add-docs
+      - button "Show Simple interest"
+      - text: new 3 chapters · 0:21
+      - link "Watch":
+        - /url: http://app.test/acme/projects/video-id/revisions/1/videos/easy-interest/feature/add-docs
+    - listitem: Your first budget — unchanged
+    - listitem:
+      - link "Simple interest":
+        - /url: /acme/projects/video-id/changes/simple-interest/feature/add-docs
+      - button "Show Simple interest"
+      - text: removed 3 chapters · 0:21
+      - link "Watch":
+        - /url: http://app.test/acme/projects/video-id/history/1/videos/simple-interest

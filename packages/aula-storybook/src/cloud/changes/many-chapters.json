@@ -1,0 +1,968 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": {
+    "line": "4 videos: 23 chapters changed. The picture changed in 12 chapters, the narration in 12.",
+    "many": true,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The tour starts",
+            "id": "the-tour-starts",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The door",
+            "id": "the-door",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-door",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 11.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the door."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 11.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the door."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-door.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The desk",
+            "id": "the-desk",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-desk",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 17.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the desk."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 17.1,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the desk."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-desk.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The safe",
+            "id": "the-safe",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-safe",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 23.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the safe."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 22.7,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the safe."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-safe.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The vault",
+            "id": "the-vault",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-vault",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 29.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the vault."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 28.3,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the vault."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-vault.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The screens",
+            "id": "the-screens",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-screens",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 35.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the screens."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 33.9,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the screens."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-screens.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The loans",
+            "id": "the-loans",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-loans",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 41.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the loans."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 39.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the loans."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-loans.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The savings",
+            "id": "the-savings",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-savings",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 47.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the savings."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 45.1,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the savings."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-savings.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The cards",
+            "id": "the-cards",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-cards",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 53.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the cards."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 50.7,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the cards."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-cards.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The reserve",
+            "id": "the-reserve",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-reserve",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 59.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the reserve."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 56.3,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the reserve."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-reserve.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The branch",
+            "id": "the-branch",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-branch",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 65.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the branch."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 61.9,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the branch."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-branch.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The auditor",
+            "id": "the-auditor",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-auditor",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 71.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the auditor."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 67.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the auditor."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-auditor.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The regulator",
+            "id": "the-regulator",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-regulator",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 77.5,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Now look"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "at"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the regulator."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 73.1,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "This"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the regulator."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-regulator.1",
+                "state": "changed"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The shop",
+            "id": "the-shop",
+            "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-shop",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 83.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Buy a small bank."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs?at=the-shop.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The way out",
+            "id": "the-way-out",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 78.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The tour ends here."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/many-chapters/changes/a-tour-of-a-bank/feature/add-docs",
+        "id": "a-tour-of-a-bank",
+        "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs",
+        "seconds": 86.1,
+        "state": "changed",
+        "title": "A tour of a bank"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What interest is",
+            "id": "what-interest-is",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The formula",
+            "id": "the-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Doubling time",
+            "id": "doubling-time",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/many-chapters/changes/compound-interest/feature/add-docs",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/compound-interest/feature/add-docs",
+        "seconds": 42.1,
+        "state": "same",
+        "title": "Compound interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A fee for a loan",
+            "id": "a-fee-for-a-loan",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years",
+            "id": "ten-years",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "An easy sum",
+            "id": "an-easy-sum",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/many-chapters/changes/simple-interest/feature/add-docs",
+        "id": "simple-interest",
+        "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/simple-interest/feature/add-docs",
+        "seconds": 21.7,
+        "state": "same",
+        "title": "Simple interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What comes in",
+            "id": "what-comes-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What goes out",
+            "id": "what-goes-out",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/many-chapters/changes/your-first-budget/feature/add-docs",
+        "id": "your-first-budget",
+        "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/your-first-budget/feature/add-docs",
+        "seconds": 14.1,
+        "state": "same",
+        "title": "Your first budget"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

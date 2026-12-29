@@ -261,8 +261,8 @@ fn line_of(project: &Project, latest: Option<&VersionRow>) -> String {
     }
     let public = match project.visibility {
         Visibility::Private => "",
-        Visibility::PublicUnlisted => ", public, unlisted",
-        Visibility::PublicListed => ", public, listed",
+        Visibility::PublicUnlisted => ", unlisted",
+        Visibility::PublicListed => ", public",
     };
     format!("{of}: {latest}{public}")
 }

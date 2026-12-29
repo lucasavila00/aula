@@ -45,6 +45,7 @@ pub async fn videos(
             org: project.org.to_string(),
             address: project.address.to_string(),
             name: project.name,
+            visibility: project.visibility,
             archived: project.archived,
         });
     }

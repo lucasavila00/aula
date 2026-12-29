@@ -1,0 +1,10 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": null,
+  "newLinks": [],
+  "notPublishable": "the videos of the draft are not ready yet: publish the draft when they are"
+}

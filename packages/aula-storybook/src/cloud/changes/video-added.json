@@ -1,0 +1,263 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": {
+    "line": "4 videos: 1 new, 3 unchanged.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What interest is",
+            "id": "what-interest-is",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The formula",
+            "id": "the-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Doubling time",
+            "id": "doubling-time",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-added/changes/compound-interest/feature/add-docs",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/video-added/revisions/1/videos/compound-interest/feature/add-docs",
+        "seconds": 42.1,
+        "state": "same",
+        "title": "Compound interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A fee for a loan",
+            "id": "a-fee-for-a-loan",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years",
+            "id": "ten-years",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "An easy sum",
+            "id": "an-easy-sum",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-added/changes/simple-interest/feature/add-docs",
+        "id": "simple-interest",
+        "link": "http://app.test/acme/projects/video-added/revisions/1/videos/simple-interest/feature/add-docs",
+        "seconds": 21.7,
+        "state": "same",
+        "title": "Simple interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The same bread",
+            "id": "the-same-bread",
+            "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=the-same-bread",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bread costs more than last year."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=the-same-bread.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A basket of things",
+            "id": "a-basket-of-things",
+            "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=a-basket-of-things",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 12.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Take the price of a full basket."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=a-basket-of-things.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Your salary",
+            "id": "your-salary",
+            "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=your-salary",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 19.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A salary that stays the same buys less."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs?at=your-salary.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-added/changes/what-inflation-is/feature/add-docs",
+        "id": "what-inflation-is",
+        "link": "http://app.test/acme/projects/video-added/revisions/1/videos/what-inflation-is/feature/add-docs",
+        "seconds": 23.3,
+        "state": "new",
+        "title": "What inflation is"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What comes in",
+            "id": "what-comes-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What goes out",
+            "id": "what-goes-out",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-added/changes/your-first-budget/feature/add-docs",
+        "id": "your-first-budget",
+        "link": "http://app.test/acme/projects/video-added/revisions/1/videos/your-first-budget/feature/add-docs",
+        "seconds": 14.1,
+        "state": "same",
+        "title": "Your first budget"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

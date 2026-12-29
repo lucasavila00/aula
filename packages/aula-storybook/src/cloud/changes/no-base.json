@@ -1,0 +1,366 @@
+{
+  "base": {
+    "kind": "none"
+  },
+  "changes": {
+    "line": "3 videos: 3 new.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What interest is",
+            "id": "what-interest-is",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A lender gives money now and asks for more later."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.1",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 9.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Interest is the price of money."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.2",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 11.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "You pay it every month, and the bank keeps a part of it. The part is small at first."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.3",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 19.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This is a reserve."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.4",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 21.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bank keeps a part of it."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.5",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 23.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The rest of the chapter stays the same."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.6",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 27.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "It has two sentences more."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is.7",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The formula",
+            "id": "the-formula",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 33.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The formula has three letters."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Doubling time",
+            "id": "doubling-time",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 39.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Money doubles in ten years."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs?at=doubling-time.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/no-base/changes/compound-interest/feature/add-docs",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/no-base/revisions/1/videos/compound-interest/feature/add-docs",
+        "seconds": 42.1,
+        "state": "new",
+        "title": "Compound interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A fee for a loan",
+            "id": "a-fee-for-a-loan",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The fee is the same each year."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=a-fee-for-a-loan.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years",
+            "id": "ten-years",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 12.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Ten fees are the price of ten years."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=ten-years.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "An easy sum",
+            "id": "an-easy-sum",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 19.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Multiply three numbers."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs?at=an-easy-sum.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/no-base/changes/simple-interest/feature/add-docs",
+        "id": "simple-interest",
+        "link": "http://app.test/acme/projects/no-base/revisions/1/videos/simple-interest/feature/add-docs",
+        "seconds": 21.7,
+        "state": "new",
+        "title": "Simple interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What comes in",
+            "id": "what-comes-in",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Write what you earn."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/your-first-budget/feature/add-docs?at=what-comes-in.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What goes out",
+            "id": "what-goes-out",
+            "link": "http://app.test/acme/projects/no-base/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 11.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Then write what you pay."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/no-base/revisions/1/videos/your-first-budget/feature/add-docs?at=what-goes-out.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/no-base/changes/your-first-budget/feature/add-docs",
+        "id": "your-first-budget",
+        "link": "http://app.test/acme/projects/no-base/revisions/1/videos/your-first-budget/feature/add-docs",
+        "seconds": 14.1,
+        "state": "new",
+        "title": "Your first budget"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": "version 1 is not in this draft: ask your agent to update the draft, then review its changes again"
+}

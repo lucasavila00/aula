@@ -1,0 +1,582 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 3
+  },
+  "changes": {
+    "line": "10 videos: 1 changed, 9 unchanged.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A bank in two columns",
+            "id": "a-bank-in-two-columns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "How a run feeds itself",
+            "id": "how-a-run-feeds-itself",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Insured up to a line",
+            "id": "insured-up-to-a-line",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Who absorbs the loss",
+            "id": "who-absorbs-the-loss",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The contract and the court",
+            "id": "the-contract-and-the-court",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/diego-old-bond-1221",
+        "id": "bank-funding-and-solvency",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/diego-old-bond-1221",
+        "seconds": 468.6,
+        "state": "same",
+        "title": "Bank Funding and Solvency"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Most of the money is lent",
+            "id": "most-of-the-money-is-lent",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A small part stays",
+            "id": "a-small-part-stays",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "When everyone asks at once",
+            "id": "when-everyone-asks-at-once",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bank-reserves/diego-old-bond-1221",
+        "id": "bank-reserves",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/diego-old-bond-1221",
+        "seconds": 162.1,
+        "state": "same",
+        "title": "Why Banks Keep a Reserve"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Interest on interest",
+            "id": "interest-on-interest",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years, then thirty",
+            "id": "ten-years-then-thirty",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/compound-interest/diego-old-bond-1221",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/diego-old-bond-1221",
+        "seconds": 130.3,
+        "state": "same",
+        "title": "How Interest Compounds"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The tap",
+            "id": "the-tap",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Two banks talk",
+            "id": "two-banks-talk",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The shop waits",
+            "id": "the-shop-waits",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The money moves at night",
+            "id": "the-money-moves-at-night",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/card-payment/diego-old-bond-1221",
+        "id": "card-payment",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/diego-old-bond-1221",
+        "seconds": 235.9,
+        "state": "same",
+        "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The same payment each month",
+            "id": "the-same-payment-each-month",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Mostly interest at first",
+            "id": "mostly-interest-at-first",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The loan shrinks faster",
+            "id": "the-loan-shrinks-faster",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/mortgage/diego-old-bond-1221",
+        "id": "mortgage",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/diego-old-bond-1221",
+        "seconds": 165.4,
+        "state": "same",
+        "title": "How a Mortgage Is Paid Off"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The bank of the banks",
+            "id": "the-bank-of-the-banks",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "One rate for all",
+            "id": "one-rate-for-all",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Slow down or speed up",
+            "id": "slow-down-or-speed-up",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The lender of last resort",
+            "id": "the-lender-of-last-resort",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/central-bank/diego-old-bond-1221",
+        "id": "central-bank",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/diego-old-bond-1221",
+        "seconds": 251.9,
+        "state": "same",
+        "title": "What a Central Bank Does"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Equity as a formula",
+            "id": "equity-as-a-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/diego-old-bond-1221",
+        "id": "equity-in-one-line",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/diego-old-bond-1221",
+        "seconds": 46.2,
+        "state": "same",
+        "title": "Equity in One Line"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A good year on paper",
+            "id": "a-good-year-on-paper",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The customers pay later",
+            "id": "the-customers-pay-later",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Out of cash",
+            "id": "out-of-cash",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/diego-old-bond-1221",
+        "id": "cash-is-not-profit",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/diego-old-bond-1221",
+        "seconds": 165.6,
+        "state": "same",
+        "title": "Cash Is Not Profit"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it owns",
+            "id": "what-it-owns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it earned",
+            "id": "what-it-earned",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What came in",
+            "id": "what-came-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/three-statements/diego-old-bond-1221",
+        "id": "three-statements",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/diego-old-bond-1221",
+        "seconds": 162.9,
+        "state": "same",
+        "title": "The Three Statements"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "5c18277eb99ce3be2a4d3b2ed5b57e3b33a470e333f8345ef90e3b6765051d4f",
+              "before": "5c18277eb99ce3be2a4d3b2ed5b57e3b33a470e333f8345ef90e3b6765051d4f"
+            },
+            "heading": "A bond is a promise",
+            "id": "a-bond-is-a-promise",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "ce3d1a617b2d83280e8ae98028f720ecaddc41722c19b8340f0c2469938e4b75",
+              "before": "75ab011dea357f0dc70184e822deb1f786de8f4d0a9059f4afff472098d72861"
+            },
+            "heading": "A better promise next door",
+            "id": "a-better-promise-next-door",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221?at=a-better-promise-next-door",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 63.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Nobody pays the full price for the old one."
+                    },
+                    {
+                      "changed": true,
+                      "text": " The old one sells for less."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 63.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Nobody pays the full price for the old one."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221?at=a-better-promise-next-door.1",
+                "state": "changed"
+              }
+            ],
+            "picture": false,
+            "state": "changed"
+          }
+        ],
+        "head": {
+          "after": "837749831bc91c04e36169b0a2be733f9f19a14b2e036a619f9a11150abb811c",
+          "before": "837749831bc91c04e36169b0a2be733f9f19a14b2e036a619f9a11150abb811c",
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bond-prices/diego-old-bond-1221",
+        "id": "bond-prices",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/diego-old-bond-1221",
+        "seconds": 138.3,
+        "state": "changed",
+        "title": "Why Bond Prices Fall When Rates Rise"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

@@ -1,13 +1,15 @@
 // The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
-import { added, changed, removed, same } from "./paragraphs.ts";
+import ofCodeMode from "./changes/code-mode.json" with { type: "json" };
+import ofVersion from "./changes/of-version.json" with { type: "json" };
+import videoReplaced from "./changes/video-replaced.json" with { type: "json" };
+import { draftWith, versionWith } from "./with-changes.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import { revisionOf } from "./revision.ts";
 import type {
   BranchProps,
   BranchesProps,
   BranchRow,
-  Changes,
   Check,
   CodeProps,
   ClosedIssues,
@@ -31,7 +33,6 @@ import type {
   Version,
   Revision,
   RunRow,
-  VersionProps,
   VersionRow,
   VideoProps,
   WatchProps,
@@ -337,6 +338,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "demo-videos",
     name: projectName("demo-videos"),
+    visibility: "private",
     archived: null,
     openDrafts: 2,
     openIssues: 1,
@@ -349,6 +351,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "product-launch",
     name: projectName("product-launch"),
+    visibility: "public-unlisted",
     archived: null,
     openDrafts: 2,
     openIssues: 1,
@@ -358,6 +361,7 @@ const typicalProjects: VideosProps["projects"] = [
     org: "acme",
     address: "safety",
     name: projectName("safety"),
+    visibility: "public-listed",
     archived: null,
     openDrafts: 0,
     openIssues: 0,
@@ -415,7 +419,16 @@ const projectOf = (
   name: string,
   [openDrafts, openIssues]: readonly [number, number],
   playlists: ProjectRow["playlists"],
-): ProjectRow => ({ org: "acme", address, name, archived: null, openDrafts, openIssues, playlists });
+): ProjectRow => ({
+  org: "acme",
+  address,
+  name,
+  visibility: "private",
+  archived: null,
+  openDrafts,
+  openIssues,
+  playlists,
+});
 /** A project of 5 playlists between small ones, with 0, 1 and more than 100 open drafts and open issues. */
 export const videosManyProjects: VideosProps = {
   ...videosCodeModeOff,
@@ -470,12 +483,12 @@ export const projectTypicalWriter: ProjectProps = {
     { title: "Publishing", videos: typicalVideos.slice(2) },
   ],
 };
-export const projectPublic: ProjectProps = {
+export const projectUnlisted: ProjectProps = {
   ...projectTypicalWriter,
   project: { ...projectTypicalWriter.project, visibility: "public-unlisted" },
 };
-/** The page of a listed project, for a person who is signed in. */
-export const projectListed: ProjectProps = {
+/** The page of a public project, for a person who is signed in. */
+export const projectPublic: ProjectProps = {
   ...projectTypicalWriter,
   project: {
     ...projectTypicalWriter.project,
@@ -493,9 +506,9 @@ export const projectLongNames: ProjectProps = {
     },
   ],
 };
-/** The settings of a private project, of a public one, of one with a long name, and for a person with the level `write`. */
+/** The settings of a private project, of an unlisted one, of one with a long name, and for a person with the level `write`. */
 export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: `${APP}/acme` };
-export const settingsPublic: ProjectSettingsProps = {
+export const settingsUnlisted: ProjectSettingsProps = {
   ...settingsPrivate,
   project: {
     ...settingsPrivate.project,
@@ -504,8 +517,8 @@ export const settingsPublic: ProjectSettingsProps = {
   },
 };
 export const settingsOfLevelWrite: ProjectSettingsProps = {
-  ...settingsPublic,
-  bar: { ...settingsPublic.bar, level: "write" },
+  ...settingsUnlisted,
+  bar: { ...settingsUnlisted.bar, level: "write" },
 };
 export const settingsLongName: ProjectSettingsProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
@@ -709,7 +722,7 @@ export const branchEmptyWriter: BranchProps = {
   newLinks: [],
   refused: null,
 };
-const branchTypicalWriter: BranchProps = {
+export const branchTypicalWriter: BranchProps = {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inDrafts("demo-videos")),
@@ -772,189 +785,7 @@ export const branchPublishRefused: BranchProps = {
   refused: `Publish refused: ${NOT_IN_DRAFT}`,
 };
 
-/** The link that plays each paragraph of these changes. */
-const PLAYS = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
-// The changes of a version: each case of the section.
-const scriptChanges: Changes = {
-  many: false,
-  line: "3 videos: 1 new, 1 changed, 1 unchanged.",
-  videos: [
-    {
-      id: "first-video",
-      title: "First Video",
-      state: "new",
-      seconds: 21,
-      head: { changed: false, before: null, after: "h0" },
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/acme/projects/demo-videos/changes/first-video/feature/add-docs",
-      chapters: [
-        {
-          id: "hello",
-          heading: "Hello",
-          state: "new",
-          narration: true,
-          picture: true,
-          fingerprint: { before: null, after: "0000000aaa" },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [added(PLAYS, [0, "This is the first video."])],
-        },
-      ],
-    },
-    {
-      id: "compound-interest",
-      title: "Compound interest",
-      state: "changed",
-      seconds: 42,
-      head: { changed: false, before: "h1", after: "h1" },
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/acme/projects/demo-videos/changes/compound-interest/feature/add-docs",
-      chapters: [
-        {
-          id: "what-interest-is",
-          heading: "What interest is",
-          state: "changed",
-          narration: true,
-          picture: false,
-          fingerprint: { before: "a1b2c3d4e5", after: "f6e5d4c3b2" },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [
-            same(PLAYS, [0, "A lender gives money now and asks for more later."]),
-            // A small change.
-            changed(PLAYS, [4, "Interest is the price of [money.]"], [4, "Interest is the price of [time.]"]),
-            // A paragraph that is written again.
-            changed(
-              PLAYS,
-              [8, "[You] pay [it every month, and] the [bank keeps] a [part of it. The part] is [small at first.]"],
-              [
-                8,
-                "[Think of a house. At first, most of what you] pay [is] the [price of] a [loan, and only a little] is [yours.]",
-              ],
-            ),
-            removed([19, "This is a reserve."]),
-            same(PLAYS, [19, "The bank keeps a part of it."]),
-            added(PLAYS, [22, "You pay it each year."]),
-            same(PLAYS, [24, "The rest of the chapter stays the same."]),
-            same(PLAYS, [28, "It has two sentences more."]),
-          ],
-        },
-        {
-          id: "the-formula",
-          heading: "The formula",
-          state: "changed",
-          narration: false,
-          picture: true,
-          fingerprint: { before: "1111111aaa", after: "2222222bbb" },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [same(PLAYS, [12, "The formula stays the same."])],
-        },
-        {
-          id: "an-example",
-          heading: "An example",
-          state: "new",
-          narration: true,
-          picture: true,
-          fingerprint: { before: null, after: "3333333ccc" },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [added(PLAYS, [24, "Put 100 in the bank."])],
-        },
-        {
-          id: "doubling-time",
-          heading: "Doubling time",
-          state: "same",
-          narration: false,
-          picture: false,
-          fingerprint: { before: "4444444ddd", after: "4444444ddd" },
-          link: null,
-          paragraphs: [],
-        },
-      ],
-    },
-    {
-      id: "simple-interest",
-      title: "Simple interest",
-      state: "same",
-      seconds: 20,
-      head: { changed: false, before: "h2", after: "h2" },
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/acme/projects/demo-videos/changes/simple-interest/feature/add-docs",
-      chapters: [],
-    },
-  ],
-};
-const firstVersionChanges: Changes = {
-  many: false,
-  line: "2 videos: 2 new.",
-  videos: scriptChanges.videos
-    .filter((video) => video.state !== "same")
-    .map((video) => ({
-      ...video,
-      state: "new" as const,
-      chapters: video.chapters.map((chapter) => ({
-        ...chapter,
-        state: "new" as const,
-        narration: true,
-        picture: true,
-        paragraphs: chapter.paragraphs.flatMap(({ after }) =>
-          after == null ? [] : [added(PLAYS, [after.seconds, after.text.map(({ text }) => text).join("")])],
-        ),
-      })),
-    })),
-};
-const otherChanges: Changes = {
-  many: true,
-  line: "Every video changed: 2 videos, 2 chapters. The picture changed in 2 chapters, the narration in 1.",
-  videos: [
-    {
-      id: "intro",
-      title: "Introducing the video catalog",
-      state: "changed",
-      seconds: 30,
-      head: { changed: true, before: "aaaaaaa111", after: "bbbbbbb222" },
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/acme/projects/demo-videos/changes/intro/feature/add-docs",
-      chapters: [
-        {
-          id: "start",
-          heading: "Start",
-          state: "changed",
-          narration: false,
-          picture: true,
-          fingerprint: { before: "5a", after: "5b" },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [same(PLAYS, [0, "Welcome."])],
-        },
-      ],
-    },
-    {
-      id: "old-tour",
-      title: "The old tour",
-      state: "removed",
-      seconds: 16,
-      head: { changed: false, before: "cccccc", after: null },
-      link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-      href: "/acme/projects/demo-videos/changes/old-tour/feature/add-docs",
-      chapters: [
-        {
-          id: "tour",
-          heading: "The tour",
-          state: "removed",
-          narration: true,
-          picture: true,
-          fingerprint: { before: "6a", after: null },
-          link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
-          paragraphs: [removed([0, "Here is the old tour."])],
-        },
-      ],
-    },
-  ],
-};
-const noChanges: Changes = {
-  many: false,
-  line: "This version changes no video.",
-  videos: scriptChanges.videos.filter((video) => video.state === "same"),
-};
-
-export const branchChanges: BranchProps = { ...branchTypicalWriter, changes: scriptChanges };
+export const branchChanges = draftWith(ofCodeMode, branchTypicalWriter);
 /** Another draft was published: this one does not have the newest version. */
 export const branchOutOfDate: BranchProps = {
   ...branchChanges,
@@ -984,22 +815,6 @@ export const branchClosed: BranchProps = {
   notPublishable: "the draft is closed: it opens again when your agent changes it",
   takesComment: false,
 };
-export const branchFirstVersion: BranchProps = {
-  ...branchTypicalWriter,
-  base: { kind: "first" },
-  changes: firstVersionChanges,
-};
-export const branchChangesCodeMode: BranchProps = {
-  ...branchTypicalWriter,
-  ...page(inDrafts("demo-videos"), { codeMode: true }),
-  changes: scriptChanges,
-};
-export const branchChangesWholeAndRemoved: BranchProps = {
-  ...branchTypicalWriter,
-  changes: otherChanges,
-};
-export const branchNoChange: BranchProps = { ...branchTypicalWriter, changes: noChanges };
-
 // The Commits page.
 const typicalCommits: CommitRow[] = [
   commitRow(DEMO_FEATURE, "Add the docs page and its screenshots", OTHER_AUTHOR, "2026-12-18T14:05:00Z", passed),
@@ -1159,8 +974,11 @@ const versionRow = (one: Version, summary: string): VersionRow => ({
   summary,
 });
 const typicalVersions: VersionRow[] = [
-  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"), scriptChanges.line),
-  versionRow(version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"), otherChanges.line),
+  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"), ofVersion.changes.line),
+  versionRow(
+    version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
+    videoReplaced.changes.line,
+  ),
   versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "2 videos: 1 new, 1 unchanged."),
   versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
 ];
@@ -1268,7 +1086,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
   {},
 );
 
-export const versionTypicalWriter: VersionProps = {
+export const versionTypicalWriter = versionWith(ofVersion, {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("demo-videos")),
@@ -1284,18 +1102,8 @@ export const versionTypicalWriter: VersionProps = {
   current: draftCurrent(DEMO_MAIN, [
     { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
-  changes: scriptChanges,
   base: VERSION_3,
-};
-export const versionWholeAndRemoved: VersionProps = {
-  ...versionTypicalWriter,
-  version: version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
-  commits: typicalCommits.slice(0, 1),
-  commitCount: 1,
-  changes: otherChanges,
-  base: { kind: "version", number: 2, commit: DEMO_MAIN },
-};
-export const versionNoChange: VersionProps = { ...versionTypicalWriter, changes: noChanges };
+});
 
 // The profile menu's code mode off: the project tabs leave out Code.
 export const projectCodeModeOff: ProjectProps = {
@@ -1356,8 +1164,8 @@ export const videoTypical: VideoProps = {
   threads: [],
   takes: "issue",
 };
-/** The same video in a public project. */
-export const videoOfPublic: VideoProps = {
+/** The same video in an unlisted project. */
+export const videoOfUnlisted: VideoProps = {
   ...videoTypical,
   share: {
     link: `${APP}/acme/v/3q2-7wAAECk0NTY3ODkxMg`,
@@ -1646,41 +1454,41 @@ const liquidityRevision = (number: number, at: number, check: Check, codeMode: b
   const revision = revisionOf(number, of, check, revisionLink("finance", LIQUIDITY_BRANCH, number, "liquidity"));
   return codeMode ? revision : { ...revision, commit: null };
 };
-const liquidityDraft = (count: number, codeMode: boolean): BranchProps => ({
-  codeChanges: DEMO_CHANGES,
-  info: INFO,
-  ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
-  org: "acme",
-  address: "finance",
-  name: LIQUIDITY,
-  branch: LIQUIDITY_BRANCH,
-  commit: LIQUIDITY_HEAD,
-  newest: liquidityRevision(2, 0, passed, codeMode),
-  older: [liquidityRevision(1, 2, passed, codeMode)],
-  shown: 2,
-  state: "open",
-  closed: null,
-  version: null,
-  retry: null,
-  errors: [],
-  runs: [liquidityRun],
-  commits: liquidityRows,
-  commitCount: liquidityRows.length,
-  current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
-  changes: scriptChanges,
-  base: { kind: "version", number: 2, commit: DEMO_MAIN },
-  threads: [],
-  takesComment: true,
-  issues: [],
-  waits: null,
-  notPublishable: null,
-  newLinks: [],
-  refused: null,
-});
+const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
+  draftWith(ofCodeMode, {
+    codeChanges: DEMO_CHANGES,
+    info: INFO,
+    ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
+    org: "acme",
+    address: "finance",
+    name: LIQUIDITY,
+    branch: LIQUIDITY_BRANCH,
+    commit: LIQUIDITY_HEAD,
+    newest: liquidityRevision(2, 0, passed, codeMode),
+    older: [liquidityRevision(1, 2, passed, codeMode)],
+    shown: 2,
+    state: "open",
+    closed: null,
+    version: null,
+    retry: null,
+    errors: [],
+    runs: [liquidityRun],
+    commits: liquidityRows,
+    commitCount: liquidityRows.length,
+    current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
+    base: { kind: "version", number: 2, commit: DEMO_MAIN },
+    threads: [],
+    takesComment: true,
+    issues: [],
+    waits: null,
+    notPublishable: null,
+    newLinks: [],
+    refused: null,
+  });
 export const designMain: BranchProps = liquidityDraft(1, false);
 export const designSeveral: BranchProps = liquidityDraft(3, false);
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
-export const designVersion: VersionProps = {
+export const designVersion = versionWith(ofVersion, {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),
@@ -1702,6 +1510,5 @@ export const designVersion: VersionProps = {
   commitCount: liquidityRows.length,
   runs: [liquidityRun],
   current: liquidityVideos(DEMO_MAIN, 3, (video) => versionLink("finance", 3, video)),
-  changes: scriptChanges,
   base: { kind: "version", number: 2, commit: DEMO_MAIN },
-};
+});

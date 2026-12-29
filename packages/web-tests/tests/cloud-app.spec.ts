@@ -72,8 +72,6 @@ const VIDEO_PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
   branchChanges,
-  branchChangesCodeMode,
-  branchChangesWholeAndRemoved,
   branchesCodeModeOff,
   branchOutOfDate,
   branchOutOfDateBuilding,
@@ -96,11 +94,10 @@ const {
   videoOfClosedDraft,
   videoOfOpenDraft,
   videoOfPublishedDraft,
+  videoOfUnlisted,
   videoTypical,
 }: {
   branchChanges: BranchProps;
-  branchChangesCodeMode: BranchProps;
-  branchChangesWholeAndRemoved: BranchProps;
   branchesCodeModeOff: BranchesProps;
   branchOutOfDate: BranchProps;
   branchOutOfDateBuilding: BranchProps;
@@ -123,8 +120,13 @@ const {
   videoOfClosedDraft: VideoProps;
   videoOfOpenDraft: VideoProps;
   videoOfPublishedDraft: VideoProps;
+  videoOfUnlisted: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
+/** The page of each kind of change, by the name of its story. */
+const { changesPages }: { changesPages: Record<string, { component: string; props: object }> } = await import(
+  new URL("../../aula-storybook/src/cloud/changes.ts", import.meta.url).href
+);
 const {
   plain,
   plainDraft,
@@ -374,7 +376,7 @@ test("a reload in the background that fails changes nothing on the page, and the
         component: "Branch",
         props: () => {
           polls += 1;
-          return { ...withCheck(branchChangesCodeMode, check), commit, codeChanges: changesAt(commit) };
+          return { ...withCheck(branchChanges, check), commit, codeChanges: changesAt(commit) };
         },
         once: () => ({ prop: "codeChanges", key: `code:${commit}` }),
       },
@@ -547,7 +549,7 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     { version: "1.0.0", visits: [] },
     {
       [few]: { component: "Branch", props: () => branchChanges },
-      [many]: { component: "Branch", props: () => branchChangesWholeAndRemoved },
+      [many]: { component: "Branch", props: () => changesPages["VideoReplaced"]?.props ?? {} },
     },
     () => true,
   );
@@ -572,6 +574,26 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     await expect(words).toBeVisible();
     await button.click();
     await expect(words).toBeHidden();
+  }
+});
+
+test("each kind of change: what the page says, in order", { tag: "@chromium" }, async ({ page }) => {
+  const paths = Object.entries(changesPages).map(([name, { component, props }]) => ({
+    name,
+    path: `/acme/projects/demo-videos/drafts/${name}`,
+    shown: { component, props: () => props },
+  }));
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(paths.map(({ path, shown }) => [path, shown])),
+    () => true,
+  );
+  for (const { name, path } of paths) {
+    await page.goto(new URL(path, server.url).href);
+    // The whole text, with each number: `toMatchAriaSnapshot` passes when the page has more lines than the file, and it
+    // writes a number as a pattern. `soft`: the report has each page that differs, and not only the first one.
+    const text = await page.getByRole("region", { name: "Changes", exact: true }).ariaSnapshot();
+    expect.soft(`${text}\n`, name).toMatchSnapshot(`${name}.yml`);
   }
 });
 
@@ -793,6 +815,103 @@ test("the home page has two playlists of a project, and the numbers of its open 
     await finance.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(at(path));
     await page.goBack();
+  }
+});
+
+test("each member sees on a project if it is private, unlisted or public, and nobody else does", async ({ page }) => {
+  const WORDS = {
+    private: ["Private", "Only members of the organization can watch."],
+    "public-unlisted": ["Unlisted", "Anyone with the link can watch."],
+    "public-listed": ["Public", "Anyone can find and watch the published videos."],
+  } as const;
+  const ofAny = /^(Private|Unlisted|Public)$/;
+  const archived = { person: "ana@example.com", time: "2026-12-18T14:05:00.000Z" };
+  const projects = videosCodeModeOff.projects;
+  const [last] = projects.slice(-1);
+  if (last == null) throw new Error("the home page has no project");
+  const home = { ...videosCodeModeOff, projects: [...projects, { ...last, name: "Old course", archived }] };
+  const { bar, project } = projectCodeModeOff;
+  let shown = projectCodeModeOff;
+  let video = videoTypical;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => home },
+      "/acme/projects/demo-videos": { component: "Project", props: () => shown },
+      [VIDEO_PAGE]: { component: "Video", props: () => video },
+      "/listed": { component: "ListedHome", props: () => listedHome },
+      "/listed/projects/demo-videos": { component: "ListedProject", props: () => listedProject },
+    },
+    () => true,
+  );
+  const open = async (path: string): Promise<void> => {
+    await page.goto(new URL(path, server.url).href);
+  };
+  const labels = page.getByText(ofAny).filter({ visible: true });
+
+  // The list of the projects.
+  await open("/acme");
+  const section = (name: string) => page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+  for (const { name, visibility } of projects) {
+    const label = section(name).getByText(WORDS[visibility][0], { exact: true });
+    await expect(label).toBeVisible();
+    await expect(label.locator("svg")).toHaveCount(1);
+  }
+  await page.getByRole("tab", { name: /^Archived/ }).click();
+  await expect(section("Old course")).toContainText("Archived by");
+  await expect(labels).toHaveCount(0);
+
+  // Each tab of a project has it beside its title, and it is no link.
+  const beside = page.getByRole("heading", { level: 1 }).locator("..");
+  for (const level of ["admin", "write"] as const)
+    for (const visibility of ["private", "public-unlisted", "public-listed"] as const) {
+      const [word] = WORDS[visibility];
+      shown = { ...projectCodeModeOff, bar: { ...bar, level }, project: { ...project, visibility } };
+      await open("/acme/projects/demo-videos");
+      await expect(beside.getByText(word, { exact: true })).toBeVisible();
+      await expect(labels).toHaveCount(1);
+      await expect(page.locator("a").getByText(ofAny)).toHaveCount(0);
+    }
+  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true }, project: { ...project, archived } };
+  await open("/acme/projects/demo-videos");
+  await expect(beside.getByText("Archived", { exact: true })).toBeVisible();
+  await expect(labels).toHaveCount(0);
+
+  // The page of a published video: one label at each width, all of it in the window. Share says it too.
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [props, [word, means]] of [
+      [videoTypical, WORDS.private],
+      [videoOfUnlisted, WORDS["public-unlisted"]],
+    ] as const) {
+      video = props;
+      await open(VIDEO_PAGE);
+      await expect(labels).toHaveText([word]);
+      const box = await labels.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(box?.y).toBeGreaterThanOrEqual(0);
+      expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(height);
+      await page.getByRole("button", { name: "Share" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText(word, { exact: true })).toBeVisible();
+      await expect(dialog).toContainText(means);
+    }
+  }
+  video = videoOfOpenDraft;
+  await open(VIDEO_PAGE);
+  await expect(page.getByRole("button", { name: "Download video" })).toBeVisible();
+  await expect(labels).toHaveCount(0);
+
+  // A person who is not a member.
+  for (const path of ["/listed", "/listed/projects/demo-videos"]) {
+    await open(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(labels).toHaveCount(0);
   }
 });
 
@@ -1072,12 +1191,12 @@ test("with code mode off, no regular page has a word or a link of code mode", as
   for (const state of ["queued", "running", "passed", "failed", "stopped"] as const) {
     const check = { state, detail };
     const retry = state === "stopped" ? 455 : null;
-    const draft = { ...withCheck(branchChangesCodeMode, check), retry };
+    const draft = { ...withCheck(branchChanges, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
     pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed", takesComment: false })];
     pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
-  pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChangesCodeMode, null))];
+  pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChanges, null))];
   const paths = Object.entries(pages).map(
     ([name, [component, props]]) => [`/acme/${name}`, { component, props: () => props }] as const,
   );
@@ -1173,7 +1292,7 @@ const FILE_RUN: RunProps["run"] = {
   rawLog: `${FILE_PAGE}/log.txt`,
 };
 
-const { bar, head } = branchChangesCodeMode;
+const { bar, head } = branchChanges;
 const lists = {
   bar,
   head,
@@ -1247,7 +1366,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     run: ["Run", downloadRun, [], "Code mode"],
     commits: ["Commits", commitsFrom(0), [], "Code mode"],
     commit: ["Commit", commitPage, [], "Code mode"],
-    draft: ["Branch", branchChangesCodeMode, views],
+    draft: ["Branch", branchChanges, views],
     version: ["Version", versionTypicalWriter, views],
     video: ["Video", plain(videoIssues), []],
   };
@@ -1415,7 +1534,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     [COMMITS]: ["Commits", commitsFrom(0)],
     [`${project}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
     [`${project}/drafts/a`]: ["Branch", draftInReview],
-    [`${project}/drafts/b`]: ["Branch", branchChangesCodeMode],
+    [`${project}/drafts/b`]: ["Branch", branchChanges],
     [`${project}/history/1`]: ["Version", versionTypicalWriter],
     [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
     [`${project}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
@@ -1499,7 +1618,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
 
 test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
   const path = "/acme/projects/demo-videos/drafts/b";
-  const shown = { [path]: { component: "Branch", props: () => branchChangesCodeMode } };
+  const shown = { [path]: { component: "Branch", props: () => branchChanges } };
   await using server = await appServer({ version: "1.0.0", visits: [] }, shown, () => true);
   await page.goto(new URL(path, server.url).href);
   await page.getByRole("button", { name: "Diff options" }).click();
@@ -2336,7 +2455,7 @@ test("a link to a paragraph of a video: each visit loads the player one time, an
   let paragraphs = 0;
   const branch: BranchProps = JSON.parse(
     JSON.stringify(branchChanges).replaceAll(
-      '"/acme/v/3q2-7wAAECk0NTY3ODkxMg"',
+      /"http:\/\/app\.test\/[^"]+\?at=[^"]+"/g,
       () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++paragraphs)}"`,
     ),
   );

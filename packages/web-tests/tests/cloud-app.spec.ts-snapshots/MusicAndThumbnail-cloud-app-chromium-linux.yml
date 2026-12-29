@@ -1,0 +1,21 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "3 videos: 1 changed, 2 unchanged."
+  - list:
+    - listitem: Compound interest — unchanged
+    - listitem:
+      - link "Simple interest":
+        - /url: /acme/projects/music-and-thumbnail/changes/simple-interest/feature/add-docs
+      - button "Hide Simple interest" [expanded]
+      - text: changed
+      - link "Watch":
+        - /url: http://app.test/acme/projects/music-and-thumbnail/revisions/1/videos/simple-interest/feature/add-docs
+      - paragraph: The title, the description, the voice, the music, the title card or the thumbnail changed.
+      - list:
+        - listitem:
+          - paragraph: A fee for a loan — unchanged
+        - listitem:
+          - paragraph: Ten years — unchanged
+        - listitem:
+          - paragraph: An easy sum — unchanged
+    - listitem: Your first budget — unchanged
