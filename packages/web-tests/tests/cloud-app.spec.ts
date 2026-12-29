@@ -1098,7 +1098,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     codeChanges: { files: [], omitted: 0 },
     info: null,
   };
-  const home = ["Narration URLs Admin", "Runs Code mode"];
+  const home = ["People Admin", "Narration URLs Admin", "Runs Code mode"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
   type Tagged = [
@@ -1113,7 +1113,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     activity: ["Activity", activityFrom("mine", 0), home],
     "org-drafts": ["OrgDrafts", orgDrafts, home],
     "org-issues": ["OrgIssues", orgIssues, home],
-    people: ["People", people, home],
+    people: ["People", people, home, "Admin"],
     "narration-urls": ["NarrationUrls", narrationUrls, home, "Admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
@@ -1165,15 +1165,18 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     const count = [...ofTabs, title ?? ""].filter((words) => /Code mode/.test(String(words))).length;
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
+  const ofAdmins = ["people", "narration-urls"];
   const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
   for (const level of ["admin", "write"] as const) {
     as = { codeMode: false, level, narrationUrls: level === "admin" };
     for (const name of regular) {
-      if (level === "write" && name === "narration-urls") continue;
+      if (level === "write" && ofAdmins.includes(name)) continue;
       await open(name);
-      const ofAdmin = level === "admin" && pages[name]?.[2] === home;
-      await expect(tabs, `${name}, ${level}`).toHaveText(ofAdmin ? ["Narration URLs Admin"] : []);
-      await expect(titles, `${name}, ${level}`).toHaveText(name === "narration-urls" ? ["Admin"] : []);
+      const ofHome = pages[name]?.[2] === home;
+      const shows = level === "admin" && ofHome ? ["People Admin", "Narration URLs Admin"] : [];
+      await expect(tabs, `${name}, ${level}`).toHaveText(shows);
+      await expect(titles, `${name}, ${level}`).toHaveText(ofAdmins.includes(name) ? ["Admin"] : []);
+      if (level === "write") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
   }
 });

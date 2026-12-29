@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::levels::{Allowed, Level, Member, column};
+use crate::levels::{Allowed, Level, column};
 use crate::paging::{cursor_of, page};
 use crate::server::Server;
 
@@ -17,11 +17,11 @@ use crate::server::Server;
 const ROWS_OF_PAGE: usize = 10;
 
 impl Server {
-    /// The page at `cursor` of the persons in the organization of `member` whose email has `words`, in the order of their
+    /// The page at `cursor` of the persons in the organization of `by` whose email has `words`, in the order of their
     /// emails, or why there is none.
     pub async fn people(
         &self,
-        member: &Member,
+        by: &Allowed,
         words: &[String],
         cursor: Option<&str>,
     ) -> Result<Result<Page<PersonRow>, String>, Failure> {
@@ -29,18 +29,18 @@ impl Server {
             r#"SELECT id, email, level, level_at, has_words($2, email) AS "found!",
                  (SELECT admins.email FROM people admins WHERE admins.id = level_by) AS level_by
                FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id"#,
-            member.org.id.key(),
+            by.org.id.key(),
             words,
         )
         .fetch_all(&self.store.database)
         .await?;
-        let level_of = |email: &str, kept: &str| self.level_of(&member.org.id, email, kept);
+        let level_of = |email: &str, kept: &str| self.level_of(&by.org.id, email, kept);
         let levels = rows.iter().map(|row| level_of(&row.email, &row.level));
         let admins = levels.filter(|level| *level == Level::Admin).count();
         let found: Vec<_> = rows.into_iter().filter(|row| row.found).collect();
         Ok(page(cursor, ROWS_OF_PAGE, found.len(), |range| {
             let rows = found.into_iter().skip(range.start).take(range.len()).map(|row| {
-                let forced = self.is_forced_admin(&member.org.id, &row.email);
+                let forced = self.is_forced_admin(&by.org.id, &row.email);
                 let level = level_of(&row.email, &row.level);
                 PersonRow {
                     id: row.id,

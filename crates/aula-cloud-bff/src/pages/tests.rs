@@ -2483,14 +2483,19 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     };
 
-    let (component, props) = install.page_of("bruno", "/acme/people").await;
-    assert_eq!((&*component, &props["bar"]["level"]), ("People", &json!("write")));
+    // Only an admin sees the people.
+    let (_, props) = install.page("/acme/people").await;
     assert_eq!(props["people"]["items"], json!([ana(true), bruno("write", &json!(null))]));
+    let no_people = "Only an admin can see the people and change a level.";
+    let (component, props) = install.page_of("bruno", "/acme/people").await;
+    let said = (&*component, &props["status"], &props["message"]);
+    assert_eq!(said, ("Error", &json!(403), &json!(no_people)));
+    let first = json!({ "query": {}, "cursor": null });
+    refused(install.act_of("bruno", "people/show", first).await, no_people);
+    refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_people);
     let no_archive = "Only an admin can archive a project.";
     let finance = json!({ "address": "finance" });
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
-    let no_level = "Only an admin can change the level of a person.";
-    refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_level);
 
     // Nobody changes the level of the forced admin.
     let forced = "The server sets the level of this person (adminEmail).";
@@ -2521,10 +2526,12 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     );
     assert!(list.contains(&line), "{list}");
 
-    // An admin changes their own level.
-    let (_, page) = install.act_of("bruno", "people/level", set("bruno", "write")).await;
-    assert_eq!(page["props"]["bar"]["level"], "write");
-    assert_eq!(page["props"]["people"]["items"][1]["levelSet"]["person"], BRUNO);
+    // An admin who takes their own level away goes to the page Projects.
+    let gone = install.act_of("bruno", "people/level", set("bruno", "write")).await;
+    assert_eq!(gone, (StatusCode::SEE_OTHER, json!("/acme")));
+    let (_, props) = install.page("/acme/people").await;
+    let row = &props["people"]["items"][1];
+    assert_eq!((&row["level"], &row["levelSet"]["person"]), (&json!("write"), &json!(BRUNO)));
     let money = json!({ "address": "money" });
     refused(install.act_of("bruno", "project/archive", money).await, no_archive);
 

@@ -139,11 +139,9 @@ aula_inertia::routes! {
         action "/{org}/actions/thread/start" => START_THREAD(path: OrgPath, body: StartThread);
         action "/{org}/actions/thread/write" => WRITE_MESSAGE(path: OrgPath, body: WriteMessage);
 
-        // The people.
+        // The activity.
         page "/{org}/activity" => ACTIVITY(path: OrgPath, query: SearchQuery) -> ActivityProps;
-        page "/{org}/people" => PEOPLE(path: OrgPath, query: SearchQuery) -> PeopleProps;
         action "/{org}/actions/activity/show" => SHOW_ACTIVITY(path: OrgPath, body: ShowActivity);
-        action "/{org}/actions/people/show" => SHOW_PEOPLE(path: OrgPath, body: ShowPeople);
     }
 
     // What only an admin can do.
@@ -154,6 +152,8 @@ aula_inertia::routes! {
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
+        page "/{org}/people" => PEOPLE(path: OrgPath, query: SearchQuery) -> PeopleProps, needs: Right::ChangeLevels;
+        action "/{org}/actions/people/show" => SHOW_PEOPLE(path: OrgPath, body: ShowPeople), needs: Right::ChangeLevels;
         action "/{org}/actions/people/level" => SET_LEVEL(path: OrgPath, body: SetLevel), needs: Right::ChangeLevels;
     }
 

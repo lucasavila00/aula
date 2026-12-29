@@ -37,8 +37,6 @@ export const people: PeopleProps = {
     nextCursor: null,
   },
 };
-/** The page as Ben sees it: he cannot change a level. */
-export const peopleOfBen: PeopleProps = { ...people, bar: { ...people.bar, user: BEN, level: "write" } };
 /** A page in the middle of the list. */
 export const longPeople: PeopleProps = {
   ...people,
