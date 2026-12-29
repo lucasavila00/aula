@@ -4060,7 +4060,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const overLimit = await tool(bearer, "retry", { run: failed });
       expect(overLimit.refused, overLimit.text).toBe(true);
       expect(overLimit.text).toMatch(/\(buildsPerPersonPerHour\)\. Try again after \d\d:\d\d UTC/);
-      await page.goto(await runPageOf(commits["portuguese"] ?? "", 1));
+      await page.goto(`${APP}${await runPageOf(commits["portuguese"] ?? "", 1)}`);
       await page.getByRole("button", { name: /^Retry build \d+$/ }).click();
       await expect(page.getByRole("alert")).toHaveText(/^Too many changes in one hour\. Retry after \d\d:\d\d UTC\.$/);
       expect(await runs()).toBe(before);
