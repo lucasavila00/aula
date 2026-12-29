@@ -781,8 +781,8 @@ test("an admin chooses the archived projects, and the search counts its matches 
 test("Drafts, History and the comments of a draft find an item by its words in any order, and mark them", async ({
   page,
 }) => {
-  const drafts = "/acme/projects/explainers/drafts";
-  const history = "/acme/projects/explainers/history";
+  const drafts = "/acme/projects/explainer-videos/drafts";
+  const history = "/acme/projects/explainer-videos/history";
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
@@ -797,7 +797,8 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   const marks = page.locator("mark");
   const options = (which: string) => page.getByRole("tablist", { name: which }).getByRole("tab");
 
-  // The text is in the URL, so a reload keeps it. The choice is not: a new visit starts with the open drafts.
+  // The text is in the URL, so a reload keeps it. The choice is not: Back keeps it, and a load starts with the open
+  // drafts.
   await page.goto(at(drafts));
   const field = page.getByRole("searchbox", { name: "Search drafts" });
   const rows = page
@@ -816,6 +817,8 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(page).toHaveURL(`${at(drafts)}?q=EQUITY+ben`);
   await page.reload();
   await expect(field).toHaveValue("EQUITY ben");
+  await expect(rows).toHaveCount(0);
+  await options("Which drafts").nth(1).click();
   await expect(rows).toHaveCount(1);
   await page.goto(at(VIDEO_PAGE));
   await page.goBack();
@@ -846,6 +849,11 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(page).toHaveURL(at("/acme/review"));
   await search.fill("nothing has this");
   await expect(comments.getByRole("status")).toContainText("No closed comment matches “nothing has this”");
+  await page.goto(at(VIDEO_PAGE));
+  await page.goBack();
+  await page.getByRole("tab", { name: /^Comments/ }).click();
+  await expect(search).toHaveValue("nothing has this");
+  await expect(options("Which comments").last()).toHaveAttribute("aria-selected", "true");
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
