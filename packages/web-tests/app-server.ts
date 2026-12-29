@@ -33,7 +33,7 @@ export interface Shown {
   props: (query: URLSearchParams, body: unknown) => object;
   /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
   once?: (() => { prop: string; key: string }) | null | undefined;
-  url?: string | null | undefined;
+  url?: string | (() => string) | null | undefined;
   /** The status of an answer that the server makes before it compares the version: the error page of a path that does
    * not exist or of a refusal, and each answer of an action. */
   status?: number | null | undefined;
@@ -83,7 +83,7 @@ export async function appServer(
       const page = {
         component: shown.component,
         props,
-        url: shown.url ?? url.pathname + url.search,
+        url: (typeof shown.url === "function" ? shown.url() : shown.url) ?? url.pathname + url.search,
         version: app.version,
         ...(once == null ? {} : { onceProps: { [once.key]: { prop: once.prop } } }),
       };

@@ -60,7 +60,7 @@ export function useClosing(
             { address, issue: closing.id, text, back: url },
             {
               ...ONLY_ISSUES,
-              only: [...ONLY_ISSUES.only, "closed", "project"],
+              only: [...ONLY_ISSUES.only, "open", "closed", "project"],
               ...sent,
             },
           );
