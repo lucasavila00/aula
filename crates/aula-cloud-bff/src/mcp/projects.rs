@@ -97,7 +97,7 @@ impl Tools {
             let count = plural(videos.len(), "published video", "published videos");
             write!(text, "\n  {count}:")?;
             for video in videos {
-                write!(text, "\n    {} \"{}\": {}", video.video, video.title, video.link)?;
+                write!(text, "\n    {} \"{}\": {}", video.local_id, video.title, video.link)?;
             }
         }
         let mut drafts = server.drafts(&project.id).await?;
@@ -296,15 +296,15 @@ fn changes_text(
             format!("\n  changes from version {number}: {}", changes.line)
         }
     };
-    for VideoChange { id, title, state, link: page, .. } in &changes.videos {
+    for VideoChange { local_id, title, state, link: page, .. } in &changes.videos {
         let state = match state {
             ChangeState::Added => "added",
             ChangeState::Removed => "removed",
             ChangeState::Changed => "changed",
             ChangeState::Same => continue,
         };
-        let page = page.clone().unwrap_or_else(|| link(id));
-        text += &format!("\n    {state} {id} \"{title}\": {page}");
+        let page = page.clone().unwrap_or_else(|| link(local_id));
+        text += &format!("\n    {state} {local_id} \"{title}\": {page}");
     }
     Some(text)
 }

@@ -69,8 +69,8 @@ pub struct CheckTarget {
 /// What a check is of.
 #[derive(Clone, Debug)]
 pub struct CheckOptions {
-    /// The id of the video.
-    pub name: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The findings of the video: its fonts, lexicon, title and lazy parts.
@@ -97,8 +97,8 @@ pub struct CheckOptions {
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CheckedVideo {
-    /// The id of the video.
-    pub name: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The number of errors.
@@ -315,8 +315,8 @@ pub enum VideoOutcome {
     },
     /// An error stopped its check.
     Failed {
-        /// Its id.
-        name: String,
+        /// Its `localId`.
+        local_id: String,
         /// The error.
         findings: Vec<Diagnostic>,
     },
@@ -327,8 +327,8 @@ pub enum VideoOutcome {
 pub struct CheckRun {
     /// The name of the project.
     pub label: String,
-    /// The ids of all the videos of the run.
-    pub ids: Vec<String>,
+    /// The `localId`s of all the videos of the run.
+    pub local_ids: Vec<String>,
     /// The outcome of each video whose themes load, in the order of the project.
     pub videos: Vec<VideoOutcome>,
     /// The findings that no video has: the errors of the themes, and the findings of the checks of the whole project.

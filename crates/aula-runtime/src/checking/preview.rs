@@ -28,13 +28,13 @@ fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
 }
 
 impl Checking {
-    /// Writes the thumbnail of the video `id` into `<out>/thumbnail.png`: its path, or its problems.
+    /// Writes the thumbnail of the video `local_id` into `<out>/thumbnail.png`: its path, or its problems.
     async fn thumbnail(
         &self,
-        id: &str,
+        local_id: &str,
         out: &str,
     ) -> Result<Result<String, Vec<Diagnostic>>, Failed> {
-        let thumbnail = match self.thumbnail_of(id).await?.0 {
+        let thumbnail = match self.thumbnail_of(local_id).await?.0 {
             Ok(thumbnail) => thumbnail,
             Err(problems) => return Ok(Err(problems)),
         };
@@ -53,10 +53,10 @@ impl Checking {
         let listed = selected.one()?;
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
-        let (id, out) = (&listed.id, resolve(cwd, out));
-        let (plan, with_thumbnail) = preview_targets(self.project.video(id)?.count(), given)?;
+        let (local_id, out) = (&listed.local_id, resolve(cwd, out));
+        let (plan, with_thumbnail) = preview_targets(self.project.video(local_id)?.count(), given)?;
         if plan.targets.is_empty() {
-            return Ok(match self.thumbnail(id, &out).await? {
+            return Ok(match self.thumbnail(local_id, &out).await? {
                 Ok(file) => CheckEnd { lines: vec![file], ok: true },
                 Err(problems) => stopped(problems),
             });
@@ -72,7 +72,7 @@ impl Checking {
             keeps: DrawKeeps::Pictures,
             failed: loaded.findings.iter().any(Diagnostic::is_error),
         };
-        let steps = Steps::new(&self.runner, id, Place::default(), None);
+        let steps = Steps::new(&self.runner, local_id, Place::default(), None);
         let made = checked(&steps, &self.speaker.narrator, check, |_, _| ()).await;
         self.print(steps.printed());
         let Checked { chapters: passes, drawn } = made?;
@@ -122,13 +122,13 @@ impl Checking {
             });
             in_order(draws).await?;
             if with_thumbnail {
-                match self.thumbnail(id, &out).await? {
+                match self.thumbnail(local_id, &out).await? {
                     Ok(file) => written.push(file),
                     Err(problems) => return Ok(stopped(problems)),
                 }
             }
         }
-        preview_end(id, loaded.findings, passes, timing, written)
+        preview_end(local_id, loaded.findings, passes, timing, written)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
     }
 }

@@ -60,7 +60,7 @@ export function ListHead<V extends PlaylistVideo>({
           variant="primary"
           size="lg"
           className="play-first"
-          data-id={video.id}
+          data-id={video.localId}
           href={video.href}
           onClick={plainClick(() => {
             onPlay(video);
@@ -89,7 +89,7 @@ function Item({
   return (
     <li className="border-t border-kumo-interact first:border-t-0">
       <PlayLink
-        video={video.id}
+        video={video.localId}
         href={video.href}
         onActivate={() => {
           onPlay(video);
@@ -147,7 +147,7 @@ export function PlaylistPage({
       />
       <LayerCard render={<ol />} className="videos m-0 list-none p-0">
         {videos.map((video, at) => (
-          <Item key={video.id} video={video} at={at} strings={strings} onPlay={onPlay} />
+          <Item key={video.localId} video={video} at={at} strings={strings} onPlay={onPlay} />
         ))}
       </LayerCard>
     </>

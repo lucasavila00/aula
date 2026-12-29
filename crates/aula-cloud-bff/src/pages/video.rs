@@ -91,8 +91,8 @@ pub async fn of_version(
 pub struct VideoAt {
     pub project: Project,
     pub of: VideoOf,
-    /// The id of the video.
-    pub video: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// The path of its page, at the main address of the project.
     pub href: String,
 }
@@ -191,7 +191,7 @@ impl VideoAt {
         let project = server.readable(row.address.as_str(), reader).await?;
         let Some(project) = project else { return Ok(Err(None)) };
         let href = watch_href(&project, &path.link_id);
-        Ok(Ok(Self { project, of: VideoOf::Published, video: video.id, href }))
+        Ok(Ok(Self { project, of: VideoOf::Published, local_id: video.id, href }))
     }
 
     /// The video of a revision of a draft.
@@ -200,7 +200,7 @@ impl VideoAt {
         path: &RevisionVideoPath,
         reader: &Reader,
     ) -> Result<Result<Self, NoVideo>, Failure> {
-        let RevisionVideoPath { address, revision: number, video, branch, .. } = path;
+        let RevisionVideoPath { address, revision: number, local_id, branch, .. } = path;
         let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
         let Some(draft) = server.store.draft(&project.id, branch).await? else {
             return Ok(Err(Some("no draft at this link".to_owned())));
@@ -210,9 +210,9 @@ impl VideoAt {
         let Some(revision) = revisions.find(|revision| revision.number == *number) else {
             return Ok(Err(Some(format!("No revision {number} in this draft."))));
         };
-        let href = revision_href(&project, branch, *number, video);
+        let href = revision_href(&project, branch, *number, local_id);
         let of = VideoOf::Revision { draft: Box::new(draft), revision };
-        Ok(Ok(Self { project, of, video: video.clone(), href }))
+        Ok(Ok(Self { project, of, local_id: local_id.clone(), href }))
     }
 
     /// The video of a version.
@@ -221,14 +221,14 @@ impl VideoAt {
         path: &VersionVideoPath,
         reader: &Reader,
     ) -> Result<Result<Self, NoVideo>, Failure> {
-        let VersionVideoPath { address, version: number, video, .. } = path;
+        let VersionVideoPath { address, version: number, video: local_id, .. } = path;
         let Some(project) = server.readable(address, reader).await? else { return Ok(Err(None)) };
         let versions = server.store.versions(&project.id).await?;
         let Some(version) = versions.into_iter().find(|version| version.number == *number) else {
             return Ok(Err(Some(format!("{address} has no version {number}"))));
         };
-        let href = version_href(&project, *number, video);
-        Ok(Ok(Self { project, of: VideoOf::Version(version), video: video.clone(), href }))
+        let href = version_href(&project, *number, local_id);
+        Ok(Ok(Self { project, of: VideoOf::Version(version), local_id: local_id.clone(), href }))
     }
 }
 
@@ -265,7 +265,7 @@ impl Server {
 /// The path of the page of the video `video` of the revision `revision` of the draft `branch`.
 fn revision_href(project: &Project, branch: &str, revision: i64, video: &str) -> String {
     let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
-    let path = RevisionVideoPath { org, address, revision, video: video.to_owned(), branch };
+    let path = RevisionVideoPath { org, address, revision, local_id: video.to_owned(), branch };
     REVISION_VIDEO.href(&path, &VideoQuery::default())
 }
 
@@ -321,13 +321,13 @@ pub async fn video_page(
     shown: Option<ClosedPage<'_>>,
 ) -> Result<VideoProps, Reply> {
     let server = &view.server;
-    let VideoAt { project, of, video, href } = asked;
+    let VideoAt { project, of, local_id, href } = asked;
     let ProjectPath { org, address } = path_of(project);
     let Passed { build, id, site } = shown_build(view, project, of.commit()).await?;
-    let known = site.video(video).ok_or_else(|| no_video(None))?;
+    let known = site.video(local_id).ok_or_else(|| no_video(None))?;
     let said = server.said(known).await?;
     let bar = bar_of(view, project, of, known).await?;
-    let next = next_of(&site, video, |next| match of {
+    let next = next_of(&site, local_id, |next| match of {
         VideoOf::Published => watch_href(project, &next.link_id),
         VideoOf::Revision { draft, revision } => {
             revision_href(project, &draft.branch, revision.number, &next.id)
@@ -336,7 +336,7 @@ pub async fn video_page(
     });
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
-    let page = SiteFilePath { org: org.clone(), site: id, path: format!("{video}/") };
+    let page = SiteFilePath { org: org.clone(), site: id, path: format!("{local_id}/") };
     let takes = takes(project, of.draft()).writing();
     let draft = of.draft().map(|draft| draft.branch.clone());
     let threads = match &draft {
@@ -371,7 +371,7 @@ pub async fn video_page(
         org,
         address,
         commit: build.commit.clone(),
-        video: video.clone(),
+        local_id: local_id.clone(),
         title: known.title.clone(),
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         next,

@@ -30,7 +30,8 @@ impl<'a> Side<'a> {
     fn new(site: &'a SiteFile, side: &'a MergedSide) -> Option<Self> {
         let json = read(side.aula_json.as_deref())?;
         let side = Self { json, site, different: &side.different };
-        let has_files = side.json.videos().all(|(_, video, _)| side.files(&video.id).is_some());
+        let has_files =
+            side.json.videos().all(|(_, video, _)| side.files(&video.local_id).is_some());
         has_files.then_some(side)
     }
 
@@ -42,7 +43,7 @@ impl<'a> Side<'a> {
     fn is_kept(&self, link: &str, merge: &AulaJson) -> bool {
         let same = |file| !self.different.contains(file);
         entry(&self.json, link).is_some_and(|one| {
-            let files = self.files(&one.video.id);
+            let files = self.files(&one.video.local_id);
             entry(merge, link) == Some(one) && files.is_some_and(|files| files.iter().all(same))
         })
     }
@@ -173,7 +174,7 @@ mod tests {
 
     fn video(id: &str) -> Value {
         json!({
-            "id": id, "linkId": format!("link-of-{id}"), "title": id, "music": false, "thumbnail": "thumbnail.ts",
+            "localId": id, "linkId": format!("link-of-{id}"), "title": id, "music": false, "thumbnail": "thumbnail.ts",
             "chapters": [format!("{id}/one.ts"), format!("{id}/two.ts")],
         })
     }
@@ -205,7 +206,7 @@ mod tests {
                 reached.extend((files[chapter] == "lamp").then_some("lamp.ts"));
             }
             json!({
-                "id": video.id, "linkId": video.link_id, "title": "t", "seconds": 1, "narrator": "nova", "voices": [],
+                "id": video.local_id, "linkId": video.link_id, "title": "t", "seconds": 1, "narrator": "nova", "voices": [],
                 "picture": "p", "chapters": [], "text": "t", "play": "p", "files": reached,
             })
         });
@@ -321,7 +322,7 @@ mod tests {
             ("the other draft that the draft started from", B, A, true),
             ("a removed video", A, Json(|json| drop(videos(json, 0).remove(1))), false),
             ("the removed video", A, Json(|json| drop(videos(json, 0).remove(0))), false),
-            ("a new id", A, Json(|json| videos(json, 0)[1]["id"] = json!("e")), true),
+            ("a new localId", A, Json(|json| videos(json, 0)[1]["localId"] = json!("e")), true),
             ("a new linkId", A, Json(|json| videos(json, 0)[1]["linkId"] = json!("e")), false),
             (
                 "the same new video in two playlists",

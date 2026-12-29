@@ -50,19 +50,19 @@ export async function temporaryIn(parent: string) {
   };
 }
 
-/** The id of the one video of `projectIn`, and of that of `short`. */
+/** The `localId` of the one video of `projectIn`, and of that of `short`. */
 export const GOOD = "two-columns";
 export const SHORT = "one-frame-streak";
 
-/** The `aula.json` of the project of `projectIn` whose video is `id`, with `fields`. */
-export function fixtureJson(id: string, fields: Readonly<Record<string, unknown>>): string {
-  const { playlists }: { playlists: { videos: ({ id: string } & Parameters<typeof aulaJson>[0][string])[] }[] } =
+/** The `aula.json` of the project of `projectIn` whose video is `localId`, with `fields`. */
+export function fixtureJson(localId: string, fields: Readonly<Record<string, unknown>>): string {
+  const { playlists }: { playlists: { videos: ({ localId: string } & Parameters<typeof aulaJson>[0][string])[] }[] } =
     JSON.parse(readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"));
-  const video = playlists.flatMap(({ videos }) => videos).find((one) => one.id === id);
-  if (video == null) throw new Error(`fixtures/aula.json has no video ${id}`);
-  const own = (file: string): string => path.posix.relative(id, file);
+  const video = playlists.flatMap(({ videos }) => videos).find((one) => one.localId === localId);
+  if (video == null) throw new Error(`fixtures/aula.json has no video ${localId}`);
+  const own = (file: string): string => path.posix.relative(localId, file);
   const { title, thumbnail, chapters } = video;
-  return aulaJson({ [id]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } }, fields);
+  return aulaJson({ [localId]: { title, linkId: LINK_ID, thumbnail: own(thumbnail), chapters: chapters.map(own) } }, fields);
 }
 
 /** Makes a project of one video in `folder`: one-frame-streak for `short`, else two-columns. The chapter of

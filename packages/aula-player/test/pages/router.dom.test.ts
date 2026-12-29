@@ -252,7 +252,7 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   const pages = [
     { path: "", video: null, view: "video" },
     { path: "basics/", video: "basics", view: "video" },
-    ...videos.flatMap(({ id }) => VIEWS.map((view) => ({ path: `${id}/${view.path}`, video: id, view: view.name }))),
+    ...videos.flatMap(({ localId }) => VIEWS.map((view) => ({ path: `${localId}/${view.path}`, video: localId, view: view.name }))),
   ];
   for (const page of pages) {
     const router = await at(`${ROOT.pathname}${page.path}`);
@@ -261,7 +261,7 @@ test("each page of the app on a site (the site paths that aula build writes) sho
   }
   for (const one of videos)
     for (const view of VIEWS) {
-      const router = await at(`${ROOT.pathname}${one.id}/${view.path}x/`);
+      const router = await at(`${ROOT.pathname}${one.localId}/${view.path}x/`);
       expect(() => placeOf(router)).toThrow(/no view/);
     }
 });

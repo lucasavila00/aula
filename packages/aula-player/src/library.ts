@@ -15,13 +15,13 @@ export type Shown =
   | { kind: "playlist"; playlist: SiteListPlaylist }
   | { kind: "video"; video: SiteListVideo; playlist: SiteListPlaylist; index: number };
 
-/** What the path of `id` shows on the site of `listing` (`id` null: the root), or null when the
+/** What the path of `id` (a video by its `localId`, or a playlist) shows on the site of `listing` (`id` null: the root), or null when the
  * site has no page there. */
 export function shownAt(listing: Listing, id: string | null | undefined): Shown | null | undefined {
   if (id == null) return listing.pages ? { kind: "landing" } : null;
   for (const playlist of listing.playlists) {
     if (listing.pages && playlist.id === id) return { kind: "playlist", playlist };
-    const index = playlist.videos.findIndex((video) => video.id === id);
+    const index = playlist.videos.findIndex((video) => video.localId === id);
     const video = playlist.videos[index];
     if (video != null) return { kind: "video", video, playlist, index };
   }

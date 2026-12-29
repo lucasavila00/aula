@@ -14,7 +14,7 @@ import {
 } from "../src/project-state.ts";
 
 const video = (name: string): SiteListVideo => ({
-  id: name,
+  localId: name,
   title: `The ${name}`,
   description: null,
   chapters: 2,

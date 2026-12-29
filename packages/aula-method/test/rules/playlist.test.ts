@@ -9,8 +9,8 @@ import { musicSameBed, musicSameSeed } from "../../src/rules/playlist.ts";
 
 const at = (line: number): Location => ({ file: "index.ts", line, col: 1 });
 
-const video = (id: string, line: number, music?: { seed: string; bed: string } | null | undefined): VideoFacts => ({
-  id,
+const video = (localId: string, line: number, music?: { seed: string; bed: string } | null | undefined): VideoFacts => ({
+  localId,
   place: at(line),
   music,
 });

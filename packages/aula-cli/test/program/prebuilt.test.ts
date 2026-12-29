@@ -108,7 +108,7 @@ test(
     expect(first.saved).toMatchObject({
       videos: {
         "one-frame-streak": {
-          id: "one-frame-streak",
+          localId: "one-frame-streak",
           title: "One Frame Streak",
           language: "en",
           narrator: "aula/george",

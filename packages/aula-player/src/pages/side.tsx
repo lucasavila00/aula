@@ -79,10 +79,10 @@ function ViewSwitch({
   view: ViewName;
 }) {
   const navigate = useNavigate();
-  const asMarkdown = useSelector(shell.ui.state, (state) => showsMarkdown(state, video.id));
+  const asMarkdown = useSelector(shell.ui.state, (state) => showsMarkdown(state, video.localId));
   const markdown = view === "article" && asMarkdown;
   const names = shell.strings.views;
-  const params = { video: video.id };
+  const params = { video: video.localId };
   const tabs = VIEWS.map(({ name }) => ({
     value: name as string,
     label: names[name],
@@ -96,7 +96,7 @@ function ViewSwitch({
         onClick={(event) => {
           // With a modifier key the article opens in a new tab or window, and this page stays as it is.
           if (name !== "article" || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          const article = { video: video.id, markdown: false, chapter: -1 };
+          const article = { video: video.localId, markdown: false, chapter: -1 };
           if (view === "article") {
             event.preventDefault();
             showInArticle(shell, event.currentTarget.ownerDocument, article);
@@ -114,7 +114,7 @@ function ViewSwitch({
       <button
         type="button"
         onClick={(event) => {
-          const article = { video: video.id, markdown: true, chapter: -1 };
+          const article = { video: video.localId, markdown: true, chapter: -1 };
           if (view === "article") showInArticle(shell, event.currentTarget.ownerDocument, article);
           else {
             shell.ui.send({ type: "article click", article });

@@ -46,7 +46,7 @@ interface Chapter {
 }
 
 interface Video {
-  readonly id: string;
+  readonly localId: string;
   title: string;
   /** The version of its own theme. 0: it has none. */
   theme: number;
@@ -113,14 +113,14 @@ const GREEN = await bytesOf("embed-clip/samples/tone.png");
 
 /** The text of the `aula.json` of `videos`, with one value on each line. */
 const jsonOf = (videos: readonly Video[]): string => {
-  const listed = videos.map(({ id, title, theme, music, chapters }) => [
-    id,
+  const listed = videos.map(({ localId, title, theme, music, chapters }) => [
+    localId,
     {
       title,
       music: music ? { seed: "warm-field" } : null,
-      ...(theme === 0 ? {} : { theme: `${id}/theme.ts` }),
+      ...(theme === 0 ? {} : { theme: `${localId}/theme.ts` }),
       thumbnail: "thumbnail.ts",
-      chapters: chapters.map(({ name }) => `${id}/${name}.ts`),
+      chapters: chapters.map(({ name }) => `${localId}/${name}.ts`),
     },
   ]);
   return JSON.stringify(JSON.parse(aulaJson(Object.fromEntries(listed), {})), null, 2);
@@ -140,9 +140,9 @@ const filesOf = ({ versions, videos }: Project): Record<string, string | Buffer>
   "node_modules/a-kit/index.js": `export const turn = ${String(versions.package / 8)};\n`,
   "node_modules/a-kit/index.d.ts": "export declare const turn: number;\n",
   ...Object.fromEntries(
-    videos.flatMap(({ id, theme, chapters }) => [
-      [`${id}/theme.ts`, themeText(theme, "")],
-      ...chapters.map((chapter) => [`${id}/${chapter.name}.ts`, chapterText(chapter)]),
+    videos.flatMap(({ localId, theme, chapters }) => [
+      [`${localId}/theme.ts`, themeText(theme, "")],
+      ...chapters.map((chapter) => [`${localId}/${chapter.name}.ts`, chapterText(chapter)]),
     ]),
   ),
 });
@@ -150,19 +150,19 @@ const filesOf = ({ versions, videos }: Project): Record<string, string | Buffer>
 /** A text for each file of `project` in each folder of `KEPT`: it has all that decides the file. */
 function keptOf({ versions, videos }: Project): string[][] {
   const lines = jsonOf(videos).split("\n");
-  const of = videos.map(({ id, title, theme, music, chapters }) => {
-    const themes = [versions.theme, versions.font, theme === 0 ? null : [id, theme], chapters.length];
+  const of = videos.map(({ localId, title, theme, music, chapters }) => {
+    const themes = [versions.theme, versions.font, theme === 0 ? null : [localId, theme], chapters.length];
     const line = lines.findIndex((text) => text.includes(JSON.stringify(title)));
     const card = JSON.stringify([themes, title, line]);
     const slides = JSON.stringify([themes, chapters.map(({ sentence }) => sentence)]);
     const own = chapters.map(({ name, uses, sentence }, at) => {
       const used = uses.map((use) => versions[use]);
-      return JSON.stringify([themes, id, name, at, sentence, used]);
+      return JSON.stringify([themes, localId, name, at, sentence, used]);
     });
     // The title card has no text to read.
     const checks = [...own.map((text) => `read ${text}`), ...[card, ...own].flatMap((text) => [`order ${text}`, text])];
     // The script of the title and of each chapter, with the places of its texts. Then the time of each sentence.
-    const scripts = chapters.map(({ name, uses, sentence }) => JSON.stringify([id, name, uses.length, sentence]));
+    const scripts = chapters.map(({ name, uses, sentence }) => JSON.stringify([localId, name, uses.length, sentence]));
     const sentences = [title, "A part", ...chapters.map(({ sentence }) => sentence)];
     checks.push(JSON.stringify([title, line]), ...scripts, ...sentences.map((text) => `time ${text}`));
     // A picture, a colour or a font changes no sound: all the animations of a chapter play at the same time.
@@ -185,12 +185,12 @@ test(
       uses: ALL.filter(() => random(2) === 0),
       sentence: "Some shapes fade in.",
     });
-    const newVideo = (id: string): Video => ({
-      id,
-      title: `The video ${id}`,
+    const newVideo = (localId: string): Video => ({
+      localId,
+      title: `The video ${localId}`,
       theme: random(2),
       // Only one video has music: to mix the music takes more than half of the time of a build.
-      music: id === "a",
+      music: localId === "a",
       chapters: Array.from({ length: 1 + random(2) }, (_, at) => newChapter(`part-${String(at)}`)),
     });
     const project: Project = {

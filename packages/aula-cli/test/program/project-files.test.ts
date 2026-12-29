@@ -117,7 +117,7 @@ export const used = photo;
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
-        1:193 error[bad-module]: playlists[0].videos[0].chapters[0]: "../two/chapter.ts" is not in the folder of aula.json
+        1:198 error[bad-module]: playlists[0].videos[0].chapters[0]: "../two/chapter.ts" is not in the folder of aula.json
               fix: move the module into the folder of aula.json
       exit 1
       "

@@ -3,17 +3,17 @@
 
 import type { Listing, SiteListPlaylist, SiteListVideo } from "aula-engine";
 
-/** The video `id` titled `title`, with 2 chapters and no description unless given. */
+/** The video `localId` titled `title`, with 2 chapters and no description unless given. */
 export const video = (
-  id: string,
+  localId: string,
   title: string,
   more?: Partial<Pick<SiteListVideo, "chapters" | "description">> | null | undefined,
 ): SiteListVideo => ({
-  id,
+  localId,
   title,
   description: null,
   chapters: 2,
-  thumbnail: `https://site.example/aula-mix/${id}.png`,
+  thumbnail: `https://site.example/aula-mix/${localId}.png`,
   ...more,
 });
 

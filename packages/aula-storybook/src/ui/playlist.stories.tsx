@@ -16,8 +16,8 @@ const PLAYLISTS: PlaylistRow[] = [
     title: "Basics",
     href: "#basics",
     videos: [
-      { id: "intro", title: "Introducing the video catalog", chapters: 8, href: "#intro", still: still("Intro") },
-      { id: "publish", title: "Publish a video", chapters: 12, href: "#publish", still: still("Publish") },
+      { localId: "intro", title: "Introducing the video catalog", chapters: 8, href: "#intro", still: still("Intro") },
+      { localId: "publish", title: "Publish a video", chapters: 12, href: "#publish", still: still("Publish") },
     ],
   },
   {
@@ -26,7 +26,7 @@ const PLAYLISTS: PlaylistRow[] = [
     href: "#publishing",
     videos: [
       {
-        id: "review",
+        localId: "review",
         title: "Review a branch before publishing",
         chapters: 6,
         href: "#review",

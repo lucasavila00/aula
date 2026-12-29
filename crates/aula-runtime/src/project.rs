@@ -84,7 +84,7 @@ impl Project {
         let graph = Graph::new(files, Path::new(folder), written_code, provided);
         let listed = |path: &str| graph.listed(path).map(|id| id.to_string());
         let declared = declared(&cwd, folder, written.as_deref(), listed, random, cloud)?;
-        let ids = match command.name {
+        let local_ids = match command.name {
             CommandName::Draw => vec![],
             name => {
                 let one = match name {
@@ -95,12 +95,12 @@ impl Project {
                     | CommandName::Export => true,
                     _ => false,
                 };
-                let all = declared.videos.iter().map(|video| video.id.clone()).collect();
+                let all = declared.videos.iter().map(|video| video.local_id.clone()).collect();
                 run_videos(name.as_str(), &declared.shown, all, command.video.as_deref(), one)
                     .map_err(|problem| vec![problem])?
             }
         };
-        let used = Used::of(&declared, &ids, command);
+        let used = Used::of(&declared, &local_ids, command);
         let problems: Vec<_> = declared
             .problems
             .iter()
@@ -113,7 +113,7 @@ impl Project {
         let start = used.modules.into_iter().chain(of_code);
         let start = start.map(|path| graph.listed(&path)).collect::<Result<_, _>>();
         let start = start.map_err(|problem| vec![problem])?;
-        let run = declared.run(&ids);
+        let run = declared.run(&local_ids);
         let keeps_checks = match command.name {
             CommandName::Build | CommandName::BuildCloud | CommandName::Export => true,
             CommandName::Check => command.positional.is_empty() && command.video.is_none(),
@@ -122,17 +122,17 @@ impl Project {
         Ok(Self { cwd, declared, run, graph, start, keeps_checks })
     }
 
-    /// The video `id`.
-    pub fn video(&self, id: &str) -> Result<&RunVideo, Failed> {
-        let video = self.declared.videos.iter().find(|video| video.id == id);
-        video.ok_or_else(|| Failed::Isolate(format!("no video {id}")))
+    /// The video `local_id`.
+    pub fn video(&self, local_id: &str) -> Result<&RunVideo, Failed> {
+        let video = self.declared.videos.iter().find(|video| video.local_id == local_id);
+        video.ok_or_else(|| Failed::Isolate(format!("no video {local_id}")))
     }
 
-    /// The files of the project that the video `id` reaches through its imports, in the order of the paths, with `package.json`
+    /// The files of the project that the video `local_id` reaches through its imports, in the order of the paths, with `package.json`
     /// and `package-lock.json`. The run loaded all its modules.
-    pub fn files(&self, id: &str) -> Result<Vec<String>, Failure> {
-        let video = self.run.videos.iter().find(|video| video.id == id);
-        let video = video.ok_or_else(|| format!("no video {id}"))?;
+    pub fn files(&self, local_id: &str) -> Result<Vec<String>, Failure> {
+        let video = self.run.videos.iter().find(|video| video.local_id == local_id);
+        let video = video.ok_or_else(|| format!("no video {local_id}"))?;
         let RunVideo { playlist_theme, theme, thumbnail, chapters, .. } = video;
         let themes = [playlist_theme.as_ref(), theme.as_ref()].into_iter().flatten();
         let modules = [&self.run.theme, thumbnail].into_iter().chain(themes).chain(chapters);
@@ -199,8 +199,8 @@ impl Used {
         self.modules.push(path.to_owned());
     }
 
-    /// What `command` uses with the videos `ids`. A chapter that is not there is an error of the command.
-    fn of(declared: &DeclaredProject, ids: &[String], command: &Command) -> Self {
+    /// What `command` uses with the videos `local_ids`. A chapter that is not there is an error of the command.
+    fn of(declared: &DeclaredProject, local_ids: &[String], command: &Command) -> Self {
         let given = &*command.positional;
         let link = match command.name {
             CommandName::Check => given.is_empty(),
@@ -210,8 +210,8 @@ impl Used {
         let mut used = Self::default();
         used.module("theme".to_owned(), &declared.theme);
         for ((_, _, at), video) in declared.json.videos().zip(&declared.videos) {
-            let RunVideo { id, theme, playlist_theme, thumbnail, chapters, .. } = video;
-            if !ids.contains(id) {
+            let RunVideo { local_id, theme, playlist_theme, thumbnail, chapters, .. } = video;
+            if !local_ids.contains(local_id) {
                 continue;
             }
             if link {

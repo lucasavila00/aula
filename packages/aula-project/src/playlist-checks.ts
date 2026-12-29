@@ -9,18 +9,18 @@ type Names = Pick<Host, "name">;
 
 /** What the playlist hook reads of a video: no chapter. */
 interface PlaylistVideo {
-  video: Pick<LazyVideo, "id" | "theme" | "music" | "place" | "language">;
+  video: Pick<LazyVideo, "localId" | "theme" | "music" | "place" | "language">;
   /** The name of the bed that its seed picks in the track of its theme. The name starts with the track, so two videos get
    * the same bed only in one track. A video that did not load has none. */
   bed?: string | null | undefined;
 }
 
-/** The facts of `video` for the playlist hook: its id, the place of its title in `aula.json`, and its
+/** The facts of `video` for the playlist hook: its `localId`, the place of its title in `aula.json`, and its
  * music (the seed and the bed). */
 function factsOf({ video, bed }: PlaylistVideo, host: Names): VideoFacts {
   const { file, line, col } = video.place;
   return {
-    id: video.id,
+    localId: video.localId,
     place: { file: host.name(file) ?? file, line, col },
     music: video.music === false || bed == null ? undefined : { seed: video.music.seed, bed },
   };

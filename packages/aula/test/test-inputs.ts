@@ -21,7 +21,7 @@ export const partOf = (made: unknown): VideoPart => ({
 
 /** The inputs of a video of an English project with no theme. */
 export const EN: VideoInputs = {
-  id: "video",
+  localId: "video",
   title: "Video",
   place: { file: "aula.json", line: 1, col: 1 },
   themes: [],

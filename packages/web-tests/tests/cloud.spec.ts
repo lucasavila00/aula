@@ -103,7 +103,7 @@ const NAME = expect.stringMatching(/^[0-9a-f]{64}$/);
 
 /** What the start of the player says of the video two-columns with the one prebuilt voice `voice`. */
 const playerBy = (voice: string) => ({
-  id: "two-columns",
+  localId: "two-columns",
   title: "Two Columns",
   language: "en",
   narrator: voice,
@@ -355,13 +355,13 @@ const preview = (name: string, video: string): string => `${ORG}/projects/financ
 
 /** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. */
 const projectJson = (name: string, heading: string, videos: readonly string[]): string => {
-  const { playlists: fixtures }: { playlists: { videos: { id: string }[] }[] } = JSON.parse(
+  const { playlists: fixtures }: { playlists: { videos: { localId: string }[] }[] } = JSON.parse(
     readFileSync(join(ROOT, "fixtures/aula.json"), "utf8"),
   );
   const listed = fixtures
     .flatMap((playlist) => playlist.videos)
-    .filter(({ id }) => videos.includes(id))
-    .map((video) => ({ ...video, linkId: linkIdOf(name, video.id) }));
+    .filter(({ localId }) => videos.includes(localId))
+    .map((video) => ({ ...video, linkId: linkIdOf(name, video.localId) }));
   const playlists = [{ id: name, title: heading, description: "Two videos.", videos: listed }];
   return `${JSON.stringify({ language: "en", theme: "theme.ts", title: heading, playlists, cloud: APP }, null, 2)}\n`;
 };
@@ -3585,7 +3585,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const replaced = "alice/replaced";
     await branch(replaced, main(), async () => {
       await edit("aula.json", linkIdOf("finance", "two-columns-short"), linkIdOf("finance", "the-gap"));
-      await edit("aula.json", '"id": "two-columns-short"', '"id": "the-gap"');
+      await edit("aula.json", '"localId": "two-columns-short"', '"localId": "the-gap"');
       await edit("aula.json", '"Two Columns Short"', '"The Gap"');
     });
     const line = "1 video added, 1 removed, 1 unchanged.";

@@ -845,9 +845,10 @@ pub struct ChangeSpan {
 
 /// What a player knows of a video before it loads a file: the `player` of a [`PlayFile`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct PlayerVideo {
-    /// Its id.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The language of its text and of its narration.

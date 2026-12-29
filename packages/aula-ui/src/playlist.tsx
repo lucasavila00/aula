@@ -16,7 +16,7 @@ import { plainClick } from "./plain-click.ts";
 
 /** One video of a playlist, with its link and its still. */
 export interface PlaylistVideo {
-  readonly id: string;
+  readonly localId: string;
   readonly title: string;
   /** The number of chapters, without the title card: the card shows its count. */
   readonly chapters: number;
@@ -136,7 +136,7 @@ const [WIDTH, HEIGHT] = [960, 540];
  * `contain-strict`: a picture that comes does not lay out the row again. In Firefox, that layout snaps the row back to
  * its last card and stops the scroll of an arrow. */
 export function Thumbnail({
-  video: { id, still },
+  video: { localId, still },
   className,
 }: {
   readonly video: PlaylistVideo;
@@ -146,7 +146,7 @@ export function Thumbnail({
   return (
     <span
       className={`thumbnail block aspect-video overflow-hidden contain-strict ${none ? "bg-stage" : "bg-page-hover"} ${className}`}
-      data-video={id}
+      data-video={localId}
     >
       {none ? null : (
         // React sets `loading` before `src`: with the other order, a browser starts the load at once.
@@ -178,7 +178,7 @@ function Card({
   return (
     <li className="relative flex w-60 flex-none snap-start">
       <PlayLink
-        video={video.id}
+        video={video.localId}
         href={video.href}
         className="card flex w-full flex-col gap-aula-2 text-page-fg no-underline"
         onActivate={
@@ -354,7 +354,7 @@ function Row({
         >
           {playlist.videos.map((video, at) => (
             <Card
-              key={video.id}
+              key={video.localId}
               video={video}
               at={at}
               strings={strings}

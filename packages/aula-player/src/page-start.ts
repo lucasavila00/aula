@@ -14,7 +14,7 @@ export interface PageStart {
   readonly language: NarrationLanguage;
   /** The absolute URL of the folder of the files of the videos: the name of a file comes after it. */
   readonly files: string;
-  /** Each video of the page, by its id. */
+  /** Each video of the page, by its `localId`. */
   readonly videos: Readonly<Record<string, PlayerVideo>>;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
   readonly live: HostedFile | null | undefined;
@@ -38,7 +38,7 @@ export function hostStart(document: StartDocument): Start | null | undefined {
 export const hostedPage = ({ files, player }: Start): PageStart => ({
   language: player.language,
   files,
-  videos: { [player.id]: player },
+  videos: { [player.localId]: player },
   live: null,
 });
 
@@ -63,9 +63,9 @@ export function hostedRoot(pathname: string, video: string): string {
   return fault(`the page ${pathname} is not of the video ${video}`, "report it");
 }
 
-/** The video `id` of the page. */
-export const videoOf = ({ videos }: PageStart, id: string): PlayerVideo =>
-  (Object.hasOwn(videos, id) ? videos[id] : null) ?? fault(`the page has no video ${id}`, "build the site again");
+/** The video `localId` of the page. */
+export const videoOf = ({ videos }: PageStart, localId: string): PlayerVideo =>
+  (Object.hasOwn(videos, localId) ? videos[localId] : null) ?? fault(`the page has no video ${localId}`, "build the site again");
 
 /** The voices of a video on the page: the player offers only these. */
 export interface Offered {

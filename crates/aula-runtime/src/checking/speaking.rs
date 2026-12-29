@@ -175,7 +175,8 @@ impl Checking {
     ) -> Result<Vec<ServerVoice>, Failed> {
         let voices = self.speaker.voices(videos.iter().flat_map(|one| one.voices()), server).await;
         let voices = voices.map_err(unspoken)?;
-        let wrong = videos.iter().filter_map(|one| not_on_server(&one.id, one.voices(), &voices));
+        let wrong =
+            videos.iter().filter_map(|one| not_on_server(&one.local_id, one.voices(), &voices));
         let wrong: Vec<_> = wrong.collect();
         if wrong.is_empty() { Ok(voices) } else { Err(Failed::Unspoken(wrong)) }
     }

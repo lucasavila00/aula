@@ -91,17 +91,17 @@ async fn row(
         [version.commit.as_str(), version.source.as_str()].contains(&commit)
     };
     let link = match versions.iter().find(at) {
-        Some(version) => server.version_link(project, version.number, &download.video),
+        Some(version) => server.version_link(project, version.number, &download.local_id),
         None => {
             let revision = server.store.revision_at(&project.id, commit).await?;
             let (branch, number) = revision.ok_or("a build is of no revision and of no version")?;
-            server.revision_link(project, &branch, number, &download.video)
+            server.revision_link(project, &branch, number, &download.local_id)
         }
     };
     Ok(DownloadRow {
         id: download.id.key(),
         run: download.run.key(),
-        video: download.video.clone(),
+        local_id: download.local_id.clone(),
         title: download.title.clone(),
         link,
         version: download.version.clone(),
@@ -192,7 +192,7 @@ async fn film(
     let Some((size, _)) = server.ready(download).await? else { return Ok(None) };
     let (bucket, file) = (&server.store.bucket, files::file(download.id));
     let mut answer = ranged(bucket, headers, &file, &file, size.try_into()?).await?;
-    let name = format!("attachment; filename=\"{}.mp4\"", download.video);
+    let name = format!("attachment; filename=\"{}.mp4\"", download.local_id);
     put(
         &mut answer,
         [

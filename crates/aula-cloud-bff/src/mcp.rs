@@ -984,7 +984,7 @@ impl Tools {
     async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
         let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
-        let (_, VideoAt { project, of, video, .. }) =
+        let (_, VideoAt { project, of, local_id, .. }) =
             match card::linked(&self.server, person, link).await? {
                 Ok(found) => found,
                 Err(reason) => return refused(&reason),
@@ -1010,8 +1010,9 @@ impl Tools {
         let version = self.server.latest(&project.id).await?;
         let VersionRow { commit, .. } = version.ok_or("a published video has no version")?;
         let published = self.server.site_of(&project.id, commit.as_str()).await?;
-        let Some(found) = published.as_ref().and_then(|published| published.video(&video)) else {
-            return refused(&format!("the published version has no video {video}"));
+        let Some(found) = published.as_ref().and_then(|published| published.video(&local_id))
+        else {
+            return refused(&format!("the published version has no video {local_id}"));
         };
         let found = &self.server.said(found).await?;
         let (voice, starts) = match voice_of(found, narrator.as_deref()) {

@@ -33,7 +33,7 @@ export const musicSameSeed: Rule<NoOptions> = {
     playlist(videos, report) {
       for (const [seed, group] of groups(videos, (m) => m.seed)) {
         if (group.length < 2) continue;
-        const names = group.map((v) => v.id).join(", ");
+        const names = group.map((v) => v.localId).join(", ");
         report({
           message: `the videos ${names} have the same music seed ${JSON.stringify(seed)}`,
           hint: HINT,
@@ -52,7 +52,7 @@ export const musicSameBed: Rule<NoOptions> = {
     playlist(videos, report) {
       for (const [bed, group] of groups(videos, (m) => m.bed)) {
         if (group.length < 2 || new Set(group.map((v) => v.music.seed)).size < 2) continue;
-        const names = group.map((v) => `${v.id} (seed ${JSON.stringify(v.music.seed)})`).join(", ");
+        const names = group.map((v) => `${v.localId} (seed ${JSON.stringify(v.music.seed)})`).join(", ");
         report({ message: `the videos ${names} get the same music bed: ${bed}`, hint: HINT, ...places(group) });
       }
     },

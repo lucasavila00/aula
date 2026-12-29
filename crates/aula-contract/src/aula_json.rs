@@ -1,4 +1,4 @@
-//! The `aula.json` of a project: its look, its playlists and their videos. The CLI and the host of a build read it with
+//! The `aula.json` of a project: its look, its playlists and their find(|video| video.local_id == local_id)s. The CLI and the host of a build read it with
 //! [`read`], before they run code of the project.
 
 use std::collections::BTreeMap;
@@ -11,7 +11,7 @@ use serde_json::value::RawValue;
 use crate::NarrationLanguage;
 
 /// The smallest `aula.json`, as the errors show it.
-pub const EXAMPLE: &str = r#"{"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"id": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}"#;
+pub const EXAMPLE: &str = r#"{"language": "en", "theme": "theme.ts", "title": "My videos", "playlists": [{"id": "basics", "title": "Basics", "videos": [{"localId": "first-video", "title": "First video", "music": false, "thumbnail": "first-video/thumbnail.ts", "chapters": ["first-video/first-chapter.ts"]}]}]}"#;
 
 /// The fields of an `aula.json`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -55,8 +55,8 @@ pub struct DeclaredPlaylist {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, expecting = "an object")]
 pub struct DeclaredVideo {
-    /// Its id.
-    pub id: String,
+    /// Its id for the work on the files, and its URL in a site. It can change: only `link_id` says which video it is.
+    pub local_id: String,
     /// The end of its link on aula-cloud, as written.
     pub link_id: Option<String>,
     /// Its title: the narrator speaks it on the title card.
@@ -81,10 +81,13 @@ impl AulaJson {
         })
     }
 
-    /// The video `id`.
+    /// The video `local_id`.
     #[must_use]
-    pub fn video(&self, id: &str) -> Option<&DeclaredVideo> {
-        self.playlists.iter().flat_map(|playlist| &playlist.videos).find(|video| video.id == id)
+    pub fn video(&self, local_id: &str) -> Option<&DeclaredVideo> {
+        self.playlists
+            .iter()
+            .flat_map(|playlist| &playlist.videos)
+            .find(|video| video.local_id == local_id)
     }
 }
 
@@ -152,8 +155,8 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
             problems.push(bad(place(&path), message).hint("write an id like \"bank-funding\""));
         } else if let Some(first) = ids.get(id) {
             problems.push(
-                duplicate(format!("two parts of the site have the id {id:?}"), place(&path))
-                    .hint("give each playlist and each video its own id: the id is its URL")
+                duplicate(format!("two parts of the site have the name {id:?}"), place(&path))
+                    .hint("give each playlist its own id and each video its own localId: it is the name in the URL")
                     .related("the first one", place(first)),
             );
         } else {
@@ -167,14 +170,14 @@ fn problems(shown: &str, text: &str, json: &AulaJson) -> Vec<Diagnostic> {
         lists.push((format!("{path}/videos"), playlist.videos.is_empty()));
     }
     for (_, video, path) in json.videos() {
-        id(format!("{path}/id"), &video.id, &mut problems);
+        id(format!("{path}/localId"), &video.local_id, &mut problems);
         titles.push((format!("{path}/title"), &video.title));
         let mut chapters: BTreeMap<&str, String> = BTreeMap::new();
         for (at, chapter) in video.chapters.iter().enumerate() {
             let path = format!("{path}/chapters/{at}");
             if let Some(first) = chapters.get(chapter.trim_start_matches("./")) {
                 let message =
-                    format!("the video {} has the chapter {chapter:?} two times", video.id);
+                    format!("the video {} has the chapter {chapter:?} two times", video.local_id);
                 problems.push(
                     duplicate(message, place(&path))
                         .hint("list each chapter one time")
@@ -277,7 +280,7 @@ mod tests {
     use super::*;
 
     const GOOD: &str = r#""language": "pt-BR", "theme": "./theme.ts", "title": "All",
-"playlists": [{"id": "a", "title": "A", "videos": [{"id": "one", "title": "One", "music": false, "thumbnail": "./t.ts", "chapters": []}]}]"#;
+"playlists": [{"id": "a", "title": "A", "videos": [{"localId": "one", "title": "One", "music": false, "thumbnail": "./t.ts", "chapters": []}]}]"#;
 
     fn with(more: &str) -> Result<AulaJson, Vec<Diagnostic>> {
         read("aula.json", Some(&format!("{{{GOOD}{more}}}")))
@@ -305,7 +308,7 @@ mod tests {
             (place.line, place.col)
         };
         assert_eq!(at("theme"), (1, 32));
-        assert_eq!(at("playlists/0/videos/0/id"), (2, 59));
+        assert_eq!(at("playlists/0/videos/0/localId"), (2, 59));
         assert_eq!(at("playlists/0/videos/0/linkId"), (2, 52));
     }
 

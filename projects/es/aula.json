@@ -9,7 +9,7 @@
       "title": "Cómo funciona aula",
       "videos": [
         {
-          "id": "from-request-to-video",
+          "localId": "from-request-to-video",
           "title": "De la petición al video",
           "music": {
             "seed": "from-request-to-video-es-419"

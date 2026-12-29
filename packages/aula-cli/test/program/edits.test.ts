@@ -70,7 +70,7 @@ const AULA_JSON = `{
       "title": "Done",
       "videos": [
         {
-          "id": "ready",
+          "localId": "ready",
           "title": "Ready",
           "music": false,
           "thumbnail": "ready/thumbnail.ts",
@@ -84,7 +84,7 @@ const AULA_JSON = `{
       "theme": "new/theme.ts",
       "videos": [
         {
-          "id": "draft",
+          "localId": "draft",
           "title": "Draft",
           "music": false,
           "theme": "draft/theme.ts",
@@ -92,7 +92,7 @@ const AULA_JSON = `{
           "chapters": ["draft/one.ts", "draft/two.ts"]
         },
         {
-          "id": "later",
+          "localId": "later",
           "title": "Later",
           "music": false,
           "thumbnail": "later/thumbnail.ts",
@@ -265,7 +265,7 @@ const CASES: readonly Case[] = [
     { "aula.json": json(`${DRAFT_TITLE}\n          "music": false,`, DRAFT_TITLE) },
     ALL,
   ],
-  ["aula.json has two videos with one id", { "aula.json": json('"id": "draft"', '"id": "ready"') }, ALL],
+  ["aula.json has two videos with one localId", { "aula.json": json('"localId": "draft"', '"localId": "ready"') }, ALL],
   // The links are of the gate and of what makes a video.
   ["a video has a wrong linkId", { "aula.json": json(DRAFT_TITLE, `${DRAFT_TITLE} "linkId": "my-video",`) }, LINK],
   [
@@ -382,8 +382,8 @@ const music: Rule = {
   options: {},
   create: () => ({
     playlist: (videos, report) => {
-      for (const { id, place, music } of videos)
-        report({ message: \`\${id}: \${music == null ? "none" : \`\${music.seed}, \${music.bed}\`}\`, at: place });
+      for (const { localId, place, music } of videos)
+        report({ message: \`\${localId}: \${music == null ? "none" : \`\${music.seed}, \${music.bed}\`}\`, at: place });
     },
   }),
 };

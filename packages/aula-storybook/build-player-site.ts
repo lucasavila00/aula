@@ -83,7 +83,7 @@ for (const { play } of videos) {
   const json = JSON.stringify(start).replaceAll("<", "\\u003c");
   const head = `<head><base href="${ORIGIN}/player-site/site/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script>`;
   for (const view of VIEWS) {
-    const folder = path.join(SITE, player.id, view.path);
+    const folder = path.join(SITE, player.localId, view.path);
     mkdirSync(folder, { recursive: true });
     writeFileSync(
       path.join(folder, "index.html"),

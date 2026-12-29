@@ -8,7 +8,7 @@
       "title": "Português do Brasil",
       "videos": [
         {
-          "id": "language-pt-br",
+          "localId": "language-pt-br",
           "linkId": "BBgLZ59fyTmykR6d60QZzQ",
           "title": "Um vídeo em português brasileiro",
           "music": false,

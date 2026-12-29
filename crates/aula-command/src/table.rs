@@ -81,7 +81,7 @@ pub const OPTIONS: &[OptionRow] = &[
         name: "--video",
         value: Some("<id>"),
         choices: &[],
-        about: "the video, by its id in aula.json",
+        about: "the localId of a video, from aula.json",
     },
     OptionRow {
         name: "--json",

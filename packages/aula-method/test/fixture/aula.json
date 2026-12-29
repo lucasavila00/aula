@@ -8,7 +8,7 @@
       "title": "Method fixture",
       "videos": [
         {
-          "id": "fixture",
+          "localId": "fixture",
           "title": "Method fixture",
           "music": false,
           "thumbnail": "fixture/thumbnail.ts",

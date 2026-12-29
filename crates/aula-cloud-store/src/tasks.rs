@@ -77,8 +77,8 @@ pub struct BuildInput {
 pub struct DownloadInput {
     /// The build that has the video. It has a site.
     pub build: TaskId,
-    /// The id of the video.
-    pub video: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// The title of the video in that build.
     pub title: String,
     /// The options of the file.
@@ -132,7 +132,7 @@ impl TaskKind {
             }
             "download" => {
                 let row = sqlx::query!(
-                    r#"SELECT build AS "build: TaskId", video, title, narrator, height, fps, captions,
+                    r#"SELECT build AS "build: TaskId", local_id, title, narrator, height, fps, captions,
                          (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS "of!"
                        FROM downloads WHERE task = $1"#,
                     id.key(),
@@ -147,7 +147,7 @@ impl TaskKind {
                 let title = format!("MP4 of {}, {}, {}", row.title, row.of, options.text());
                 let download = DownloadInput {
                     build: row.build,
-                    video: row.video,
+                    local_id: row.local_id,
                     title: row.title,
                     options,
                     content: key,
@@ -172,13 +172,13 @@ impl TaskKind {
                 .execute(change)
                 .await?;
             }
-            Self::Download(DownloadInput { build, video, title, options, .. }) => {
+            Self::Download(DownloadInput { build, local_id, title, options, .. }) => {
                 sqlx::query!(
-                    "INSERT INTO downloads (task, build, video, title, narrator, height, fps, captions)
+                    "INSERT INTO downloads (task, build, local_id, title, narrator, height, fps, captions)
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
                     id.key(),
                     build.key(),
-                    video,
+                    local_id,
                     title,
                     options.narrator,
                     options.height,

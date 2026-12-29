@@ -339,7 +339,7 @@ pub async fn video(
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
     let changes = view.shown_changes(changes);
-    let video = changes.videos.iter().find(|video| video.id == path.video).cloned();
+    let video = changes.videos.iter().find(|video| video.local_id == path.video).cloned();
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     Ok(VideoDiffProps {
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),

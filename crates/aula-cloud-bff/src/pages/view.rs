@@ -321,7 +321,7 @@ pub fn tab_videos(
             chapters: chapters.collect(),
             seconds: video.seconds,
             still: still_url(project, id, video),
-            id: video.id.clone(),
+            local_id: video.id.clone(),
             title: video.title.clone(),
             link,
         }
@@ -361,7 +361,7 @@ pub fn open_still_url(project: &Project, site: &str, video: &SiteVideo) -> Strin
 /// The video `video` of a site, for a page that has its link and the URL `still` of its picture.
 pub fn video_of(video: &SiteVideo, link: String, still: String) -> Video {
     Video {
-        video: video.id.clone(),
+        local_id: video.id.clone(),
         title: video.title.clone(),
         description: video.description.clone(),
         chapters: video.chapters.len(),

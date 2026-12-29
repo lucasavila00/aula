@@ -8,7 +8,7 @@
       "title": "Offline",
       "videos": [
         {
-          "id": "offline-site",
+          "localId": "offline-site",
           "title": "Offline, read aloud",
           "music": {
             "seed": "offline"

@@ -9,7 +9,7 @@
       "title": "First steps",
       "videos": [
         {
-          "id": "start-here",
+          "localId": "start-here",
           "linkId": "hrrYl46D4PDcpeWopWX09g",
           "title": "Start Here",
           "music": false,
@@ -19,7 +19,7 @@
           ]
         },
         {
-          "id": "next-steps",
+          "localId": "next-steps",
           "linkId": "qiAsnvRjh6_FxKaKuKuRJg",
           "title": "Next Steps",
           "music": false,

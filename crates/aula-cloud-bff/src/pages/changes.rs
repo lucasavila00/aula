@@ -112,7 +112,7 @@ impl Server {
                         }
                         Base::First | Base::None => None,
                     },
-                    // The page of the changes of a video has its id: it is that of an added video with the same id.
+                    // The page of the changes of a video has its `localId`: it is that of an added video with the same one.
                     href: href(&video.id).filter(|_| page),
                 };
                 video_change(video, ChangeState::Removed, [Some(old(video)), None], chapters, of)
@@ -257,7 +257,7 @@ fn parts_of(
     let others = [
         (VideoPart::Voices, was.voices != is.voices, NO_TEXT),
         (VideoPart::Playlist, moved, playlists),
-        (VideoPart::Id, was.id != is.id, texts(&was.id, &is.id)),
+        (VideoPart::LocalId, was.id != is.id, texts(&was.id, &is.id)),
         (
             VideoPart::ChapterOrder,
             is_reordered(ids(old).into_iter(), ids(new).into_iter()),
@@ -318,7 +318,7 @@ fn same_video(video: &SiteVideo, Pages { link, href }: Pages) -> VideoChange {
         link: None,
     });
     VideoChange {
-        id: video.id.clone(),
+        local_id: video.id.clone(),
         title: video.title.clone(),
         state: ChangeState::Same,
         seconds: video.seconds,
@@ -384,6 +384,15 @@ fn video_change(
         }
     });
     let chapters = chapters.collect();
-    let (id, title) = (video.id.clone(), video.title.clone());
-    VideoChange { id, title, state, seconds: video.seconds, parts: vec![], link, href, chapters }
+    let (local_id, title) = (video.id.clone(), video.title.clone());
+    VideoChange {
+        local_id,
+        title,
+        state,
+        seconds: video.seconds,
+        parts: vec![],
+        link,
+        href,
+        chapters,
+    }
 }

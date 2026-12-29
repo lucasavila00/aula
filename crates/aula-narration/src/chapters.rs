@@ -10,11 +10,12 @@ use crate::cue::CueTime;
 use crate::script::{Cue, Script, VideoText, narration};
 use crate::speech::RATE;
 
-/// A step of the work on a chapter. A video is its id, and a chapter its index: 0 is the title card.
+/// A step of the work on a chapter. A video is its `localId`, and a chapter its index: 0 is the title card.
 #[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct ChapterStep {
-    /// The id of the video.
-    pub video: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// The index of the chapter.
     pub chapter: u32,
     /// What to do.

@@ -20,9 +20,9 @@ fn link_id(random: Random) -> String {
     BASE64_URL_SAFE_NO_PAD.encode(random)
 }
 
-/// How to give the video `id` a new link id, of the random bytes `random`.
-pub fn fix(id: &str, random: Random) -> String {
-    format!("write in the video {id} of aula.json: \"linkId\": \"{}\"", link_id(random))
+/// How to give the video `local_id` a new link id, of the random bytes `random`.
+pub fn fix(local_id: &str, random: Random) -> String {
+    format!("write in the video {local_id} of aula.json: \"linkId\": \"{}\"", link_id(random))
 }
 
 /// The problem of each wrong link id of the videos of `json`. With `cloud`, each video needs one. `place` gives the place of
@@ -35,33 +35,33 @@ pub fn problems(
     // The first video with each link id, and its path in the file.
     let mut seen: HashMap<&str, (&str, String)> = HashMap::new();
     let mut problems = Vec::new();
-    for (_, DeclaredVideo { id, link_id: given, .. }, path) in json.videos() {
+    for (_, DeclaredVideo { local_id, link_id: given, .. }, path) in json.videos() {
         let at = format!("{path}/linkId");
         let problem = match given.as_deref() {
             None if json.cloud.is_none() => continue,
             None => Diagnostic::error(format!(
-                "the video {id} has no linkId: each video of a project of aula-cloud needs one for its link"
+                "the video {local_id} has no linkId: each video of a project of aula-cloud needs one for its link"
             ))
             .code("link-id-missing"),
             Some(given) if BASE64_URL_SAFE_NO_PAD.decode(given).map(|id| id.len()) != Ok(16) => {
                 Diagnostic::error(format!(
-                    "the linkId {given:?} of the video {id} has a wrong form: aula makes each linkId, 22 random characters"
+                    "the linkId {given:?} of the video {local_id} has a wrong form: aula makes each linkId, 22 random characters"
                 ))
                 .code("link-id-invalid")
             }
             Some(given) => match seen.get(given) {
                 None => {
-                    seen.insert(given, (id, at));
+                    seen.insert(given, (local_id, at));
                     continue;
                 }
                 Some((first, first_at)) => Diagnostic::error(format!(
-                    "the videos {first} and {id} have the same linkId: a link opens one video"
+                    "the videos {first} and {local_id} have the same linkId: a link opens one video"
                 ))
                 .code("link-id-duplicate")
                 .related("the first video", place(first_at)),
             },
         };
-        let problem = problem.at(place(&at)).hint(fix(id, random()));
+        let problem = problem.at(place(&at)).hint(fix(local_id, random()));
         problems.push(PartProblem { part: at, problem });
     }
     problems

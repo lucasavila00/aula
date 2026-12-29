@@ -91,7 +91,7 @@ pub struct Checking {
 
 /// The videos of the command, in their order.
 struct Selected {
-    ids: Vec<String>,
+    local_ids: Vec<String>,
     /// Those whose themes load.
     videos: Vec<ListedVideo>,
     /// The errors of the themes of the others. The theme of a playlist gives its errors to each of its videos: they are here one
@@ -198,10 +198,10 @@ fn findings_of<'a>(
 
 /// The findings of the video `model`: its own, then those of each chapter and of its items.
 fn findings_of_model(model: &CheckedVideo) -> Vec<(Severity, Finding)> {
-    let mut all = findings_of(Some(&model.name), None, &model.findings);
+    let mut all = findings_of(Some(&model.local_id), None, &model.findings);
     for (chapter, one) in (1..).zip(&model.chapters) {
         let own = one.findings.iter().chain(one.items.iter().flat_map(|item| &item.findings));
-        all.extend(findings_of(Some(&model.name), Some(chapter), own));
+        all.extend(findings_of(Some(&model.local_id), Some(chapter), own));
     }
     all
 }
@@ -210,7 +210,7 @@ fn findings_of_model(model: &CheckedVideo) -> Vec<(Severity, Finding)> {
 fn findings_of_outcome(video: &VideoOutcome) -> Vec<(Severity, Finding)> {
     match video {
         VideoOutcome::Checked { model } => findings_of_model(model),
-        VideoOutcome::Failed { name, findings } => findings_of(Some(name), None, findings),
+        VideoOutcome::Failed { local_id, findings } => findings_of(Some(local_id), None, findings),
     }
 }
 
@@ -283,7 +283,8 @@ impl Checking {
     async fn select(&self) -> Result<Selected, Failed> {
         let (listed, ..) =
             self.step::<Vec<Either<Vec<Diagnostic>, ListedVideo>>>(&ProjectStep::List).await?;
-        let ids: Vec<_> = self.project.run.videos.iter().map(|video| video.id.clone()).collect();
+        let local_ids: Vec<_> =
+            self.project.run.videos.iter().map(|video| video.local_id.clone()).collect();
         let (mut videos, mut failed) = (Vec::new(), Vec::new());
         for listed in listed {
             match listed.result() {
@@ -297,7 +298,7 @@ impl Checking {
                 }
             }
         }
-        Ok(Selected { ids, videos, failed })
+        Ok(Selected { local_ids, videos, failed })
     }
 
     /// Loads the videos of `selected` whose themes load, with only `chapters` when it has some, and checks their voices.
@@ -306,14 +307,14 @@ impl Checking {
         selected: &Selected,
         chapters: Option<Vec<u32>>,
     ) -> Result<Vec<Loaded>, Failed> {
-        let videos = selected.videos.iter().map(|video| video.id.clone()).collect();
-        let step = ProjectStep::Load(LoadStep { videos, chapters });
+        let local_ids = selected.videos.iter().map(|video| video.local_id.clone()).collect();
+        let step = ProjectStep::Load(LoadStep { local_ids, chapters });
         let (videos, ..) = self.step::<Vec<Either<Vec<Diagnostic>, LoadedVideo>>>(&step).await?;
         let language = self.project.declared.json.language;
         let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
             let mut loaded = loaded.result()?;
-            let ListedVideo { id, narrator, prebuilt_voices } = listed;
-            let place = &self.project.video(id).map_err(problems)?.place;
+            let ListedVideo { local_id, narrator, prebuilt_voices } = listed;
+            let place = &self.project.video(local_id).map_err(problems)?.place;
             let voices =
                 catalog::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
             loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
@@ -322,36 +323,36 @@ impl Checking {
         Ok(selected.videos.iter().zip(videos).map(checked).collect())
     }
 
-    /// Draws the thumbnail of the video `id`, and says whether it stopped the engine.
-    async fn thumbnail_of(&self, id: &str) -> Result<(Thumbnail, bool), Failed> {
-        let step = ProjectStep::Thumbnail(ThumbnailStep { video: id });
+    /// Draws the thumbnail of the video `local_id`, and says whether it stopped the engine.
+    async fn thumbnail_of(&self, local_id: &str) -> Result<(Thumbnail, bool), Failed> {
+        let step = ProjectStep::Thumbnail(ThumbnailStep { local_id });
         let (ThumbnailDrawn { diagnostics, pictures }, bytes, last) = self.step(&step).await?;
         Ok((Scene::of(bytes, pictures).ok_or(diagnostics), last))
     }
 
-    /// The scenes of the default card of the video `id` with the text of an example. A video with its own card has none.
-    async fn card_of(&self, id: &str) -> Result<Option<ExampleCard>, Failed> {
-        let step = ProjectStep::Card(CardStep { video: id });
+    /// The scenes of the default card of the video `local_id` with the text of an example. A video with its own card has none.
+    async fn card_of(&self, local_id: &str) -> Result<Option<ExampleCard>, Failed> {
+        let step = ProjectStep::Card(CardStep { local_id });
         let ((), bytes, _) = self.step(&step).await?;
         let mut scenes = bytes.into_iter();
         Ok(scenes.next().zip(scenes.next()).map(|(title, chapter)| ExampleCard { title, chapter }))
     }
 
-    /// Draws the thumbnails of the videos `ids` into `to`, and says whether one of them stopped the engine: the next ones then
+    /// Draws the thumbnails of the videos `local_ids` into `to`, and says whether one of them stopped the engine: the next ones then
     /// have no scene and no finding.
     async fn thumbnails(
         &self,
-        ids: &[String],
+        local_ids: &[String],
         to: Vec<oneshot::Sender<Arc<Thumbnail>>>,
     ) -> Result<bool, Failed> {
         let mut stopped = false;
-        for ((at, id), to) in (1..).zip(ids).zip(to) {
+        for ((at, local_id), to) in (1..).zip(local_ids).zip(to) {
             let thumbnail = if stopped {
                 Err(vec![])
             } else {
-                let (thumbnail, last) = self.thumbnail_of(id).await?;
+                let (thumbnail, last) = self.thumbnail_of(local_id).await?;
                 stopped = last;
-                self.told(format!("drew {at}/{} thumbnails", ids.len()), true);
+                self.told(format!("drew {at}/{} thumbnails", local_ids.len()), true);
                 thumbnail
             };
             // An error: the check of the video ended.
@@ -386,11 +387,11 @@ impl Checking {
         lock(&self.printed).extend(printed);
     }
 
-    /// The video `id` with the targets of `plan`.
-    fn video(&self, id: &str, loaded: LoadedVideo, plan: RunPlan) -> VideoToCheck {
+    /// The video `local_id` with the targets of `plan`.
+    fn video(&self, local_id: &str, loaded: LoadedVideo, plan: RunPlan) -> VideoToCheck {
         let json = &self.project.declared.json;
         VideoToCheck {
-            id: id.to_owned(),
+            local_id: local_id.to_owned(),
             language: json.language,
             loaded,
             plan,
@@ -404,8 +405,8 @@ impl Checking {
     /// `aula timeline`: the text, and whether it has no error.
     async fn timeline(&self, command: &Command) -> Result<CheckEnd, Failed> {
         let selected = self.select().await?;
-        let id = &selected.one()?.id;
-        let plan = run_targets(self.project.video(id)?.count(), &command.positional)?;
+        let local_id = &selected.one()?.local_id;
+        let plan = run_targets(self.project.video(local_id)?.count(), &command.positional)?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
         // The title card has no heading and no paragraph.
         let numbers: Vec<u32> =
@@ -414,9 +415,9 @@ impl Checking {
         let video = VideoToCheck {
             warnings_are_errors: false,
             open_moves_are_errors: false,
-            ..self.video(id, loaded, plan)
+            ..self.video(local_id, loaded, plan)
         };
-        let steps = Steps::new(&self.runner, &video.id, Place::default(), None);
+        let steps = Steps::new(&self.runner, &video.local_id, Place::default(), None);
         let made =
             made_of(&steps, &self.speaker.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
@@ -458,7 +459,7 @@ impl Checking {
     ) -> Result<Vec<Diagnostic>, Failed> {
         let Project { cwd, declared, graph, start, .. } = &*self.project;
         let facts = if whole {
-            let files = if selected.ids.len() == declared.videos.len() {
+            let files = if selected.local_ids.len() == declared.videos.len() {
                 self.files()?
             } else {
                 let loaded = graph.reach(start, Reach::Runs).into_iter();
@@ -470,7 +471,8 @@ impl Checking {
             None
         };
         let videos = selected.videos.iter().zip(beds);
-        let videos = videos.map(|(video, bed)| RulesVideo { id: video.id.clone(), bed });
+        let videos =
+            videos.map(|(video, bed)| RulesVideo { local_id: video.local_id.clone(), bed });
         let step = RulesStep { videos: videos.collect(), facts: facts.as_ref() };
         let (RuleFindings { mut playlist, project: mut of_project }, ..) =
             self.step(&ProjectStep::Rules(step)).await?;
@@ -506,7 +508,8 @@ impl Checking {
         let declared = &self.project.declared;
         let warnings_are_errors = declared.json.warnings_are_errors;
         // Chapters need one video. A wrong one fails its check, and not the command.
-        let one = selected.ids.first().map(|id| self.project.video(id)).transpose()?;
+        let one =
+            selected.local_ids.first().map(|local_id| self.project.video(local_id)).transpose()?;
         let plan = run_targets(one.map_or(0, RunVideo::count), given);
         let loaded = match plan {
             // The errors of its themes are the only ones of the video.
@@ -524,7 +527,7 @@ impl Checking {
             None => (vec![], None),
         };
         let one = async |at,
-                         id: &String,
+                         local_id: &String,
                          loaded: Loaded,
                          thumbnail: Option<ComingThumbnail>,
                          to: Option<_>| {
@@ -533,15 +536,16 @@ impl Checking {
                 Ok(loaded) => loaded,
                 Err(problems) => return (Err(problems), Vec::new()),
             };
-            let (first, video) = (self.first.clone(), id.clone());
+            let (first, video) = (self.first.clone(), local_id.clone());
             let working = Box::new(move |line| tell(&first, format!("{video}: {line}"), true));
-            let steps = Steps::new(&self.runner, id, place, Some(working));
+            let steps = Steps::new(&self.runner, local_id, place, Some(working));
             let made = guarded(async {
                 let plan = run_targets(loaded.last_chapter(), given)?;
                 let keeps = if cloud { DrawKeeps::Files } else { DrawKeeps::Timeline };
                 let kept = to.as_ref().map(|_| loaded.clone());
-                let listed = selected.videos.iter().find(|video| video.id == *id).cloned();
-                let video = VideoToCheck { keeps, ..self.video(id, loaded, plan) };
+                let listed =
+                    selected.videos.iter().find(|video| video.local_id == *local_id).cloned();
+                let video = VideoToCheck { keeps, ..self.video(local_id, loaded, plan) };
                 let mut written = None;
                 let (scene, coming) = (thumbnail.clone(), thumbnail);
                 let parts = async {
@@ -565,7 +569,7 @@ impl Checking {
                     None => None,
                 };
                 let card = match &said {
-                    Some(_) => self.card_of(id).await?,
+                    Some(_) => self.card_of(local_id).await?,
                     None => None,
                 };
                 let said = said.map(|(video, mut bytes)| {
@@ -584,7 +588,7 @@ impl Checking {
             (made.await.map_err(problems), steps.printed())
         };
         let own: Vec<_> =
-            selected.videos.iter().filter(|_| whole).map(|one| one.id.clone()).collect();
+            selected.videos.iter().filter(|_| whole).map(|one| one.local_id.clone()).collect();
         if whole {
             self.told("drawing the thumbnails".to_owned(), false);
         }
@@ -594,9 +598,9 @@ impl Checking {
         let to = to.into_iter().map(Some).chain(std::iter::repeat_with(|| None));
         let of_videos = selected.videos.iter().zip(loaded).zip(coming).zip(to);
         let running = (1..).zip(of_videos).map(
-            |(at, (((ListedVideo { id, .. }, loaded), thumbnail), to))| {
-                self.told(format!("checking {at}/{count} {id}"), false);
-                one(at, id, loaded, thumbnail, to)
+            |(at, (((ListedVideo { local_id, .. }, loaded), thumbnail), to))| {
+                self.told(format!("checking {at}/{count} {local_id}"), false);
+                one(at, local_id, loaded, thumbnail, to)
             },
         );
         let mut running: FuturesOrdered<_> = running.collect();
@@ -608,8 +612,8 @@ impl Checking {
                 match progress {
                     Some(progress) => progress.checked(),
                     None => {
-                        let id = &selected.videos[at - 1].id;
-                        self.told(format!("checked {at}/{count} {id}"), false);
+                        let local_id = &selected.videos[at - 1].local_id;
+                        self.told(format!("checked {at}/{count} {local_id}"), false);
                     }
                 }
             }
@@ -621,7 +625,7 @@ impl Checking {
         let mut videos = Vec::new();
         let mut texts = Vec::new();
         let mut all_written = Vec::new();
-        for (ListedVideo { id, .. }, (made, printed)) in selected.videos.iter().zip(ends) {
+        for (ListedVideo { local_id, .. }, (made, printed)) in selected.videos.iter().zip(ends) {
             self.print(printed);
             match made {
                 Ok((model, said, written)) => {
@@ -631,7 +635,10 @@ impl Checking {
                 }
                 Err(problems) if problems.is_empty() => {}
                 Err(problems) => {
-                    videos.push(VideoOutcome::Failed { name: id.clone(), findings: problems });
+                    videos.push(VideoOutcome::Failed {
+                        local_id: local_id.clone(),
+                        findings: problems,
+                    });
                 }
             }
         }
@@ -648,7 +655,7 @@ impl Checking {
         }
         let end = end(CheckRun {
             label: base_name(&declared.folder).to_owned(),
-            ids: selected.ids.clone(),
+            local_ids: selected.local_ids.clone(),
             videos,
             playlist,
             json,

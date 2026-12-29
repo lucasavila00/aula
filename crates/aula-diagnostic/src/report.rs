@@ -56,14 +56,14 @@ pub fn finding_line(file: Option<&str>, prefix: &str, text: &str) -> String {
 }
 
 /// The lines of `entries`: findings of a file under one line with its path, a fix once below the
-/// first finding that has it. With `video_id`, at most 5 lines of each code of that video, and one line with the rest.
+/// first finding that has it. With `local_id`, at most 5 lines of each code of that video, and one line with the rest.
 /// The fixes already printed are in `seen_fixes`.
 pub fn lines(
     entries: &[Entry],
-    video_id: Option<&str>,
+    local_id: Option<&str>,
     seen_fixes: &mut HashSet<String>,
 ) -> Vec<String> {
-    let capped = video_id.is_some();
+    let capped = local_id.is_some();
     let mut totals: Vec<(String, usize)> = Vec::new();
     if capped {
         for e in entries {
@@ -119,11 +119,11 @@ pub fn lines(
             }
         }
     }
-    if let Some(id) = video_id {
+    if let Some(local_id) = local_id {
         for (code, total) in totals {
             if total > 5 {
                 out.push(format!(
-                    "… {} more {code}: aula check --video {id} --json gives all",
+                    "… {} more {code}: aula check --video {local_id} --json gives all",
                     total - 5
                 ));
             }

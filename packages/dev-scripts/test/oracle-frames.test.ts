@@ -229,13 +229,13 @@ test("each chapter of the fixtures draws the frames of the oracle", { timeout: 6
       const narration = estimateNarration(tested, video, read, index);
       const drawn = renderChapter(video, index, { host: h, narration })?.value?.scene;
       const kept = renderChapter(video, index, { host: h, narration, oracle: true })?.value?.scene;
-      if (drawn == null || kept == null) throw new Error(`${video.id} chapter ${String(index)} did not draw`);
+      if (drawn == null || kept == null) throw new Error(`${video.localId} chapter ${String(index)} did not draw`);
       using one = sampler.load(drawn);
       using other = sampler.load(kept);
       expect(one.info.seconds).toBe(other.info.seconds);
       for (let k = 0; k < Math.round(one.info.seconds * FPS); k++) {
         if (!sameFlat(flatten(one, k, mine), flatten(other, k, theirs))) {
-          problems.push(`${video.id} chapter ${String(index)} frame ${String(k)}`);
+          problems.push(`${video.localId} chapter ${String(index)} frame ${String(k)}`);
         }
       }
     }

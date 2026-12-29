@@ -37,7 +37,7 @@ export const videoOfList = (
   { video, title, chapters, seconds, link, still }: Video,
   showLength: boolean,
 ): PlaylistVideo => ({
-  id: video,
+  localId: video,
   title,
   chapters,
   length: showLength ? clockOf(seconds) : null,
@@ -173,12 +173,12 @@ export function PlaylistRows({
       renderTitle={(title) => <Marked text={title} words={words} />}
       renderNote={(video) => (
         <>
-          {byId?.has(video.id) && (
+          {byId?.has(video.localId) && (
             <CodeId>
-              <Marked text={video.id} words={words} />
+              <Marked text={video.localId} words={words} />
             </CodeId>
           )}
-          <LostIssues count={lost.get(video.id) ?? 0} />
+          <LostIssues count={lost.get(video.localId) ?? 0} />
         </>
       )}
       renderMenu={(one, video) => {

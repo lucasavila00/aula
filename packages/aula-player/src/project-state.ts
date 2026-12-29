@@ -132,7 +132,7 @@ export function title(state: ProjectState, labelOf: ViewLabel): string | null | 
  * page of the list, and the id as it is for an id that the list does not have. */
 const choice = (listing: Listing, url: string | null | undefined): Chosen => {
   const shown = shownAt(listing, url);
-  if (shown?.kind === "video") return { kind: "chosen", name: shown.video.id, play: false };
+  if (shown?.kind === "video") return { kind: "chosen", name: shown.video.localId, play: false };
   if (shown != null || url == null) return { kind: "none" };
   return { kind: "chosen", name: url, play: false };
 };
@@ -190,7 +190,7 @@ export function next(state: ProjectState, event: ProjectEvent, labelOf: ViewLabe
         return { state: after, effects: reshow(state, after) };
       }
       const shown = shownAt(state.list.listing, url);
-      const target = shown?.kind === "video" ? shown.video.id : shown == null ? url : null;
+      const target = shown?.kind === "video" ? shown.video.localId : shown == null ? url : null;
       const same = target == null || (state.chosen.kind === "chosen" && state.chosen.name === target);
       const chosen: Chosen = same ? state.chosen : { kind: "chosen", name: target, play: false };
       const after: Open = { ...state, chosen, url, view: event.view };

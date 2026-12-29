@@ -207,8 +207,8 @@ async fn the_downloads_by_what_a_row_shows() {
                INSERT INTO tasks (project, kind, key)
                SELECT (SELECT id FROM projects), 'download', 'copy-' || i FROM generate_series(1, 44) AS i RETURNING id, key
              ), file AS (
-               INSERT INTO downloads (task, build, video, title, narrator, height, fps, captions)
-               SELECT new.id, build, video, CASE WHEN new.id % 2 = 0 THEN 'Even' ELSE 'Odd' END, narrator, height, fps, captions
+               INSERT INTO downloads (task, build, local_id, title, narrator, height, fps, captions)
+               SELECT new.id, build, local_id, CASE WHEN new.id % 2 = 0 THEN 'Even' ELSE 'Odd' END, narrator, height, fps, captions
                FROM new, (SELECT * FROM downloads LIMIT 1) AS one
              )
              INSERT INTO runs (task, asked_by, platform, state, created_at, ended_at)

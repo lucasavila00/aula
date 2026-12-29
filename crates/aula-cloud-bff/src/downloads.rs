@@ -39,8 +39,8 @@ pub struct Download {
     /// The number of the download.
     pub id: TaskId,
     pub project: ProjectId,
-    /// The id of the video.
-    pub video: String,
+    /// The `localId` of the video.
+    pub local_id: String,
     /// The title of the video.
     pub title: String,
     pub commit: String,
@@ -69,7 +69,7 @@ pub struct Download {
 macro_rules! downloads {
     ($($end:literal)+ $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT tasks.id AS "id: TaskId", project AS "project: ProjectId", video, title, builds."commit",
+            r#"SELECT tasks.id AS "id: TaskId", project AS "project: ProjectId", local_id, title, builds."commit",
                  (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS "version!",
                  narrator, height, fps, captions, size, expires_at,
                  runs.id AS "run: RunId", state AS "state: StateColumn",
@@ -84,7 +84,7 @@ macro_rules! downloads {
         .map(|row| Download {
             id: row.id,
             project: row.project,
-            video: row.video,
+            local_id: row.local_id,
             title: row.title,
             commit: row.commit,
             version: row.version,
@@ -140,7 +140,7 @@ impl Server {
         let content = self.content_of(project, passed, video, &options)?;
         let file = TaskKind::Download(DownloadInput {
             build: passed.build.task,
-            video: video.id.clone(),
+            local_id: video.id.clone(),
             title: video.title.clone(),
             options,
             content,

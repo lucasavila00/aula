@@ -556,12 +556,13 @@ pub struct BranchVideoPath {
 
 /// The path of the page of a video of a revision of a draft.
 #[derive(Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct RevisionVideoPath {
     pub org: String,
     pub address: String,
     /// The number of the revision.
     pub revision: i64,
-    pub video: String,
+    pub local_id: String,
     pub branch: String,
 }
 
@@ -877,7 +878,8 @@ data! {
     /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
     /// length, its link, and the URL of its thumbnail.
     pub struct Video {
-        pub video: String,
+        /// Its `localId`.
+        pub local_id: String,
         pub title: String,
         pub description: Option<String>,
         pub chapters: usize,
@@ -952,8 +954,8 @@ data! {
         pub id: i64,
         /// The number of its newest run. The state is of it.
         pub run: i64,
-        /// The id of the video.
-        pub video: String,
+        /// The `localId` of the video.
+        pub local_id: String,
         /// The title of the video.
         pub title: String,
         /// The page of the video, in its version or in its revision of the draft.
@@ -1073,7 +1075,7 @@ data! {
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
     pub struct WarningCount {
-        /// The id of the video. `null`: the warnings are of the project.
+        /// The `localId` of the video. `null`: the warnings are of the project.
         pub video: Option<String>,
         /// The name of the rule.
         pub rule: Option<String>,
@@ -1157,9 +1159,9 @@ data! {
         pub after: Option<String>,
     }
     /// What a version changes in a video. `link` plays this version (the base for a removed
-    /// video). `href` is the page of the diff of this video: null for a removed video when an added one has its id.
+    /// video). `href` is the page of the diff of this video: null for a removed video when an added one has its `localId`.
     pub struct VideoChange {
-        pub id: String,
+        pub local_id: String,
         pub title: String,
         pub state: ChangeState,
         pub seconds: f64,
@@ -1170,7 +1172,7 @@ data! {
         pub href: Option<String>,
         pub chapters: Vec<ChapterChange>,
     }
-    /// A part of a video that is not the same. A title, a narrator, a playlist and an id have the old and the new text.
+    /// A part of a video that is not the same. A title, a narrator, a playlist and a `localId` have the old and the new text.
     pub struct PartChange {
         pub part: VideoPart,
         #[serde(flatten)]
@@ -1187,7 +1189,7 @@ data! {
         Music,
         Captions,
         Playlist,
-        Id,
+        LocalId,
         ChapterOrder,
         /// Another setting: the language, the notice, or one that the build did not tell apart.
         Settings,
@@ -1356,7 +1358,7 @@ data! {
     /// link that plays it, the URL of its thumbnail, its length in seconds with its title card and its
     /// first narrator, and its chapters.
     pub struct TabVideo {
-        pub id: String,
+        pub local_id: String,
         pub title: String,
         pub link: String,
         pub still: String,
@@ -2155,8 +2157,8 @@ data! {
         pub commit: String,
         /// The branch of the draft of the page, or null.
         pub draft: Option<String>,
-        /// The id of the video.
-        pub video: String,
+        /// The `localId` of the video.
+        pub local_id: String,
         pub title: String,
         /// The URL of the frame.
         pub frame: String,

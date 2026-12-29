@@ -21,10 +21,10 @@ const keeping = (seen: VideoFacts[][]): Rule => ({
   }),
 });
 
-const video = (id: string, seed: string | null | undefined, rule?: Rule | null | undefined) =>
+const video = (localId: string, seed: string | null | undefined, rule?: Rule | null | undefined) =>
   resolvedVideo({
-    id,
-    title: id,
+    localId,
+    title: localId,
     seed,
     theme: { music: { track: "major-125" }, ...(rule == null ? {} : { rules: { "test-playlist": rule } }) },
   });
@@ -41,12 +41,12 @@ test("the playlist hook of each rule runs one time with the facts of every video
   expect(seen).toEqual([
     [
       {
-        id: "a",
+        localId: "a",
         place: { file: "aula.json", line: 1, col: 1 },
         music: { seed: "video-22", bed: "major-125: pulse-1" },
       },
-      { id: "b", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
-      { id: "c", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
+      { localId: "b", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
+      { localId: "c", place: { file: "aula.json", line: 1, col: 1 }, music: undefined },
     ],
   ]);
   expect(found.map((d) => [d.severity, d.code, d.message])).toEqual([["warning", "test-playlist", "3 videos"]]);

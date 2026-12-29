@@ -28,7 +28,7 @@ pub struct Downloading {
     id: TaskId,
     /// The hash of the site file of its build.
     site: String,
-    video: String,
+    local_id: String,
     narrator: String,
     height: i64,
     fps: i64,
@@ -61,7 +61,7 @@ impl Downloading {
         Ok(Self {
             id: run.task.id,
             site: site.fetch_one(database).await?,
-            video: download.video.clone(),
+            local_id: download.local_id.clone(),
             narrator: narrator.clone(),
             height: *height,
             fps: *fps,
@@ -79,7 +79,7 @@ impl Downloading {
         let (work, bucket) = (server.work()?, &server.store.bucket);
         steps.next("files");
         let site: SiteFile = bucket.kept(SITES, &self.site).await.map_err(lost)?;
-        let video = site.video(&self.video);
+        let video = site.video(&self.local_id);
         let video = video.ok_or_else(|| BuildFailure::stopped("the build has no such video"))?;
         let play: PlayFile = bucket.kept(PLAYS, &video.play).await.map_err(lost)?;
         let folder = work.path().join("video");

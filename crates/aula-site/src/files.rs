@@ -31,7 +31,7 @@ pub enum SiteContent {
     Page(String),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
-    /// The file of a video with this name, which the CLI made (`SiteFilesOptions::saved`).
+    /// The file of a let local_ids: Vec<String> = projects.iter().map(|video| video.local_id with this name, which the CLI made (`SiteFilesOptions::saved`).
     Saved(String),
 }
 
@@ -48,8 +48,8 @@ pub struct SiteFile {
 /// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceVideo {
-    /// The id of the video.
-    pub id: String,
+    /// Its `localId`.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The first paragraph of its text; none when it has none or its text does not read.
@@ -67,12 +67,12 @@ pub struct SiteSourceVideo {
 pub struct SavedVideos {
     /// The name of each file.
     pub files: Vec<String>,
-    /// What the pages show of each video, by its id.
+    /// What the pages show of each video, by its `localId`.
     pub videos: BTreeMap<String, PageVideo>,
 }
 
 impl SavedVideos {
-    /// The `player` of each video, by its id.
+    /// The `player` of each video, by its `localId`.
     fn players(&self) -> BTreeMap<String, Value> {
         self.videos.iter().map(|(id, video)| (id.clone(), video.player.clone())).collect()
     }
@@ -283,7 +283,7 @@ pub struct PageData {
     pub version: String,
     /// The URL of the folder of the files of the videos, from the site root: the name of a file comes after it.
     pub files: String,
-    /// What the player knows of each video before it loads a file, by its id.
+    /// What the player knows of each video before it loads a file, by its `localId`.
     #[ts(as = "BTreeMap<String, PlayerVideo>")]
     pub videos: BTreeMap<String, Value>,
 }
@@ -387,7 +387,10 @@ fn videos_of<'a>(
     playlist: &'a DeclaredPlaylist,
     projects: &'a [SiteSourceVideo],
 ) -> impl Iterator<Item = &'a SiteSourceVideo> {
-    playlist.videos.iter().filter_map(|video| projects.iter().find(|one| one.id == video.id))
+    playlist
+        .videos
+        .iter()
+        .filter_map(|video| projects.iter().find(|one| one.local_id == video.local_id))
 }
 
 /// The playlists of the site list. `saved` has the thumbnails.
@@ -397,12 +400,12 @@ fn listed_playlists(
     saved: &SavedVideos,
 ) -> Result<Vec<SiteListPlaylist>, Diagnostic> {
     let video = |project: &SiteSourceVideo| {
-        let id = &project.id;
-        let saved = saved.videos.get(id).ok_or_else(|| {
-            Diagnostic::error(format!("the build saved no video {id}")).code("site-page")
+        let local_id = &project.local_id;
+        let saved = saved.videos.get(local_id).ok_or_else(|| {
+            Diagnostic::error(format!("the build saved no video {local_id}")).code("site-page")
         })?;
         Ok(SiteListVideo {
-            id: id.clone(),
+            local_id: local_id.clone(),
             title: project.title.clone(),
             description: project.description.clone(),
             chapters: project.chapters,
@@ -440,10 +443,9 @@ pub fn site_files(
             .hint("for example --base /aula/"));
     }
     let language = source.language;
-    if let Some(lost) = projects.iter().find(|one| source.video(&one.id).is_none()) {
-        return Err(
-            Diagnostic::error(format!("the site lists no video {}", lost.id)).code("site-page")
-        );
+    if let Some(lost) = projects.iter().find(|one| source.video(&one.local_id).is_none()) {
+        return Err(Diagnostic::error(format!("the site lists no video {}", lost.local_id))
+            .code("site-page"));
     }
     let (hosted, weights) = if !options.live {
         (Vec::new(), None)
@@ -452,9 +454,9 @@ pub fn site_files(
         (files, Some(weights))
     };
     let playlists = listed_playlists(source, projects, &options.saved)?;
-    let ids: Vec<String> = projects.iter().map(|video| video.id.clone()).collect();
+    let local_ids: Vec<String> = projects.iter().map(|video| video.local_id.clone()).collect();
     let paths = site_paths(
-        &ids,
+        &local_ids,
         &SiteOptions {
             playlists: playlists.iter().map(|playlist| playlist.id.clone()).collect(),
             hosted: hosted.clone(),
@@ -509,7 +511,7 @@ pub fn site_files(
             pages.push(HtmlPage {
                 path: &view_page.file,
                 title: &video.title,
-                video: Some((&video.id, view)),
+                video: Some((&video.local_id, view)),
                 base: Some(base.unwrap_or(&view_page.root)),
                 description: video.description.as_deref(),
             });
@@ -552,7 +554,7 @@ fn llms_sections(source: &AulaJson, projects: &[SiteSourceVideo]) -> Vec<markdow
         heading: playlist.title.clone(),
         videos: videos_of(playlist, projects)
             .map(|project| markdown::LlmsVideo {
-                href: crate::page(&project.id, View::Article.folder()).href,
+                href: crate::page(&project.local_id, View::Article.folder()).href,
                 title: project.title.clone(),
                 notice: project.notice.clone(),
             })
@@ -611,10 +613,10 @@ mod tests {
         "    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
     );
 
-    fn video(id: &str, full: bool) -> SiteSourceVideo {
+    fn video(local_id: &str, full: bool) -> SiteSourceVideo {
         SiteSourceVideo {
-            id: id.into(),
-            title: format!("The {id}"),
+            local_id: local_id.into(),
+            title: format!("The {local_id}"),
             description: full.then(|| "A dot & a \"line\".".into()),
             chapters: 1,
             notice: None,
@@ -625,8 +627,8 @@ mod tests {
     fn source() -> AulaJson {
         let text = r#"{"language": "en", "theme": "./theme.ts", "title": "Course", "description": "Two lessons.", "playlists": [
             {"id": "basics", "title": "The basics", "videos": [
-                {"id": "start-here", "title": "Start", "music": false, "thumbnail": "start-here/thumbnail.ts", "chapters": []},
-                {"id": "next", "title": "Next", "music": false, "thumbnail": "next/thumbnail.ts", "chapters": []}
+                {"localId": "start-here", "title": "Start", "music": false, "thumbnail": "start-here/thumbnail.ts", "chapters": []},
+                {"localId": "next", "title": "Next", "music": false, "thumbnail": "next/thumbnail.ts", "chapters": []}
             ]}
         ]}"#;
         aula_contract::aula_json::read("aula.json", Some(text)).unwrap()
