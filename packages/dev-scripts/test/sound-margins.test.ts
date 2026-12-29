@@ -28,6 +28,7 @@ import {
   narratedChapters,
   narrationScript,
   pageEngine,
+  type Speak,
   voiceWeights,
 } from "aula-engine/test";
 
@@ -41,6 +42,42 @@ const SENTENCES = {
   "pt-BR": ["Isso faz sentido.", "Fomos felizes.", "A chave é essa.", "Capim.", "Bom?", "Um."],
   es: ["Hay seis pasos.", "Fuimos felices.", "La clave es esa."],
 } as const satisfies Record<NarrationLanguage, readonly string[]>;
+
+/** A `say` of a chapter, and its text. */
+const spoken = (text: TemplateStringsArray) => ({ plain: text.join(""), item: say(text) });
+
+/** A sentence for each kind of first sound of a move: a vowel with stress, another vowel, a plosive, a fricative, a nasal
+ * and a liquid. They are short: the program speaks all of each one, and the test looks only at its start. */
+const SAID = {
+  en: [
+    spoken`All of it.`,
+    spoken`A bank pays.`,
+    spoken`People pay.`,
+    spoken`She pays.`,
+    spoken`Money moves.`,
+    spoken`Rates go up.`,
+  ],
+  "pt-BR": [
+    spoken`Essa conta.`,
+    spoken`O banco paga.`,
+    spoken`Todo mês.`,
+    spoken`Sua conta.`,
+    spoken`Mais dinheiro.`,
+    spoken`Lucros sobem.`,
+  ],
+  es: [
+    spoken`Ella paga.`,
+    spoken`El banco paga.`,
+    spoken`Todo cambia.`,
+    spoken`Sube hoy.`,
+    spoken`Más dinero.`,
+    spoken`La tasa sube.`,
+  ],
+} as const satisfies Record<NarrationLanguage, readonly unknown[]>;
+/** The sentence that the program speaks for the heading of the chapter of the moves. */
+const HEADING = "Banks.";
+/** The first sentence of the cues with a wait. */
+const BEFORE = "It runs.";
 
 /** The samples a second of the sound of a video. */
 const RATE = 48_000;
@@ -111,15 +148,28 @@ function cueOf(sentences: readonly string[]): Cue {
   };
 }
 
+/** The speech of each language, from one build for all the tests of this file. */
+const speeches = new Map<NarrationLanguage, Promise<Speak>>();
+
+/** The speech of all the sentences of this file in `language`. The first test that needs it runs the build. */
+function speechOf(language: NarrationLanguage): Promise<Speak> {
+  const texts = [HEADING, BEFORE, ...SENTENCES[language], ...SAID[language].map(({ plain }) => plain)];
+  const made =
+    speeches.get(language) ??
+    programSpeech(
+      language,
+      texts.map((text) => cueOf([text])),
+    );
+  speeches.set(language, made);
+  return made;
+}
+
 test.for(["en", "pt-BR", "es"] as const)(
   "%s: the predicted time is near the time of the audio, and the cut keeps the quiet sound around each sentence",
   { tags: ["program"], timeout: 30_000 },
   async (language) => {
     await using _run = await videoRun(await pageEngine());
-    const speak = await programSpeech(
-      language,
-      SENTENCES[language].map((plain) => cueOf([plain])),
-    );
+    const speak = await speechOf(language);
     const saved = await savedSentences(language, SENTENCES[language]);
     // One more sentence: its start gives the end of the last one.
     const predicted = await predictedWords(language, [...SENTENCES[language], "Um."]);
@@ -157,8 +207,8 @@ test(
   async () => {
     await using _run = await videoRun(await pageEngine());
     // Two sentences with soft onsets: the wait placement is the same for every sentence.
-    const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf(["It runs.", second]));
-    const speak = await programSpeech("en", cues);
+    const cues = SENTENCES.en.slice(0, 2).map((second) => cueOf([BEFORE, second]));
+    const speak = await speechOf("en");
     const said = cues.map(async (cue) => ({ cues: [cue], speeches: [await cueSpeech(cue, speak)] }));
     for (const narrated of narratedChapters(await Promise.all(said))) {
       const { narration } = narrated;
@@ -181,41 +231,6 @@ test(
     }
   },
 );
-
-/** Sentences for the moves: they start with a vowel with stress, another vowel, a plosive, a fricative, a nasal and a
- * liquid. They are short: the program speaks all of each one, and the test looks only at its start. */
-const SAID = {
-  en: [
-    say`All of it.`,
-    say`Every loan.`,
-    say`A bank pays.`,
-    say`Even now.`,
-    say`People pay.`,
-    say`She pays.`,
-    say`Money moves.`,
-    say`Rates go up.`,
-  ],
-  "pt-BR": [
-    say`Essa conta.`,
-    say`Ele paga.`,
-    say`O banco paga.`,
-    say`Hoje subiu.`,
-    say`Todo mês.`,
-    say`Uma parte.`,
-    say`Mais dinheiro.`,
-    say`Isso muda.`,
-  ],
-  es: [
-    say`Esa cuenta.`,
-    say`Ella paga.`,
-    say`El banco paga.`,
-    say`Hoy sube.`,
-    say`Todo cambia.`,
-    say`Una parte.`,
-    say`Más dinero.`,
-    say`La tasa sube.`,
-  ],
-} as const satisfies Record<NarrationLanguage, readonly unknown[]>;
 
 /** -40 dBFS: the level of a sound that the viewer hears. */
 const HEARD = 10 ** (-40 / 20);
@@ -244,8 +259,8 @@ test.for(["en", "pt-BR", "es"] as const)(
       ambientMotion: "off",
       timeline: () => [
         paragraph`a bank keeps a part of each deposit`({ sources: [] }),
-        ...SAID[language].flatMap((said) => [
-          said,
+        ...SAID[language].flatMap(({ item }) => [
+          item,
           show`a circle fades in``25%`((s) => {
             s.play(m.FadeIn(m.Circle({ radius: 1 })), { runTime: 0.2 });
           }),
@@ -261,17 +276,17 @@ test.for(["en", "pt-BR", "es"] as const)(
     const text = readChapter(project, 1, { host }).value;
     if (text == null) throw new Error("the chapter did not read");
     const cues = narrationScript(language, videoText(project, [text], host))[1] ?? [];
-    const speak = await programSpeech(language, cues);
-    const speeches = [];
-    for (const cue of cues) speeches.push(await cueSpeech(cue, speak));
-    const narrated = narratedChapter(cues, speeches);
+    const speak = await speechOf(language);
+    const said = [];
+    for (const cue of cues) said.push(await cueSpeech(cue, speak));
+    const narrated = narratedChapter(cues, said);
     const drawn = renderChapter(project, 1, { host, narration: narrated.narration }).value;
     if (drawn == null) throw new Error("the chapter did not draw");
     // The audio of the chapter: each piece of a speech at its place.
     const samples = new Float32Array(drawn.timeline.samples);
     for (const [i, cue] of drawn.timeline.cues.entries())
       for (const piece of cue.pieces)
-        samples.set(speeches[i]?.samples.subarray(piece.from, piece.from + piece.samples) ?? [], piece.at);
+        samples.set(said[i]?.samples.subarray(piece.from, piece.from + piece.samples) ?? [], piece.at);
     const starts = [...drawn.timeline.moves].map((frame) => frame / 60);
     expect(starts).toHaveLength(SAID[language].length);
     const leads = starts.map((start) => soundAfter(samples, start) - start);
