@@ -1215,7 +1215,7 @@ test("the search of the issues of a project keeps the choice, and reads the two 
     const issues = { ...projectIssues.issues, items, total: items.length };
     return { ...projectIssues, view, open: open.length, closed: closed.length, issues };
   };
-  const asked: { readonly view: IssuesProps["view"]; readonly query: { readonly q?: string | null } }[] = [];
+  const asked: unknown[] = [];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
@@ -1223,9 +1223,12 @@ test("the search of the issues of a project keeps the choice, and reads the two 
       [SHOW]: {
         component: "Issues",
         props: (_, body) => {
-          const ask = body as (typeof asked)[number];
-          asked.push(ask);
-          return listOf(ask.view, ask.query.q ?? "");
+          asked.push(body);
+          const q: unknown = Reflect.get(Object(Reflect.get(Object(body), "query")), "q");
+          return listOf(
+            Reflect.get(Object(body), "view") === "closed" ? "closed" : "open",
+            typeof q === "string" ? q : "",
+          );
         },
         url: `${ISSUES}?q=name`,
       },
@@ -1934,8 +1937,8 @@ test("no action on the page of a video loads the player again", async ({ page })
       "/acme/actions/issues/of-video": {
         component: "Video",
         props: (query, body) => {
-          const page = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
-          const closed = { count: 0, page: Reflect.get(Object(body), "view") === "closed" ? page : null };
+          const none = { items: [], total: 0, start: 0, size: 50, previousCursor: null, nextCursor: null };
+          const closed = { count: 0, page: Reflect.get(Object(body), "view") === "closed" ? none : null };
           return { ...withIssue(query), closed };
         },
         url: `${VIDEO_PAGE}?q=slowly`,

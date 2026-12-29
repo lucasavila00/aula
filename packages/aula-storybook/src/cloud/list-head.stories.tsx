@@ -16,6 +16,7 @@ import {
   withClosed,
 } from "../happy-path/data.ts";
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
+import { closedOfVideo } from "../happy-path/issues.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { narrationUrls } from "../happy-path/narration-urls.ts";
 import { people } from "../happy-path/people.ts";
@@ -171,10 +172,10 @@ const finding =
   (of: typeof video, count: number): typeof video =>
   (frame) => ({ ...of(frame), closed: { count, page: null } });
 export const VideoIssues = belowVideo(video);
-export const VideoIssuesClosed = belowVideo(withClosed(video));
+export const VideoIssuesClosed = belowVideo(withClosed(video, closedOfVideo));
 export const VideoIssuesSearch = belowVideo(finding(video, 1), "clara");
 export const VideoIssuesNoMatch = belowVideo(finding(video, 0), "mortgage");
 /** The comments on the draft, then the issues on the published video. */
 export const VideoOfDraft = belowVideo(videoOfDraft);
 export const VideoOfDraftSearch = belowVideo(finding(videoOfDraft, 1), "ben");
-export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft));
+export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft, closedOfVideo));

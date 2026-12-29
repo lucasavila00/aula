@@ -669,7 +669,7 @@ export const videoLostParagraph = (frame: string): VideoProps => ({ ...video(fra
 export const videoLongEmail = (frame: string): VideoProps => ({ ...video(frame), issues: longEmail });
 /** The page `of` with the closed issues in place of the open ones. */
 export const withClosed =
-  (of: typeof video, closed = closedOfVideo) =>
+  (of: typeof video, closed: VideoProps["closed"]) =>
   (frame: string): VideoProps => ({ ...of(frame), closed });
 /** 120 closed issues: the first page of the list. */
 export const videoManyClosed = withClosed(video, manyClosed);

@@ -31,6 +31,7 @@ import {
   videoOfOldRevision,
   withClosed,
 } from "../happy-path/data.ts";
+import { closedOfVideo } from "../happy-path/issues.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { nextParagraph, openWriting, VideoPage } from "../happy-path/video-page.tsx";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
@@ -66,11 +67,11 @@ const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): 
   ...more,
 });
 /** The closed issues: one that a person closed, and two that a draft fixed. */
-export const ClosedIssues = withVideo(withClosed(video));
+export const ClosedIssues = withVideo(withClosed(video, closedOfVideo));
 /** The first page of 120 closed issues. */
 export const ManyClosedIssues = withVideo(videoManyClosed);
 /** The closed issues on the published video, below the video of the draft. */
-export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft));
+export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft, closedOfVideo));
 export const NoIssue = withVideo(videoNoIssue);
 /** Twenty issues. */
 export const ManyIssues = withVideo(videoManyIssues);
