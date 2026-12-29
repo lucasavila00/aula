@@ -24,7 +24,6 @@ const LAST: Readonly<Record<RunDetail["state"], StepState>> = {
   passed: "passed",
   failed: "failed",
   stopped: "stopped",
-  refused: "stopped",
 };
 
 /** The look of a line: a problem, the command of the step, or an output. */

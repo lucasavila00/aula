@@ -486,7 +486,8 @@ impl Install {
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
         let run = self.run(newest.run).await;
         let most = self.server.settings.limits.builds_per_person_per_hour;
-        store.retry(project, &run.task, Actor::web(&ana()), most).await.unwrap()
+        let next = store.retry(project, &run.task, Actor::web(&ana()), most).await.unwrap();
+        next.map_err(|why| why.to_string())
     }
 
     /// The build `id` when it ended: its state and its error.
@@ -983,8 +984,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     install.start_queue();
     assert_eq!(active, format!("run {id} makes {} now", install.run(id).await.task.name()));
     assert_eq!(install.ended(id).await.0, "Failed");
-    let why = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
-    assert_eq!(not_publishable(&install).await, json!([why, id]));
+    let failed = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
+    assert_eq!(not_publishable(&install).await, json!([failed, id]));
     let report = install.report(id).await.unwrap();
     let error = aula_cloud_build::text(&report.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
@@ -1012,20 +1013,54 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
         sqlx::query_scalar(builds).fetch_one(&install.server.store.database).await.unwrap();
     assert_eq!(builds, 1);
 
-    // The two builds of this hour, then one more.
+    // The two builds of this hour, then one more: no new run starts.
     let second = install.retry(&commit).await.unwrap();
     assert_eq!(install.ended(second).await.0, "Failed");
-    let third = install.retry(&commit).await.unwrap();
-    let (state, error) = install.ended(third).await;
-    assert_eq!(state, "Refused");
+    let runs = async |install: &Install| -> i64 {
+        let runs = "SELECT COUNT(*) FROM runs";
+        sqlx::query_scalar(runs).fetch_one(&install.server.store.database).await.unwrap()
+    };
+    let after = "SELECT to_char((MIN(queued_at) + interval '1 hour') AT TIME ZONE 'UTC', 'HH24:MI') FROM runs";
+    let after: String =
+        sqlx::query_scalar(after).fetch_one(&install.server.store.database).await.unwrap();
+    let over = install.retry(&commit).await.unwrap_err();
     assert_eq!(
-        error,
-        format!("Build limit reached: 2 builds in one hour (buildsPerPersonPerHour) for {ANA}.")
+        over,
+        format!(
+            "a person can start 2 builds in one hour (buildsPerPersonPerHour). Try again after {after} UTC"
+        )
     );
-    assert_eq!(not_publishable(&install).await, json!([why, third]));
-    let report = install.report(third).await.unwrap();
-    let said = report.errors[0].to_string();
-    assert!(said.contains("\nThe build did not start. Retry it after "), "{said}");
+    let back = "/acme/projects/finance/drafts/draft";
+    let (_, page) = install.act("run/retry", json!({ "run": second, "back": back })).await;
+    let text = format!("Too many changes in one hour. Retry after {after} UTC.");
+    assert_eq!((&page["url"], &page["props"]["errors"]["text"]), (&json!(back), &json!(text)));
+    assert_eq!(not_publishable(&install).await, json!([failed, second]));
+
+    // A push waits, and says it to the agent, in the tool and on the page.
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let waits =
+        format!("The build waits: 2 builds in one hour. It starts by itself after {after} UTC");
+    let commit = install.commit().await;
+    let told = install.pushed("ana", &commit).await.unwrap();
+    assert_eq!(told[0], waits, "{told:?}");
+    let input = json!({ "address": "acme/finance", "branch": "draft" });
+    let (_, now) = install.tool("draft", input).await;
+    let state = format!("  not built. {waits}\n");
+    assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
+    let page = install.props(back).await;
+    let text = format!("It starts by itself after {after} UTC.");
+    assert_eq!((&page["waits"], &page["newest"]["check"]), (&json!(text), &json!(null)));
+    install.git_build.follow_git(None).await.unwrap();
+    assert_eq!(runs(&install).await, 2);
+
+    // The hour has room: the check of each minute starts the build.
+    install.sql("UPDATE runs SET queued_at = queued_at - interval '1 hour'").await;
+    assert_eq!(install.props(back).await["waits"], json!(null));
+    install.git_build.follow_git(None).await.unwrap();
+    assert_eq!(runs(&install).await, 3);
+    assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Failed");
+    let pushed = ("ana".to_owned(), "mcp".to_owned(), "draftPushed".to_owned());
+    assert_eq!(install.activity().await.last(), Some(&pushed));
 }
 
 impl Install {
@@ -1462,10 +1497,11 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
 
     // Git has the push of Bruno, and its build gets no row.
     let commit = install.commit().await;
+    let activity = vec![row("bruno", "mcp", "draftCreated")];
     install.sql(BROKEN).await;
     assert!(install.pushed("bruno", &commit).await.is_err());
     install.sql(REPAIRED).await;
-    assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
+    assert_eq!((builds(&commit).await, install.activity().await), (0, activity.clone()));
     let of_commit = format!("/acme/projects/finance/commit/{commit}");
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
@@ -1514,7 +1550,6 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&commit).await, 1);
-    let activity = vec![row("bruno", "mcp", "draftPushed")];
     assert_eq!(install.activity().await, activity);
     let by = "SELECT asked_by FROM runs";
     let by: String = sqlx::query_scalar(by).fetch_one(&server.store.database).await.unwrap();
@@ -1637,6 +1672,12 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
     assert!(!rounds.is_finished());
     rounds.abort();
+
+    // Nobody had the email of the head at the repair, and now Ana has it.
+    install.sql("DELETE FROM tasks; UPDATE revisions SET pushed_by = NULL").await;
+    git_build.follow_git(None).await.unwrap();
+    assert_eq!(row(&install).await, Some(("ana".to_owned(), commit.clone(), 2, 1)));
+    assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
 }
 
 /// The clock of the run is one year later than that of the files.

@@ -8,7 +8,6 @@ import {
   GitBranchIcon,
   GitCommitIcon,
   type Icon,
-  ProhibitIcon,
   StopCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
@@ -35,7 +34,6 @@ const LOOKS: { readonly [Name in RunState | "none"]: Look } = {
   passed: { icon: CheckCircleIcon, weight: "fill", color: "text-kumo-success" },
   failed: { icon: XCircleIcon, weight: "fill", color: "text-kumo-danger" },
   stopped: { icon: StopCircleIcon, weight: "fill", color: "text-kumo-subtle" },
-  refused: { icon: ProhibitIcon, weight: "bold", color: "text-kumo-subtle" },
 };
 
 /** What a state says more: the place in the queue of a run that waits, or how much of the work of a run is done. */
@@ -55,7 +53,6 @@ const RUN_WORDS: Words = {
   passed: "Passed",
   failed: "Failed",
   stopped: "Stopped",
-  refused: "Refused",
 };
 
 /** The words for a person with code mode off: the videos of a draft, or the file of a download. */
@@ -66,7 +63,6 @@ export const READY_WORDS: Words = {
   passed: "Ready",
   failed: "Failed",
   stopped: "Stopped",
-  refused: "Not ready",
 };
 
 const textOf = (words: Words, state: RunState | "none", { place, percent }: Progress): string => {

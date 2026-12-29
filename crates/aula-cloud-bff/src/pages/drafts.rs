@@ -16,7 +16,9 @@ use aula_cloud_store::records::{
     self, Build, DraftRow, NotPublishable, ShownBuild, VersionRow, current, missing_version,
     newest, not_publishable,
 };
+use aula_cloud_store::runs::OverLimit;
 use aula_cloud_store::stored::SiteFile;
+use aula_cloud_store::tasks::Waits;
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
@@ -161,6 +163,8 @@ pub struct DraftNow {
     pub threads: Vec<Thread>,
     pub missing_version: Option<i64>,
     pub not_publishable: Option<NotPublishable>,
+    /// Why the server does not start the build of the newest revision now.
+    pub waits: Option<Waits>,
 }
 
 impl DraftNow {
@@ -215,7 +219,14 @@ impl Server {
         let missing_version = missing_version(versions.first(), base.commit());
         let not_publishable =
             not_publishable(draft, missing_version, ShownBuild::of(builds), open_threads);
+        let limits = &self.settings.limits;
+        let waits = if builds.is_empty() && draft.is_open() && project.archived.is_none() {
+            self.store.waits(newest, limits.builds_per_person_per_hour).await?
+        } else {
+            None
+        };
         Ok(DraftNow {
+            waits,
             ready,
             changes,
             issues,
@@ -299,6 +310,12 @@ pub async fn draft_page(
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
         retry: view.retry_of(&project, builds).await?,
+        waits: now.waits.map(|why| match why {
+            Waits::NoPerson => "The person who pushed it must sign in first.".to_owned(),
+            Waits::OverLimit(OverLimit { after, .. }) => {
+                format!("It starts by itself after {after} UTC.")
+            }
+        }),
         errors,
         runs: squashed.runs,
         commits: squashed.commits,

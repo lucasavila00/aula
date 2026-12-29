@@ -584,6 +584,7 @@ export const draft: BranchProps = {
   threads: finishedReview,
   takesComment: true,
   missingVersion: null,
+  waits: null,
   notPublishable: null,
   newLinks: [],
   refused: null,
@@ -594,6 +595,7 @@ export const published: BranchProps = {
   state: "published",
   version: 3,
   missingVersion: null,
+  waits: null,
   notPublishable: "the draft is published as version 3",
   takesComment: false,
   issues: draft.issues.filter(({ closes }) => closes),
@@ -605,6 +607,7 @@ export const draftInReview: BranchProps = {
   ...draft,
   threads: review,
   missingVersion: null,
+  waits: null,
   notPublishable: "the draft has 2 open comments: close each one, then publish",
 };
 export const codeMode: BranchProps = { ...draft, bar: { ...draft.bar, codeMode: true } };

@@ -145,15 +145,11 @@ impl Server {
             options,
             content,
         });
-        let most = self.settings.limits.builds_per_person_per_hour;
         let mut change = self.store.database.begin().await?;
-        let asked = ask(&mut change, &self.store.bucket, project, &file, by, most).await?;
+        let asked = ask(&mut change, &self.store.bucket, project, &file, by).await?;
         let on = OnTask::of(&mut *change, &asked.task).await?;
         record(&mut change, by, &Action::DownloadRequested(on)).await?;
         change.commit().await?;
-        if let Some(started) = &asked.started {
-            started.tell();
-        }
         Ok(asked)
     }
 

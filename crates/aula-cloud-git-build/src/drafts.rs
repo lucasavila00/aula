@@ -7,20 +7,19 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::RunId;
-use aula_cloud_store::tasks::{BuildInput, Task, TaskKind, ask};
+use aula_cloud_store::tasks::{BuildInput, Task, Waits, ask_build};
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
 
-/// Who moved a branch in git, and how. It says of whom the new head and the first build of a draft are.
+/// Who moved a branch in git, and how. It says of whom the new head of a draft is.
 #[derive(Clone, Copy)]
 pub enum By<'a> {
-    /// The person pushed the draft now: the head is of them, and the build of their agent.
+    /// The person pushed the draft now: the head is of them.
     Push(&'a PersonId),
     /// The person closed the draft: there is no build.
     Close(&'a PersonId),
-    /// Only git knows it: a new head is of the person who has the email that git has, and the build of the person of
-    /// the head. A closed draft gets no build.
+    /// Only git knows it: a new head is of the person who has the email that git has.
     Git,
 }
 
@@ -29,11 +28,7 @@ pub(crate) enum Copied {
     /// Git has no such branch.
     Nothing,
     /// The row of a draft.
-    Draft {
-        row: Box<DraftRow>,
-        /// Whether the row is new.
-        new: bool,
-    },
+    Draft(Box<DraftRow>),
     /// Whether a version got its rows, or why the first one with no rows waits.
     Main(Result<bool, String>),
 }
@@ -86,7 +81,7 @@ impl GitBuild {
             By::Push(person) => (Some(person.clone()), None),
             _ => (person_with(&mut *change, project, &head.person).await?, Some(head.time)),
         };
-        let person = person.as_ref().map(PersonId::key);
+        let pusher = person.as_ref().map(PersonId::key);
         let closer_key = closer.map(PersonId::key);
         if row.is_some() {
             sqlx::query!(
@@ -124,8 +119,32 @@ impl GitBuild {
                 row.as_ref().map_or(1, |row| row.newest.number + 1),
                 head.commit.as_str(),
                 head.subject,
-                person,
+                pusher,
                 time,
+            )
+            .execute(&mut *change)
+            .await?;
+            if !matches!(by, By::Close(_))
+                && let Some(person) = &person
+            {
+                let draft = Draft::of(&mut *change, project, branch).await?;
+                let action = match row {
+                    Some(_) => Action::DraftPushed(draft),
+                    None => Action::DraftCreated(draft),
+                };
+                record(change, Actor::agent(person), &action).await?;
+            }
+        } else if let Some(row) = &row
+            && row.newest.person.is_none()
+            && person.is_some()
+        {
+            // Nobody had the email of the head before.
+            sqlx::query!(
+                "UPDATE revisions SET pushed_by = $4 WHERE project = $1 AND branch = $2 AND number = $3",
+                project.key(),
+                branch,
+                row.newest.number,
+                pusher,
             )
             .execute(&mut *change)
             .await?;
@@ -136,7 +155,7 @@ impl GitBuild {
         }
         let written = records::draft(change, project, branch).await?;
         let written = written.ok_or_else(|| format!("the draft {branch} has no row"))?;
-        Ok(Copied::Draft { row: Box::new(written), new: row.is_none() })
+        Ok(Copied::Draft(Box::new(written)))
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. Nothing changes when the draft is closed already.
@@ -159,52 +178,36 @@ impl GitBuild {
         Ok(Ok(()))
     }
 
-    /// Starts the build of the head of a draft, when the head has none. `new`: the draft had no row. It gives the
-    /// build and its run, or why the head waits, and does not wait for the build. A second call, also at the same time, does
-    /// nothing.
+    /// Starts the build of the head of a draft, when the head has none and the draft is open. It gives the build and its run,
+    /// or why the head waits, and does not wait for the build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
         project: &Unarchived<Project>,
         draft: &DraftRow,
-        new: bool,
         by: By<'_>,
-    ) -> Result<Result<Option<(Task, RunId)>, String>, Failure> {
+    ) -> Result<Result<Option<(Task, RunId)>, Waits>, Failure> {
         let newest = &draft.newest;
-        if !self.store.builds_of(&project.id, newest.commit.as_str()).await?.is_empty() {
+        if matches!(by, By::Close(_))
+            || draft.closed.is_some()
+            || !self.store.builds_of(&project.id, newest.commit.as_str()).await?.is_empty()
+        {
             return Ok(Ok(None));
         }
-        let of_git;
-        let by = match by {
-            By::Push(person) => Actor::agent(person),
-            By::Close(_) => return Ok(Ok(None)),
-            By::Git if draft.closed.is_some() => return Ok(Ok(None)),
-            By::Git => {
-                let person = match &newest.pushed_by {
-                    Some(email) => person_with(&self.store.database, &project.id, email).await?,
-                    None => None,
-                };
-                let Some(person) = person else {
-                    let why = "nobody has the email of its person: that person must sign in first";
-                    return Ok(Err(why.to_owned()));
-                };
-                of_git = person;
-                Actor::agent(&of_git)
-            }
-        };
-        let build = TaskKind::Build(BuildInput {
+        let Some(person) = &newest.person else { return Ok(Err(Waits::NoPerson)) };
+        let build = BuildInput {
             branch: draft.branch.clone(),
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
-        });
+        };
+        let by = Actor::agent(person);
         let most = self.settings.limits.builds_per_person_per_hour;
         let mut change = self.store.database.begin().await?;
-        let asked = ask(&mut change, &self.store.bucket, project, &build, by, most).await?;
-        let Some(started) = asked.started else { return Ok(Ok(None)) };
-        let of = Draft::of(&mut *change, &project.id, &draft.branch).await?;
-        let action = if new { Action::DraftCreated(of) } else { Action::DraftPushed(of) };
-        record(&mut change, by, &action).await?;
+        let asked = ask_build(&mut change, &self.store.bucket, project, build, by, most).await?;
+        let asked = match asked {
+            Ok(asked) => asked,
+            Err(over) => return Ok(Err(Waits::OverLimit(over))),
+        };
         change.commit().await?;
-        started.tell();
-        Ok(Ok(Some((asked.task, started.id))))
+        Ok(Ok(asked.started.then_some((asked.task, asked.run))))
     }
 }

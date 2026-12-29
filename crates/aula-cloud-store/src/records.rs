@@ -21,6 +21,7 @@ use sqlx::postgres::{PgTypeInfo, PgValueRef};
 use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 
 use crate::Store;
+use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::runs::{RunId, why};
 use crate::tasks::TaskId;
@@ -174,7 +175,9 @@ pub struct Revision {
     pub commit: CommitId,
     /// The first line of the message of the commit.
     pub subject: String,
-    /// The email that the person who pushed it has now.
+    /// The person who pushed it. `None`: the push lost its row, and nobody had the email of the commit.
+    pub person: Option<PersonId>,
+    /// The email that this person has now.
     pub pushed_by: Option<String>,
     /// The time of the push.
     pub pushed_at: DateTime<Utc>,
@@ -219,7 +222,7 @@ macro_rules! drafts {
         sqlx::query!(
             r#"SELECT drafts.project AS "project: aula_cloud_store::projects::ProjectId", drafts.branch, name, closed_at, newest.number AS "revision!",
                  newest."commit" AS "head!: aula_cloud_store::records::CommitColumn", subject AS "subject!",
-                 pushed_at AS "pushed_at!",
+                 pushed_at AS "pushed_at!", pushed_by AS "person: aula_cloud_store::people::PersonId",
                  (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,
                  versions.number AS "number?", versions."commit" AS "commit?: aula_cloud_store::records::CommitColumn"
@@ -236,6 +239,7 @@ macro_rules! drafts {
                 number: row.revision,
                 commit: row.head.into(),
                 subject: row.subject,
+                person: row.person,
                 pushed_by: row.pushed_by,
                 pushed_at: row.pushed_at,
             },
@@ -371,7 +375,7 @@ pub enum NotPublishable {
     Missing(i64),
     /// Its build waits or runs, or the server starts it by itself.
     NotReady,
-    /// Its build was refused or stopped.
+    /// Its build stopped.
     NotBuilt,
     /// Its build failed.
     Failed,
@@ -426,9 +430,7 @@ pub fn not_publishable(
         ShownBuild::Passed(_) if open_threads == 0 => None,
         ShownBuild::Passed(_) => Some(NotPublishable::OpenThreads(open_threads)),
         ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
-        ShownBuild::Ended(Build { state: RunState::Refused | RunState::Stopped, .. }) => {
-            Some(NotPublishable::NotBuilt)
-        }
+        ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => Some(NotPublishable::NotBuilt),
         ShownBuild::Ended(_) => Some(NotPublishable::Failed),
     }
 }
@@ -505,7 +507,7 @@ impl Store {
         let revisions = sqlx::query_as!(
             Revision,
             r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", subject, pushed_at,
-                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by
+                 pushed_by AS "person: PersonId", (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by
                FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC"#,
             project.key(),
             branch,

@@ -98,7 +98,7 @@ fn settings(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Setti
         s3: place(&bucket.0),
         secrets: secrets(),
         git_build_url,
-        limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(1) },
+        limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(10) },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }
 }
@@ -133,7 +133,7 @@ impl Install {
         let mut of_git = git_settings(
             folder.path(),
             &fakes,
-            git_limits(1),
+            git_limits(10),
             "054",
             80,
             database.clone(),

@@ -13,7 +13,8 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
-use aula_cloud_store::runs::RunId;
+use aula_cloud_store::runs::{OverLimit, RunId};
+use aula_cloud_store::tasks::NoRetry;
 use aula_inertia::{Reply, Request, failure, page_again, page_at, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -475,9 +476,16 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<R
     let by = Actor::web(&view.member.person.id);
     let most = server.settings.limits.builds_per_person_per_hour;
     let next = server.store.retry(&project, &found.run.task, by, most).await;
-    // Another person was faster, or the page is old.
-    let next = next.map_err(Failure::from)?.map_err(|_| failure(StatusCode::CONFLICT, NO_RETRY))?;
-    Ok(redirect(back.unwrap_or_else(|| run_href(&project, next))))
+    match next.map_err(Failure::from)? {
+        Ok(next) => Ok(redirect(back.unwrap_or_else(|| run_href(&project, next)))),
+        // Another person was faster, or the page is old.
+        Err(NoRetry::NoUse(_)) => Err(failure(StatusCode::CONFLICT, NO_RETRY)),
+        Err(NoRetry::OverLimit(OverLimit { after, .. })) => {
+            let text = format!("Too many changes in one hour. Retry after {after} UTC.");
+            let back = back.unwrap_or_else(|| run_href(&project, found.run.id));
+            Ok(text_refused(back, text))
+        }
+    }
 }
 
 /// Closes a draft at its head. The page of the draft shows why it cannot.

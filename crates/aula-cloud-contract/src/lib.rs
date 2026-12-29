@@ -829,8 +829,7 @@ data! {
     }
 
     /// The build that says if a commit is good: its newest build that passed, or else its newest one. A build
-    /// over `buildsPerPersonPerHour` is refused. A build whose cause is the install (it did not start, its run
-    /// stopped, or it passed its deadline) is stopped: retry it.
+    /// whose cause is the install (its run stopped, or it passed its deadline) is stopped: retry it.
     pub struct Check {
         pub state: RunState,
         /// Null on a page that is not of code mode, with code mode off.
@@ -891,7 +890,7 @@ data! {
     /// The state of a run (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
     /// `passed`, `failed`, `refused` and `stopped` are ended.
     #[derive(Copy, Debug, Deserialize, PartialEq)]
-    pub enum RunState { Queued, Running, Passed, Failed, Refused, Stopped }
+    pub enum RunState { Queued, Running, Passed, Failed, Stopped }
     /// A line of the log of a run.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.
@@ -1669,6 +1668,8 @@ data! {
         pub version: Option<i64>,
         /// The run that Retry takes, when a new run can make the videos. Null: Retry has no use.
         pub retry: Option<i64>,
+        /// Why the server does not start the build of `newest` now. Null: it has a build, or it starts in about a minute.
+        pub waits: Option<String>,
         /// The errors of the build of `newest`, as `errors` of [`RunDetail`]. Empty with code mode off.
         pub errors: Vec<Finding>,
         /// The runs of the builds of `commits`, newest first. Empty with code mode off.

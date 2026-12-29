@@ -62,19 +62,20 @@ impl GitBuild {
         one_at_a_time(&mut change, project).await?;
         let copied = self.copy_from_git(&mut change, project, branch, by).await?;
         change.commit().await?;
-        let (draft, new) = match copied {
+        let draft = match copied {
             Copied::Nothing => return Ok(Followed::default()),
             Copied::Main(Ok(written)) => return Ok(Followed { written, ..Followed::default() }),
             Copied::Main(Err(why)) => {
                 return Ok(Followed { waits: Some(why), ..Followed::default() });
             }
-            Copied::Draft { row, new } => (row, new),
+            Copied::Draft(draft) => draft,
         };
         let started = match self.store.unarchived_now(project).await? {
-            Some(project) => self.first_build(&project, &draft, new, by).await?,
+            Some(project) => self.first_build(&project, &draft, by).await?,
             None => Ok(None),
         };
-        let (started, waits) = started.map_or_else(|why| (None, Some(why)), |run| (run, None));
+        let (started, waits) =
+            started.map_or_else(|why| (None, Some(why.to_string())), |run| (run, None));
         Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
     }
 
@@ -85,7 +86,7 @@ impl GitBuild {
         let project = ProjectId::of(push.repository.clone());
         // The tool `remote` gave the token of the push.
         let person = PersonId::of(push.by.clone());
-        let Followed { draft: Some(draft), started, .. } =
+        let Followed { draft: Some(draft), started, waits, .. } =
             self.follow(&project, draft, By::Push(&person)).await?
         else {
             return Ok(Vec::new());
@@ -99,6 +100,7 @@ impl GitBuild {
             let next = self.store.next_call(&project, &build, run).await?;
             lines.push(format!("{}, run {run}. {next}", build.name()));
         }
+        lines.extend(waits);
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
         let page = BranchPath {
             org: project.org.to_string(),

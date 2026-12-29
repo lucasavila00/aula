@@ -48,10 +48,7 @@ export function RunReport({
           setTarget({ line, turn: (target?.turn ?? 0) + 1 });
         }}
       />
-      {/* A refused run ran no step. */}
-      {run.state !== "refused" && steps.length > 0 && (
-        <RunSteps run={run} steps={steps} chosen={chosen} onChoose={choose} target={target} />
-      )}
+      {steps.length > 0 && <RunSteps run={run} steps={steps} chosen={chosen} onChoose={choose} target={target} />}
     </>
   );
 }

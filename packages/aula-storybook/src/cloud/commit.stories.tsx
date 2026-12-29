@@ -17,7 +17,6 @@ import {
   commitNewSpeech,
   commitPassed,
   commitQueued,
-  commitRefused,
   commitRetried,
   commitStopped,
   commitTooLong,
@@ -48,7 +47,6 @@ export const FailedInNarration: Story = { args: commitFailedInNarration };
 export const TooLong: Story = { args: commitTooLong };
 /** The second run of its build: the first one failed. */
 export const Stopped: Story = { args: commitStopped };
-export const Refused: Story = { args: commitRefused };
 export const Queued: Story = { args: commitQueued };
 export const RunningAtStart: Story = { args: commitAtStart };
 export const RunningInCheck: Story = { args: commitInCheck };

@@ -49,5 +49,4 @@ export const NOT_READY = {
   running: { tone: "default", title: "is being prepared", why: null },
   failed: { tone: "error", title: "could not be prepared", why: null },
   stopped: { tone: "alert", title: "is not ready", why: "Its preparation stopped." },
-  refused: { tone: "alert", title: "is not ready", why: "Too many changes came in one hour: retry later." },
 } as const;

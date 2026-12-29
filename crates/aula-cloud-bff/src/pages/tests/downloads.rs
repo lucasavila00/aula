@@ -9,7 +9,6 @@ use super::*;
 use crate::grants::{card_url, download_url};
 
 const SEE: StatusCode = StatusCode::SEE_OTHER;
-const NO_4K: &str = "aula-cloud does not export 4K. Run `aula export` on your computer. For a cloud voice, it needs a narration URL: only an admin can make one.";
 const DOWNLOADS: &str = "/acme/projects/finance/downloads";
 
 fn text(answer: &Value) -> &str {
@@ -295,12 +294,9 @@ async fn a_request_that_is_wrong_makes_no_file() {
         input
     };
     let refused = [
-        (with(json!({ "height": 1440 })), NO_4K.to_owned()),
-        (with(json!({ "height": 2160 })), NO_4K.to_owned()),
-        (with(json!({ "height": "4K" })), NO_4K.to_owned()),
         (
-            with(json!({ "height": 480 })),
-            "export refused: height is 720 or 1080, not 480".to_owned(),
+            with(json!({ "height": 2160 })),
+            "export refused: height is 720 or 1080, not 2160. For a larger picture, run aula export on your computer".to_owned(),
         ),
         (with(json!({ "fps": 24 })), "export refused: fps is 30 or 60, not 24".to_owned()),
         (
@@ -324,6 +320,9 @@ async fn a_request_that_is_wrong_makes_no_file() {
         let answer = install.tool("export", input.clone()).await;
         assert_eq!((&answer["isError"], text(&answer)), (&json!(true), &*why), "{input}");
     }
+    // The schema takes only a number.
+    let answer = install.answer_of("ana", "export", with(json!({ "height": "4K" }))).await;
+    assert!(answer.to_string().contains("invalid type: string \\\"4K\\\""), "{answer}");
     let none = install.link(7000).await;
     let says = "there is no download 7000 in the projects that you can read";
     assert_eq!((&none["isError"], text(&none)), (&json!(true), says));
@@ -336,7 +335,7 @@ async fn a_request_that_is_wrong_makes_no_file() {
 
     // Each option, of a draft.
     let options = json!({
-        "commit": finance.draft, "narrator": "dora", "height": "720p", "fps": 30, "captions": "picture",
+        "commit": finance.draft, "narrator": "dora", "height": 720, "fps": 30, "captions": "picture",
     });
     let asked = install.tool("export", with(options)).await;
     let of = "(MP4 of Bonds, second, Dora, 720p, 30 fps, captions in the picture)";

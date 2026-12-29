@@ -62,7 +62,7 @@ use crate::{builds, card, limits};
 
 mod projects;
 
-use projects::{errors_text, issues_text};
+use projects::issues_text;
 
 pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
@@ -189,8 +189,7 @@ struct ExportInput {
     /// The id of the voice: one of theme.narration.prebuiltVoices of the video. With no narrator, the first narrator of the video.
     narrator: Option<String>,
     /// The height of the picture: 1080 (default) or 720.
-    #[schemars(with = "Option<u32>")]
-    height: Option<Value>,
+    height: Option<i64>,
     /// The frames of a second: 60 (default) or 30.
     fps: Option<i64>,
     /// The captions: track (default) is a track that the viewer turns on and off, picture is always in the picture, off is none.
@@ -691,15 +690,10 @@ impl Tools {
         let most = server.settings.limits.builds_per_person_per_hour;
         let next = match server.store.retry(&project, task, by, most).await? {
             Ok(next) => next,
-            Err(why) => return refused(why),
+            Err(why) => return refused(why.to_string()),
         };
-        let next = server.store.run(next).await?.ok_or("a new run has no row")?;
-        if next.state == RunState::Refused {
-            let report = server.report(next.report.as_deref()).await?;
-            return refused(format!("run {}: {}", next.id, errors_text(next.id, report.as_ref())));
-        }
-        let call = server.store.next_call(&project, task, next.id).await?;
-        Ok(Ok(format!("{task}, run {}. {call}", next.id)))
+        let call = server.store.next_call(&project, task, next).await?;
+        Ok(Ok(format!("{task}, run {next}. {call}")))
     }
 
     /// Stops a run, when it waits or runs.
@@ -778,10 +772,12 @@ impl Tools {
     async fn export(&self, person: &Person, input: ExportInput) -> Answer {
         let refused = |why: String| Ok(Err(format!("export refused: {why}")));
         let ExportInput { address, video, commit, narrator, height, fps, captions } = input;
-        let height = match height_of(height.as_ref()) {
-            Ok(height) => height,
-            Err(why) => return Ok(Err(why)),
-        };
+        let height = height.unwrap_or(1080);
+        if ![720, 1080].contains(&height) {
+            return refused(format!(
+                "height is 720 or 1080, not {height}. For a larger picture, run aula export on your computer"
+            ));
+        }
         let fps = fps.unwrap_or(60);
         if ![30, 60].contains(&fps) {
             return refused(format!("fps is 30 or 60, not {fps}"));
@@ -828,7 +824,7 @@ impl Tools {
             self.server.export(&project, &passed, found, options, by).await?;
         let id = task.id;
         let ready = match self.server.download(id).await? {
-            Some(download) if started.is_none() => self.server.ready(&download).await?.is_some(),
+            Some(download) if !started => self.server.ready(&download).await?.is_some(),
             _ => false,
         };
         let ready = if ready { "The file is ready. " } else { "" };
@@ -1203,28 +1199,12 @@ impl Tools {
     }
 }
 
-/// What a height over 1080 gives.
-const NO_4K: &str = "aula-cloud does not export 4K. Run `aula export` on your computer. For a cloud voice, it needs a narration URL: only an admin can make one.";
-
-/// The height of the picture that `asked` gives, or why there is none. An agent can write `4K`.
-fn height_of(asked: Option<&Value>) -> Result<i64, String> {
-    let Some(asked) = asked else { return Ok(1080) };
-    let text = asked.as_str().map_or_else(|| asked.to_string(), str::to_lowercase);
-    match text.trim_end_matches('p') {
-        "720" => Ok(720),
-        "1080" => Ok(1080),
-        "1440" | "2160" | "4k" | "2k" => Err(NO_4K.to_owned()),
-        _ => Err(format!("export refused: height is 720 or 1080, not {asked}")),
-    }
-}
-
 const fn state_name(state: RunState) -> &'static str {
     match state {
         RunState::Queued => "queued",
         RunState::Running => "running",
         RunState::Passed => "passed",
         RunState::Failed => "failed",
-        RunState::Refused => "refused",
         RunState::Stopped => "stopped",
     }
 }

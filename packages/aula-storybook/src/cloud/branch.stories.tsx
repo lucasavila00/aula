@@ -7,6 +7,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
+import type { TextErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
 
 import {
@@ -21,12 +22,12 @@ import {
   draftManyWarnings,
   draftNotBuilt,
   draftQueued,
-  draftRefused,
   draftRetried,
   draftRunningPlain,
   draftFirstFailedPlain,
   draftStoppedPlain,
-  draftRefusedPlain,
+  draftWaits,
+  draftWaitsPlain,
   draftQueuedPlain,
   draftNotBuiltPlain,
   draftArchivedPlain,
@@ -213,7 +214,7 @@ export const FailedInPackages: Story = { args: draftFailedInPackages };
 export const FailedInNarration: Story = { args: draftFailedInNarration };
 export const TooLong: Story = { args: draftTooLong };
 export const Stopped: Story = { args: draftStopped };
-export const Refused: Story = { args: draftRefused };
+export const Waits: Story = { args: draftWaits };
 export const Queued: Story = { args: draftQueued };
 export const RunningAtStart: Story = { args: draftAtStart };
 export const RunningInCheck: Story = { args: draftInCheck };
@@ -237,7 +238,25 @@ export const PlainAskAgentOpen: Story = {
   },
 };
 export const PlainStopped: Story = { args: draftStoppedPlain };
-export const PlainRefused: Story = { args: draftRefusedPlain };
+/** The person is over the hourly limit: no new run starts. */
+export const PlainRetryOverLimit: Story = {
+  args: draftStoppedPlain,
+  render: (args) => (
+    <PageStory
+      component={Branch}
+      name="Branch"
+      props={args}
+      post={async (_action, _params, _body, options) => {
+        options?.onError?.({ text: "Too many changes in one hour. Retry after 18:04 UTC." } satisfies TextErrors);
+      }}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
+  },
+};
+/** The person is over the hourly limit: the server starts the preparation when the hour has room. */
+export const PlainWaits: Story = { args: draftWaitsPlain };
 export const PlainQueued: Story = { args: draftQueuedPlain };
 export const PlainRunning: Story = { args: draftRunningPlain };
 /** The server starts the build by itself. */

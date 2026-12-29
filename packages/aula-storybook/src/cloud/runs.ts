@@ -100,12 +100,7 @@ interface StoryDraft {
 const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
 const fail = (at: string, recorded: Recorded): Run => ({ state: "failed", at, recorded });
 /** A run that ended after `ms` with the error `message`: it has the first lines of `from`. */
-const ended = (
-  state: "failed" | "stopped" | "refused",
-  message: string,
-  from: readonly RecordedLine[],
-  ms: number,
-): Recorded => {
+const ended = (state: "failed" | "stopped", message: string, from: readonly RecordedLine[], ms: number): Recorded => {
   const lines = from.filter((line) => line.ms < ms);
   const step = lines.at(-1)?.step ?? "queue";
   return {
@@ -360,18 +355,8 @@ const rateLabel: StoryDraft = {
       files: {
         [RATE]: rateFile('      s.play(m.FadeIn(centralBank().scale(0.7)), m.FadeIn(m.Text("2%", { fontSize: 72 })));'),
       },
-      runs: [
-        {
-          state: "refused",
-          at: "2026-12-21T17:52:07Z",
-          recorded: ended(
-            "refused",
-            `Build limit reached: 5 builds in one hour (buildsPerPersonPerHour) for ${DIEGO}.\nThe run did not start. Retry the build after 18:04 UTC.`,
-            [QUEUE],
-            6,
-          ),
-        },
-      ],
+      // Its person was over the hourly limit, and a newer push came before the hour had room.
+      runs: [],
     },
     {
       hash: "567112f053246f8ae8cfe6422f1585c1bc0a8293",
@@ -648,7 +633,7 @@ const taskOf = (name: string): number => TASK_NUMBERS.get(name) ?? 0;
 /** Whether a page offers Retry: its newest run ended and gave nothing. */
 const isRetryable = (runs: readonly Run[]): boolean => {
   const state = runs.at(-1)?.state;
-  return state === "failed" || state === "stopped" || state === "refused";
+  return state === "failed" || state === "stopped";
 };
 /** The log of a run: all of it, or until now. */
 const linesOf = (run: Run): readonly RecordedLine[] => {
@@ -656,13 +641,12 @@ const linesOf = (run: Run): readonly RecordedLine[] => {
   const now = window.Date.parse(NOW) - window.Date.parse(run.at);
   return isActive(run) ? lines.filter(({ ms }) => ms <= now) : lines;
 };
-/** The step of a run that waits, or the last step that started. A run that passed or did not start has none. */
+/** The step of a run that waits, or the last step that started. A run that passed has none. */
 const stepOf = (run: Run): string | null | undefined => {
   switch (run.state) {
     case "queued":
       return null;
     case "passed":
-    case "refused":
       return null;
     default:
       return linesOf(run).at(-1)?.step;
@@ -684,7 +668,6 @@ const rowError = (error: Finding | null | undefined): string | null | undefined 
 
 /** How long a run took, or runs until now. */
 const millisecondsOf = (run: Run): number | null | undefined => {
-  if (run.state === "refused") return null;
   return isActive(run) ? window.Date.parse(NOW) - window.Date.parse(run.at) : run.recorded?.ms;
 };
 
@@ -1023,7 +1006,7 @@ const notPublishable = (check: Check | null | undefined): string | null | undefi
     return "the videos of the draft are not ready yet: publish the draft when they are";
   }
   if (check.state === "passed") return null;
-  if (check.state === "stopped" || check.state === "refused") {
+  if (check.state === "stopped") {
     return "the videos of the draft are not ready: press Retry, and publish the draft when they are";
   }
   return "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
@@ -1060,6 +1043,7 @@ const draftPage = (at: Place): BranchProps => {
     closed: null,
     version: null,
     retry: check?.detail != null && isRetryable(commit.runs) ? check.detail.run : null,
+    waits: null,
     errors: check == null ? [] : (commit.runs.at(-1)?.recorded?.errors ?? []),
     runs: byTime(commits.flatMap((one) => rowsOf(draft, one))),
     commits: commits.toReversed().map((one) => {
@@ -1098,7 +1082,7 @@ const retried = place(bondPrice, 0);
 const failedInNarration = early(retried, 1);
 const stopped = early(retried, 2);
 const tooLong = place(rateLabel, 3);
-const refused = place(rateLabel, 5);
+const overLimit = place(rateLabel, 5);
 const queued = place(pictures, 1);
 const inCheck = place(darkPages, 0);
 /** The same build two seconds after its start. */
@@ -1195,7 +1179,6 @@ export const runStoppedByPerson: RunProps = {
     stoppedBy: BEN,
   },
 };
-export const runRefused = runPage(refused);
 export const runQueued = runPage(queued);
 /** The third run of the queue. */
 export const runQueuedThird: RunProps = { ...runQueued, run: { ...runQueued.run, place: 3 } };
@@ -1230,7 +1213,6 @@ export const commitFailedInPackages = commitPage(failedInPackages);
 export const commitFailedInNarration = commitPage(failedInNarration);
 export const commitTooLong = commitPage(tooLong);
 export const commitStopped = commitPage(stopped);
-export const commitRefused = commitPage(refused);
 export const commitQueued = commitPage(queued);
 export const commitAtStart = commitPage(atStart);
 export const commitInCheck = commitPage(inCheck);
@@ -1246,7 +1228,8 @@ export const draftFailedInPackages = draftPage(failedInPackages);
 export const draftFailedInNarration = draftPage(failedInNarration);
 export const draftTooLong = draftPage(tooLong);
 export const draftStopped = draftPage(stopped);
-export const draftRefused = draftPage(refused);
+/** The person of its newest push is over the hourly limit. */
+export const draftWaits: BranchProps = { ...draftPage(overLimit), waits: "It starts by itself after 18:04 UTC." };
 export const draftQueued = draftPage(queued);
 export const draftAtStart = draftPage(atStart);
 export const draftInCheck = draftPage(inCheck);
@@ -1257,7 +1240,7 @@ export const draftNotBuilt = draftPage(notBuilt);
 export const draftFailedPlain = plainDraft(draftFailedInTypes);
 export const draftFirstFailedPlain = plainDraft(draftFailedInCheck);
 export const draftStoppedPlain = plainDraft(draftStopped);
-export const draftRefusedPlain = plainDraft(draftRefused);
+export const draftWaitsPlain = plainDraft(draftWaits);
 export const draftQueuedPlain = plainDraft(draftQueued);
 export const draftRunningPlain = plainDraft(draftInNarration);
 export const draftNotBuiltPlain = plainDraft(draftNotBuilt);
@@ -1270,7 +1253,7 @@ export const draftClosedPlain: BranchProps = {
   missingVersion: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
 };
-/** Seven revisions with code mode off: ready, failed, stopped and refused ones. */
+/** Seven revisions with code mode off: ready, failed and stopped ones, and one that is not ready. */
 export const draftManyRevisionsPlain = plainDraft(draftPage(passedLast));
 export const draftManyRevisions = draftPage(passedLast);
 /** A draft of an archived project: nobody changes it. */

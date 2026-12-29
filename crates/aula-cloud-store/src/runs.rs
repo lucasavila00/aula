@@ -13,15 +13,14 @@ use aula_contract::Finding;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::{PgConnection, Result};
+use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::activity::{Action, Actor, OnRun, record};
-use crate::bucket::Bucket;
 use crate::log::{self, Log, QUEUE};
 use crate::people::PersonId;
 use crate::records::StateColumn;
 use crate::stored::{RunReport, StepTime};
-use crate::tasks::{Task, TaskId, TaskKind};
+use crate::tasks::{Task, TaskId};
 use crate::{Failure, Store};
 
 /// The number of a run: 1234. The database, the pages, the agents and the log of the server have this one form.
@@ -175,49 +174,11 @@ fn tell_end(id: RunId, task: TaskId, state: RunState, errors: &[Finding], steps:
     println!("{log}");
 }
 
-/// A run that a request started.
-pub struct Started {
-    /// Its number.
-    pub id: RunId,
-    task: TaskId,
-    /// Its report, when it is over the hourly limit of the person: it ended as refused.
-    refused: Option<RunReport>,
-}
-
-impl Started {
-    /// Tells the log of the server when the run is refused. The caller calls it after the end of its transaction.
-    pub fn tell(&self) {
-        if let Some(RunReport { errors, steps, .. }) = &self.refused {
-            tell_end(self.id, self.task, RunState::Refused, errors, steps);
-        }
-    }
-}
-
-/// Starts a run of the task `task`, which has no run that is not ended. Over the hourly limit `most` of the person, it ends as
-/// refused.
-pub(crate) async fn start(
-    change: &mut PgConnection,
-    bucket: &Bucket,
-    task: TaskId,
-    kind: &TaskKind,
-    by: Actor<'_>,
-    most: NonZeroU32,
-) -> Result<Started, Failure> {
+/// Starts a run of the task `task`, which has no run that is not ended.
+pub(crate) async fn start(change: &mut PgConnection, task: TaskId, by: Actor<'_>) -> Result<RunId> {
     let mut log = Log::new();
     log.step(QUEUE);
-    let refused = kind.limit(change, by.person, most).await?.map(|error| {
-        log.errors(&error.to_string());
-        let steps = vec![StepTime { step: QUEUE.to_owned(), ms: 0 }];
-        RunReport { errors: vec![error], warnings: Vec::new(), steps }
-    });
-    let new = match &refused {
-        Some(report) => {
-            New::Refused { error: report.first_line(), report: report.keep(bucket).await? }
-        }
-        None => New::Waits,
-    };
-    let id = insert(change, task, (by.person, by.column()), new, &log).await?;
-    Ok(Started { id, task, refused })
+    insert(change, task, (by.person, by.column()), New::Waits, &log).await
 }
 
 /// How a new run starts.
@@ -226,8 +187,6 @@ enum New {
     Waits,
     /// It waits at the top of the queue: the server made it, after a stop of the server ended the one before.
     ByServer { stalled: i64 },
-    /// It is over a limit, so it ended.
-    Refused { error: Option<String>, report: String },
 }
 
 /// Writes the row of a new run of the task `task`, with the lines of `log`. `by` is the person and the column `platform`.
@@ -238,25 +197,19 @@ async fn insert(
     new: New,
     log: &Log,
 ) -> Result<RunId> {
-    let (state, by_server, stalled, error, report) = match new {
-        New::Waits => ("queued", false, 0, None, None),
-        New::ByServer { stalled } => ("queued", true, stalled, None, None),
-        New::Refused { error, report } => ("refused", false, 0, error, Some(report)),
+    let (by_server, stalled) = match new {
+        New::Waits => (false, 0),
+        New::ByServer { stalled } => (true, stalled),
     };
     let id = sqlx::query_scalar!(
-        r#"INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, error, report,
-             created_at, queued_at, moved_at, ended_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now(),
-             CASE $4 WHEN 'queued' THEN now() END, CASE WHEN $5 THEN now() END, CASE $4 WHEN 'refused' THEN now() END)
+        r#"INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, created_at, queued_at, moved_at)
+           VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $4 THEN now() END)
            RETURNING id AS "id: RunId""#,
         task.key(),
         person.key(),
         platform,
-        state,
         by_server,
         stalled,
-        error,
-        report,
     )
     .fetch_one(&mut *change)
     .await?;
@@ -264,40 +217,47 @@ async fn insert(
     Ok(id)
 }
 
-/// Why the person `person` can start no run of a build now, if they started `most` of them in this hour. A run that the server
-/// made does not count.
-pub(crate) async fn builds_of_hour(
+/// Why a person can start no run of a build now: they started the most in this hour.
+pub struct OverLimit {
+    /// `buildsPerPersonPerHour`.
+    pub most: NonZeroU32,
+    /// The time in UTC when the hour has room again, for example `14:05`.
+    pub after: String,
+}
+
+/// [`over_limit`] for a start in the transaction `change`. Another start of `person` waits for its end, so two starts at the
+/// same time do not count the same builds.
+pub(crate) async fn start_over_limit(
     change: &mut PgConnection,
     person: &PersonId,
     most: NonZeroU32,
-) -> Result<Option<Finding>, Failure> {
-    // Two starts at the same time do not count the same builds. `NO KEY`: a new row that names the person does not wait.
-    let email = sqlx::query_scalar!(
-        "SELECT email FROM people WHERE id = $1 FOR NO KEY UPDATE",
-        person.key(),
-    )
-    .fetch_one(&mut *change)
-    .await?;
+) -> Result<Option<OverLimit>> {
+    // `NO KEY`: a new row that names the person does not wait.
+    sqlx::query!("SELECT id FROM people WHERE id = $1 FOR NO KEY UPDATE", person.key())
+        .fetch_optional(&mut *change)
+        .await?;
+    over_limit(change, person, most).await
+}
+
+/// Whether `person` started `most` runs of builds in this hour. A run that the server made does not count.
+pub(crate) async fn over_limit(
+    database: impl PgExecutor<'_>,
+    person: &PersonId,
+    most: NonZeroU32,
+) -> Result<Option<OverLimit>> {
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
            FROM runs JOIN tasks ON tasks.id = task WHERE kind = 'build' AND asked_by = $1 AND NOT by_server
              AND queued_at >= now() - interval '1 hour'"#,
         person.key(),
     )
-    .fetch_one(change)
+    .fetch_one(database)
     .await?;
-    if hour.started < i64::from(most.get()) {
+    let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(most.get())) else {
         return Ok(None);
-    }
-    let after =
-        hour.oldest.map(|oldest| (oldest + TimeDelta::hours(1)).format("%H:%M").to_string());
-    let builds = if most == NonZeroU32::MIN { "build" } else { "builds" };
-    Ok(Some(Finding::text(format!(
-        "Build limit reached: {most} {builds} in one hour (buildsPerPersonPerHour) for {}.\n\
-         The build did not start. Retry it after {} UTC.",
-        email,
-        after.unwrap_or_default(),
-    ))))
+    };
+    let after = (oldest + TimeDelta::hours(1)).format("%H:%M").to_string();
+    Ok(Some(OverLimit { most, after }))
 }
 
 /// What a person or an agent does with a run. The caller found it with a check of the person.

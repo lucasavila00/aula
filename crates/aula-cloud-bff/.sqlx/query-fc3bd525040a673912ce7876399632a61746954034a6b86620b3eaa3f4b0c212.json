@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT drafts.project AS \"project: aula_cloud_store::projects::ProjectId\", drafts.branch, name, closed_at, newest.number AS \"revision!\",\n                 newest.\"commit\" AS \"head!: aula_cloud_store::records::CommitColumn\", subject AS \"subject!\",\n                 pushed_at AS \"pushed_at!\",\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,\n                 versions.number AS \"number?\", versions.\"commit\" AS \"commit?: aula_cloud_store::records::CommitColumn\"\n               FROM drafts JOIN newest_revisions AS newest\n                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions\n                 ON versions.project = drafts.project AND versions.draft = drafts.branch WHERE drafts.project = $1 AND drafts.branch = $2",
+  "query": "SELECT drafts.project AS \"project: aula_cloud_store::projects::ProjectId\", drafts.branch, name, closed_at, newest.number AS \"revision!\",\n                 newest.\"commit\" AS \"head!: aula_cloud_store::records::CommitColumn\", subject AS \"subject!\",\n                 pushed_at AS \"pushed_at!\", pushed_by AS \"person: aula_cloud_store::people::PersonId\",\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,\n                 versions.number AS \"number?\", versions.\"commit\" AS \"commit?: aula_cloud_store::records::CommitColumn\"\n               FROM drafts JOIN newest_revisions AS newest\n                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions\n                 ON versions.project = drafts.project AND versions.draft = drafts.branch WHERE drafts.project = ANY($1) AND drafts.closed_at IS NULL AND versions.number IS NULL\n             ORDER BY pushed_at DESC, drafts.project, drafts.branch",
   "describe": {
     "columns": [
       {
@@ -93,18 +93,29 @@
       },
       {
         "ordinal": 8,
+        "name": "person: aula_cloud_store::people::PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "pushed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "pushed_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "closed_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "number?",
         "type_info": "Int8",
         "origin": {
@@ -115,7 +126,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "commit?: aula_cloud_store::records::CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -128,8 +139,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Text"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -141,11 +151,12 @@
       true,
       true,
       true,
-      null,
-      null,
       true,
-      true
+      null,
+      null,
+      false,
+      false
     ]
   },
-  "hash": "067aa2c7e0cbed8d1f2244c6b74f48e774ecbfa0cd2bda2778543538be752a05"
+  "hash": "fc3bd525040a673912ce7876399632a61746954034a6b86620b3eaa3f4b0c212"
 }

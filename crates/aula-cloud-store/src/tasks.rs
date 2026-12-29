@@ -9,17 +9,15 @@ use std::fmt::{self, Display, Formatter};
 use std::num::NonZeroU32;
 
 use aula_cloud_s2s_contract::CommitId;
-use aula_contract::Finding;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, Result};
 
 use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
-use crate::people::PersonId;
 use crate::projects::{Project, ProjectId, Unarchived};
-use crate::records::{CommitColumn, latest};
-use crate::runs::{Run, RunId, Started, builds_of_hour, start};
+use crate::records::{CommitColumn, Revision, latest};
+use crate::runs::{OverLimit, Run, RunId, over_limit, start, start_over_limit};
 use crate::{Failure, Store};
 
 /// The number of a build or of a download: 122.
@@ -227,19 +225,6 @@ impl TaskKind {
             Self::Download(_) => downloads::there(change, bucket, id).await,
         }
     }
-
-    /// Why `person` can start no run of it now. `most` is `buildsPerPersonPerHour`.
-    pub(crate) async fn limit(
-        &self,
-        change: &mut PgConnection,
-        person: &PersonId,
-        most: NonZeroU32,
-    ) -> Result<Option<Finding>, Failure> {
-        match self {
-            Self::Build(_) => builds_of_hour(change, person, most).await,
-            Self::Download(_) => Ok(None),
-        }
-    }
 }
 
 impl Task {
@@ -281,17 +266,59 @@ impl Task {
     }
 }
 
+/// Why the head of an open draft has no build. No row has it: `Store::waits` finds it.
+pub enum Waits {
+    /// Nobody has the email of the person of the push.
+    NoPerson,
+    /// The person of the push started too many builds in this hour. The server starts the build when the hour has room.
+    OverLimit(OverLimit),
+}
+
+impl Display for Waits {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoPerson => text.write_str(
+                "The build waits: nobody has the email of the person who pushed. That person must sign in first",
+            ),
+            Self::OverLimit(OverLimit { most, after }) => write!(
+                text,
+                "The build waits: {most} builds in one hour. It starts by itself after {after} UTC"
+            ),
+        }
+    }
+}
+
+/// Why Retry starts no run.
+pub enum NoRetry {
+    /// A run makes it now, or its result is there.
+    NoUse(String),
+    /// The person started too many builds in this hour.
+    OverLimit(OverLimit),
+}
+
+impl Display for NoRetry {
+    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoUse(why) => text.write_str(why),
+            Self::OverLimit(OverLimit { most, after }) => write!(
+                text,
+                "a person can start {most} builds in one hour (buildsPerPersonPerHour). Try again after {after} UTC"
+            ),
+        }
+    }
+}
+
 /// The answer to a request.
 pub struct Asked {
     /// The build or the download.
     pub task: Task,
     /// Its newest run, which makes it or made it.
     pub run: RunId,
-    /// The run that the request started.
-    pub started: Option<Started>,
+    /// Whether the request started that run.
+    pub started: bool,
 }
 
-/// Asks for what `kind` says. When it is not there, and no run makes it now, a run starts. `most` is `buildsPerPersonPerHour`.
+/// Asks for what `kind` says. When it is not there, and no run makes it now, a run starts.
 /// The caller writes the action of the activity in the same transaction.
 pub async fn ask(
     change: &mut PgConnection,
@@ -299,12 +326,10 @@ pub async fn ask(
     project: &Unarchived<Project>,
     kind: &TaskKind,
     by: Actor<'_>,
-    most: NonZeroU32,
 ) -> Result<Asked, Failure> {
     one_at_a_time(change, &project.id).await?;
     let key = kind.key(&project.id);
-    let known = sqlx::query_scalar!(r#"SELECT id AS "id: TaskId" FROM tasks WHERE key = $1"#, key);
-    let (id, newest) = match known.fetch_optional(&mut *change).await? {
+    let (id, newest) = match task_of(change, &key).await? {
         Some(id) => (id, Run::newest(change, id).await?),
         None => {
             let id = sqlx::query_scalar!(
@@ -322,10 +347,37 @@ pub async fn ask(
     if let Some(newest) = newest
         && (newest.state.is_active() || kind.is_answered(change, bucket, id).await?)
     {
-        return Ok(Asked { task, run: newest.id, started: None });
+        return Ok(Asked { task, run: newest.id, started: false });
     }
-    let started = start(change, bucket, id, kind, by, most).await?;
-    Ok(Asked { task, run: started.id, started: Some(started) })
+    let run = start(change, id, by).await?;
+    Ok(Asked { task, run, started: true })
+}
+
+/// [`ask`] for a build. When the person started `most` builds in this hour (`buildsPerPersonPerHour`), it writes nothing.
+pub async fn ask_build(
+    change: &mut PgConnection,
+    bucket: &Bucket,
+    project: &Unarchived<Project>,
+    build: BuildInput,
+    by: Actor<'_>,
+    most: NonZeroU32,
+) -> Result<Result<Asked, OverLimit>, Failure> {
+    // Each transaction waits for the project first, then for the person.
+    one_at_a_time(change, &project.id).await?;
+    let build = TaskKind::Build(build);
+    // An equal request at the same time started it.
+    if task_of(change, &build.key(&project.id)).await?.is_none()
+        && let Some(over) = start_over_limit(change, by.person, most).await?
+    {
+        return Ok(Err(over));
+    }
+    Ok(Ok(ask(change, bucket, project, &build, by).await?))
+}
+
+async fn task_of(change: &mut PgConnection, key: &str) -> Result<Option<TaskId>> {
+    sqlx::query_scalar!(r#"SELECT id AS "id: TaskId" FROM tasks WHERE key = $1"#, key)
+        .fetch_optional(change)
+        .await
 }
 
 /// Waits for each other transaction that calls it for the project, and lets the next one go at the end of this one. So two equal
@@ -395,31 +447,42 @@ impl Store {
         }))
     }
 
-    /// Whether [`Store::retry`] works for `task` now.
+    /// Why the server does not start the build of `newest` now, which is the head of an open draft and has no build. `None`: it
+    /// starts it in about a minute. `most` is `buildsPerPersonPerHour`.
+    pub async fn waits(&self, newest: &Revision, most: NonZeroU32) -> Result<Option<Waits>> {
+        let Some(person) = &newest.person else { return Ok(Some(Waits::NoPerson)) };
+        Ok(over_limit(&self.database, person, most).await?.map(Waits::OverLimit))
+    }
+
+    /// Whether [`Store::retry`] works for `task` now, when the person has a build left in this hour.
     pub async fn can_retry(&self, task: &Task) -> Result<bool, Failure> {
         let mut database = self.database.acquire().await?;
         Ok(task.no_retry(&mut database, &self.bucket).await?.is_none())
     }
 
-    /// Starts a new run of `task` of `project`, or says why not: a run makes it now, or its result is there. A run of a build
-    /// counts for the hour of the person.
+    /// Starts a new run of `task` of `project`, or says why not. A run of a build counts for the hour of the person: `most` is
+    /// `buildsPerPersonPerHour`.
     pub async fn retry(
         &self,
         project: &Unarchived<Project>,
         task: &Task,
         by: Actor<'_>,
         most: NonZeroU32,
-    ) -> Result<Result<RunId, String>, Failure> {
+    ) -> Result<Result<RunId, NoRetry>, Failure> {
         let mut change = self.database.begin().await?;
         one_at_a_time(&mut change, &project.id).await?;
         if let Some(why) = task.no_retry(&mut change, &self.bucket).await? {
-            return Ok(Err(why));
+            return Ok(Err(NoRetry::NoUse(why)));
         }
-        let started = start(&mut change, &self.bucket, task.id, &task.kind, by, most).await?;
+        if let TaskKind::Build(_) = task.kind
+            && let Some(over) = start_over_limit(&mut change, by.person, most).await?
+        {
+            return Ok(Err(NoRetry::OverLimit(over)));
+        }
+        let run = start(&mut change, task.id, by).await?;
         let on = OnTask::of(&mut *change, task).await?;
         record(&mut change, by, &Action::TaskRetried(on)).await?;
         change.commit().await?;
-        started.tell();
-        Ok(Ok(started.id))
+        Ok(Ok(run))
     }
 }
