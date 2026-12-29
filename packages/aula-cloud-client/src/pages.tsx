@@ -1072,7 +1072,6 @@ function GitView({
   page: { bar, org, address, current, commits, runs, changes, base, codeChanges },
   branch,
   build,
-  code,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly view: PageView;
@@ -1084,8 +1083,6 @@ function GitView({
   readonly branch: string;
   /** Whether the list of the videos names their build. */
   readonly build: boolean;
-  /** Whether the tab Changes has the changes of the code. */
-  readonly code: boolean;
 }) {
   if (view === "videos")
     return (
@@ -1111,7 +1108,7 @@ function GitView({
         codeMode={bar.codeMode}
         base={base}
       />
-      {code && base.kind === "version" && (
+      {bar.codeMode && base.kind === "version" && (
         <ChangedCode capabilities={capabilities} org={org} address={address} base={base} changes={codeChanges} />
       )}
     </>
@@ -1393,7 +1390,6 @@ export function Branch({
               page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
               branch={branch}
               build={check?.state === "passed"}
-              code={bar.codeMode}
             />
           )}
         </div>
@@ -2570,7 +2566,6 @@ export function Version({
             page={{ bar, org, address, current, commits, runs, changes, base, codeChanges }}
             branch={version.draft}
             build={false}
-            code={bar.codeMode && base.kind === "version"}
           />
         </div>
         {bar.codeMode && (
