@@ -179,7 +179,7 @@ export function ShownRevisionLine({
         }
       >
         <span className="font-medium">
-          This is revision {number} of {newest}, not the newest.
+          This is revision {number} of {newest}.
         </span>{" "}
         Revision {newest} {now === "passed" ? "is ready" : NOT_READY[now].title}.
       </StateBanner>

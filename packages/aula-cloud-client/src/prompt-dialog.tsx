@@ -61,7 +61,7 @@ export function PromptDialog({
       <LayerDialog.Content>
         <LayerDialog.Title>{prompt?.title}</LayerDialog.Title>
         <LayerDialog.Description>
-          {prompt?.description ?? "Your agent makes this change in a draft. You then review it and publish it."}
+          {prompt?.description ?? "Copy this and give it to your agent."}
         </LayerDialog.Description>
         <LayerDialog.Body>
           {prompt != null && (

@@ -320,11 +320,6 @@ function VideoBody({
 }) {
   return (
     <div className="flex flex-col gap-3 px-4 pb-3">
-      {video.whole && (
-        <Text variant="secondary">
-          Each chapter changed. The usual cause is a change to shared code, to the theme or to the kit.
-        </Text>
-      )}
       {video.head.changed && (
         <Text variant="secondary">
           The title, the description, the voice, the music, the title card or the thumbnail changed.
@@ -451,11 +446,6 @@ export function VideoChanges({
           )}
         </Text>
         <p>{base.kind === "version" ? changes.line : plural(changes.videos.length, "video", "videos")}</p>
-        {base.kind === "version" && changes.many && (
-          <Text variant="secondary">
-            The usual cause is a change to shared code, to the theme or to the kit, or an update of aula.
-          </Text>
-        )}
       </div>
       <LayerCard render={<ul />}>
         {changes.videos.map((video) => (

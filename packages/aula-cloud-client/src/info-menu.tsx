@@ -1,6 +1,6 @@
 // The "…" menu of a draft, a version, a commit and a build, with its last item Info. Its dialog shows the
-// version of aula that made the videos, the version of the app, and the ids of the voices.
-import { DropdownMenu, LayerDialog, Text } from "@cloudflare/kumo";
+// version of aula that made the videos, and the ids of the voices.
+import { DropdownMenu, LayerDialog } from "@cloudflare/kumo";
 import { type ReactNode, useState } from "react";
 
 import type { Info } from "./generated/contract.ts";
@@ -9,15 +9,12 @@ import { MoreMenu } from "./more-menu.tsx";
 export function InfoMenu({
   name,
   info,
-  app,
   children,
 }: {
   /** What the menu is about, for a screen reader. */
   readonly name: string;
   /** Null when there are no videos: the menu then has no Info. */
   readonly info: Info | null | undefined;
-  /** The version of the app. */
-  readonly app: string;
   /** The items above Info. */
   readonly children?: ReactNode | null | undefined;
 }) {
@@ -34,10 +31,7 @@ export function InfoMenu({
             <LayerDialog.Title>Info</LayerDialog.Title>
             <LayerDialog.Body>
               <div className="flex flex-col gap-4">
-                <div>
-                  <p className="m-0">Made with aula {info.aula}</p>
-                  <Text variant="secondary">This app is on aula {app}</Text>
-                </div>
+                <p className="m-0">Made with aula {info.aula}</p>
                 {info.voices.map(({ videos, narrator, others }) => (
                   <div key={videos.join("\n")} className="flex flex-col gap-1">
                     <p className="m-0 font-medium wrap-anywhere">{videos.join(", ")}</p>

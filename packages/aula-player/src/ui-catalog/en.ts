@@ -72,18 +72,6 @@ export const ENGLISH_CATALOG = {
       resolution: "Resolution",
       mode: "Appearance",
     },
-    notes: {
-      captions: "Show or hide the captions on the video, and set their size. The C key also shows or hides them.",
-      speed: "How fast the video plays. The voice keeps its pitch.",
-      advanced:
-        "Settings that most viewers do not change: the look of the captions, the music and the light or dark page.",
-      words: "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.",
-      colors: "The colour of the caption text and the box behind it.",
-      mix: 'How far the background music is under the voice, and how much it goes down ("ducks") while the narrator speaks or a title card shows. A change makes the sound again.',
-      resolution:
-        "How sharp the picture is while it plays. A lower number helps a slow computer. A paused video is always sharp.",
-      mode: "A light or a dark page.",
-    },
     groups: { show: "Show", size: "Size" },
     options: {
       "show:off": "Off",
@@ -100,9 +88,6 @@ export const ENGLISH_CATALOG = {
     },
     backTo: "Back: {label}",
     autoValue: "Auto · {value}",
-    resetVideo: "Auto: the video's value ({value})",
-    resetBrowser: "Auto: the browser's mode ({value})",
-    resetComputer: "Auto: for this computer ({value})",
     rowValue: "{label}: {value}",
     level: "{value} LU under the voice",
     levelGroup: "Level",
@@ -141,7 +126,7 @@ export const ENGLISH_CATALOG = {
   slides: {
     previous: "Previous slide",
     next: "Next slide",
-    embedNote: "This paragraph has a clip in the video. The clip is not in the slides.",
+    embedNote: "This paragraph has a clip in the video.",
   },
   splash: {
     loading: "Loading",

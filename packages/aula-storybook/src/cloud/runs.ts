@@ -850,7 +850,6 @@ const changesOf = (draft: StoryDraft, commit: string): Changes => {
       id,
       title,
       state: adds == null ? "new" : isChanged ? "changed" : "same",
-      whole: false,
       seconds,
       head: { changed: false, before: adds == null ? null : "e2c680078e", after: "e2c680078e" },
       link,

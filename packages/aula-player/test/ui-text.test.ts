@@ -22,7 +22,7 @@ test("a pt-BR project gets the Portuguese player, settings and splash text", () 
   expect(strings.controls.settings).toBe("Configurações");
   expect(strings.controls.play).toBe("Reproduzir");
   expect(strings.menu.rows.captions).toBe("Legendas");
-  expect(fill(strings.menu.resetBrowser, { value: "Dark" })).toBe("Automático: o modo do navegador (Dark)");
+  expect(fill(strings.menu.autoValue, { value: "Escuro" })).toBe("Automático · Escuro");
   expect(fill(strings.waits.soundChapter, { chapter: 2 })).toBe("Preparando o som do capítulo 2…");
   expect(strings.splash.loading).toBe("Carregando");
   expect(strings.splash.appDidNotLoad).toBe("O aplicativo não carregou.");
@@ -47,6 +47,6 @@ test("the English strings are the strings every page showed", () => {
   const english = uiStrings("en");
   expect(english.controls.settings).toBe("Settings");
   expect(english.menu.rows.captions).toBe("Captions");
-  expect(fill(english.menu.resetVideo, { value: "On · Medium" })).toBe("Auto: the video's value (On · Medium)");
+  expect(fill(english.menu.autoValue, { value: "On · Medium" })).toBe("Auto · On · Medium");
   expect(english.splash.loading).toBe("Loading");
 });

@@ -116,13 +116,7 @@ export function VideoList({
   codeMode: boolean;
   build: boolean;
 }) {
-  if (current == null) {
-    return (
-      <section aria-label="Videos">
-        <Text variant="secondary">The videos show when they are ready.</Text>
-      </section>
-    );
-  }
+  if (current == null) return null;
   const total = totalOf(current.videos);
   return (
     <section aria-label="Videos" className="flex flex-col gap-3">

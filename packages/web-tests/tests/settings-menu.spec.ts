@@ -134,36 +134,6 @@ test("each row of the settings menu is one line at each width, and a value too l
   await eachWidth(page, "On · Large");
 });
 
-// The note at the top of a submenu (#1266): it is the accessible description of the row that
-// opens the submenu, it shows in the bottom sheet at the narrowest width, and it takes no
-// focus (it is not a menu item: Up and Down skip it).
-test("a submenu's note describes its row, shows in the sheet at 360 px, and takes no focus", async () => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await ready(page);
-  const text =
-    "Marks each word in the captions on the video while the narrator says it. The transcript always marks it.";
-  const menu = await openAdvanced(page);
-  const row = menu.getByRole("menuitem", { name: /^Highlight spoken word/ });
-  await expect(row).toHaveAccessibleDescription(text);
-  await row.click();
-  const open = page.getByRole("menu", { name: "Highlight spoken word" });
-  await expect(open).toBeVisible();
-  await expect(open).toHaveAccessibleDescription(text);
-  const note = page.locator("#settings-note-words");
-  await expect(note).toBeVisible();
-  await expect(note).toHaveText(text);
-  const box = await note.boundingBox();
-  if (box == null) throw new Error("the note has no box");
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(360);
-  // The focus is on the checked item of the submenu, not on the note.
-  await expect(open.getByRole("menuitemradio", { name: "Off" })).toBeFocused();
-  await expect(note).not.toBeFocused();
-  // The shared page goes on to the next test with no menu open.
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-});
-
 /** The mode of the page, its background colour (`bg-page-bg` on the body, #2156) and the color
  * scheme of the document. */
 const pageMode = (target: Page): Promise<{ mode: string | null | undefined; background: string; scheme: string }> =>
@@ -207,7 +177,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   const row = menu.getByRole("menuitem", { name: /^Appearance/ });
   await expect(row).toHaveAccessibleName("Appearance: Auto · Dark");
   await row.click();
-  await expect(page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Auto · Dark", exact: true })).toBeVisible();
   await page.getByRole("menuitemradio", { name: "Light" }).click();
   expect(await pageMode(page)).toEqual(LIGHT);
   expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBe('{"mode":"light"}');
@@ -217,7 +187,7 @@ test("the page shows in the browser's mode, and the Appearance row picks Light o
   expect(await pageMode(page)).toEqual(LIGHT);
   await openAdvanced(page);
   await page.getByRole("menuitem", { name: "Appearance: Light" }).click();
-  await page.getByRole("menuitem", { name: "Auto: the browser's mode (Dark)" }).click();
+  await page.getByRole("menuitem", { name: "Auto · Dark", exact: true }).click();
   expect(await pageMode(page)).toEqual(DARK);
   expect(await page.evaluate(() => localStorage.getItem("aula.mode"))).toBeNull();
   // The accent of the page is aula's in each mode, for each video (#2814). The player box

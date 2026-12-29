@@ -193,7 +193,7 @@ test("the speed 1.5: its item is checked, and the Speed row says '1.5×'", async
   expect(item("speed").getAttribute("aria-label")).toBe("Speed: 1.5×");
 });
 
-test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu has 'Auto: the video's value'", async () => {
+test("each row shows 'Auto · <value>' for the video's value, and the viewer's value alone with a mark; each submenu starts with 'Auto · <the video's value>'", async () => {
   const { page } = await settingsPage(memory(), MAEVE);
   showSync(() => {
     page.send({
@@ -210,8 +210,8 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(shownRow("narrator")).toEqual({ value: "Auto · Maeve", label: "Narrator: Auto · Maeve", choice: "video" });
   expect(shownRow("captions")).toEqual({ value: "Auto · Off", label: "Captions: Auto · Off", choice: "video" });
   expect(shownRow("speed")).toEqual({ value: "Auto · 1×", label: "Speed: Auto · 1×", choice: "video" });
-  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
-  expect(item("reset:speed").textContent).toBe("Auto: the video's value (1×)");
+  expect(item("reset:captions").textContent).toBe("Auto · Off");
+  expect(item("reset:speed").textContent).toBe("Auto · 1×");
   // The viewer's values: the value alone, with the mark.
   showSync(() => {
     page.send({
@@ -228,7 +228,7 @@ test("each row shows 'Auto · <value>' for the video's value, and the viewer's v
   expect(shownRow("captions")).toEqual({ value: "On · Small", label: "Captions: On · Small", choice: "viewer" });
   expect(shownRow("speed")).toEqual({ value: "1×", label: "Speed: 1×", choice: "viewer" });
   // The reset still names the video's value.
-  expect(item("reset:captions").textContent).toBe("Auto: the video's value (Off)");
+  expect(item("reset:captions").textContent).toBe("Auto · Off");
 });
 
 test("the menu closed, open on its main panel, open on the Captions submenu, closed again", async () => {
@@ -258,51 +258,6 @@ test("the menu closed, open on its main panel, open on the Captions submenu, clo
   expect(shows()).toEqual({ expanded: "false", label: "Settings", main: true, captions: false, open: null });
 });
 
-test("each row that opens a submenu is described by the note at the top of its submenu (#1266); the Narrator row has none", async () => {
-  const { page } = await settingsPage(memory(), null);
-  const submenus = ["captions", "speed", "advanced", "words", "colors", "mix", "resolution", "mode"] as const;
-  // The list is each note of the strings.
-  expect(submenus.toSorted()).toEqual(Object.keys(uiStrings("en").menu.notes).toSorted());
-  for (const id of submenus) {
-    const element = item(id);
-    expect(element.getAttribute("data-open")).toBe(id);
-    expect(element.getAttribute("aria-describedby")).toBe(`settings-note-${id}`);
-    const noted = document.getElementById(`settings-note-${id}`);
-    if (noted == null) throw new Error(`the page has no #settings-note-${id}`);
-    expect(noted.textContent).toBe(uiStrings("en").menu.notes[id]);
-    expect(noted.textContent?.trim()).not.toBe("");
-    expect(noted.getAttribute("aria-hidden")).toBe("true");
-    expect(noted.hasAttribute("data-item")).toBe(false);
-    expect(noted.closest("[data-panel]")?.getAttribute("data-panel")).toBe(id);
-    // The note is under the Back row of its panel.
-    expect(item(`back:${id}`).compareDocumentPosition(noted) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  }
-  showSync(() => {
-    page.send({ type: "offer narrators", offered: MAEVE, narrator: VIDEO });
-  });
-  expect(item("narrator").getAttribute("aria-describedby")).toBeNull();
-});
-
-test("the open menu is described by the note of the panel that shows (#1266); the main panel has none", async () => {
-  const { page } = await settingsPage(memory(), null);
-  const showing = (panelId: Panel): string | null | undefined => {
-    showSync(() => {
-      if (page.ui.state.menu.open) page.send({ type: "settings click" });
-      page.send({ type: "settings click" });
-      if (panelId !== "main") page.send({ type: "menu click", item: panelId });
-    });
-    return menu().getAttribute("aria-describedby");
-  };
-  expect(showing("main")).toBeNull();
-  for (const panelId of ["advanced", "captions", "colors", "words", "speed", "mix", "mode"] as const)
-    expect(showing(panelId)).toBe(`settings-note-${panelId}`);
-  showSync(() => {
-    page.send({ type: "settings click" });
-  });
-  expect(page.ui.state.menu).toEqual({ open: false });
-  expect(menu().getAttribute("aria-describedby")).toBeNull();
-});
-
 test("the 'Highlight spoken word' row opens the submenu with that name (#1266)", async () => {
   const { page } = await settingsPage(memory(), null);
   click(settingsButton());
@@ -311,7 +266,6 @@ test("the 'Highlight spoken word' row opens the submenu with that name (#1266)",
   expect(page.ui.state.menu).toEqual({ open: true, panel: "words" });
   expect(item("words").querySelector(".name")?.textContent).toBe("Highlight spoken word");
   expect(item("words").getAttribute("aria-label")).toBe("Highlight spoken word: Auto · Off");
-  expect(item("words").getAttribute("aria-describedby")).toBe("settings-note-words");
   expect(menu().getAttribute("aria-label")).toBe("Highlight spoken word");
   expect(item("back:words").getAttribute("aria-label")).toBe("Back: Highlight spoken word");
   expect(panel("words").hidden).toBe(false);
@@ -470,7 +424,7 @@ test("the Appearance row says 'Auto · <mode>', and picks keep the viewer's mode
     page.send({ type: "scheme", mode: "dark" });
   });
   expect(item("mode").querySelector(".value")?.textContent).toBe("Auto · Dark");
-  expect(item("reset:mode").textContent).toBe("Auto: the browser's mode (Dark)");
+  expect(item("reset:mode").textContent).toBe("Auto · Dark");
   expect(checked()).toContain("mode:dark");
   click(settingsButton());
   click(item("advanced"));
@@ -494,5 +448,5 @@ test("the Music panel: each field has its number, its lowest value and its step,
   expect(field("mix:level").tabIndex).toBe(-1);
   expect(field("mix:bass").hasAttribute("min")).toBe(false);
   expect(field("mix:hold").min).toBe("0");
-  expect(item("reset:mix").textContent).toBe("Auto: the video's value (28 LU under the voice)");
+  expect(item("reset:mix").textContent).toBe("Auto · 28 LU under the voice");
 });

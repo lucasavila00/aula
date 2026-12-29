@@ -50,14 +50,7 @@ export function NarrationUrlsList({
 }) {
   const { ask, dialog } = usePromptDialog(capabilities);
   if (urls.length === 0) {
-    return (
-      <EmptyList
-        search={search}
-        what="narration URL"
-        title="No narration URL yet"
-        description="Your agent makes one when you ask for it."
-      />
-    );
+    return <EmptyList search={search} what="narration URL" title="No narration URL yet" />;
   }
   return (
     <LayerCard>

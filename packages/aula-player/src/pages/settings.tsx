@@ -68,10 +68,6 @@ const rowLabel = (strings: UiStrings, id: MenuRowId): string => strings.menu.row
 const optionLabel = (strings: UiStrings, option: MenuOption<unknown>): string =>
   "label" in option ? option.label : strings.menu.options[option.id];
 
-/** The note of the row `id` in the language of `strings`: none for the Narrator row. */
-const noteOf = (strings: UiStrings, id: MenuRowId): string | null | undefined =>
-  id === "narrator" ? null : strings.menu.notes[id];
-
 /** The label of the option of `options` whose value is `value`, in the language of `strings`. */
 function valueLabel<T>(strings: UiStrings, options: readonly MenuOption<T>[], value: T): string {
   const found = options.find((option) => option.value === value);
@@ -167,8 +163,7 @@ function rowValue(
 }
 
 /** A row of a panel of the settings menu: its label, its value (a row with a setting), and the
- * submenu (or, for the narrator, the dialog) that it opens. A row with a submenu describes itself
- * with the note of that submenu (#1266). None when the video has no such row (`rowShown`). */
+ * submenu (or, for the narrator, the dialog) that it opens. None when the video has no such row (`rowShown`). */
 function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
   if (!rowShown(state, id)) return null;
   const dialog = id === "narrator";
@@ -182,7 +177,6 @@ function MenuRow({ state, id, strings }: { state: UiState; id: MenuRowId; string
       className={MENU_BUTTON}
       data-open={id}
       data-item={id}
-      aria-describedby={noteOf(strings, id) == null ? undefined : `settings-note-${id}`}
       aria-label={shown?.label}
       title={shown?.label}
       data-choice={shown?.choice}
@@ -219,27 +213,7 @@ function Back({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
   );
 }
 
-/** The note at the top of the submenu `id` (#1266): what the setting does. It is not a menu item,
- * so Up and Down skip it; `aria-hidden` keeps it out of the menu's children, and the row that
- * opens the submenu and the menu itself read it through `aria-describedby`. */
-function Note({ id, strings }: { id: MenuRowId; strings: UiStrings }) {
-  const note = noteOf(strings, id);
-  return note == null ? null : (
-    <p
-      className="settings-note box-border m-0 w-0 min-w-full px-aula-4 text-[12px] text-fg-2"
-      id={`settings-note-${id}`}
-      aria-hidden="true"
-    >
-      {note}
-    </p>
-  );
-}
-
-/** The text of the reset row of the submenu `id`. */
-const resetText = (id: MenuRowId, { menu }: UiStrings): string =>
-  id === "mode" ? menu.resetBrowser : id === "resolution" ? menu.resetComputer : menu.resetVideo;
-
-/** The reset ("Auto: …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214), and the resolution's is
+/** The reset ("Auto · …") row of the submenu `id`: the mode's Auto is the browser's mode (#1214), and the resolution's is
  * the size that the player chose for this computer;
  * each other setting's Auto is the video's value. */
 function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings: UiStrings }) {
@@ -248,7 +222,7 @@ function Reset({ state, id, strings }: { state: UiState; id: MenuRowId; strings:
   const shown = videoText(state, entry.setting, strings);
   return (
     <button type="button" role="menuitem" tabIndex={-1} className={MENU_BUTTON} data-item={`reset:${id}`}>
-      {fill(resetText(id, strings), { value: shown })}
+      {fill(strings.menu.autoValue, { value: shown })}
     </button>
   );
 }
@@ -305,7 +279,7 @@ function NumberField({
   );
 }
 
-/** The submenu of the row `id`: Back, its note, the reset, and its groups of options. */
+/** The submenu of the row `id`: Back, the reset, and its groups of options. */
 function OptionsPanel({
   state,
   id,
@@ -323,7 +297,6 @@ function OptionsPanel({
   return (
     <div className="panel" data-panel={id} hidden={hidden}>
       <Back id={id} strings={strings} />
-      <Note id={id} strings={strings} />
       <Reset state={state} id={id} strings={strings} />
       {groups.map((group, index) => (
         <div key={group[0].id} role="group" aria-label={groupLabel(index)} className="flex flex-col">
@@ -372,7 +345,6 @@ function MixPanel({
   return (
     <div className="panel" data-panel="mix" hidden={hidden}>
       <Back id="mix" strings={strings} />
-      <Note id="mix" strings={strings} />
       <Reset state={state} id="mix" strings={strings} />
       <div role="group" aria-label={strings.menu.levelGroup} className="flex flex-col">
         <NumberField state={state} send={send} id="mix:level" label={strings.menu.levelField} min={0} />
@@ -453,7 +425,6 @@ function SettingsMenu({
         send({ type: "menu key", key, at: focused && menu.contains(focused) ? itemOf(focused) : null });
       }}
       aria-label={panelName(shown, strings)}
-      aria-describedby={shown === "main" ? undefined : `settings-note-${shown}`}
       data-open={state.menu.open ? "true" : undefined}
     >
       <div className="panel" data-panel="main" hidden={shown !== "main"}>
@@ -463,7 +434,6 @@ function SettingsMenu({
       </div>
       <div className="panel" data-panel="advanced" hidden={shown !== "advanced"}>
         <Back id="advanced" strings={strings} />
-        <Note id="advanced" strings={strings} />
         {rowsIn("advanced").map((id) => (
           <MenuRow key={id} state={state} id={id} strings={strings} />
         ))}

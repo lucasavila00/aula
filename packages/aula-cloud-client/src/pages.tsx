@@ -512,10 +512,7 @@ export function Videos({
           <HomeHead capabilities={capabilities} {...page}>
             {menu}
           </HomeHead>
-          <div className="flex flex-col items-start gap-6">
-            <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
-            {button}
-          </div>
+          <div>{button}</div>
           <LayerCard className={STEPS}>
             <ConnectSteps capabilities={capabilities} connector={connector} agentSetups={agentSetups} />
           </LayerCard>
@@ -620,7 +617,7 @@ export function Orgs({
         )}
       </PageHeader>
       {orgs.length === 0 ? (
-        <Empty title="No organization yet" description="An organization has the projects of a team or of one person." />
+        <Empty title="No organization yet" />
       ) : (
         <LayerCard render={<ul />}>
           {orgs.map(({ name, href }) => (
@@ -650,7 +647,7 @@ export function Welcome({ signIn }: WelcomeProps) {
         aula-cloud
       </h1>
       <p className="m-0 mt-3 max-w-[340px] text-[18px] leading-7 text-balance text-kumo-subtle">
-        Narrated videos for your team. Sign in to watch and make them.
+        Narrated videos for your team.
       </p>
       <LinkButton variant="primary" size="lg" className="mt-8 h-12 px-8 text-[16px] font-semibold" href={signIn}>
         Sign in
@@ -1027,7 +1024,7 @@ function CommitsView({
   return (
     <section aria-label="Commits" className="flex flex-col items-start gap-4 *:w-full">
       {commits.length === 0 ? (
-        <Empty title="No new commit" description="Each commit of this draft is in a version." />
+        <Empty title="No new commit" />
       ) : (
         <CommitsTable capabilities={capabilities} label="Commits" org={org} address={address} commits={commits} />
       )}
@@ -1049,7 +1046,7 @@ function CommitsView({
   );
 }
 
-/** The changes of the code of a draft or of a version, from its base. */
+/** The changes of the code of a draft or of a version, from the version before it. */
 function ChangedCode({
   capabilities,
   org,
@@ -1060,25 +1057,16 @@ function ChangedCode({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
-  readonly base: Base;
+  readonly base: Extract<Base, { readonly kind: "version" }>;
   readonly changes: CodeChanges | null | undefined;
 }) {
   return (
     <section aria-label="Code changes" className="flex flex-col gap-2">
-      {base.kind === "version" ? (
-        <>
-          <Text variant="heading">
-            Code changes from version {String(base.number)}{" "}
-            <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
-          </Text>
-          {changes != null && <CodeDiff changes={changes} />}
-        </>
-      ) : (
-        <>
-          <Text variant="heading">Code changes</Text>
-          <Empty title="No base commit" description="The draft has no earlier version." />
-        </>
-      )}
+      <Text variant="heading">
+        Code changes from version {String(base.number)}{" "}
+        <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
+      </Text>
+      {changes != null && <CodeDiff changes={changes} />}
     </section>
   );
 }
@@ -1129,7 +1117,7 @@ function GitView({
         codeMode={bar.codeMode}
         base={base}
       />
-      {code && (
+      {code && base.kind === "version" && (
         <ChangedCode capabilities={capabilities} org={org} address={address} base={base} changes={codeChanges} />
       )}
     </>
@@ -1159,7 +1147,7 @@ function DraftActions({
   const close = useAction(capabilities, "/{org}/actions/draft/close", { org });
   const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
   const [renaming, setRenaming] = useState(false);
-  if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} app={bar.about.version} />;
+  if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} />;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state !== "published" && openComments > 0 && (
@@ -1183,7 +1171,7 @@ function DraftActions({
           Publish revision {newest.number}
         </Button>
       )}
-      <InfoMenu name={name} info={info} app={bar.about.version}>
+      <InfoMenu name={name} info={info}>
         <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
         {state === "open" && (
           <DropdownMenu.Item
@@ -1435,7 +1423,7 @@ export function Code({
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="code">
       {location == null ? (
-        <Empty title="Nothing is published yet" description="The code shows when you publish a draft." />
+        <Empty title="Nothing is published yet" />
       ) : (
         <CodeBrowser
           capabilities={capabilities}
@@ -1491,12 +1479,7 @@ export function Commits({
         )}
       </div>
       {commits.items.length === 0 ? (
-        <Empty
-          title={published ? "Nothing is published yet" : "No change yet"}
-          description={
-            published ? "A draft becomes the published version when you publish it." : "This draft has no change yet."
-          }
-        />
+        <Empty title={published ? "Nothing is published yet" : "No change yet"} />
       ) : (
         <CommitsTable
           capabilities={capabilities}
@@ -1561,7 +1544,7 @@ export function Commit({
             >
               Browse files
             </LinkButton>
-            {info != null && <InfoMenu name={commit.subject} info={info} app={bar.about.version} />}
+            {info != null && <InfoMenu name={commit.subject} info={info} />}
           </>
         }
       >
@@ -1709,9 +1692,9 @@ function ActivityItem({
 }
 
 /** The list with no action, for each choice. */
-const NO_ACTIVITY: Readonly<Record<ActivityView, { readonly title: string; readonly description: string }>> = {
-  mine: { title: "You have no activity yet", description: "What you or your agent do in a project shows here." },
-  all: { title: "No activity yet", description: "Each action in a project shows here." },
+const NO_ACTIVITY: Readonly<Record<ActivityView, string>> = {
+  mine: "You have no activity yet",
+  all: "No activity yet",
 };
 
 /** The page of the activity: what the person and their agent did in the projects, or what each person or agent did, newest
@@ -1751,7 +1734,7 @@ export function Activity({
         ]}
       />
       {items.length === 0 ? (
-        <Empty {...NO_ACTIVITY[view]} />
+        <Empty title={NO_ACTIVITY[view]} />
       ) : (
         lists.map(({ date, name }) => (
           <section key={date} className="flex flex-col gap-2">
@@ -2163,7 +2146,7 @@ export function ListedProject({
         below={<ProjectCountsLine codeMode={false} org={org} address={address} counts={counts} />}
       />
       {playlists.length === 0 ? (
-        <Empty title="No video yet" description="Each published video of this project shows here." />
+        <Empty title="No video yet" />
       ) : (
         <LayerCard>
           <ListedRows capabilities={capabilities} project={project} headingLevel={2} />
@@ -2567,7 +2550,7 @@ export function Version({
           />
         }
       >
-        {info != null && <InfoMenu name={`version ${String(version.number)}`} info={info} app={bar.about.version} />}
+        {info != null && <InfoMenu name={`version ${String(version.number)}`} info={info} />}
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
