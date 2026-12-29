@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OrgPath, PageHead,
-    ProjectHead, ProjectPath, Right, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OpenItems, OrgPath,
+    PageHead, ProjectHead, ProjectPath, Right, SITE_FILE, SiteFilePath, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -201,6 +201,11 @@ impl View {
         let up = TopBarUp { project: Some(project.name.clone()), href, level };
         let bar = bar_of(&self.server, &BarOf::Member(&self.member), Some(up));
         TopBarData { archived: project.archived.is_some(), ..bar }
+    }
+
+    /// The numbers in the tabs of the home pages.
+    pub async fn open_items(&self) -> Result<OpenItems, Failure> {
+        Ok(self.server.open_items(&self.member.org.id).await?.all())
     }
 
     /// The path of the pages of the organization.

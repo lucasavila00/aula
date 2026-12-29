@@ -307,7 +307,8 @@ pub struct ShowVideoIssues {
 /// Shows the open or the closed issues of a project, or another page of them. It changes nothing on the server.
 #[derive(Deserialize, TS)]
 pub struct ShowIssues {
-    pub address: String,
+    /// The project of the list. `null`: the list of all the projects, which has only the open issues.
+    pub address: Option<String>,
     pub view: IssueView,
     /// The query of the page.
     pub query: SearchQuery,
@@ -485,6 +486,8 @@ components! {
     "Runs": RunsProps,
     "ProjectRuns": ProjectRunsProps,
     "Activity": ActivityProps,
+    "OrgDrafts": OrgDraftsProps,
+    "OrgIssues": OrgIssuesProps,
     "People": PeopleProps,
     "NarrationUrls": NarrationUrlsProps,
     "Run": RunProps,
@@ -1176,6 +1179,10 @@ data! {
     /// A draft of a project: its name, its id (the branch), its state, its check, and the person and the time of its
     /// newest push. `updated` is that time as relative text ("12 min ago").
     pub struct BranchRow {
+        /// The main address of the project.
+        pub address: String,
+        /// The name of the project: what people read.
+        pub project_name: String,
         /// The name of the draft: what people read, and the title that Publish gives the version.
         pub name: String,
         /// The branch of git: the id of the draft.
@@ -1349,10 +1356,14 @@ data! {
         /// The publish of a draft closed it. `version` is the number of the version that the draft is.
         Draft { branch: String, name: String, version: i64 },
     }
-    /// A row of the list of the issues of a project.
+    /// A row of the list of the issues of a project, or of all the projects.
     pub struct ListedIssue {
         #[serde(flatten)]
         pub issue: Issue,
+        /// The main address of the project.
+        pub address: String,
+        /// The name of the project: what people read.
+        pub project_name: String,
         /// The title of its video. The id of the video when the published version does not have the video.
         pub title: String,
         pub at: IssueAt,
@@ -1521,6 +1532,12 @@ data! {
     }
 
     // The props of the pages.
+    /// The numbers in the tabs of the home pages: what is open in the projects of the organization that are not archived.
+    #[derive(Copy, Default)]
+    pub struct OpenItems {
+        pub drafts: usize,
+        pub issues: usize,
+    }
     /// The page of the published videos of each project.
     pub struct VideosProps {
         pub bar: TopBarData,
@@ -1529,6 +1546,7 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        pub open_items: OpenItems,
         /// Whether the person can rename the organization.
         pub can_rename: bool,
         /// The URL of the organization, for the address of a new project.
@@ -1596,6 +1614,28 @@ data! {
         pub view: IssueView,
         /// The newest first: the open ones by the time of the issue, the closed ones by the time of the close.
         pub issues: Page<ListedIssue>,
+    }
+    /// The issues of all the projects: the open ones, the newest first.
+    pub struct OrgIssuesProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The address of the organization.
+        pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
+        pub open_items: OpenItems,
+        pub issues: Page<ListedIssue>,
+    }
+    /// The drafts of all the projects: the open ones, the one with the newest push first.
+    pub struct OrgDraftsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The address of the organization.
+        pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
+        pub open_items: OpenItems,
+        pub branches: Vec<BranchRow>,
     }
     /// The Drafts tab of a project: every draft, newest first.
     pub struct BranchesProps {
@@ -1825,6 +1865,7 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        pub open_items: OpenItems,
         pub queue: RunQueue,
         /// The runs that ended, newest first.
         pub runs: PageAfter<RunRow>,
@@ -1848,6 +1889,7 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        pub open_items: OpenItems,
         pub view: ActivityView,
         pub activity: PageAfter<ActivityRow>,
     }
@@ -1874,6 +1916,7 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        pub open_items: OpenItems,
         pub people: Page<PersonRow>,
     }
     /// A person who signed in.
@@ -1897,6 +1940,7 @@ data! {
         pub org: String,
         /// The name of the organization.
         pub org_name: String,
+        pub open_items: OpenItems,
         pub urls: PageAfter<NarrationUrl>,
     }
     /// The `structuredContent` of the tool `narration_urls`.

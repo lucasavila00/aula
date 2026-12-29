@@ -14,7 +14,7 @@ import {
   VIDEO_TITLE,
   videoLinkOf,
 } from "./team.ts";
-import { homePage } from "./data.ts";
+import { homePage, openItems } from "./data.ts";
 
 type Bar = Pick<ActivityProps, "bar">;
 /** What an action names, in the words of the server, and its page. An archived project has no page. */
@@ -125,6 +125,7 @@ const pageOf = (rows: readonly Done[], view: ActivityView, start: number): Activ
   ...homePage,
   org: "acme",
   orgName: "Acme",
+  openItems,
   view,
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),

@@ -69,6 +69,7 @@ pub async fn runs_page(
         head: page_head(&["Runs"]),
         org: view.org().org,
         org_name: view.member.org.name.clone(),
+        open_items: view.open_items().await?,
         queue: queue_with(view, shown.collect()).await?,
         // `row` gives none for a run whose project was archived after the read of the runs.
         runs: page.map(|runs| runs.iter().filter_map(row).collect()),

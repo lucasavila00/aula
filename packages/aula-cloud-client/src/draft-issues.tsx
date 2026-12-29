@@ -277,7 +277,7 @@ export function DraftVideoIssues({
               onAsk={prompt.ask}
               onClose={() => {
                 video.way.forget();
-                close(issue);
+                close(draft.address, issue);
               }}
             />
           ))}
