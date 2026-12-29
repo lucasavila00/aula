@@ -4,7 +4,7 @@
 use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
 use aula_cloud_s2s_contract::{AskSpeech, answered};
 use aula_contract::SpeechRequest;
-use aula_site::catalog::of_aula;
+use aula_site::catalog::language_of;
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
@@ -110,7 +110,7 @@ pub async fn speech(
         Ok(request) => request,
         Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
     };
-    if !of_aula(&voice)
+    if language_of(&voice).is_none()
         && let Some(why) =
             no_speech(&server, &made_by, "The person who made this narration URL").await?
     {

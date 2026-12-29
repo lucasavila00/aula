@@ -1,10 +1,23 @@
 //! The speech server in front of the real one: the new sentences of the builds and of the narration URLs.
 
+use aula_contract::{ServerVoice, ServerVoices};
+use aula_site::catalog::own_voices;
+
 use super::*;
 
 /// A sentence of the project, and the two others.
 const SENTENCE: &str = "A square.";
 const OTHERS: [&str; 2] = ["The first video.", "Vello draws a square."];
+
+/// Waits until `is` is true, for 10 seconds at most.
+async fn until(is: impl Fn() -> bool) {
+    let wait = async {
+        while !is() {
+            sleep(Duration::from_millis(1)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), wait).await.unwrap();
+}
 
 /// An answer to a narration URL.
 struct Said {
@@ -84,7 +97,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let url = install.narration_url().await;
     let voices = install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!(voices.status, StatusCode::OK);
-    assert_eq!(voices.body, serde_json::to_vec(&support::voices()).unwrap());
+    assert_eq!(voices.body, listed(support::voices().voices));
 
     let two = [install.asks(&url, VOICE, SENTENCE), install.asks(&url, VOICE, SENTENCE)];
     let two = futures_util::future::join_all(two).await;
@@ -297,9 +310,9 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
         let text = said.text().trim_end();
         assert!(text == before || text == after, "{text}\n{before}");
-        // A voice of aula is free. The speech server of the install does not have it yet.
+        // A voice of aula is free, and has no row.
         let free = install.asks(&url, "aula/george", SENTENCE).await;
-        assert_eq!(free.status, StatusCode::NOT_FOUND);
+        assert_eq!((free.status, free.cost()), (StatusCode::OK, Some("0")));
         assert_eq!(install.of_urls().await.len(), rows.len());
     }
 
@@ -342,6 +355,12 @@ async fn a_build_over_the_limit_in_dollars_ends_and_the_next_push_and_retry_are_
     let (_, said) = install.tool("retry", json!({ "run": run })).await;
     let said = said["content"][0]["text"].as_str().unwrap();
     assert!(said.starts_with(&format!("retry refused: {limit}")), "{said}");
+}
+
+/// The list with the voices of aula, then `others`.
+fn listed(others: Vec<ServerVoice>) -> Vec<u8> {
+    let voices = own_voices().chain(others).collect();
+    serde_json::to_vec(&ServerVoices { voices }).unwrap()
 }
 
 /// The voice of the second speech server.
@@ -657,4 +676,76 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
         assert!(!passed && said.contains(why), "{said}");
         assert!(!said.contains(url.rsplit('/').next().unwrap()), "{said}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
+    const GEORGE: &str = "aula/george";
+    // The builds can use all the memory of the server: it then speaks one sentence at a time.
+    let all = 1_000_000.0.try_into().unwrap();
+    let of_git = git_build::Limits { max_memory_gigabytes: all, ..git_limits() };
+    let mut install = Install::with(limits(10), of_git).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let theme = format!(
+        "export default {{ narration: {{ narrator: \"{GEORGE}\", prebuiltVoices: [\"{GEORGE}\", \"{VOICE}\"] }} }};"
+    );
+    install.fakes.files.insert("theme.ts".to_owned(), theme);
+    let (project, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    support::write(project.path(), &install.fakes.files);
+    let computer = Computer { project: project.path(), cache: tempfile::tempdir().unwrap() };
+    let site = out.path().join("site").to_str().unwrap().to_owned();
+    let (passed, said) = computer.runs(&["build", &site, "--prebuilt"], &url).await;
+    assert!(passed && said.ends_with("\n3 new sentences, $0.01\n"), "{said}");
+    let sentences = [SENTENCE, OTHERS[0], OTHERS[1]];
+    assert_eq!(install.paid(), sentences.map(support::asked));
+    assert_eq!(install.of_urls().await.len(), 3);
+    // The computer spoke its own voice itself.
+    let spoken = install.git_build.settings.builds_folder.join("cache/aula-speech");
+    assert!(!spoken.exists());
+
+    // The voices of aula need no speech server.
+    install.fakes.shared.voices.lock().unwrap().take();
+    // The one who asks goes away when the work starts. The server speaks the sentence.
+    let cache = spoken.parent().unwrap();
+    tokio::select! {
+        _ = install.asks(&url, GEORGE, SENTENCE) => {}
+        () = until(|| fs::read_dir(cache).unwrap().next().is_some()) => {}
+    }
+    until(|| {
+        let mut files = fs::read_dir(&spoken).into_iter().flatten();
+        files.any(|file| file.unwrap().path().extension().is_none_or(|end| end != "part"))
+    })
+    .await;
+    for text in sentences {
+        let said = install.asks(&url, GEORGE, text).await;
+        assert_eq!(
+            (said.status, said.cost()),
+            (StatusCode::OK, Some("0")),
+            "{}",
+            String::from_utf8_lossy(&said.body)
+        );
+        assert_eq!(said.headers["content-type"], "audio/wav");
+        let (head, samples) = said.body.split_at(44);
+        assert!(head.starts_with(b"RIFF") && head[24..28] == 48_000_u32.to_le_bytes());
+        let files = fs::read_dir(&spoken).unwrap().map(|file| file.unwrap());
+        let file = files.max_by_key(|file| file.metadata().unwrap().modified().unwrap()).unwrap();
+        // The same name and the same samples.
+        let of_computer = computer.cache.path().join("aula-speech").join(file.file_name());
+        let of_computer = fs::read(of_computer).unwrap();
+        assert_eq!(of_computer, fs::read(file.path()).unwrap());
+        assert!(!samples.is_empty() && of_computer.ends_with(samples));
+        assert_eq!(install.asks(&url, GEORGE, text).await.body, said.body);
+    }
+    assert_eq!(fs::read_dir(&spoken).unwrap().count(), 3);
+    install.speaks_with(&[]).await;
+    let voices = install.says(install.http.get(format!("{url}/voices"))).await;
+    assert_eq!((voices.status, voices.body), (StatusCode::OK, listed(vec![])));
+    let two = install.asks(&url, GEORGE, "A square. A circle.").await;
+    let why = "aula/george cannot speak this text: the text has 2 sentences, and a voice speaks one at a time";
+    assert_eq!((two.status, two.text()), (StatusCode::UNPROCESSABLE_ENTITY, why));
+    // No row has these sentences.
+    assert_eq!((install.paid().len(), install.of_urls().await.len()), (0, 0));
+    let none = install.asks(&url, "aula/none", SENTENCE).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
 }

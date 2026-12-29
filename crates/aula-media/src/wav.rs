@@ -1,5 +1,5 @@
 //! The WAV files that aula reads and writes itself: the chunks of a RIFF file, the stems of the
-//! music library (mono 16-bit PCM) and the audio track of `aula export` (mono 32-bit float).
+//! music library and the speech of a request (mono 16-bit PCM), and the audio track of `aula export` (mono 32-bit float).
 
 use std::ops::Range;
 
@@ -132,36 +132,36 @@ pub fn float_wav(samples: &[f32], rate: u32) -> Vec<u8> {
     b
 }
 
+/// A WAV file of the 16-bit PCM `samples` with `channels` channels at `rate`.
+pub fn pcm_wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
+    let data = samples.len() as u32 * 2;
+    let mut b = Vec::with_capacity(44 + data as usize);
+    b.extend_from_slice(b"RIFF");
+    b.extend_from_slice(&(36 + data).to_le_bytes());
+    b.extend_from_slice(b"WAVEfmt ");
+    b.extend_from_slice(&16u32.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
+    b.extend_from_slice(&channels.to_le_bytes());
+    b.extend_from_slice(&rate.to_le_bytes());
+    b.extend_from_slice(&(rate * 2 * u32::from(channels)).to_le_bytes());
+    b.extend_from_slice(&(2 * channels).to_le_bytes());
+    b.extend_from_slice(&16u16.to_le_bytes());
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&data.to_le_bytes());
+    for s in samples {
+        b.extend_from_slice(&s.to_le_bytes());
+    }
+    b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A WAV file of `samples` (16-bit) with `channels` channels at `rate`.
-    fn pcm(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
-        let data = samples.len() as u32 * 2;
-        let mut b = Vec::new();
-        b.extend_from_slice(b"RIFF");
-        b.extend_from_slice(&(36 + data).to_le_bytes());
-        b.extend_from_slice(b"WAVEfmt ");
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&1u16.to_le_bytes());
-        b.extend_from_slice(&channels.to_le_bytes());
-        b.extend_from_slice(&rate.to_le_bytes());
-        b.extend_from_slice(&(rate * 2 * u32::from(channels)).to_le_bytes());
-        b.extend_from_slice(&(2 * channels).to_le_bytes());
-        b.extend_from_slice(&16u16.to_le_bytes());
-        b.extend_from_slice(b"data");
-        b.extend_from_slice(&data.to_le_bytes());
-        for s in samples {
-            b.extend_from_slice(&s.to_le_bytes());
-        }
-        b
-    }
-
     #[test]
     fn a_speech_is_its_mono_samples_and_its_rate() {
         let (rate, samples) =
-            speech_samples(&pcm(&[16_384, -16_384, 0, 8_192], 22_050, 2)).unwrap();
+            speech_samples(&pcm_wav(&[16_384, -16_384, 0, 8_192], 22_050, 2)).unwrap();
         assert_eq!(rate, 22_050);
         assert_eq!(samples, vec![0.0, 0.125]);
         let (rate, samples) = speech_samples(&float_wav(&[0.5, -0.25], 24_000)).unwrap();
@@ -173,27 +173,27 @@ mod tests {
     fn a_stem_loads_with_the_rate_and_the_loop_length_of_its_track() {
         let samples: Vec<i16> = (0..100).map(|i| i * 7 - 300).collect();
         let read = |b: &[u8], looped| stem_samples(b, "bass-3.wav", 24_000, looped);
-        assert_eq!(read(&pcm(&samples, 24_000, 1), Some(100)), Ok(samples.clone()));
+        assert_eq!(read(&pcm_wav(&samples, 24_000, 1), Some(100)), Ok(samples.clone()));
         let why = |b: &[u8], looped| read(b, looped).unwrap_err();
         let prefix = "the stem bass-3.wav is not a stem of the music library: ";
         assert_eq!(
-            why(&pcm(&samples, 48_000, 1), Some(100)),
+            why(&pcm_wav(&samples, 48_000, 1), Some(100)),
             format!("{prefix}not 24000 samples a second")
         );
         assert_eq!(
-            why(&pcm(&samples[1..], 24_000, 1), Some(100)),
+            why(&pcm_wav(&samples[1..], 24_000, 1), Some(100)),
             format!("{prefix}99 samples, not 100")
         );
         assert_eq!(
-            why(&pcm(&samples, 24_000, 2), Some(100)),
+            why(&pcm_wav(&samples, 24_000, 2), Some(100)),
             format!("{prefix}not mono 16-bit PCM")
         );
         assert_eq!(why(&[0; 10], Some(100)), format!("{prefix}not a WAV file"));
         assert_eq!(
-            why(&pcm(&samples, 24_000, 1), None),
+            why(&pcm_wav(&samples, 24_000, 1), None),
             format!("{prefix}no track of the library has it")
         );
-        let mut no_data = pcm(&samples, 24_000, 1);
+        let mut no_data = pcm_wav(&samples, 24_000, 1);
         no_data[36..40].copy_from_slice(b"junk");
         assert_eq!(why(&no_data, Some(100)), format!("{prefix}a WAV file with no data"));
     }

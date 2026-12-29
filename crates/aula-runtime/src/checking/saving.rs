@@ -590,7 +590,7 @@ impl Checking {
         };
         let mut known = match speech {
             Speech::Stored { voices, .. } => voices.clone(),
-            Speech::Browser => catalog::cloud_voices(language, vec![]),
+            Speech::Browser => catalog::voices_of_run(language, vec![]),
         };
         known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {

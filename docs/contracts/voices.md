@@ -14,7 +14,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["acme/zoey", "aula/george"]` |
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |
 | live voice | The one voice of a language that the engine of aula speaks, on the computer of the viewer or of the author. | `aula/george` |
-| speech server | A server that speaks the voices that are not of aula: [the contract](speech-server.md). | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
+| speech server | A server that speaks voices for aula and for other programs: [the contract](speech-server.md). aula asks it only for the voices that are not of aula. | [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en) |
 | version | A text of a voice. When it changes, all the speech of the voice is made again. | `1` |
 
 ## The voice id
@@ -44,6 +44,7 @@ The cloud voices are the voices in the language of the install, from two lists:
 
 - These are the English voices: an install is only in English for now ([ADR 46](../adr/46-cloud-server.md#one-language)).
 - An install with no speech server has only the voice of aula.
+- [The list of a narration URL](speech-server.md#the-voices-of-aula) has each voice of aula, also those of another language.
 - A build with a voice that is not of aula reads the list of the server first. A voice that is not there stops the build before the first sentence.
 - The build saves the name and the description of each voice of a video. So a video plays when its voice is no longer in the list.
 - The MCP tool `voices` gives the two lists together, with [the price of one minute](speech-server.md#the-cost) of each voice. A voice of aula has the price 0.

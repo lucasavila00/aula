@@ -60,9 +60,19 @@ pub fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
     out.extend_from_slice(SPEECH_START);
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    let pcm = |sample: &f32| ((sample.clamp(-1.0, 1.0) * FULL).round() as i16).to_le_bytes();
-    out.extend(speech.samples.iter().flat_map(pcm));
+    out.extend(pcm(speech).flat_map(i16::to_le_bytes));
     out
+}
+
+/// The samples of `speech` as its file has them.
+fn pcm(speech: &SentenceSpeech) -> impl Iterator<Item = i16> {
+    speech.samples.iter().map(|sample| (sample.clamp(-1.0, 1.0) * FULL).round() as i16)
+}
+
+/// The WAV file of `speech`, with the samples of its stored speech ([`bytes`]).
+#[must_use]
+pub fn wav(speech: &SentenceSpeech) -> Vec<u8> {
+    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), RATE as u32, 1)
 }
 
 /// The speech of `bytes` ([`bytes`]).

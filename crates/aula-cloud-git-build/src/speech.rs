@@ -1,18 +1,18 @@
 //! The speech server in front of the real ones, those of `speechServers`, which can cost money
 //! (`docs/contracts/speech-server.md`). Only this module of aula-cloud asks the real ones, and knows that there can be more
 //! than one. It gives one list of their voices, and asks for a sentence only the server of its voice. It keeps each sentence in the volume `builds`, so an install pays for a
-//! sentence one time: for a build, or for a narration URL.
+//! sentence one time: for a build, or for a narration URL. The list also has the voices of aula, which this server speaks
+//! itself (`own_voices.rs`).
 //!
 //! A build asks it at `/narrator/<secret>`, on the listener of the calls. Each program in the network of the server
 //! reaches that listener, and a build has no token. So each build gets a random secret, which works until its end.
 //!
 //! Only `speechRequestsAtOnce` new sentences ask the real ones at the same time, all the servers together (`turns.rs`). Another one waits for `WAIT`
 //! at most, and then gets the answer `202`: ask again. So the wait for a turn does not use the time that the aula program,
-//! the frontend server and a proxy give to an answer, and each answer that comes late is of a real speech server. The
-//! sentence keeps its turn after a `202`, and when the one who asked goes away: this server speaks each sentence that it gets.
+//! the frontend server and a proxy give to an answer, and each answer that comes late is of a real speech server.
 //!
-//! Each answer has a row in `speech_calls`, with its person and its cost. Only `202` and `429` have none: ask again. This
-//! server has no limit of a person: the frontend server checks it before it asks (`docs/adr/34-cloud-rate-limits.md`).
+//! Each answer has a row in `speech_calls`, with its person and its cost. Only `202` and `429`, which say to ask again, and the
+//! voices of aula, which are free, have none. This server has no limit of a person: the frontend server checks it before it asks (`docs/adr/34-cloud-rate-limits.md`).
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
@@ -25,9 +25,11 @@ use std::time::Duration;
 use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
-use aula_contract::{Dollars, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest};
+use aula_contract::{
+    Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest,
+};
 use aula_diagnostic::causes;
-use aula_site::catalog::{of_aula, server_voices};
+use aula_site::catalog::{language_of, own_voices, voices_of_others};
 use axum::body::Body;
 use axum::extract::{self, State};
 use axum::http::StatusCode;
@@ -45,6 +47,7 @@ use tokio::time::timeout;
 use url::Url;
 
 use crate::GitBuild;
+use crate::own_voices::Failed;
 use crate::s2s::failed;
 use crate::turns::{Locks, Turns};
 
@@ -220,7 +223,7 @@ impl Speech {
         Ok(Some(BuildSecret { speech: self, secret }))
     }
 
-    /// The voices of all the speech servers, in one list. A server with no correct list keeps its voices of the last
+    /// The voices of aula and those of all the speech servers, in one list. A server with no correct list keeps its voices of the last
     /// list. With no last list, or with a voice of two servers, it is an error: a shorter list would say that a voice is not
     /// there.
     async fn list(&self) -> Answer {
@@ -256,7 +259,7 @@ impl Speech {
                 known.push(Known { server: server.clone(), voice, checked });
             }
         }
-        let voices = known.iter().map(|one| one.voice.clone()).collect();
+        let voices = own_voices().chain(known.iter().map(|one| one.voice.clone())).collect();
         let list = serde_json::to_vec(&ServerVoices { voices });
         let list = list.map_err(|error| wrong(error.to_string()))?;
         *locked(&self.voices) = Some(known);
@@ -283,7 +286,7 @@ impl Speech {
                 status.as_u16()
             ));
         }
-        server_voices(&body)
+        voices_of_others(&body)
             .map_err(|why| format!("the speech server \"{name}\" gives a wrong list: {why}"))
     }
 
@@ -387,23 +390,48 @@ impl RealServer {
     }
 }
 
-/// The answer to a sentence that has no turn yet.
-fn waits() -> SpeechRefusal {
-    SpeechRefusal {
-        status: StatusCode::ACCEPTED.as_u16(),
-        retry_after: Some("1".to_owned()),
-        why: "the sentence waits for its turn at the speech server: ask again".to_owned(),
-        cost: None,
-    }
+/// The answer to a request that waits: ask again.
+fn later() -> SpeechRefusal {
+    let why = "the sentence waits for its turn: ask again".to_owned();
+    SpeechRefusal { retry_after: Some("1".to_owned()), ..refusal(StatusCode::ACCEPTED, why) }
 }
 
-/// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again.
+/// The sound of the sentence `text` by `voice`, the voice of aula of `language`. It is free, so no row counts it.
+async fn of_aula(
+    server: &GitBuild,
+    language: NarrationLanguage,
+    SpeechRequest { voice, text }: &SpeechRequest,
+) -> Result<Answer, Failure> {
+    let Ok(spoken) = timeout(WAIT, server.own_voices.speech(language, text)).await else {
+        return Ok(Err(later()));
+    };
+    Ok(match spoken {
+        Ok(body) => Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }),
+        Err(Failed::Refused(error)) => {
+            let fix = error.hint.map(|hint| format!(". {hint}")).unwrap_or_default();
+            let why = format!("{voice} cannot speak this text: {}{fix}", error.message);
+            Err(refusal(StatusCode::UNPROCESSABLE_ENTITY, why))
+        }
+        Err(Failed::NoModel(why)) => {
+            let why = format!("aula-cloud has no model of {voice}: {why}");
+            Err(refusal(StatusCode::BAD_GATEWAY, why))
+        }
+        Err(Failed::Broken(why)) => return Err(why.into()),
+        Err(Failed::Stopped) => Err(later()),
+    })
+}
+
+/// The sound of a sentence. Only a new one asks its speech server, one time: the aula program asks again. Each sentence is
+/// spoken and kept, also when the one who asked goes away.
 async fn sentence(
     server: Arc<GitBuild>,
     asker: Asker,
     request: SpeechRequest,
 ) -> Result<Answer, Failure> {
     let SpeechRequest { voice, text } = &request;
+    if let Some(language) = language_of(voice) {
+        return of_aula(&server, language, &request).await;
+    }
     let version = match server.speech.known(voice).await {
         Ok(known) => known.voice.version,
         Err(refusal) => {
@@ -428,12 +456,11 @@ async fn sentence(
             Ok(Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }))
         }
         Some(Found::New(making)) => making.await?,
-        None => Ok(Err(waits())),
+        None => Ok(Err(later())),
     }
 }
 
-/// The sentence `name`: its sound, or its own task when it is new, from the time when it has its turn. The task continues when
-/// the one who asks goes away. `None`: the server stops.
+/// The sentence `name`: its sound, or its own task when it is new, from the time when it has its turn. `None`: the server stops.
 async fn find(
     server: &Arc<GitBuild>,
     name: &str,
@@ -466,7 +493,7 @@ async fn make(
     let _place = tokio::select! {
         biased;
         // A server that stops starts no sentence.
-        _ = stopping.wait_for(|stops| *stops) => return Ok(Err(waits())),
+        _ = stopping.wait_for(|stops| *stops) => return Ok(Err(later())),
         place = server.speech.turns.take(&asker_name) => place,
     };
     // An error says that the one who asked is gone.
@@ -500,7 +527,7 @@ fn keep(file: &Path, sound: &[u8]) -> io::Result<()> {
     fs::rename(new, file)
 }
 
-/// Writes the row of an answer in `speech_calls`. The voices of aula are free and have none.
+/// Writes the row of an answer in `speech_calls`.
 async fn record(
     server: &GitBuild,
     asker: &Asker,
@@ -508,9 +535,6 @@ async fn record(
     outcome: Outcome,
     cost: Dollars,
 ) -> Result<(), Failure> {
-    if of_aula(voice) {
-        return Ok(());
-    }
     // Postgres has no text with this character.
     let [voice, text] = [voice, text].map(|text| text.replace('\0', "\u{fffd}"));
     let cost = i64::try_from(cost.micros())?;

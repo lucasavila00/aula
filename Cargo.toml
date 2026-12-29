@@ -14,6 +14,7 @@
 # aula-highlight (syntax highlighting of m.Code, in the aula program),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
 # (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
+# aula-speech (the voices of aula in native code: the speech of a sentence, and its file),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
@@ -57,6 +58,7 @@ aula-daemon = { path = "crates/aula-daemon" }
 aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
+aula-speech = { path = "crates/aula-speech" }
 aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }

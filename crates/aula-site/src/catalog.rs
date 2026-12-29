@@ -74,7 +74,7 @@ pub fn voices() -> &'static [Voice] {
 }
 
 /// Whether `id` is of the family of aula. Each other voice is of a speech server.
-pub fn of_aula(id: &str) -> bool {
+fn of_aula(id: &str) -> bool {
     id.starts_with("aula/")
 }
 
@@ -91,33 +91,60 @@ fn speaks(locale: &str, language: NarrationLanguage) -> bool {
     main(locale) == main(language.tag())
 }
 
-/// The voices of `json`, the answer of a speech server to `GET /voices`.
+/// The voices of `json`, the answer of a speech server to `GET /voices`. That of aula-cloud has the voices of aula too.
 ///
 /// # Errors
 ///
-/// It is not the JSON of the contract, or an id is of aula or has another form.
+/// It is not the JSON of the contract, or an id has another form.
 pub fn server_voices(json: &[u8]) -> Result<Vec<ServerVoice>, String> {
     let ServerVoices { voices } = serde_json::from_slice(json).map_err(|why| why.to_string())?;
-    match voices.iter().map(|one| &one.voice.id).find(|id| !is_voice_id(id) || of_aula(id)) {
-        Some(id) => Err(format!(
-            "\"{id}\" is not an id of the form <family>/<speaker> with a family that is not aula"
-        )),
+    match voices.iter().map(|one| &one.voice.id).find(|id| !is_voice_id(id)) {
+        Some(id) => Err(format!("\"{id}\" is not an id of the form <family>/<speaker>")),
         None => Ok(voices),
     }
 }
 
-/// The voices that an install of `language` makes: that of aula, and those of `server`, the voices of its speech server.
-pub fn cloud_voices(language: NarrationLanguage, server: Vec<ServerVoice>) -> Vec<ServerVoice> {
-    let own = voices().iter().map(|voice| ServerVoice {
+/// The voices of `json`, the answer of a server of `speechServers` to `GET /voices`: it has no voice of aula.
+///
+/// # Errors
+///
+/// As [`server_voices`], or an id is of aula.
+pub fn voices_of_others(json: &[u8]) -> Result<Vec<ServerVoice>, String> {
+    let voices = server_voices(json)?;
+    match voices.iter().map(|one| &one.voice.id).find(|id| of_aula(id)) {
+        Some(id) => {
+            Err(format!("\"{id}\" has the family aula, which is only for the voices of aula"))
+        }
+        None => Ok(voices),
+    }
+}
+
+/// The voices of aula, as a speech server lists them.
+pub fn own_voices() -> impl Iterator<Item = ServerVoice> {
+    voices().iter().map(|voice| ServerVoice {
         voice: voice.for_player(),
         version: voice.version.to_owned(),
         dollars_per_minute: Dollars::ZERO,
-    });
-    own.chain(server).filter(|one| speaks(&one.voice.locale, language)).collect()
+    })
+}
+
+/// The voices of `voices` that speak `language`.
+pub fn speaking(
+    language: NarrationLanguage,
+    voices: impl IntoIterator<Item = ServerVoice>,
+) -> Vec<ServerVoice> {
+    voices.into_iter().filter(|one| speaks(&one.voice.locale, language)).collect()
+}
+
+/// The voices of a run in `language`: that of aula, which the run speaks itself, and those of `server`, the voices of its
+/// speech server. A voice of aula in `server` is not used.
+pub fn voices_of_run(language: NarrationLanguage, server: Vec<ServerVoice>) -> Vec<ServerVoice> {
+    let others = server.into_iter().filter(|one| !of_aula(&one.voice.id));
+    speaking(language, own_voices().chain(others))
 }
 
 /// `voice-not-on-server`: the first of `ids`, the voices of the video `video`, that is not one of `voices`, those that a run
-/// with a speech server can speak ([`cloud_voices`]).
+/// with a speech server can speak ([`voices_of_run`]).
 pub fn not_on_server(video: &str, ids: &[String], voices: &[ServerVoice]) -> Option<Diagnostic> {
     let id = ids.iter().find(|id| voices.iter().all(|one| one.voice.id != **id))?;
     let message =
@@ -135,6 +162,11 @@ pub fn needs_speech_server<'a>(ids: impl IntoIterator<Item = &'a String>) -> boo
 /// The default voice of `language`, from its row in the registry: its live voice.
 pub fn default_voice(language: NarrationLanguage) -> &'static str {
     info(language).default_voice
+}
+
+/// The language whose live voice has the id `id`, or `None` when `id` is no voice of aula.
+pub fn language_of(id: &str) -> Option<NarrationLanguage> {
+    LANGUAGES.iter().find(|row| row.default_voice == id).map(|row| row.language)
 }
 
 /// The live voice of `language`.
@@ -345,9 +377,11 @@ mod tests {
     #[test]
     fn a_prebuilt_voice_that_an_install_does_not_make_is_an_error() {
         use NarrationLanguage::{En, PtBr};
-        let server = answer(&[("acme/zoey", "en-AU"), ("acme/lia", "pt-PT")]);
+        // aula-cloud lists the voices of aula too: a run has its own one.
+        let server =
+            answer(&[("aula/george", "en-GB"), ("acme/zoey", "en-AU"), ("acme/lia", "pt-PT")]);
         let server = server_voices(&server).unwrap();
-        let of = |language| cloud_voices(language, server.clone());
+        let of = |language| voices_of_run(language, server.clone());
         let ids = |language| of(language).into_iter().map(|one| one.voice.id).collect::<Vec<_>>();
         assert_eq!(ids(En), ["aula/george", "acme/zoey"]);
         assert_eq!(ids(PtBr), ["aula/dora-pt", "acme/lia"]);
@@ -365,8 +399,10 @@ mod tests {
     }
 
     #[test]
-    fn a_speech_server_gives_no_voice_of_aula() {
-        for id in ["aula/george", "zoey", "acme/", "/zoey", "acme/a/b"] {
+    fn a_speech_server_of_an_install_gives_no_voice_of_aula() {
+        let error = voices_of_others(&answer(&[("aula/george", "en-US")])).unwrap_err();
+        assert!(error.starts_with("\"aula/george\" has the family aula"), "{error}");
+        for id in ["zoey", "acme/", "/zoey", "acme/a/b"] {
             let error = server_voices(&answer(&[(id, "en-US")])).unwrap_err();
             assert!(error.starts_with(&format!("\"{id}\" is not an id")), "{error}");
         }
