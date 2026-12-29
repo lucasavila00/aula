@@ -52,6 +52,8 @@ fn main() -> ExitCode {
         ("publish_of_a_draft_with_no_change", publish_of_a_draft_with_no_change),
         ("publish_of_texts_with_odd_spaces", publish_of_texts_with_odd_spaces),
         ("publish_after_a_merge_by_hand", publish_after_a_merge_by_hand),
+        ("a_new_version_in_a_draft", a_new_version_in_a_draft),
+        ("a_new_version_and_a_push_at_the_same_time", a_new_version_and_a_push_at_the_same_time),
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
         ("the_pages_read_a_repository", the_pages_read_a_repository),
@@ -217,6 +219,14 @@ impl Site {
 
     fn close(&self, draft: &str, commit: &str) -> Result<i64, String> {
         self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
+    }
+
+    /// Merges the newest version into the draft `draft` at its head `head`, which has the version `base`.
+    fn add_version(&self, draft: &str, head: &str, base: usize) -> bool {
+        let repository = self.repositories.read(&finance()).unwrap().unwrap();
+        let versions = repository.versions(&repository.refs().unwrap()).unwrap();
+        let base = versions.iter().find(|version| version.number == base).unwrap();
+        self.repositories.add_version(&finance(), draft, &id(head), base, &versions[0]).unwrap()
     }
 
     /// The archive refs of a draft that start with `kind`.
@@ -1048,6 +1058,84 @@ fn publish_after_a_merge_by_hand() {
         squashed,
         [format!("Squashed: {right} right"), format!("Squashed: {merge} merge main")]
     );
+}
+
+fn a_new_version_in_a_draft() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    let one = site.publish("base", &base, None).unwrap().commit.to_string();
+    ana.git(&["fetch", "-q", "origin"]);
+    let base_text = || fs::read_to_string(ana.0.join("base.txt")).unwrap();
+
+    // The draft `next` has version 2 by its source, not by the commit of `main`.
+    ana.git(&["switch", "-q", "-c", "two", "origin/main"]);
+    let two = ana.commit("base.txt", "of version 2");
+    ana.git(&["push", "-q", "origin", "two"]);
+    let next = ana.draft("next", &["two"]);
+    ana.git(&["switch", "-q", "-c", "other", "origin/main"]);
+    let other = ana.commit("base.txt", "of the other draft");
+    ana.git(&["push", "-q", "origin", "other"]);
+    let closed = ana.draft("closed", &["origin/main"]);
+    site.close("closed", &closed).unwrap();
+    let main = site.publish("two", &two, Some(&one)).unwrap().commit.to_string();
+    // A conflict.
+    assert!(!site.add_version("other", &other, 1));
+    assert_eq!(site.at("refs/heads/other"), Some(other));
+    // Version 3 gives the file its text of version 1 again.
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["switch", "-q", "-c", "three", "origin/main"]);
+    let three = ana.commit("base.txt", "base");
+    ana.git(&["push", "-q", "origin", "three"]);
+    let main = site.publish("three", &three, Some(&main)).unwrap().commit.to_string();
+
+    // A head that moved, a closed draft and a published one.
+    assert!(!site.add_version("next", &two, 2));
+    assert!(!site.add_version("closed", &closed, 1));
+    assert!(!site.add_version("two", &two, 2));
+    assert_eq!(site.at("refs/heads/next"), Some(next.clone()));
+
+    assert!(site.add_version("next", &next, 2));
+    ana.git(&["switch", "-q", "next"]);
+    ana.git(&["pull", "-q", "--no-rebase", "origin", "next"]);
+    // The draft did not change the file, so it has the text of version 3.
+    assert_eq!(base_text(), "base");
+    assert!(ana.0.join("next.txt").exists());
+    let shown = ana.git(&["log", "-1", "--format=%P|%an|%ae|%cn|%ce|%B"]);
+    assert_eq!(shown, format!("{next} {main}|{ANA}|{ANA}|{ANA}|{ANA}|Version 3 added"));
+    // The next push and the publish take the merge.
+    let head = ana.commit("more.txt", "more");
+    ana.git(&["push", "-q", "origin", "next"]);
+    assert_eq!(site.publish("next", &head, Some(&main)).unwrap().version, 4);
+}
+
+fn a_new_version_and_a_push_at_the_same_time() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    let one = site.publish("base", &base, None).unwrap().commit.to_string();
+    ana.git(&["fetch", "-q", "origin"]);
+    let two = ana.draft("two", &["origin/main"]);
+    let heads: Vec<_> =
+        (0..8).map(|round| ana.draft(&format!("race-{round}"), &["origin/main"])).collect();
+    site.publish("two", &two, Some(&one)).unwrap();
+    for (round, head) in heads.iter().enumerate() {
+        let draft = format!("race-{round}");
+        ana.git(&["switch", "-q", &draft]);
+        let next = ana.commit("next.txt", &draft);
+        let [merged, pushed] = together(
+            || site.add_version(&draft, head, 1),
+            || ana.try_git(&["push", "-q", "origin", &draft]).0,
+        );
+        assert_ne!(merged, pushed, "only one moves the draft");
+        if merged {
+            ana.git(&["pull", "-q", "--no-rebase", "origin", &draft]);
+            ana.git(&["merge-base", "--is-ancestor", &next, "HEAD"]);
+            ana.git(&["push", "-q", "origin", &draft]);
+        } else {
+            assert_eq!(site.at(&format!("refs/heads/{draft}")), Some(next));
+        }
+    }
 }
 
 fn two_publishes_at_the_same_time() {

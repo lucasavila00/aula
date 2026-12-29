@@ -52,8 +52,12 @@ impl GitBuild {
         // Also after a refusal: an earlier publish can have lost its rows.
         let copied = self.copy_from_git(&mut change, &project, "main", By::Git).await?;
         change.commit().await?;
-        if let Copied::Main(Err(why)) = copied {
-            eprintln!("aula-cloud error: main of the project {} waits: {why}", project.key());
+        match copied {
+            Copied::Main(Ok(true)) => self.add_version_to_drafts(&project).await,
+            Copied::Main(Err(why)) => {
+                eprintln!("aula-cloud error: main of the project {} waits: {why}", project.key());
+            }
+            _ => {}
         }
         Ok(published.map(|_| ()))
     }

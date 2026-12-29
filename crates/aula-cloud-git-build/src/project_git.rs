@@ -167,6 +167,20 @@ impl ProjectGit {
         refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
+    /// Merges the version `newest` into the draft `branch` at its head `head`. `false`: git has a conflict, or a push or a
+    /// publish came first.
+    pub(crate) async fn add_version(
+        &self,
+        project: &ProjectId,
+        branch: &str,
+        head: &CommitId,
+        base: &Version,
+        newest: &Version,
+    ) -> Result<bool, Failure> {
+        let repository = project.repository();
+        Ok(reading(|| self.0.add_version(repository, branch, head, base, newest))?)
+    }
+
     /// Closes a draft at its head `commit`, or says why git refuses it. A draft that is closed already keeps its time.
     pub(crate) async fn close(
         &self,

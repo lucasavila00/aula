@@ -1,5 +1,5 @@
-//! Publish and Close. Each checks the refs and moves them in one ref transaction of git, which
-//! checks them again: a push can come between.
+//! Publish, Close, and the merge of a new version into a draft. Each checks the refs and moves them in one ref
+//! transaction of git, which checks them again: a push can come between.
 
 use std::collections::HashSet;
 use std::io;
@@ -89,9 +89,7 @@ impl Repositories {
         let version = versions.len() + 1;
         let tree = git.run(&["rev-parse", "--verify", &format!("{commit}^{{tree}}")], "")?;
         let object = self.commit_object(tree.trim(), publish, &squashed)?;
-        let written = git.run(&["hash-object", "-t", "commit", "-w", "--stdin"], &object)?;
-        let new = CommitId::parse(written.trim())
-            .ok_or_else(|| io::Error::other(format!("git gave the commit {written:?}")))?;
+        let new = write_commit(&git, &object)?;
         let moved = transaction(
             &git,
             &[
@@ -111,6 +109,44 @@ impl Repositories {
             return Err(error.into());
         }
         Ok(Published { version, commit: new })
+    }
+
+    /// Merges the version `newest` into the draft `draft`, whose head is `head`: a merge commit of the person who published
+    /// the version. `base` is the last version that the draft has. `false`: git has a conflict, or the draft or `main` moved,
+    /// and nothing changed. It blocks its thread.
+    pub fn add_version(
+        &self,
+        repository: &RepositoryId,
+        draft: &str,
+        head: &CommitId,
+        base: &Version,
+        newest: &Version,
+    ) -> Result<bool, Error> {
+        let _turn = self.turn();
+        let repository = self.existing(repository)?;
+        let git = Git::In(&repository.folder);
+        let is_there = || -> io::Result<bool> {
+            let refs = repository.refs()?;
+            let open = refs.published(draft).is_none() && refs.closed(draft, head).is_none();
+            Ok(open && refs.branch(draft) == Some(head) && refs.main() == Some(&newest.commit))
+        };
+        if !is_there()? {
+            return Ok(false);
+        }
+        // Not the base that git finds: a draft can have a version by its source, and `main` has it as another commit.
+        let Some(tree) = git.merged(&base.commit, head, &newest.commit)? else { return Ok(false) };
+        let person = signature(&newest.published_by);
+        let when = now()?;
+        let object = format!(
+            "tree {tree}\nparent {head}\nparent {}\nauthor {person} {when} +0000\ncommitter {person} {when} +0000\n\nVersion {} added\n",
+            newest.commit, newest.number,
+        );
+        let new = write_commit(&git, &object)?;
+        if let Err(error) = transaction(&git, &[format!("update {BRANCH}{draft} {new} {head}")]) {
+            // A push of the draft came between.
+            return if is_there()? { Err(error.into()) } else { Ok(false) };
+        }
+        Ok(true)
     }
 
     /// Closes a draft: an archive ref at its head, which must still be `commit`. It gives the time of the close, in
@@ -167,14 +203,28 @@ impl Repositories {
         squashed: &[Squashed],
     ) -> io::Result<String> {
         let host = self.host();
-        let person = publish.published_by.replace(['<', '>', '\r', '\n'], "").trim().to_owned();
+        let person = signature(publish.published_by);
         let when = format!("{} +0000", now()?);
         let parent = publish.base.map_or_else(String::new, |base| format!("parent {base}\n"));
         let message = message(publish, squashed)?;
         Ok(format!(
-            "tree {tree}\n{parent}author {person} <{person}> {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
+            "tree {tree}\n{parent}author {person} {when}\ncommitter aula-cloud <aula-cloud@{host}> {when}\n\n{message}"
         ))
     }
+}
+
+/// The name and the email of the person with `email`, as a commit has them.
+fn signature(email: &str) -> String {
+    let person = email.replace(['<', '>', '\r', '\n'], "");
+    let person = person.trim();
+    format!("{person} <{person}>")
+}
+
+/// Writes the commit with the bytes `object`. No ref has it.
+fn write_commit(git: &Git<'_>, object: &str) -> io::Result<CommitId> {
+    let written = git.run(&["hash-object", "-t", "commit", "-w", "--stdin"], object)?;
+    CommitId::parse(written.trim())
+        .ok_or_else(|| io::Error::other(format!("git gave the commit {written:?}")))
 }
 
 /// The head of a draft that is not published.

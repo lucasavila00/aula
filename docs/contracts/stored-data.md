@@ -520,7 +520,7 @@ A build that passed has one site file, and each of its videos has a text file an
 
 | File | Type | What it has |
 | --- | --- | --- |
-| `sites/<hash>` | `SiteFile` | The project and its description, the version of aula, the playlists, and for each video what a list shows: the title, the length, the picture and the chapters. It names the text file and the play file of each video. |
+| `sites/<hash>` | `SiteFile` | The project and its description, the version of aula, the playlists, and for each video what a list shows: the title, the length, the picture and the chapters. It names the text file and the play file of each video. `source` has the files that the video reaches and its entry in `aula.json`: they say [which drafts get a new version](../adr/31-cloud-git-owns-the-work.md#a-new-version-in-the-open-drafts). |
 | `texts/<hash>` | [`SnapshotVideo`](../../crates/aula-contract/src/lib.rs) | What the video says and shows. It has no times: they are in the play file. |
 | `plays/<hash>` | `PlayFile` | For each voice when each part starts, what the player reads ([the start](build-play.md#the-start-of-the-player)), and the size and the type of each file of the video. |
 
@@ -533,7 +533,14 @@ A build that passed has one site file, and each of its videos has a text file an
       "id": "mortgage", "linkId": "3q2-7wAAECk0NTY3ODkxMg", "title": "Mortgages", "seconds": 92.4,
       "narrator": "aula/george", "voices": ["aula/george"], "picture": "5d1c….png",
       "chapters": [{ "id": "loans", "heading": "Loans", "start": 2.5 }],
-      "text": "0a7f…", "play": "77c1…"
+      "text": "0a7f…", "play": "77c1…",
+      "source": {
+        "entry": {
+          "linkId": "3q2-7wAAECk0NTY3ODkxMg", "title": "Mortgages", "language": "en", "warningsAreErrors": false,
+          "themes": ["theme.ts"], "thumbnail": "mortgage/thumbnail.ts", "chapters": ["mortgage/loans.ts"]
+        },
+        "files": ["mortgage/loans.ts", "mortgage/thumbnail.ts", "package-lock.json", "package.json", "theme.ts"]
+      }
     }
   ]
 }

@@ -26,7 +26,8 @@
 //! # The code
 //!
 //! `s2s.rs` answers the frontend server. `project_git.rs` reads git. `follow` of `pushes.rs` does what follows a branch
-//! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `checks.rs`
+//! that moved, and `copy_from_git` of `drafts.rs` writes its rows: `versions.rs` has those of `main`. `merging.rs` merges a
+//! new version into the drafts of other videos. `checks.rs`
 //! compares git with the rows at the start and then each minute, and calls `follow` for what is different. `cleaning.rs`
 //! cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 //! compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the
@@ -64,6 +65,7 @@ pub mod cleaning;
 mod downloading;
 mod drafts;
 mod making;
+mod merging;
 mod players;
 mod project_git;
 mod pushes;

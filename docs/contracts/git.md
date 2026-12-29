@@ -30,7 +30,7 @@ Only the following refs are allowed. Before the first publish, `main` can be abs
 | Ref | What it points to | What moves it |
 | --- | --- | --- |
 | `refs/heads/main` | The newest published version. | Only a publish. A push to `main` is refused. |
-| `refs/heads/<draft>` | The newest commit of a draft. | A push of the draft. |
+| `refs/heads/<draft>` | The newest commit of a draft. | A push of the draft, or [the merge of a new version](#a-new-version-in-the-open-drafts). |
 | `refs/archive/<draft>/published-<version>` | The head of the draft when it was published as version `<version>`. | A publish makes it. It never moves. |
 | `refs/archive/<draft>/closed-<unix seconds>` | The head of the draft when it was closed at `<unix seconds>`. A second close in the same second has the next free second. | A close makes it. It never moves. |
 
@@ -150,6 +150,18 @@ The lines are in this order. A line break inside a value becomes a space.
 Use full commit IDs for `Source`, `Base` (after version 1) and `Squashed`. Each ID has 40 lowercase hexadecimal characters. Use one space after each colon. When a commit has no subject, end its `Squashed` line immediately after its ID.
 
 The title must be nonempty. The title, the values and the subjects have no leading or trailing ASCII whitespace. Each trailer must have a value. Reject missing, unknown or out-of-order trailers. Only `Squashed` can occur more than once. The writer ends the message with a newline. A reader ignores trailing newlines.
+
+### A new version in the open drafts
+
+After a publish, aula-cloud merges the new version into each open draft whose changes affect other videos ([ADR 31](../adr/31-cloud-git-owns-the-work.md#a-new-version-in-the-open-drafts)). The merge is a new commit on the branch of the draft:
+
+| Part of the commit | Value |
+| --- | --- |
+| Parents | The head of the draft, then the commit of the version on `main`. |
+| Author and committer | The person who published the version. |
+| Message | `Version <version> added` |
+
+A push that does not have this commit is refused, as each push that does not have the head of the draft: run `git pull --no-rebase`, and push again.
 
 ### The version, as data
 

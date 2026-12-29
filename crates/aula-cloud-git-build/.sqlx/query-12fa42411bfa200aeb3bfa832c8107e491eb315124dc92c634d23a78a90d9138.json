@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT branch FROM drafts WHERE project = $1 AND closed_at IS NULL\n               AND NOT EXISTS (SELECT 1 FROM versions WHERE versions.project = $1 AND draft = branch)\n             ORDER BY branch",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "branch",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drafts",
+            "name": "branch"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "12fa42411bfa200aeb3bfa832c8107e491eb315124dc92c634d23a78a90d9138"
+}

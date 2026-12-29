@@ -46,6 +46,8 @@ use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
 
+#[path = "tests/merging.rs"]
+mod of_merging;
 #[path = "tests/queue.rs"]
 mod of_queue;
 #[path = "tests/speech.rs"]

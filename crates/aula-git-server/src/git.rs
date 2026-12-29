@@ -92,6 +92,23 @@ impl Git<'_> {
         }
     }
 
+    /// The tree of the merge of `one` and `other` from the commit `base`, or `None` at a conflict. No ref moves.
+    pub(crate) fn merged(
+        &self,
+        base: &CommitId,
+        one: &CommitId,
+        other: &CommitId,
+    ) -> io::Result<Option<String>> {
+        let base = format!("--merge-base={base}");
+        let args = ["merge-tree", "--write-tree", &base, one.as_str(), other.as_str()];
+        let output = self.output(&args, "")?;
+        match output.status.code() {
+            Some(0) => Ok(Some(String::from_utf8_lossy(&output.stdout).trim().to_owned())),
+            Some(1) => Ok(None),
+            _ => Err(failure(&args, &output)),
+        }
+    }
+
     /// Each ref of the repository and its commit.
     pub(crate) fn refs(&self) -> io::Result<BTreeMap<String, CommitId>> {
         let listed = self.run(&["for-each-ref", "--format=%(objectname) %(refname)"], "")?;
