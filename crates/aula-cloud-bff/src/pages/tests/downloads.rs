@@ -320,6 +320,9 @@ async fn a_request_that_is_wrong_makes_no_file() {
         let answer = install.tool("export", input.clone()).await;
         assert_eq!((&answer["isError"], text(&answer)), (&json!(true), &*why), "{input}");
     }
+    // The schema takes only a number.
+    let answer = install.answer_of("ana", "export", with(json!({ "height": "4K" }))).await;
+    assert!(answer.to_string().contains("invalid type: string \\\"4K\\\""), "{answer}");
     let none = install.link(7000).await;
     let says = "there is no download 7000 in the projects that you can read";
     assert_eq!((&none["isError"], text(&none)), (&json!(true), says));

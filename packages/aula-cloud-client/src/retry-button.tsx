@@ -31,7 +31,7 @@ export function RetryButton({
   const retry = useAction(capabilities, "/{org}/actions/run/retry", { org });
   const [error, setError] = useState<string | null | undefined>(null);
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <span className="flex flex-row-reverse flex-wrap items-center justify-end gap-x-3 gap-y-1">
       <Button
         variant="secondary"
         size="sm"

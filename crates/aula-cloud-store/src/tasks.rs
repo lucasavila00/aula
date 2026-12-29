@@ -15,7 +15,6 @@ use sqlx::{PgConnection, Result};
 use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
-use crate::people::person_with;
 use crate::projects::{Project, ProjectId, Unarchived};
 use crate::records::{CommitColumn, Revision, latest};
 use crate::runs::{OverLimit, Run, RunId, over_limit, start, start_over_limit};
@@ -269,7 +268,7 @@ impl Task {
 
 /// Why the head of an open draft has no build. No row has it: `Store::waits` finds it.
 pub enum Waits {
-    /// The person of the push is in no account.
+    /// Nobody has the email of the person of the push.
     NoPerson,
     /// The person of the push started too many builds in this hour. The server starts the build when the hour has room.
     OverLimit(OverLimit),
@@ -330,8 +329,7 @@ pub async fn ask(
 ) -> Result<Asked, Failure> {
     one_at_a_time(change, &project.id).await?;
     let key = kind.key(&project.id);
-    let known = sqlx::query_scalar!(r#"SELECT id AS "id: TaskId" FROM tasks WHERE key = $1"#, key);
-    let (id, newest) = match known.fetch_optional(&mut *change).await? {
+    let (id, newest) = match task_of(change, &key).await? {
         Some(id) => (id, Run::newest(change, id).await?),
         None => {
             let id = sqlx::query_scalar!(
@@ -364,10 +362,22 @@ pub async fn ask_build(
     by: Actor<'_>,
     most: NonZeroU32,
 ) -> Result<Result<Asked, OverLimit>, Failure> {
-    if let Some(over) = start_over_limit(change, by.person, most).await? {
+    // Each transaction waits for the project first, then for the person.
+    one_at_a_time(change, &project.id).await?;
+    let build = TaskKind::Build(build);
+    // An equal request at the same time started it.
+    if task_of(change, &build.key(&project.id)).await?.is_none()
+        && let Some(over) = start_over_limit(change, by.person, most).await?
+    {
         return Ok(Err(over));
     }
-    Ok(Ok(ask(change, bucket, project, &TaskKind::Build(build), by).await?))
+    Ok(Ok(ask(change, bucket, project, &build, by).await?))
+}
+
+async fn task_of(change: &mut PgConnection, key: &str) -> Result<Option<TaskId>> {
+    sqlx::query_scalar!(r#"SELECT id AS "id: TaskId" FROM tasks WHERE key = $1"#, key)
+        .fetch_optional(change)
+        .await
 }
 
 /// Waits for each other transaction that calls it for the project, and lets the next one go at the end of this one. So two equal
@@ -439,15 +449,9 @@ impl Store {
 
     /// Why the server does not start the build of `newest` now, which is the head of an open draft and has no build. `None`: it
     /// starts it in about a minute. `most` is `buildsPerPersonPerHour`.
-    pub async fn waits(
-        &self,
-        project: &ProjectId,
-        newest: &Revision,
-        most: NonZeroU32,
-    ) -> Result<Option<Waits>> {
-        let person = person_with(&self.database, project, newest.pushed_by.as_deref()).await?;
-        let Some(person) = person else { return Ok(Some(Waits::NoPerson)) };
-        Ok(over_limit(&self.database, &person, most).await?.map(Waits::OverLimit))
+    pub async fn waits(&self, newest: &Revision, most: NonZeroU32) -> Result<Option<Waits>> {
+        let Some(person) = &newest.person else { return Ok(Some(Waits::NoPerson)) };
+        Ok(over_limit(&self.database, person, most).await?.map(Waits::OverLimit))
     }
 
     /// Whether [`Store::retry`] works for `task` now, when the person has a build left in this hour.

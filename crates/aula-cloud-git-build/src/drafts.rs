@@ -3,12 +3,12 @@
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::people::{PersonId, person_with};
+use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::{BuildInput, Task, Waits, ask_build};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 
 use crate::{ARCHIVED, GitBuild};
 
@@ -31,6 +31,23 @@ pub(crate) enum Copied {
     Draft(Box<DraftRow>),
     /// Whether a version got its rows, or why the first one with no rows waits.
     Main(Result<bool, String>),
+}
+
+/// The member of the organization of `project` with `email`: the newest account, when more than one has it.
+pub(crate) async fn person_with(
+    database: impl PgExecutor<'_>,
+    project: &ProjectId,
+    email: &str,
+) -> sqlx::Result<Option<PersonId>> {
+    sqlx::query_scalar!(
+        r#"SELECT people.id AS "id: PersonId"
+           FROM projects JOIN members USING (org) JOIN people ON people.id = members.person
+           WHERE projects.id = $1 AND email = $2 ORDER BY people.created_at DESC LIMIT 1"#,
+        project.key(),
+        email,
+    )
+    .fetch_optional(database)
+    .await
 }
 
 impl GitBuild {
@@ -62,7 +79,7 @@ impl GitBuild {
         // `None` for the time: now.
         let (person, time) = match by {
             By::Push(person) => (Some(person.clone()), None),
-            _ => (person_with(&mut *change, project, Some(&head.person)).await?, Some(head.time)),
+            _ => (person_with(&mut *change, project, &head.person).await?, Some(head.time)),
         };
         let pusher = person.as_ref().map(PersonId::key);
         let closer_key = closer.map(PersonId::key);
@@ -162,16 +179,15 @@ impl GitBuild {
         {
             return Ok(Ok(None));
         }
-        let mut change = self.store.database.begin().await?;
-        let person = person_with(&mut *change, &project.id, newest.pushed_by.as_deref()).await?;
-        let Some(person) = person else { return Ok(Err(Waits::NoPerson)) };
+        let Some(person) = &newest.person else { return Ok(Err(Waits::NoPerson)) };
         let build = BuildInput {
             branch: draft.branch.clone(),
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
         };
-        let by = Actor::agent(&person);
+        let by = Actor::agent(person);
         let most = self.settings.limits.builds_per_person_per_hour;
+        let mut change = self.store.database.begin().await?;
         let asked = ask_build(&mut change, &self.store.bucket, project, build, by, most).await?;
         let asked = match asked {
             Ok(asked) => asked,

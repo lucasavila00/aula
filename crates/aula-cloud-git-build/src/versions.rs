@@ -2,7 +2,6 @@
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
-use aula_cloud_store::people::person_with;
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
 use aula_cloud_store::stored::{SITES, SiteFile, changes_line};
@@ -11,7 +10,7 @@ use aula_contract::Finding;
 use aula_site::link_id;
 use sqlx::{PgConnection, Result};
 
-use crate::drafts::{By, Copied};
+use crate::drafts::{By, Copied, person_with};
 use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
@@ -106,7 +105,7 @@ impl GitBuild {
                 of_draft.draft_name,
             )));
         };
-        let Some(person) = person_with(&mut *change, project, Some(published_by)).await? else {
+        let Some(person) = person_with(&mut *change, project, published_by).await? else {
             return Ok(Err(format!(
                 "version {number} needs its publisher, and nobody has the email {published_by}: that person must sign in first",
             )));

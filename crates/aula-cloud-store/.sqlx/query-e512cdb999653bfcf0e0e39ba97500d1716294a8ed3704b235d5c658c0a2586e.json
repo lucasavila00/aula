@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT drafts.branch, name, closed_at, newest.number AS \"revision!\",\n                 newest.\"commit\" AS \"head!: aula_cloud_store::records::CommitColumn\", subject AS \"subject!\",\n                 pushed_at AS \"pushed_at!\",\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,\n                 versions.number AS \"number?\", versions.\"commit\" AS \"commit?: aula_cloud_store::records::CommitColumn\"\n               FROM drafts JOIN newest_revisions AS newest\n                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions\n                 ON versions.project = drafts.project AND versions.draft = drafts.branch WHERE drafts.project = $1 ORDER BY pushed_at DESC, drafts.branch",
+  "query": "SELECT drafts.branch, name, closed_at, newest.number AS \"revision!\",\n                 newest.\"commit\" AS \"head!: aula_cloud_store::records::CommitColumn\", subject AS \"subject!\",\n                 pushed_at AS \"pushed_at!\", pushed_by AS \"person: aula_cloud_store::people::PersonId\",\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,\n                 (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,\n                 versions.number AS \"number?\", versions.\"commit\" AS \"commit?: aula_cloud_store::records::CommitColumn\"\n               FROM drafts JOIN newest_revisions AS newest\n                 ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions\n                 ON versions.project = drafts.project AND versions.draft = drafts.branch WHERE drafts.project = $1 AND newest.\"commit\" = $2",
   "describe": {
     "columns": [
       {
@@ -82,18 +82,29 @@
       },
       {
         "ordinal": 7,
+        "name": "person: aula_cloud_store::people::PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "newest_revisions",
+            "name": "pushed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "pushed_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "closed_by",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "number?",
         "type_info": "Int8",
         "origin": {
@@ -104,7 +115,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "commit?: aula_cloud_store::records::CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -117,6 +128,7 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
@@ -128,11 +140,12 @@
       true,
       true,
       true,
+      true,
       null,
       null,
-      false,
-      false
+      true,
+      true
     ]
   },
-  "hash": "72692721e25ca3773350688d029c32073a333432441de162392613bbbb50cbd4"
+  "hash": "e512cdb999653bfcf0e0e39ba97500d1716294a8ed3704b235d5c658c0a2586e"
 }

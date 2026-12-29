@@ -183,7 +183,7 @@ impl Server {
             not_publishable(draft, missing_version, ShownBuild::of(builds), open_threads);
         let limits = &self.settings.limits;
         let waits = if builds.is_empty() && draft.is_open() && project.archived.is_none() {
-            self.store.waits(id, newest, limits.builds_per_person_per_hour).await?
+            self.store.waits(newest, limits.builds_per_person_per_hour).await?
         } else {
             None
         };

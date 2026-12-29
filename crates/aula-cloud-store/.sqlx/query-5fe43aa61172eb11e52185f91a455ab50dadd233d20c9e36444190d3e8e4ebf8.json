@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT number, \"commit\" AS \"commit: aula_cloud_store::records::CommitColumn\", subject, pushed_at,\n                 (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by\n               FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC",
+  "query": "SELECT number, \"commit\" AS \"commit: aula_cloud_store::records::CommitColumn\", subject, pushed_at,\n                 pushed_by AS \"person: PersonId\", (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by\n               FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "person: PersonId",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "pushed_by"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "pushed_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -65,8 +76,9 @@
       false,
       false,
       false,
+      true,
       null
     ]
   },
-  "hash": "8f22c273014cd222295ea06f1628b4edc0e040ff0f65fbd3ade569977b2324a8"
+  "hash": "5fe43aa61172eb11e52185f91a455ab50dadd233d20c9e36444190d3e8e4ebf8"
 }
