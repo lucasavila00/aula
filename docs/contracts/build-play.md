@@ -325,7 +325,7 @@ The host is the newest program of an install: a project never uses an aula newer
 | --- | --- | --- | --- |
 | Each file of `files/`, and `player` of a `PlayFile` | The program | The player and the program of the same release | Private |
 | `build.json`, `texts/`, and `starts` and `files` of a `PlayFile`. The lines of the steps. `player.json`. The line `drew <n>/<count> frames` | The program | The host | Stable |
-| `version` of the package. The name and the file `aula` of the package of the program. | The packages | The host | Stable |
+| `version` of the package. The name and the file `aula` of the package of the program | The packages | The host | Stable |
 | The command lines | The host | The program | Fixed |
 | `AULA_CACHE`, `TMPDIR`, and the folder `<video>` of `aula export-cloud` | The host | The program | Stable |
 | What the host serves, and what the player needs of its page. `Start`, but not its `player`. The start of a video. `PageMessage`. The mode of the page | The host | The player | Stable |
