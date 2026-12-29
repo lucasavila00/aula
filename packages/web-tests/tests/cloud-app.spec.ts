@@ -1687,26 +1687,28 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
 });
 
+/** The page Narration with the use of `person`, and the sentences that have `q`. */
+const narrationOf = (person: string | null | undefined, q: string): NarrationProps => {
+  const items = narration.calls.items.filter(
+    (call) => (person == null || call.person === person) && call.text.includes(q),
+  );
+  return { ...narration, person, calls: { items, previousCursor: null, nextCursor: "after:1" } };
+};
+
 test("the person and the search of the page Narration are in the address together, and each page of the list keeps them", async ({
   page,
 }) => {
   const [NARRATION, SHOW, BEN] = ["/acme/narration", "/acme/actions/narration/show", "ben@acme.test"];
-  const pageOf = (person: string | null | undefined, q: string): NarrationProps => {
-    const items = narration.calls.items.filter(
-      (call) => (person == null || call.person === person) && call.text.includes(q),
-    );
-    return { ...narration, person, calls: { items, previousCursor: null, nextCursor: "after:1" } };
-  };
   const asked: unknown[] = [];
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [NARRATION]: { component: "Narration", props: (query) => pageOf(query.get("person"), query.get("q") ?? "") },
+      [NARRATION]: { component: "Narration", props: (query) => narrationOf(query.get("person"), query.get("q") ?? "") },
       [SHOW]: {
         component: "Narration",
         props: (_, body) => {
           asked.push(body);
-          return pageOf(BEN, "Equity");
+          return narrationOf(BEN, "Equity");
         },
         url: `${NARRATION}?person=${encodeURIComponent(BEN)}&q=Equity`,
       },
