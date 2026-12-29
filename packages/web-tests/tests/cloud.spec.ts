@@ -3491,8 +3491,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(await title(published("two-columns"), session)).toBe("Two Columns by Bob");
       // A publish makes no build: the videos are those of the build of the draft.
       const { text: ofProject } = await tool(bearer, "project", { address: "acme/finance" });
+      // The line after the commit is the state of that build.
+      const [ofMain = "", build = ""] = ofProject.split("\n").slice(1);
+      expect(ofMain).toBe(`  main @${third.commit}`);
+      expect(build.split(": ")[0]).toBe(
+        `  passed ${await numbersOf(financeId, bob, (await runsOf(financeId, bob)).length)}`,
+      );
       expect(ofProject).toContain(`
-  main @${third.commit}
   2 published videos:
     two-columns "Two Columns by Bob": ${published("two-columns")}
     two-columns-short "Two Columns Short": ${published("two-columns-short")}

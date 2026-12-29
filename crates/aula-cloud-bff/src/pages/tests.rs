@@ -1390,6 +1390,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let why = format!("the draft has {open}: close each one, then publish");
         assert_eq!(page["notPublishable"], why);
         let now = text(&install.tool("draft", draft.clone()).await);
+        let open = open.replace("comment", "thread");
         let why = format!(
             "\n  cannot be published: the draft has {open}: call threads with this address and branch\n  draft page: "
         );

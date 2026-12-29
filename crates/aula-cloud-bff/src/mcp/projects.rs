@@ -7,7 +7,7 @@ use std::time::Duration;
 use aula_cloud_contract::{Base, DoneBy, DraftIssue, Issue, RunState, VideoChange, Visibility};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
-    Build, DraftRow, NotPublishable, Revision, ShownBuild, VersionRow,
+    Build, DraftRow, NotPublishable, Revision, ShownBuild, VersionRow, current,
 };
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::stored::{RunReport, StepTime};
@@ -18,8 +18,10 @@ use chrono::Utc;
 use super::{Answer, BranchInput, ProjectInput, Tools, state_name};
 use crate::answer::Failure;
 use crate::builds;
+use crate::pages::changes::base_of;
 use crate::pages::drafts::DraftNow;
 use crate::pages::projects::head_of;
+use crate::pages::view::Passed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -68,7 +70,7 @@ impl Tools {
         Ok(Ok(lines.join("\n")))
     }
 
-    /// The published videos of a project, and one line for each open draft.
+    /// The build of the newest version of a project, its videos, and one line for each open draft.
     pub(super) async fn project(&self, person: &Person, input: ProjectInput) -> Answer {
         let server = &self.server;
         let project = match self.readable(person, &input.address).await? {
@@ -77,24 +79,26 @@ impl Tools {
         };
         let latest = server.latest(&project.id).await?;
         let mut text = line_of(&project, latest.as_ref());
-        if let Some(VersionRow { commit, .. }) = &latest {
-            write!(text, "\n  main @{commit}")?;
-        }
+        let published = match &latest {
+            Some(VersionRow { commit, .. }) => {
+                let builds = server.store.builds_of(&project.id, commit.as_str()).await?;
+                write!(text, "\n  main @{commit}{}", self.build_text(&builds, Of::Main).await?)?;
+                server.passed(current(&builds)).await?
+            }
+            None => None,
+        };
         let issues = server.open_issue_count(&project.id).await?;
         if issues > 0 {
             let count = plural(issues, "open issue", "open issues");
             write!(text, "\n  {count}: call issues with this address")?;
         }
-        if let Some(published) = server.published(&project.id).await? {
-            let videos = server.published_videos(&project, &published, &published.site.videos);
+        if let Some(published) = &published {
+            let videos = server.published_videos(&project, published, &published.site.videos);
             let count = plural(videos.len(), "published video", "published videos");
             write!(text, "\n  {count}:")?;
             for video in videos {
                 write!(text, "\n    {} \"{}\": {}", video.video, video.title, video.link)?;
             }
-        } else if let Some(VersionRow { commit, .. }) = &latest {
-            let builds = server.store.builds_of(&project.id, commit.as_str()).await?;
-            text += &self.build_text(&builds, Of::Main).await?;
         }
         let mut drafts = server.drafts(&project.id).await?;
         drafts.retain(DraftRow::is_open);
@@ -104,19 +108,34 @@ impl Tools {
         }
         let count = plural(drafts.len(), "open draft", "open drafts");
         write!(text, "\n  {count}: call draft with this address and the branch")?;
-        for draft in drafts {
-            let now = server.draft_now(&project, &draft).await?;
-            let (Revision { number, pushed_by, .. }, builds) = now.newest()?;
+        let versions = server.store.versions(&project.id).await?;
+        for DraftRow { name, branch, newest, .. } in &drafts {
+            let Revision { number, commit, pushed_by, .. } = newest;
             let by = pushed_by.as_deref().unwrap_or_default();
-            let state = match ShownBuild::of(builds) {
+            let builds = server.store.builds_of(&project.id, commit.as_str()).await?;
+            let state = match ShownBuild::of(&builds) {
                 ShownBuild::None => "not built",
                 ShownBuild::Active(_) => "building",
                 ShownBuild::Passed(build) | ShownBuild::Ended(build) => state_name(build.state),
             };
-            let (name, branch) = (&draft.name, &draft.branch);
             write!(text, "\n    {name} ({branch}) revision {number}, pushed by {by}: {state}")?;
-            if let Some(changed) = changed_of(server, &project, &draft, &now) {
-                write!(text, ", {}", changes_text(changed.len()))?;
+            if let Some(Passed { site, .. }) = server.passed(current(&builds)).await? {
+                let base = base_of(server, &project, &versions, commit).await?;
+                let older;
+                let before = match (base.commit(), &published) {
+                    (Some(base), Some(published)) if published.build.commit == base => {
+                        Some(&published.site)
+                    }
+                    (Some(base), _) => {
+                        older = server.site_of(&project.id, base).await?;
+                        older.as_ref()
+                    }
+                    (None, _) => None,
+                };
+                // The same videos as `changed_of`, which also reads what each one says.
+                let changes = site.changes_from(before);
+                let count = changes.iter().filter(|(_, state)| *state != ChangeState::Same).count();
+                write!(text, ", {}", changes_text(count))?;
             }
         }
         Ok(Ok(text))
@@ -166,7 +185,7 @@ impl Tools {
             )),
             Some(NotPublishable::OpenThreads(count)) => Some(format!(
                 "the draft has {}: call threads with this address and branch",
-                plural(count, "open comment", "open comments")
+                plural(count, "open thread", "open threads")
             )),
             _ => None,
         };
