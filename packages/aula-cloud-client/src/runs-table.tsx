@@ -50,7 +50,7 @@ export function RunTask({
 }) {
   return (
     <span className="text-kumo-default">
-      <RowPart>
+      <RowPart inText>
         <Link variant="plain" render={<InertiaLink capabilities={capabilities} href={href} />}>
           <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
         </Link>
@@ -104,7 +104,7 @@ function RunItem({
   );
   const time = <RunTime run={run} />;
   const project = scope === "all" && (
-    <RowPart>
+    <RowPart inText>
       <Link
         variant="plain"
         render={<InertiaLink capabilities={capabilities} to="/{org}/projects/{address}" params={{ org, address }} />}

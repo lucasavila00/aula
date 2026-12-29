@@ -108,7 +108,7 @@ function Closing({
   return state.drafts.map(({ branch, name }) => (
     <p key={branch} className="m-0">
       The draft{" "}
-      <RowPart>
+      <RowPart inText>
         <DraftLink capabilities={capabilities} org={org} address={address} branch={branch} name={name} words={words} />
       </RowPart>{" "}
       closes it when it is published.

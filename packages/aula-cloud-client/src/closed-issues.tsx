@@ -97,7 +97,7 @@ export function Answer({
           {ofProject ? (
             <>
               The draft{" "}
-              <RowPart>
+              <RowPart inText>
                 <DraftLink
                   capabilities={capabilities}
                   org={org}
@@ -112,7 +112,7 @@ export function Answer({
           ) : (
             "Fixed in "
           )}
-          <RowPart>
+          <RowPart inText>
             <Link
               variant="plain"
               render={

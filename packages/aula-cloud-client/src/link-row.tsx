@@ -45,9 +45,18 @@ export function RowLink(
 }
 
 /** Another link, a button or a menu of the row: it is above the link of the row. A click on a text in it is for the row. */
-export function RowPart({ children }: { readonly children: ReactNode }) {
+export function RowPart({
+  inText,
+  children,
+}: {
+  /** A link in a sentence: a long one goes on in the next line. */
+  readonly inText?: boolean | null | undefined;
+  readonly children: ReactNode;
+}) {
   return (
-    <span className="pointer-events-none relative z-1 max-w-full min-w-0 [&_:is(a,button)]:pointer-events-auto">
+    <span
+      className={`pointer-events-none relative z-1 [&_:is(a,button)]:pointer-events-auto ${inText === true ? "" : "inline-flex max-w-full min-w-0"}`}
+    >
       {children}
     </span>
   );
