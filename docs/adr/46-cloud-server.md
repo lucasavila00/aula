@@ -98,7 +98,7 @@ When two changes meet, one of them fails, and the server does not try again. Use
 
 1. A unique index, and one transaction. The answer is 409, "try again".
 2. One statement with its condition in `WHERE`.
-3. `SELECT … FOR UPDATE`, only where the first two cannot do it, for example to count for a limit.
+3. `SELECT … FOR UPDATE`, only where the first two cannot do it. [A limit of a person](34-cloud-rate-limits.md#a-person-can-go-over-a-limit) has no lock.
 
 ## The builds and the speech
 
