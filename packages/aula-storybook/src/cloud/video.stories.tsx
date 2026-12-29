@@ -14,7 +14,7 @@ import {
   videoLongNames,
   videoOfClosedDraft,
   videoOfOpenDraft,
-  videoOfPublic,
+  videoOfUnlisted,
   videoOfPublishedDraft,
   videoLast,
   videoOfVersion,
@@ -139,7 +139,7 @@ export const ShareOpen: Story = {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Share" }));
   },
 };
-export const ShareOpenPublic: Story = { ...ShareOpen, args: videoOfPublic };
+export const ShareOpenUnlisted: Story = { ...ShareOpen, args: videoOfUnlisted };
 /** The dialog **Download video**: the prompt, and the two ways to make the file. */
 export const DownloadOpen: Story = {
   args: videoTypical,

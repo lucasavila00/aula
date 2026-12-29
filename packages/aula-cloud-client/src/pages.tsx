@@ -13,7 +13,6 @@
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
 import {
-  Badge,
   Banner,
   Button,
   DropdownMenu,
@@ -162,7 +161,7 @@ import { RenameDialog } from "./rename-dialog.tsx";
 import { ListedRows } from "./listed.tsx";
 import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
-import { VISIBILITY } from "./visibility.ts";
+import { VisibilityBadge } from "./visibility.tsx";
 import { FIRST_PLAYLISTS, matches } from "./search.ts";
 import { VideoList } from "./videos.tsx";
 import { WordCount } from "./word-count.tsx";
@@ -441,18 +440,10 @@ function ProjectShell({
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
-        type={
-          <>
-            Project
-            {bar.archived ? (
-              // Nobody watches it with no sign-in, whatever its visibility was.
-              <ArchivedBadge />
-            ) : (
-              visibility !== "private" && <Badge variant="outline">{VISIBILITY[visibility]}</Badge>
-            )}
-          </>
-        }
+        type="Project"
         title={name}
+        // Nobody watches an archived project with no sign-in, whatever its visibility was.
+        tag={bar.archived ? <ArchivedBadge /> : <VisibilityBadge visibility={visibility} />}
         below={
           <ProjectCountsLine codeMode={bar.codeMode} org={org} address={address} counts={counts} archived={archived} />
         }
@@ -2438,8 +2429,21 @@ export function Video({
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           >
             {!bar.archived && <DownloadButton capabilities={capabilities} names={names} />}
-            {share != null && <ShareButton title={title} share={share} />}
+            {share != null && (
+              <>
+                <span className="flex-none upto640:hidden">
+                  <VisibilityBadge visibility={share.visibility} />
+                </span>
+                <ShareButton title={title} share={share} />
+              </>
+            )}
           </TopBar>
+          {share != null && (
+            // The top bar of a phone has no space for it.
+            <div className="hidden px-4 py-2 upto640:block">
+              <VisibilityBadge visibility={share.visibility} />
+            </div>
+          )}
           {bar.draft != null && <DraftLine capabilities={capabilities} bar={bar} draft={bar.draft} />}
         </>
       }

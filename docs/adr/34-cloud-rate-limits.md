@@ -36,4 +36,4 @@ They protect the computer and the speech servers: the builds at the same time, t
 
 - **Each install must set each limit.** There is no default, and a server does not start without one. [The install page](../cloud/install.md) has them.
 - Only the server that checks a limit has its setting.
-- **There is no limit for a request with no sign-in**, because it has no person. The server does not know the proxy in front of it, so it counts no IP address. An install with a public project puts that limit [in its proxy](../cloud/install.md#an-install-with-a-public-project).
+- **There is no limit for a request with no sign-in**, because it has no person. The server does not know the proxy in front of it, so it counts no IP address. An install with an unlisted or a public project puts that limit [in its proxy](../cloud/install.md#an-install-with-a-public-project).
