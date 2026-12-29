@@ -442,8 +442,21 @@ impl<A: App> Inertia<A> {
         Ok(None)
     }
 
-    /// The page at `href` with `errors`, for the visit `request` of an action.
+    /// The page at `href` with `errors`, for the visit `request` of an action. When this page redirects, it is the page where the
+    /// redirect goes: the client then still gets the errors.
     async fn again(&self, app: &A, request: &Request, href: &str, errors: Value) -> Reply {
+        let mut reply = self.page_of(app, request, href).await;
+        if let Kind::Redirect(href) = &reply.kind {
+            reply = self.page_of(app, request, href).await;
+        }
+        if let Kind::Page { props, .. } = &mut reply.kind {
+            props.insert("errors".into(), errors);
+        }
+        reply
+    }
+
+    /// The page at `href`, for the visit `request` of an action.
+    async fn page_of(&self, app: &A, request: &Request, href: &str) -> Reply {
         let url = match app.url().join(href) {
             Ok(url) => url,
             Err(error) => return error.into(),
@@ -456,11 +469,7 @@ impl<A: App> Inertia<A> {
             return Kind::Refused(format!("{href} is no page")).reply();
         };
         let request = Request { method: Method::GET, url, headers: request.headers.clone() };
-        let mut reply = run(app.clone(), request, Asks::Again).await;
-        if let Kind::Page { props, .. } = &mut reply.kind {
-            props.insert("errors".into(), errors);
-        }
-        reply
+        run(app.clone(), request, Asks::Again).await
     }
 }
 

@@ -1,7 +1,6 @@
 // The Run page of the aula-cloud web app, with the runs of runs.ts: one story for each state of the run of a build, then of
 // the run of a download.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { within } from "storybook/test";
 
 import { Run } from "../../../aula-cloud-client/src/pages.tsx";
 
@@ -17,6 +16,7 @@ import {
   runLongLog,
   runLongNames,
   runManyWarnings,
+  runWarningsOpen,
   runOfFileFailed,
   runOfFilePassed,
   runOfFileQueued,
@@ -49,11 +49,8 @@ export const Warnings: Story = { args: runWarnings };
 export const ManyWarnings: Story = { args: runManyWarnings };
 /** The first group of its warnings. */
 export const WarningsOpen: Story = {
-  args: runManyWarnings,
-  play: async ({ canvas, userEvent }) => {
-    const [first] = within(canvas.getByRole("region", { name: "Annotations" })).getAllByRole("button");
-    if (first != null) await userEvent.click(first);
-  },
+  args: runWarningsOpen,
+  render: (args) => <PageStory component={Run} name="Run" url="/?group=0" props={args} http={logHttp(args.run)} />,
 };
 /** Errors in four videos, and four warnings. */
 export const FailedInCheck: Story = { args: runFailedInCheck };

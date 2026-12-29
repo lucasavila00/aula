@@ -7,7 +7,6 @@ use serde::Serialize;
 use serde_json::{Value, to_value};
 
 use crate::page::{Fields, Once, Props, fields};
-use crate::path::Page;
 use crate::server::Request;
 
 /// An error that no handler handles.
@@ -77,17 +76,6 @@ pub fn failure(status: StatusCode, message: impl Into<String>) -> Reply {
     Kind::Failure { status, message: message.into() }.reply()
 }
 
-/// Only for an action: it shows `page` with `props`, at the link of `params` and `search`.
-#[must_use]
-pub fn page_at<P: Serialize, S: Serialize, T: Props, W>(
-    page: &Page<P, S, T, W>,
-    params: &P,
-    search: &S,
-    props: &T,
-) -> Reply {
-    shown(props, page.href(params, search))
-}
-
 /// Only for an action that is refused: the page at `href` of the app, a path and its query, with `errors`.
 /// Each field of `errors` is an error of a form of the page, which the client gives to `onError`.
 #[must_use]
@@ -98,8 +86,8 @@ pub fn page_again(href: impl Into<String>, errors: &impl Serialize) -> Reply {
     }
 }
 
-/// The page of `props` at the URL of `request`, with more headers, for a component that is not the one of its path in the
-/// declaration.
+/// The page of `props` at the URL of `request`, with more headers: for a component that is not the one of its path in the
+/// declaration, and for an action that shows a page.
 #[must_use]
 pub fn page_here<T: Props>(request: &Request, props: &T, headers: HeaderMap) -> Reply {
     shown(props, request.path()).with(headers)

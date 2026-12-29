@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, PublishedVideo, Right, SearchQuery, Share, VideosProps, Visibility,
+    ProjectSettingsProps, ProjectsQuery, PublishedVideo, Right, Share, VideosProps, Visibility,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, page_here};
@@ -19,7 +19,7 @@ pub async fn videos(
     visitor: Visitor,
     request: Request,
     _: OrgPath,
-    _: SearchQuery,
+    query: ProjectsQuery,
 ) -> Result<VideosProps, Reply> {
     let view = match visitor {
         Visitor::Person(view) => view,
@@ -28,7 +28,8 @@ pub async fn videos(
             return Err(if listed.is_empty() {
                 closed_home(stranger.person.as_ref(), &request)
             } else {
-                let page = home_page(&app.server, &stranger, listed, None).await?;
+                let cursor = query.cursor.as_deref();
+                let page = home_page(&app.server, &stranger, &request, listed, cursor).await?;
                 page_here(&request, &page, HeaderMap::new())
             });
         }

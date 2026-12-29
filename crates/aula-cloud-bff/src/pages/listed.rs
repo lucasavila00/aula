@@ -5,29 +5,29 @@ use aula_cloud_contract::{
     ProjectPath, TopBarData, TopBarUp,
 };
 use aula_cloud_store::projects::Project;
-use aula_inertia::{Reply, failure};
-use axum::http::StatusCode;
+use aula_inertia::{Reply, Request};
 
 use super::Stranger;
 use super::video::watch_href;
 use super::view::{Passed, bar_of_stranger, home, open_still_url, path_of, video_of};
 use crate::answer::Failure;
-use crate::paging::page;
+use crate::paging::{at_url, page};
 use crate::server::Server;
 
 /// The most projects that the home page shows at a time.
 const PROJECTS_OF_PAGE: usize = 10;
 
-/// The home page with the page at `cursor` of the projects `listed` (`Server::listed_projects`).
+/// The home page with the page of the projects `listed` (`Server::listed_projects`) that `request` asks for with `cursor`.
 pub async fn home_page(
     server: &Server,
     stranger: &Stranger,
+    request: &Request,
     mut listed: Vec<(Project, Passed)>,
     cursor: Option<&str>,
 ) -> Result<ListedHomeProps, Reply> {
     let shown = page(cursor, PROJECTS_OF_PAGE, listed.len(), |range| listed.drain(range).collect());
     let shown: Page<(Project, Passed)> =
-        shown.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+        at_url(request, shown, |page| page.previous_cursor.as_ref())?;
     let head = PageHead {
         title: "aula-cloud".to_owned(),
         description: Some("Narrated videos that anyone can watch.".to_owned()),

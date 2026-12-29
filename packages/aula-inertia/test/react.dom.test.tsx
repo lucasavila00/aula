@@ -36,7 +36,9 @@ function fakeBag(): {
     visit: (url) => {
       visits.push(url);
     },
+    visitQuery: () => {},
     replace: () => {},
+    push: () => {},
     post: async (action, _params, body) => {
       posts.push({ action, body });
       await new Promise<void>((resolvePost) => {
@@ -156,6 +158,8 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   const router: InertiaRouter = {
     visit: () => {},
     replace: () => {},
+    push: () => {},
+    cancelAll: () => {},
     post: (url, data, options) => {
       posts.push({
         url: typeof url === "string" ? url : null,
@@ -167,7 +171,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
     },
   };
   let callerFinished = 0;
-  const capabilities: Bag = { inertia: inertia(app, router) };
+  const capabilities: Bag = { inertia: inertia(app, router, () => "http://app.test/") };
   const box = document.createElement("div");
   document.body.append(box);
   const root = createRoot(box);

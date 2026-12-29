@@ -1,6 +1,6 @@
 //! What a push asks, and what follows a branch that moved in git: its rows and its first build.
 
-use aula_cloud_contract::{BranchPath, DRAFT};
+use aula_cloud_contract::{BranchPath, DRAFT, DraftQuery};
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::people::PersonId;
@@ -107,7 +107,11 @@ impl GitBuild {
             address: project.address.to_string(),
             branch: draft.branch,
         };
-        lines.push(format!("  {}{}", self.settings.app_url.url, DRAFT.href(&page, &())));
+        lines.push(format!(
+            "  {}{}",
+            self.settings.app_url.url,
+            DRAFT.href(&page, &DraftQuery::default())
+        ));
         Ok(lines)
     }
 }

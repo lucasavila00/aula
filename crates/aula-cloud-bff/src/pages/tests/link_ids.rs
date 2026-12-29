@@ -44,7 +44,7 @@ impl Install {
 
     /// Publishes the draft: why the server refused it, or null.
     async fn publish_draft(&self, draft: &str, commit: &str) -> Value {
-        let body = json!({ "address": "finance", "branch": draft, "commit": commit });
+        let body = json!({ "address": "finance", "branch": draft, "commit": commit, "back": "/" });
         let (_, answer) = self.act("draft/publish", body).await;
         let main = self.main();
         self.git(&["checkout", "-q", "-B", "work", &main]);
@@ -161,7 +161,8 @@ async fn a_publish_deletes_the_link_ids_that_the_project_does_not_use() {
     install.commit("ana/open", "no build").await;
     start();
     let closed = install.draft_with("ana/closed", &[bonds, loans]).await;
-    let body = json!({ "address": "finance", "branch": "ana/closed", "commit": closed });
+    let body =
+        json!({ "address": "finance", "branch": "ana/closed", "commit": closed, "back": "/" });
     assert_eq!(install.act("draft/close", body).await.0, SEE);
     start();
     let second = install.draft_with("ana/second", &[bonds]).await;
@@ -380,7 +381,8 @@ async fn a_publish_reads_the_open_drafts_before_git_changes() {
     };
     gives(&"0".repeat(64)).await;
     let main = install.main();
-    let body = json!({ "address": "finance", "branch": "ana/second", "commit": second });
+    let body =
+        json!({ "address": "finance", "branch": "ana/second", "commit": second, "back": "/" });
     assert_eq!(install.act("draft/publish", body).await.0, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(install.main(), main);
     gives(&site).await;

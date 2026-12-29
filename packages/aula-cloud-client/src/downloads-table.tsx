@@ -2,9 +2,9 @@
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
+import { usePage } from "@inertiajs/react";
 import { InertiaLink } from "aula-inertia/react";
 
-import { cloudApp } from "./app.ts";
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
@@ -16,7 +16,7 @@ import { downloadPrompt } from "./prompts.ts";
 import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
-import type { ListSearch } from "./use-list-search.ts";
+import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
 
@@ -30,7 +30,6 @@ function DownloadStateCell({
   address,
   archived,
   codeMode,
-  query,
   row,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
@@ -38,9 +37,9 @@ function DownloadStateCell({
   readonly address: string;
   readonly archived: boolean;
   readonly codeMode: boolean;
-  readonly query: DownloadsProps["query"];
   readonly row: DownloadRow;
 }) {
+  const { url } = usePage();
   const { run, state, title } = row;
   return (
     <div className="flex flex-col items-start gap-1.5">
@@ -82,11 +81,7 @@ function DownloadStateCell({
             org={org}
             run={run}
             label={`Retry the file of ${title}`}
-            back={cloudApp.href({
-              to: "/{org}/projects/{address}/downloads",
-              params: { org, address },
-              search: query,
-            })}
+            back={url}
           />
           {state.kind === "run" && state.state === "failed" && (
             <AskAgent capabilities={capabilities} prompt={downloadPrompt({ org, address }, row)} place="state" />
@@ -104,7 +99,6 @@ function DownloadItem({
   address,
   archived,
   codeMode,
-  query,
   words,
   row,
 }: {
@@ -113,7 +107,6 @@ function DownloadItem({
   readonly address: string;
   readonly archived: boolean;
   readonly codeMode: boolean;
-  readonly query: DownloadsProps["query"];
   /** The words of the search. */
   readonly words: ListSearch["words"];
   readonly row: DownloadRow;
@@ -155,7 +148,6 @@ function DownloadItem({
           org={org}
           address={address}
           archived={archived}
-          query={query}
           row={row}
         />
       </Table.Cell>
@@ -192,20 +184,20 @@ export function DownloadsList({
   address,
   archived,
   codeMode,
-  search,
-  query,
+  list: { search, onCursor },
   downloads,
-}: Pick<DownloadsProps, "query" | "downloads"> & {
+}: Pick<DownloadsProps, "downloads"> & {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
   readonly archived: boolean;
   readonly codeMode: boolean;
-  readonly search: ListSearch;
+  readonly list: Pick<ReturnType<typeof useServerList>, "search" | "onCursor">;
 }) {
+  const { url } = usePage();
   return (
     <>
-      {query.download != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
+      {inQuery(url, "download") != null && <OneDownload capabilities={capabilities} org={org} address={address} />}
       {downloads.items.length === 0 ? (
         <EmptyList
           search={search}
@@ -243,7 +235,6 @@ export function DownloadsList({
                   address={address}
                   archived={archived}
                   codeMode={codeMode}
-                  query={query}
                   words={search.words}
                   row={row}
                 />
@@ -252,21 +243,8 @@ export function DownloadsList({
           </Table>
         </LayerCard>
       )}
-      <PageAfterControls
-        page={downloads}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/downloads/show",
-            { org },
-            { address, query, cursor },
-            { only: ["downloads"], preserveState: true },
-          )
-        }
-      />
-      {/* A reload gives the first page. */}
-      {downloads.previousCursor == null && downloads.items.some(isWaiting) && (
-        <ReloadPage every="building" only={["downloads"]} />
-      )}
+      <PageAfterControls page={downloads} onCursor={onCursor} />
+      {downloads.items.some(isWaiting) && <ReloadPage every="building" only={["downloads"]} />}
     </>
   );
 }

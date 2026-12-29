@@ -171,7 +171,10 @@ async function publishAs(
   session: string,
   draft: { address: string; branch: string; commit: string },
 ): Promise<string | null | undefined> {
-  const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", draft);
+  const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", {
+    ...draft,
+    back: `/acme/projects/${draft.address}/drafts/${draft.branch}`,
+  });
   if (answer.status === 303) return null;
   expect(answer.status).toBe(200);
   return String(Reflect.get(Object(pageData(await answer.text()).props), "refused"));
@@ -1621,7 +1624,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Publish refuses a failed build, and publishes onboarding: one commit of main, a version", async () => {
-    const draft = { address: "finance", branch: "maria/two-columns", commit: base };
+    const back = "/acme/projects/finance/drafts/maria/two-columns";
+    const draft = { address: "finance", branch: "maria/two-columns", commit: base, back };
     const shortId = await actionAs(session, "/acme/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
     const noProject = { ...draft, address: "nosuchproject" };
@@ -1914,7 +1918,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // (a click plays it) and its chapters, each of which plays the video.
     const bobLink = preview("bob/columns", "two-columns");
     await page.getByRole("tab", { name: "Videos", exact: true }).click();
-    expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);
+    await expect(page).toHaveURL(`${ORG}/projects/finance/drafts/bob/columns?tab=videos`);
     const draftVideos = page.getByRole("region", { name: "Videos", exact: true });
     await expect(page.getByRole("region", { name: "Changes", exact: true })).toHaveCount(0);
     const bobVideo = draftVideos.getByRole("listitem").filter({ hasText: "Two Columns by Bob" }).first();
@@ -1978,17 +1982,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const rows = warnings.getByRole("listitem").filter({ hasText: "Fix: say it in fewer words" });
     const previous = warnings.getByRole("button", { name: "Previous page" });
     const next = warnings.getByRole("button", { name: "Next page" });
-    const expectFirstPage = async () => {
-      await expect(rows).toHaveCount(0);
-      await group.click();
-      await expect(warnings).toContainText("1–10 of 21");
-      await expect(rows.last()).toContainText("part 10 is slow");
-      await expect(previous).toBeDisabled();
-    };
     await expect(warnings).toContainText("1 error and 21 warnings");
-    await expectFirstPage();
-    const entries = await page.evaluate(() => history.length);
-    const answered = page.waitForResponse(`${ORG}/actions/run/warnings`);
+    await expect(rows).toHaveCount(0);
+    await group.click();
+    await expect(warnings).toContainText("1–10 of 21");
+    await expect(rows.last()).toContainText("part 10 is slow");
+    await expect(previous).toBeDisabled();
+    const answered = page.waitForResponse((response) => response.url().includes("cursor="));
     await next.click();
     // The answer has only the prop that the page asks for.
     const { props }: { props: object } = await (await answered).json();
@@ -2001,12 +2001,16 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(next).toBeDisabled();
     await previous.click();
     await expect(warnings).toContainText("11–20 of 21");
-    // The position in the list is not in the URL or in the history: a reload shows the first page.
-    expect(page.url()).toBe(`${APP}${brokenRun}`);
-    expect(await page.evaluate(() => history.length)).toBe(entries);
     expect(loads).toBe(visits);
+    // The open group and its page are in the URL: a reload shows them.
     await page.reload();
-    await expectFirstPage();
+    await expect(warnings).toContainText("11–20 of 21");
+    // A cursor that the list does not have goes away.
+    const { searchParams } = new URL(page.url());
+    const openGroup = `${APP}${brokenRun}?group=${String(searchParams.get("group"))}`;
+    await page.goto(`${openGroup}&cursor=nothing`);
+    await expect(warnings).toContainText("1–10 of 21");
+    await expect(page).toHaveURL(openGroup);
     await expect(warnings).toContainText("a broken chapter");
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toBeEnabled();
     await expect(page.getByRole("button", { name: "Ask agent", exact: true })).toBeEnabled();
@@ -2825,7 +2829,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const issues = page.getByRole("region", { name: "Issues", exact: true });
       await expect(issues).toContainText("Say what equity is.");
       await expect(issues).toContainText("The next chapter says it.");
-      await expect(page).toHaveURL(`${ORG}/projects/finance/issues`);
+      await expect(page).toHaveURL(`${ORG}/projects/finance/issues?view=closed`);
       await local.run("UPDATE issues SET closed_at = NULL, closed_by = NULL, closed_text = NULL");
       await page.getByRole("tab", { name: "Open 0" }).click();
       await expect(page.getByRole("tab", { name: "Issues, 1 open" })).toBeVisible();
@@ -3390,10 +3394,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         const comments = page.getByRole("region", { name: "Comments", exact: true });
         await expect(comments).toContainText("Is the title right?");
         await expect(publish).toBeDisabled();
-        await expect(page.getByRole("tab", { name: /^Comments\s*1$/ })).toBeVisible();
+        await expect(page.getByRole("tab", { name: "Comments, 1 open", exact: true })).toBeVisible();
         // The text next to Publish opens the tab.
         await page.getByRole("tab", { name: "Changes", exact: true }).click();
-        await page.getByRole("button", { name: "1 open comment", exact: true }).click();
+        await page.getByRole("link", { name: "1 open comment", exact: true }).click();
         await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
         await page.getByRole("menuitem", { name: "Close" }).click();
         const dialog = page.getByRole("dialog", { name: "Close this comment" });
@@ -3438,7 +3442,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(player.locator("main")).toHaveAttribute("data-working", "false");
         await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
         await expect(publish).toBeDisabled();
-        await page.getByRole("button", { name: "1 open comment", exact: true }).click();
+        await page.getByRole("link", { name: "1 open comment", exact: true }).click();
         await expect(comments).toContainText("Say what a loan is.");
         await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
         await page.getByRole("menuitem", { name: "Close" }).click();
@@ -3449,7 +3453,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       });
       await page.getByRole("button", { name: PUBLISH }).click();
       await expect(page.getByText("Published as version 3")).toBeVisible({ timeout: 240_000 });
-      expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns`);
+      expect(page.url()).toBe(`${ORG}/projects/finance/drafts/bob/columns?tab=comments`);
       await expect(page.getByRole("button", { name: PUBLISH })).toHaveCount(0);
       // A published draft has no Close.
       await page.getByRole("button", { name: "More about Bob's title" }).click();
@@ -3711,6 +3715,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
+      back: "/acme",
     });
     expect(refusedPublish.status).toBe(403);
     expect(await refusedPublish.text()).toContain("the project onboarding is archived");
@@ -3761,7 +3766,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(publishedRow).toHaveCount(1);
       await page.getByRole("button", { name: "Next page" }).click();
       await expect(rows.filter({ hasText: "archived the project onboarding" })).toHaveCount(0);
-      await expect(page).toHaveURL(`${ORG}/activity`);
+      await expect(page).toHaveURL(new RegExp(`^${ORG}/activity\\?cursor=`));
       await page.getByRole("button", { name: "Previous page" }).click();
       await publishedRow.getByRole("link").click();
       await page.waitForURL(`${ORG}/projects/finance/drafts/**`);
@@ -4003,7 +4008,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(archive).toHaveAccessibleDescription(/Only an admin changes this\.$/);
     await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
     const setLevel = (as: string, person: string, level: string) =>
-      actionAs(as, "/acme/actions/people/level", "POST", { person, level, query: {} });
+      actionAs(as, "/acme/actions/people/level", "POST", { person, level });
     const refusedArchive = async () => {
       const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
       expect(answer.status).toBe(403);

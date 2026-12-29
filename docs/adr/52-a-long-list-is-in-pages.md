@@ -11,4 +11,4 @@ A long list of aula-cloud has one of two types of `aula-cloud-contract`. [`pagin
 - **A client only sends a cursor back.** It does not make one and does not read one.
 - **A list that grows at its start is a `PageAfter`.** With a number, each new item moves the others, and page 2 then shows an item of page 1 again.
 - **The server decides the size of a page.** The browser cuts no list.
-- The place in a list is not in the URL ([ADR 48](48-no-browser-state-in-a-url.md)).
+- **The cursor of the page on the screen is `cursor` in the query** of the page of the web app ([ADR 48](48-each-state-has-one-place.md)).

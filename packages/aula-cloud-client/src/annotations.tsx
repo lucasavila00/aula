@@ -4,7 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { Button, Collapsible, Link } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { RunRow, Finding, ShownWarnings } from "./generated/contract.ts";
@@ -12,6 +12,7 @@ import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
+import { useServerList } from "./use-list-search.ts";
 
 const ROWS = "m-0 list-none p-0";
 const ROW = "border-t border-kumo-hairline first:border-t-0";
@@ -96,28 +97,26 @@ function Annotation({
   );
 }
 
+/** No group of warnings is open. */
+const NO_GROUP = "none";
+
 /** The warnings. The server gives those of one group, and an open group asks for them. */
 function Warnings({
   capabilities,
   run,
-  warnings: { groups, group, page },
+  warnings: { groups, page },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly run: Of;
   readonly warnings: ShownWarnings;
 }) {
-  /** Whether the group `group` is open. The other groups are closed. */
-  const [open, setOpen] = useState(false);
-  const { org, address } = run;
-  const show = (next: number, cursor: string | null | undefined): void => {
-    void capabilities.inertia.post(
-      "/{org}/actions/run/warnings",
-      { org },
-      { address, run: run.run, group: next, cursor },
-      { only: ["warnings"], preserveScroll: true, preserveState: true, onSuccess: () => setOpen(true) },
-    );
-  };
-  const list = (
+  const { shown, onChange, onCursor } = useServerList(capabilities, {
+    name: "Warnings",
+    views: [NO_GROUP, ...groups.map((_, at) => String(at))],
+    names: { view: "group" },
+    only: ["warnings"],
+  });
+  const list = page != null && (
     <ul className={ROWS}>
       {page.items.map((finding, at) => (
         <Annotation
@@ -135,17 +134,11 @@ function Warnings({
   return (
     <ul className={ROWS}>
       {groups.map(({ video, rule, count }, at) => {
-        const isOpen = open && at === group;
+        const isOpen = shown === String(at);
         return (
           // The warnings of a run do not change.
           <li key={at} className={ROW}>
-            <Collapsible.Root
-              open={isOpen}
-              onOpenChange={(next) => {
-                if (next && at !== group) show(at, null);
-                else setOpen(next);
-              }}
-            >
+            <Collapsible.Root open={isOpen} onOpenChange={(next) => onChange(next ? String(at) : NO_GROUP)}>
               <Collapsible.Trigger className="flex min-h-10 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-kumo-tint">
                 <CaretRightIcon
                   size={12}
@@ -162,9 +155,9 @@ function Warnings({
               <Collapsible.Panel>
                 <div className="border-t border-kumo-hairline bg-kumo-elevated">
                   {list}
-                  {page.total > page.size && (
+                  {page != null && page.total > page.size && (
                     <div className="border-t border-kumo-hairline px-4 py-2.5">
-                      <PageControls page={page} onCursor={(cursor) => show(at, cursor)} />
+                      <PageControls page={page} onCursor={onCursor} />
                     </div>
                   )}
                 </div>

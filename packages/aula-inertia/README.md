@@ -10,7 +10,7 @@ comes from a Beff parser. There is no code generation.
 | Entry                        | Contents                                                                    |
 | ---------------------------- | --------------------------------------------------------------------------- |
 | `.` (`src/index.ts`)         | `defineApp`, `href`, the types. No React.                                   |
-| `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `InertiaLink`, `visitLink`, `useAction`, `navigate`, `resolve`. |
+| `./react` (`src/react.tsx`)  | `InertiaCapability`, `inertia`, `InertiaLink`, `visitLink`, `pushLink`, `useAction`, `navigate`, `resolve`. |
 
 ## Work on it
 
@@ -19,7 +19,10 @@ comes from a Beff parser. There is no code generation.
 - A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path,
   and only at the end. The path of an action can have them too: `useAction` and
   `post` take their values as texts.
-- `visitLink` gives the address and the click of a link to a component that draws its own `<a>`.
+- `visitLink` gives the address and the click of a link to a component that draws its own `<a>`. `pushLink` does the same for
+  another state of the page on the screen: its click makes no request.
+- `inertia().visitQuery` visits another query of the page on the screen. The answer changes only the names of the query that the
+  visit is about: the person can change the others before the answer comes.
 - `InertiaLink`, `visitLink` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow
   that text as it is.
 - `inertia().post` ends when the visit ends: Inertia's `router.post` returns nothing, so the

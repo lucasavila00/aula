@@ -1124,7 +1124,8 @@ impl Install {
     }
 
     /// The same, for the person with the cookie `cookie`.
-    async fn act_as(&self, cookie: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    async fn act_as(&self, cookie: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
+        crate::pages::tests::from_its_page(path, &mut body);
         let app = &self.server.settings.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
         let session = format!("aula-session={cookie}");
@@ -2180,23 +2181,19 @@ async fn an_agent_reads_the_warnings_of_a_build_in_pages() {
     assert_eq!(first["content"].as_array().unwrap().len(), 1);
     assert_eq!(serde_json::from_str::<Value>(&text_of(&first)).unwrap(), expected);
 
-    // The page of the run has the same groups, and shows one page of one group.
+    // The page of the run has the same groups. With an open group, it has one page of it.
     let props = install.props(&run_page(id.key())).await;
     let shown = |props: &Value| {
         let shown = &props["warnings"];
-        json!([shown["group"], shown["page"]["items"], shown["page"]["total"]])
+        json!([shown["page"]["items"], shown["page"]["total"]])
     };
     assert_eq!(props["warnings"]["groups"], summary);
-    assert_eq!(shown(&props), json!([0, warnings[..10], 55]));
-    let show = async |group: u32, cursor: Value| {
-        let asked = json!({ "address": "finance", "run": id, "group": group, "cursor": cursor });
-        install.act("run/warnings", asked).await
-    };
-    let last = show(0, json!("50")).await.1;
-    assert_eq!(shown(&last["props"]), json!([0, warnings[50..55], 55]));
-    let of_one = show(1, Value::Null).await.1;
-    assert_eq!(shown(&of_one["props"]), json!([1, warnings[55..58], 3]));
-    assert_eq!(show(4, Value::Null).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(props["warnings"]["page"], json!(null));
+    let show =
+        async |query: &str| shown(&install.props(&format!("{}?{query}", run_page(id.key()))).await);
+    assert_eq!(show("group=0").await, json!([warnings[..10], 55]));
+    assert_eq!(show("group=0&cursor=50").await, json!([warnings[50..55], 55]));
+    assert_eq!(show("group=1").await, json!([warnings[55..58], 3]));
 
     // Each warning one time, to the end.
     let mut read = Vec::new();

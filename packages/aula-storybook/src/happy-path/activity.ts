@@ -121,12 +121,11 @@ const WEEK: readonly Done[] = [
 
 /** The most rows of a page (`ROWS_OF_PAGE` of the server). */
 const SIZE = 10;
-const pageOf = (rows: readonly Done[], view: ActivityView, start: number): ActivityProps & Bar => ({
+const pageOf = (rows: readonly Done[], start: number): ActivityProps & Bar => ({
   ...homePage,
   org: "acme",
   orgName: "Acme",
   openItems,
-  view,
   activity: {
     items: rows.slice(start, start + SIZE).map(rowOf),
     previousCursor: start === 0 ? null : String(start - SIZE),
@@ -144,11 +143,10 @@ export const activityFrom = (view: ActivityView, start: number, q?: string | nul
       const { person, text } = rowOf(done);
       return q == null || `${person} ${text}`.toLowerCase().includes(q.toLowerCase());
     }),
-    view,
     start,
   );
 /** A new project: nobody did a thing. */
-export const noActivity = (view: ActivityView): ActivityProps => pageOf([], view, 0);
+export const noActivity: ActivityProps = pageOf([], 0);
 
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 const LONG_PROJECT = projectAt(
@@ -181,6 +179,5 @@ export const longActivity: ActivityProps = pageOf(
       LONG_PROJECT,
     ],
   ],
-  "all",
   0,
 );

@@ -41,6 +41,15 @@ use crate::stores::bucket::{TestBucket, place};
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
 
+/// The URL `page` with `cursor`, or with none for null.
+fn at(page: &str, cursor: &Value) -> String {
+    let mut url = Url::parse("http://app.test").unwrap().join(page).unwrap();
+    if let Some(cursor) = cursor.as_str() {
+        url.query_pairs_mut().append_pair("cursor", cursor);
+    }
+    url[url::Position::BeforePath..].to_owned()
+}
+
 mod archived;
 mod changes;
 mod code;
@@ -117,6 +126,14 @@ fn web_app(folder: &Path, version: &str) -> WebApp {
         document: "<html><!--head--><!--page--></html>".to_owned(),
         message: "<!--message-->\n".to_owned(),
         card: String::new(),
+    }
+}
+
+/// Puts the page of the draft in `back` of an action on a draft that has no `back`.
+pub fn from_its_page(path: &str, body: &mut Value) {
+    if path.starts_with("draft/") && body["back"].is_null() {
+        let [address, branch] = ["address", "branch"].map(|name| body[name].as_str().unwrap());
+        body["back"] = json!(format!("/acme/projects/{address}/drafts/{branch}"));
     }
 }
 
@@ -483,6 +500,23 @@ impl Install {
         (page["component"].as_str().unwrap().to_owned(), page["props"].take())
     }
 
+    /// The URL and the props of the page that a visit of `path` shows to the person with the cookie `session`, after a redirect too.
+    async fn visit(&self, session: &str, path: &str) -> (String, Value) {
+        let cookie = format!("aula-session={session}");
+        let headers =
+            [("cookie", cookie.as_str()), ("x-inertia", "true"), ("x-inertia-version", "1.10.0")];
+        let mut answer = self.send(path, &headers).await;
+        if let Some(link) = answer.headers().get(header::LOCATION) {
+            assert_eq!(answer.status(), StatusCode::SEE_OTHER, "{path}");
+            let link = link.to_str().unwrap().to_owned();
+            answer = self.send(&link, &headers).await;
+        }
+        assert_eq!(answer.status(), StatusCode::OK, "{path}");
+        let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+        let mut page: Value = serde_json::from_slice(&body).unwrap();
+        (page["url"].as_str().unwrap().to_owned(), page["props"].take())
+    }
+
     /// The answer to the action at `path`: its status, and the link to go to, or the page.
     async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
         self.act_of("ana", path, body).await
@@ -490,14 +524,12 @@ impl Install {
 
     /// The props of the page Activity of the person with the cookie `session`, with the choice `view`.
     async fn activity_of(&self, session: &str, view: &str) -> Value {
-        let body = json!({ "view": view, "query": {}, "cursor": null });
-        let (status, mut page) = self.act_of(session, "activity/show", body).await;
-        assert_eq!((status, &page["props"]["view"]), (StatusCode::OK, &json!(view)));
-        page["props"].take()
+        self.page_of(session, &format!("/acme/activity?view={view}")).await.1
     }
 
     /// The answer to the action at `path` of the person with the cookie `session`.
-    async fn act_of(&self, session: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    async fn act_of(&self, session: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
+        from_its_page(path, &mut body);
         let request = Request::post(format!("/acme/actions/{path}"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
@@ -1099,14 +1131,12 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     };
     assert_eq!(lost().await, 0);
     // The tab Issues has the issues of all the videos, the newest first. The first one has the draft that closes it.
-    let tab = async |view: &str, cursor: Option<&str>| {
-        let body = json!({ "address": "finance", "view": view, "query": {}, "cursor": cursor });
-        let (status, mut page) = install.act("issues/show", body).await;
-        (status, page["props"].take())
+    let tab = async |view: &str| {
+        install.page(&format!("/acme/projects/finance/issues?view={view}")).await.1
     };
     // The numbers of the open and of the closed issues, and where each issue is, with its state.
     let listed = async |view: &str| {
-        let (_, tab) = tab(view, None).await;
+        let tab = tab(view).await;
         let items = tab["issues"]["items"].as_array().unwrap().iter();
         let items: Vec<_> =
             items.map(|one| json!([one["id"], one["at"]["kind"], one["state"]])).collect();
@@ -1118,7 +1148,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!(listed("open").await, (json!([2, 0]), both_open.to_vec()));
     assert_eq!(listed("closed").await, (json!([2, 0]), vec![]));
     let (_, first) = install.page("/acme/projects/finance/issues").await;
-    assert_eq!((&first["view"], first["issues"]["total"].as_i64()), (&json!("open"), Some(2)));
+    assert_eq!(first["issues"], tab("open").await["issues"]);
     let row = &first["issues"]["items"][0];
     assert_eq!(json!([row["title"], row["text"]]), json!(["Bonds", "Too fast."]));
     // The link of a row opens the video at the sentence.
@@ -1220,13 +1250,8 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     let why = "The new part\nis slow enough.".to_owned();
     assert_eq!(answers, [(id(&ana), None), (id(&bruno), Some(why.clone()))]);
 
-    // The page has only the number of the closed issues. The action gives the issues with their answers, the
-    // newest close first.
-    let show = async |link: &str, cursor: Option<&str>| {
-        let body = json!({ "link": link, "view": "closed", "query": {}, "cursor": cursor });
-        let (status, mut page) = install.act("issues/of-video", body).await;
-        (status, page["props"]["closed"].take())
-    };
+    // The page has only the number of the closed issues. With `view=closed` it has the issues with their
+    // answers, the newest close first.
     let facts = |closed: &Value| -> Vec<Value> {
         let items = closed["page"]["items"].as_array().unwrap().iter();
         items.map(|one| json!([one["id"], one["place"].is_null(), one["answer"]])).collect()
@@ -1234,27 +1259,27 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_draft = json!({ "kind": "draft", "branch": "ana/fix", "name": "fix", "version": 2 });
     let draft_link = "/acme/projects/finance/revisions/1/videos/bonds/ana/fix".to_owned();
+    // The page at `cursor` of the closed issues of the video of `link`.
+    let show = async |link: &str, cursor: &Value| {
+        let page = at(&format!("{link}?view=closed"), cursor);
+        install.page(&page).await.1["closed"].take()
+    };
     for link in [&published, &draft_link] {
         let (_, page) = install.page(link).await;
         assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
-        assert_eq!(page["link"], **link);
-        let (_, closed) = show(link, None).await;
+        let closed = show(link, &Value::Null).await;
         assert_eq!(closed["count"], 2);
         // The video does not say the old paragraphs any more.
         let both = [json!([bruno, true, of_person]), json!([ana, true, of_draft])];
         assert_eq!(facts(&closed), both);
         assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
     }
-    assert_eq!(show(&published, Some("7")).await.0, StatusCode::BAD_REQUEST);
 
     // The tab Issues has them too, with that of a deleted video.
     let state = |answer: &Value, one: &Value| json!({ "kind": "closed", "answer": answer, "time": one["state"]["time"] });
     let closed_rows = async |kinds: [&str; 2]| {
-        let (_, tab) = tab("closed", None).await;
-        assert_eq!(
-            json!([tab["project"]["openIssues"], tab["closed"], tab["view"]]),
-            json!([0, 2, "closed"])
-        );
+        let tab = tab("closed").await;
+        assert_eq!(json!([tab["project"]["openIssues"], tab["closed"]]), json!([0, 2]));
         let items = &tab["issues"]["items"];
         for (at, id, answer) in [(0, &bruno, &of_person), (1, &ana, &of_draft)] {
             let one = &items[at];
@@ -1269,12 +1294,12 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         .await;
     closed_rows(["noVideo", "sentence"]).await;
     // The video says the paragraph of the other one: it has its place.
-    let (_, closed) = show(&published, None).await;
+    let closed = show(&published, &Value::Null).await;
     assert_eq!(facts(&closed), [json!([ana, false, of_draft])]);
     // No list has an issue that its agent took back.
     install.sql("UPDATE issues SET archived_at = '2026-12-05T10:00:00.000Z'").await;
     assert_eq!(listed("closed").await, (json!([0, 0]), vec![]));
-    assert_eq!(show(&published, None).await.1["count"], 0);
+    assert_eq!(show(&published, &Value::Null).await["count"], 0);
 
     // 51 closed issues are two pages.
     install
@@ -1285,16 +1310,14 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
              FROM issues, n WHERE closed_by IS NOT NULL",
         )
         .await;
-    let (_, closed) = show(&published, None).await;
-    let next = closed["page"]["nextCursor"].as_str().unwrap().to_owned();
+    let closed = show(&published, &Value::Null).await;
     assert_eq!((facts(&closed).len(), &closed["count"]), (50, &json!(51)));
-    assert_eq!(facts(&show(&published, Some(&next)).await.1).len(), 1);
-    let (_, first) = tab("closed", None).await;
-    let next = first["issues"]["nextCursor"].as_str();
-    let (_, second) = tab("closed", next).await;
+    assert_eq!(facts(&show(&published, &closed["page"]["nextCursor"]).await).len(), 1);
+    let first = tab("closed").await;
+    let page = at("/acme/projects/finance/issues?view=closed", &first["issues"]["nextCursor"]);
+    let (_, second) = install.page(&page).await;
     let rows = |page: &Value| page["issues"]["items"].as_array().unwrap().len();
     assert_eq!((rows(&first), &first["closed"], rows(&second)), (50, &json!(51), 1));
-    assert_eq!(tab("closed", Some("7")).await.0, StatusCode::BAD_REQUEST);
 }
 
 /// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
@@ -1983,7 +2006,7 @@ async fn the_actions_of_a_project() {
     let main = json!({ "address": "finance", "branch": "main", "name": "Main" });
     assert_eq!(install.act("draft/rename", main).await.0, StatusCode::BAD_REQUEST);
 
-    // The next page of the commits, at the same link.
+    // The next page of the commits.
     for number in 0..11 {
         install.commit("ana/bonds", &format!("commit {number}")).await;
     }
@@ -1995,16 +2018,12 @@ async fn the_actions_of_a_project() {
     };
     let names: Vec<_> = (1..11).rev().map(|number| format!("commit {number}")).collect();
     assert_eq!((commits(&props["commits"]), &props["commits"]["total"]), (names, &json!(12)));
-    let next = draft(json!({ "cursor": props["commits"]["nextCursor"] }));
-    let (status, page) = install.act("commits/show", next).await;
-    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(history)));
-    let rest = &page["props"]["commits"];
+    let (_, page) = install.page(&at(history, &props["commits"]["nextCursor"])).await;
+    let rest = &page["commits"];
     assert_eq!(
         (commits(rest), &rest["nextCursor"]),
         (vec!["commit 0".into(), "first".into()], &json!(null))
     );
-    let other = draft(json!({ "cursor": "none" }));
-    assert_eq!(install.act("commits/show", other).await.0, StatusCode::BAD_REQUEST);
     // The page of an older commit has the newest one.
     let newest = props["commits"]["items"][0]["hash"].clone();
     let (_, props) = install.page(&format!("/acme/projects/finance/commit/{first}")).await;
@@ -2136,10 +2155,10 @@ async fn the_addresses_of_a_project() {
     let (_, props) = install.page("/acme/projects/money-course/tree").await;
     assert_eq!(props["location"]["repo"], "money-course");
 
-    // A page that was open before the change has the old address.
+    // A page that was open before the change has the old address, and its link goes to the new one.
     let named = json!({ "address": "finance", "branch": "ana/bonds", "name": "Bonds" });
-    let moved = json!("/acme/projects/money-course/drafts/ana/bonds");
-    assert_eq!(install.act("draft/rename", named).await, (SEE, moved));
+    let old = json!("/acme/projects/finance/drafts/ana/bonds");
+    assert_eq!(install.act("draft/rename", named).await, (SEE, old));
 
     // An old address is not free, for each other project.
     assert_eq!(rename("other", "finance", "/acme").await.1["props"]["errors"]["address"], used);
@@ -2302,25 +2321,17 @@ async fn the_activity_of_all_projects() {
     // A new row does not move the rows of the next page.
     let new = json!({ "address": "third", "name": "Third" });
     assert_eq!(install.act("project/create", new).await.0, SEE);
-    let next = json!({ "view": "all", "query": {}, "cursor": props["activity"]["nextCursor"] });
-    let (status, page) = install.act("activity/show", next).await;
-    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/activity")));
-    assert_eq!(texts(&page["props"]), ["created the project Finance"]);
-    assert_eq!(page["props"]["activity"]["nextCursor"], json!(null));
+    let all = "/acme/activity?view=all";
+    let (_, page) = install.page(&at(all, &props["activity"]["nextCursor"])).await;
+    assert_eq!(texts(&page), ["created the project Finance"]);
+    assert_eq!(page["activity"]["nextCursor"], json!(null));
     // The page before it ends right before its first row.
-    let previous = json!({ "view": "all", "query": {}, "cursor": page["props"]["activity"]["previousCursor"] });
-    let (_, page) = install.act("activity/show", previous).await;
-    assert_eq!(texts(&page["props"]), first);
-    let previous = json!({ "view": "all", "query": {}, "cursor": page["props"]["activity"]["previousCursor"] });
-    let (_, page) = install.act("activity/show", previous).await;
-    assert_eq!(texts(&page["props"])[..2], ["created the project Third", first[0]]);
-    assert_eq!(page["props"]["activity"]["previousCursor"], json!(null));
-    for cursor in ["3", "after:x"] {
-        let wrong = install
-            .act("activity/show", json!({ "view": "mine", "query": {}, "cursor": cursor }))
-            .await;
-        assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
-    }
+    let (_, page) = install.page(&at(all, &page["activity"]["previousCursor"])).await;
+    assert_eq!(texts(&page), first);
+    let (url, page) = install.visit("ana", &at(all, &page["activity"]["previousCursor"])).await;
+    assert_eq!(texts(&page)[..2], ["created the project Third", first[0]]);
+    // The first page has no cursor in its URL.
+    assert_eq!((&*url, &page["activity"]["previousCursor"]), (all, &json!(null)));
 }
 
 /// Ana, her agent and Bruno act by turns. `Mine` is the first choice, and has only what Ana and her agent did.
@@ -2359,7 +2370,6 @@ async fn the_activity_of_one_person_and_of_all() {
         |by: &str, address: &str| json!([by, "web", format!("created the project {address}"), 1]);
     let pushed = |times: u8| json!([ANA, "mcp", "changed the draft Intro in finance", times]);
     let (_, mine) = install.page("/acme/activity").await;
-    assert_eq!(mine["view"], json!("mine"));
     let first: Vec<_> = ["a9", "a8", "a7", "a6", "a5", "a4", "a3", "a2", "a1"]
         .map(|address| made(ANA, address))
         .into_iter()
@@ -2367,11 +2377,7 @@ async fn the_activity_of_one_person_and_of_all() {
         .collect();
     assert_eq!(rows(&mine), first);
     let show = async |view: &str, cursor: &Value| {
-        let (_, page) = install
-            .act("activity/show", json!({ "view": view, "query": {}, "cursor": cursor }))
-            .await;
-        assert_eq!(page["props"]["view"], json!(view));
-        page["props"].clone()
+        install.visit("ana", &at(&format!("/acme/activity?view={view}"), cursor)).await.1
     };
     let last = show("mine", &mine["activity"]["nextCursor"]).await;
     assert_eq!(rows(&last).last(), Some(&made(ANA, "finance")));
@@ -2440,12 +2446,8 @@ async fn the_runs_are_in_pages() {
     for address in [None, Some("finance")] {
         let path =
             address.map_or("/acme/runs".to_owned(), |at| format!("/acme/projects/{at}/runs"));
-        let show = async |cursor: &Value| {
-            let body = json!({ "address": address, "query": {}, "cursor": cursor });
-            let (status, mut page) = install.act("runs/show", body).await;
-            assert_eq!(status, StatusCode::OK);
-            page["props"]["runs"].take()
-        };
+        let show =
+            async |cursor: &Value| install.visit("ana", &at(&path, cursor)).await.1["runs"].take();
         let newest = install.page(&path).await.1["runs"].take();
         assert_eq!((subjects(&newest), &newest["previousCursor"]), (rows(120, 71), &json!(null)));
         add(121, 125).await;
@@ -2493,7 +2495,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     install.sign_in("bruno").await;
     let ana = |last: bool| json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": last, "levelSet": null });
     let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
-    let set = |person: &str, level: &str| json!({ "person": person, "level": level, "query": {} });
+    let set = |person: &str, level: &str| json!({ "person": person, "level": level });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     };
@@ -2505,8 +2507,6 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let (component, props) = install.page_of("bruno", "/acme/people").await;
     let said = (&*component, &props["status"], &props["message"]);
     assert_eq!(said, ("Error", &json!(403), &json!(no_people)));
-    let first = json!({ "query": {}, "cursor": null });
-    refused(install.act_of("bruno", "people/show", first).await, no_people);
     refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_people);
     let no_archive = "Only an admin can archive a project.";
     let finance = json!({ "address": "finance" });
@@ -2518,9 +2518,10 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     assert_eq!(install.act("people/level", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
 
     // A change works at the next request of the person.
-    let (status, page) = install.act("people/level", set("bruno", "admin")).await;
-    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/people")));
-    let items = &page["props"]["people"]["items"];
+    let done = install.act("people/level", set("bruno", "admin")).await;
+    assert_eq!(done, (StatusCode::SEE_OTHER, json!("/acme/people")));
+    let (_, props) = install.page("/acme/people").await;
+    let items = &props["people"]["items"];
     assert_eq!(items[1]["levelSet"]["person"], ANA);
     assert_eq!(*items, json!([ana(false), bruno("admin", &items[1]["levelSet"])]));
     let archived = install.act_of("bruno", "project/archive", finance).await;
@@ -2550,17 +2551,16 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let money = json!({ "address": "money" });
     refused(install.act_of("bruno", "project/archive", money).await, no_archive);
 
-    // The answer has the page of the list with the person.
+    // The answer goes to the page of the list with the person.
     for at in 0..9 {
         install.sign_in(&format!("person-{at}")).await;
     }
-    let (_, page) = install.act("people/level", set("person-8", "admin")).await;
-    let people = &page["props"]["people"];
+    let done = install.act("people/level", set("person-8", "admin")).await;
+    assert_eq!(done, (StatusCode::SEE_OTHER, json!("/acme/people?cursor=10")));
+    let (_, page) = install.page("/acme/people?cursor=10").await;
+    let people = &page["people"];
     assert_eq!((&people["start"], &people["total"]), (&json!(10), &json!(11)));
     assert_eq!(people["items"][0]["level"], "admin");
-    let back = json!({ "query": {}, "cursor": people["previousCursor"] });
-    let (_, page) = install.act("people/show", back).await;
-    assert_eq!(page["props"]["people"]["items"][0], ana(false));
 }
 
 /// `git commit --amend` and `git rebase` keep the date of the commit, and a person can get a new email.

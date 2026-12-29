@@ -4,7 +4,7 @@
 use super::strangers::{Answer, Finance, actions};
 use super::*;
 
-const DRAFT: &str = "ana/more-bonds";
+pub const DRAFT: &str = "ana/more-bonds";
 const ARCHIVED: &str = "the project finance is archived";
 const NO_PROJECT: &str = "there is no project finance";
 const NO_RUN: &str = " in the projects that you can read";
@@ -16,7 +16,7 @@ const NO_CARD: &str = "this card link is not valid or has expired\n";
 
 impl Install {
     /// The answer to a request for `path` with the session of `person`.
-    async fn sees(&self, person: &str, path: &str) -> Answer {
+    pub async fn sees(&self, person: &str, path: &str) -> Answer {
         let request = Request::builder().uri(path).header(header::HOST, "app.test");
         let request = request.header(header::COOKIE, format!("aula-session={person}"));
         self.answered(request.body(Body::empty()).unwrap()).await
@@ -111,8 +111,6 @@ async fn only_an_admin_opens_the_pages() {
     assert_eq!(install.sees("bruno", video).await.status, StatusCode::OK);
     install.archive().await;
 
-    // This action only reads.
-    let commits = json!({ "address": "finance", "branch": "main", "cursor": null });
     // For Bruno, there is no project.
     for path in &paths {
         let answer = install.sees("bruno", path).await;
@@ -123,9 +121,6 @@ async fn only_an_admin_opens_the_pages() {
             assert_eq!(answer.headers, ghost.headers, "{path}");
         }
     }
-    let (status, page) = install.act_of("bruno", "commits/show", commits.clone()).await;
-    let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
-    assert_eq!((status, &page["props"]["message"]), no_project);
     let gone = install.sees("bruno", video).await;
     assert_eq!(gone, install.sees("bruno", &format!("/acme/v/{NO_LINK_ID}")).await);
     assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
@@ -158,7 +153,6 @@ async fn only_an_admin_opens_the_pages() {
     let (_, props) =
         install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
     assert_eq!(props["commit"]["build"]["retryable"], json!(false));
-    assert_eq!(install.act("commits/show", commits.clone()).await.0, StatusCode::OK);
     let activity = install.activity_of("ana", "all").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
@@ -200,8 +194,8 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     install.sign_in("bruno").await;
     // Bruno is an admin at first.
     let level = async |level: &str| {
-        let body = json!({ "person": "bruno", "level": level, "query": {} });
-        assert_eq!(install.act("people/level", body).await.0, StatusCode::OK);
+        let body = json!({ "person": "bruno", "level": level });
+        assert_eq!(install.act("people/level", body).await.0, StatusCode::SEE_OTHER);
     };
     level("admin").await;
     let frame = install.frame("bruno").await;
@@ -373,19 +367,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     ];
     let others = [
         "project/create",
-        "issues/of-video",
-        "issues/show",
-        "commits/show",
-        "run/warnings",
         // The two work on a run of an archived project, which has a place in the queue.
         "run/stop",
         "run/move-to-top",
-        "downloads/show",
-        "runs/show",
-        "activity/show",
-        "narration/show",
-        "people/show",
-        "projects/show",
         "people/level",
         "code-mode",
         "org/rename",
@@ -432,7 +416,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         assert_eq!(answer("bruno", action, &ended).await.0, StatusCode::NOT_FOUND, "{action}");
     }
     // The sentences of its builds stay. Only an admin gets the project and the run of them.
-    let list = json!({ "query": {}, "cursor": null });
     let page = "/acme/projects/finance";
     let of_ana = [
         ("finance".to_owned(), page.to_owned()),
@@ -443,12 +426,12 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             let turn = json!({ "codeMode": code_mode, "back": "/" });
             assert_eq!(install.act_of(person, "code-mode", turn).await.0, StatusCode::SEE_OTHER);
         }
-        let (_, all) = install.act_of("ana", "narration/show", list.clone()).await;
+        let (_, all) = install.page_of("ana", "/acme/narration").await;
         let from = json!({ "kind": "build", "name": name, "href": href });
-        let calls = all["props"]["calls"]["items"].as_array().unwrap();
+        let calls = all["calls"]["items"].as_array().unwrap();
         assert_eq!((calls.len(), &calls[0]["from"], &calls[1]["from"]), (2, &from, &from));
-        let (_, own) = install.act_of("bruno", "narration/show", list.clone()).await;
-        let calls = own["props"]["calls"]["items"].as_array().unwrap();
+        let (_, own) = install.page_of("bruno", "/acme/narration").await;
+        let calls = own["calls"]["items"].as_array().unwrap();
         assert_eq!((calls.len(), &calls[0]["text"]), (1, &json!("A bond pays.")));
         assert_eq!(calls[0]["from"], json!({ "kind": "hidden" }));
         assert!(!own.to_string().contains("finance"), "{own}");

@@ -1,30 +1,28 @@
-// The projects of the home page of an organization, with the search and the choice above them. The text of the search is in
-// the URL (`?q=`), so Back from a video shows the same search.
+// The projects of the home page of an organization, with the search and the choice above them. The two are in
+// the URL, so Back from a video shows the same projects.
 import type { Capabilities } from "@beff/diy";
-import { useRemember } from "@inertiajs/react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { ProjectRow } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { ProjectPanel } from "./project.tsx";
 import { searchProjects } from "./search.ts";
-import { usePageSearch } from "./use-list-search.ts";
+import { usePageList } from "./use-list-search.ts";
 
 export function ProjectSearch({
   capabilities,
   codeMode,
-  org,
   projects,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
-  readonly org: string;
   readonly projects: readonly ProjectRow[];
 }) {
-  const [chosen, setChosen] = useRemember<"active" | "archived">("active", "projects");
-  const search = usePageSearch("Search projects and videos", (q) =>
-    capabilities.inertia.replace({ to: "/{org}", params: { org }, search: { q } }),
-  );
+  const {
+    search,
+    value: chosen,
+    onChange,
+  } = usePageList(capabilities, { name: "Search projects and videos", views: ["active", "archived"] });
   const { projects: found, words } = searchProjects(projects, search.text);
   // Only an admin gets archived projects. With none, there is nothing to choose.
   const hasArchived = projects.some(({ archived }) => archived != null);
@@ -47,7 +45,7 @@ export function ProjectSearch({
                   { id: "active", word: "Active", count: active.length },
                   { id: "archived", word: "Archived", count: archived.length },
                 ],
-                onChange: setChosen,
+                onChange,
               }
             : null
         }

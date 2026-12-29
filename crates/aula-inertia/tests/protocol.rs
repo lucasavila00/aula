@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use aula_inertia::{
     App, Cache, Fault, Inertia, Let, Lets, Method, Page, Params, Props, Reply, Request,
-    action_handler, away, endpoint_handler, failure, page_again, page_at, page_handler, redirect,
+    action_handler, away, endpoint_handler, failure, page_again, page_handler, page_here, redirect,
 };
 use axum::Router;
 use axum::body::to_bytes;
@@ -290,7 +290,10 @@ async fn publish(
         }
         Some("reply=failure") => return Err(failure(StatusCode::UNPROCESSABLE_ENTITY, "no")),
         Some("reply=fault") => return Err("a b".parse::<HeaderName>().unwrap_err().into()),
-        Some("reply=page") => page_at(&BRANCH, &path, &(), &path),
+        Some("reply=page") => {
+            let url = request.url.join(&BRANCH.href(&path, &()))?;
+            page_here(&Request { url, ..request }, &path, HeaderMap::new())
+        }
         Some("reply=errors") => page_again("/", &HomeErrors { id: "taken" }),
         _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30), view: None })),
     })

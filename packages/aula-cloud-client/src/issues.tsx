@@ -107,7 +107,7 @@ export function VideoIssues({
     narrator,
     way: { go, forget, button: wayBack },
   } = video;
-  const list = useVideoIssues(capabilities, org, video.link, closed);
+  const list = useVideoIssues(capabilities, closed);
   const { words } = list.search;
   const { close, dialog } = useClosing(capabilities, { org });
   const prompt = usePromptDialog(capabilities);

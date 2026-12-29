@@ -63,31 +63,62 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
 | `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
-| `<org>?q=<text>` | Home, with the projects, the playlists and the videos that match the text of its search. The browser finds them. With no sign-in, the text does nothing. |
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
-| `P/drafts?q=<text>`, `P/history?q=<text>` | The drafts and the versions that match the text of the search. The browser finds them. |
-| `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/narration?q=<text>`, `<org>/people?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
-| `<the page of a video>?q=<text>` | The video, with the issues below it that match the text of the search. A stranger does not see the issues, and the text does nothing. |
-| `P/issues`, `P/issues?q=<text>` | The issues of the videos: the open ones, or the closed ones. With `q`, those that match the text of the search. The server finds them. |
+| `P/issues` | The issues of the videos: the open ones, or the closed ones. |
 | `P/changes/<link id>/<branch>`                                            | Video changes in a draft                                                  |
 | `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<link id>` | Published versions, one version and its changes to a video                |
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
-| `P/downloads`                                                             | The MP4 files that people asked for. `?download=<download>` shows one [download](stored-data.md#downloads). |
+| `P/downloads`                                                             | The MP4 files that people asked for. |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
 | `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
-| `<org>/drafts`, `<org>/drafts?q=<text>` | The open drafts of all the projects that are not archived. With `q`, those that match the text of the search. The browser finds them. |
-| `<org>/issues`, `<org>/issues?q=<text>` | The open issues of the same projects. With `q`, those that match the text of the search. The server finds them. |
+| `<org>/drafts` | The open drafts of all the projects that are not archived. |
+| `<org>/issues` | The open issues of the same projects. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
-| `<org>/narration`, `<org>/narration?person=<id>` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An admin sees those of all the people, or of the one with this [id](stored-data.md#people). Another person always sees only their own ones. |
+| `<org>/narration` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An admin sees those of all the people. Another person sees only their own ones. |
 | `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
+
+### The query of a page
+
+The query says which items of the page show ([ADR 48](../adr/48-each-state-has-one-place.md)). A name that is absent has its default value.
+
+| Name | Value |
+| --- | --- |
+| `q` | The text of the search. Only the items that match it show. |
+| `view` | One value of the filter. |
+| `cursor` | A page of the list: the `previousCursor` or the `nextCursor` that the server gave ([ADR 52](../adr/52-a-long-list-is-in-pages.md)). Absent: the first page. |
+| `tab` | The open tab. |
+
+| Page | Query | The values of the filter and of the tab, the default first |
+| --- | --- | --- |
+| `<org>` | `q`, `view` | `active`, `archived` |
+| `<org>`, with no sign-in | `cursor` | |
+| `<org>/drafts`, `P/history` | `q` | |
+| `P/drafts` | `q`, `view` | `open`, `published`, `closed` |
+| `P/drafts/<branch>` | `tab`, `commentsQ`, `commentsView` | `tab`: `changes`, `videos`, `revisions`, `comments`, `issues`, `commits`, `runs`. `commentsView`: `open`, `closed`. |
+| `P/history/<version>` | `tab` | `changes`, `videos`, `commits`, `runs` |
+| `<org>/issues` | `q`, `cursor` | |
+| `P/issues` | `q`, `view`, `cursor` | `open`, `closed` |
+| A video | `q`, `view`, `cursor`, for its issues. On a draft also `commentsQ` and `commentsView`. | `open`, `closed` |
+| `<org>/activity` | `q`, `view`, `cursor` | `mine`, `all` |
+| `<org>/narration` | `q`, `person`, `cursor` | `person`: all the people, or the [id](stored-data.md#people) of one |
+| `<org>/people`, `<org>/runs`, `P/runs` | `q`, `cursor` | |
+| `P/runs/<run>` | `group`, `cursor` | `group`: no open group of warnings, or the number of one |
+| `P/downloads` | `download`, `q`, `cursor` | `download`: all, or the number of one [download](stored-data.md#downloads) |
+| `P/commits/<branch>` | `cursor` | |
+
+- A filter value that does not exist gets `400`. A `cursor` that is not of the list redirects to the same URL without it.
+- The query gives no right. A person who is not an admin gets the active projects with `view=archived`, and their own sentences with the `person` of another. A stranger gets the video and not its issues.
+- A tab that the page does not have shows the tab **Changes**: `tab=commits` and `tab=runs` with code mode off, and the tabs of a draft on the page of a version.
+
+For example, `<org>/activity?view=all&q=publish` has the actions of all the people that match "publish".
 
 ### The parent of a page
 

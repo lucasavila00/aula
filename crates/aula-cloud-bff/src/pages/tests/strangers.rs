@@ -23,9 +23,6 @@ fn files_of(times: &[&str]) -> Vec<String> {
     names.filter(|name| name != "b2-thumbnail").collect()
 }
 
-/// The one action that a stranger can send. It shows the listed projects.
-const SHOW: &str = "projects/show";
-
 /// An answer to a request.
 #[derive(Debug, PartialEq)]
 pub struct Answer {
@@ -254,9 +251,7 @@ pub fn actions() -> Vec<String> {
     let contract = typescript();
     let actions = contract.lines().filter_map(|line| line.trim().strip_prefix("\"/{org}/actions/"));
     let actions: Vec<_> = actions.map(|line| line.split_once('"').unwrap().0.to_owned()).collect();
-    for action in ["project/visibility", SHOW] {
-        assert!(actions.iter().any(|one| one == action), "{actions:?}");
-    }
+    assert!(actions.iter().any(|one| one == "project/visibility"), "{actions:?}");
     actions
 }
 
@@ -646,7 +641,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     for path in finance.closed() {
         install.closed(&path).await;
     }
-    for action in actions().iter().filter(|action| *action != SHOW) {
+    for action in &actions() {
         install.closed_action(action).await;
     }
     // Git and the MCP server give what they give when the project is private.
@@ -886,7 +881,6 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     let link = format!("/acme/v/{link_id}");
     let (_, props) = install.page(&link).await;
     let url = format!("http://app.test{link}");
-    assert_eq!(props["link"], link);
     assert_eq!(props["share"], json!({ "link": url, "embed": null, "visibility": "private" }));
     let version = "/acme/projects/finance/history/1/videos/bonds";
     assert_eq!(install.page(version).await.1["share"], json!(null));
@@ -1143,8 +1137,6 @@ impl Finance {
 async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_video() {
     let finance = Finance::new().await;
     let install = &finance.install;
-    let show =
-        async |cursor: Value| install.act_of("none", SHOW, json!({ "cursor": cursor })).await;
     let welcome = install.read("/acme").await;
 
     // With no project to show: nothing is published in `nothing`, and `finance` is private or unlisted.
@@ -1153,7 +1145,6 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     for visibility in ["private", "public-unlisted"] {
         finance.set(visibility).await;
         assert_eq!(install.read("/acme").await, welcome, "{visibility}");
-        assert_eq!(show(json!(null)).await.1["component"], "Welcome");
     }
 
     // One project: the data of the page, whole.
@@ -1184,16 +1175,12 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let meta = format!("<meta name=\"description\" content=\"{description}\"");
     assert!(answer.body.contains(&meta), "{answer:?}");
 
-    // The action shows the same page, at the URL of the home page. The other actions are closed.
-    let (status, page) = show(json!(null)).await;
-    assert_eq!((status, &page["url"], &page["props"]), (StatusCode::OK, &json!("/acme"), &one));
-    for cursor in ["1", "10", "none", ""] {
-        let (status, page) = show(json!(cursor)).await;
-        assert_eq!((status, &page["component"]), (StatusCode::BAD_REQUEST, &json!("Error")));
-        let message = page["props"]["message"].as_str().unwrap();
-        assert!(message.contains("is not of this list"), "{message}");
+    // A cursor of no other page goes to the first page.
+    for cursor in ["0", "1", "10", "none", ""] {
+        let page = install.visit("none", &at("/acme", &json!(cursor))).await;
+        assert_eq!(page, ("/acme".to_owned(), one.clone()), "{cursor}");
     }
-    for action in actions().iter().filter(|action| *action != SHOW) {
+    for action in &actions() {
         install.closed_action(action).await;
     }
     assert_eq!(install.rows().await, before);
@@ -1224,13 +1211,11 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let second = home(json!({
         "items": [last["project"]], "total": 11, "start": 10, "size": 10, "previousCursor": "0", "nextCursor": null,
     }));
-    assert_eq!(show(json!("10")).await.1["props"], second);
-    assert_eq!(show(json!("0")).await.1["props"], props);
+    assert_eq!(install.visit("none", "/acme?cursor=10").await.1, second);
 
     // With no project again, the first page is back.
     install.sql("UPDATE projects SET visibility = 'private'").await;
     assert_eq!(install.read("/acme").await, welcome);
-    assert_eq!(show(json!(null)).await.1["component"], "Welcome");
 }
 
 /// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
