@@ -1,8 +1,39 @@
-# ADR 34: An install limits what a person and an agent start
+# ADR 34: The frontend server checks the limits of a person
 
-- **The limits of one person** are for one hour: the builds, the git write tokens and the calls of the MCP tools. A retry counts for the person who asks for it.
-- **The limit of the install** is the number of builds that run at the same time. The others wait in [the queue](39-cloud-build-states.md#the-queue).
-- **Each install must set each limit.** There is no default, and a server does not start without one. [The install page](../cloud/install.md) has the settings.
-- **A build over the limit waits, and starts when the hour has room.** It has no run until then, and no row has the reason: the server finds it each time. A retry over the limit starts no run, and does not wait: the person asks again.
-- A run that [the server starts by itself](39-cloud-build-states.md#a-run-that-the-server-stopped) does not count.
+A person can start work that costs time or money: a build, or a sentence of a voice that aula-cloud pays for. The limits stop abuse. They do not count each cent.
+
+| Server | Its question | What it looks at |
+| --- | --- | --- |
+| The frontend server | Can this person ask? | The limits of the person |
+| The git + build server | When does it run? | Its processor cores, its memory, and the limits of the install |
+
+- **The frontend server checks before the work exists.** Over a limit, it refuses the request: there is no row, no run and no task. The answer has the limit, its setting and the time to try again.
+- **The git + build server does each task that it gets.** It knows no limit of a person, and refuses nobody.
+
+## The limits of one person
+
+| Limit | The request that is refused |
+| --- | --- |
+| Builds in one hour | A push, a retry of a build |
+| Dollars for speech in one hour, one day and one week | A push, a retry of a build, a sentence of a voice that costs money |
+| Sentences in one hour | A sentence of a [narration URL](65-two-access-levels.md#a-narration-url) |
+| Git write tokens in one hour | A call of the MCP tool `remote` |
+| MCP tool calls in one hour | A call of an MCP tool |
+
+- A refused push changes nothing in git. The commits stay on the computer of the person, who pushes again later.
+- What a server starts by itself has no limit: [a new run](39-cloud-build-states.md#a-run-that-the-server-stopped), or the build of [a merge](81-a-merge-keeps-each-video-as-it-was.md).
+- The voices of aula are free. No limit in dollars stops a sentence of them.
+
+## A person can go over a limit
+
+The check reads what is used now, and does not reserve anything. So two requests at the same time can both pass, and a build that started can cost more than what was left. This is fine: the next request is refused. Do not add a lock, a reservation or an estimate to be exact.
+
+## The limits of the install
+
+They protect the computer and the speech servers: the builds at the same time, the memory of each one, and the sentences that all ask of the speech servers at the same time. Over one of these, the work waits in [the queue](39-cloud-build-states.md#the-queue). It is not refused.
+
+## The settings
+
+- **Each install must set each limit.** There is no default, and a server does not start without one. [The install page](../cloud/install.md) has them.
+- Only the server that checks a limit has its setting.
 - **There is no limit for a request with no sign-in**, because it has no person. The server does not know the proxy in front of it, so it counts no IP address. An install with a public project puts that limit [in its proxy](../cloud/install.md#an-install-with-a-public-project).
