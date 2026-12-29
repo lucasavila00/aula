@@ -622,8 +622,9 @@ test("the name of a draft is in the bar of its video, and on a phone in the line
   // The banner of an older revision takes the full width, below the name.
   revision = { number: 1, newest: 2, state: "passed", ready: { number: 2, link: level.href } };
   await page.reload();
-  await expect(page.getByRole("status").filter({ hasText: "not the newest" })).toBeVisible();
-  expect((await page.getByRole("status").boundingBox())?.width).toBe(390 - 32);
+  const banner = page.getByRole("status").filter({ hasText: "not the newest" });
+  await expect(banner).toBeVisible();
+  expect((await banner.boundingBox())?.width).toBe(390 - 32);
   await expect(links).toHaveCount(1);
 });
 

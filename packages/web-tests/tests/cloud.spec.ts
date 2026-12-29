@@ -2037,14 +2037,17 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await failedState.click();
     await page.waitForURL(`${APP}${brokenRun}`);
     await expect(warnings).toContainText("a broken chapter");
-    // The Drafts page is one table: each draft has its name and its state, and no id and no button.
+    // The Drafts page starts with the open drafts: each has its name and its state, and no id and no button.
     await page.goto(`${ORG}/projects/finance/drafts`);
     await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Author", "Updated"]);
     await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
     // The tab and the home page have the number of the drafts that are not published.
-    const open = await page.getByRole("row").filter({ hasText: "Not published" }).count();
+    const open = await page
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") })
+      .count();
     await expect(page.getByRole("tab", { name: `Drafts, ${String(open)} open`, exact: true })).toBeVisible();
     await page.goto(ORG);
     await section("finance")
@@ -2053,11 +2056,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page).toHaveURL(`${ORG}/projects/finance/drafts`);
     const bobRow = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(bobRow).toContainText("bob/columns");
-    await expect(bobRow).toContainText("Not published");
     await expect(bobRow.getByRole("link", { name: "Open player", exact: true })).toHaveCount(0);
     await expect(bobRow.getByRole("button")).toHaveCount(0);
     const brokenRow = page.getByRole("row").filter({ hasText: "broken" });
-    await expect(brokenRow).toContainText(/Not published\s*Revision 1\s*Failed/);
+    await expect(brokenRow).toContainText(/Revision 1\s*Failed/);
     await bobRow.click();
     await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
     await page.goto(`${ORG}/projects/finance/commit/${bob}`);
@@ -2172,9 +2174,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // archive keeps its head.
       await page.goto(`${ORG}/projects/finance/drafts`);
       await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Author", "Updated"]);
-      await expect(
-        page.getByRole("row").filter({ hasText: "maria/two-columns" }).getByText("Published", { exact: true }),
-      ).toBeVisible();
+      await page.getByRole("tab", { name: /^Published/ }).click();
+      await expect(page.getByRole("row").filter({ hasText: "maria/two-columns" })).toBeVisible();
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);
       expect(refOf(work, "refs/archive/maria/two-columns/published-1")).toBe(base);
       expect(await listed("finance", "maria/two-columns")).toBe("");
@@ -3265,7 +3266,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.goto(`${ORG}/projects/finance/drafts`);
     const row = page.getByRole("row").filter({ hasText: "bob/columns" });
     await expect(row).toContainText("bob/columns");
-    await expect(row).toContainText("Not published");
     await expect(page.getByRole("row").filter({ hasText: "broken" })).toContainText("Failed");
     await row.click();
     await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
@@ -3527,9 +3527,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
       // The published draft stays on the Drafts page.
       await page.goto(`${ORG}/projects/finance/drafts`);
-      await expect(
-        page.getByRole("row").filter({ hasText: "bob/columns" }).getByText("Published", { exact: true }),
-      ).toBeVisible();
+      await page.getByRole("tab", { name: /^Published/ }).click();
+      await expect(page.getByRole("row").filter({ hasText: "bob/columns" })).toBeVisible();
       expect(refOf(work, "refs/archive/bob/columns/published-3")).toBe(bob);
 
       // The top bar of a published video has only the link to its project.
