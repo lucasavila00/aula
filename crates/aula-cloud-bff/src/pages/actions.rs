@@ -367,8 +367,9 @@ pub async fn show_activity(
     _: Request,
     body: ShowActivity,
 ) -> Result<Reply, Reply> {
-    let page = activity_page(&view, body.view, body.cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.org(), &(), &page))
+    let ShowActivity { view: shown, query, cursor } = body;
+    let page = activity_page(&view, shown, &query, cursor.as_deref()).await?;
+    Ok(page_at(&aula_cloud_contract::ACTIVITY, &view.org(), &query, &page))
 }
 
 /// The page of the people, with another page of its list.

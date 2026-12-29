@@ -344,7 +344,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             "run/warnings",
             json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
         ),
-        ("activity/show", json!({ "view": "all", "cursor": null })),
+        ("activity/show", json!({ "view": "all", "query": {}, "cursor": null })),
         ("people/show", list.clone()),
         ("narration-urls/show", list),
         ("projects/show", page),

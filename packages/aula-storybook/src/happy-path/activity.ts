@@ -136,9 +136,16 @@ const pageOf = (rows: readonly Done[], view: ActivityView, start: number): Activ
 /** What Ana and her agent did. The person of the page is Ana. */
 const OF_ANA = WEEK.filter(([, by]) => (typeof by === "string" ? by : by.agentOf) === ANA);
 
-/** The page of the week from the row `start`: the actions of Ana, or those of all the people. */
-export const activityFrom = (view: ActivityView, start: number): ActivityProps =>
-  pageOf(view === "mine" ? OF_ANA : WEEK, view, start);
+/** The page of the week from the row `start`: the actions of Ana, or those of all the people. With `q`: those with it. */
+export const activityFrom = (view: ActivityView, start: number, q?: string | null | undefined): ActivityProps =>
+  pageOf(
+    (view === "mine" ? OF_ANA : WEEK).filter((done) => {
+      const { person, text } = rowOf(done);
+      return q == null || `${person} ${text}`.toLowerCase().includes(q.toLowerCase());
+    }),
+    view,
+    start,
+  );
 /** A new project: nobody did a thing. */
 export const noActivity = (view: ActivityView): ActivityProps => pageOf([], view, 0);
 

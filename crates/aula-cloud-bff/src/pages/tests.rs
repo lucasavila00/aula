@@ -474,7 +474,7 @@ impl Install {
 
     /// The props of the page Activity of the person with the cookie `session`, with the choice `view`.
     async fn activity_of(&self, session: &str, view: &str) -> Value {
-        let body = json!({ "view": view, "cursor": null });
+        let body = json!({ "view": view, "query": {}, "cursor": null });
         let (status, mut page) = self.act_of(session, "activity/show", body).await;
         assert_eq!((status, &page["props"]["view"]), (StatusCode::OK, &json!(view)));
         page["props"].take()
@@ -2295,21 +2295,23 @@ async fn the_activity_of_all_projects() {
     // A new row does not move the rows of the next page.
     let new = json!({ "address": "third", "name": "Third" });
     assert_eq!(install.act("project/create", new).await.0, SEE);
-    let next = json!({ "view": "all", "cursor": props["activity"]["nextCursor"] });
+    let next = json!({ "view": "all", "query": {}, "cursor": props["activity"]["nextCursor"] });
     let (status, page) = install.act("activity/show", next).await;
     assert_eq!((status, &page["url"]), (StatusCode::OK, &json!("/acme/activity")));
     assert_eq!(texts(&page["props"]), ["created the project Finance"]);
     assert_eq!(page["props"]["activity"]["nextCursor"], json!(null));
     // The page before it ends right before its first row.
-    let previous = json!({ "view": "all", "cursor": page["props"]["activity"]["previousCursor"] });
+    let previous = json!({ "view": "all", "query": {}, "cursor": page["props"]["activity"]["previousCursor"] });
     let (_, page) = install.act("activity/show", previous).await;
     assert_eq!(texts(&page["props"]), first);
-    let previous = json!({ "view": "all", "cursor": page["props"]["activity"]["previousCursor"] });
+    let previous = json!({ "view": "all", "query": {}, "cursor": page["props"]["activity"]["previousCursor"] });
     let (_, page) = install.act("activity/show", previous).await;
     assert_eq!(texts(&page["props"])[..2], ["created the project Third", first[0]]);
     assert_eq!(page["props"]["activity"]["previousCursor"], json!(null));
     for cursor in ["3", "after:x"] {
-        let wrong = install.act("activity/show", json!({ "view": "mine", "cursor": cursor })).await;
+        let wrong = install
+            .act("activity/show", json!({ "view": "mine", "query": {}, "cursor": cursor }))
+            .await;
         assert_eq!(wrong.0, StatusCode::BAD_REQUEST);
     }
 }
@@ -2358,8 +2360,9 @@ async fn the_activity_of_one_person_and_of_all() {
         .collect();
     assert_eq!(rows(&mine), first);
     let show = async |view: &str, cursor: &Value| {
-        let (_, page) =
-            install.act("activity/show", json!({ "view": view, "cursor": cursor })).await;
+        let (_, page) = install
+            .act("activity/show", json!({ "view": view, "query": {}, "cursor": cursor }))
+            .await;
         assert_eq!(page["props"]["view"], json!(view));
         page["props"].clone()
     };

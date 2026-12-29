@@ -1,29 +1,32 @@
 //! The page of the activity: the actions of all the projects of the organization, and those of an admin in no project.
 
-use aula_cloud_contract::{ActivityProps, ActivityView, OrgPath};
+use aula_cloud_contract::{ActivityProps, ActivityView, OrgPath, SearchQuery};
 use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;
 use super::view::{View, page_head};
+use crate::search::words_of;
 
 pub async fn activity(
     _: WebApp,
     view: View,
     _: Request,
     _: OrgPath,
-    (): (),
+    query: SearchQuery,
 ) -> Result<ActivityProps, Reply> {
-    activity_page(&view, ActivityView::Mine, None).await
+    activity_page(&view, ActivityView::Mine, &query, None).await
 }
 
-/// The page at `cursor` of the actions of `shown`.
+/// The page at `cursor` of the actions of `shown` that `query` keeps.
 pub async fn activity_page(
     view: &View,
     shown: ActivityView,
+    query: &SearchQuery,
     cursor: Option<&str>,
 ) -> Result<ActivityProps, Reply> {
-    let activity = view.server.activity(shown, cursor, &view.member).await?;
+    let activity =
+        view.server.activity(shown, &words_of(query.q.as_deref()), cursor, &view.member).await?;
     let activity = activity.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     Ok(ActivityProps {
         bar: view.bar_of_home(),
