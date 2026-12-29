@@ -124,12 +124,14 @@ export function groupsOfFile(file: string): readonly string[] {
   return own.length > 0 ? own : GROUPS.map((group) => group.name);
 }
 
-/** The CI jobs of the web tests: 2 jobs of about the same time, each with the groups that it runs in each
- * browser. The second job has fewer tests: it installs WebKit, and it builds the site `golden`. The groups `cloud`
- * and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
+/** The CI jobs of the web tests: 3 jobs, each with the groups that it runs in each browser. Only the second one builds
+ * neither the site of a host nor an offline site: its tests take the longest. The third job has fewer tests: it
+ * installs WebKit, which runs one test at a time, and it builds the site `golden`. The groups `cloud` and `one-vm` are
+ * in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
-  { chromium: ["cloud-app", "player", "pages", "site"], firefox: ["cloud-app", "player", "pages", "site", "offline"] },
-  { chromium: ["golden", "base", "offline"], webkit: ["cloud-app", "player", "pages", "site", "golden", "offline"] },
+  { chromium: ["cloud-app", "player", "base", "offline"], firefox: ["cloud-app", "player", "offline"] },
+  { chromium: ["pages", "site"], firefox: ["pages", "site"] },
+  { chromium: ["golden"], webkit: ["cloud-app", "player", "pages", "site", "golden", "offline"] },
 ];
 
 /** The groups of the `--project=<group>-<browser>` options in `args`, or null for all groups

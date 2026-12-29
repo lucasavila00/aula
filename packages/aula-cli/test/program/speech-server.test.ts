@@ -12,6 +12,9 @@ import { SHORT, aula, cachesWith, projectIn, said, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
+/** A small export: these tests look at its sound. */
+const SIZE = ["--resolution", "720", "--fps", "30"];
+
 /** The short video with the voice `voice`, a speech server, and an asset cache with no speech. */
 async function speaking(voice: string) {
   const temp = await temporary();
@@ -45,7 +48,7 @@ async function speaking(voice: string) {
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
     export: (url: string | null | undefined, ...args: string[]) =>
-      run(["export", path.join(out, "a.mp4"), "--video", SHORT, "--fps", "30", ...args], url),
+      run(["export", path.join(out, "a.mp4"), "--video", SHORT, ...SIZE, ...args], url),
     [Symbol.asyncDispose]: async () => {
       await server[Symbol.asyncDispose]();
       await temp[Symbol.asyncDispose]();
@@ -118,7 +121,7 @@ test.each([44_100, 48_000])(
     const mix = "site/aula-mix/";
     for (const [file, bytes] of built.files)
       if (file.startsWith(mix)) await fs.writeFile(made.at("video", file.slice(mix.length)), bytes);
-    const saved = await aula(["export-cloud", made.at("video"), made.at("saved/a.mp4"), "--fps", "30"], {
+    const saved = await aula(["export-cloud", made.at("video"), made.at("saved/a.mp4"), ...SIZE], {
       cwd: made.at(),
       out: made.at("saved"),
       input: "",

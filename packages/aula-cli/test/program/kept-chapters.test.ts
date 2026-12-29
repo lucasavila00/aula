@@ -234,7 +234,7 @@ test(
     await fs.mkdir(path.join(cache, "aula-speech"));
     await fs.symlink(path.join(cache, "aula-speech"), path.join(empty, "aula-speech"));
     const build = async (AULA_CACHE: string): Promise<Ran> => {
-      const out = temp.at("out");
+      const out = `${AULA_CACHE}-out`;
       return await aula(["build", path.join(out, "site"), "--prebuilt"], {
         cwd,
         out,
@@ -243,14 +243,13 @@ test(
       });
     };
     const made = KEPT.map(() => new Set<string>());
-    // The second build comes after no edit. Each other one comes after some of the edits, in a random order. The music goes
-    // away in the last round: until then, each edit is in a project with music.
-    const rounds: (typeof edits)[] = [[], []];
+    // The first round has no edit. Each other one has some of the edits, in a random order. The music goes away in the
+    // last round: until then, each edit is in a project with music.
+    const rounds: (typeof edits)[] = [[]];
     while (edits.length > 0) rounds.push(Array.from({ length: 5 }, () => edits.splice(random(edits.length), 1)).flat());
     const last = rounds.at(-1) ?? [];
     last.splice(random(last.length + 1), 0, noMusic);
     const done: string[] = [];
-    let fresh: Ran | null | undefined;
     for (const round of rounds) {
       for (const [, edit] of round) edit();
       done.push(round.map(([name]) => name).join(" and "));
@@ -259,15 +258,14 @@ test(
         await fs.mkdir(path.dirname(path.join(cwd, file)), { recursive: true });
         await fs.writeFile(path.join(cwd, file), bytes);
       }
-      const kept = await build(cache);
+      for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
+      // With no edit, the first build of the project is the one with none. After edits, the two builds run at the same
+      // time: each one with music decodes all the music, on one core.
+      const [fresh, kept] =
+        round.length === 0 ? [await build(cache), await build(cache)] : await Promise.all([build(empty), build(cache)]);
       for (const [folder, files] of keptOf(project).entries()) for (const one of files) made[folder]?.add(one);
       const counts = KEPT.map(async (folder) => (await fs.readdir(path.join(cache, folder))).length);
       const counted = await Promise.all(counts);
-      // After no edit, the build before gave the files of the same project.
-      if (fresh == null || round.length > 0) {
-        for (const folder of KEPT) await fs.rm(path.join(empty, folder), { recursive: true, force: true });
-        fresh = await build(empty);
-      }
       const differ = [...fresh.files].filter(([file, bytes]) => kept.files.get(file)?.equals(bytes) !== true);
       // `stdout` has the warnings and the lines of `console.log` of each chapter. `says` has the seed of a failed test.
       const { code, stdout, stderr } = kept;
@@ -320,7 +318,8 @@ test(
     const built = await run("build", path.join(out, "site"), "--prebuilt");
     // The speech. The checks of one chapter and of the title card, their two scripts, and the times of three sentences. Their drawings, and that of the texts of the slides. Their sounds.
     expect(built.map((files) => files.length)).toEqual([3, 10, 3, 2]);
-    expect(await run("export", path.join(out, "a.mp4"), "--video", "one", "--fps", "30")).toEqual(built);
+    const size = ["--resolution", "720", "--fps", "30"];
+    expect(await run("export", path.join(out, "a.mp4"), "--video", "one", ...size)).toEqual(built);
   },
 );
 
