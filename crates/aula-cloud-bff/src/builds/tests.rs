@@ -1005,7 +1005,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let not_publishable = async |install: &Install| {
         let mut page = install.props("/acme/projects/finance/drafts/draft").await;
         // The page has no detail of the build with code mode off.
-        assert_eq!((&page["check"]["detail"], &page["errors"]), (&json!(null), &json!([])));
+        assert_eq!((&page["check"]["detail"], &page["buildErrors"]), (&json!(null), &json!([])));
         json!([page["notPublishable"].take(), page["retry"].take()])
     };
     let why = "the videos of the draft are not ready yet: publish the draft when they are";
@@ -1124,7 +1124,8 @@ impl Install {
     }
 
     /// The same, for the person with the cookie `cookie`.
-    async fn act_as(&self, cookie: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    async fn act_as(&self, cookie: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
+        crate::pages::tests::from_its_page(path, &mut body);
         let app = &self.server.settings.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
         let session = format!("aula-session={cookie}");

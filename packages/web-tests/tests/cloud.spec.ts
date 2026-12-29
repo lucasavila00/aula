@@ -171,7 +171,10 @@ async function publishAs(
   session: string,
   draft: { address: string; branch: string; commit: string },
 ): Promise<string | null | undefined> {
-  const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", draft);
+  const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", {
+    ...draft,
+    back: `/acme/projects/${draft.address}/drafts/${draft.branch}`,
+  });
   if (answer.status === 303) return null;
   expect(answer.status).toBe(200);
   return String(Reflect.get(Object(pageData(await answer.text()).props), "refused"));
@@ -1621,7 +1624,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Publish refuses a failed build, and publishes onboarding: one commit of main, a version", async () => {
-    const draft = { address: "finance", branch: "maria/two-columns", commit: base };
+    const back = "/acme/projects/finance/drafts/maria/two-columns";
+    const draft = { address: "finance", branch: "maria/two-columns", commit: base, back };
     const shortId = await actionAs(session, "/acme/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
     const noProject = { ...draft, address: "nosuchproject" };
@@ -3711,6 +3715,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
+      back: "/acme",
     });
     expect(refusedPublish.status).toBe(403);
     expect(await refusedPublish.text()).toContain("the project onboarding is archived");

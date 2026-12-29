@@ -116,7 +116,7 @@ The query says which items of the page show ([ADR 48](../adr/48-each-state-has-o
 
 - A filter value that does not exist gets `400`. A `cursor` that is not of the list redirects to the same URL without it.
 - The query gives no right. A person who is not an admin gets the active projects with `view=archived`, and their own sentences with the `person` of another. A stranger gets the video and not its issues.
-- With code mode off, `tab=commits` and `tab=runs` show the tab **Changes**.
+- A tab that the page does not have shows the tab **Changes**: `tab=commits` and `tab=runs` with code mode off, and the tabs of a draft on the page of a version.
 
 For example, `<org>/activity?view=all&q=publish` has the actions of all the people that match "publish".
 

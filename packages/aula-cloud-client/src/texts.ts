@@ -106,7 +106,7 @@ export function texts(storage: Storage, now: () => number): Texts {
     },
     notTaken,
     keepSent: () => {
-      for (const key of [...sent.keys()]) notTaken(key);
+      for (const key of sent.keys()) notTaken(key);
     },
     forget: (person) => remove((key) => key.startsWith(keysOf(person))),
   };

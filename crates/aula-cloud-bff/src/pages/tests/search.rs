@@ -178,8 +178,8 @@ async fn the_downloads_by_what_a_row_shows() {
     assert_eq!(files.finds(&format!("loans&download={}", film.id)).await, NONE);
 
     // In Activity, a row has the number of the download only with code mode on.
-    let page = "/acme/activity";
-    let asked = List { install, page, prop: "activity", field: "person" };
+    let activity = "/acme/activity";
+    let asked = List { install, page: activity, prop: "activity", field: "person" };
     assert_eq!(asked.finds("bonds%20720p").await, [ANA]);
     let number = format!("download%20{}", film.id);
     assert_eq!(asked.finds(&number).await, NONE);
@@ -205,6 +205,20 @@ async fn the_downloads_by_what_a_row_shows() {
         sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
     let even: Vec<_> = even.iter().map(i64::to_string).collect();
     files.finds_in_pages("even", &even, 20).await;
+
+    // Retry on each download of the last page: that page has none then, and goes to the first one.
+    let first = format!("{page}?q=even");
+    let (_, props) = install.page(&first).await;
+    let last = at(&first, &props["downloads"]["nextCursor"]);
+    let (_, props) = install.page(&last).await;
+    let rows = props["downloads"]["items"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let retry = json!({ "run": row["run"], "back": last });
+        assert_eq!(install.act("run/retry", retry).await, (StatusCode::SEE_OTHER, json!(last)));
+    }
+    let (url, props) = install.visit("ana", &last).await;
+    assert_eq!((url, props["downloads"]["items"].as_array().unwrap().len()), (first, 20));
 }
 
 /// A project has an issue that a draft closes, one of a video that is gone, two closed ones, and 60 more open ones.
@@ -424,6 +438,7 @@ async fn a_wrong_cursor_and_a_wrong_filter_in_the_url() {
         &format!("{project}/issues?view=mine"),
         &format!("{project}/downloads?download=a"),
         &format!("{link}?view=none"),
+        "/acme/narration?person=nobody",
         &format!("{run}?group=a"),
         // The run has no warnings.
         &format!("{run}?group=0"),

@@ -16,14 +16,14 @@ import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
 import { texts } from "./texts.ts";
-import { withQuery } from "./use-list-search.ts";
+import { namesOf, withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
 
 // The bag of the web app: the entry makes it one time.
 const capabilities = Capabilities.create<CloudAppCapability>({
-  inertia: inertia(cloudApp, router),
+  inertia: inertia(cloudApp, router, () => window.location.href),
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
   appearance: appearance(window),
@@ -106,28 +106,17 @@ window.addEventListener("popstate", (event) => {
     const state: unknown = window.history.state;
     window.history.replaceState({ ...Object(state), documentScrollPosition: place }, "");
   };
-  if (pathname !== shownPath) {
-    router.visit(pathname + search, {
-      replace: true,
-      preserveScroll: true,
-      onSuccess: () => {
-        shownPath = pathname;
-        atPlace();
-      },
-    });
-    return;
-  }
-  // Another query of the same video: only its closed issues are of the query. Inertia would make the page again, and the
-  // video would load again.
-  const closed = inHistory("page", "props", "closed");
-  router.cancelAll({ prefetch: false });
-  router.replace({
-    url: pathname + search,
-    props: (props) => ({ ...props, closed }),
-    preserveState: true,
+  capabilities.inertia.visitQuery(pathname + search, namesOf(), {
+    replace: true,
     preserveScroll: true,
     onSuccess: atPlace,
+    // Another query of the same video: only its closed issues are of the query. The page stays, and its video with it.
+    ...(pathname === shownPath && { only: ["closed"], preserveState: true }),
   });
+});
+// A visit that replaces the step of the history has no `navigate`.
+router.on("success", ({ detail: { page } }) => {
+  shownPath = new URL(page.url, window.location.href).pathname;
 });
 router.on("navigate", ({ detail: { page } }) => {
   const url = new URL(page.url, window.location.href);

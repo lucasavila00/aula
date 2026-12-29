@@ -217,6 +217,8 @@ pub struct RenameDraft {
     pub address: String,
     pub branch: String,
     pub name: String,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Publishes the draft.
@@ -226,6 +228,8 @@ pub struct PublishDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Closes the draft.
@@ -235,6 +239,8 @@ pub struct CloseDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+    /// The page to show again when the draft does not close.
+    pub back: String,
 }
 
 /// Writes an issue on a paragraph of a published video.
@@ -1783,7 +1789,7 @@ data! {
         /// Why the server does not start the build of `newest` now. Null: it has a build, or it starts in about a minute.
         pub waits: Option<String>,
         /// The errors of the build of `newest`, as `errors` of [`RunDetail`]. Empty with code mode off.
-        pub errors: Vec<Finding>,
+        pub build_errors: Vec<Finding>,
         /// The runs of the builds of `commits`, newest first. Empty with code mode off.
         pub runs: Vec<RunRow>,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
@@ -2026,8 +2032,6 @@ data! {
         pub plan: Vec<PlanUse>,
         /// The people that an admin can choose. Null: the person is no admin.
         pub people: Option<Speakers>,
-        /// The id of the person whose use the page shows. Null: that of all the people.
-        pub person: Option<String>,
         /// The last 30 days of UTC, the oldest first.
         pub days: Vec<DayCost>,
         /// The cost of each voice in these days, the highest first. A voice that cost nothing is not here.

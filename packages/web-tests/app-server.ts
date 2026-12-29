@@ -104,9 +104,9 @@ export async function appServer(
         response.end();
         return;
       }
-      // A partial reload gets only the props that it asks for, and the errors.
+      // A partial reload gets only the props that it asks for, and the errors. An answer with another component has all.
       const only = request.headers["x-inertia-partial-data"]?.toString().split(",");
-      if (only != null)
+      if (only != null && request.headers["x-inertia-partial-component"] === shown.component)
         page.props = Object.fromEntries(
           Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
         );

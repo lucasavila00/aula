@@ -428,7 +428,7 @@ export const draft = draftWith(changesOfDraft, {
   closed: null,
   version: null,
   retry: null,
-  errors: [],
+  buildErrors: [],
   runs: [run],
   commits: commitRows,
   commitCount: commitRows.length,

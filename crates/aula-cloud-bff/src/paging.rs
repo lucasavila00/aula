@@ -91,7 +91,8 @@ pub fn asked<K: FromStr>(cursor: Option<&str>) -> Result<Asked<K>, String> {
 }
 
 /// The page of `size` items or less. `items` are those after the item `after`, or the first ones: one more than `size` when
-/// there is a next page. `key` gives the key of an item.
+/// there is a next page. `key` gives the key of an item. A page with no item has no cursor: the web app then shows the first
+/// page.
 pub fn page_after<T, K: ToString>(
     mut items: Vec<T>,
     size: usize,
@@ -103,8 +104,7 @@ pub fn page_after<T, K: ToString>(
     let cursor = |start: &str, key: String| format!("{start}{key}");
     let first = items.first().map(|item| key(item).to_string());
     PageAfter {
-        previous_cursor: after
-            .map(|after| cursor(BEFORE, first.unwrap_or_else(|| after.to_string()))),
+        previous_cursor: first.filter(|_| after.is_some()).map(|key| cursor(BEFORE, key)),
         next_cursor: items.last().filter(|_| more).map(|item| cursor(AFTER, key(item).to_string())),
         items,
     }

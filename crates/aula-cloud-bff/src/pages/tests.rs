@@ -128,6 +128,14 @@ fn web_app(folder: &Path, version: &str) -> WebApp {
     }
 }
 
+/// Puts the page of the draft in `back` of an action on a draft that has no `back`.
+pub fn from_its_page(path: &str, body: &mut Value) {
+    if path.starts_with("draft/") && body["back"].is_null() {
+        let [address, branch] = ["address", "branch"].map(|name| body[name].as_str().unwrap());
+        body["back"] = json!(format!("/acme/projects/{address}/drafts/{branch}"));
+    }
+}
+
 impl Install {
     async fn new() -> Self {
         Self::with(|_| ()).await
@@ -519,7 +527,8 @@ impl Install {
     }
 
     /// The answer to the action at `path` of the person with the cookie `session`.
-    async fn act_of(&self, session: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    async fn act_of(&self, session: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
+        from_its_page(path, &mut body);
         let request = Request::post(format!("/acme/actions/{path}"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
@@ -670,7 +679,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["newest"]["author"]), (&base, &json!(ANA)));
     // With code mode off, the page has nothing of code mode.
-    let code = json!([props["commits"], props["commitCount"], props["runs"], props["errors"]]);
+    let code = json!([props["commits"], props["commitCount"], props["runs"], props["buildErrors"]]);
     assert_eq!(code, json!([[], 0, [], []]));
     assert_eq!(props["newest"]["check"], json!({ "state": "passed", "detail": null }));
     assert_eq!((&props["newest"]["number"], &props["newest"]["commit"]), (&json!(1), &json!(null)));
@@ -2142,10 +2151,10 @@ async fn the_addresses_of_a_project() {
     let (_, props) = install.page("/acme/projects/money-course/tree").await;
     assert_eq!(props["location"]["repo"], "money-course");
 
-    // A page that was open before the change has the old address.
+    // A page that was open before the change has the old address, and its link goes to the new one.
     let named = json!({ "address": "finance", "branch": "ana/bonds", "name": "Bonds" });
-    let moved = json!("/acme/projects/money-course/drafts/ana/bonds");
-    assert_eq!(install.act("draft/rename", named).await, (SEE, moved));
+    let old = json!("/acme/projects/finance/drafts/ana/bonds");
+    assert_eq!(install.act("draft/rename", named).await, (SEE, old));
 
     // An old address is not free, for each other project.
     assert_eq!(rename("other", "finance", "/acme").await.1["props"]["errors"]["address"], used);

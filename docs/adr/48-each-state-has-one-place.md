@@ -2,18 +2,19 @@
 
 This is for the web app of aula-cloud and for the player.
 
-**What selects the content of a page is in the URL. A setting is in the browser or on the server. All other state is only in the open page, and a reload starts it again.**
+**What selects the content of a page is in the URL. A long text that a person writes and does not send is in `localStorage`. A setting is in the browser or on the server. All other state is only in the open page, and a reload starts it again.**
 
 | State | Place |
 | --- | --- |
 | Which page to show: a project, a draft, a video, a run, a file | The path |
 | The search, the filter and the page of a list | The query |
 | The tab of a draft and of a version, and the open group of warnings of a run | The query |
+| The text of an issue, of a comment, of an answer, and the reason to close one or to open it again | `localStorage` |
 | Appearance, and the settings of the player | `localStorage` |
 | Code mode | The server, for the person |
 | The scroll place | The history of the browser |
 | The time of the video, its view, the open slide, the chapter of an article | The open page |
-| An open dialog, menu or folded part, and the fields of a form | The open page |
+| An open dialog, menu or folded part, and the fields of a short form | The open page |
 
 [The query of each page](../contracts/public-urls.md#the-query-of-a-page) has the names and the values.
 
@@ -26,6 +27,15 @@ This is for the web app of aula-cloud and for the player.
 - A filter value that does not exist gets `400`. A `cursor` that is not of the list redirects to the same URL without it.
 
 When the server finds the items, a change is a visit that asks only for the list. When the browser has all of them, a change makes no request. Each of the two has one hook in [`use-list-search.ts`](../../packages/aula-cloud-client/src/use-list-search.ts).
+
+## A text that is not sent
+
+A full load of the page, for example after an update of the server ([ADR 43](43-a-new-version-loads-in-full.md)), does not delete the text. Each text box of each person has a key of its own in `localStorage` ([`texts.ts`](../../packages/aula-cloud-client/src/texts.ts)).
+
+- The dialog starts with the text of its key. It never opens by itself.
+- The send removes the entry before the answer. So a text that the server took is never in the box again, and nobody sends it two times.
+- When the server refuses the text, or no answer comes, the entry is there again.
+- **Sign out** removes the texts of the person. The start of the app removes the texts that are older than 30 days.
 
 ## The one exception
 

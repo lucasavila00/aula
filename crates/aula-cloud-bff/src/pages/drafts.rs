@@ -276,7 +276,7 @@ pub async fn draft_page(
             view.squashed(&project, &now.versions, call).await?
         }
     };
-    let errors = match ShownBuild::of(builds) {
+    let build_errors = match ShownBuild::of(builds) {
         ShownBuild::Ended(build) if view.member.person.code_mode => {
             errors(server.report(build.report.as_deref()).await?.as_ref()).to_vec()
         }
@@ -296,7 +296,7 @@ pub async fn draft_page(
         version: draft.version.as_ref().map(|(number, _)| *number),
         retry: view.retry_of(&project, builds).await?,
         waits: now.waits.map(|_| "The person who pushed it must sign in first.".to_owned()),
-        errors,
+        build_errors,
         runs: squashed.runs,
         commits: squashed.commits,
         commit_count: squashed.count,

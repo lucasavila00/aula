@@ -41,7 +41,7 @@ const NOTHING = { runs: [], commits: [], commitCount: 0, codeChanges: null } as 
 export const plainDraft = (page: BranchProps): BranchProps => ({
   ...plain(page),
   ...NOTHING,
-  errors: [],
+  buildErrors: [],
   newest: plainRevision(page.newest),
   older: page.older.map(plainRevision),
   changes: plainChanges(page.changes),
