@@ -887,9 +887,11 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     let of = |id: &str| offered.iter().filter(|voice| voice["id"] == id).collect::<Vec<_>>();
     let george = json!({
         "id": GEORGE, "name": "George", "description": "aula's own voice.", "languages": ["en"],
+        "dollarsPerMinute": 0.0,
     });
     let zoey = json!({
         "id": VOICE, "name": "Zoey", "description": "A clear voice.", "languages": ["en"],
+        "dollarsPerMinute": 0.072,
     });
     assert_eq!((of(GEORGE), of(VOICE)), (vec![&george], vec![&zoey]));
     install.fakes.shared.voices.lock().unwrap().take();

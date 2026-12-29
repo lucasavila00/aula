@@ -237,8 +237,6 @@ async fn an_install_moves_from_one_speech_server_to_another() {
         serde_json::from_str(answer["content"][0]["text"].as_str().unwrap()).unwrap();
     let ids: Vec<_> = offered.iter().map(|voice| voice["id"].as_str().unwrap()).collect();
     assert_eq!(ids, ["aula/george", VOICE, MAX]);
-    let prices: Vec<_> = offered.iter().map(|voice| voice["dollarsPerMinute"].as_f64()).collect();
-    assert_eq!(prices, [0.0, 0.072, 0.072].map(Some));
 
     // Each server gets only the sentences of its own voice.
     let theme = format!(
