@@ -158,7 +158,7 @@ impl Server {
         };
         let Some(member) = member else { return Ok(Access::NoToken) };
         // Also for an admin, an archived project is closed: a clone is the start of a push.
-        Ok(match self.unarchived(address, &member.in_chat()).await? {
+        Ok(match self.unarchived(address, &member.reader()).await? {
             Ok(project) if project.id == token.project => {
                 Access::Granted(Box::new((project, member)))
             }

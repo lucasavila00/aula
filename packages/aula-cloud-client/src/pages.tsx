@@ -186,7 +186,7 @@ const profileActions = (
   capabilities: Capabilities<CloudInertiaCapability>,
   { org }: TopBarData,
   back: string,
-): Pick<TopBarProps, "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> => {
+): Pick<TopBarProps, "onSignOut" | "onCodeModeChange"> => {
   /** Ends the session in the app and at the issuer. */
   const onSignOut = (): void => void capabilities.inertia.post("/actions/sign-out", {}, {});
   if (org == null) return { onSignOut };
@@ -195,8 +195,6 @@ const profileActions = (
     onSignOut,
     onCodeModeChange: (codeMode) =>
       void capabilities.inertia.post("/{org}/actions/code-mode", { org }, { codeMode, back }, stays),
-    onShowArchivedChange: (shown) =>
-      void capabilities.inertia.post("/{org}/actions/archived-projects", { org }, { showArchived: shown, back }, stays),
   };
 };
 

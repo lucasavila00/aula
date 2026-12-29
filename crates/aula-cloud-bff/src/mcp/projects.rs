@@ -47,7 +47,7 @@ impl Tools {
         }
         let mut lines = Vec::new();
         for member in members {
-            let projects = server.readable_projects(&member.in_chat()).await?;
+            let projects = server.readable_projects(&member.reader()).await?;
             if projects.is_empty() {
                 let org = &member.org.address;
                 lines.push(format!(

@@ -53,14 +53,8 @@ impl Reader {
 }
 
 impl Member {
-    /// The person in the web app: an admin reads the archived projects while **Show archived projects** is on.
-    pub fn in_web_app(&self) -> Reader {
-        let archived = self.level == Level::Admin && self.person.show_archived;
-        Reader { org: self.org.id.clone(), archived }
-    }
-
-    /// The agent of the person, and the cards in its chat: an admin always reads the archived projects.
-    pub fn in_chat(&self) -> Reader {
+    /// What the person reads, in the web app and through an agent: only an admin reads the archived projects.
+    pub fn reader(&self) -> Reader {
         Reader { org: self.org.id.clone(), archived: self.level == Level::Admin }
     }
 
@@ -70,10 +64,7 @@ impl Member {
             && match right {
                 Right::NarrationUrls => self.in_seed_org,
                 Right::RenameOrg => !self.in_seed_org,
-                Right::ArchiveProject
-                | Right::ChangeVisibility
-                | Right::ChangeLevels
-                | Right::ShowArchived => true,
+                Right::ArchiveProject | Right::ChangeVisibility | Right::ChangeLevels => true,
             }
     }
 
@@ -83,7 +74,6 @@ impl Member {
             Right::ArchiveProject => "Only an admin can archive a project.",
             Right::ChangeVisibility => "Only an admin can change who watches a project.",
             Right::ChangeLevels => "Only an admin can change the level of a person.",
-            Right::ShowArchived => "Only an admin can see the archived projects.",
             Right::RenameOrg if self.in_seed_org => {
                 "The settings of the server give this organization its name and its address."
             }

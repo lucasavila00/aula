@@ -350,7 +350,6 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ("run/move-to-top", of_run),
         ("downloads/show", json!({ "address": "finance", "query": {}, "cursor": null })),
         ("code-mode", json!({ "codeMode": true, "back": back })),
-        ("archived-projects", json!({ "showArchived": true, "back": back })),
         (
             "project/rename",
             json!({ "address": "finance", "name": "A", "newAddress": "a", "back": back }),
@@ -475,14 +474,15 @@ async fn a_person_can_be_in_two_organizations() {
         assert_eq!(props["frame"], format!("http://app.test/{org}/s/{site}/bonds/"));
     }
 
-    let on = json!({ "showArchived": true, "back": "/" }).to_string();
+    // Ana is an admin only in the first one.
+    let private = json!({ "address": "finance", "visibility": "private", "back": "/" }).to_string();
     for (org, status) in [("acme", StatusCode::SEE_OTHER), ("beta", StatusCode::FORBIDDEN)] {
-        let request = Request::post(format!("/{org}/actions/archived-projects"))
+        let request = Request::post(format!("/{org}/actions/project/visibility"))
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::COOKIE, ANAS)
             .header(header::CONTENT_TYPE, "application/json");
-        let answer = install.answered(request.body(Body::from(on.clone())).unwrap()).await;
+        let answer = install.answered(request.body(Body::from(private.clone())).unwrap()).await;
         assert_eq!(answer.status, status, "{org}: {answer:?}");
     }
 

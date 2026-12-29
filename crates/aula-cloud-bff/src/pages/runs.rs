@@ -44,7 +44,7 @@ pub async fn runs_page(view: &View, cursor: Option<&str>) -> Result<RunsProps, R
     let page = server.ended_runs(org, None, cursor).await?;
     let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
     let mut projects = HashMap::new();
-    for project in server.readable_projects(&view.member.in_web_app()).await? {
+    for project in server.readable_projects(&view.member.reader()).await? {
         if queue.iter().chain(&page.items).any(|run| run.project == project.id) {
             projects.insert(project.id.clone(), project);
         }

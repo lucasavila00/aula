@@ -12,7 +12,6 @@
     "level": "admin",
     "narrationUrls": true,
     "codeMode": false,
-    "showArchived": false,
     "archived": false,
     "about": {
       "name": "aula-cloud",

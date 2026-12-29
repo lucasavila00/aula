@@ -8,7 +8,7 @@
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the nearest level is cut. On a phone, the name of a draft is not in the bar but in the line below it
 // (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
-// (automatic, light or dark), Code mode, for an admin Show archived projects, About
+// (automatic, light or dark), Code mode, About
 // (about-dialog.tsx) and sign out.
 
 import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
@@ -30,7 +30,6 @@ export interface TopBarProps {
   readonly data: TopBarData;
   readonly onSignOut?: (() => void) | null | undefined;
   readonly onCodeModeChange?: ((codeMode: boolean) => void) | null | undefined;
-  readonly onShowArchivedChange?: ((showArchived: boolean) => void) | null | undefined;
   /** Puts the text of the About dialog on the clipboard. */
   readonly onCopy: (text: string) => Promise<void>;
   /** When true, the bar fills the window. The side padding is the margin of the player. */
@@ -229,9 +228,8 @@ function Profile({
   data,
   onSignOut,
   onCodeModeChange,
-  onShowArchivedChange,
   onAbout,
-}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange" | "onShowArchivedChange"> & {
+}: Pick<TopBarProps, "data" | "onSignOut" | "onCodeModeChange"> & {
   readonly capabilities: Capabilities<AppearanceCapability>;
   readonly onAbout: () => void;
 }) {
@@ -269,15 +267,6 @@ function Profile({
                 Code mode
               </DropdownMenu.CheckboxItem>
             )}
-            {data.level === "admin" && (
-              <DropdownMenu.CheckboxItem
-                checked={data.showArchived}
-                closeOnClick={false}
-                onCheckedChange={(on) => onShowArchivedChange?.(on)}
-              >
-                Show archived projects
-              </DropdownMenu.CheckboxItem>
-            )}
             {data.org != null && <DropdownMenu.Separator />}
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>
             <DropdownMenu.Item onClick={() => onSignOut?.()}>Sign out</DropdownMenu.Item>
@@ -293,7 +282,6 @@ export function TopBar({
   data,
   onSignOut,
   onCodeModeChange,
-  onShowArchivedChange,
   onCopy,
   full,
   next,
@@ -357,7 +345,6 @@ export function TopBar({
             data={data}
             onSignOut={onSignOut}
             onCodeModeChange={onCodeModeChange}
-            onShowArchivedChange={onShowArchivedChange}
             onAbout={() => setAboutOpen(true)}
           />
         </div>

@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use crate::answer::Failure;
-use crate::levels::{Member, Reader};
+use crate::levels::Member;
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -83,7 +83,7 @@ pub async fn card(
 ) -> Result<Access, Failure> {
     match signed(server, token)? {
         Some(Claims::Card { site: of, sign_in }) if of == site => {
-            access(server, server.renew(sign_in).await?, org, site, Member::in_chat).await
+            access(server, server.renew(sign_in).await?, org, site).await
         }
         _ => Ok(Access::Denied),
     }
@@ -111,14 +111,13 @@ pub fn download(server: &Server, token: &str) -> Result<Opens, Failure> {
     })
 }
 
-/// The access to `site` in `org` of the person of a key. `reader` says where the person watches. The project can be archived, and
+/// The access to `site` in `org` of the person of a key. The project can be archived, and
 /// the level of the person can change, after the person got the key: each request asks for the two.
 pub async fn access(
     server: &Server,
     person: Renewed,
     org: Option<&Org>,
     site: &str,
-    reader: fn(&Member) -> Reader,
 ) -> Result<Access, Failure> {
     let person = match person {
         Renewed::Signed(person) => person,
@@ -130,7 +129,7 @@ pub async fn access(
         None => None,
     };
     Ok(match member {
-        Some(member) if server.reads_site(site, &reader(&member)).await? => Access::Open,
+        Some(member) if server.reads_site(site, &member.reader()).await? => Access::Open,
         Some(_) | None => Access::Denied,
     })
 }
