@@ -159,8 +159,8 @@ type SpeedId = `speed:${Speed}`;
 /** An item of the Resolution submenu that sets the size of the picture. */
 type ResolutionId = `resolution:${Resolution}`;
 
-/** The item of a submenu that sets its setting to Auto: "Auto: the video's value" (for the mode,
- * "Auto: the browser's mode", and for the resolution, "Auto: for this computer"). */
+/** The item of a submenu that sets its setting to Auto: "Auto · …", with the video's value (for the
+ * mode, the browser's; for the resolution, the one for this computer). */
 type ResetId = `reset:${SettingRow}`;
 
 /** A number field of the Music submenu (#1115): an input in the markup. */
@@ -679,7 +679,7 @@ function menuKey(state: UiState, key: MenuKey, at: ItemId | null | undefined): S
 
 /** A click on the item `item` of the menu: the Narrator row opens the dialog of the voices and the
  * Info row the Info dialog (the menu closes), the other rows open their submenus, "Back" goes back to the panel of its row, the
- * "Auto: …" item sets the setting of its submenu to the video's value, and the other items of a
+ * "Auto · …" item sets the setting of its submenu to the video's value, and the other items of a
  * submenu set the captions or the speed. A click in a number field changes nothing: its change
  * does (`field change`). */
 function menuClick(state: UiState, item: ItemId): Step {

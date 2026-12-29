@@ -99,13 +99,9 @@ function ConnectClaudeTeam() {
         Open your connectors
       </LinkButton>
       <Text variant="secondary">
-        Find <b>aula-cloud</b> and press <b>Connect</b>. You do this one time, and it works on the web, on the desktop
-        and in Claude Code.
+        Find <b>aula-cloud</b> and press <b>Connect</b>. You do this one time.
       </Text>
-      <Text variant="secondary">
-        In Claude Code you can also type <b>/mcp</b>, select <b>aula-cloud</b> and authenticate. Sign in to Claude Code
-        with your account of the team, not with an API key.
-      </Text>
+      <Text variant="secondary">Sign in to Claude Code with your account of the team, not with an API key.</Text>
     </Step>
   );
 }

@@ -6,7 +6,7 @@
 // speed, the volume, the mark of the spoken word, the mix of the music) has its hard-wired default as
 // the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
-// ("Auto: the video's value") removes it. A kept value that is not valid here (bad JSON, a shape
+// ("Auto · …") removes it. A kept value that is not valid here (bad JSON, a shape
 // that its Beff parser rejects, or a voice id that is not a voice of the video) is
 // ignored: the setting is the video's value, and the key stays, so a video that has the voice still
 // finds its value. An error of the storage goes up: nothing here catches it.

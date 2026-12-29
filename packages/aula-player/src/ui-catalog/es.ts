@@ -68,20 +68,6 @@ export const SPANISH_CATALOG: UiCatalog = {
       resolution: "Resolución",
       mode: "Apariencia",
     },
-    notes: {
-      captions:
-        "Muestra u oculta los subtítulos en el video y define su tamaño. La tecla C también los muestra u oculta.",
-      speed: "Qué tan rápido se reproduce el video. La voz mantiene el tono.",
-      advanced:
-        "Ajustes que la mayoría de los espectadores no cambia: la apariencia de los subtítulos, la música y la página clara u oscura.",
-      words:
-        "Marca cada palabra en los subtítulos del video mientras el narrador la dice. La transcripción siempre la marca.",
-      colors: "El color del texto de los subtítulos y de la caja detrás de él.",
-      mix: "A qué distancia bajo la voz está la música de fondo y cuánto baja mientras el narrador habla o aparece una portada. Un cambio rehace el sonido.",
-      resolution:
-        "La nitidez de la imagen mientras el video se reproduce. Un número menor ayuda a una computadora lenta. Un video en pausa siempre se ve nítido.",
-      mode: "Una página clara u oscura.",
-    },
     groups: { show: "Mostrar", size: "Tamaño" },
     options: {
       "show:off": "Desactivado",
@@ -98,9 +84,6 @@ export const SPANISH_CATALOG: UiCatalog = {
     },
     backTo: "Volver: {label}",
     autoValue: "Automático · {value}",
-    resetVideo: "Automático: el valor del video ({value})",
-    resetBrowser: "Automático: el modo del navegador ({value})",
-    resetComputer: "Automático: para esta computadora ({value})",
     rowValue: "{label}: {value}",
     level: "{value} LU bajo la voz",
     levelGroup: "Nivel",
@@ -139,7 +122,7 @@ export const SPANISH_CATALOG: UiCatalog = {
   slides: {
     previous: "Diapositiva anterior",
     next: "Diapositiva siguiente",
-    embedNote: "Este párrafo tiene un clip en el video. El clip no está en las diapositivas.",
+    embedNote: "Este párrafo tiene un clip en el video.",
   },
   splash: {
     loading: "Cargando",

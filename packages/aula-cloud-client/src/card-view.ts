@@ -56,7 +56,7 @@ function whatOf(card: Card): string {
     const number =
       revision === newest
         ? `Revision ${String(revision)}, the newest`
-        : `Revision ${String(revision)} of ${String(newest)}, not the newest`;
+        : `Revision ${String(revision)} of ${String(newest)}`;
     // A narrow card cuts the end of the text: the number is first.
     const parts = [number, `${draft.state === "open" ? "Draft" : "Closed draft"}: ${name}`];
     if (ready != null) parts.push(`Revision ${String(ready)} is ready`);

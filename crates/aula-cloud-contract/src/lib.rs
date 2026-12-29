@@ -1118,7 +1118,6 @@ data! {
         pub id: String,
         pub title: String,
         pub state: ChangeState,
-        pub whole: bool,
         pub seconds: f64,
         pub head: HeadChange,
         pub link: Option<String>,

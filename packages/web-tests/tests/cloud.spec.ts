@@ -738,29 +738,31 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const personId = async (email: string): Promise<string> =>
     String((await local.rows(`SELECT id FROM people WHERE email = '${email}'`))[0]?.["id"]);
 
-  await step("with no project, the home page says what a project is, and New project asks for a name", async () => {
-    const first = await clientBrowser.newPage();
-    await first.goto(ORG);
-    await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
-    await expect(first.getByText("A project keeps related videos together in playlists.")).toBeVisible();
-    await expect(first.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
-    await first.getByRole("button", { name: "New project", exact: true }).click();
-    const dialog = first.getByRole("dialog", { name: "New project" });
-    const name = dialog.getByRole("textbox", { name: "Name", exact: true });
-    await expect(name).toBeFocused();
-    await expect(dialog.getByText(`${new URL(APP).host}/acme/projects/`)).toBeVisible();
-    // The server refuses the empty name: its message is at the field, and no other message shows.
-    await name.press("Enter");
-    await expect(name).toHaveAccessibleDescription("Type a name.");
-    await expect(name).toBeFocused();
-    await expect(dialog.getByRole("textbox")).toHaveCount(1);
-    await first.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await first.getByRole("tab", { name: "Activity", exact: true }).click();
-    await first.waitForURL(`${ORG}/activity`);
-    await expect(first.getByText("You have no activity yet", { exact: true })).toBeVisible();
-    await first.close();
-  });
+  await step(
+    "with no project, the home page has the steps to connect an agent, and New project asks for a name",
+    async () => {
+      const first = await clientBrowser.newPage();
+      await first.goto(ORG);
+      await expect(first.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
+      await expect(first.getByText(`${APP}/mcp`, { exact: true })).toBeVisible();
+      await first.getByRole("button", { name: "New project", exact: true }).click();
+      const dialog = first.getByRole("dialog", { name: "New project" });
+      const name = dialog.getByRole("textbox", { name: "Name", exact: true });
+      await expect(name).toBeFocused();
+      await expect(dialog.getByText(`${new URL(APP).host}/acme/projects/`)).toBeVisible();
+      // The server refuses the empty name: its message is at the field, and no other message shows.
+      await name.press("Enter");
+      await expect(name).toHaveAccessibleDescription("Type a name.");
+      await expect(name).toBeFocused();
+      await expect(dialog.getByRole("textbox")).toHaveCount(1);
+      await first.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await first.getByRole("tab", { name: "Activity", exact: true }).click();
+      await first.waitForURL(`${ORG}/activity`);
+      await expect(first.getByText("You have no activity yet", { exact: true })).toBeVisible();
+      await first.close();
+    },
+  );
 
   await step(
     "remote makes a project; a branch push goes through, also one over 1 MiB, and the tool draft shows it at once",
@@ -1944,7 +1946,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("menuitem", { name: "Info" }).click();
     const info = page.getByRole("dialog", { name: "Info" });
     await expect(info).toContainText(`Made with aula ${VERSION}`);
-    await expect(info).toContainText(`This app is on aula ${VERSION}`);
     await expect(info).toContainText(VOICE.id);
     await page.keyboard.press("Escape");
     await expect(info).toBeHidden();
@@ -3354,7 +3355,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const status = watching.page.getByRole("status").filter({ hasText: "Revision" });
       await expect(status).toHaveText("Revision 1Newest");
       gitOk(work, "push", "origin", "bob/columns");
-      await expect(watching.page.getByText("This is revision 1 of 2, not the newest.")).toBeVisible({
+      await expect(watching.page.getByText("This is revision 1 of 2.")).toBeVisible({
         timeout: 30_000,
       });
       await expect

@@ -17,8 +17,8 @@ import { VISIBILITY } from "./visibility.ts";
 /** What each value means. */
 const MEANS: Readonly<Record<Visibility, string>> = {
   private: "Only people who sign in can watch.",
-  "public-unlisted": "Anyone with the link can watch, with no sign-in. Nothing lists the videos.",
-  "public-listed": "Anyone can find and watch the published videos, with no sign-in.",
+  "public-unlisted": "Anyone with the link can watch.",
+  "public-listed": "Anyone can find and watch the published videos.",
 };
 
 /** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
