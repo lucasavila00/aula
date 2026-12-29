@@ -10,6 +10,10 @@
 //! A decoder continues from the packets before the one that it decodes. After [`WARM`] packets, a new decoder gives the
 //! samples of a decoder that started at the first packet: in our sounds, the difference is at most 0.001.
 //!
+//! The decoder adds 1e-30 to each sample of its last filter, so it gives silence as samples of about 2e-34. [`Decoder`]
+//! makes them 0: the next step ([`crate::resample`]) multiplies each sample by small numbers, the products are denormal
+//! numbers, and these are many times slower on some processors.
+//!
 //! The encoder and the decoder are the crate `kodecs-opus`. It uses no vector instructions of the CPU, because those of two
 //! kinds of CPU round in different ways. So the same samples give the same bytes on each computer.
 
@@ -31,6 +35,8 @@ pub const BYTES: usize = (SECOND / PACKETS) as usize;
 pub const LEAD: usize = 312;
 /// The packets that a new decoder reads before the first one whose samples it gives.
 pub const WARM: usize = 10;
+/// A decoded sample nearer to 0 is 0. It is 400 dB below the loudest sample.
+const SILENCE: f32 = 1e-20;
 
 /// The packets of a sound of `samples` samples.
 pub fn packets(samples: usize) -> usize {
@@ -107,6 +113,9 @@ impl Decoder {
         for (packet, out) in packets.chunks(BYTES).zip(samples.chunks_mut(PACKET)) {
             self.0.decode_float(packet, out).map_err(wrong)?;
         }
+        for sample in &mut samples {
+            *sample = if sample.abs() < SILENCE { 0.0 } else { *sample };
+        }
         Ok(samples)
     }
 }
@@ -118,6 +127,19 @@ fn wrong(error: Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_silence_of_a_sound_is_zeros() {
+        let second = RATE as usize;
+        let tone = (0..second).map(|at| 0.3 * (at as f32 * 0.03).sin());
+        let sound: Vec<f32> = tone.chain(std::iter::repeat_n(0.0, second)).collect();
+        for sound in [&sound[second..], &sound] {
+            let decoded = decode(&encode(sound).unwrap(), sound.len()).unwrap();
+            // After a tone, the decoder fades to silence in about 0.6 s.
+            let end = &decoded[decoded.len() - second / 4..];
+            assert!(end.iter().all(|&sample| sample == 0.0));
+        }
+    }
 
     #[test]
     fn a_short_packet_becomes_a_full_packet_with_the_same_frame() {
