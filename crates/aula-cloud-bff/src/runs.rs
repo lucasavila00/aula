@@ -1,7 +1,7 @@
 //! The runs: those of the lists, the one that a person or an agent names by its number, and their pages.
 //! `aula_cloud_store::runs` stops a run and moves it, and `aula_cloud_store::tasks` retries its build or its download.
 
-use aula_cloud_contract::{PageAfter, RUN, RunPath, RunState};
+use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery, RunState};
 use aula_cloud_store::downloads::{Options, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
@@ -140,13 +140,9 @@ macro_rules! ended_runs {
 
 /// The page of the run `id` of `project`.
 pub fn run_href(project: &Project, id: RunId) -> String {
-    RUN.href(&run_path(project, id), &())
-}
-
-/// The path of the page of the run `id` of `project`.
-pub fn run_path(project: &Project, id: RunId) -> RunPath {
     let Project { org, address, .. } = project;
-    RunPath { org: org.to_string(), address: address.to_string(), run: id.key() }
+    let path = RunPath { org: org.to_string(), address: address.to_string(), run: id.key() };
+    RUN.href(&path, &RunQuery::default())
 }
 
 impl Server {

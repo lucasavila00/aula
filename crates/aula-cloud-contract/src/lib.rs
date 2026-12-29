@@ -217,6 +217,8 @@ pub struct RenameDraft {
     pub address: String,
     pub branch: String,
     pub name: String,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Publishes the draft.
@@ -226,6 +228,8 @@ pub struct PublishDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+    /// The page to show again.
+    pub back: String,
 }
 
 /// Closes the draft.
@@ -235,6 +239,8 @@ pub struct CloseDraft {
     pub branch: String,
     /// The head of the draft that the page showed.
     pub commit: String,
+    /// The page to show again when the draft does not close.
+    pub back: String,
 }
 
 /// Writes an issue on a paragraph of a published video.
@@ -291,88 +297,12 @@ pub struct WriteMessage {
     pub back: String,
 }
 
-/// Shows the open or the closed issues of a video, or another page of the closed ones. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowVideoIssues {
-    /// The `link` of the page of the video.
-    pub link: String,
-    pub view: IssueView,
-    /// The search. The browser searches the open issues: it has all of them.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows the open or the closed issues of a project, or another page of them. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowIssues {
-    /// The project of the list. `null`: the list of all the projects, which has only the open issues.
-    pub address: Option<String>,
-    pub view: IssueView,
-    /// The query of the page.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
 /// Which issues a list shows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum IssueView {
     Open,
     Closed,
-}
-
-/// Shows another page of the commits of a branch. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowCommits {
-    pub address: String,
-    pub branch: String,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of a list of runs. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowRuns {
-    /// The project of the list. `null`: the list of all the projects.
-    pub address: Option<String>,
-    /// The query of the page.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of the MP4 files of a project. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowDownloads {
-    pub address: String,
-    /// The query of the page.
-    pub query: DownloadsQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of the warnings of a run. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowWarnings {
-    pub address: String,
-    /// The number of the run.
-    pub run: i64,
-    /// The place of the group in `groups` of [`ShownWarnings`].
-    pub group: usize,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of the activity. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowActivity {
-    pub view: ActivityView,
-    /// The query of the page.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
 }
 
 /// Whose actions the page of the activity shows.
@@ -406,32 +336,6 @@ pub enum SpeechResult {
     Failed,
 }
 
-/// Shows another page of the sentences on the page Narration. It changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowNarration {
-    /// The query of the page.
-    pub query: NarrationQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of the people. It changes nothing on the server. Only an admin can.
-#[derive(Deserialize, TS)]
-pub struct ShowPeople {
-    /// The query of the page.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
-/// Shows another page of the listed projects, on the home page of a person with no sign-in. It is the only action that
-/// needs no sign-in, and it changes nothing on the server.
-#[derive(Deserialize, TS)]
-pub struct ShowProjects {
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
 /// Gives a person a level, and shows the page of the people that has the person, or the home page to an admin who takes their
 /// own level away. Only an admin can.
 #[derive(Deserialize, TS)]
@@ -439,8 +343,8 @@ pub struct SetLevel {
     /// The id of the person.
     pub person: String,
     pub level: Level,
-    /// The query of the page.
-    pub query: SearchQuery,
+    /// The search of the page.
+    pub q: Option<String>,
 }
 
 /// A way to connect an agent to the app. The settings of the server say which ones the web app shows.
@@ -640,16 +544,107 @@ pub struct NarrationPath {
     pub token: String,
 }
 
-/// The query of a page that is a list.
+// The query of each page. Absent is the default: the whole list, its first page, the first filter, and the first tab.
+// `docs/contracts/public-urls.md` has the table.
+
+/// The query of a list that the browser has in full.
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct SearchQuery {
-    /// The text of the search. The server searches a list that has pages. The browser searches one that it has in full.
+    /// The text of the search. The browser searches: it has all the items.
     pub q: Option<String>,
 }
 
+/// The query of a list in pages.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct ListQuery {
+    /// The text of the search.
+    pub q: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
+/// The query of the home page of an organization.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct ProjectsQuery {
+    /// The text of the search. The browser searches: it has all the items.
+    pub q: Option<String>,
+    /// Absent: `active`. Only an admin can see the archived ones: each other person gets the active ones.
+    pub view: Option<ProjectView>,
+    /// Only for a person with no sign-in. The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the
+    /// first page.
+    pub cursor: Option<String>,
+}
+
+/// Which projects the home page shows.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectView {
+    Active,
+    Archived,
+}
+
+/// The query of the drafts of a project.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct DraftsQuery {
+    /// The text of the search. The browser searches: it has all the items.
+    pub q: Option<String>,
+    /// The state of the drafts. Absent: `open`.
+    pub view: Option<DraftState>,
+}
+
+/// The query of the page of a draft.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
+pub struct DraftQuery {
+    /// Absent: `changes`.
+    pub tab: Option<PageTab>,
+    /// The text of the search of the comments. The browser searches: it has all of them.
+    pub comments_q: Option<String>,
+    /// Which comments. Absent: `open`.
+    pub comments_view: Option<IssueView>,
+}
+
+/// The query of the page of a version.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct VersionQuery {
+    /// Absent: `changes`.
+    pub tab: Option<PageTab>,
+}
+
+/// A tab of the page of a draft or of a version. The page shows **Changes** for a tab that it does not have.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum PageTab {
+    Changes,
+    Videos,
+    Revisions,
+    Comments,
+    Issues,
+    Commits,
+    Runs,
+}
+
+/// The query of the issues of a project.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct IssuesQuery {
+    /// The text of the search.
+    pub q: Option<String>,
+    /// Absent: `open`.
+    pub view: Option<IssueView>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
 /// The query of a video link.
-#[derive(Default, Deserialize, Serialize, TS)]
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct VideoQuery {
     /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
@@ -657,9 +652,52 @@ pub struct VideoQuery {
     pub at: Option<String>,
     /// The text of the search of the issues below the video. The server searches the closed ones.
     pub q: Option<String>,
+    /// Which issues. Absent: `open`.
+    pub view: Option<IssueView>,
+    /// The `previousCursor` or the `nextCursor` of the page of the closed issues on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+    /// The text of the search of the comments, on the page of a draft. The browser searches: it has all of them.
+    pub comments_q: Option<String>,
+    /// Which comments, on the page of a draft. Absent: `open`.
+    pub comments_view: Option<IssueView>,
 }
 
-/// The query of the page of the MP4 files of a project. With no query, the page has all of them.
+/// The query of the page of the activity.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct ActivityQuery {
+    /// The text of the search.
+    pub q: Option<String>,
+    /// Absent: `mine`.
+    pub view: Option<ActivityView>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
+/// The query of the page Narration.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct NarrationQuery {
+    /// The text of the search.
+    pub q: Option<String>,
+    /// Only the sentences of the person with this id. An admin with no such query sees those of all the people. Each other
+    /// person sees only their own ones, also with the id of another person here.
+    pub person: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
+/// The query of the page of a run.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct RunQuery {
+    /// The open group of warnings: its place in `groups` of [`ShownWarnings`]. Absent: no group is open.
+    pub group: Option<usize>,
+    /// The `previousCursor` or the `nextCursor` of the page of its warnings on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
+/// The query of the page of the MP4 files of a project.
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
 pub struct DownloadsQuery {
@@ -667,17 +705,16 @@ pub struct DownloadsQuery {
     pub download: Option<i64>,
     /// The text of the search.
     pub q: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
 }
 
-/// The query of the page Narration.
+/// The query of the commits of a branch.
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
 #[ts(optional_fields = nullable)]
-pub struct NarrationQuery {
-    /// Only the sentences of the person with this id. An admin with no such query sees those of all the people. Each other
-    /// person sees only their own ones, also with the id of another person here.
-    pub person: Option<String>,
-    /// The text of the search.
-    pub q: Option<String>,
+pub struct CommitsQuery {
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
 }
 
 /// The path of an MP4 file of a project.
@@ -1084,9 +1121,8 @@ data! {
     pub struct ShownWarnings {
         /// The number of the warnings for each video and rule, most first.
         pub groups: Vec<WarningCount>,
-        /// The place in `groups` of the group of `page`.
-        pub group: usize,
-        pub page: Page<Finding>,
+        /// A page of the open group. Null: no group is open.
+        pub page: Option<Page<Finding>>,
     }
     /// The number of the warnings of a build that have this video and this rule.
     #[derive(JsonSchema)]
@@ -1119,6 +1155,7 @@ data! {
     }
     /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
     /// a closed draft again. A published draft takes no more commits.
+    #[derive(Copy, Debug, Deserialize, PartialEq, Eq)]
     pub enum DraftState { Open, Published, Closed }
 
     // Why the server refuses a form. A field that is there is an error of that field.
@@ -1714,8 +1751,6 @@ data! {
         pub open: usize,
         /// The number of the closed issues that the search keeps.
         pub closed: usize,
-        /// What `issues` has.
-        pub view: IssueView,
         /// The newest first: the open ones by the time of the issue, the closed ones by the time of the close.
         pub issues: Page<ListedIssue>,
     }
@@ -1853,8 +1888,6 @@ data! {
         pub bar: TopBarData,
         pub head: PageHead,
         pub project: ProjectHead,
-        /// The query of the page.
-        pub query: DownloadsQuery,
         pub downloads: PageAfter<DownloadRow>,
     }
     /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.
@@ -1990,7 +2023,6 @@ data! {
         /// The name of the organization.
         pub org_name: String,
         pub open_items: OpenItems,
-        pub view: ActivityView,
         pub activity: PageAfter<ActivityRow>,
     }
     /// One action of a person or an agent, or the same action many times in a row on one day.
@@ -2022,8 +2054,6 @@ data! {
         pub plan: Vec<PlanUse>,
         /// The people that an admin can choose. Null: the person is no admin.
         pub people: Option<Speakers>,
-        /// The id of the person whose use the page shows. Null: that of all the people.
-        pub person: Option<String>,
         /// The last 30 days of UTC, the oldest first.
         pub days: Vec<DayCost>,
         /// The cost of each voice in these days, the highest first. A voice that cost nothing is not here.
@@ -2194,8 +2224,6 @@ data! {
         pub draft_issues: Vec<DraftIssue>,
         /// The closed issues on the published video.
         pub closed: ClosedIssues,
-        /// The path of the page, for `ShowVideoIssues`.
-        pub link: String,
         /// The threads of the draft of the page, the oldest first. None without a draft.
         pub threads: Vec<Thread>,
         /// What a person can write on the video: an issue on a published video, or a comment on an open draft. Null:

@@ -2,7 +2,7 @@
 // sentence it changes or removes. The page of the draft has them in a tab. The page of a video of the draft has them
 // below the comments on the draft, with all the open issues on that video.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
+import { Badge, DropdownMenu, Empty, LayerCard } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -14,6 +14,7 @@ import { EmptyList, ListHead } from "./list-head.tsx";
 import { Marked } from "./marked.tsx";
 import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { MoreMenu } from "./more-menu.tsx";
+import { PageButton } from "./page-button.tsx";
 import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt, type PromptText } from "./prompts.ts";
@@ -23,12 +24,17 @@ import { type BelowVideo, GoTo } from "./way-back.tsx";
 /** What the publish of a draft does to the issues on the published video, in one line below the title of the draft.
  * It goes to the tab **Issues**. */
 export function DraftIssuesLine({
+  capabilities,
   issues,
-  onIssues,
+  href,
+  onShow,
 }: {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly issues: readonly DraftIssue[];
-  /** Shows the tab. */
-  readonly onIssues: () => void;
+  /** The URL of the tab. */
+  readonly href: string;
+  /** Runs after a click that shows the tab. */
+  readonly onShow: () => void;
 }) {
   const closes = issues.filter((one) => one.closes).length;
   const others = issues.length - closes;
@@ -41,14 +47,16 @@ export function DraftIssuesLine({
   ];
   if (parts.length === 0) return null;
   return (
-    <Button
+    <PageButton
+      capabilities={capabilities}
+      onPush={onShow}
       variant="secondary"
       size="sm"
       className="mt-1 h-auto min-h-6.5 w-auto self-start text-left pointer-coarse:min-h-10"
-      onClick={onIssues}
+      href={href}
     >
       {parts.join(" ")}
-    </Button>
+    </PageButton>
   );
 }
 
@@ -241,7 +249,7 @@ export function DraftVideoIssues({
   readonly closed: VideoProps["closed"];
   readonly video: BelowVideo;
 }) {
-  const list = useVideoIssues(capabilities, draft.org, video.link, closed);
+  const list = useVideoIssues(capabilities, closed);
   const { words } = list.search;
   const { close, dialog } = useClosing(capabilities, draft);
   const prompt = usePromptDialog(capabilities);

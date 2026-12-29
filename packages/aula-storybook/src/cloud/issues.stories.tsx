@@ -21,9 +21,13 @@ type Story = StoryObj<typeof meta>;
 
 /** The last two have no sentence in the video any more, and no video. */
 export const Open: Story = { args: projectIssues };
-export const Closed: Story = { args: projectIssuesClosed };
+/** The page of the closed issues. */
+const closed: Pick<Story, "render"> = {
+  render: (args) => <PageStory component={Issues} name="Issues" url="/?view=closed" props={args} />,
+};
+export const Closed: Story = { ...closed, args: projectIssuesClosed };
 export const Empty: Story = { args: projectNoIssue };
-export const NoClosed: Story = { args: { ...projectNoIssue, view: "closed" } };
+export const NoClosed: Story = { ...closed, args: projectNoIssue };
 export const ManyPages: Story = { args: projectManyIssues };
 export const CodeMode: Story = { args: { ...projectIssues, bar: { ...projectIssues.bar, codeMode: true } } };
 /** Nobody closes an issue of an archived project. */

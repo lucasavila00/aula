@@ -645,7 +645,7 @@ test("a video with one voice has no Narrator row and plays with that voice, not 
 test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the versions and the commit, for each voice; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()), null, MAEVE);
   const facts = () => [...(dialog()?.querySelectorAll("dl > *") ?? [])].map((one) => one.textContent);
-  const build = ["aula", "0.56.2", "aula-voice", "0.0.19-george", "Commit", "53220c158"];
+  const build = ["aula", "0.56.2", "aula-voice", "0.0.20-george", "Commit", "53220c158"];
   settingsButton().click();
   menuItem("advanced").click();
   expect(menuItem("info").textContent.trim()).toBe("Info");

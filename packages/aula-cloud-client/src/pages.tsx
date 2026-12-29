@@ -26,10 +26,9 @@ import {
   Text,
 } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-engine/contract";
-import { usePage, useRemember } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import type { PageLink } from "aula-inertia";
-import { InertiaLink, useAction } from "aula-inertia/react";
+import { InertiaLink, type Target, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
@@ -56,6 +55,7 @@ import type {
   OrgIssuesProps,
   Level,
   NarrationProps,
+  PageTab,
   PeopleProps,
   PersonRow,
   ProjectHead,
@@ -123,14 +123,7 @@ import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import {
-  type ListSearch,
-  SEARCH_VISIT,
-  usePageSearch,
-  useServerChoice,
-  useServerFilter,
-  useServerSearch,
-} from "./use-list-search.ts";
+import { inQuery, type ListSearch, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -213,20 +206,20 @@ const profileActions = (
   };
 };
 
-/** One tab. With a link it is a page; without one it is a state of the page (ADR 48). */
+/** One tab: a link to a page, or to another query of the page on the screen. */
 type TabItem<Id extends string> = {
   readonly id: Id;
   readonly label: string;
-  readonly link?: PageLink<CloudDecl> | null | undefined;
-  /** A number after the label. On a link, a screen reader reads `name` in the place of the two. */
+  readonly link: Target<CloudDecl>;
+  /** A number after the label. A screen reader reads `name` in the place of the two. */
   readonly counter?: { readonly count: number; readonly name: string } | null | undefined;
-  /** The tag of a tab with no link. That of a link comes from its page (page-tag.tsx). */
+  /** The tag of a tab of the page on the screen. That of a page comes from its path (page-tag.tsx). */
   readonly kind?: PageKind | null | undefined;
 };
 
 /** The words of a tab: its label, its number, and the tag of a page that not each person sees. */
 function TabLabel({ tab: { label, link, counter, kind } }: { readonly tab: TabItem<string> }) {
-  const tag = link == null ? kind : kindOf(link.to);
+  const tag = link.to == null ? kind : kindOf(link.to);
   const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
   if (tag == null) return words;
   return (
@@ -250,19 +243,19 @@ const showCurrentTab = (row: HTMLElement | null | undefined): void => {
   list.scrollTo({ left: current.offsetLeft + current.offsetWidth + TABS_FADE - list.clientWidth });
 };
 
-/** The row of tabs of a page, under its head. */
+/** The row of tabs of a page, under its head. `inPage`: the page on the screen has the data of each tab. */
 function PageTabs<Id extends string>({
   capabilities,
   label,
   current,
   tabs,
-  onTab,
+  inPage,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly label: string;
   readonly current: Id;
   readonly tabs: readonly TabItem<Id>[];
-  readonly onTab?: ((id: Id) => void) | null | undefined;
+  readonly inPage?: boolean | null | undefined;
 }) {
   return (
     <div ref={showCurrentTab}>
@@ -270,28 +263,21 @@ function PageTabs<Id extends string>({
         variant="underline"
         aria-label={label}
         value={current}
-        onValueChange={(value) => {
-          const tab = tabs.find(({ id }) => id === value);
-          if (tab != null) onTab?.(tab.id);
-        }}
         // The row scrolls, so it cuts what is out of it. Its space at the top and the two ends holds the
         // focus ring, which Kumo draws 2 px out of the tab.
         listClassName="h-9.5 px-0.5 pt-2 [--scroll-fade-width:24px]"
         tabs={tabs.map((tab) => ({
           value: tab.id,
           label: <TabLabel tab={tab} />,
-          ...(tab.link == null
-            ? {}
-            : {
-                nativeButton: false,
-                render: (
-                  <InertiaLink
-                    capabilities={capabilities}
-                    {...tab.link}
-                    {...(tab.counter == null ? {} : { "aria-label": tab.counter.name })}
-                  />
-                ),
-              }),
+          nativeButton: false,
+          render: (
+            <InertiaLink
+              capabilities={capabilities}
+              inPage={inPage}
+              {...tab.link}
+              {...(tab.counter == null ? {} : { "aria-label": tab.counter.name })}
+            />
+          ),
         }))}
       />
     </div>
@@ -548,7 +534,7 @@ export function Videos({
               {menu}
             </div>
           </HomeHead>
-          <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} org={org} projects={projects} />
+          <ProjectSearch capabilities={capabilities} codeMode={bar.codeMode} projects={projects} />
           <ConnectDialog
             capabilities={capabilities}
             connector={connector}
@@ -577,9 +563,9 @@ export function ListedHome({
   capabilities,
   bar,
   head,
-  org,
   projects,
 }: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { onCursor } = useServerList(capabilities, { name: "Projects", views: ONE_VIEW, only: ["projects"] });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader title="Projects" />
@@ -601,17 +587,7 @@ export function ListedHome({
           </li>
         ))}
       </ul>
-      <PageControls
-        page={projects}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/projects/show",
-            { org },
-            { cursor },
-            { only: ["projects"], preserveState: true },
-          )
-        }
-      />
+      <PageControls page={projects} onCursor={onCursor} />
     </Shell>
   );
 }
@@ -736,15 +712,14 @@ function DraftsList({
   readonly branches: readonly BranchRow[];
 }) {
   const all = address == null;
-  const [chosen, setView] = useRemember<DraftState>("open", "drafts");
-  const view = all ? "open" : chosen;
-  const search = usePageSearch("Search drafts", (q) =>
-    capabilities.inertia.replace(
-      address == null
-        ? { to: "/{org}/drafts", params: { org }, search: { q } }
-        : { to: "/{org}/projects/{address}/drafts", params: { org, address }, search: { q } },
-    ),
-  );
+  const {
+    search,
+    value: view,
+    onChange,
+  } = usePageList<DraftState>(capabilities, {
+    name: "Search drafts",
+    views: all ? ["open"] : ["open", "published", "closed"],
+  });
   const { words } = search;
   const found = branches.filter(({ name, author, branch, projectName }) =>
     matches(words, [name, author, bar.codeMode ? branch : "", all ? projectName : ""]),
@@ -765,7 +740,7 @@ function DraftsList({
                   word,
                   count: found.filter(({ state }) => state === id).length,
                 })),
-                onChange: setView,
+                onChange,
               }
         }
       />
@@ -976,7 +951,6 @@ export function OrgIssues({
         org={org}
         address={null}
         archived={false}
-        view="open"
         issues={issues}
       />
     </Shell>
@@ -1041,22 +1015,16 @@ function NotReadyBanner({
   readonly ended: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
+  const { url } = usePage();
   if (state === "passed") return null;
   const { tone, title, why } = NOT_READY[state];
   const more = waits ?? why;
   const params = { org, address };
-  const back =
-    of.kind === "draft"
-      ? cloudApp.href({
-          to: "/{org}/projects/{address}/drafts/{...branch}",
-          params: { ...params, branch: of.branch },
-        })
-      : cloudApp.href({ to: "/{org}/projects/{address}/history/{version}", params: { ...params, version: of.number } });
   const action =
     ended || isActive({ state }) ? null : state === "failed" ? (
       <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of)} place="state" />
     ) : retry == null ? null : (
-      <RetryButton capabilities={capabilities} org={org} run={retry} back={back} />
+      <RetryButton capabilities={capabilities} org={org} run={retry} back={url} />
     );
   return (
     <StateBanner tone={tone} building={isActive({ state })} action={action}>
@@ -1091,35 +1059,40 @@ const gitFacts = (
 /** The column of a draft page and of a version page: 24 px between its parts. */
 const REVIEW = "flex flex-col gap-6 upto640:gap-5";
 
-/** A tab of a draft page and of a version page: a state of the page in the browser (ADR 48), which the history keeps for
- * Back. Only a draft has revisions, comments and issues. */
-type PageView = "changes" | "videos" | "revisions" | "comments" | "issues" | "commits" | "runs";
+/** The tab of a page with no `tab` in its query. */
+const FIRST_TAB: PageTab = "changes";
 
-/** The tabs of a draft page and of a version page. The page has the data of all of them. */
+/** The URL of a tab of the page `url`. It keeps the rest of the query. */
+const tabHref = (url: string, tab: PageTab): string => withQuery(url, { tab: tab === FIRST_TAB ? null : tab });
+
+/** The tabs of the draft page or of the version page `url`. The page has the data of all of them. Only a draft has
+ * revisions, comments and issues. */
 const viewTabs = (
+  url: string,
   codeMode: boolean,
   commitCount: number,
-  ofDraft: readonly TabItem<PageView>[],
-): readonly TabItem<PageView>[] => [
-  { id: "changes", label: "Changes" },
-  { id: "videos", label: "Videos" },
-  ...ofDraft,
-  ...(codeMode
-    ? ([
-        {
-          id: "commits",
-          label: "Commits",
-          kind: "codeMode",
-          counter: { count: commitCount, name: plural(commitCount, "commit", "commits") },
-        },
-        { id: "runs", label: "Runs", kind: "codeMode" },
-      ] as const)
-    : []),
-];
+  ofDraft: readonly Omit<TabItem<PageTab>, "link">[],
+): readonly TabItem<PageTab>[] =>
+  [
+    { id: FIRST_TAB, label: "Changes" },
+    { id: "videos" as const, label: "Videos" },
+    ...ofDraft,
+    ...(codeMode
+      ? ([
+          {
+            id: "commits",
+            label: "Commits",
+            kind: "codeMode",
+            counter: { count: commitCount, name: `Commits, ${String(commitCount)}` },
+          },
+          { id: "runs", label: "Runs", kind: "codeMode" },
+        ] as const)
+      : []),
+  ].map((tab) => ({ ...tab, link: { href: tabHref(url, tab.id) } }));
 
-/** The tab on the screen: a person can turn code mode off on one of its tabs. */
-const shownView = (view: PageView, codeMode: boolean): PageView =>
-  !codeMode && (view === "commits" || view === "runs") ? "changes" : view;
+/** The tab on the screen. The page of a URL with a tab of code mode shows the first tab when code mode is off. */
+const shownTab = (url: string, tabs: readonly TabItem<PageTab>[]): PageTab =>
+  tabs.find(({ id }) => id === inQuery(url, "tab"))?.id ?? FIRST_TAB;
 
 /** The tab Commits of a draft and of a version. */
 function CommitsView({
@@ -1195,7 +1168,7 @@ function GitView({
   build,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
-  readonly view: PageView;
+  readonly view: PageTab;
   readonly page: Pick<
     VersionProps,
     "bar" | "org" | "address" | "current" | "commits" | "runs" | "changes" | "base" | "codeChanges"
@@ -1243,6 +1216,7 @@ function DraftActions({
   capabilities,
   draft: { bar, org, address, branch, commit, newest, name, state, notPublishable, info },
   openComments,
+  commentsHref,
   onComments,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -1252,9 +1226,12 @@ function DraftActions({
   >;
   /** The number of the open comments on the draft. */
   readonly openComments: number;
-  /** Shows the comments. */
+  /** The URL of the comments. */
+  readonly commentsHref: string;
+  /** Runs after a click that shows the comments. */
   readonly onComments: () => void;
 }) {
+  const { url } = usePage();
   const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org });
   const close = useAction(capabilities, "/{org}/actions/draft/close", { org });
   const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
@@ -1263,9 +1240,15 @@ function DraftActions({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state !== "published" && openComments > 0 && (
-        <Button variant="ghost" className="text-accent" onClick={onComments}>
+        <PageButton
+          capabilities={capabilities}
+          onPush={onComments}
+          variant="ghost"
+          className="text-accent"
+          href={commentsHref}
+        >
           {plural(openComments, "open comment", "open comments")}
-        </Button>
+        </PageButton>
       )}
       {state !== "published" && (
         <Button
@@ -1273,7 +1256,7 @@ function DraftActions({
           size="lg"
           disabled={notPublishable != null}
           loading={publish.pending}
-          onClick={() => void publish.submit({ address, branch, commit }, { preserveScroll: true })}
+          onClick={() => void publish.submit({ address, branch, commit, back: url }, { preserveScroll: true })}
         >
           Publish revision {newest.number}
         </Button>
@@ -1284,7 +1267,7 @@ function DraftActions({
           <DropdownMenu.Item
             variant="danger"
             disabled={close.pending}
-            onClick={() => void close.submit({ address, branch, commit })}
+            onClick={() => void close.submit({ address, branch, commit, back: url })}
           >
             Close
           </DropdownMenu.Item>
@@ -1295,7 +1278,7 @@ function DraftActions({
         pending={rename.pending}
         open={renaming}
         onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ address, branch, name: next }, { preserveScroll: true })}
+        onRename={(next) => rename.submit({ address, branch, name: next, back: url }, { preserveScroll: true })}
       />
     </div>
   );
@@ -1337,38 +1320,32 @@ export function Branch({
   takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const [chosen, setView] = useRemember<PageView>("changes", "view");
-  const view = shownView(chosen, bar.codeMode);
+  const { url } = usePage();
   const ended = bar.archived || state === "closed";
   const { author, time, check } = newest;
   const build = buildState(check, ended);
-  const views = useRef<HTMLDivElement>(null);
   const openComments = threads.filter((thread) => thread.open).length;
-  const tabs = viewTabs(bar.codeMode, commitCount, [
+  const tabs = viewTabs(url, bar.codeMode, commitCount, [
     { id: "revisions", label: "Revisions" },
     {
       id: "comments",
       label: "Comments",
-      counter:
-        openComments === 0
-          ? null
-          : { count: openComments, name: plural(openComments, "open comment", "open comments") },
+      counter: openComments === 0 ? null : { count: openComments, name: `Comments, ${String(openComments)} open` },
     },
     {
       id: "issues",
       label: "Issues",
-      counter: issues.length === 0 ? null : { count: issues.length, name: plural(issues.length, "issue", "issues") },
+      counter: issues.length === 0 ? null : { count: issues.length, name: `Issues, ${String(issues.length)}` },
     },
   ]);
+  const view = shownTab(url, tabs);
+  const views = useRef<HTMLDivElement>(null);
+  const toViews = (): void => views.current?.focus();
   const when = (
     <time dateTime={time} title={shortTime(time)}>
       {dayTime(time)}
     </time>
   );
-  const show = (next: PageView): void => {
-    setView(next);
-    views.current?.focus();
-  };
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
@@ -1429,7 +1406,12 @@ export function Branch({
                 {notPublishable != null && (state === "closed" || check?.state === "passed") && (
                   <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
                 )}
-                <DraftIssuesLine issues={issues} onIssues={() => show("issues")} />
+                <DraftIssuesLine
+                  capabilities={capabilities}
+                  issues={issues}
+                  href={tabHref(url, "issues")}
+                  onShow={toViews}
+                />
               </>
             )}
           </>
@@ -1439,7 +1421,8 @@ export function Branch({
           capabilities={capabilities}
           draft={{ bar, org, address, branch, commit, newest, name, state, notPublishable, info }}
           openComments={openComments}
-          onComments={() => show("comments")}
+          commentsHref={tabHref(url, "comments")}
+          onComments={toViews}
         />
       </PageHeader>
       <div className={REVIEW}>
@@ -1450,7 +1433,7 @@ export function Branch({
           state === "open" && !bar.archived && <ReloadPage key="draft" every="draft" />
         )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-6 upto640:gap-4">
-          <PageTabs capabilities={capabilities} label="Draft views" current={view} tabs={tabs} onTab={setView} />
+          <PageTabs capabilities={capabilities} label="Draft views" inPage current={view} tabs={tabs} />
           <NotReadyBanner
             capabilities={capabilities}
             org={org}
@@ -1547,6 +1530,7 @@ export function Commits({
   branch,
   commits,
 }: CommitsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { onCursor } = useServerList(capabilities, { name: "Commits", views: ONE_VIEW, only: ["commits"] });
   const published = branch === "main";
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -1587,17 +1571,7 @@ export function Commits({
           commits={commits.items}
         />
       )}
-      <PageControls
-        page={commits}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/commits/show",
-            { org },
-            { address, branch, cursor },
-            { only: ["commits"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
+      <PageControls page={commits} onCursor={onCursor} />
     </Shell>
   );
 }
@@ -1809,28 +1783,22 @@ export function Activity({
   org,
   orgName,
   openItems,
-  view,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
   const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
   // Each new page of the list reads the day of now again.
   const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
-  const show = (
-    next: ActivityView,
-    q: string | null | undefined,
-    cursor: string | null | undefined,
-    how: typeof SEARCH_VISIT | { readonly preserveScroll: true; readonly preserveState: true },
-  ): void =>
-    void capabilities.inertia.post(
-      "/{org}/actions/activity/show",
-      { org },
-      { view: next, query: { q }, cursor },
-      { only: ["activity", "view"], ...how },
-    );
-  const { search, ...choice } = useServerChoice("Search activity", view, (ask, how) =>
-    show(ask.view, ask.q, null, how),
-  );
+  const {
+    search,
+    shown: view,
+    onCursor,
+    ...choice
+  } = useServerList<ActivityView>(capabilities, {
+    name: "Search activity",
+    views: ["mine", "all"],
+    only: ["activity"],
+  });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1871,10 +1839,7 @@ export function Activity({
           </section>
         ))
       )}
-      <PageAfterControls
-        page={activity}
-        onCursor={(cursor) => show(view, search.query.q, cursor, { preserveScroll: true, preserveState: true })}
-      />
+      <PageAfterControls page={activity} onCursor={onCursor} />
     </Shell>
   );
 }
@@ -1893,22 +1858,24 @@ export function Narration({
   openItems,
   plan,
   people,
-  person,
   days,
   voices,
   calls,
 }: NarrationProps & {
   readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
 }) {
+  const others = people?.others ?? [];
   const {
     search,
     value: chosen,
     onChange: choose,
-  } = useServerFilter<string>(capabilities, "Search sentences", person ?? EVERYONE, (ask) => ({
-    to: "/{org}/narration",
-    params: { org },
-    search: { person: people == null || ask.view === EVERYONE ? null : ask.view, q: ask.q },
-  }));
+    onCursor,
+  } = useServerList<string>(capabilities, {
+    name: "Search sentences",
+    views: people == null ? [EVERYONE] : [EVERYONE, people.me, ...others.map(({ id }) => id)],
+    names: { view: "person" },
+    only: ["days", "voices", "calls"],
+  });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1923,18 +1890,18 @@ export function Narration({
         <AskAboutSounds capabilities={capabilities} org={org} />
       </HomeHead>
       <Plan capabilities={capabilities} plan={plan} />
-      {people != null && people.others.length > 0 && (
-        <Select
-          aria-label="Whose use"
-          className="w-80 upto640:w-full"
-          items={{
-            [EVERYONE]: "Everyone",
-            [people.me]: "Mine",
-            ...Object.fromEntries(people.others.map(({ id, email }) => [id, email])),
-          }}
-          value={chosen}
-          onValueChange={(next) => {
-            if (next != null && next !== chosen) choose(next);
+      {people != null && others.length > 0 && (
+        <ListHead
+          choice={{
+            name: "Whose use",
+            long: true,
+            value: chosen,
+            options: [
+              { id: EVERYONE, word: "Everyone" },
+              { id: people.me, word: "Mine" },
+              ...others.map(({ id, email }) => ({ id, word: email })),
+            ],
+            onChange: choose,
           }}
         />
       )}
@@ -1946,17 +1913,7 @@ export function Narration({
         ) : (
           <CallsTable capabilities={capabilities} calls={calls.items} hasPerson={people != null} words={search.words} />
         )}
-        <PageAfterControls
-          page={calls}
-          onCursor={(cursor) =>
-            void capabilities.inertia.post(
-              "/{org}/actions/narration/show",
-              { org },
-              { query: { person: people == null ? null : person, ...search.query }, cursor },
-              { only: ["calls"], preserveScroll: true, preserveState: true },
-            )
-          }
-        />
+        <PageAfterControls page={calls} onCursor={onCursor} />
       </section>
     </Shell>
   );
@@ -1970,7 +1927,7 @@ function PersonItem({
   capabilities,
   org,
   person: { id, email, level, forced, lastAdmin, levelSet },
-  search: { words, query },
+  search: { words, shown },
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
@@ -1998,7 +1955,7 @@ function PersonItem({
               void capabilities.inertia.post(
                 "/{org}/actions/people/level",
                 { org },
-                { person: id, level: next, query },
+                { person: id, level: next, q: shown === "" ? null : shown },
                 { preserveScroll: true, preserveState: true },
               );
             }}
@@ -2031,11 +1988,11 @@ export function People({
   openItems,
   people,
 }: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useServerSearch(capabilities, "Search people", (q) => ({
-    to: "/{org}/people",
-    params: { org },
-    search: { q },
-  }));
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search people",
+    views: ONE_VIEW,
+    only: ["people"],
+  });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -2073,17 +2030,7 @@ export function People({
           </Table>
         </LayerCard>
       )}
-      <PageControls
-        page={people}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/people/show",
-            { org },
-            { query: search.query, cursor },
-            { only: ["people"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
+      <PageControls page={people} onCursor={onCursor} />
     </Shell>
   );
 }
@@ -2100,11 +2047,7 @@ export function Runs({
   queue,
   runs,
 }: RunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const search = useServerSearch(capabilities, "Search runs", (q) => ({
-    to: "/{org}/runs",
-    params: { org },
-    search: { q },
-  }));
+  const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -2117,7 +2060,7 @@ export function Runs({
         title="Runs"
         tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />}
       />
-      <RunsList capabilities={capabilities} org={org} address={null} search={search} queue={queue} runs={runs} />
+      <RunsList capabilities={capabilities} address={null} list={list} queue={queue} runs={runs} />
     </Shell>
   );
 }
@@ -2131,15 +2074,11 @@ export function ProjectRuns({
   queue,
   runs,
 }: ProjectRunsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const { org, address } = project;
-  const search = useServerSearch(capabilities, "Search runs", (q) => ({
-    to: "/{org}/projects/{address}/runs",
-    params: { org, address },
-    search: { q },
-  }));
+  const { address } = project;
+  const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
-      <RunsList capabilities={capabilities} org={org} address={address} search={search} queue={queue} runs={runs} />
+      <RunsList capabilities={capabilities} address={address} list={list} queue={queue} runs={runs} />
     </ProjectShell>
   );
 }
@@ -2176,6 +2115,7 @@ export function Run({
   warnings,
   retryable,
 }: RunProps & { readonly capabilities: Capabilities<CloudShellCapability | HttpCapability | CalendarCapability> }) {
+  const { url } = usePage();
   const { state, org, address } = run;
   const errors = state === "failed" ? run.errors : [];
   return (
@@ -2201,16 +2141,7 @@ export function Run({
             {!bar.archived && state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="page" />
             )}
-            {isActive(run) && (
-              <RunButtons
-                capabilities={capabilities}
-                run={run}
-                back={cloudApp.href({
-                  to: "/{org}/projects/{address}/runs/{run}",
-                  params: { org, address, run: run.run },
-                })}
-              />
-            )}
+            {isActive(run) && <RunButtons capabilities={capabilities} run={run} back={url} />}
             {retryable && (
               <RetryButton
                 capabilities={capabilities}
@@ -2385,7 +2316,6 @@ export function Video({
   issues,
   draftIssues,
   closed,
-  link,
   threads,
   takes,
   share,
@@ -2470,7 +2400,7 @@ export function Video({
               archived={bar.archived}
               issues={issues}
               closed={closed}
-              video={{ link, paragraphs, narrator, way }}
+              video={{ paragraphs, narrator, way }}
             />
           ) : (
             <div className="flex flex-col gap-8">
@@ -2486,7 +2416,7 @@ export function Video({
                 draft={{ org, address, branch: draft, state, issues: draftIssues }}
                 archived={bar.archived}
                 closed={closed}
-                video={{ link, paragraphs, narrator, way }}
+                video={{ paragraphs, narrator, way }}
               />
             </div>
           )}
@@ -2529,9 +2459,7 @@ export function History({
   versions,
 }: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { org, address } = project;
-  const search = usePageSearch("Search versions", (q) =>
-    capabilities.inertia.replace({ to: "/{org}/projects/{address}/history", params: { org, address }, search: { q } }),
-  );
+  const { search } = usePageList(capabilities, { name: "Search versions", views: ONE_VIEW });
   const { words } = search;
   const shown = versions.filter(({ number, publishedBy, draftName, summary }) =>
     matches(words, [`Version ${String(number)}`, publishedBy, draftName, summary]),
@@ -2591,25 +2519,21 @@ export function Downloads({
   bar,
   head,
   project,
-  ...files
+  downloads,
 }: DownloadsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address } = project;
-  const search = useServerSearch(capabilities, "Search downloads", (q) => ({
-    to: "/{org}/projects/{address}/downloads",
-    params: { org, address },
-    search: { q },
-  }));
+  const list = useServerList(capabilities, { name: "Search downloads", views: ONE_VIEW, only: ["downloads"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="downloads">
-      <ListHead search={search} />
+      <ListHead search={list.search} />
       <DownloadsList
         capabilities={capabilities}
         org={org}
         address={address}
-        search={search}
+        list={list}
         archived={bar.archived}
         codeMode={bar.codeMode}
-        {...files}
+        downloads={downloads}
       />
     </ProjectShell>
   );
@@ -2653,8 +2577,9 @@ export function Version({
   codeChanges,
   info,
 }: VersionProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const [chosen, setView] = useRemember<PageView>("changes", "view");
-  const view = shownView(chosen, bar.codeMode);
+  const { url } = usePage();
+  const tabs = viewTabs(url, bar.codeMode, commitCount, []);
+  const view = shownTab(url, tabs);
   const build = buildState(check, bar.archived);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -2713,13 +2638,7 @@ export function Version({
       </PageHeader>
       <div className={REVIEW}>
         <div className="flex flex-col gap-4">
-          <PageTabs
-            capabilities={capabilities}
-            label="Version views"
-            current={view}
-            tabs={viewTabs(bar.codeMode, commitCount, [])}
-            onTab={setView}
-          />
+          <PageTabs capabilities={capabilities} label="Version views" inPage current={view} tabs={tabs} />
           <NotReadyBanner
             capabilities={capabilities}
             org={org}

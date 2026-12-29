@@ -55,7 +55,8 @@ impl Server {
         }))
     }
 
-    /// Gives the person `id` a level: the cursor of the page of `people` with `words` that has the person. The forced
+    /// Gives the person `id` a level: the cursor of the page of `people` with `words` that has the person, or none for the
+    /// first page. The forced
     /// admin keeps theirs, and so does the last admin.
     pub async fn set_level(
         &self,
@@ -106,7 +107,7 @@ impl Server {
         .map_err(Failure::from)?;
         change.commit().await.map_err(Failure::from)?;
         let index = rows.iter().filter(|row| row.found).position(|row| row.id == id);
-        Ok(index.map(|index| cursor_of(index, ROWS_OF_PAGE)))
+        Ok(index.filter(|index| *index >= ROWS_OF_PAGE).map(|index| cursor_of(index, ROWS_OF_PAGE)))
     }
 
     /// Turns the code mode of a person on or off.

@@ -15,13 +15,14 @@ import { keepVersion, versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
+import { namesOf, withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
 
 // The bag of the web app: the entry makes it one time.
 const capabilities = Capabilities.create<CloudAppCapability>({
-  inertia: inertia(cloudApp, router),
+  inertia: inertia(cloudApp, router, () => window.location.href),
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
   appearance: appearance(window),
@@ -87,31 +88,41 @@ if (oldVideo()) {
     window.scrollTo(place);
   });
 }
-// Back or forward to a Video page is a visit to it, before Inertia shows the old data. The new page opens at the
-// place where the person was.
+/** The path of the page on the screen. */
+let shownPath = window.location.pathname;
+// Back or forward to a Video page, before Inertia shows the old data. The page opens at the place where the person was.
 window.addEventListener("popstate", (event) => {
   if (!oldVideo()) return;
   event.stopImmediatePropagation();
+  const { pathname, search } = window.location;
   // The page that the person leaves can still write its own place in this step.
   const place = oldPlace();
-  router.visit(window.location.href, {
+  const atPlace = (): void => {
+    window.scrollTo(place);
+    // The page that the person left can have put its place in this step. Inertia writes the new place only 100 ms after
+    // the scroll, and a reload can come before that.
+    const state: unknown = window.history.state;
+    window.history.replaceState({ ...Object(state), documentScrollPosition: place }, "");
+  };
+  capabilities.inertia.visitQuery(pathname + search, namesOf(), {
     replace: true,
     preserveScroll: true,
-    onSuccess: () => {
-      window.scrollTo(place);
-      // The page that the person left can have put its place in this step. Inertia writes the new place only 100 ms after
-      // the scroll, and a reload can come before that.
-      const state: unknown = window.history.state;
-      window.history.replaceState({ ...Object(state), documentScrollPosition: place }, "");
-    },
+    onSuccess: atPlace,
+    // Another query of the same video: only its closed issues are of the query. The page stays, and its video with it.
+    ...(pathname === shownPath && { only: ["closed"], preserveState: true }),
   });
 });
-// The place where a link starts a video (`?at=`) is only for the player, and its frame has it now: the address
-// bar loses it with no request (ADR 48).
+// A visit that replaces the step of the history has no `navigate`.
+router.on("success", ({ detail: { page } }) => {
+  shownPath = new URL(page.url, window.location.href).pathname;
+});
 router.on("navigate", ({ detail: { page } }) => {
-  const { pathname, search } = new URL(page.url, window.location.href);
-  if (page.component === "Video" && search !== "")
-    router.replace({ url: pathname, preserveState: true, preserveScroll: true });
+  const url = new URL(page.url, window.location.href);
+  shownPath = url.pathname;
+  // The place where a link starts a video (`?at=`) is only for the player, and its frame has it now: the address
+  // bar loses it with no request (ADR 48).
+  if (page.component === "Video" && url.searchParams.has("at"))
+    router.replace({ url: withQuery(page.url, { at: null }), preserveState: true, preserveScroll: true });
 });
 
 void createInertiaApp({

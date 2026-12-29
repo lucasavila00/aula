@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     DOWNLOAD, DOWNLOADS, DownloadLinkPath, DownloadPath, DownloadRow, DownloadsProps,
-    DownloadsQuery, ProjectPath, ShowDownloads,
+    DownloadsQuery, ProjectPath,
 };
 use aula_cloud_store::activity::{Actor, platform};
 use aula_cloud_store::downloads as files;
@@ -10,7 +10,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::tasks::TaskId;
-use aula_inertia::{Reply, Request, failure, page_at};
+use aula_inertia::{Reply, Request};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
@@ -22,6 +22,7 @@ use crate::answer::{Failure, text};
 use crate::downloads::Download;
 use crate::grants::{self, Opens};
 use crate::media::{put, ranged};
+use crate::paging::at_url;
 use crate::server::Server;
 use aula_cloud_store::orgs::Org;
 
@@ -43,29 +44,22 @@ pub fn file_href(project: &Project, id: TaskId) -> String {
 
 /// The link of the tab Downloads of a project, with only the download `id`.
 pub fn download_href(project: &Project, id: TaskId) -> String {
-    DOWNLOADS.href(&path_of(project), &DownloadsQuery { download: Some(id.key()), q: None })
+    DOWNLOADS.href(
+        &path_of(project),
+        &DownloadsQuery { download: Some(id.key()), ..DownloadsQuery::default() },
+    )
 }
 
 pub async fn downloads(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: ProjectPath,
     query: DownloadsQuery,
 ) -> Result<DownloadsProps, Reply> {
-    downloads_page(&view, &path, query, None).await
-}
-
-/// The page at `cursor` of the MP4 files of a project.
-async fn downloads_page(
-    view: &View,
-    path: &ProjectPath,
-    query: DownloadsQuery,
-    cursor: Option<&str>,
-) -> Result<DownloadsProps, Reply> {
     let (server, project) = (&view.server, view.project(&path.address).await?);
-    let page = server.downloads(&project.id, &query, cursor).await?;
-    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let page = server.downloads(&project.id, &query).await?;
+    let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     let versions = &server.store.versions(&project.id).await?;
     let rows = page.items.iter().map(|download| row(server, &project, versions, download));
     let rows: Vec<_> = rows.collect();
@@ -74,7 +68,6 @@ async fn downloads_page(
         bar: view.bar_of_project(&project),
         head: page_head(&["Downloads", &project.name]),
         project: view.head_of(&project).await?,
-        query,
         downloads: page.map(|_| rows),
     })
 }
@@ -116,14 +109,6 @@ async fn row(
         time: relative_time(download.created_at),
         state: server.state_of(project, download).await?,
     })
-}
-
-/// The page of a project, with another page of its MP4 files.
-pub async fn show(_: WebApp, view: View, _: Request, body: ShowDownloads) -> Result<Reply, Reply> {
-    let ShowDownloads { address, query, cursor } = body;
-    let path = ProjectPath { org: view.org().org, address };
-    let page = downloads_page(&view, &path, query.clone(), cursor.as_deref()).await?;
-    Ok(page_at(&DOWNLOADS, &path, &query, &page))
 }
 
 /// The bytes of an MP4 file, for a person who is signed in. Each download gets a row in the activity.

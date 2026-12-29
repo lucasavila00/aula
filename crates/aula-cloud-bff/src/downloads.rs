@@ -175,17 +175,16 @@ impl Server {
         downloads!("WHERE tasks.id = $1", id.key()).fetch_optional(&self.store.database).await
     }
 
-    /// The page at `cursor` of the downloads of a project that `query` keeps, or why there is none. The one with the newest run is
+    /// The page of the downloads of a project that `query` asks for, or why there is none. The one with the newest run is
     /// first.
     pub async fn downloads(
         &self,
         project: &ProjectId,
         query: &DownloadsQuery,
-        cursor: Option<&str>,
     ) -> Result<Result<PageAfter<Download>, String>, Failure> {
         let (project, only) = (project.key(), query.download);
         let words = &words_of(query.q.as_deref());
-        let after = match asked::<i64>(cursor) {
+        let after = match asked::<i64>(query.cursor.as_deref()) {
             Ok(At::First) => None,
             Ok(At::After(run)) => Some(run),
             // The run that is right before that page. `None`: it is the first page.

@@ -5,7 +5,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import * as pages from "../../../aula-cloud-client/src/pages.tsx";
-import type { ActivityView, IssuesProps, RunRow } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type {
+  ActivityView,
+  IssuesProps,
+  IssueView,
+  RunRow,
+} from "../../../aula-cloud-client/src/generated/contract.ts";
 import {
   draftInReview,
   history,
@@ -93,7 +98,8 @@ export const HistorySearch = versions(search("Search versions", "equity"));
 export const HistoryNoMatch = versions(search("Search versions", "mortgage"));
 
 // The server searches these lists: a story has the page of a search with the items that match.
-const urlOf = (q: string | null | undefined): string => (q == null ? "/" : `/?q=${encodeURIComponent(q)}`);
+const urlOf = (q: string | null | undefined, view?: string | null | undefined): string =>
+  `/?${new URLSearchParams({ ...(q == null ? {} : { q }), ...(view == null ? {} : { view }) }).toString()}`;
 
 const peopleOf = (q?: string | null | undefined): Story => ({
   render: () => {
@@ -111,7 +117,7 @@ const activityOf = (view: ActivityView, q?: string | null | undefined): Story =>
     <PageStory
       component={pages.Activity}
       name="Activity"
-      url={urlOf(q)}
+      url={urlOf(q, view)}
       props={{ ...activityFrom(view, 0, q), ...bag }}
     />
   ),
@@ -156,31 +162,31 @@ const issuesWith = (q: string, page: IssuesProps): IssuesProps => {
     issues: { ...page.issues, items, total: items.length },
   };
 };
-const issuesOf = (page: IssuesProps, q?: string | null | undefined): Story => ({
+const issuesOf = (page: IssuesProps, q?: string | null | undefined, view?: IssueView | null | undefined): Story => ({
   render: () => {
     const shown = q == null ? page : issuesWith(q, page);
-    return <PageStory component={pages.Issues} name="Issues" url={urlOf(q)} props={{ ...shown, ...bag }} />;
+    return <PageStory component={pages.Issues} name="Issues" url={urlOf(q, view)} props={{ ...shown, ...bag }} />;
   },
 });
 export const Issues = issuesOf(projectIssues);
-export const IssuesClosed = issuesOf(projectIssuesClosed);
+export const IssuesClosed = issuesOf(projectIssuesClosed, null, "closed");
 export const IssuesSearch = issuesOf(projectIssues, "name");
-export const IssuesClosedSearch = issuesOf(projectIssuesClosed, "name");
+export const IssuesClosedSearch = issuesOf(projectIssuesClosed, "name", "closed");
 export const IssuesNoMatch = issuesOf(projectIssues, "mortgage");
 
 /** The browser searches the open issues below a video. The server gives the closed ones. */
-const belowVideo = (of: typeof video, q?: string | null | undefined): Story => ({
-  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} url={urlOf(q)} />,
+const belowVideo = (of: typeof video, q?: string | null | undefined, view?: IssueView | null | undefined): Story => ({
+  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} url={urlOf(q, view)} />,
 });
 /** `of` with `count` closed issues that match. */
 const finding =
   (of: typeof video, count: number): typeof video =>
   (frame) => ({ ...of(frame), closed: { count, page: null } });
 export const VideoIssues = belowVideo(video);
-export const VideoIssuesClosed = belowVideo(withClosed(video, closedOfVideo));
+export const VideoIssuesClosed = belowVideo(withClosed(video, closedOfVideo), null, "closed");
 export const VideoIssuesSearch = belowVideo(finding(video, 1), "clara");
 export const VideoIssuesNoMatch = belowVideo(finding(video, 0), "mortgage");
 /** The comments on the draft, then the issues on the published video. */
 export const VideoOfDraft = belowVideo(videoOfDraft);
 export const VideoOfDraftSearch = belowVideo(finding(videoOfDraft, 1), "ben");
-export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft, closedOfVideo));
+export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft, closedOfVideo), null, "closed");

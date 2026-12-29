@@ -4,6 +4,9 @@ use std::ops::Range;
 use std::str::FromStr;
 
 use aula_cloud_contract::{Page, PageAfter};
+use aula_inertia::{Reply, Request, failure, redirect};
+use axum::http::StatusCode;
+use url::{Position, form_urlencoded};
 
 /// What says why `cursor` is not one of the list.
 fn not_of_list(cursor: &str) -> String {
@@ -44,6 +47,28 @@ pub fn page<T>(
     })
 }
 
+/// The name of the cursor in the query of a page of the web app.
+const CURSOR: &str = "cursor";
+
+/// The page of a list for the cursor in the URL of `request`. The first page has no cursor in its URL. So a cursor of the first
+/// page and one that is not of the list go to the same URL with no cursor. `previous` gives the `previousCursor`.
+pub fn at_url<T>(
+    request: &Request,
+    page: Result<T, String>,
+    previous: impl FnOnce(&T) -> Option<&String>,
+) -> Result<T, Reply> {
+    if !request.url.query_pairs().any(|(name, _)| name == CURSOR) {
+        return page.map_err(|why| failure(StatusCode::BAD_REQUEST, why));
+    }
+    page.ok().filter(|page| previous(page).is_some()).ok_or_else(|| {
+        let others = request.url.query_pairs().filter(|(name, _)| name != CURSOR);
+        let query = form_urlencoded::Serializer::new(String::new()).extend_pairs(others).finish();
+        let mut url = request.url.clone();
+        url.set_query(Some(&query).filter(|query| !query.is_empty()).map(|query| &**query));
+        redirect(&url[Position::BeforePath..])
+    })
+}
+
 /// The start of the cursor of the page after an item, and of the page before one.
 const AFTER: &str = "after:";
 const BEFORE: &str = "before:";
@@ -66,7 +91,8 @@ pub fn asked<K: FromStr>(cursor: Option<&str>) -> Result<Asked<K>, String> {
 }
 
 /// The page of `size` items or less. `items` are those after the item `after`, or the first ones: one more than `size` when
-/// there is a next page. `key` gives the key of an item.
+/// there is a next page. `key` gives the key of an item. A page with no item has no cursor: the web app then shows the first
+/// page.
 pub fn page_after<T, K: ToString>(
     mut items: Vec<T>,
     size: usize,
@@ -78,8 +104,7 @@ pub fn page_after<T, K: ToString>(
     let cursor = |start: &str, key: String| format!("{start}{key}");
     let first = items.first().map(|item| key(item).to_string());
     PageAfter {
-        previous_cursor: after
-            .map(|after| cursor(BEFORE, first.unwrap_or_else(|| after.to_string()))),
+        previous_cursor: first.filter(|_| after.is_some()).map(|key| cursor(BEFORE, key)),
         next_cursor: items.last().filter(|_| more).map(|item| cursor(AFTER, key(item).to_string())),
         items,
     }

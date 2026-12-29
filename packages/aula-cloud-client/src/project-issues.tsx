@@ -5,9 +5,9 @@ import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
 import { clockOf } from "aula-ui/clock";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import { Answer } from "./closed-issues.tsx";
+import { Answer, ISSUE_VIEWS } from "./closed-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
-import type { IssuesProps, IssueView, ListedIssue } from "./generated/contract.ts";
+import type { IssuesProps, ListedIssue } from "./generated/contract.ts";
 import { useClosing } from "./issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
@@ -18,7 +18,7 @@ import { PageControls } from "./page-controls.tsx";
 import { oldParagraph } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
-import { type SEARCH_VISIT, useServerChoice } from "./use-list-search.ts";
+import { useServerList } from "./use-list-search.ts";
 
 /** The issues of a list: of one project, or of all of them. Then a row has the name of its project. */
 type Scope = "project" | "all";
@@ -123,9 +123,8 @@ export function ProjectIssues({
   address,
   archived,
   counts,
-  view,
   issues,
-}: Pick<IssuesProps, "view" | "issues"> & {
+}: Pick<IssuesProps, "issues"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   readonly org: string;
@@ -138,19 +137,16 @@ export function ProjectIssues({
 }) {
   const { close, dialog } = useClosing(capabilities, { org });
   const prompt = usePromptDialog(capabilities);
-  const show = (
-    next: IssueView,
-    q: string | null | undefined,
-    cursor: string | null | undefined,
-    how: typeof SEARCH_VISIT | { readonly preserveState: true },
-  ): void =>
-    void capabilities.inertia.post(
-      "/{org}/actions/issues/show",
-      { org },
-      { address, view: next, query: { q }, cursor },
-      { only: ["issues", "view", "open", "closed", "project", "openItems"], ...how },
-    );
-  const { search, ...choice } = useServerChoice("Search issues", view, (ask, how) => show(ask.view, ask.q, null, how));
+  const {
+    search,
+    shown: view,
+    onCursor,
+    ...choice
+  } = useServerList(capabilities, {
+    name: "Search issues",
+    views: ISSUE_VIEWS,
+    only: ["issues", "open", "closed", "project", "openItems"],
+  });
   const { words } = search;
   return (
     <section aria-label="Issues" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
@@ -235,7 +231,7 @@ export function ProjectIssues({
           ))}
         </LayerCard>
       )}
-      <PageControls page={issues} onCursor={(cursor) => show(view, search.query.q, cursor, { preserveState: true })} />
+      <PageControls page={issues} onCursor={onCursor} />
       {prompt.dialog}
       {dialog}
     </section>

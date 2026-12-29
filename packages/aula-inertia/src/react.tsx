@@ -35,8 +35,15 @@ export type Target<D extends Decl> = (PageLink<D> & { readonly href?: null | und
 export interface Inertia<D extends Decl> {
   href(link: PageLink<D>): string;
   visit(url: string, options?: VisitOptions | null | undefined): void;
-  /** Puts the link in the address bar: no request, no new step in the history, and the page keeps its state. */
-  replace(link: PageLink<D>): void;
+  /** Visits another query of the page on the screen: `names` are the names of the query that the visit is about. The page and
+   * its address bar can change before the answer comes. So the answer keeps each other name as it is then, and cancels a
+   * reload in the background, which is of the old query. */
+  visitQuery(url: string, names: readonly string[], options: VisitOptions): void;
+  /** Puts the link in the address bar: no request, no new step in the history, and the page keeps its state. `onFinish` runs
+   * when the page has the new URL. */
+  replace(link: Target<D>, onFinish?: (() => void) | null | undefined): void;
+  /** The same with a new step in the history. */
+  push(link: Target<D>, onFinish?: (() => void) | null | undefined): void;
   /** Posts the body of an action. The promise ends when the visit ends (Inertia's `onFinish`). */
   post<Path extends keyof D["actions"] & string>(
     action: Path,
@@ -50,23 +57,55 @@ export interface Inertia<D extends Decl> {
 export type InertiaCapability<D extends Decl> = Capability<"inertia", Inertia<D>>;
 
 /** The part of Inertia's router that the capability uses. */
-export type InertiaRouter = Pick<Router, "visit" | "post" | "replace">;
+export type InertiaRouter = Pick<Router, "visit" | "post" | "replace" | "push" | "cancelAll">;
 
 /** The fields of a body, as the payload of Inertia's router. */
 function payloadOf(body: unknown): RequestPayload {
   return typeof body === "object" && body != null ? Object.fromEntries(Object.entries(body)) : {};
 }
 
-/** The capability, over Inertia's router. Only the entry calls it. `router.post` returns nothing:
+/** The path and the query of `here`, with the values that `names` have in the URL `answer`. */
+function queryFrom(answer: string, names: readonly string[], here: string): string {
+  const url = new URL(here);
+  const { pathname, searchParams } = new URL(answer, here);
+  // The answer can be another page, for example that of the sign-in.
+  if (pathname !== url.pathname) return answer;
+  for (const name of names) {
+    const value = searchParams.get(name);
+    if (value == null) url.searchParams.delete(name);
+    else url.searchParams.set(name, value);
+  }
+  return url.pathname + url.search;
+}
+
+/** The capability, over Inertia's router. `here` gives the URL in the address bar. Only the entry calls it. `router.post` returns nothing:
  * the promise of `post` ends in its `onFinish`, after the caller's own `onFinish`. */
-export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter): Inertia<D> {
+export function inertia<D extends Decl>(app: App<D>, router: InertiaRouter, here: () => string): Inertia<D> {
+  const inPage = (link: Target<D>, onFinish: (() => void) | null | undefined) => ({
+    url: link.href ?? href(app, link),
+    preserveState: true,
+    preserveScroll: true,
+    ...(onFinish == null ? {} : { onFinish }),
+  });
   return {
     href: (link) => href(app, link),
     visit: (url, options) => {
       router.visit(url, options ?? {});
     },
-    replace: (link) => {
-      router.replace({ url: href(app, link), preserveState: true, preserveScroll: true });
+    visitQuery: (url, names, options) => {
+      router.visit(url, {
+        ...options,
+        onBeforeUpdate: (page) => {
+          router.cancelAll({ sync: false, prefetch: false });
+          page.url = queryFrom(page.url, names, here());
+        },
+      });
+    },
+    replace: (link, onFinish) => {
+      router.replace(inPage(link, onFinish));
+    },
+    push: (link, onFinish) => {
+      router.push(inPage(link, onFinish));
     },
     post: (action, params, body, options) =>
       new Promise<void>((finished) => {
@@ -85,6 +124,8 @@ type LinkProps<D extends Decl> = {
   readonly capabilities: Capabilities<InertiaCapability<D>>;
   readonly children?: ReactNode | null | undefined;
   readonly onClick?: ((event: MouseEvent<HTMLAnchorElement>) => void) | null | undefined;
+  /** The link is another state of the page on the screen, which has the data already: a plain click makes no request. */
+  readonly inPage?: boolean | null | undefined;
 } & Target<D> &
   Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "onClick" | "children">;
 
@@ -98,10 +139,28 @@ export function visitLink<D extends Decl>(capabilities: Capabilities<InertiaCapa
   return { href: url, onClick: plainClick(() => capabilities.inertia.visit(url)) };
 }
 
+/** The same for a link to another state of the page on the screen, which has the data already: a plain click makes no
+ * request. Then it runs `after`. */
+export function pushLink<D extends Decl>(
+  capabilities: Capabilities<InertiaCapability<D>>,
+  target: Target<D>,
+  after?: (() => void) | null | undefined,
+) {
+  const url = urlOf(capabilities, target);
+  return {
+    href: url,
+    onClick: plainClick(() => {
+      capabilities.inertia.push({ href: url });
+      after?.();
+    }),
+  };
+}
+
 /** An `<a>` with the URL of the link. A plain click visits the page. The props are the link. */
 export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
-  const { capabilities, children, onClick, href: _href, to: _to, params: _params, search: _search, ...anchor } = props;
-  const link = visitLink(capabilities, props);
+  const { capabilities, children, onClick, inPage, ...target } = props;
+  const { href: _href, to: _to, params: _params, search: _search, ...anchor } = target;
+  const link = inPage === true ? pushLink(capabilities, props) : visitLink(capabilities, props);
   return (
     <a
       {...anchor}

@@ -3,9 +3,10 @@
 
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
-    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, DiffFrom,
-    DiffFromKind, DraftIssue, DraftState, OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow,
-    SearchQuery, Squashed, Thread, TopBarLevel, VideoDiffProps,
+    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery,
+    DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftState, DraftsQuery, OrgDraftsProps,
+    OrgPath, ProjectPath, Revision, RunRow, SearchQuery, Squashed, Thread, TopBarLevel,
+    VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
     BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
@@ -18,8 +19,7 @@ use aula_cloud_store::records::{
 };
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::tasks::NO_PERSON;
-use aula_inertia::{Reply, Request, failure, redirect};
-use axum::http::StatusCode;
+use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
 use super::changes::{Before, base_of};
@@ -32,7 +32,7 @@ use super::view::{
 use crate::answer::Failure;
 use crate::builds::errors;
 use crate::issues::{DraftSaid, takes};
-use crate::paging::page;
+use crate::paging::{at_url, page};
 use crate::revisions::ready;
 use crate::server::Server;
 
@@ -46,7 +46,7 @@ const ROWS_OF_PAGE: usize = 10;
 pub fn draft_href(project: &Project, branch: &str) -> String {
     let ProjectPath { org, address } = path_of(project);
     let path = BranchPath { org, address, branch: branch.to_owned() };
-    aula_cloud_contract::DRAFT.href(&path, &())
+    aula_cloud_contract::DRAFT.href(&path, &DraftQuery::default())
 }
 
 fn video_href(project: &Project, branch: &str, link_id: &str) -> String {
@@ -69,7 +69,7 @@ pub async fn drafts(
     view: View,
     _: Request,
     path: ProjectPath,
-    _: SearchQuery,
+    _: DraftsQuery,
 ) -> Result<BranchesProps, Reply> {
     let project = view.project(&path.address).await?;
     let rows = app.server.drafts(&project.id).await?;
@@ -139,7 +139,7 @@ pub async fn draft(
     view: View,
     request: Request,
     path: BranchPath,
-    (): (),
+    _: DraftQuery,
 ) -> Result<BranchProps, Reply> {
     draft_page(&view, &request, &path, None).await
 }
@@ -356,18 +356,9 @@ pub async fn video(
 pub async fn commits(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: BranchPath,
-    (): (),
-) -> Result<CommitsProps, Reply> {
-    commits_page(&view, &path, None).await
-}
-
-/// The page at `cursor` of the commits of a branch.
-pub async fn commits_page(
-    view: &View,
-    path: &BranchPath,
-    cursor: Option<&str>,
+    CommitsQuery { cursor }: CommitsQuery,
 ) -> Result<CommitsProps, Reply> {
     let server = &view.server;
     let project = view.project(&path.address).await?;
@@ -379,8 +370,8 @@ pub async fn commits_page(
     let repository = project.id.repository().clone();
     let log = Log { repository, at: path.branch.clone() };
     let log = server.git.call(log).await?;
-    let page = page(cursor, ROWS_OF_PAGE, log.len(), |range| log[range].to_vec());
-    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let page = page(cursor.as_deref(), ROWS_OF_PAGE, log.len(), |range| log[range].to_vec());
+    let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     let versions = server.store.versions(&project.id).await?;
     let (commits, _) = with_builds(server, &project, &versions, &page.items).await?;
     let title = match path.branch.as_str() {
@@ -394,7 +385,7 @@ pub async fn commits_page(
         org: project.org.to_string(),
         address: project.address.to_string(),
         project_name: project.name,
-        branch: path.branch.clone(),
+        branch: path.branch,
         commits: page.map(|_| commits),
     })
 }

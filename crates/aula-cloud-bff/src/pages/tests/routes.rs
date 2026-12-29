@@ -63,9 +63,6 @@ impl Examples<'_> {
                     $params,
                 )
             };
-            ($row:ident, $params:expr, $query:expr) => {
-                link(|params| $row.href(params, &$query), |path| $row.read(path), $params)
-            };
         }
         macro_rules! endpoint {
             ($row:ident, $params:expr) => {
@@ -96,25 +93,25 @@ impl Examples<'_> {
         let file = |path: &str| FilePath { path: path.to_owned() };
         match name {
             Name::ORGS => page!(ORGS, ()),
-            Name::VIDEOS => page!(VIDEOS, of_org(), SearchQuery { q: None }),
+            Name::VIDEOS => page!(VIDEOS, of_org()),
             Name::PROJECT => page!(PROJECT, ProjectPath { org, address }),
-            Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }, SearchQuery { q: None }),
+            Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
             Name::REVISION_VIDEO => {
                 let params =
                     RevisionVideoPath { org, address, revision: 1, local_id: video, branch };
-                page!(REVISION_VIDEO, params, VideoQuery::default())
+                page!(REVISION_VIDEO, params)
             }
             Name::DRAFT_VIDEO_CHANGES => {
                 page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, link_id, branch })
             }
             Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
             Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
-            Name::HISTORY => page!(HISTORY, ProjectPath { org, address }, SearchQuery { q: None }),
+            Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
                 let params = VersionVideoPath { org, address, version: 1, local_id: video };
-                page!(VERSION_VIDEO, params, VideoQuery::default())
+                page!(VERSION_VIDEO, params)
             }
             Name::VERSION_VIDEO_CHANGES => {
                 page!(
@@ -122,7 +119,7 @@ impl Examples<'_> {
                     VersionChangesPath { org, address, version: 1, link_id }
                 )
             }
-            Name::ISSUES => page!(ISSUES, ProjectPath { org, address }, SearchQuery { q: None }),
+            Name::ISSUES => page!(ISSUES, ProjectPath { org, address }),
             Name::DOWNLOADS => page!(DOWNLOADS, ProjectPath { org, address }),
             Name::PROJECT_SETTINGS => page!(PROJECT_SETTINGS, ProjectPath { org, address }),
             Name::TREE_ROOT => page!(TREE_ROOT, ProjectPath { org, address }),
@@ -134,11 +131,11 @@ impl Examples<'_> {
             Name::RUN => page!(RUN, RunPath { org, address, run }),
             Name::RUNS => page!(RUNS, of_org()),
             Name::ACTIVITY => page!(ACTIVITY, of_org()),
-            Name::ORG_DRAFTS => page!(ORG_DRAFTS, of_org(), SearchQuery { q: None }),
-            Name::ORG_ISSUES => page!(ORG_ISSUES, of_org(), SearchQuery { q: None }),
-            Name::NARRATION => page!(NARRATION, of_org(), NarrationQuery::default()),
+            Name::ORG_DRAFTS => page!(ORG_DRAFTS, of_org()),
+            Name::ORG_ISSUES => page!(ORG_ISSUES, of_org()),
+            Name::NARRATION => page!(NARRATION, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
-            Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery::default()),
+            Name::WATCH => page!(WATCH, WatchPath { org, link_id }),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -152,20 +149,10 @@ impl Examples<'_> {
             Name::CLOSE_ISSUE => action!(CLOSE_ISSUE),
             Name::START_THREAD => action!(START_THREAD),
             Name::WRITE_MESSAGE => action!(WRITE_MESSAGE),
-            Name::SHOW_VIDEO_ISSUES => action!(SHOW_VIDEO_ISSUES),
-            Name::SHOW_COMMITS => action!(SHOW_COMMITS),
-            Name::SHOW_RUNS => action!(SHOW_RUNS),
-            Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
-            Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),
-            Name::SHOW_NARRATION => action!(SHOW_NARRATION),
-            Name::SHOW_PEOPLE => action!(SHOW_PEOPLE),
-            Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
             Name::RETRY_RUN => action!(RETRY_RUN),
             Name::STOP_RUN => action!(STOP_RUN),
             Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
-            Name::SHOW_ISSUES => action!(SHOW_ISSUES),
-            Name::SHOW_DOWNLOADS => action!(SHOW_DOWNLOADS),
             Name::SET_CODE_MODE => action!(SET_CODE_MODE),
             Name::SIGN_OUT => action_of_app!(SIGN_OUT),
             Name::HEALTH => endpoint!(HEALTH, ()),

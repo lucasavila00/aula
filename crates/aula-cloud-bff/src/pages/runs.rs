@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use aula_cloud_contract::{
-    COMMIT, CommitPath, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps, QueuedRun,
-    RAW_RUN_LOG, RUN_LOG, RunDetail, RunPath, RunProps, RunQueue, RunRow, RunsProps, SearchQuery,
+    COMMIT, CommitPath, ListQuery, OrgPath, PROJECT_RUNS, ProjectPath, ProjectRunsProps, QueuedRun,
+    RAW_RUN_LOG, RUN_LOG, RunDetail, RunPath, RunProps, RunQuery, RunQueue, RunRow, RunsProps,
     ShownWarnings, TaskKind, TopBarLevel,
 };
 use aula_cloud_store::activity::platform;
@@ -12,43 +12,34 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_contract::Finding;
-use aula_inertia::{Reply, Request, failure};
-use axum::http::StatusCode;
+use aula_inertia::{Reply, Request};
 use chrono::Utc;
 
 use super::WebApp;
 use super::downloads::download_href;
 use super::view::{View, missing, page_head, path_of};
 use crate::builds::{errors, summary_of};
-use crate::paging::page;
+use crate::paging::{at_url, page};
 use crate::runs::ListedRun;
 use crate::search::words_of;
 
-/// The runs of all the projects of the organization.
+/// The runs of all the projects of the organization. The runs of the other organizations are in the
+/// same queue, and the page does not show them: it counts them only in `running`. The query keeps some of the runs that ended: the
+/// browser searches the queue, which it has in full.
 pub async fn runs(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     _: OrgPath,
-    query: SearchQuery,
-) -> Result<RunsProps, Reply> {
-    runs_page(&view, &query, None).await
-}
-
-/// The page at `cursor` of the runs of all the projects of the organization. The runs of the other organizations are in the
-/// same queue, and the page does not show them: it counts them only in `running`. `query` keeps some of the runs that ended: the
-/// browser searches the queue, which it has in full.
-pub async fn runs_page(
-    view: &View,
-    query: &SearchQuery,
-    cursor: Option<&str>,
+    ListQuery { q, cursor }: ListQuery,
 ) -> Result<RunsProps, Reply> {
     let (server, org) = (&view.server, &view.member.org.id);
     let mut queue = server.queue().await?;
     let of_org = server.store.projects(org).await?;
     queue.retain(|run| of_org.iter().any(|project| project.id == run.project));
-    let page = server.ended_runs(org, None, &words_of(query.q.as_deref()), cursor).await?;
-    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let words = words_of(q.as_deref());
+    let page = server.ended_runs(org, None, &words, cursor.as_deref()).await?;
+    let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     let mut projects = HashMap::new();
     for project in server.readable_projects(&view.member.reader()).await? {
         if queue.iter().chain(&page.items).any(|run| run.project == project.id) {
@@ -70,7 +61,7 @@ pub async fn runs_page(
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,
-        queue: queue_with(view, shown.collect()).await?,
+        queue: queue_with(&view, shown.collect()).await?,
         // `row` gives none for a run whose project was archived after the read of the runs.
         runs: page.map(|runs| runs.iter().filter_map(row).collect()),
     })
@@ -81,36 +72,25 @@ async fn queue_with(view: &View, runs: Vec<QueuedRun>) -> Result<RunQueue, Reply
     Ok(RunQueue { running: view.server.running_runs().await?, runs })
 }
 
-/// The runs of one project.
+/// The runs of one project. The query is as in [`runs`].
 pub async fn project_runs(
     _: WebApp,
     view: View,
-    _: Request,
+    request: Request,
     path: ProjectPath,
-    query: SearchQuery,
-) -> Result<ProjectRunsProps, Reply> {
-    project_runs_page(&view, &path, &query, None).await
-}
-
-/// The page at `cursor` of the runs of one project. `query` is as in [`runs_page`].
-pub async fn project_runs_page(
-    view: &View,
-    path: &ProjectPath,
-    query: &SearchQuery,
-    cursor: Option<&str>,
+    ListQuery { q, cursor }: ListQuery,
 ) -> Result<ProjectRunsProps, Reply> {
     let (server, project) = (&view.server, view.project(&path.address).await?);
     let queue = server.queue().await?.into_iter().filter(|run| run.project == project.id);
     let queue = queue.map(|run| QueuedRun::Shown { run: Box::new(row_of(&project, &run)) });
-    let page = server
-        .ended_runs(&view.member.org.id, Some(&project.id), &words_of(query.q.as_deref()), cursor)
-        .await?;
-    let page = page.map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let (org, words) = (&view.member.org.id, words_of(q.as_deref()));
+    let page = server.ended_runs(org, Some(&project.id), &words, cursor.as_deref()).await?;
+    let page = at_url(&request, page, |page| page.previous_cursor.as_ref())?;
     Ok(ProjectRunsProps {
         bar: view.bar_of_project(&project),
         head: page_head(&["Runs", &project.name]),
         project: view.head_of(&project).await?,
-        queue: queue_with(view, queue.collect()).await?,
+        queue: queue_with(&view, queue.collect()).await?,
         runs: page.map(|runs| rows_of(&project, &runs)),
     })
 }
@@ -167,16 +147,6 @@ fn milliseconds_of(run: &ListedRun) -> Option<i64> {
     Some((end - start).num_milliseconds())
 }
 
-pub async fn run(
-    _: WebApp,
-    view: View,
-    _: Request,
-    path: RunPath,
-    (): (),
-) -> Result<RunProps, Reply> {
-    run_page(&view, &path, 0, None).await
-}
-
 /// The project and the run at `path`, for a person who can open its page.
 pub async fn at(view: &View, path: &RunPath) -> Result<(Project, ListedRun), Reply> {
     let project = view.project(&path.address).await?;
@@ -187,41 +157,39 @@ pub async fn at(view: &View, path: &RunPath) -> Result<(Project, ListedRun), Rep
 /// The most warnings that the page of a run shows at a time.
 const WARNINGS_OF_PAGE: usize = 10;
 
-/// The page at `cursor` of the group `group` of the warnings `all`.
+/// The groups of the warnings `all`, and the page at `cursor` of the open one.
 fn shown_warnings(
     all: &[Finding],
-    group: usize,
-    cursor: Option<&str>,
+    RunQuery { group, cursor }: &RunQuery,
 ) -> Result<ShownWarnings, String> {
     let groups = summary_of(all);
-    let of = groups.get(group);
-    if of.is_none() && group > 0 {
-        return Err(format!("the run has no group {group} of warnings"));
-    }
-    let of_group =
-        |one: &&Finding| of.is_none_or(|of| one.video == of.video && one.rule == of.rule);
+    let Some(group) = *group else { return Ok(ShownWarnings { groups, page: None }) };
+    let of =
+        groups.get(group).ok_or_else(|| format!("the run has no group {group} of warnings"))?;
+    let of_group = |one: &&Finding| one.video == of.video && one.rule == of.rule;
     let kept: Vec<_> = all.iter().filter(of_group).cloned().collect();
-    let page = page(cursor, WARNINGS_OF_PAGE, kept.len(), |range| kept[range].to_vec())?;
-    Ok(ShownWarnings { groups, group, page })
+    let page = page(cursor.as_deref(), WARNINGS_OF_PAGE, kept.len(), |range| kept[range].to_vec())?;
+    Ok(ShownWarnings { groups, page: Some(page) })
 }
 
-/// One run: its state, its errors, and the page at `cursor` of the group `group` of its warnings. The page asks for its log
-/// (`run_log.rs`).
-pub async fn run_page(
-    view: &View,
-    path: &RunPath,
-    group: usize,
-    cursor: Option<&str>,
+/// One run: its state, its errors and its warnings. The page asks for its log (`run_log.rs`).
+pub async fn run(
+    _: WebApp,
+    view: View,
+    request: Request,
+    path: RunPath,
+    query: RunQuery,
 ) -> Result<RunProps, Reply> {
     let server = &view.server;
-    let (project, run) = at(view, path).await?;
+    let (project, run) = at(&view, &path).await?;
     let report = server.report(run.report.as_deref()).await?;
     let warnings = report.as_ref().map_or(&[][..], |report| &report.warnings);
-    let warnings = shown_warnings(warnings, group, cursor)
-        .map_err(|why| failure(StatusCode::BAD_REQUEST, why))?;
+    let warnings = at_url(&request, shown_warnings(warnings, &query), |shown| {
+        shown.page.as_ref()?.previous_cursor.as_ref()
+    })?;
     let level = TopBarLevel {
         title: "Runs".to_owned(),
-        href: PROJECT_RUNS.href(&path_of(&project), &SearchQuery::default()),
+        href: PROJECT_RUNS.href(&path_of(&project), &ListQuery::default()),
     };
     Ok(RunProps {
         bar: view.bar_in_level(&project, level),
@@ -232,8 +200,8 @@ pub async fn run_page(
             row: row_of(&project, &run),
             errors: errors(report.as_ref()).to_vec(),
             stopped_by: run.stopped_by,
-            log: RUN_LOG.href(path),
-            raw_log: RAW_RUN_LOG.href(path),
+            log: RUN_LOG.href(&path),
+            raw_log: RAW_RUN_LOG.href(&path),
         },
         commit: run.commit,
     })

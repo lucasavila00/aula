@@ -876,7 +876,7 @@ const place = (draft: StoryDraft, at: number): Place => {
 
 /** The most warnings of the page of a run. */
 const PAGE = 10;
-/** The warnings of a run as the server gives them first: `shown_warnings` of
+/** The warnings of a run with no open group, as the server gives them: `shown_warnings` of
  * `crates/aula-cloud-bff/src/pages/builds.rs`. */
 const shownWarnings = (all: readonly Finding[]): RunProps["warnings"] => {
   const counts = new Map<string, RunProps["warnings"]["groups"][number]>();
@@ -884,19 +884,24 @@ const shownWarnings = (all: readonly Finding[]): RunProps["warnings"] => {
     const key = JSON.stringify([video, rule]);
     counts.set(key, { video, rule, count: (counts.get(key)?.count ?? 0) + 1 });
   }
-  const groups = [...counts.values()].toSorted((a, b) => b.count - a.count);
-  const [first] = groups;
-  const items = first == null ? all : all.filter(({ video, rule }) => video === first.video && rule === first.rule);
+  return { groups: [...counts.values()].toSorted((a, b) => b.count - a.count), page: null };
+};
+/** The page of a run with its first group of warnings open: its URL has `?group=0`. */
+const withFirstGroup = (page: RunProps, all: readonly Finding[]): RunProps => {
+  const first = page.warnings.groups[0];
+  const items = all.filter(({ video, rule }) => video === first?.video && rule === first?.rule);
   return {
-    groups,
-    group: 0,
-    page: {
-      items: items.slice(0, PAGE),
-      total: items.length,
-      start: 0,
-      size: PAGE,
-      previousCursor: null,
-      nextCursor: items.length > PAGE ? String(PAGE) : null,
+    ...page,
+    warnings: {
+      ...page.warnings,
+      page: {
+        items: items.slice(0, PAGE),
+        total: items.length,
+        start: 0,
+        size: PAGE,
+        previousCursor: null,
+        nextCursor: items.length > PAGE ? String(PAGE) : null,
+      },
     },
   };
 };
@@ -1134,6 +1139,10 @@ export const logHttp =
 export const runPassed = runPage(passedLast);
 /** The speech server spoke a part of its sentences. */
 export const runManyWarnings = runPage(manyWarnings);
+export const runWarningsOpen = withFirstGroup(
+  runManyWarnings,
+  manyWarnings.commit.runs.at(-1)?.recorded?.warnings ?? [],
+);
 export const runWarnings = runPage(someWarnings);
 export const runFailedInCheck = runPage(failedInCheck);
 export const runFailedInPackages = runPage(failedInPackages);

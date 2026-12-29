@@ -1,6 +1,7 @@
 //! The search of the lists that have pages: People, Downloads, the two pages of the runs, the
 //! issues, and Activity.
 
+use super::archived::DRAFT;
 use super::strangers::Finance;
 use super::*;
 
@@ -27,11 +28,10 @@ fn found(props: &Value, prop: &str, field: &str) -> Found {
     }
 }
 
-/// A list with a search: its page, its action, its prop and the field that the test reads.
+/// A list with a search: its page, its prop and the field that the test reads.
 pub struct List<'a> {
     pub install: &'a Install,
     pub page: &'a str,
-    pub action: &'a str,
     pub prop: &'a str,
     pub field: &'a str,
 }
@@ -47,23 +47,11 @@ impl List<'_> {
         found(&props, self.prop, self.field)
     }
 
-    /// The page at `cursor` of the rows that `search` finds. The URL of the page keeps the search.
-    async fn shows(&self, search: &str, cursor: &Value) -> Found {
-        let mut body = json!({ "query": { "q": search }, "cursor": cursor });
-        if self.action == "runs/show" || self.action == "downloads/show" {
-            let of_project = self.page.contains("/projects/");
-            body["address"] = if of_project { json!("finance") } else { json!(null) };
-        }
-        if self.action == "issues/show" {
-            body["address"] = json!("finance");
-            body["view"] = json!("open");
-        }
-        let (status, page) = self.install.act(self.action, body).await;
-        assert_eq!(
-            (status, &page["url"]),
-            (StatusCode::OK, &json!(format!("{}?q={search}", self.page)))
-        );
-        found(&page["props"], self.prop, self.field)
+    /// The page at `cursor` of the rows that `search` finds, and its URL.
+    async fn shows(&self, search: &str, cursor: &Value) -> (String, Found) {
+        let page = at(&format!("{}?q={search}", self.page), cursor);
+        let (url, props) = self.install.visit("ana", &page).await;
+        (url, found(&props, self.prop, self.field))
     }
 
     /// `search` finds the rows `all`, in pages of `size`, forward and back.
@@ -75,14 +63,17 @@ impl List<'_> {
             assert_eq!(page.rows, *rows, "{search}: page {at}");
             assert_eq!(page.next.is_null(), at + 1 == pages.len());
             if !page.next.is_null() {
-                page = self.shows(search, &page.next).await;
+                page = self.shows(search, &page.next).await.1;
             }
         }
+        let mut url = String::new();
         for rows in pages.iter().rev().skip(1) {
-            page = self.shows(search, &page.previous).await;
+            (url, page) = self.shows(search, &page.previous).await;
             assert_eq!(page.rows, *rows, "{search}: back");
         }
         assert!(page.previous.is_null());
+        // The first page has no cursor in its URL.
+        assert_eq!(url, format!("{}?q={search}", self.page));
     }
 }
 
@@ -98,13 +89,7 @@ async fn the_people_by_their_email() {
     install
         .sql("UPDATE people SET email = 'zoë.müller@example.com' WHERE id = 'person-10'; DELETE FROM members WHERE person = 'gone'")
         .await;
-    let people = List {
-        install: &install,
-        page: "/acme/people",
-        action: "people/show",
-        prop: "people",
-        field: "email",
-    };
+    let people = List { install: &install, page: "/acme/people", prop: "people", field: "email" };
     for search in ["muller%20ZOE", "M%C3%9CLLER", "zoe%CC%88", "%20zoe,%20", "zo%C3%AB%25"] {
         assert_eq!(people.finds(search).await, ["zoë.müller@example.com"], "{search}");
     }
@@ -115,11 +100,12 @@ async fn the_people_by_their_email() {
     people.finds_in_pages("person", &all, 10).await;
 
     // A change of a level keeps the search, and shows the page with the person.
-    let set = json!({ "person": "person-21", "level": "admin", "query": { "q": "person" } });
-    let (_, page) = install.act("people/level", set).await;
-    assert_eq!(page["url"], "/acme/people?q=person");
-    assert_eq!(page["props"]["people"]["start"], 10);
-    assert_eq!(page["props"]["people"]["items"][0]["level"], "admin");
+    let set = json!({ "person": "person-21", "level": "admin", "q": "person" });
+    let there = "/acme/people?cursor=10&q=person";
+    assert_eq!(install.act("people/level", set).await, (StatusCode::SEE_OTHER, json!(there)));
+    let (_, props) = install.page(there).await;
+    assert_eq!(props["people"]["start"], 10);
+    assert_eq!(props["people"]["items"][0]["level"], "admin");
 }
 
 /// Each run of a build has a number, a subject, a branch and a person. A list of the organization has the project too.
@@ -150,7 +136,7 @@ async fn the_runs_by_what_a_row_shows() {
     let even: Vec<_> = even.iter().map(i64::to_string).collect();
     install.sql("UPDATE projects SET name = 'Finanças'").await;
     for page in ["/acme/runs", "/acme/projects/finance/runs"] {
-        let runs = List { install, page, action: "runs/show", prop: "runs", field: "run" };
+        let runs = List { install, page, prop: "runs", field: "run" };
         let film_run = [film.run.to_string()];
         for search in ["bonds%20720P", "nova%20v1%20fps", &format!("download%20{}", film.id)] {
             assert_eq!(runs.finds(search).await, film_run, "{search}");
@@ -162,8 +148,7 @@ async fn the_runs_by_what_a_row_shows() {
         }
         List { field: "run", ..subject }.finds_in_pages("even", &even, 50).await;
     }
-    let of_org =
-        |field| List { install, page: "/acme/runs", action: "runs/show", prop: "runs", field };
+    let of_org = |field| List { install, page: "/acme/runs", prop: "runs", field };
     assert_eq!(of_org("detail").finds("financas%20second").await, ["second"]);
     let of_project = List { page: "/acme/projects/finance/runs", ..of_org("detail") };
     assert_eq!(of_project.finds("financas%20second").await, NONE);
@@ -182,7 +167,7 @@ async fn the_downloads_by_what_a_row_shows() {
     install.asks_for(json!({ "link": install.link_of("loans").await })).await;
     install.all_pass().await;
     let page = "/acme/projects/finance/downloads";
-    let files = List { install, page, action: "downloads/show", prop: "downloads", field: "id" };
+    let files = List { install, page, prop: "downloads", field: "id" };
     let id = [film.id.to_string()];
     for search in ["BONDS", "720p%20bonds", "ana%20nova%20720%20v1"] {
         assert_eq!(files.finds(search).await, id, "{search}");
@@ -193,8 +178,8 @@ async fn the_downloads_by_what_a_row_shows() {
     assert_eq!(files.finds(&format!("loans&download={}", film.id)).await, NONE);
 
     // In Activity, a row has the number of the download only with code mode on.
-    let page = "/acme/activity";
-    let asked = List { install, page, action: "activity/show", prop: "activity", field: "person" };
+    let activity = "/acme/activity";
+    let asked = List { install, page: activity, prop: "activity", field: "person" };
     assert_eq!(asked.finds("bonds%20720p").await, [ANA]);
     let number = format!("download%20{}", film.id);
     assert_eq!(asked.finds(&number).await, NONE);
@@ -220,6 +205,20 @@ async fn the_downloads_by_what_a_row_shows() {
         sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
     let even: Vec<_> = even.iter().map(i64::to_string).collect();
     files.finds_in_pages("even", &even, 20).await;
+
+    // Retry on each download of the last page: that page has none then, and goes to the first one.
+    let first = format!("{page}?q=even");
+    let (_, props) = install.page(&first).await;
+    let last = at(&first, &props["downloads"]["nextCursor"]);
+    let (_, props) = install.page(&last).await;
+    let rows = props["downloads"]["items"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let retry = json!({ "run": row["run"], "back": last });
+        assert_eq!(install.act("run/retry", retry).await, (StatusCode::SEE_OTHER, json!(last)));
+    }
+    let (url, props) = install.visit("ana", &last).await;
+    assert_eq!((url, props["downloads"]["items"].as_array().unwrap().len()), (first, 20));
 }
 
 /// A project has an issue that a draft closes, one of a video that is gone, two closed ones, and 60 more open ones.
@@ -245,7 +244,7 @@ async fn the_issues_by_what_a_row_shows() {
         )
         .await;
     let page = "/acme/projects/finance/issues";
-    let issues = List { install, page, action: "issues/show", prop: "issues", field: "text" };
+    let issues = List { install, page, prop: "issues", field: "text" };
     for (search, found) in [
         ("FAST%20bonds", "Too fast."),
         ("interest%20ana", "Too fast."),
@@ -264,17 +263,16 @@ async fn the_issues_by_what_a_row_shows() {
 
     // The closed ones, with their answer. The two numbers are of the search.
     let closed = async |search: &str| {
-        let body = json!({ "address": "finance", "view": "closed", "query": { "q": search }, "cursor": null });
-        let props = install.act("issues/show", body).await.1["props"].take();
+        let (_, props) = install.page(&format!("{page}?view=closed&q={search}")).await;
         (found(&props, "issues", "text").rows, json!([props["open"], props["closed"]]))
     };
     let rows = |rows: &[&str]| rows.iter().map(|&row| row.to_owned()).collect::<Vec<_>>();
     let both = rows(&["Slower.", "Show the rate."]);
     assert_eq!(closed("").await, (both.clone(), json!([2, 2])));
     assert_eq!(closed("bonds").await, (both, json!([1, 2])));
-    assert_eq!(closed("bruno%").await, (rows(&["Slower."]), json!([1, 1])));
-    assert_eq!(closed("next says").await, (rows(&["Slower."]), json!([0, 1])));
-    assert_eq!(closed("version 1 film").await, (rows(&["Show the rate."]), json!([0, 1])));
+    assert_eq!(closed("bruno%25").await, (rows(&["Slower."]), json!([1, 1])));
+    assert_eq!(closed("next%20says").await, (rows(&["Slower."]), json!([0, 1])));
+    assert_eq!(closed("version%201%20film").await, (rows(&["Show the rate."]), json!([0, 1])));
     // The tab has the number of all the open ones.
     let (_, props) = install.page(&format!("{page}?q=swaps")).await;
     assert_eq!(
@@ -284,23 +282,22 @@ async fn the_issues_by_what_a_row_shows() {
 
     // Below the video, a row shows no title of the video and no name of a draft.
     let link = install.video("finance", "bonds").await;
-    let below = async |view: &str, search: &str| {
-        let body = json!({ "link": link, "view": view, "query": { "q": search }, "cursor": null });
-        let mut page = install.act("issues/of-video", body).await.1;
-        assert_eq!(page["props"]["issues"].as_array().unwrap().len(), 1);
-        page["props"]["closed"].take()
+    let below = async |query: &str| {
+        let (_, mut props) = install.page(&format!("{link}?{query}")).await;
+        assert_eq!(props["issues"].as_array().unwrap().len(), 1);
+        props["closed"].take()
     };
     for (search, found) in [("next%20BRUNO", "Slower."), ("version%201%20rate", "Show the rate.")] {
-        let (_, props) = install.page(&format!("{link}?q={search}")).await;
-        assert_eq!(props["closed"], json!({ "count": 1, "page": null }), "{search}");
-        let search = search.replace("%20", " ");
-        assert_eq!(below("open", &search).await, props["closed"]);
-        let closed = below("closed", &search).await;
+        let count = json!({ "count": 1, "page": null });
+        for view in ["", "&view=open"] {
+            assert_eq!(below(&format!("q={search}{view}")).await, count, "{search}");
+        }
+        let closed = below(&format!("q={search}&view=closed")).await;
         assert_eq!((&closed["count"], &closed["page"]["total"]), (&json!(1), &json!(1)));
         assert_eq!(closed["page"]["items"][0]["text"], found);
     }
     for search in ["bonds", "film"] {
-        assert_eq!(below("closed", search).await["count"], 0, "{search}");
+        assert_eq!(below(&format!("view=closed&q={search}")).await["count"], 0, "{search}");
     }
 
     install
@@ -342,14 +339,13 @@ async fn the_activity_by_the_names_in_a_row() {
     act("ana", "project/rename", new).await;
 
     let shown = async |view: &str, search: &str, cursor: &Value| {
-        let body = json!({ "view": view, "query": { "q": search }, "cursor": cursor });
-        let (status, page) = install.act("activity/show", body).await;
-        assert_eq!(status, StatusCode::OK);
-        let rows = page["props"]["activity"]["items"].as_array().unwrap().iter();
+        let page = format!("/acme/activity?view={view}&q={search}");
+        let (_, props) = install.page(&at(&page, cursor)).await;
+        let rows = props["activity"]["items"].as_array().unwrap().iter();
         let rows: Vec<_> = rows
             .map(|row| (row["text"].as_str().unwrap().to_owned(), row["times"].as_u64().unwrap()))
             .collect();
-        (rows, page["props"]["activity"]["nextCursor"].clone())
+        (rows, props["activity"]["nextCursor"].clone())
     };
     let row = |text: &str, times| (text.to_owned(), times);
     let first = json!(null);
@@ -359,24 +355,23 @@ async fn the_activity_by_the_names_in_a_row() {
 
     // The actions of Bruno do not have the words, so the three pushes are one row, also in the list of all.
     let all = [renamed.clone(), pushes, created];
-    assert_eq!(shown("all", "INTRO finance", &first).await.0, all);
+    assert_eq!(shown("all", "INTRO%20finance", &first).await.0, all);
     // The old and the new names, with and without the accent.
     assert_eq!(shown("mine", "inicio", &first).await.0, [renamed]);
     let project = row("renamed the project finance to Money", 1);
-    assert_eq!(shown("mine", "money finance", &first).await.0.last(), Some(&project));
+    assert_eq!(shown("mine", "money%20finance", &first).await.0.last(), Some(&project));
     // The person. Mine has no action of another one.
     assert_eq!(
-        shown("all", "bruno second", &first).await.0,
+        shown("all", "bruno%20second", &first).await.0,
         [row("created the project second", 1)]
     );
     assert_eq!(shown("mine", "bruno", &first).await.0, []);
     // The words of aula are not a name.
     assert_eq!(shown("all", "renamed", &first).await.0, []);
 
-    // The page opens with Mine, and keeps the text.
-    let (_, props) = install.page("/acme/activity?q=inicio").await;
-    assert_eq!(props["view"], json!("mine"));
-    assert_eq!(props["activity"]["items"].as_array().unwrap().len(), 1);
+    // The page opens with Mine.
+    let of_ana = install.page("/acme/activity").await.1["activity"].take();
+    assert_eq!(of_ana, install.activity_of("ana", "mine").await["activity"]);
 
     // The pages of a search.
     for n in 0..12 {
@@ -398,4 +393,64 @@ async fn the_activity_by_the_names_in_a_row() {
     let (rows, next) = shown("all", "row", &next).await;
     let last = [row("created the project Row 1", 1), row("created the project Row 0", 1)];
     assert_eq!((rows, next), (last.to_vec(), json!(null)));
+}
+
+/// Each list in pages. A cursor that is not of the list, and one of its first page, go to the same URL with no cursor. A value
+/// that a filter does not have is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wrong_cursor_and_a_wrong_filter_in_the_url() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let link = install.video("finance", "bonds").await;
+    let project = "/acme/projects/finance";
+    let answer = async |url: &str| {
+        let answer = install.sees("ana", url).await;
+        (answer.status, answer.header("location").map(str::to_owned))
+    };
+    let run = format!("{project}/runs/{}", finance.run);
+    for page in [
+        "/acme/issues?q=a%20b",
+        "/acme/activity?view=all",
+        "/acme/narration?person=ana",
+        "/acme/people",
+        "/acme/runs",
+        &format!("{project}/runs"),
+        &format!("{project}/issues?q=b&view=closed"),
+        &format!("{project}/downloads?download=7"),
+        &format!("{project}/commits/{DRAFT}"),
+        &format!("{project}/revisions/1/videos/bonds/{DRAFT}?view=closed&commentsView=closed"),
+        &format!("{link}?q=b&view=closed"),
+    ] {
+        assert_eq!(answer(page).await, (StatusCode::OK, None), "{page}");
+        for cursor in ["7", "after:x", "before:0", "0", ""] {
+            // `+` is a space in a query.
+            let first = (StatusCode::SEE_OTHER, Some(page.replace("%20", "+")));
+            assert_eq!(answer(&at(page, &json!(cursor))).await, first, "{page}: {cursor}");
+        }
+    }
+    for wrong in [
+        "/acme?view=none",
+        "/acme/activity?view=open",
+        &format!("{project}/drafts?view=active"),
+        &format!("{project}/drafts/{DRAFT}?tab=none"),
+        &format!("{project}/drafts/{DRAFT}?commentsView=none"),
+        &format!("{project}/history/1?tab=none"),
+        &format!("{project}/issues?view=mine"),
+        &format!("{project}/downloads?download=a"),
+        &format!("{link}?view=none"),
+        "/acme/narration?person=nobody",
+        &format!("{run}?group=a"),
+        // The run has no warnings.
+        &format!("{run}?group=0"),
+    ] {
+        assert_eq!(answer(wrong).await.0, StatusCode::BAD_REQUEST, "{wrong}");
+    }
+
+    // A refused text shows the page of a list that is shorter now, with why.
+    let commit = &finance.main;
+    let empty = json!({ "address": "finance", "commit": commit, "localId": "bonds", "chapter": "one", "number": 1,
+        "text": " ", "back": format!("{link}?view=closed&cursor=50") });
+    let (status, page) = install.act("issue/write", empty).await;
+    assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(format!("{link}?view=closed"))));
+    assert_eq!(page["props"]["errors"]["text"], "Write what must change.");
 }

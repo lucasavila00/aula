@@ -22,5 +22,8 @@ export const Empty: Story = { args: downloadsEmpty };
 export const AllStates: Story = { args: downloadsAllStates };
 /** With code mode off: no number and no run. */
 export const Plain: Story = { args: downloadsPlain };
-export const OneDownload: Story = { args: downloadsOne };
+export const OneDownload: Story = {
+  args: downloadsOne,
+  render: (args) => <PageStory component={Downloads} name="Downloads" url="/?download=124" props={args} />,
+};
 export const LongNames: Story = { args: downloadsLongNames };

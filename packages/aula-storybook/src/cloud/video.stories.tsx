@@ -61,17 +61,22 @@ export const OfClosedDraft: Story = { args: videoOfClosedDraft, play: paintPlaye
 export const OfVersion: Story = { args: videoOfVersion, play: paintPlayer };
 
 /** The page of the video of the happy path, with the props `of`. */
-const withVideo = (of: typeof video, more?: Partial<Story> | null | undefined): Story => ({
+const withVideo = (
+  of: typeof video,
+  more?: Partial<Story> | null | undefined,
+  url?: string | null | undefined,
+): Story => ({
   args: videoTypical,
-  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} />,
+  render: (_, { globals }) => <VideoPage of={of} mode={modeOf(globals)} url={url} />,
   ...more,
 });
+const CLOSED = "/?view=closed";
 /** The closed issues: one that a person closed, and two that a draft fixed. */
-export const ClosedIssues = withVideo(withClosed(video, closedOfVideo));
+export const ClosedIssues = withVideo(withClosed(video, closedOfVideo), null, CLOSED);
 /** The first page of 120 closed issues. */
-export const ManyClosedIssues = withVideo(videoManyClosed);
+export const ManyClosedIssues = withVideo(videoManyClosed, null, CLOSED);
 /** The closed issues on the published video, below the video of the draft. */
-export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft, closedOfVideo));
+export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft, closedOfVideo), null, CLOSED);
 export const NoIssue = withVideo(videoNoIssue);
 /** Twenty issues. */
 export const ManyIssues = withVideo(videoManyIssues);
