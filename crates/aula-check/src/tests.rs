@@ -345,6 +345,7 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
         ipa: vec![],
         sentences: vec![0],
         sentence_pause: 0.25,
+        says: vec![],
     };
     let said = SnapshotVideo {
         checked: video,

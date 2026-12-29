@@ -1,2 +1,4 @@
 # The web page, built from packages/aula-player (`pnpm --filter aula-player build`).
 site/
+# The page of the sounds of `aula speak` and of `aula music`, from the same package.
+sounds/

@@ -183,20 +183,25 @@ fn passes_of(
     CheckedPasses { chapter, text, read, rules, order: None, unspoken: Vec::new() }
 }
 
-/// The check of `call`.
-///
-/// 1. It reads the chapters at the same time. `narrator` makes the script of the video from their texts. With no error in
-///    the texts, `known` gets the two.
-/// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
-///    the cues of the chapters to draw.
-/// 3. With no error in the video, it draws those chapters.
-pub async fn checked(
+/// The chapters of a video that are read, and the script of the video.
+pub struct ScriptRead {
+    pub text: Arc<VideoText>,
+    pub script: Script,
+    /// The passes of the chapters with a text, the title card first.
+    pub passes: Vec<CheckedPasses>,
+    /// Those of the chapters with no text.
+    unread: Vec<CheckedPasses>,
+}
+
+/// Reads `chapters` of a video of `count` chapters at the same time. `narrator` makes the script of the video from their
+/// texts and from `text`.
+async fn script_read(
     steps: &Steps,
     narrator: &Narrator,
-    call: ChaptersToCheck,
-    known: impl FnOnce(&Arc<VideoText>, &Script),
-) -> Result<Checked, Failed> {
-    let ChaptersToCheck { mut text, count, chapters, draws, keeps, failed } = call;
+    mut text: VideoText,
+    count: u32,
+    chapters: &[u32],
+) -> Result<ScriptRead, Failed> {
     let read: Vec<u32> = chapters.iter().copied().filter(|&chapter| chapter > 0).collect();
     let reads = steps.read(&read).await?;
     text.chapters = vec![SpokenChapter::default(); count as usize];
@@ -217,11 +222,54 @@ pub async fn checked(
         let to = if text.is_none() { &mut unread } else { &mut passes };
         to.push(passes_of(chapter, text, diagnostics, &script));
     }
-    let of_texts =
-        |one: &CheckedPasses| one.read.iter().chain(&one.rules).any(Diagnostic::is_error);
+    Ok(ScriptRead { text, script, passes, unread })
+}
+
+/// The problems of the text of a chapter.
+fn of_text(one: &CheckedPasses) -> impl Iterator<Item = &Diagnostic> {
+    one.read.iter().chain(&one.rules)
+}
+
+/// The script of `chapters` of a video of `count` chapters, with no other check.
+///
+/// # Errors
+///
+/// The text of one of them, of the title or of the lexicon has an error.
+pub async fn script_of(
+    steps: &Steps,
+    narrator: &Narrator,
+    text: VideoText,
+    count: u32,
+    chapters: &[u32],
+) -> Result<ScriptRead, Failed> {
+    let read = script_read(steps, narrator, text, count, chapters).await?;
+    let ScriptRead { script, passes, unread, .. } = &read;
+    let title = script.texts.first().into_iter().flatten().filter(|_| chapters.contains(&0));
+    let of_chapters = passes.iter().chain(unread).flat_map(of_text);
+    let problems = script.lexicon.iter().chain(title).chain(of_chapters);
+    let errors: Vec<_> = problems.filter(|one| one.is_error()).cloned().collect();
+    if errors.is_empty() { Ok(read) } else { Err(Failed::Problems(errors)) }
+}
+
+/// The check of `call`.
+///
+/// 1. It reads the chapters at the same time. `narrator` makes the script of the video from their texts. With no error in
+///    the texts, `known` gets the two.
+/// 2. With no error in the texts, it runs each chapter in order with no clock. At the same time, `narrator` gives the times of
+///    the cues of the chapters to draw.
+/// 3. With no error in the video, it draws those chapters.
+pub async fn checked(
+    steps: &Steps,
+    narrator: &Narrator,
+    call: ChaptersToCheck,
+    known: impl FnOnce(&Arc<VideoText>, &Script),
+) -> Result<Checked, Failed> {
+    let ChaptersToCheck { text, count, chapters, draws, keeps, failed } = call;
+    let read = script_read(steps, narrator, text, count, &chapters).await?;
+    let ScriptRead { text, script, mut passes, unread } = read;
     let mut drawn = Vec::new();
     let mut timed = false;
-    if !passes.iter().any(of_texts) {
+    if !passes.iter().flat_map(of_text).any(Diagnostic::is_error) {
         known(&text, &script);
         let cues = |&chapter: &u32| script.cues.get(chapter as usize).into_iter().flatten();
         let all: Vec<_> = draws.iter().flat_map(cues).collect();
@@ -281,5 +329,5 @@ pub fn narrator(state: &mut State) -> Result<Narrator, Failure> {
     let project = state.project.get().cloned().ok_or_else(|| "no project is open".to_owned())?;
     let language = project.declared.json.language;
     let call = VoiceCall { language, cloud: project.declared.json.cloud.clone() };
-    Narrator::new(state, project, &call)
+    Narrator::new(state, Some(project), &call)
 }

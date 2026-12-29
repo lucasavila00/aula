@@ -3,7 +3,9 @@
 use std::iter;
 
 use crate::CommandName;
-use crate::table::{Argument, CLOUD, COMMANDS, CommandRow, ISOLATION, OPTIONS, OptionRow, PROJECT};
+use crate::table::{
+    Argument, CLOUD, COMMANDS, CommandRow, Count, ISOLATION, OPTIONS, OptionRow, PROJECT,
+};
 
 const WIDTH: usize = 80;
 
@@ -21,13 +23,15 @@ fn with_value(option: &OptionRow) -> String {
 
 /// `aula check [<chapter> ...] [--video <id>] …`.
 fn usage_line(row: &CommandRow) -> String {
-    let argument = |argument: &Argument| match argument.repeated {
-        true => format!("[{} ...]", argument.name),
-        false => argument.name.to_owned(),
+    let argument = |argument: &Argument| match argument.count {
+        Count::Any => format!("[{} ...]", argument.name),
+        Count::Optional => format!("[{}]", argument.name),
+        Count::One => argument.name.to_owned(),
     };
     let options = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
     let option = |option: &OptionRow| match row.required.contains(&option.name) {
         true => with_value(option),
+        false if row.repeated.contains(&option.name) => format!("[{} ...]", with_value(option)),
         false => format!("[{}]", with_value(option)),
     };
     // The program reads this one.
@@ -83,7 +87,10 @@ pub fn command_help(name: CommandName) -> String {
     let mut options: Vec<_> =
         own.chain(project).map(|option| (with_value(option), option.about)).collect();
     let program: &[(&str, &str)] = match name {
-        CommandName::Install | CommandName::ExportCloud | CommandName::Player => &[],
+        CommandName::Install
+        | CommandName::Music
+        | CommandName::ExportCloud
+        | CommandName::Player => &[],
         CommandName::BuildCloud => &[CLOUD],
         _ => &[ISOLATION, CLOUD],
     };

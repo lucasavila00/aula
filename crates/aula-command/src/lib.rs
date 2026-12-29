@@ -29,6 +29,10 @@ pub enum CommandName {
     Timeline,
     /// `aula preview`.
     Preview,
+    /// `aula speak`.
+    Speak,
+    /// `aula music`.
+    Music,
     /// `aula draw`.
     Draw,
     /// `aula export`.
@@ -53,6 +57,8 @@ impl CommandName {
             Self::Check => "check",
             Self::Timeline => "timeline",
             Self::Preview => "preview",
+            Self::Speak => "speak",
+            Self::Music => "music",
             Self::Draw => "draw",
             Self::Export => "export",
             Self::ExportCloud => "export-cloud",
@@ -92,10 +98,16 @@ pub struct Command {
     pub video: Option<String>,
     /// `--json`.
     pub json: bool,
-    /// `--narrator <voice>`.
-    pub narrator: Option<String>,
+    /// `--text <phrase>`.
+    pub text: Option<String>,
+    /// `--narrator <voice>`. Only `aula speak` takes more than one.
+    pub narrators: Vec<String>,
     /// `--speech-server <url>`.
     pub speech_server: Option<String>,
+    /// `--track <id>`.
+    pub track: Option<String>,
+    /// Each `--seed <text>`.
+    pub seeds: Vec<String>,
     /// `--language <tag>`.
     pub language: Option<String>,
     /// `--dry-run`.
@@ -128,8 +140,11 @@ impl Command {
             project: None,
             video: None,
             json: false,
-            narrator: None,
+            text: None,
+            narrators: Vec::new(),
             speech_server: None,
+            track: None,
+            seeds: Vec::new(),
             language: None,
             dry_run: false,
             no_guides: false,

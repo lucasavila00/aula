@@ -29,6 +29,7 @@ pub mod paths;
 pub mod project;
 mod site_list;
 pub mod snapshot;
+mod sounds;
 pub mod stems;
 pub mod text_models;
 mod voices;
@@ -42,6 +43,7 @@ pub use files::{
 pub use out::SiteRemoval;
 use serde::Serialize;
 pub use site_list::SiteList;
+pub use sounds::{SOUNDS_ID, SoundFile, SoundList, sounds_page};
 use ts_rs::TS;
 
 /// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at

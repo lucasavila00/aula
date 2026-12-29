@@ -6,7 +6,7 @@ use aula_command::CommandName;
 use url::Url;
 
 /// The commands that run the code of a video.
-const COMMANDS: [&str; 6] = ["check", "timeline", "preview", "draw", "build", "export"];
+const COMMANDS: [&str; 7] = ["check", "timeline", "preview", "speak", "draw", "build", "export"];
 
 /// The command of a server. It is always in the sandbox.
 const BUILD_CLOUD: &str = CommandName::BuildCloud.as_str();

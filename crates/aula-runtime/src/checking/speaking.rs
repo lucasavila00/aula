@@ -9,8 +9,7 @@ use std::time::Duration;
 
 use aula_check::steps::ListedVideo;
 use aula_command::Command;
-use aula_contract::{NarrationLanguage, ServerVoice, SpokenSentence};
-use aula_narration::script::Cue;
+use aula_contract::{NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpokenSentence};
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
 use aula_site::catalog::{default_voice, needs_speech_server, not_on_server, voices_of_run};
@@ -23,7 +22,10 @@ use crate::Files;
 use crate::chapters::Failed;
 use crate::files::lock_files;
 use crate::host::Failure;
+use crate::hosted::Hosted;
 use crate::nodes::Place;
+use crate::outside::First;
+use crate::run::State;
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
 use crate::voice::Narrator;
 
@@ -60,19 +62,32 @@ pub(super) fn key(
     SpeechKey::new(language, sentence, version.clone(), voice.id.clone())
 }
 
-impl Checking {
+/// What makes the speech of a command.
+pub(super) struct Speaker {
+    pub first: First,
+    pub narrator: Narrator,
+    /// The stored speech. The speech does not wait for the first isolate, which can be in a long drawing.
+    pub cache: Arc<SpeechCache>,
+    pub language: NarrationLanguage,
+}
+
+impl Speaker {
+    /// That of the run of `state` in the language of `narrator`.
+    pub fn new(state: &State, narrator: Narrator, language: NarrationLanguage) -> Self {
+        let Hosted { files, folder, .. } = &state.hosted;
+        let cache = SpeechCache { files: Arc::clone(files), folder: folder.join(SPEECH_FOLDER) };
+        Self { first: First::of(state), narrator, cache: Arc::new(cache), language }
+    }
+
     /// The speech server of `--speech-server`.
-    pub(super) async fn speech_server(
-        &self,
-        command: &Command,
-    ) -> Result<Option<Arc<SpeechServer>>, Failed> {
+    pub async fn server(&self, command: &Command) -> Result<Option<Arc<SpeechServer>>, Failed> {
         let Some(url) = &command.speech_server else { return Ok(None) };
         Ok(Some(Arc::new(SpeechServer::new(url, &self.first).await?)))
     }
 
-    /// The voices that speak the language of the project: that of aula, and those of `server` when one of `ids` is not of
+    /// The voices that speak the language: that of aula, and those of `server` when one of `ids` is not of
     /// aula.
-    pub(super) async fn voices<'a>(
+    pub async fn voices<'a>(
         &self,
         ids: impl IntoIterator<Item = &'a String>,
         server: Option<&Arc<SpeechServer>>,
@@ -81,73 +96,55 @@ impl Checking {
             Some(server) if needs_speech_server(ids) => server.voices().await?,
             _ => vec![],
         };
-        Ok(voices_of_run(self.project.declared.json.language, voices))
+        Ok(voices_of_run(self.language, voices))
     }
 
-    /// The voices of a build of `videos`. An error when one of its prebuilt voices is not there.
-    pub(super) async fn prebuilt_voices(
-        &self,
-        videos: &[ListedVideo],
-        server: Option<&Arc<SpeechServer>>,
-    ) -> Result<Vec<ServerVoice>, Failed> {
-        let voices = self.voices(videos.iter().flat_map(|one| one.voices()), server).await;
-        let voices = voices.map_err(unspoken)?;
-        let wrong = videos.iter().filter_map(|one| not_on_server(&one.id, one.voices(), &voices));
-        let wrong: Vec<_> = wrong.collect();
-        if wrong.is_empty() { Ok(voices) } else { Err(Failed::Unspoken(wrong)) }
-    }
-
-    /// Makes the speech of `cues` by `voice` that `cache` does not have. It does not wait for the checks
+    /// Makes the speech of `sentences` by `voice` that the asset cache does not have. It does not wait for the checks
     /// (docs/adr/79-speech-never-waits-for-the-checks.md). A sentence is in the cache when it is complete, so an error or a
     /// stop loses no other one. With no `server`, the voice is that of this computer. `place` is that of the chapter.
-    pub(super) async fn speak(
+    pub async fn speak(
         &self,
-        cues: &[Cue],
+        sentences: &[SpokenSentence],
         voice: &ServerVoice,
         server: Option<&Arc<SpeechServer>>,
-        cache: &Arc<SpeechCache>,
         place: Place,
         progress: &Progress,
     ) -> Result<(), Failed> {
-        let language = self.project.declared.json.language;
         let mut missing = Vec::new();
-        for cue in cues {
-            for sentence in cue.spoken_sentences()? {
-                let key = key(voice, language, &sentence);
-                let file = cache.file(&key);
-                if !cache.has(&file)? {
-                    missing.push((file, key));
-                }
+        for sentence in sentences {
+            let key = key(voice, self.language, sentence);
+            let file = self.cache.file(&key);
+            if !self.cache.has(&file)? {
+                missing.push((file, key));
             }
         }
-        self.to_speak(progress, missing.len());
+        progress.to_speak(missing.len());
         let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (file, key))| {
             let place = Place { sentence: at, ..place };
-            if key.voice == default_voice(language) {
+            if key.voice == default_voice(self.language) {
                 self.narrator.sentence(place, &key.sentence).await?;
             } else {
                 let server = server.ok_or_else(|| {
                     Failed::Isolate(format!("this computer cannot speak {}", key.voice))
                 })?;
-                self.ask(server, cache, place, file, key).await?;
+                self.ask(server, place, file, key).await?;
             }
-            self.spoke(progress, 1);
+            progress.spoke(1);
             Ok(())
         }));
         spoken.await.map(drop).map_err(unspoken)
     }
 
-    /// Puts the speech of `key` by `server` into `file` of `cache`.
+    /// Puts the speech of `key` by `server` into `file` of the asset cache.
     async fn ask(
         &self,
         server: &Arc<SpeechServer>,
-        cache: &Arc<SpeechCache>,
         place: Place,
         file: PathBuf,
         key: SpeechKey,
     ) -> Result<(), Failed> {
         // While another one makes the speech, the other sentences do not wait for it.
-        let files = lock_files(&cache.files);
+        let files = lock_files(&self.cache.files);
         let claimed = claim(&files, &file, || server.turn()).await?;
         let Claim::Own(making, turn) = claimed else { return Ok(()) };
         let (server, narrator) = (Arc::clone(server), self.narrator.clone());
@@ -166,6 +163,21 @@ impl Checking {
                 None => return Ok(()),
             }
         }
+    }
+}
+
+impl Checking {
+    /// The voices of a build of `videos`. An error when one of its prebuilt voices is not there.
+    pub(super) async fn prebuilt_voices(
+        &self,
+        videos: &[ListedVideo],
+        server: Option<&Arc<SpeechServer>>,
+    ) -> Result<Vec<ServerVoice>, Failed> {
+        let voices = self.speaker.voices(videos.iter().flat_map(|one| one.voices()), server).await;
+        let voices = voices.map_err(unspoken)?;
+        let wrong = videos.iter().filter_map(|one| not_on_server(&one.id, one.voices(), &voices));
+        let wrong: Vec<_> = wrong.collect();
+        if wrong.is_empty() { Ok(voices) } else { Err(Failed::Unspoken(wrong)) }
     }
 }
 
@@ -210,7 +222,6 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
-    use aula_contract::SPEECH_FOLDER;
     use aula_results::{BUILT_IN, folders};
     use cached_dag::clean;
 

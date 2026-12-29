@@ -6,6 +6,7 @@
 //! 1. [`VideoText::read`] reads one part: the title, or a chapter.
 //! 2. [`VideoText::script`] makes the script from all the parts.
 
+use std::ops::Range;
 use std::sync::OnceLock;
 
 use aula_contract::{SpokenSentence, WordSounds};
@@ -126,6 +127,31 @@ pub struct Cue {
     pub sentences: Vec<u32>,
     /// The seconds of silence between two sentences.
     pub sentence_pause: f64,
+    /// Each `say` of a paragraph, in order.
+    pub says: Vec<CueSay>,
+}
+
+/// A `say` of a paragraph.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+pub struct CueSay {
+    /// Its first word in the cue.
+    pub word: u32,
+    /// Its place in the chapter.
+    #[ts(type = "Location")]
+    pub place: Location,
+}
+
+/// A sentence of a cue, to speak it alone.
+#[derive(Clone, Debug)]
+pub struct CueSentence {
+    /// Its words in the cue.
+    pub words: Range<usize>,
+    /// As written.
+    pub text: String,
+    /// The place of its first word. The title has none.
+    pub place: Option<Location>,
+    /// As a voice gets it.
+    pub spoken: SpokenSentence,
 }
 
 impl Cue {
@@ -160,6 +186,35 @@ impl Cue {
             SpokenSentence { ipa, plain, words }
         };
         Ok(sentences.into_iter().map(spoken).collect())
+    }
+
+    /// Its sentences, to speak each one alone.
+    pub fn sentences(&self) -> Result<Vec<CueSentence>, Diagnostic> {
+        let all = self.spoken_sentences()?;
+        let words = aula_stage::words(&self.text);
+        let starts = self.sentences.iter().map(|&word| word as usize);
+        let ends = starts.clone().skip(1).chain([words.len()]);
+        let place = |word: usize| {
+            let say = self.says.iter().rev().find(|say| say.word as usize <= word);
+            say.map(|say| say.place.clone()).or_else(|| self.place.clone())
+        };
+        let sentence = |((start, end), spoken)| CueSentence {
+            words: start..end,
+            text: words[start..end].join(" "),
+            place: place(start),
+            spoken,
+        };
+        Ok(starts.zip(ends).zip(all).map(sentence).collect())
+    }
+
+    /// The words of the last `say` that starts at `line` or before it. A line before the first one gives the first one, and a
+    /// cue with no `say` gives all its words.
+    #[must_use]
+    pub fn say_at(&self, line: u32) -> Range<usize> {
+        let before = self.says.iter().rposition(|say| say.place.line <= line);
+        let at = before.unwrap_or_default();
+        let word = |at: usize| self.says.get(at).map(|say| say.word as usize);
+        word(at).unwrap_or_default()..word(at + 1).unwrap_or(self.words.len())
     }
 
     /// The error of a cue of chapter `chapter` with no word that the narrator can say.
@@ -432,7 +487,8 @@ impl VideoText {
         });
         let lines = narration::script(title, chapters.collect(), self.pauses());
         let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
-            lines.into_iter().zip(&part.texts).map(|(line, _)| cue(line, front_end)).collect()
+            let texts = lines.into_iter().zip(&part.texts);
+            texts.map(|(line, read)| cue(line, &read.says, front_end)).collect()
         });
         let cues = cues.collect();
         let lexicon = parts.first_mut().map(|title| std::mem::take(&mut title.lexicon));
@@ -441,8 +497,8 @@ impl VideoText {
     }
 }
 
-/// The cue of `line`.
-fn cue(line: Line, front_end: FrontEnd) -> Cue {
+/// The cue of `line`, whose `say`s are `says`.
+fn cue(line: Line, says: &[(usize, Location)], front_end: FrontEnd) -> Cue {
     let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
     let ServerText { words: plain, ipa } = for_server(&words, front_end);
     Cue {
@@ -455,7 +511,38 @@ fn cue(line: Line, front_end: FrontEnd) -> Cue {
         ipa,
         sentences: line.sentences.iter().map(|&i| i as u32).collect(),
         sentence_pause: line.sentence_pause,
+        says: says
+            .iter()
+            .map(|(word, place)| CueSay { word: *word as u32, place: place.clone() })
+            .collect(),
     }
+}
+
+/// The sentences of `text`, as a build speaks them in a paragraph, with the sounds `ipa`. Each other word has the reading of
+/// the language.
+///
+/// # Errors
+///
+/// `text` has no words, a sentence is too long, or `ipa` is not correct.
+pub fn sentences_of(
+    text: &str,
+    ipa: &[WordSounds],
+    front_end: FrontEnd,
+) -> Result<Vec<CueSentence>, Diagnostic> {
+    let spoken = lexicon::of_server(text, ipa, front_end)?.join(" ");
+    let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
+    let of = |said| Read { said, place: None, pause: None, says: vec![] };
+    let texts = [of(SayTexts::default()), of(said)];
+    let [_, paragraph] = &texts;
+    if let Some(long) = paragraph.long_sentences(front_end).into_iter().next() {
+        return Err(long);
+    }
+    let cue = lines(&texts).pop().map(|line| cue(line, &[], front_end));
+    let sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.sentences())?;
+    if sentences.is_empty() {
+        return Err(Diagnostic::error("the text has no words"));
+    }
+    Ok(sentences)
 }
 
 /// The sentence of a request to a speech server, as a build speaks it in a paragraph: `text`, with the sounds `ipa`. Each other
@@ -469,21 +556,10 @@ pub fn one_sentence(
     ipa: &[WordSounds],
     front_end: FrontEnd,
 ) -> Result<SpokenSentence, Diagnostic> {
-    let spoken = lexicon::of_server(text, ipa, front_end)?.join(" ");
-    let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
-    let of = |said| Read { said, place: None, pause: None, says: vec![] };
-    let texts = [of(SayTexts::default()), of(said)];
-    let [_, paragraph] = &texts;
-    if let Some(long) = paragraph.long_sentences(front_end).into_iter().next() {
-        return Err(long);
-    }
-    let line = lines(&texts).pop();
-    let cue = line.map(|line| cue(line, front_end));
-    let mut sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.spoken_sentences())?;
+    let mut sentences = sentences_of(text, ipa, front_end)?;
     match (sentences.pop(), sentences.len()) {
-        (Some(sentence), 0) => Ok(sentence),
-        (None, _) => Err(Diagnostic::error("the text has no words")),
-        (Some(_), others) => Err(Diagnostic::error(format!(
+        (Some(sentence), 0) => Ok(sentence.spoken),
+        (_, others) => Err(Diagnostic::error(format!(
             "the text has {} sentences, and a voice speaks one at a time",
             others + 1
         ))),

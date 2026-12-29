@@ -156,7 +156,7 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
     let folder = command.positional.first().map_or("", String::as_str);
     let folder = Folder { files: Arc::clone(files), path: resolve(cwd, folder).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
-    let voice = command.narrator.as_ref().unwrap_or(&video.narrator);
+    let voice = command.narrators.first().unwrap_or(&video.narrator);
     let ffmpeg = Ffmpeg::new(Arc::clone(ffmpeg), Arc::default());
     ffmpeg.starts()?;
 
@@ -174,6 +174,7 @@ async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
         build_id: build_id.clone(),
         ffmpeg,
         progress,
+        voice: None,
         of_project: None,
     };
     let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);

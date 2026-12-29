@@ -430,3 +430,50 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     },
   };
 }
+
+/** Puts the script, the stylesheet, the mode and the icon of the page of the sounds in its HTML: a browser loads no module
+ * script from a page of the disk, and `aula speak` and `aula music` write one file. */
+function onePage(): Plugin {
+  return {
+    name: "aula-one-page",
+    apply: "build",
+    enforce: "post",
+    transformIndexHtml: () => [
+      { tag: "script", children: splashScript(false), injectTo: "head" },
+      { tag: "style", children: PAGE_STYLE, injectTo: "head" },
+      { tag: "style", children: stylesheetBytes().toString("utf8"), injectTo: "head" },
+      { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
+    ],
+    generateBundle(_, bundle) {
+      const files = Object.values(bundle);
+      const [script, ...more] = files.filter((file) => file.type === "chunk");
+      const page = files.find((file) => file.type === "asset" && file.fileName === "sounds.html");
+      if (script == null || more.length > 0) this.error("the page of the sounds must have one script");
+      if (page?.type !== "asset") this.error("the build has no sounds.html");
+      const code = script.code.replaceAll("</script", "<\\/script");
+      const tag = `<script type="module">${code}</script>`;
+      const html = String(page.source).replace(/<script type="module"[^>]*><\/script>/, "");
+      page.source = html.replace("</body>", () => `${tag}</body>`);
+      // oxlint-disable-next-line typescript/no-dynamic-delete -- the way to drop a file of a bundle
+      delete bundle[script.fileName];
+    },
+  };
+}
+
+/** The build of the page of the sounds of `aula speak` and of `aula music` (src/sounds/): one HTML file, `sounds.html`, a
+ * template with the slots `{{aula:title}}` and `{{aula:sounds}}` (`sounds_page` of aula-site). */
+export function soundsBuild(options: { root: string; outDir: string }): UserConfig {
+  return {
+    root: options.root,
+    plugins: [reactCompiler(), kumoBody, onePage()],
+    oxc: { jsx: { runtime: "automatic", importSource: "react" } },
+    build: {
+      outDir: options.outDir,
+      emptyOutDir: true,
+      target: [...BROWSER_TARGETS],
+      chunkSizeWarningLimit: 4096,
+      modulePreload: false,
+      rollupOptions: { input: `${options.root}/sounds.html`, output: { codeSplitting: false } },
+    },
+  };
+}

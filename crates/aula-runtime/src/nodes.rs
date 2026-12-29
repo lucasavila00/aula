@@ -145,14 +145,15 @@ pub struct Context {
     pub build_id: String,
     pub ffmpeg: Ffmpeg,
     pub progress: Progress,
-    /// `aula export-cloud` has no project and no voice.
+    /// `aula export-cloud` has none.
+    pub voice: Option<Arc<Voice>>,
+    /// `aula export-cloud` and `aula speak --text` have none.
     pub of_project: Option<OfProject>,
 }
 
 /// What each [`VideoNode`] of a run with an open project uses.
 pub struct OfProject {
     pub project: Arc<Project>,
-    pub voice: Arc<Voice>,
     pub isolate: Arc<IsolateStart>,
 }
 
@@ -193,7 +194,8 @@ impl Context {
     }
 
     fn voice(&self) -> Result<&Voice, Failed> {
-        Ok(&self.of_project()?.voice)
+        let voice = self.voice.as_deref();
+        voice.ok_or_else(|| Failed::Isolate(defect(&"a VideoNode has no voice")))
     }
 }
 

@@ -407,6 +407,7 @@ mod player;
 mod progress;
 mod project;
 mod run;
+mod sounds;
 mod speech_server;
 mod types;
 mod update;

@@ -40,7 +40,7 @@
 //!
 //! | Command | Where it runs |
 //! | --- | --- |
-//! | `check`, `timeline`, `preview`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
+//! | `check`, `timeline`, `preview`, `speak`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
 //! | `install`, `player` and `export-cloud` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
@@ -343,7 +343,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
             print(io::stdout().lock(), &format!("{}\n", release::version()?))?;
             return Ok(0);
         }
-        Line::Run(command) => command,
+        Line::Run(command) => *command,
     };
     let home = env::home_dir().unwrap_or_default();
     let config = Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;

@@ -4,11 +4,13 @@ use aula_command::{Captions, Command, CommandName, Line, command_help, command_l
 use aula_diagnostic::Diagnostic;
 
 /// Each command with values for its required arguments.
-const COMMANDS: [(CommandName, &[&str]); 10] = [
+const COMMANDS: [(CommandName, &[&str]); 12] = [
     (CommandName::Install, &[]),
     (CommandName::Check, &[]),
     (CommandName::Timeline, &[]),
     (CommandName::Preview, &["out"]),
+    (CommandName::Speak, &["out"]),
+    (CommandName::Music, &["out"]),
     (CommandName::Draw, &["a.png"]),
     (CommandName::Export, &["a.mp4"]),
     (CommandName::ExportCloud, &["video", "a.mp4"]),
@@ -21,11 +23,14 @@ const COMMANDS: [(CommandName, &[&str]); 10] = [
 ];
 
 /// Each option, with a value when it takes one.
-const OPTIONS: [&[&str]; 14] = [
+const OPTIONS: [&[&str]; 17] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
+    &["--text", "x"],
     &["--narrator", "x"],
+    &["--track", "x"],
+    &["--seed", "x"],
     &["--speech-server", "x"],
     &["--language", "en"],
     &["--dry-run"],
@@ -44,7 +49,7 @@ fn line(args: &[&str]) -> Result<Line, Diagnostic> {
 
 fn command(args: &[&str]) -> Command {
     match line(args) {
-        Ok(Line::Run(command)) => command,
+        Ok(Line::Run(command)) => *command,
         other => panic!("{args:?} is no command: {other:?}"),
     }
 }
@@ -81,7 +86,8 @@ fn each_command_has_its_help_in_80_columns() {
             let used = usage.split(['[', ']', ' ']).any(|word| word == option[0]);
             assert_eq!(used, taken && option[0] != "--project");
         }
-        let program = !["install", "build-cloud", "export-cloud", "player"].contains(&name);
+        let program =
+            !["install", "music", "build-cloud", "export-cloud", "player"].contains(&name);
         assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");
         assert_eq!(
             help.contains("\n  --cloud <origin>"),
@@ -102,7 +108,12 @@ fn a_wrong_argument_of_a_command_is_an_error() {
         };
         fails(&["--nosuch"], "unknown option --nosuch");
         fails(&["-j"], "unknown option -j");
-        for option in OPTIONS {
+        let repeated = match name {
+            "speak" => "--narrator",
+            "music" => "--seed",
+            _ => "",
+        };
+        for option in OPTIONS.into_iter().filter(|option| option[0] != repeated) {
             if takes(&base, option) {
                 let given =
                     if base.contains(&option[0]) { option } else { &[option, option].concat() };
@@ -111,11 +122,12 @@ fn a_wrong_argument_of_a_command_is_an_error() {
                 fails(option, &format!("aula {name} takes no {}", option[0]));
             }
         }
-        for count in 0..required.len() {
+        // The folder of `aula music` is optional.
+        for count in 0..required.len() * usize::from(name != "music") {
             let message = error(&base[..=count]).0;
             assert!(message.starts_with("missing "), "{name} {count}: {message}");
         }
-        if !["check", "timeline", "preview"].contains(&name) {
+        if !["check", "timeline", "preview", "speak"].contains(&name) {
             fails(&["extra"], "unexpected argument extra");
         }
     }
@@ -123,6 +135,29 @@ fn a_wrong_argument_of_a_command_is_an_error() {
     let (message, fix) = error(&["build", "out", "--speech-server", "http://127.0.0.1:9"]);
     assert_eq!(message, "aula build takes --speech-server only with --prebuilt");
     assert_eq!(fix, "add --prebuilt: in a plain site, the browser speaks with the voice of aula");
+}
+
+#[test]
+fn speak_and_music_take_an_option_more_than_one_time_and_not_with_each_other() {
+    let speak = ["speak", "out", "2:131", "--narrator", "acme/zoey", "--narrator", "acme/adam"];
+    let speak = command(&speak);
+    assert_eq!(speak.positional, ["out", "2:131"]);
+    assert_eq!(speak.narrators, ["acme/zoey", "acme/adam"]);
+    let phrase = command(&["speak", "out", "--text", "A bank owes deposits."]);
+    assert_eq!(phrase.text.as_deref(), Some("A bank owes deposits."));
+    let both = |of_video: &[&str]| error(&[&["speak", "out", "--text", "x"], of_video].concat()).0;
+    let message = "aula speak takes --text or a video, and this command has --text and";
+    assert_eq!(both(&["--video", "banks"]), format!("{message} --video banks"));
+    assert_eq!(both(&["2:131"]), format!("{message} the chapter 2:131"));
+
+    assert_eq!(command(&["music", "--json"]).positional, [""; 0]);
+    let mixes = ["music", "out", "--track", "minor-94", "--seed", "one", "--seed", "two"];
+    assert_eq!(command(&mixes).seeds, ["one", "two"]);
+    let list = |option: &str| error(&["music", option, "x"]).0;
+    let message =
+        |option| format!("aula music takes {option} x only with <out>, the folder of the sounds");
+    assert_eq!(list("--track"), message("--track"));
+    assert_eq!(list("--seed"), message("--seed"));
 }
 
 #[test]
