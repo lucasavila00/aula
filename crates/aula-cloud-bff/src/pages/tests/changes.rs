@@ -1,0 +1,757 @@
+//! What the pages say about the changes of a draft, of a version and of a commit: one case for each story of
+//! `packages/aula-storybook/src/cloud/changes.stories.tsx`, through the router.
+//!
+//! The Storybook shows the answers from the files `packages/aula-storybook/src/cloud/changes/<case>.json`. To write them
+//! again: `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`, then look at the diff of each file.
+
+use std::env;
+use std::path::PathBuf;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use serde::Deserialize;
+
+use super::*;
+
+const DAY: &str = "2026-12-01T10:00:00.000Z";
+/// The branch of the draft of each case. The other pages of the stories have the same one.
+const DRAFT: &str = "feature/add-docs";
+/// The person with code mode on. Ana has it off.
+const CODER: &str = "coder";
+/// The commits of git have the time of the test in their hash: a file has this one in the place of the base.
+const BASE: &str = "3a5f0c1e9b7d2468ace13579bdf02468ace13579";
+
+/// The hash of `parts`. `Video::text` gives each hash the parts that a real build gives it
+/// (`crates/aula-check/src/snapshot.rs`): so a change here gives the pages what the same change of a project gives them.
+fn hash(parts: &[&str]) -> String {
+    format!("{:x}", Sha256::digest(parts.join("\n")))
+}
+
+#[derive(Clone)]
+struct Chapter {
+    id: String,
+    heading: String,
+    /// The text of each paragraph.
+    says: Vec<String>,
+    /// The text of its `show`.
+    shows: &'static str,
+    /// What it draws after its card.
+    picture: &'static str,
+    /// Its pauses and its pronunciations.
+    timing: &'static str,
+    /// Its length in tenths of a second. `None`: the length of its words.
+    tenths: Option<u32>,
+}
+
+#[derive(Clone)]
+struct Video {
+    id: String,
+    /// Another text is another `linkId`.
+    link: String,
+    title: String,
+    narrator: &'static str,
+    voices: Vec<&'static str>,
+    /// Its music, its captions, its title card and its thumbnail.
+    settings: &'static str,
+    /// The length of its title card in tenths of a second.
+    card: u32,
+    chapters: Vec<Chapter>,
+}
+
+#[derive(Clone)]
+struct Playlist {
+    id: String,
+    title: String,
+    description: &'static str,
+    videos: Vec<Video>,
+}
+
+#[derive(Clone)]
+struct Site {
+    description: &'static str,
+    playlists: Vec<Playlist>,
+}
+
+/// The id of a title: `What interest is` is `what-interest-is`.
+fn id_of(title: &str) -> String {
+    let words = title.split(|letter: char| !letter.is_ascii_alphanumeric());
+    let words: Vec<_> = words.filter(|word| !word.is_empty()).map(str::to_lowercase).collect();
+    words.join("-")
+}
+
+fn chapter(heading: &str, says: &[&str]) -> Chapter {
+    Chapter {
+        id: id_of(heading),
+        heading: heading.to_owned(),
+        says: says.iter().map(|&text| text.to_owned()).collect(),
+        shows: "the picture fades in",
+        picture: "",
+        timing: "",
+        tenths: None,
+    }
+}
+
+fn video(title: &str, chapters: Vec<Chapter>) -> Video {
+    Video {
+        id: id_of(title),
+        link: id_of(title),
+        title: title.to_owned(),
+        narrator: "aula/george",
+        voices: vec!["aula/george", "aula/dora"],
+        settings: "",
+        card: 25,
+        chapters,
+    }
+}
+
+fn playlist(title: &str, description: &'static str, videos: Vec<Video>) -> Playlist {
+    Playlist { id: id_of(title), title: title.to_owned(), description, videos }
+}
+
+fn site(playlists: Vec<Playlist>) -> Site {
+    Site { description: "Short videos about money.", playlists }
+}
+
+/// `site`, with the change `change`.
+fn with(site: &Site, change: impl FnOnce(&mut Site)) -> Site {
+    let mut site = site.clone();
+    change(&mut site);
+    site
+}
+
+impl Site {
+    fn videos(&mut self) -> impl Iterator<Item = &mut Video> {
+        self.playlists.iter_mut().flat_map(|playlist| &mut playlist.videos)
+    }
+
+    fn video(&mut self, id: &str) -> &mut Video {
+        self.videos().find(|video| video.id == id).unwrap()
+    }
+}
+
+impl Video {
+    fn chapter(&mut self, id: &str) -> &mut Chapter {
+        self.chapters.iter_mut().find(|chapter| chapter.id == id).unwrap()
+    }
+
+    fn description(&self) -> &str {
+        &self.chapters[0].says[0]
+    }
+
+    /// The times of its parts, which each of its voices has.
+    fn starts(&self) -> Value {
+        let seconds = |tenths: u32| f64::from(tenths) / 10.0;
+        let mut end = self.card;
+        let (mut chapters, mut paragraphs) = (Vec::new(), Vec::new());
+        for chapter in &self.chapters {
+            chapters.push(seconds(end));
+            // The heading takes three seconds, and each word 0.4.
+            let mut at = end + 30;
+            let starts = chapter.says.iter().map(|text| {
+                let start = at;
+                at += 4 * u32::try_from(text.split_whitespace().count()).unwrap();
+                seconds(start)
+            });
+            paragraphs.push(starts.collect::<Vec<_>>());
+            end = chapter.tenths.map_or(at + 10, |tenths| end + tenths);
+        }
+        json!({ "chapters": chapters, "paragraphs": paragraphs, "end": seconds(end) })
+    }
+
+    /// What it says and shows: its text file.
+    fn text(&self) -> Value {
+        let chapters = self.chapters.iter().zip(1..).map(|(chapter, number)| {
+            // The card of a chapter has its number and its heading.
+            let number: i32 = number;
+            let picture = hash(&[&number.to_string(), &chapter.heading, chapter.picture]);
+            let says = chapter.says.join("\n");
+            let mut items = vec![json!({ "kind": "show", "text": chapter.shows })];
+            for text in &chapter.says {
+                items.push(json!({ "kind": "paragraph", "text": "" }));
+                items.push(json!({ "kind": "say", "text": text }));
+            }
+            json!({
+                "id": chapter.id, "heading": chapter.heading, "picture": picture, "items": items,
+                "fingerprint": hash(&[&picture, &says, chapter.timing]),
+            })
+        });
+        let chapters: Vec<_> = chapters.collect();
+        let head = hash(&[&self.title, self.description(), self.narrator, self.settings]);
+        json!({ "id": self.id, "title": self.title, "head": head, "chapters": chapters })
+    }
+}
+
+/// A page that shows changes.
+#[derive(Clone, Copy)]
+enum Page {
+    /// The page of the draft.
+    Draft,
+    /// The page of the draft, whose commits have no version.
+    DraftAlone,
+    /// The page of the draft, for a person with code mode on.
+    DraftCodeMode,
+    /// The page of the commit of the draft.
+    Commit,
+    /// The page of the version that the draft published, for a person with code mode on.
+    Version,
+    /// The page of the changes of this video of the draft.
+    Video(&'static str),
+}
+
+/// A story: the videos of the base and those of the draft.
+struct Case {
+    /// The name of its file, and the address of its project.
+    name: &'static str,
+    page: Page,
+    /// `None`: the project has no version.
+    base: Option<Site>,
+    /// `None`: the build of the draft did not start.
+    draft: Option<Site>,
+}
+
+/// The project of most cases: three videos, and eight chapters.
+fn money() -> Site {
+    let interest = video(
+        "Compound interest",
+        vec![
+            chapter(
+                "What interest is",
+                &[
+                    "A lender gives money now and asks for more later.",
+                    "Interest is the price of money.",
+                    "You pay it every month, and the bank keeps a part of it. The part is small at first.",
+                    "This is a reserve.",
+                    "The bank keeps a part of it.",
+                    "The rest of the chapter stays the same.",
+                    "It has two sentences more.",
+                ],
+            ),
+            chapter("The formula", &["The formula has three letters."]),
+            chapter("Doubling time", &["Money doubles in ten years."]),
+        ],
+    );
+    let simple = video(
+        "Simple interest",
+        vec![
+            chapter("A fee for a loan", &["The fee is the same each year."]),
+            chapter("Ten years", &["Ten fees are the price of ten years."]),
+            chapter("An easy sum", &["Multiply three numbers."]),
+        ],
+    );
+    let budget = video(
+        "Your first budget",
+        vec![
+            chapter("What comes in", &["Write what you earn."]),
+            chapter("What goes out", &["Then write what you pay."]),
+        ],
+    );
+    site(vec![
+        playlist("Money", "How a loan works.", vec![interest, simple]),
+        playlist("Saving", "How to keep some money.", vec![budget]),
+    ])
+}
+
+fn inflation() -> Video {
+    video(
+        "What inflation is",
+        vec![
+            chapter("The same bread", &["The bread costs more than last year."]),
+            chapter("A basket of things", &["Take the price of a full basket."]),
+            chapter("Your salary", &["A salary that stays the same buys less."]),
+        ],
+    )
+}
+
+/// A video of seven chapters, which starts with `first`.
+fn of_seven(title: &str, first: &str) -> Video {
+    let headings =
+        ["Start", "The door", "The desk", "The safe", "The screens", "The people", "End"];
+    let chapters = headings.iter().map(|heading| match *heading {
+        "Start" => chapter(heading, &[first]),
+        _ => chapter(heading, &[&format!("This part is about {}.", heading.to_lowercase())]),
+    });
+    video(title, chapters.collect())
+}
+
+/// `money`, with a video of each kind of change.
+fn all_kinds() -> (Site, Site) {
+    let base = with(&money(), |site| site.playlists[1].videos.push(inflation()));
+    let draft = with(&money(), |site| {
+        let first = video("First Video", vec![chapter("Hello", &["This is the first video."])]);
+        site.playlists[0].videos.insert(0, first);
+        let interest = site.video("compound-interest");
+        let words = &mut interest.chapter("what-interest-is").says;
+        words[1] = "Interest is the price of time.".to_owned();
+        words[2] = "Think of a house. At first, most of what you pay is the price of a loan, and only a little is yours.".to_owned();
+        words.remove(3);
+        words.insert(4, "You pay it each year.".to_owned());
+        interest.chapter("the-formula").picture = "a larger formula";
+        interest.chapters.push(chapter("An example", &["Put 100 in the bank."]));
+    });
+    (base, draft)
+}
+
+/// Three videos with four chapters each.
+fn first_version() -> Site {
+    with(&money(), |site| {
+        let more = [
+            ("compound-interest", "An example", "Put 100 in the bank."),
+            ("simple-interest", "When it ends", "The last fee is the end of the loan."),
+            ("your-first-budget", "What stays", "Keep what stays."),
+            ("your-first-budget", "Each month", "Do it again each month."),
+        ];
+        for (id, heading, says) in more {
+            site.video(id).chapters.push(chapter(heading, &[says]));
+        }
+    })
+}
+
+/// A video whose fourteen chapters all change but the first one: twelve have other words, the last one goes, and one comes.
+fn many_chapters() -> (Site, Site) {
+    let parts = [
+        "door",
+        "desk",
+        "safe",
+        "vault",
+        "screens",
+        "loans",
+        "savings",
+        "cards",
+        "reserve",
+        "branch",
+        "auditor",
+        "regulator",
+    ];
+    let tour = |says: &str, picture, last: Chapter| {
+        let mut chapters = vec![chapter("The tour starts", &["A bank has many rooms."])];
+        chapters.extend(parts.iter().map(|part| Chapter {
+            picture,
+            ..chapter(&format!("The {part}"), &[&format!("{says} the {part}.")])
+        }));
+        chapters.push(last);
+        video("A tour of a bank", chapters)
+    };
+    let old = tour("This is", "", chapter("The way out", &["The tour ends here."]));
+    let new = tour("Now look at", "a large room", chapter("The shop", &["Buy a small bank."]));
+    let of = |tour| with(&money(), |site| site.playlists[0].videos.insert(0, tour));
+    (of(old), of(new))
+}
+
+const LONG: &str = "Introducing the complete catalog of the videos about money, with each of the playlists of the finance team and of its guests";
+
+/// The videos of `all_kinds`, with long titles and headings.
+fn long_titles() -> (Site, Site) {
+    let (mut base, mut draft) = all_kinds();
+    for site in [&mut base, &mut draft] {
+        for video in site.videos() {
+            video.title = format!("{}: {LONG}", video.title);
+            for chapter in &mut video.chapters {
+                chapter.heading = format!(
+                    "{}, and all the other things that this long chapter says",
+                    chapter.heading
+                );
+            }
+        }
+    }
+    (base, draft)
+}
+
+fn cases() -> Vec<Case> {
+    let case =
+        |name, base, draft| Case { name, page: Page::Draft, base: Some(base), draft: Some(draft) };
+    // A change of `money`.
+    let of_money = |name, change: &dyn Fn(&mut Site)| case(name, money(), with(&money(), change));
+    let replaced = |name, title: &str, id: &str| {
+        let of = |video| site(vec![playlist("Tours", "Look at a bank.", vec![video])]);
+        let new = Video {
+            id: id.to_owned(),
+            link: id.to_owned(),
+            ..of_seven(title, "A run starts with a rumour.")
+        };
+        case(name, of(of_seven("The old tour", "Here is the old tour.")), of(new))
+    };
+    let with_inflation = || with(&money(), |site| site.playlists[0].videos.push(inflation()));
+    let investing = |titles: &[&str]| {
+        let videos = titles.iter().map(|title| {
+            video(
+                title,
+                vec![
+                    chapter("A promise", &["It is a promise to pay."]),
+                    chapter("Its price", &["The price moves each day."]),
+                ],
+            )
+        });
+        let list = playlist("Investing", "Bonds and shares.", videos.collect());
+        with(&money(), |site| site.playlists.push(list))
+    };
+    let ((many, many_now), (kinds, kinds_now)) = (many_chapters(), all_kinds());
+    let (long, long_now) = long_titles();
+    let of_kinds =
+        |name, page| Case { name, page, base: Some(kinds.clone()), draft: Some(kinds_now.clone()) };
+    vec![
+        replaced("video-replaced", "Bank runs", "bank-runs"),
+        replaced("video-replaced-same-title", "The old tour", "the-new-tour"),
+        case("video-added", money(), with_inflation()),
+        case("video-removed", with_inflation(), money()),
+        case("playlist-added", money(), investing(&["What a bond is"])),
+        case("playlist-removed", investing(&["What a bond is", "What a share is"]), money()),
+        case("many-chapters", many, many_now),
+        of_kinds("all-kinds", Page::Draft),
+        of_money("video-id", &|site| site.video("simple-interest").id = "easy-interest".to_owned()),
+        of_money("video-link", &|site| {
+            site.video("simple-interest").link = "another link".to_owned();
+        }),
+        of_money("video-moved", &|site| {
+            let moved = site.playlists[0].videos.pop().unwrap();
+            site.playlists[1].videos.push(moved);
+        }),
+        of_money("project-order", &|site| {
+            site.playlists[0].videos.reverse();
+            site.playlists.reverse();
+        }),
+        of_money("project-texts", &|site| {
+            site.description = "Short videos about money, for each new person of the team.";
+            site.playlists[0].title = "Loans".to_owned();
+            site.playlists[1].description = "How to keep some money each month.";
+        }),
+        of_money("title-and-narrator", &|site| {
+            let video = site.video("simple-interest");
+            (video.title, video.narrator) = ("Interest with an easy sum".to_owned(), "aula/dora");
+        }),
+        of_money("music-and-thumbnail", &|site| {
+            site.video("simple-interest").settings =
+                "other music, larger captions, another title card and another thumbnail";
+        }),
+        of_money("voices", &|site| site.video("simple-interest").voices.truncate(1)),
+        // The background of the theme is in the title card and in each chapter.
+        of_money("theme", &|site| {
+            for video in site.videos() {
+                video.settings = "a title card on a dark background";
+                for chapter in &mut video.chapters {
+                    chapter.picture = "a dark background";
+                }
+            }
+        }),
+        of_money("chapter-added-and-removed", &|site| {
+            let chapters = &mut site.video("compound-interest").chapters;
+            chapters.remove(1);
+            chapters.push(chapter("An example", &["Put 100 in the bank."]));
+        }),
+        of_money("chapter-order", &|site| {
+            site.video("compound-interest").chapters.swap(1, 2);
+        }),
+        of_money("chapter-heading", &|site| {
+            site.video("compound-interest").chapter("the-formula").heading =
+                "The formula of interest".to_owned();
+        }),
+        of_money("chapter-timing", &|site| {
+            site.video("compound-interest").chapter("the-formula").timing = "a longer pause";
+        }),
+        of_money("chapter-move-text", &|site| {
+            site.video("compound-interest").chapter("the-formula").shows = "the formula comes in";
+        }),
+        of_money("chapter-picture", &|site| {
+            site.video("compound-interest").chapter("the-formula").picture = "a larger formula";
+        }),
+        of_money("paragraphs", &|site| {
+            let words = &mut site.video("compound-interest").chapter("what-interest-is").says;
+            words[1] = "Interest is the price of time.".to_owned();
+            words.remove(3);
+            words.push("The next chapter has the formula.".to_owned());
+        }),
+        of_money("no-change", &|_| ()),
+        Case { name: "first-version", page: Page::Draft, base: None, draft: Some(first_version()) },
+        Case { name: "no-base", page: Page::DraftAlone, base: Some(money()), draft: Some(money()) },
+        Case { name: "not-ready", page: Page::Draft, base: Some(money()), draft: None },
+        of_kinds("code-mode", Page::DraftCodeMode),
+        case("long-titles", long, long_now),
+        of_kinds("of-version", Page::Version),
+        Case {
+            name: "of-first-version",
+            page: Page::Version,
+            base: None,
+            draft: Some(first_version()),
+        },
+        of_kinds("of-commit", Page::Commit),
+        of_kinds("one-video-added", Page::Video("first-video")),
+        of_kinds("one-video-removed", Page::Video("what-inflation-is")),
+        of_kinds("one-video-changed", Page::Video("compound-interest")),
+    ]
+}
+
+impl Install {
+    /// The site file of `site` for the project at `address`, with the files of its videos.
+    async fn site_file(&self, address: &str, site: &Site) -> SiteFile {
+        let mut videos = Vec::new();
+        for video in site.playlists.iter().flat_map(|playlist| &playlist.videos) {
+            let starts = video.starts();
+            let of_voices = json!({ "aula/george": starts, "aula/dora": starts });
+            let chapters = video.chapters.iter().zip(starts["chapters"].as_array().unwrap());
+            let chapters = chapters.map(|(chapter, start)| {
+                json!({ "id": chapter.id, "heading": chapter.heading, "start": start })
+            });
+            let link = Sha256::digest(format!("{address}/{}", video.link));
+            videos.push(json!({
+                "id": video.id, "linkId": URL_SAFE_NO_PAD.encode(&link[..16]), "title": video.title,
+                "description": video.description(), "seconds": starts["end"], "narrator": video.narrator,
+                "voices": video.voices, "picture": PICTURE, "chapters": chapters.collect::<Vec<_>>(),
+                "text": self.keeps(TEXTS, &video.text()).await,
+                "play": self.plays_with(&video.id, &of_voices, &json!({})).await,
+            }));
+        }
+        let playlists = site.playlists.iter().map(|playlist| {
+            let videos: Vec<_> = playlist.videos.iter().map(|video| &video.id).collect();
+            json!({
+                "id": playlist.id, "title": playlist.title, "description": playlist.description,
+                "videos": videos,
+            })
+        });
+        serde_json::from_value(json!({
+            "project": self.id(address).await.key(), "aula": "1.9.0", "description": site.description,
+            "playlists": playlists.collect::<Vec<_>>(), "videos": videos,
+        }))
+        .unwrap()
+    }
+
+    /// Makes the project at `address`, with an empty folder of work.
+    async fn starts(&self, address: &str) {
+        assert!(self.create(address).await);
+        fs::remove_dir_all(self.work()).unwrap();
+        fs::create_dir(self.work()).unwrap();
+        self.clone_of(address).await;
+    }
+
+    /// A push of the draft, whose build passed with the videos of `site`.
+    async fn pushes(&self, address: &str, draft: &str, site: Option<&Site>) -> String {
+        let text = format!("{draft} {}", self.git(&["rev-list", "--all", "--count"]));
+        let commit = self.push(draft, &text);
+        let project = self.id(address).await;
+        self.git_build.follow(&project, draft, By::Close(&ana())).await.unwrap();
+        if let Some(site) = site {
+            let site = self.site_file(address, site).await;
+            self.built(address, draft, &commit, DAY, &site).await;
+        }
+        commit
+    }
+
+    /// Publishes the draft, and starts the next one from its version. Gives the commit of the version.
+    async fn publishes_draft(&self, address: &str, draft: &str, commit: &str) -> String {
+        let body = json!({ "address": address, "branch": draft, "commit": commit });
+        let (status, answer) = self.act("draft/publish", body).await;
+        assert_eq!(status, StatusCode::SEE_OTHER, "{answer}");
+        let main = self.main();
+        self.git(&["checkout", "-q", "-B", "work", &main]);
+        main
+    }
+
+    /// What the page at `path` has of the changes, with `BASE` in the place of the commit `base`.
+    async fn changes_at(&self, person: &str, path: &str, base: &str) -> Value {
+        let (component, page) = self.page_of(person, path).await;
+        assert_ne!(component, "Error", "{path}: {page}");
+        let of_changes = ["base", "changes", "newLinks", "notPublishable", "video"];
+        let props = page.as_object().unwrap().iter();
+        // The page of a commit has a property `video` too, in `commit`.
+        let props = props.filter(|(name, _)| of_changes.contains(&name.as_str()));
+        let file: Value = props.map(|(name, value)| (name.clone(), value.clone())).collect();
+        let text = file.to_string();
+        serde_json::from_str(&if base.is_empty() { text } else { text.replace(base, BASE) })
+            .unwrap()
+    }
+
+    /// The answer of the page of a case.
+    async fn answer(&self, Case { name, page, base, draft }: &Case) -> Value {
+        self.starts(name).await;
+        let mut main = String::new();
+        if let Some(base) = base {
+            let commit = self.pushes(name, "ana/first", Some(base)).await;
+            main = self.publishes_draft(name, "ana/first", &commit).await;
+        }
+        if matches!(page, Page::DraftAlone) {
+            self.git(&["checkout", "-q", "--orphan", "alone"]);
+        }
+        let commit = self.pushes(name, DRAFT, draft.as_ref()).await;
+        let project = format!("/acme/projects/{name}");
+        let (person, path) = match page {
+            Page::Draft | Page::DraftAlone => ("ana", format!("drafts/{DRAFT}")),
+            Page::DraftCodeMode => (CODER, format!("drafts/{DRAFT}")),
+            Page::Commit => (CODER, format!("commit/{commit}")),
+            Page::Video(video) => ("ana", format!("changes/{video}/{DRAFT}")),
+            Page::Version => {
+                self.publishes_draft(name, DRAFT, &commit).await;
+                (CODER, format!("history/{}", if base.is_some() { 2 } else { 1 }))
+            }
+        };
+        self.changes_at(person, &format!("{project}/{path}"), &main).await
+    }
+}
+
+/// An install with a person who has code mode on.
+async fn install() -> Install {
+    let install = Install::with(|settings| {
+        settings.limits.builds_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.sign_in(CODER).await;
+    install.sql("UPDATE people SET code_mode = TRUE WHERE id = 'coder'").await;
+    install
+}
+
+/// Compares each answer with its file, or writes it.
+fn compare(answers: &[(&str, Value)]) {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/aula-storybook/src/cloud/changes");
+    let mut others = Vec::new();
+    for (name, answer) in answers {
+        let file = folder.join(format!("{name}.json"));
+        if env::var_os("UPDATE_SNAPSHOTS").is_some() {
+            fs::write(&file, format!("{answer:#}\n")).unwrap();
+        } else if !fs::read(&file)
+            .is_ok_and(|kept| serde_json::from_slice::<Value>(&kept).unwrap() == *answer)
+        {
+            others.push(format!("{name}.json: the server says {answer:#}"));
+        }
+    }
+    assert!(
+        others.is_empty(),
+        "{}\nIf the change is on purpose, run UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes, look at the diff of packages/aula-storybook/src/cloud/changes/ and commit it.",
+        others.join("\n")
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_story_has_the_changes_that_the_server_gives() {
+    let install = install().await;
+    let mut answers = Vec::new();
+    for case in cases() {
+        answers.push((case.name, install.answer(&case).await));
+    }
+    compare(&answers);
+}
+
+/// A playlist of the project "Explainer videos" of the happy path of the Storybook.
+#[derive(Deserialize)]
+struct Explainers {
+    title: String,
+    videos: Vec<Explainer>,
+}
+
+#[derive(Deserialize)]
+struct Explainer {
+    id: String,
+    title: String,
+    /// The heading and the seconds of each chapter.
+    chapters: Vec<(String, f64)>,
+}
+
+/// The videos of "Explainer videos", from the file that the pages of the Storybook read.
+fn explainers() -> Site {
+    let file = "../../packages/aula-storybook/src/happy-path/explainers.json";
+    let file = fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let lists: Vec<Explainers> = serde_json::from_slice(&file).unwrap();
+    let lists = lists.into_iter().map(|list| {
+        let videos = list.videos.into_iter().map(|one| {
+            let chapters = one.chapters.iter().map(|(heading, seconds)| Chapter {
+                #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                tenths: Some((seconds * 10.0).round() as u32),
+                ..chapter(heading, &[&format!("{heading}.")])
+            });
+            // The pages of the Storybook count no title card.
+            Video {
+                id: one.id.clone(),
+                link: one.id,
+                card: 0,
+                ..video(&one.title, chapters.collect())
+            }
+        });
+        playlist(&list.title, "", videos.collect())
+    });
+    let mut site = site(lists.collect());
+    let limit = [
+        "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured.",
+        "Uninsured balances give large depositors a reason to leave first and wait for answers later.",
+        "The money spreads out, and the limit stays the same.",
+    ];
+    for (video, chapter, says) in [
+        ("bank-funding-and-solvency", "insured-up-to-a-line", &limit[..]),
+        (
+            "bond-prices",
+            "a-better-promise-next-door",
+            &["Nobody pays the full price for the old one."],
+        ),
+        ("central-bank", "one-rate-for-all", &["The central bank sets one rate."]),
+    ] {
+        site.video(video).chapter(chapter).says =
+            says.iter().map(|&text| text.to_owned()).collect();
+    }
+    site
+}
+
+/// The drafts of the happy path and of the stories of the runs, in one project, as their pages tell them.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_stories_of_explainer_videos_have_the_changes_that_the_server_gives() {
+    const PROJECT: &str = "explainer-videos";
+    let install = install().await;
+    install.starts(PROJECT).await;
+    let videos = explainers();
+    // `site`, with `sentence` at the end of the first paragraph of a chapter.
+    let says = |site: &Site, video: &str, chapter: &str, sentence: &str| {
+        with(site, |site| {
+            let says = &mut site.video(video).chapter(chapter).says[0];
+            *says = format!("{says} {sentence}");
+        })
+    };
+    let page = |path: String| format!("/acme/projects/{PROJECT}/{path}");
+    let mut answers = Vec::new();
+    let mut both =
+        async |[of_draft, of_commit]: [&'static str; 2], draft: &str, commit: &str, base: &str| {
+            for (name, path) in
+                [(of_draft, format!("drafts/{draft}")), (of_commit, format!("commit/{commit}"))]
+            {
+                answers.push((name, install.changes_at(CODER, &page(path), base).await));
+            }
+        };
+
+    let draft = "ana-first-videos-1212";
+    let first = install.pushes(PROJECT, draft, Some(&videos)).await;
+    both(["runs-first-draft", "runs-first-commit"], draft, &first, "").await;
+    install.publishes_draft(PROJECT, draft, &first).await;
+    let draft = "ben-equity-video-1217";
+    let second = install.pushes(PROJECT, draft, Some(&videos)).await;
+    let version_2 = install.publishes_draft(PROJECT, draft, &second).await;
+
+    let draft = "ana-insured-line-1219";
+    let insured = says(
+        &videos,
+        "bank-funding-and-solvency",
+        "insured-up-to-a-line",
+        "Money above that line can be lost.",
+    );
+    let insured = with(&insured, |site| {
+        site.video("bank-funding-and-solvency").chapter("insured-up-to-a-line").says[2] =
+            "The money spreads out, and no bank's limit rises.".to_owned();
+    });
+    install.pushes(PROJECT, draft, None).await;
+    install.pushes(PROJECT, draft, None).await;
+    let third = install.pushes(PROJECT, draft, Some(&insured)).await;
+    let of_draft = install.changes_at(CODER, &page(format!("drafts/{draft}")), &version_2).await;
+    let version_3 = install.publishes_draft(PROJECT, draft, &third).await;
+    let of_version = install.changes_at(CODER, &page("history/3".to_owned()), &version_2).await;
+
+    let draft = "diego-old-bond-1221";
+    let bond =
+        says(&insured, "bond-prices", "a-better-promise-next-door", "The old one sells for less.");
+    let commit = install.pushes(PROJECT, draft, Some(&bond)).await;
+    both(["runs-bond-draft", "runs-bond-commit"], draft, &commit, &version_3).await;
+
+    let draft = "diego-rate-label-1221";
+    install.git(&["checkout", "-q", "-B", "work", &version_3]);
+    let rate = says(&insured, "central-bank", "one-rate-for-all", "Today it is two percent.");
+    for _ in 0..6 {
+        install.pushes(PROJECT, draft, None).await;
+    }
+    let commit = install.pushes(PROJECT, draft, Some(&rate)).await;
+    both(["runs-rate-draft", "runs-rate-commit"], draft, &commit, &version_3).await;
+
+    answers.extend([("happy-path-draft", of_draft), ("happy-path-version", of_version)]);
+    compare(&answers);
+}

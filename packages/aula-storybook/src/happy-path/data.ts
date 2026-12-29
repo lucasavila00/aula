@@ -4,16 +4,15 @@
 // player plays. The people (team.ts) and the rest are made up. The comments, the threads, the cards and the
 // activity of the same story are in the files with these names.
 
-import * as paragraph from "../cloud/paragraphs.ts";
+import changesOfDraft from "../cloud/changes/happy-path-draft.json" with { type: "json" };
+import changesOfVersion from "../cloud/changes/happy-path-version.json" with { type: "json" };
 import { revisionOf } from "../cloud/revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchesProps,
   BranchProps,
-  ChapterChange,
   Check,
   CommitRow,
-  Changes,
   HistoryProps,
   Info,
   PageHead,
@@ -25,7 +24,6 @@ import type {
   TopBarData,
   Version,
   RunRow,
-  VersionProps,
   RunState,
   ShownRevision,
   VideoProps,
@@ -33,6 +31,8 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
+import { draftWith, versionWith } from "../cloud/with-changes.ts";
+import explainers from "./explainers.json" with { type: "json" };
 import {
   closedIssues,
   issues,
@@ -74,8 +74,6 @@ import { finishedReview, review } from "./threads.ts";
 const PLAYER_FILES = new URL("player-site/", typeof document === "undefined" ? APP : document.baseURI);
 export const playerFile = (path: string): string => new URL(path, PLAYER_FILES).href;
 
-/** The chapter that the draft changes. */
-const CHANGED_CHAPTER = "Insured up to a line";
 const PUBLISHED = "2026-12-19T15:10:00Z";
 
 type StoryVideo = {
@@ -86,111 +84,15 @@ type StoryVideo = {
 };
 type StoryPlaylist = { readonly id: string; readonly title: string; readonly videos: readonly StoryVideo[] };
 
-/** The playlists of the project that the happy path follows. */
-const EXPLAINERS: readonly [StoryPlaylist, ...StoryPlaylist[]] = [
-  {
-    id: "how-banks-work",
-    title: "How banks work",
-    videos: [
-      {
-        id: VIDEO,
-        title: VIDEO_TITLE,
-        chapters: [
-          ["A bank in two columns", 87.5],
-          ["How a run feeds itself", 113.2],
-          [CHANGED_CHAPTER, 99.8],
-          ["Who absorbs the loss", 102.5],
-          ["The contract and the court", 65.6],
-        ],
-      },
-      {
-        id: "bank-reserves",
-        title: "Why Banks Keep a Reserve",
-        chapters: [
-          ["Most of the money is lent", 48.3],
-          ["A small part stays", 52.1],
-          ["When everyone asks at once", 61.7],
-        ],
-      },
-      {
-        id: "compound-interest",
-        title: "How Interest Compounds",
-        chapters: [
-          ["Interest on interest", 58.4],
-          ["Ten years, then thirty", 71.9],
-        ],
-      },
-      {
-        id: "card-payment",
-        title: "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
-        chapters: [
-          ["The tap", 39.6],
-          ["Two banks talk", 74.2],
-          ["The shop waits", 55.8],
-          ["The money moves at night", 66.3],
-        ],
-      },
-      {
-        id: "mortgage",
-        title: "How a Mortgage Is Paid Off",
-        chapters: [
-          ["The same payment each month", 44.7],
-          ["Mostly interest at first", 63.5],
-          ["The loan shrinks faster", 57.2],
-        ],
-      },
-      {
-        id: "central-bank",
-        title: "What a Central Bank Does",
-        chapters: [
-          ["The bank of the banks", 51.4],
-          ["One rate for all", 68.8],
-          ["Slow down or speed up", 72.6],
-          ["The lender of last resort", 59.1],
-        ],
-      },
-    ],
-  },
-  {
-    id: "reading-the-numbers",
-    title: "Reading the numbers",
-    videos: [
-      { id: "equity-in-one-line", title: "Equity in One Line", chapters: [["Equity as a formula", 46.2]] },
-      {
-        id: "cash-is-not-profit",
-        title: "Cash Is Not Profit",
-        chapters: [
-          ["A good year on paper", 49.9],
-          ["The customers pay later", 62.4],
-          ["Out of cash", 53.3],
-        ],
-      },
-      {
-        id: "three-statements",
-        title: "The Three Statements",
-        chapters: [
-          ["What it owns", 57.6],
-          ["What it earned", 54.8],
-          ["What came in", 50.5],
-        ],
-      },
-    ],
-  },
-  {
-    id: "markets",
-    title: "Markets",
-    videos: [
-      {
-        id: "bond-prices",
-        title: "Why Bond Prices Fall When Rates Rise",
-        chapters: [
-          ["A bond is a promise", 60.9],
-          ["A better promise next door", 77.4],
-        ],
-      },
-    ],
-  },
-];
+/** The playlists of the project that the happy path follows. The server test that writes the changes of its draft
+ * (`crates/aula-cloud-bff/src/pages/tests/changes.rs`) reads the same file. */
+const EXPLAINERS: readonly StoryPlaylist[] = explainers.map(({ videos, ...list }) => ({
+  ...list,
+  videos: videos.map(({ chapters, ...one }) => ({
+    ...one,
+    chapters: chapters.map(([heading, seconds]) => [String(heading), Number(seconds)] as const),
+  })),
+}));
 const VIDEOS = EXPLAINERS.flatMap(({ videos }) => videos);
 
 const ONBOARDING: readonly StoryPlaylist[] = [
@@ -459,54 +361,6 @@ const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => 
   }),
 });
 
-const LIMIT_APPLIED =
-  "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured.";
-/** What the draft changes, with the links of `linkOf`. */
-const changesWith = (linkOf: (id: string) => string): Changes => {
-  const chapterOf = (id: string, heading: string): ChapterChange => {
-    const changed = heading === CHANGED_CHAPTER;
-    const link = linkOf(VIDEO);
-    return {
-      id,
-      heading,
-      state: changed ? "changed" : "same",
-      narration: changed,
-      picture: false,
-      fingerprint: { before: "2e955f982b", after: changed ? "8c41d07e6a" : "2e955f982b" },
-      link: changed ? link : null,
-      paragraphs: changed
-        ? [
-            paragraph.changed(link, [2.9, LIMIT_APPLIED], [2.9, `${LIMIT_APPLIED}[ ${ADDED}]`]),
-            paragraph.same(link, [
-              24.3,
-              "Uninsured balances give large depositors a reason to leave first and wait for answers later.",
-            ]),
-            paragraph.changed(
-              link,
-              [41.5, `The money spreads out, and [${OLD_LIMIT}]`],
-              [46.2, `The money spreads out, and [${NEW_LIMIT}]`],
-            ),
-          ]
-        : [],
-    };
-  };
-  return {
-    many: false,
-    line: "10 videos: 1 changed, 9 unchanged.",
-    videos: videosOf(HEAD, linkOf).videos.map(({ id, title, link, seconds, chapters }) => ({
-      id,
-      title,
-      state: id === VIDEO ? "changed" : "same",
-      whole: false,
-      seconds,
-      head: { changed: false, before: "e2c680078e", after: "e2c680078e" },
-      link,
-      href: `/acme/projects/${ADDRESS}/changes/${id}/${BRANCH}`,
-      chapters: id === VIDEO ? chapters.map((one) => chapterOf(one.id, one.heading)) : [],
-    })),
-  };
-};
-
 const run: RunRow = {
   org: "acme",
   run: 456,
@@ -557,7 +411,7 @@ const pushed = (at: number) => {
 };
 
 /** The draft page, ready to publish: it opens on Changes. The review is finished. */
-export const draft: BranchProps = {
+export const draft = draftWith(changesOfDraft, {
   info: INFO,
   org: "acme",
   ...inProject(draftsHref),
@@ -579,7 +433,6 @@ export const draft: BranchProps = {
   commits: commitRows,
   commitCount: commitRows.length,
   current: videosOf(HEAD, draftLink),
-  changes: changesWith(draftLink),
   base: VERSION_2,
   codeChanges: CODE,
   issues: issuesOfPage(draftLink(VIDEO)),
@@ -589,7 +442,7 @@ export const draft: BranchProps = {
   notPublishable: null,
   newLinks: [],
   refused: null,
-};
+});
 /** A published draft keeps its list, and no paragraph of `main` is lost. */
 export const published: BranchProps = {
   ...draft,
@@ -655,7 +508,7 @@ export const drafts: BranchesProps = {
 
 /** The video after `VIDEO` in the first playlist. */
 const nextWith = (linkOf: (id: string) => string): VideoProps["next"] => {
-  const next = EXPLAINERS[0].videos[1];
+  const next = EXPLAINERS[0]?.videos[1];
   return next && { title: next.title, link: linkOf(next.id) };
 };
 
@@ -741,9 +594,8 @@ const version3: Version = {
   date: PUBLISHED,
   commit: VERSION_3,
 };
-const changes = changesWith(versionLink);
 
-export const version: VersionProps = {
+export const version = versionWith(changesOfVersion, {
   org: "acme",
   info: INFO,
   ...inProject(historyHref),
@@ -755,15 +607,14 @@ export const version: VersionProps = {
   commitCount: commitRows.length,
   runs: [run],
   current: videosOf(VERSION_3, versionLink),
-  changes,
   base: VERSION_2,
   codeChanges: CODE,
-};
+});
 
 export const history: HistoryProps = {
   ...projectTab,
   versions: [
-    { ...version3, draftName: DRAFT, summary: changes.line },
+    { ...version3, draftName: DRAFT, summary: changesOfVersion.changes.line },
     {
       ...version3,
       number: 2,

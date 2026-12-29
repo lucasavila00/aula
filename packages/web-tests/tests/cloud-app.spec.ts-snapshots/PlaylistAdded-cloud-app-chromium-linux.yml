@@ -1,0 +1,14 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "4 videos: 1 new, 3 unchanged."
+  - list:
+    - listitem: Compound interest — unchanged
+    - listitem: Simple interest — unchanged
+    - listitem: Your first budget — unchanged
+    - listitem:
+      - link "What a bond is":
+        - /url: /acme/projects/playlist-added/changes/what-a-bond-is/feature/add-docs
+      - button "Show What a bond is"
+      - text: new 2 chapters · 0:14
+      - link "Watch":
+        - /url: http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs

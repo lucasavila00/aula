@@ -1,0 +1,13 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "3 chapters: 3 removed."
+  - list:
+    - listitem "Chapter The same bread":
+      - button "The same bread"
+      - text: removed
+    - listitem "Chapter A basket of things":
+      - button "A basket of things"
+      - text: removed
+    - listitem "Chapter Your salary":
+      - button "Your salary"
+      - text: removed

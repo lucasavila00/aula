@@ -1,0 +1,7 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: This version changes no video.
+  - list:
+    - listitem: Compound interest — unchanged
+    - listitem: Simple interest — unchanged
+    - listitem: Your first budget — unchanged

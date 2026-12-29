@@ -42,6 +42,7 @@ use crate::stores::database::Databases;
 use crate::web_app::WebApp;
 
 mod archived;
+mod changes;
 mod code;
 mod downloads;
 mod faults;
@@ -317,6 +318,12 @@ impl Install {
         self.git(&["rev-parse", "HEAD"])
     }
 
+    /// The newest commit of `main`, which the folder of work gets.
+    fn main(&self) -> String {
+        self.git(&["fetch", "-q", "origin", "main"]);
+        self.git(&["rev-parse", "FETCH_HEAD"])
+    }
+
     /// Writes `file` in the folder `folder` of the bucket, and gives its hash.
     async fn keeps(&self, folder: &str, file: &impl Serialize) -> String {
         self.server.store.bucket.keep(folder, serde_json::to_vec(file).unwrap()).await.unwrap()
@@ -353,12 +360,6 @@ impl Install {
     /// A build of a commit that passed, with one video that has the chapters `chapters`.
     pub async fn passed(&self, branch: &str, commit: &str, at: &str, chapters: Value) {
         let project = self.id("finance").await;
-        let of_git = CommitId::parse(commit).unwrap();
-        // The commit of the sign-in tests is not in git.
-        let of_git = OneCommit { repository: project.repository().clone(), commit: of_git };
-        let of_git = self.server.git.call(of_git).await.unwrap();
-        let subject = of_git
-            .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
         // The voice dora says each thing in half of the time of nova. The title card of nova is 2.5 s.
         let starts = |speed: f64| {
             let lengths = chapters.as_array().unwrap().iter().map(|one| one["seconds"].as_f64());
@@ -375,11 +376,6 @@ impl Install {
             })
         };
         let starts = json!({ "nova": starts(1.0), "dora": starts(0.5) });
-        let result = json!({
-            "errors": [],
-            "warnings": [],
-            "steps": [{ "step": "check", "ms": 12 }],
-        });
         let of_site = chapters.as_array().unwrap().iter().enumerate().map(|(at, chapter)| {
             let start = &starts["nova"]["chapters"][at];
             json!({ "id": chapter["id"], "heading": chapter["heading"], "start": start })
@@ -398,7 +394,24 @@ impl Install {
             }],
         });
         let site: SiteFile = serde_json::from_value(site).unwrap();
-        let of_build = self.keeps(SITES, &site).await;
+        self.built("finance", branch, commit, at, &site).await;
+    }
+
+    /// A build of a commit of the project at `address` that passed, with the site `site`.
+    async fn built(&self, address: &str, branch: &str, commit: &str, at: &str, site: &SiteFile) {
+        let project = self.id(address).await;
+        let of_git = CommitId::parse(commit).unwrap();
+        // The commit of the sign-in tests is not in git.
+        let of_git = OneCommit { repository: project.repository().clone(), commit: of_git };
+        let of_git = self.server.git.call(of_git).await.unwrap();
+        let subject = of_git
+            .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
+        let result = json!({
+            "errors": [],
+            "warnings": [],
+            "steps": [{ "step": "check", "ms": 12 }],
+        });
+        let of_build = self.keeps(SITES, site).await;
         let database = &self.server.store.database;
         // A commit of `main` has the build of the draft: this gives that build other videos.
         let of_draft = r#"SELECT draft, source FROM versions WHERE project = $1 AND "commit" = $2"#;
@@ -433,7 +446,7 @@ impl Install {
         .unwrap();
         // As the end of a build does.
         let mut database = self.server.store.database.acquire().await.unwrap();
-        take_link_ids(&mut database, &project, &site).await.unwrap().unwrap();
+        take_link_ids(&mut database, &project, site).await.unwrap().unwrap();
     }
 
     async fn send(&self, path: &str, headers: &[(&str, &str)]) -> Response<Body> {

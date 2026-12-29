@@ -4,14 +4,11 @@
 // `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
-import { added } from "./paragraphs.ts";
 import { revisionOf } from "./revision.ts";
 import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
 import type {
   BranchProps,
-  ChapterChange,
   CodeChanges,
-  Changes,
   Check,
   Finding,
   CommitProps,
@@ -27,7 +24,6 @@ import type {
   RunsProps,
   TabVideos,
   VersionProps,
-  VideoChange,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { plain, plainDraft, plainVersion } from "./plain.ts";
 import * as happyPath from "../happy-path/data.ts";
@@ -45,6 +41,13 @@ import {
 import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH } from "./fixtures.ts";
 import { NOW, type storyCapabilities } from "./inertia.tsx";
 import { codeChangesOf, type Files } from "./repository.ts";
+import { commitWith, draftWith } from "./with-changes.ts";
+import bondCommit from "./changes/runs-bond-commit.json" with { type: "json" };
+import bondDraft from "./changes/runs-bond-draft.json" with { type: "json" };
+import firstCommit from "./changes/runs-first-commit.json" with { type: "json" };
+import firstDraft from "./changes/runs-first-draft.json" with { type: "json" };
+import rateCommit from "./changes/runs-rate-commit.json" with { type: "json" };
+import rateDraft from "./changes/runs-rate-draft.json" with { type: "json" };
 import failedNarration from "./recorded/failed-narration.json" with { type: "json" };
 import failedPackages from "./recorded/failed-packages.json" with { type: "json" };
 import failedScenes from "./recorded/failed-scenes.json" with { type: "json" };
@@ -93,8 +96,8 @@ interface StoryDraft {
   readonly commits: readonly StoryCommit[];
   /** The version that it published: its number, its time and its commit of `main`. */
   readonly version?: { readonly number: number; readonly at: string; readonly commit: string } | null | undefined;
-  /** The one chapter that it changes, with the sentence that it adds. */
-  readonly adds?: { readonly video: string; readonly chapter: string; readonly sentence: string } | null | undefined;
+  /** What it changes, on its page and on the page of its commit: for a draft whose build passed in a story. */
+  readonly changes?: Readonly<Record<"draft" | "commit", { readonly changes: object }>> | null | undefined;
 }
 
 const pass = (at: string, recorded: Recorded): Run => ({ state: "passed", at, recorded });
@@ -213,6 +216,7 @@ const firstVideos: StoryDraft = {
   name: "The first videos",
   author: ANA,
   version: versionOf(v1),
+  changes: { draft: firstDraft, commit: firstCommit },
   commits: [
     {
       hash: "d8be3b94db6176e44bbd283056bd42ef49339d2f",
@@ -290,7 +294,7 @@ const bondPrice: StoryDraft = {
   branch: "diego-old-bond-1221",
   name: "Say the price of an old bond",
   author: DIEGO,
-  adds: { video: "bond-prices", chapter: "A better promise next door", sentence: "The old one sells for less." },
+  changes: { draft: bondDraft, commit: bondCommit },
   commits: [
     {
       hash: "72c43f729e98e06db06f436b58caf2da6c841261",
@@ -312,7 +316,7 @@ const rateLabel: StoryDraft = {
   name: "Label the rate of the central bank",
   author: DIEGO,
   version: { number: 4, at: "2026-12-22T11:30:00Z", commit: "2c9e61b7f04a8d35c1e7b90f6a42d8537be01c94" },
-  adds: { video: "central-bank", chapter: "One rate for all", sentence: "Today it is two percent." },
+  changes: { draft: rateDraft, commit: rateCommit },
   commits: [
     {
       hash: "2772f4982244d486eee50a36d7aa17750afb3053",
@@ -824,49 +828,10 @@ const INFO: Info = {
   ],
 };
 
-/** What the draft changes: one chapter with a new sentence, or each video of the first version. */
-const changesOf = (draft: StoryDraft, commit: string): Changes => {
-  const { adds, branch } = draft;
-  const videos = videosAt(draft, commit).map(({ id, title, link, seconds, chapters }): VideoChange => {
-    const isChanged = id === adds?.video;
-    return {
-      id,
-      title,
-      state: adds == null ? "new" : isChanged ? "changed" : "same",
-      seconds,
-      head: { changed: false, before: adds == null ? null : "e2c680078e", after: "e2c680078e" },
-      link,
-      href: `/acme/projects/${ADDRESS}/changes/${id}/${branch}`,
-      chapters: isChanged
-        ? chapters.map((chapter): ChapterChange => {
-            const isAdded = chapter.heading === adds.chapter;
-            return {
-              id: chapter.id,
-              heading: chapter.heading,
-              state: isAdded ? "changed" : "same",
-              narration: isAdded,
-              picture: false,
-              fingerprint: { before: "2e955f982b", after: isAdded ? "8c41d07e6a" : "2e955f982b" },
-              link: isAdded ? chapter.link : null,
-              paragraphs: isAdded ? [added(chapter.link, [chapter.start + 6.4, adds.sentence])] : [],
-            };
-          })
-        : adds == null
-          ? chapters.map((chapter): ChapterChange => ({
-              id: chapter.id,
-              heading: chapter.heading,
-              state: "new",
-              narration: false,
-              picture: false,
-              fingerprint: { before: null, after: "2e955f982b" },
-              link: chapter.link,
-              paragraphs: [],
-            }))
-          : [],
-    };
-  });
-  const line = adds == null ? "10 videos: 10 new." : "10 videos: 1 changed, 9 unchanged.";
-  return { many: adds == null, line, videos };
+/** What `draft` changes, on its page or on the page of its commit. */
+const changesOf = ({ branch, changes }: StoryDraft, page: "draft" | "commit") => {
+  if (changes == null) throw new Error(`crates/aula-cloud-bff/src/pages/tests/changes.rs has no case for ${branch}`);
+  return changes[page];
 };
 
 /** The newest build of a commit that passed, or its newest build. */
@@ -966,7 +931,7 @@ const commitPage = (at: Place): CommitProps => {
   const isPassed = check?.state === "passed";
   const parent = draft.commits[draft.commits.findIndex(({ hash }) => hash === commit.hash) - 1];
   const newest = draft.commits.at(-1);
-  return {
+  const page: CommitProps = {
     bar: barBelow(draftLevel(draft)),
     head: headOf(commit.subject, PROJECT_NAME),
     org: "acme",
@@ -993,11 +958,12 @@ const commitPage = (at: Place): CommitProps => {
       parent: parent?.hash ?? (draft === firstVideos ? null : VERSION_3),
     },
     newest: newest == null || newest.hash === commit.hash ? null : { commit: newest.hash, subject: newest.subject },
-    changes: isPassed ? changesOf(draft, commit.hash) : null,
+    changes: null,
     codeChanges: codeOf(at, "parent"),
     base: baseOf(draft),
     info: isPassed ? INFO : null,
   };
+  return isPassed ? commitWith(changesOf(draft, "commit"), page) : page;
 };
 /** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
 const notPublishable = (check: Check | null | undefined): string | null | undefined => {
@@ -1027,7 +993,7 @@ const draftPage = (at: Place): BranchProps => {
     );
   const newest = revisionAt(commit, commits.length - 1);
   const older = commits.slice(0, -1).map(revisionAt).toReversed();
-  return {
+  const page: BranchProps = {
     bar: DRAFT_BAR,
     head: headOf(draft.name, PROJECT_NAME),
     org: "acme",
@@ -1051,7 +1017,7 @@ const draftPage = (at: Place): BranchProps => {
     }),
     commitCount: commits.length,
     current: shown == null ? null : { commit: shown.hash, videos: videosAt(draft, shown.hash) },
-    changes: isPassed ? changesOf(draft, commit.hash) : null,
+    changes: null,
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
     issues: [],
@@ -1062,6 +1028,7 @@ const draftPage = (at: Place): BranchProps => {
     refused: null,
     info: isPassed ? INFO : null,
   };
+  return isPassed ? draftWith(changesOf(draft, "draft"), page) : page;
 };
 
 /** `place` when only its first `count` builds were there. */

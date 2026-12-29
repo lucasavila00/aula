@@ -1,0 +1,656 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 2
+  },
+  "changes": {
+    "line": "10 videos: 1 changed, 9 unchanged.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "3e53b0dfbb75523bf6cc6a38f9b6e6f1b1e13e686531639682f6a89bb2161e49",
+              "before": "3e53b0dfbb75523bf6cc6a38f9b6e6f1b1e13e686531639682f6a89bb2161e49"
+            },
+            "heading": "A bank in two columns",
+            "id": "a-bank-in-two-columns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "65c7762558d1ff9fa4987b90baf5906cca0dbe15ffe9078570a4142634525bd0",
+              "before": "65c7762558d1ff9fa4987b90baf5906cca0dbe15ffe9078570a4142634525bd0"
+            },
+            "heading": "How a run feeds itself",
+            "id": "how-a-run-feeds-itself",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "403f4fb1f5f0e439e559962ec4f409db4514f47fd60497bdb60ed9c716ba168e",
+              "before": "52a0a4410322c11453031fb57266f7d9d9c31824cd84bbab83e68fa09e2f8fb3"
+            },
+            "heading": "Insured up to a line",
+            "id": "insured-up-to-a-line",
+            "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency?at=insured-up-to-a-line",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 203.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured."
+                    },
+                    {
+                      "changed": true,
+                      "text": " Money above that line can be lost."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 203.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency?at=insured-up-to-a-line.1",
+                "state": "changed"
+              },
+              {
+                "after": {
+                  "seconds": 213.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Uninsured balances give large depositors a reason to leave first and wait for answers later."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 210.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Uninsured balances give large depositors a reason to leave first and wait for answers later."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency?at=insured-up-to-a-line.2",
+                "state": "same"
+              },
+              {
+                "after": {
+                  "seconds": 219.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The money spreads out, and "
+                    },
+                    {
+                      "changed": true,
+                      "text": "no"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "bank's "
+                    },
+                    {
+                      "changed": false,
+                      "text": "limit "
+                    },
+                    {
+                      "changed": true,
+                      "text": "rises."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 216.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The money spreads out, and "
+                    },
+                    {
+                      "changed": true,
+                      "text": "the"
+                    },
+                    {
+                      "changed": false,
+                      "text": " limit "
+                    },
+                    {
+                      "changed": true,
+                      "text": "stays the same."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency?at=insured-up-to-a-line.3",
+                "state": "changed"
+              }
+            ],
+            "picture": false,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": "27fd981b7259d76b461383c0cb638e7a53c844d372d8b9383dfdd1fab2bafea8",
+              "before": "27fd981b7259d76b461383c0cb638e7a53c844d372d8b9383dfdd1fab2bafea8"
+            },
+            "heading": "Who absorbs the loss",
+            "id": "who-absorbs-the-loss",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "1ae36eeb25c73ce5d1e9738c01142b077a65a1b1f46f3d4472cbf1fc7bb4567f",
+              "before": "1ae36eeb25c73ce5d1e9738c01142b077a65a1b1f46f3d4472cbf1fc7bb4567f"
+            },
+            "heading": "The contract and the court",
+            "id": "the-contract-and-the-court",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": "d6336b45d192f689825b561380363da00856e367941c7f7706cd351ebcc409d9",
+          "before": "d6336b45d192f689825b561380363da00856e367941c7f7706cd351ebcc409d9",
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/bank-funding-and-solvency",
+        "id": "bank-funding-and-solvency",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-funding-and-solvency",
+        "seconds": 468.6,
+        "state": "changed",
+        "title": "Bank Funding and Solvency"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Most of the money is lent",
+            "id": "most-of-the-money-is-lent",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A small part stays",
+            "id": "a-small-part-stays",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "When everyone asks at once",
+            "id": "when-everyone-asks-at-once",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/bank-reserves",
+        "id": "bank-reserves",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bank-reserves",
+        "seconds": 162.1,
+        "state": "same",
+        "title": "Why Banks Keep a Reserve"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Interest on interest",
+            "id": "interest-on-interest",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years, then thirty",
+            "id": "ten-years-then-thirty",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/compound-interest",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/compound-interest",
+        "seconds": 130.3,
+        "state": "same",
+        "title": "How Interest Compounds"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The tap",
+            "id": "the-tap",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Two banks talk",
+            "id": "two-banks-talk",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The shop waits",
+            "id": "the-shop-waits",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The money moves at night",
+            "id": "the-money-moves-at-night",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/card-payment",
+        "id": "card-payment",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/card-payment",
+        "seconds": 235.9,
+        "state": "same",
+        "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The same payment each month",
+            "id": "the-same-payment-each-month",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Mostly interest at first",
+            "id": "mostly-interest-at-first",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The loan shrinks faster",
+            "id": "the-loan-shrinks-faster",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/mortgage",
+        "id": "mortgage",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/mortgage",
+        "seconds": 165.4,
+        "state": "same",
+        "title": "How a Mortgage Is Paid Off"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The bank of the banks",
+            "id": "the-bank-of-the-banks",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "One rate for all",
+            "id": "one-rate-for-all",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Slow down or speed up",
+            "id": "slow-down-or-speed-up",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The lender of last resort",
+            "id": "the-lender-of-last-resort",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/central-bank",
+        "id": "central-bank",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/central-bank",
+        "seconds": 251.9,
+        "state": "same",
+        "title": "What a Central Bank Does"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Equity as a formula",
+            "id": "equity-as-a-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/equity-in-one-line",
+        "id": "equity-in-one-line",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/equity-in-one-line",
+        "seconds": 46.2,
+        "state": "same",
+        "title": "Equity in One Line"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A good year on paper",
+            "id": "a-good-year-on-paper",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The customers pay later",
+            "id": "the-customers-pay-later",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Out of cash",
+            "id": "out-of-cash",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/cash-is-not-profit",
+        "id": "cash-is-not-profit",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/cash-is-not-profit",
+        "seconds": 165.6,
+        "state": "same",
+        "title": "Cash Is Not Profit"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it owns",
+            "id": "what-it-owns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it earned",
+            "id": "what-it-earned",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What came in",
+            "id": "what-came-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/three-statements",
+        "id": "three-statements",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/three-statements",
+        "seconds": 162.9,
+        "state": "same",
+        "title": "The Three Statements"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A bond is a promise",
+            "id": "a-bond-is-a-promise",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A better promise next door",
+            "id": "a-better-promise-next-door",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/history/3/changes/bond-prices",
+        "id": "bond-prices",
+        "link": "http://app.test/acme/projects/explainer-videos/history/3/videos/bond-prices",
+        "seconds": 138.3,
+        "state": "same",
+        "title": "Why Bond Prices Fall When Rates Rise"
+      }
+    ]
+  }
+}

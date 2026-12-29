@@ -20,11 +20,6 @@ impl Install {
         // A publish that was done answers with the path of the next page.
         answer.pointer("/props/refused").cloned().unwrap_or_default()
     }
-
-    fn main(&self) -> String {
-        self.git(&["fetch", "-q", "origin", "main"]);
-        self.git(&["rev-parse", "FETCH_HEAD"])
-    }
 }
 
 /// The page of a draft and the refusal of its publish say the version that the draft does not have.

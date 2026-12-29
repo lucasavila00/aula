@@ -1,0 +1,164 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": {
+    "line": "This version changes no video.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What comes in",
+            "id": "what-comes-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What goes out",
+            "id": "what-goes-out",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/project-order/changes/your-first-budget/feature/add-docs",
+        "id": "your-first-budget",
+        "link": "http://app.test/acme/projects/project-order/revisions/1/videos/your-first-budget/feature/add-docs",
+        "seconds": 14.1,
+        "state": "same",
+        "title": "Your first budget"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A fee for a loan",
+            "id": "a-fee-for-a-loan",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years",
+            "id": "ten-years",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "An easy sum",
+            "id": "an-easy-sum",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/project-order/changes/simple-interest/feature/add-docs",
+        "id": "simple-interest",
+        "link": "http://app.test/acme/projects/project-order/revisions/1/videos/simple-interest/feature/add-docs",
+        "seconds": 21.7,
+        "state": "same",
+        "title": "Simple interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What interest is",
+            "id": "what-interest-is",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The formula",
+            "id": "the-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Doubling time",
+            "id": "doubling-time",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/project-order/changes/compound-interest/feature/add-docs",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/project-order/revisions/1/videos/compound-interest/feature/add-docs",
+        "seconds": 42.1,
+        "state": "same",
+        "title": "Compound interest"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

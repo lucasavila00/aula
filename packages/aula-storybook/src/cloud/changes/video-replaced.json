@@ -1,0 +1,437 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": {
+    "line": "Every video changed: 2 videos, 14 chapters. The picture changed in 0 chapters, the narration in 0.",
+    "many": true,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Start",
+            "id": "start",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=start",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A run starts with a rumour."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=start.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The door",
+            "id": "the-door",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-door",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 11.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the door."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-door.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The desk",
+            "id": "the-desk",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-desk",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 18.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the desk."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-desk.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The safe",
+            "id": "the-safe",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-safe",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 24.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the safe."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-safe.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The screens",
+            "id": "the-screens",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-screens",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 31.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the screens."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-screens.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The people",
+            "id": "the-people",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-people",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 37.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the people."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=the-people.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "End",
+            "id": "end",
+            "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=end",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 43.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about end."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs?at=end.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-replaced/changes/bank-runs/feature/add-docs",
+        "id": "bank-runs",
+        "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs",
+        "seconds": 46.9,
+        "state": "new",
+        "title": "Bank runs"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Start",
+            "id": "start",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Here is the old tour."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The door",
+            "id": "the-door",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 11.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the door."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The desk",
+            "id": "the-desk",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 17.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the desk."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The safe",
+            "id": "the-safe",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 24.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the safe."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The screens",
+            "id": "the-screens",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 30.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the screens."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The people",
+            "id": "the-people",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 37.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about the people."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "End",
+            "id": "end",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 43.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This part is about end."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/video-replaced/changes/the-old-tour/feature/add-docs",
+        "id": "the-old-tour",
+        "link": "http://app.test/acme/projects/video-replaced/history/1/videos/the-old-tour",
+        "seconds": 46.5,
+        "state": "removed",
+        "title": "The old tour"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

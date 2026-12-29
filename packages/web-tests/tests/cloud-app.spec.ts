@@ -72,8 +72,6 @@ const VIDEO_PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
 const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
 const {
   branchChanges,
-  branchChangesCodeMode,
-  branchChangesWholeAndRemoved,
   branchesCodeModeOff,
   branchOutOfDate,
   branchOutOfDateBuilding,
@@ -100,8 +98,6 @@ const {
   videoTypical,
 }: {
   branchChanges: BranchProps;
-  branchChangesCodeMode: BranchProps;
-  branchChangesWholeAndRemoved: BranchProps;
   branchesCodeModeOff: BranchesProps;
   branchOutOfDate: BranchProps;
   branchOutOfDateBuilding: BranchProps;
@@ -127,6 +123,10 @@ const {
   videoOfUnlisted: VideoProps;
   videoTypical: VideoProps;
 } = await import(FIXTURES);
+/** The page of each kind of change, by the name of its story. */
+const { changesPages }: { changesPages: Record<string, { component: string; props: object }> } = await import(
+  new URL("../../aula-storybook/src/cloud/changes.ts", import.meta.url).href
+);
 const {
   plain,
   plainDraft,
@@ -376,7 +376,7 @@ test("a reload in the background that fails changes nothing on the page, and the
         component: "Branch",
         props: () => {
           polls += 1;
-          return { ...withCheck(branchChangesCodeMode, check), commit, codeChanges: changesAt(commit) };
+          return { ...withCheck(branchChanges, check), commit, codeChanges: changesAt(commit) };
         },
         once: () => ({ prop: "codeChanges", key: `code:${commit}` }),
       },
@@ -549,7 +549,7 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     { version: "1.0.0", visits: [] },
     {
       [few]: { component: "Branch", props: () => branchChanges },
-      [many]: { component: "Branch", props: () => branchChangesWholeAndRemoved },
+      [many]: { component: "Branch", props: () => changesPages["VideoReplaced"]?.props ?? {} },
     },
     () => true,
   );
@@ -574,6 +574,26 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     await expect(words).toBeVisible();
     await button.click();
     await expect(words).toBeHidden();
+  }
+});
+
+test("each kind of change: what the page says, in order", { tag: "@chromium" }, async ({ page }) => {
+  const paths = Object.entries(changesPages).map(([name, { component, props }]) => ({
+    name,
+    path: `/acme/projects/demo-videos/drafts/${name}`,
+    shown: { component, props: () => props },
+  }));
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(paths.map(({ path, shown }) => [path, shown])),
+    () => true,
+  );
+  for (const { name, path } of paths) {
+    await page.goto(new URL(path, server.url).href);
+    // The whole text, with each number: `toMatchAriaSnapshot` passes when the page has more lines than the file, and it
+    // writes a number as a pattern. `soft`: the report has each page that differs, and not only the first one.
+    const text = await page.getByRole("region", { name: "Changes", exact: true }).ariaSnapshot();
+    expect.soft(`${text}\n`, name).toMatchSnapshot(`${name}.yml`);
   }
 });
 
@@ -1171,12 +1191,12 @@ test("with code mode off, no regular page has a word or a link of code mode", as
   for (const state of ["queued", "running", "passed", "failed", "stopped"] as const) {
     const check = { state, detail };
     const retry = state === "stopped" ? 455 : null;
-    const draft = { ...withCheck(branchChangesCodeMode, check), retry };
+    const draft = { ...withCheck(branchChanges, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
     pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed", takesComment: false })];
     pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
-  pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChangesCodeMode, null))];
+  pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChanges, null))];
   const paths = Object.entries(pages).map(
     ([name, [component, props]]) => [`/acme/${name}`, { component, props: () => props }] as const,
   );
@@ -1272,7 +1292,7 @@ const FILE_RUN: RunProps["run"] = {
   rawLog: `${FILE_PAGE}/log.txt`,
 };
 
-const { bar, head } = branchChangesCodeMode;
+const { bar, head } = branchChanges;
 const lists = {
   bar,
   head,
@@ -1346,7 +1366,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     run: ["Run", downloadRun, [], "Code mode"],
     commits: ["Commits", commitsFrom(0), [], "Code mode"],
     commit: ["Commit", commitPage, [], "Code mode"],
-    draft: ["Branch", branchChangesCodeMode, views],
+    draft: ["Branch", branchChanges, views],
     version: ["Version", versionTypicalWriter, views],
     video: ["Video", plain(videoIssues), []],
   };
@@ -1514,7 +1534,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     [COMMITS]: ["Commits", commitsFrom(0)],
     [`${project}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
     [`${project}/drafts/a`]: ["Branch", draftInReview],
-    [`${project}/drafts/b`]: ["Branch", branchChangesCodeMode],
+    [`${project}/drafts/b`]: ["Branch", branchChanges],
     [`${project}/history/1`]: ["Version", versionTypicalWriter],
     [VIDEO_PAGE]: ["Video", withNoPlayer(videoIssues)],
     [`${project}/revisions/2/videos/${VIDEO}/a`]: ["Video", withNoPlayer(videoOfOpenDraft)],
@@ -1598,7 +1618,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
 
 test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
   const path = "/acme/projects/demo-videos/drafts/b";
-  const shown = { [path]: { component: "Branch", props: () => branchChangesCodeMode } };
+  const shown = { [path]: { component: "Branch", props: () => branchChanges } };
   await using server = await appServer({ version: "1.0.0", visits: [] }, shown, () => true);
   await page.goto(new URL(path, server.url).href);
   await page.getByRole("button", { name: "Diff options" }).click();
@@ -2435,7 +2455,7 @@ test("a link to a paragraph of a video: each visit loads the player one time, an
   let paragraphs = 0;
   const branch: BranchProps = JSON.parse(
     JSON.stringify(branchChanges).replaceAll(
-      '"/acme/v/3q2-7wAAECk0NTY3ODkxMg"',
+      /"http:\/\/app\.test\/[^"]+\?at=[^"]+"/g,
       () => `"${VIDEO_PAGE}?at=a-quiet-arrival.${String(++paragraphs)}"`,
     ),
   );

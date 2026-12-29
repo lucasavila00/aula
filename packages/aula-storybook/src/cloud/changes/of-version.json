@@ -1,0 +1,732 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 1
+  },
+  "changes": {
+    "line": "5 videos: 1 new, 1 changed, 1 removed, 2 unchanged.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "32e1e51f931e222446f3712ea029206334015985d7651c3b4415b811e10155f9",
+              "before": null
+            },
+            "heading": "Hello",
+            "id": "hello",
+            "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=hello",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This is the first video."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video?at=hello.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "3da5df9e33d8b583cbe4acb9c9eebbeb64373c7b5e8486607270ce7aca8b35d8",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/of-version/history/2/changes/first-video",
+        "id": "first-video",
+        "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video",
+        "seconds": 8.5,
+        "state": "new",
+        "title": "First Video"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "304c3502a9ab8e5f1b5dc3da685667294182d07ef497651fb9121343c3d436d5",
+              "before": "23bb3c85644e6ac09e0af0b790840f5bebb174d4bd43fde8bbcfb578cd03a460"
+            },
+            "heading": "What interest is",
+            "id": "what-interest-is",
+            "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A lender gives money now and asks for more later."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A lender gives money now and asks for more later."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.1",
+                "state": "same"
+              },
+              {
+                "after": {
+                  "seconds": 9.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Interest is the price of "
+                    },
+                    {
+                      "changed": true,
+                      "text": "time."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 9.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Interest is the price of "
+                    },
+                    {
+                      "changed": true,
+                      "text": "money."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.2",
+                "state": "changed"
+              },
+              {
+                "after": {
+                  "seconds": 11.9,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "Think of a house. At first,"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "most"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "of"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "what"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "you pay"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "is"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the "
+                    },
+                    {
+                      "changed": true,
+                      "text": "price"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "of"
+                    },
+                    {
+                      "changed": false,
+                      "text": " a "
+                    },
+                    {
+                      "changed": true,
+                      "text": "loan,"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "and"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "only"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "a"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "little"
+                    },
+                    {
+                      "changed": false,
+                      "text": " is "
+                    },
+                    {
+                      "changed": true,
+                      "text": "yours."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 11.9,
+                  "text": [
+                    {
+                      "changed": true,
+                      "text": "You"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "pay"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "it"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "every"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "month,"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "and"
+                    },
+                    {
+                      "changed": false,
+                      "text": " the "
+                    },
+                    {
+                      "changed": true,
+                      "text": "bank"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "keeps"
+                    },
+                    {
+                      "changed": false,
+                      "text": " a "
+                    },
+                    {
+                      "changed": true,
+                      "text": "part"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "of"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "it."
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "The"
+                    },
+                    {
+                      "changed": false,
+                      "text": " "
+                    },
+                    {
+                      "changed": true,
+                      "text": "part"
+                    },
+                    {
+                      "changed": false,
+                      "text": " is "
+                    },
+                    {
+                      "changed": true,
+                      "text": "small at first."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.3",
+                "state": "changed"
+              },
+              {
+                "after": null,
+                "before": {
+                  "seconds": 19.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "This is a reserve."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              },
+              {
+                "after": {
+                  "seconds": 21.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bank keeps a part of it."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 21.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bank keeps a part of it."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.4",
+                "state": "same"
+              },
+              {
+                "after": {
+                  "seconds": 23.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "You pay it each year."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.5",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 25.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The rest of the chapter stays the same."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 23.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The rest of the chapter stays the same."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.6",
+                "state": "same"
+              },
+              {
+                "after": {
+                  "seconds": 29.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "It has two sentences more."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 27.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "It has two sentences more."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=what-interest-is.7",
+                "state": "same"
+              }
+            ],
+            "picture": false,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": "9a4f08c6ffa60b6cb78378a61ffe9550f89bb5db4141d952891a2af52075a293",
+              "before": "036d9422c606ab62d367d7484bacd1636aaec1ecfffe48a9d944965dca6dc225"
+            },
+            "heading": "The formula",
+            "id": "the-formula",
+            "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=the-formula",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 35.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The formula has three letters."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 33.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The formula has three letters."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=the-formula.1",
+                "state": "same"
+              }
+            ],
+            "picture": true,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": "e4b094d459d3e29f6fe6b77440acc276dcc6588d510bfec0f3d4974949c07b0e",
+              "before": "e4b094d459d3e29f6fe6b77440acc276dcc6588d510bfec0f3d4974949c07b0e"
+            },
+            "heading": "Doubling time",
+            "id": "doubling-time",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "13a5e9ae703f6a8043812c10248c9879231461f2c7b8bf0aa4203e528d9024b7",
+              "before": null
+            },
+            "heading": "An example",
+            "id": "an-example",
+            "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 47.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Put 100 in the bank."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest?at=an-example.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "0c6ef6cb3fdf69c4aa1874931009cdd94400d408544f5c6cbfdd436a6485c3f4",
+          "before": "0c6ef6cb3fdf69c4aa1874931009cdd94400d408544f5c6cbfdd436a6485c3f4",
+          "changed": false
+        },
+        "href": "/acme/projects/of-version/history/2/changes/compound-interest",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest",
+        "seconds": 50.1,
+        "state": "changed",
+        "title": "Compound interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A fee for a loan",
+            "id": "a-fee-for-a-loan",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years",
+            "id": "ten-years",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "An easy sum",
+            "id": "an-easy-sum",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/of-version/history/2/changes/simple-interest",
+        "id": "simple-interest",
+        "link": "http://app.test/acme/projects/of-version/history/2/videos/simple-interest",
+        "seconds": 21.7,
+        "state": "same",
+        "title": "Simple interest"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What comes in",
+            "id": "what-comes-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What goes out",
+            "id": "what-goes-out",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/of-version/history/2/changes/your-first-budget",
+        "id": "your-first-budget",
+        "link": "http://app.test/acme/projects/of-version/history/2/videos/your-first-budget",
+        "seconds": 14.1,
+        "state": "same",
+        "title": "Your first budget"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": "f96f20c003fe1da53dd17ff3197fe0994cc23366252570fd13dee7974a37b109"
+            },
+            "heading": "The same bread",
+            "id": "the-same-bread",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 5.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bread costs more than last year."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": "1cb45c7f73e94c11f8d4551b0579c5e690bdfb15fc179ef67f080907800b97a7"
+            },
+            "heading": "A basket of things",
+            "id": "a-basket-of-things",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 12.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Take the price of a full basket."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": "0a37683568380698ca8fd4901a36f2bed9c7299c4e81959310bc769e15715711"
+            },
+            "heading": "Your salary",
+            "id": "your-salary",
+            "link": null,
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": null,
+                "before": {
+                  "seconds": 19.1,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A salary that stays the same buys less."
+                    }
+                  ]
+                },
+                "link": null,
+                "state": "removed"
+              }
+            ],
+            "picture": false,
+            "state": "removed"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": "819437d14fa28c67853d7242ae716d8349c1c61fd2a0acfe5741310b96d0e56e",
+          "changed": false
+        },
+        "href": "/acme/projects/of-version/history/2/changes/what-inflation-is",
+        "id": "what-inflation-is",
+        "link": "http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is",
+        "seconds": 23.3,
+        "state": "removed",
+        "title": "What inflation is"
+      }
+    ]
+  }
+}

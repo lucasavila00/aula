@@ -1,9 +1,10 @@
 // The page of a draft in the aula-cloud web app. RealPublished is the page of a draft of the live
-// install (real.ts); DerivedPassed is the same draft before Publish (8 commits). The other stories (fixtures.ts, with code mode on) are the states that the
-// live install does not have: no video, long names, a refused Publish, and each case of the
-// changes section. The stories of runs.ts have the states of the build. The page opens on the Changes tab; most stories click the Videos tab. The Design
-// stories are the frames of the design of #2410. The stories of the comments and of the issues have the draft of the happy
-// path: five comments on the draft, and two issues on the published video.
+// install (real.ts); DerivedPassed is the same draft before Publish (8 commits). The other stories (fixtures.ts, with
+// code mode on) are the states that the live install does not have: no video, long names and a refused Publish.
+// changes.stories.tsx has each kind of change. The stories of runs.ts have the states of the build. The page opens on the
+// Changes tab; most stories click the Videos tab. The Design stories are the frames of the design of #2410. The stories of
+// the comments and of the issues have the draft of the happy path: five comments on the draft, and two issues on the
+// published video.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -43,10 +44,6 @@ import {
   branchEmptyWriter,
   branchLongNames,
   branchChanges,
-  branchFirstVersion,
-  branchChangesCodeMode,
-  branchChangesWholeAndRemoved,
-  branchNoChange,
   branchNewLink,
   branchOutOfDate,
   branchOutOfDateBuilding,
@@ -122,10 +119,6 @@ export const OutOfDateBuilding: Story = { args: branchOutOfDateBuilding };
 /** Publish changes the link of a video. */
 export const NewLink: Story = { args: branchNewLink };
 export const PublishRefused: Story = { args: branchPublishRefused, play: showVideos };
-export const Changes: Story = { args: branchChanges };
-export const FirstVersion: Story = { args: branchFirstVersion };
-export const ChangesCodeMode: Story = { args: branchChangesCodeMode };
-export const ChangesWholeAndRemoved: Story = { args: branchChangesWholeAndRemoved };
 /** Shows a tab. */
 const showTab =
   (name: RegExp): NonNullable<Story["play"]> =>
@@ -200,7 +193,6 @@ export const CloseCommentOpen: Story = { args: draftInReview, play: chooseInComm
 export const OpenAgainOpen: Story = { args: draft, play: chooseInComments(showClosed, "Open again") };
 /** Two open comments stop the publish. */
 export const PublishStopped: Story = { args: draftInReview };
-export const NoChange: Story = { args: branchNoChange };
 export const DesignMain: Story = { args: designMain, play: showVideos };
 export const DesignSeveral: Story = { args: designSeveral, play: showVideos };
 export const DesignExpanded: Story = { args: designSeveral, play: openVideo(1) };
