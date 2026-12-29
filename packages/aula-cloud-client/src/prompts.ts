@@ -157,7 +157,7 @@ export const SOUND_PROMPTS: readonly Prompt<{ readonly org: string }>[] = [
         "Let me hear all the voices of aula-cloud.",
         "1. Get the voices and their prices with the tool voices of aula-cloud.",
         `2. Make a narration URL of the organization ${org} with the tool make_narration_url.`,
-        "3. Say one phrase in each voice, in the language of the voices: npx -y @beff/aula-cli@latest speak <out> --text <phrase> --speech-server <url>, with --narrator <voice> for each voice. <out> is a new folder outside the project.",
+        "3. Say one phrase in each voice, in the language of the voices: npx -y @beff/aula-cli@latest speak <out> --text <phrase> --speech-server <url>, with --narrator <voice> for each voice. <out> is a new folder.",
         `4. ${OPEN_SOUNDS}`,
         "5. Tell me the price of one minute of each voice.",
       ].join("\n"),
