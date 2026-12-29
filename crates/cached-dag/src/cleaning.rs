@@ -86,6 +86,29 @@ pub trait CleanFiles {
 #[derive(Clone, Copy, Debug)]
 pub struct Disk;
 
+/// Marks `file` as used now, for a program that reads it only later: sets its modified time when it is older than one day.
+/// [`clean`] keeps a file for [`RECENT`] after its last use, and a look at a time costs less than a new time. The file stays
+/// as it is when this process cannot change it: that is no error.
+///
+/// # Errors
+///
+/// That of the system.
+pub fn mark_used(file: &File) -> io::Result<()> {
+    let now = SystemTime::now();
+    if now.duration_since(file.metadata()?.modified()?).is_ok_and(|age| age < DAY) {
+        return Ok(());
+    }
+    match file.set_modified(now) {
+        Err(error)
+            if [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem]
+                .contains(&error.kind()) =>
+        {
+            Ok(())
+        }
+        done => done,
+    }
+}
+
 /// The later one of the access time and the modified time.
 fn last_use(file: &fs::Metadata) -> io::Result<SystemTime> {
     Ok(file.accessed()?.max(file.modified()?))

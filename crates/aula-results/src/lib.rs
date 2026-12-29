@@ -7,21 +7,22 @@
 //!
 //! # The layers
 //!
-//! A layer is one kind of result. `folders` is the table with the place of each one. The folders are in the asset cache,
+//! A layer is one kind of result. `folders` is the table with the place of each one. aula-cloud has one more layer, the npm
+//! packages of the projects (`CloudLimits::folders`): on a computer, npm installs them. The folders are in the asset cache,
 //! next to `cdn/`, which has the files that aula downloads. `cdn/` is no layer, and the cleaning never looks at it.
 //!
-//! Each folder has a limit (`CacheLimits`):
+//! Each folder has a limit:
 //!
 //! | Where | The limits |
 //! | --- | --- |
-//! | aula-cloud | `cache` of the settings file of the git + build server, with each folder |
+//! | aula-cloud | `cache` of the settings file of the git + build server, with each folder (`CloudLimits`) |
 //! | A computer | `cache` of `~/.config/aula/config.jsonc` (`Config` of `crates/aula-daemon`), and `BUILT_IN` for the other folders |
 
 use std::path::Path;
 
 use aula_contract::{
-    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, MEASURED_FOLDER, RENDER_FOLDER, SOUND_FOLDER,
-    SPEECH_FOLDER,
+    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, MEASURED_FOLDER, PACKAGES_FOLDER, RENDER_FOLDER,
+    SOUND_FOLDER, SPEECH_FOLDER,
 };
 use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
@@ -29,8 +30,8 @@ use serde::Deserialize;
 /// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`cached_dag::RECENT`] stays.
 const LEAST_DAYS: u32 = 3;
 
-/// The limit of the folder of each layer: `cache` of a settings file. The one of aula-cloud has each limit. The one of a
-/// computer can have some of them: `CacheLimits<Option<FolderLimit>>`.
+/// The limit of the folder of each layer that a computer has. `cache` of the settings file of a computer can have some of them:
+/// `CacheLimits<Option<FolderLimit>>`.
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CacheLimits<L = FolderLimit> {
@@ -67,21 +68,80 @@ impl<L: Copy + Into<Option<FolderLimit>>> CacheLimits<L> {
             ("render", render),
             ("sound", sound),
         ] {
-            let Some(limit) = limit.into() else { continue };
-            let FolderLimit { max_gigabytes, unused_days } = limit;
-            if limit.bytes() == 0 {
-                return Err(format!(
-                    "cache.{name}.maxGigabytes is {max_gigabytes}, but it must be larger than 0"
-                ));
-            }
-            if unused_days < LEAST_DAYS {
-                return Err(format!(
-                    "cache.{name}.unusedDays is {unused_days}, but it must be {LEAST_DAYS} or more: a file that was used in \
-                     the last 2 days always stays"
-                ));
+            if let Some(limit) = limit.into() {
+                large_enough(name, limit)?;
             }
         }
         Ok(())
+    }
+}
+
+/// Looks for a number that is too small in the limit `cache.<name>`.
+fn large_enough(name: &str, limit: FolderLimit) -> Result<(), String> {
+    let FolderLimit { max_gigabytes, unused_days } = limit;
+    if limit.bytes() == 0 {
+        return Err(format!(
+            "cache.{name}.maxGigabytes is {max_gigabytes}, but it must be larger than 0"
+        ));
+    }
+    if unused_days < LEAST_DAYS {
+        return Err(format!(
+            "cache.{name}.unusedDays is {unused_days}, but it must be {LEAST_DAYS} or more: a file that was used in the last \
+             2 days always stays"
+        ));
+    }
+    Ok(())
+}
+
+/// The limit of each folder of aula-cloud: `cache` of the settings file of the git + build server.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(from = "CloudFile")]
+pub struct CloudLimits {
+    /// Those of the folders that a computer has too.
+    pub results: CacheLimits,
+    /// The npm packages of the projects.
+    pub packages: FolderLimit,
+}
+
+/// [`CloudLimits`] as the file has them, in one object. It has each name, because `deny_unknown_fields` of serde does not
+/// support `flatten`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CloudFile {
+    speech: FolderLimit,
+    measured: FolderLimit,
+    check: FolderLimit,
+    draw: FolderLimit,
+    mix: FolderLimit,
+    render: FolderLimit,
+    sound: FolderLimit,
+    packages: FolderLimit,
+}
+
+impl From<CloudFile> for CloudLimits {
+    fn from(file: CloudFile) -> Self {
+        let CloudFile { speech, measured, check, draw, mix, render, sound, packages } = file;
+        let results = CacheLimits { speech, measured, check, draw, mix, render, sound };
+        Self { results, packages }
+    }
+}
+
+impl CloudLimits {
+    /// As [`CacheLimits::check`].
+    ///
+    /// # Errors
+    ///
+    /// As [`CacheLimits::check`].
+    pub fn check(&self) -> Result<(), String> {
+        self.results.check()?;
+        large_enough("packages", self.packages)
+    }
+
+    /// The folder of each layer, in the asset cache `cache` of the builds.
+    #[must_use]
+    pub fn folders(&self, cache: &Path) -> Vec<Folder> {
+        let packages = Folder { path: cache.join(PACKAGES_FOLDER), limit: self.packages };
+        folders(cache, &self.results).into_iter().chain([packages]).collect()
     }
 }
 
@@ -123,7 +183,7 @@ pub const BUILT_IN: CacheLimits = CacheLimits {
     sound: FolderLimit { max_gigabytes: 1.0, unused_days: 30 },
 };
 
-/// The folder of each layer, in the asset cache `cache`.
+/// The folder of each layer that a computer has, in the asset cache `cache`.
 #[must_use]
 pub fn folders(cache: &Path, limits: &CacheLimits) -> [Folder; 7] {
     let CacheLimits { speech, measured, check, draw, mix, render, sound } = *limits;

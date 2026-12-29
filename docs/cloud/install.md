@@ -238,6 +238,7 @@ The two files have some settings in common. Give them the same values, and start
 | `cache.mix` | The git + build server | The same for the final sounds of the chapters. |
 | `cache.render` | The git + build server | The same for the videos of the chapters of the MP4 files. |
 | `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
+| `cache.packages` | The git + build server | The same for the npm packages of the projects. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "phonon": "http://phonon-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voice of aula. |
 
@@ -463,7 +464,7 @@ After a start of the git + build server, there is no last list. The tool `voices
 | The volume of Postgres | The database. Nobody can make it again. | With `data`: the two are one backup. |
 | `data` | The git repositories of the projects. Nobody can make them again. | Each day, for example. |
 | The bucket | All that the builds make, and the files of the web app. It is the only place of the published videos. | Make a backup, or use a bucket that keeps copies of its objects. After a loss, put it back. [The MP4 files](#the-mp4-files) need no backup. |
-| `builds` | The sounds of the speech server, the speech, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
+| `builds` | The sounds of the speech server, the speech, the npm packages of the projects, the voice and music files of aula, and the `aula` programs. The git + build server makes or gets them again. | Not necessary. With a provider that you pay, refer to [the cost of a lost volume](#the-cost-of-a-lost-volume). |
 
 The two volumes are of the git + build server. It runs as the user 1000. A Docker volume has the correct owner. If you use a folder of the computer in its place, give the folder to the user 1000.
 
@@ -471,7 +472,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech, the times, the checks, the drawings, the final sounds and the parts of the MP4 files that no build or export used for a long time. The setting `cache` gives the largest size of each folder: 27 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech, the times, the checks, the drawings, the final sounds, the parts of the MP4 files and the npm packages that no build or export used for a long time. The setting `cache` gives the largest size of each folder: 28 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 

@@ -46,6 +46,8 @@
     // The videos of the chapters of the MP4 files, and the sounds of the MP4 files.
     "render": { "maxGigabytes": 5, "unusedDays": 30 },
     "sound": { "maxGigabytes": 1, "unusedDays": 30 },
+    // The npm packages of the projects, each one as npm gives it: about 13,000 of them.
+    "packages": { "maxGigabytes": 1, "unusedDays": 30 },
   },
   "limits": {
     // The builds that one person starts in one hour, retries too. The two files have this limit.

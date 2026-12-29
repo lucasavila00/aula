@@ -7,6 +7,7 @@ use aula_diagnostic::causes;
 use reqwest::{Client, ClientBuilder, StatusCode};
 use serde::Deserialize;
 use ssri::{Integrity, IntegrityChecker};
+use tokio::fs::File;
 use tokio::io::AsyncWriteExt as _;
 use url::Url;
 
@@ -46,7 +47,8 @@ pub async fn package(
     let Some(path) = dist.tarball.strip_prefix(REGISTRY) else {
         return Err(BuildFailure::failed(format!("{id} is not in {REGISTRY}")));
     };
-    tarball(install, &at(install, path)?, dist.integrity, &id, &archive).await?;
+    let mut file = File::create_new(&archive).await?;
+    tarball(install, &at(install, path)?, dist.integrity, &id, &mut file).await?;
     Ok(archive)
 }
 
@@ -55,20 +57,20 @@ fn at(install: &Install, path: &str) -> Result<Url, BuildFailure> {
     Url::parse(&format!("{}{path}", install.registry)).map_err(BuildFailure::stopped)
 }
 
-/// Downloads the tarball at `url` to the new file `archive`. Its bytes must have `integrity`, which is that of the
+/// Downloads the tarball at `url` to the empty file `archive`. Its bytes must have `integrity`, which is that of the
 /// package `of`.
 pub async fn tarball(
     install: &Install,
     url: &Url,
     integrity: Integrity,
     of: &str,
-    archive: &Path,
+    archive: &mut File,
 ) -> Result<(), BuildFailure> {
     if integrity.hashes.is_empty() {
         return Err(BuildFailure::failed(format!("{of} has no integrity")));
     }
     let mut checker = IntegrityChecker::new(integrity);
-    download(&install.http, url, archive, |bytes| checker.input(bytes)).await?;
+    fetch(&install.http, url, archive, |bytes| checker.input(bytes)).await?;
     match checker.result() {
         Ok(_) => Ok(()),
         Err(_) => Err(BuildFailure::failed(format!("{url} does not have the integrity of {of}"))),
@@ -92,6 +94,16 @@ pub async fn download(
     http: &Client,
     url: &Url,
     to: &Path,
+    see: impl FnMut(&[u8]),
+) -> Result<(), BuildFailure> {
+    fetch(http, url, &mut File::create_new(to).await?, see).await
+}
+
+/// As [`download`], to the empty file `to`.
+async fn fetch(
+    http: &Client,
+    url: &Url,
+    to: &mut File,
     mut see: impl FnMut(&[u8]),
 ) -> Result<(), BuildFailure> {
     let lost = |error: reqwest::Error| BuildFailure::stopped(causes(&error));
@@ -101,10 +113,9 @@ pub async fn download(
         StatusCode::NOT_FOUND => return Err(BuildFailure::failed(format!("{url} gave 404"))),
         status => return Err(BuildFailure::stopped(format!("{url} gave {}", status.as_u16()))),
     }
-    let mut file = tokio::fs::File::create_new(to).await?;
     while let Some(bytes) = answer.chunk().await.map_err(lost)? {
         see(&bytes);
-        file.write_all(&bytes).await?;
+        to.write_all(&bytes).await?;
     }
-    Ok(file.flush().await?)
+    Ok(to.flush().await?)
 }

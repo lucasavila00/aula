@@ -3,15 +3,16 @@
 mod support;
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File, FileTimes};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use aula_cloud_build::{BuildFailure, Event, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
+use cached_dag::{Disk, Folder, FolderLimit, clean};
 use serde_json::json;
 use support::{
     BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video_theme,
@@ -64,7 +65,6 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         &format!("commit {} a commit", commit.1),
         "7 files",
         "-- npm ci",
-        "package-lock.json has 1 package to install",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
         "-- build",
@@ -78,7 +78,11 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         "built 1 video",
     ];
     // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of
-    // the 6 sentences, or all of them: the lines of the two are then different, or not there.
+    // the 6 sentences, or all of them: the lines of the two are then different, or not there. It can get the package first too.
+    let package = [
+        "package-lock.json has 1 package: 0 are here, 1 comes from npm",
+        "package-lock.json has 1 package: 1 is here, 0 come from npm",
+    ];
     let program = [
         format!("aula {version}: the program comes from npm"),
         "the program has its integrity".to_owned(),
@@ -89,6 +93,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
         !(line.contains('/') && parts.iter().any(|end| line.ends_with(end)))
             && !line.starts_with("checked ")
             && !program.contains(line)
+            && !package.contains(&&**line)
     });
     assert_eq!(said, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
@@ -119,6 +124,10 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     let sentences = ["A square.", "The first video.", "Vello draws a square."];
     let expected = sentences.map(support::asked);
     assert_eq!(spoken, expected);
+    let asked = server.asked_packages();
+    assert_eq!(asked.iter().filter(|name| *name == "@beff/aula-cli").count(), 1, "{asked:?}");
+    // The next builds have all their packages: they pass when npm is down.
+    server.shared.files.lock().unwrap().clear();
     // The next build speaks only the new sentence. With no `cloud` in its aula.json, it has that of the server.
     server.files.insert("aula.json".into(), support::project(None)["aula.json"].clone());
     server.shared.requests.lock().unwrap().clear();
@@ -134,7 +143,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     three.await.result.unwrap();
     // By each of the two voices.
     let last = "checked 1/1 videos, spoke 2/2 sentences, saved 4/4 chapters";
-    for line in [&*program[2], last] {
+    for line in [package[1], &*program[2], last] {
         assert!(said.iter().any(|one| one == line), "{line}: {said:?}");
     }
     assert_eq!(server.spoken(), [support::asked("Vello draws one square.")]);
@@ -143,6 +152,112 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     server.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
     server.build(&commit, "four").await.result.unwrap();
     assert_eq!(server.spoken().len(), 3);
+    assert_eq!(server.asked_packages(), [""; 0]);
+}
+
+/// The build of the packages `names`, which ends with an error after `npm ci`: what that step said of the packages, and the
+/// packages that it asked of the registry.
+async fn packages(server: &mut Server, names: &[&str]) -> (String, Vec<String>) {
+    server.lock(names, &tarball(&[("package/index.js", b"")]), |_| ());
+    let mut said = String::new();
+    let commit = server.commit(|_| ());
+    let built = server.build_with(&commit, "work", |event| {
+        if let Event::Line(line) = event
+            && line.starts_with("package-lock.json has")
+        {
+            said = line.to_owned();
+        }
+    });
+    let failure = built.await.result.unwrap_err().to_string();
+    assert!(failure.contains("@beff/aula-cli"), "{failure}");
+    (said, server.asked_packages())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_downloads_only_the_packages_that_no_build_used() {
+    let mut server = Server::start().await;
+    let (said, asked) = packages(&mut server, &["a", "b"]).await;
+    assert_eq!(said, "package-lock.json has 2 packages: 0 are here, 2 come from npm");
+    assert_eq!(asked, ["a", "b"]);
+    let (said, asked) = packages(&mut server, &["a", "b", "c"]).await;
+    assert_eq!(said, "package-lock.json has 3 packages: 2 are here, 1 comes from npm");
+    assert_eq!(asked, ["c"]);
+
+    // The cleaning removes the packages that no build used for a long time, and not the one that the last build used.
+    let folder = server.install.cache.join("aula-packages");
+    let old = SystemTime::now() - Duration::from_secs(40 * 24 * 60 * 60);
+    let mut kept = 0;
+    for entry in fs::read_dir(&folder).unwrap() {
+        let file = File::open(entry.unwrap().path()).unwrap();
+        file.set_times(FileTimes::new().set_accessed(old).set_modified(old)).unwrap();
+        kept += 1;
+    }
+    assert_eq!(kept, 3);
+    packages(&mut server, &["b"]).await;
+    let limit = FolderLimit { max_gigabytes: 5.0, unused_days: 30 };
+    clean(&[Folder { path: folder.clone(), limit }], SystemTime::now(), &Disk).unwrap();
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    let (_, asked) = packages(&mut server, &["a", "b"]).await;
+    assert_eq!(asked, ["a"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_package_whose_download_does_not_end_well_is_not_kept() {
+    let mut server = Server::start().await;
+    let archive = tarball(&[("package/index.js", b"")]);
+    server.lock(&["a"], &archive, |_| ());
+    let path = "/registry/a/-/package-1.0.0.tgz";
+    let give = |server: &Server, bytes: &[u8]| {
+        server.shared.files.lock().unwrap().insert(path.to_owned(), bytes.to_vec());
+    };
+    let folder = server.install.cache.join("aula-packages");
+    let kept = || fs::read_dir(&folder).unwrap().count();
+    // Bytes that do not have the hash.
+    give(&server, &tarball(&[("package/other.js", b"")]));
+    let commit = server.commit(|_| ());
+    let errors = server.build(&commit, "wrong").await.result.unwrap_err().to_string();
+    assert!(errors.contains("does not have the integrity of node_modules/a"), "{errors}");
+    assert_eq!(kept(), 0);
+    give(&server, &archive);
+    server.asked_packages();
+
+    // A build that stops during the download: the one that waits for it downloads the package.
+    let server = Arc::new(server);
+    server.shared.holds_tarballs.send_replace(true);
+    let start = |work: &'static str| {
+        let (server, commit) = (Arc::clone(&server), commit.clone());
+        let (says, said) = tokio::sync::mpsc::unbounded_channel();
+        let built = tokio::spawn(async move {
+            let report = server.build_with(&commit, work, |event| {
+                if let Event::Line(line) = event {
+                    let _ = says.send(line.to_owned());
+                }
+            });
+            report.await.result.unwrap_err().to_string()
+        });
+        (built, said)
+    };
+    let requests = async || {
+        let requests = server.shared.requests.lock().unwrap();
+        requests.iter().filter(|request| request.contains(path)).count()
+    };
+    let (first, _) = start("one");
+    until(SOON, "the first download", async || requests().await == 1).await;
+    let (second, mut said) = start("two");
+    let waits = async {
+        while said.recv().await.unwrap()
+            != "package-lock.json has 1 package: 0 are here, 1 comes from npm"
+        {}
+    };
+    timeout(SOON, waits).await.expect("the second build waits for the package");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!((requests().await, kept()), (1, 1));
+    first.abort();
+    until(SOON, "the second download", async || requests().await == 2).await;
+    server.shared.holds_tarballs.send_replace(false);
+    let failure = timeout(SOON, second).await.expect("the end of the second build").unwrap();
+    assert!(failure.contains("@beff/aula-cli"), "{failure}");
+    assert_eq!(kept(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -208,7 +323,7 @@ async fn a_package_that_is_not_as_npm_has_it_is_refused() {
     ];
     for (archive, change, expected) in changes {
         let mut server = Server::start().await;
-        server.lock("a", archive, |entry| {
+        server.lock(&["a"], archive, |entry| {
             entry.as_object_mut().unwrap().extend(change.as_object().unwrap().clone());
         });
         let errors = server.errors().await;

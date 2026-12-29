@@ -3,13 +3,12 @@
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
 use std::fs::File;
-use std::io::{self, ErrorKind, Read, Seek, Write};
+use std::io::{self, Read, Seek, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
 
-use cached_dag::{LockFiles, take_lock};
+use cached_dag::{LockFiles, mark_used, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 
@@ -99,27 +98,6 @@ impl Kind {
     }
 }
 
-/// A modified time of the last day says enough: the cleaning of the asset cache keeps a file for 2 days after its last
-/// use. A look at a time costs less than a new time.
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
-
-/// Sets the modified time of `file` to now when it is older than one day and this process can change the file.
-fn mark(file: &File) -> io::Result<()> {
-    let now = SystemTime::now();
-    if now.duration_since(file.metadata()?.modified()?).is_ok_and(|age| age < DAY) {
-        return Ok(());
-    }
-    match file.set_modified(now) {
-        Err(error)
-            if [ErrorKind::PermissionDenied, ErrorKind::ReadOnlyFilesystem]
-                .contains(&error.kind()) =>
-        {
-            Ok(())
-        }
-        done => done,
-    }
-}
-
 /// The names and the kinds of the entries of a folder: `std` and cap-std have the same functions with
 /// other types.
 macro_rules! entries {
@@ -172,7 +150,7 @@ impl Files for Disk {
         std::fs::remove_dir_all(path)
     }
     fn mark_used(&self, path: &Path) -> io::Result<()> {
-        mark(&File::open(path)?)
+        mark_used(&File::open(path)?)
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         std::fs::rename(from, to)
@@ -313,7 +291,7 @@ impl Files for Folders {
     }
     fn mark_used(&self, path: &Path) -> io::Result<()> {
         let (folder, path) = self.change_in(path)?;
-        mark(&folder.open(path)?.into_std())
+        mark_used(&folder.open(path)?.into_std())
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         let (from_folder, from) = self.change_in(from)?;

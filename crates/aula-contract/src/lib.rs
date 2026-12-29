@@ -77,6 +77,9 @@ pub const RENDER_FOLDER: &str = "aula-render/";
 
 /// The folder of the sounds of the MP4 files in the asset cache.
 pub const SOUND_FOLDER: &str = "aula-sound/";
+
+/// The folder of the npm packages of the projects in the asset cache of aula-cloud. A computer does not have it.
+pub const PACKAGES_FOLDER: &str = "aula-packages/";
 /// The folder of the files of the videos in the site of `aula build`. The name of a file is the SHA-256 of
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:

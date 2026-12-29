@@ -262,6 +262,7 @@ export async function installImages(
       mix: { maxGigabytes: 5, unusedDays: 30 },
       render: { maxGigabytes: 5, unusedDays: 30 },
       sound: { maxGigabytes: 1, unusedDays: 30 },
+      packages: { maxGigabytes: 1, unusedDays: 30 },
     },
     speechServers: fakes == null ? undefined : { phonon: fakes.speech },
     limits: ofGitBuild,

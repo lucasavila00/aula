@@ -320,6 +320,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "axum",
+ "cached-dag",
  "cap-std",
  "flate2",
  "futures-util",

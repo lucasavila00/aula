@@ -138,6 +138,7 @@ configs:
           "mix": { "maxGigabytes": 5, "unusedDays": 30 },
           "render": { "maxGigabytes": 5, "unusedDays": 30 },
           "sound": { "maxGigabytes": 1, "unusedDays": 30 },
+          "packages": { "maxGigabytes": 1, "unusedDays": 30 },
         },
         "speechServers": { "phonon": "http://127.0.0.1:8081" },
         "limits": {

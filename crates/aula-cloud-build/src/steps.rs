@@ -122,6 +122,18 @@ impl From<io::Error> for BuildFailure {
     }
 }
 
+/// A kept file that cannot be read, locked or written is an error of the system too.
+impl From<cached_dag::Error> for BuildFailure {
+    fn from(error: cached_dag::Error) -> Self {
+        match error {
+            cached_dag::Error::File(error) => Self::stopped(error),
+            cached_dag::Error::TooLarge(_) | cached_dag::Error::Panic(_) => {
+                unreachable!("the build runner has no nodes")
+            }
+        }
+    }
+}
+
 /// `work`, or a failure when it takes more than `most`.
 pub(crate) async fn within<T>(
     step: Step,
