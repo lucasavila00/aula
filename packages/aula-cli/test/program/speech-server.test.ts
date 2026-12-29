@@ -218,8 +218,12 @@ test("aula does not ask again for a sentence after a 402", { tags: ["program"], 
   made.server.answers = Array.from({ length: 4 }, () => [402, { "Retry-After": "1" }, why]);
   const { code, stderr, asked } = await made.export(made.url);
   expect(code).toBe(1);
-  expect(stderr).toMatch(/^error\[speech-server\]: the speech of "[^"]+" failed: the speech is over a limit: HTTP 402: /);
-  expect(stderr).toContain(`HTTP 402: ${why}\nfix: wait until the limit permits more speech, or ask the person who runs `);
+  expect(stderr).toMatch(
+    /^error\[speech-server\]: the speech of "[^"]+" failed: the speech is over a limit: HTTP 402: /,
+  );
+  expect(stderr).toContain(
+    `HTTP 402: ${why}\nfix: wait until the limit permits more speech, or ask the person who runs `,
+  );
   expect(stderr).not.toContain("new sentence");
   expect(asked).toEqual([...new Set(asked)]);
 });
