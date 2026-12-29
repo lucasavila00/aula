@@ -3062,7 +3062,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("an agent asks for the MP4 file of a video, and a person downloads it", async () => {
     const start = Date.now();
-    const small = { address: "acme/onboarding", video: "two-columns-short", height: 720, fps: 30 };
+    const small = { link: publishedOf("onboarding", "two-columns-short"), height: 720, fps: 30 };
     const answer = await tool(bearer, "export", small);
     expect(answer.refused, answer.text).toBe(false);
     const [, id, run] = /^download (\d+) \(.*\), run (\d+)\. /.exec(answer.text) ?? [];
