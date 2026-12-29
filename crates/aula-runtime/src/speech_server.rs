@@ -189,6 +189,11 @@ impl SpeechServer {
         Ok(answer.map_err(failed)?)
     }
 
+    /// Waits until it speaks no sentence of the run: each one that it spoke is then stored.
+    pub async fn quiet(&self) {
+        self.turns.quiet().await;
+    }
+
     /// The voices that it speaks.
     pub async fn voices(&self) -> Result<Vec<ServerVoice>, Failed> {
         let what = "the speech server gave no list of its voices";

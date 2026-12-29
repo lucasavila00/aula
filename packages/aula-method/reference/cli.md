@@ -134,10 +134,11 @@ It is for a project that you do not trust. The code gets this:
 
 - The asset cache cannot be in the current folder, and the current folder cannot be in it: the command then ends with an error.
 - The packages of the project must be in the current folder. A package that is a link to another folder (a pnpm workspace) is not found.
-- `build` writes the site outside the project, and the site must be in the current folder. Run the command in the folder that has the two:
+- `build` and `speak` write their files outside the project, and these files must be in the current folder: `../speech` is an error. Run the command in the folder that has the two:
 
 ```sh
 npx aula build site --project videos --isolation sandbox
+npx aula speak speech --project videos --video banks --isolation sandbox
 ```
 
 V8, the JavaScript engine, keeps the code inside. A defect of V8 can let it out.
@@ -250,6 +251,8 @@ npx aula speak ../speech --text "A bank owes deposits."     # a phrase, with no 
 
 - With no `<chapter>`, it speaks the whole video: the title card too.
 - It speaks at once. An open move or a finding of a picture does not stop it.
+- An error of the text of a chapter stops only that chapter. The command speaks the others, then prints the error, and the exit code is 1.
+- When the speech server refuses a sentence, the command writes the files and the page of the sentences that are spoken. Then it prints the error, and the exit code is 1.
 - A sentence is always whole. When a sentence starts on one line and ends on another, each of the two lines gives its file.
 - The voice is the narrator of the video. For `--text`, it is `aula/george`. `--narrator <voice>` gives another voice. Give the option more than one time to hear the same sentences in more than one voice.
 - `--text` takes one language: its voices must all speak it. The text gets no reading of a lexicon of a project.
@@ -527,7 +530,7 @@ error: the aula daemon ended while it ran this command
 
 ### The types
 
-`check`, `timeline`, `preview`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
+`check`, `timeline`, `preview`, `speak`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
 
 - aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check --video <id> <chapter>`. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.
