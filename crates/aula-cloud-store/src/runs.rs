@@ -225,17 +225,22 @@ pub struct OverLimit {
     pub after: String,
 }
 
-/// Waits for each other transaction that starts a build for `person`: two starts at the same time do not count the same builds.
-pub async fn one_start_at_a_time(change: &mut PgConnection, person: &PersonId) -> Result<()> {
+/// [`over_limit`] for a start in the transaction `change`. Another start of `person` waits for its end, so two starts at the
+/// same time do not count the same builds.
+pub(crate) async fn start_over_limit(
+    change: &mut PgConnection,
+    person: &PersonId,
+    most: NonZeroU32,
+) -> Result<Option<OverLimit>> {
     // `NO KEY`: a new row that names the person does not wait.
     sqlx::query!("SELECT id FROM people WHERE id = $1 FOR NO KEY UPDATE", person.key())
-        .fetch_optional(change)
+        .fetch_optional(&mut *change)
         .await?;
-    Ok(())
+    over_limit(change, person, most).await
 }
 
 /// Whether `person` started `most` runs of builds in this hour. A run that the server made does not count.
-pub async fn over_limit(
+pub(crate) async fn over_limit(
     database: impl PgExecutor<'_>,
     person: &PersonId,
     most: NonZeroU32,

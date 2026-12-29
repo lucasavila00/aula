@@ -18,7 +18,7 @@ use crate::downloads::{self, Options};
 use crate::people::person_with;
 use crate::projects::{Project, ProjectId, Unarchived};
 use crate::records::{CommitColumn, Revision, latest};
-use crate::runs::{OverLimit, Run, RunId, one_start_at_a_time, over_limit, start};
+use crate::runs::{OverLimit, Run, RunId, over_limit, start, start_over_limit};
 use crate::{Failure, Store};
 
 /// The number of a build or of a download: 122.
@@ -355,6 +355,21 @@ pub async fn ask(
     Ok(Asked { task, run, started: true })
 }
 
+/// [`ask`] for a build. When the person started `most` builds in this hour (`buildsPerPersonPerHour`), it writes nothing.
+pub async fn ask_build(
+    change: &mut PgConnection,
+    bucket: &Bucket,
+    project: &Unarchived<Project>,
+    build: BuildInput,
+    by: Actor<'_>,
+    most: NonZeroU32,
+) -> Result<Result<Asked, OverLimit>, Failure> {
+    if let Some(over) = start_over_limit(change, by.person, most).await? {
+        return Ok(Err(over));
+    }
+    Ok(Ok(ask(change, bucket, project, &TaskKind::Build(build), by).await?))
+}
+
 /// Waits for each other transaction that calls it for the project, and lets the next one go at the end of this one. So two equal
 /// requests at the same time make one run.
 pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
@@ -456,8 +471,7 @@ impl Store {
             return Ok(Err(NoRetry::NoUse(why)));
         }
         if let TaskKind::Build(_) = task.kind {
-            one_start_at_a_time(&mut change, by.person).await?;
-            if let Some(over) = over_limit(&mut *change, by.person, most).await? {
+            if let Some(over) = start_over_limit(&mut change, by.person, most).await? {
                 return Ok(Err(NoRetry::OverLimit(over)));
             }
         }

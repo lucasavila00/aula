@@ -162,7 +162,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     for _ in 0..2 {
         assert!(next.git.call(main()).await.is_ok());
     }
-    let says = "the setting limits.buildsPerPersonPerHour is \"9\" in aula-cloud-bff.jsonc and \"1\" in \
+    let says = "the setting limits.buildsPerPersonPerHour is \"9\" in aula-cloud-bff.jsonc and \"10\" in \
                 aula-cloud-git-build.jsonc: give the two files the same value";
     assert_eq!(different(), [says.to_owned()].into());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();

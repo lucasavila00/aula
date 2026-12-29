@@ -6,8 +6,8 @@ use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::{PersonId, person_with};
 use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{self, DraftRow};
-use aula_cloud_store::runs::{RunId, one_start_at_a_time, over_limit};
-use aula_cloud_store::tasks::{BuildInput, Task, TaskKind, Waits, ask, one_at_a_time};
+use aula_cloud_store::runs::RunId;
+use aula_cloud_store::tasks::{BuildInput, Task, Waits, ask_build};
 use sqlx::PgConnection;
 
 use crate::{ARCHIVED, GitBuild};
@@ -17,7 +17,7 @@ use crate::{ARCHIVED, GitBuild};
 pub enum By<'a> {
     /// The person pushed the draft now: the head is of them.
     Push(&'a PersonId),
-    /// The person closed the draft.
+    /// The person closed the draft: there is no build.
     Close(&'a PersonId),
     /// Only git knows it: a new head is of the person who has the email that git has.
     Git,
@@ -64,7 +64,7 @@ impl GitBuild {
             By::Push(person) => (Some(person.clone()), None),
             _ => (person_with(&mut *change, project, Some(&head.person)).await?, Some(head.time)),
         };
-        let person = person.as_ref().map(PersonId::key);
+        let pusher = person.as_ref().map(PersonId::key);
         let closer_key = closer.map(PersonId::key);
         if row.is_some() {
             sqlx::query!(
@@ -102,11 +102,21 @@ impl GitBuild {
                 row.as_ref().map_or(1, |row| row.newest.number + 1),
                 head.commit.as_str(),
                 head.subject,
-                person,
+                pusher,
                 time,
             )
             .execute(&mut *change)
             .await?;
+            if !matches!(by, By::Close(_))
+                && let Some(person) = &person
+            {
+                let draft = Draft::of(&mut *change, project, branch).await?;
+                let action = match row {
+                    Some(_) => Action::DraftPushed(draft),
+                    None => Action::DraftCreated(draft),
+                };
+                record(change, Actor::agent(person), &action).await?;
+            }
         }
         if let Some(person) = closer {
             let draft = Draft::of(&mut *change, project, branch).await?;
@@ -143,43 +153,31 @@ impl GitBuild {
         &self,
         project: &Unarchived<Project>,
         draft: &DraftRow,
+        by: By<'_>,
     ) -> Result<Result<Option<(Task, RunId)>, Waits>, Failure> {
         let newest = &draft.newest;
-        if draft.closed.is_some() {
+        if matches!(by, By::Close(_))
+            || draft.closed.is_some()
+            || !self.store.builds_of(&project.id, newest.commit.as_str()).await?.is_empty()
+        {
             return Ok(Ok(None));
         }
         let mut change = self.store.database.begin().await?;
-        one_at_a_time(&mut change, &project.id).await?;
-        // Whether a build has the head, and whether one has another commit of the draft.
-        let built = sqlx::query!(
-            r#"SELECT COALESCE(BOOL_OR("commit" = $2), FALSE) AS "head!", COALESCE(BOOL_OR(branch = $3), FALSE) AS "draft!"
-               FROM builds JOIN tasks ON tasks.id = task WHERE project = $1"#,
-            project.id.key(),
-            newest.commit.as_str(),
-            draft.branch,
-        );
-        let built = built.fetch_one(&mut *change).await?;
-        if built.head {
-            return Ok(Ok(None));
-        }
         let person = person_with(&mut *change, &project.id, newest.pushed_by.as_deref()).await?;
         let Some(person) = person else { return Ok(Err(Waits::NoPerson)) };
-        one_start_at_a_time(&mut change, &person).await?;
-        let most = self.settings.limits.builds_per_person_per_hour;
-        if let Some(over) = over_limit(&mut *change, &person, most).await? {
-            return Ok(Err(Waits::OverLimit(over)));
-        }
-        let build = TaskKind::Build(BuildInput {
+        let build = BuildInput {
             branch: draft.branch.clone(),
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
-        });
+        };
         let by = Actor::agent(&person);
-        let asked = ask(&mut change, &self.store.bucket, project, &build, by).await?;
-        let of = Draft::of(&mut *change, &project.id, &draft.branch).await?;
-        let action = if built.draft { Action::DraftPushed(of) } else { Action::DraftCreated(of) };
-        record(&mut change, by, &action).await?;
+        let most = self.settings.limits.builds_per_person_per_hour;
+        let asked = ask_build(&mut change, &self.store.bucket, project, build, by, most).await?;
+        let asked = match asked {
+            Ok(asked) => asked,
+            Err(over) => return Ok(Err(Waits::OverLimit(over))),
+        };
         change.commit().await?;
-        Ok(Ok(Some((asked.task, asked.run))))
+        Ok(Ok(asked.started.then_some((asked.task, asked.run))))
     }
 }

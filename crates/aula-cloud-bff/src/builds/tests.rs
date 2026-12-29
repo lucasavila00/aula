@@ -1037,6 +1037,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable(&install).await, json!([failed, second]));
 
     // A push waits, and says it to the agent, in the tool and on the page.
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
     let waits =
         format!("The build waits: 2 builds in one hour. It starts by itself after {after} UTC");
     let commit = install.commit().await;
@@ -1496,10 +1497,11 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
 
     // Git has the push of Bruno, and its build gets no row.
     let commit = install.commit().await;
+    let activity = vec![row("bruno", "mcp", "draftCreated")];
     install.sql(BROKEN).await;
     assert!(install.pushed("bruno", &commit).await.is_err());
     install.sql(REPAIRED).await;
-    assert_eq!((builds(&commit).await, install.activity().await), (0, vec![]));
+    assert_eq!((builds(&commit).await, install.activity().await), (0, activity.clone()));
     let of_commit = format!("/acme/projects/finance/commit/{commit}");
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
@@ -1548,7 +1550,6 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&commit).await, 1);
-    let activity = vec![row("bruno", "mcp", "draftCreated")];
     assert_eq!(install.activity().await, activity);
     let by = "SELECT asked_by FROM runs";
     let by: String = sqlx::query_scalar(by).fetch_one(&server.store.database).await.unwrap();

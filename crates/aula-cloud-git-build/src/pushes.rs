@@ -71,7 +71,7 @@ impl GitBuild {
             Copied::Draft(draft) => draft,
         };
         let started = match self.store.unarchived_now(project).await? {
-            Some(project) => self.first_build(&project, &draft).await?,
+            Some(project) => self.first_build(&project, &draft, by).await?,
             None => Ok(None),
         };
         let (started, waits) =
