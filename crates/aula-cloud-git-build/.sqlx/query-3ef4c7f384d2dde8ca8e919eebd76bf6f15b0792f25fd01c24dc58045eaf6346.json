@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (drafts.branch) site AS \"site!\"\n               FROM drafts JOIN revisions ON revisions.project = drafts.project AND revisions.branch = drafts.branch\n                 JOIN tasks ON tasks.project = drafts.project\n                 JOIN builds ON builds.task = tasks.id AND builds.\"commit\" = revisions.\"commit\"\n               WHERE drafts.project = $1 AND closed_at IS NULL AND site IS NOT NULL\n                 AND NOT EXISTS (SELECT FROM versions WHERE versions.project = $1 AND draft = drafts.branch)\n               ORDER BY drafts.branch, revisions.number DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "builds",
+            "name": "site"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3ef4c7f384d2dde8ca8e919eebd76bf6f15b0792f25fd01c24dc58045eaf6346"
+}

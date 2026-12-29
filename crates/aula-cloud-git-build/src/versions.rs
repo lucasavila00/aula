@@ -1,4 +1,4 @@
-//! The published versions: Publish, and the rows of a version. Also the link ids that a build takes.
+//! The published versions: Publish, and the rows of a version. Also the link ids that a build takes and that a publish deletes.
 
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
@@ -40,6 +40,12 @@ impl GitBuild {
             return Ok(Err(why.to_string()));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;
+        // While a draft is closed, another publish can delete its link ids. A push that opens it again at a commit with a build
+        // starts no build, which takes them.
+        if let Err(errors) = take_link_ids(&mut change, &project, &site).await? {
+            let errors: Vec<_> = errors.iter().map(Finding::to_string).collect();
+            return Ok(Err(errors.join("\n")));
+        }
         let publish = aula_git_server::Publish {
             draft: &draft,
             commit: &commit,
@@ -138,10 +144,65 @@ impl GitBuild {
         )
         .execute(&mut *change)
         .await?;
+        self.free_link_ids(change, project, &site).await?;
         record(change, by, &Action::DraftPublished(of_draft)).await?;
         close_fixed(change, project, draft, main.as_str()).await?;
         Ok(Ok(true))
     }
+
+    /// Deletes each link id of the project that no video of the version with the site `published` has, and no video of the newest
+    /// build that passed of an open draft. The next build that passed with it then owns it, in each project of the organization.
+    async fn free_link_ids(
+        &self,
+        change: &mut PgConnection,
+        project: &ProjectId,
+        published: &SiteFile,
+    ) -> Result<(), Failure> {
+        // A build that ends now writes its link ids and its site before this reads the sites, or after this is done.
+        lock_link_ids(change, project).await?;
+        let drafts = sqlx::query_scalar!(
+            r#"SELECT DISTINCT ON (drafts.branch) site AS "site!"
+               FROM drafts JOIN revisions ON revisions.project = drafts.project AND revisions.branch = drafts.branch
+                 JOIN tasks ON tasks.project = drafts.project
+                 JOIN builds ON builds.task = tasks.id AND builds."commit" = revisions."commit"
+               WHERE drafts.project = $1 AND closed_at IS NULL AND site IS NOT NULL
+                 AND NOT EXISTS (SELECT FROM versions WHERE versions.project = $1 AND draft = drafts.branch)
+               ORDER BY drafts.branch, revisions.number DESC"#,
+            project.key(),
+        );
+        let drafts = drafts.fetch_all(&mut *change).await?;
+        let mut used = link_ids_of(published);
+        for site in drafts {
+            used.extend(link_ids_of(&self.site(&site).await?));
+        }
+        sqlx::query!(
+            "DELETE FROM link_ids WHERE project = $1 AND link_id <> ALL($2)",
+            project.key(),
+            &used,
+        )
+        .execute(change)
+        .await?;
+        Ok(())
+    }
+}
+
+/// The link id of each video of `site`.
+fn link_ids_of(site: &SiteFile) -> Vec<String> {
+    site.videos.iter().map(|video| video.link_id.clone()).collect()
+}
+
+/// Locks the link ids of the organization of `project` until the end of the transaction. A caller that locks the project too does
+/// it before.
+async fn lock_link_ids(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
+    // `NO KEY`: a new row that names the organization does not wait.
+    sqlx::query!(
+        "SELECT orgs.id FROM orgs JOIN projects ON projects.org = orgs.id WHERE projects.id = $1
+         FOR NO KEY UPDATE OF orgs",
+        project.key(),
+    )
+    .fetch_one(change)
+    .await?;
+    Ok(())
 }
 
 /// The hash of the site file of the version before the version `number`.
@@ -181,15 +242,16 @@ async fn close_fixed(
 }
 
 /// Gives the project the link ids of the videos of the site `site`: in an organization, a link id is of the first project with a
-/// build that passed with it, forever. It gives an error for each video whose link id is of another project of the organization: the
+/// build that passed with it, until a publish of that project deletes it. It gives an error for each video whose link id is of another project of the organization: the
 /// caller then drops what it wrote.
 pub async fn take_link_ids(
     database: &mut PgConnection,
     project: &ProjectId,
     site: &SiteFile,
 ) -> Result<Result<(), Vec<Finding>>, Failure> {
-    let ids: Vec<_> = site.videos.iter().map(|video| video.link_id.clone()).collect();
-    // The queue ends one run at a time, so no two builds take a link id at the same moment.
+    let ids = link_ids_of(site);
+    // Another build does not take one of them now, and no publish deletes one between the two queries.
+    lock_link_ids(database, project).await?;
     sqlx::query!(
         "INSERT INTO link_ids (org, link_id, project)
          SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1

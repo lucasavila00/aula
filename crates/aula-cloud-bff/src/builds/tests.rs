@@ -1900,11 +1900,11 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;
     assert_eq!(old.0, StatusCode::NOT_FOUND);
 
-    // The old link stays of its project.
-    let row = "SELECT count(*) FROM link_ids JOIN project_addresses USING (project) WHERE address = 'finance'";
-    let count: i64 =
-        sqlx::query_scalar(row).fetch_one(&install.server.store.database).await.unwrap();
-    assert_eq!(count, 2);
+    // The publish deleted the old link id: the other project can have it.
+    install.links(new, of_finance);
+    let fourth = drafts(&install, "copy", "fourth", Some(&main)).await;
+    assert_eq!(publish(&install, fourth).await, (true, json!(null)));
+    assert_eq!(install.props(LINK).await["address"], "copy");
 }
 
 #[tokio::test(flavor = "multi_thread")]

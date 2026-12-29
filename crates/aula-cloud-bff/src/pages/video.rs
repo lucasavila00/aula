@@ -326,7 +326,7 @@ pub async fn video_page(
     let Passed { build, id, site } = shown_build(view, project, of.commit()).await?;
     let known = site.video(video).ok_or_else(|| no_video(None))?;
     let said = server.said(known).await?;
-    let bar = bar_of(view, project, of, video).await?;
+    let bar = bar_of(view, project, of, known).await?;
     let next = next_of(&site, video, |next| match of {
         VideoOf::Published => watch_href(project, &next.link_id),
         VideoOf::Revision { draft, revision } => {
@@ -356,7 +356,7 @@ pub async fn video_page(
                 site: Some(&site),
                 before,
             };
-            (Vec::new(), server.draft_issues(project, &of, Some(video)).await?)
+            (Vec::new(), server.draft_issues(project, &of, Some(&known.link_id)).await?)
         }
         VideoOf::Published | VideoOf::Version(_) => {
             (server.issues_of_video(&project.id, &said).await?, Vec::new())
@@ -431,7 +431,7 @@ async fn bar_of(
     view: &View,
     project: &Project,
     of: &VideoOf,
-    video: &str,
+    video: &SiteVideo,
 ) -> Result<TopBarData, Failure> {
     let (draft, revision) = match of {
         VideoOf::Published => return Ok(view.bar_in_project(project, project_href(project))),
@@ -442,7 +442,8 @@ async fn bar_of(
     };
     let branch = &draft.branch;
     let same = |revision: &Revision, site: &SiteFile| {
-        site.video(video).map(|video| revision_href(project, branch, revision.number, &video.id))
+        let video = site.linked(&video.link_id)?;
+        Some(revision_href(project, branch, revision.number, &video.id))
     };
     let shown = view.server.shown_revision(project, branch, revision.number, same).await?;
     let (state, href) = (draft.state(), draft_href(project, branch));

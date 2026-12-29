@@ -78,7 +78,7 @@ pub fn file_key(name: &str) -> String {
 }
 
 impl SiteFile {
-    /// The video `id`.
+    /// The video `id` of this site. In another site, the id can be of another video: [`SiteFile::linked`] finds the same one.
     pub fn video(&self, id: &str) -> Option<&SiteVideo> {
         self.videos.iter().find(|video| video.id == id)
     }
@@ -98,8 +98,8 @@ impl SiteFile {
         self.playlists.iter().find(|playlist| playlist.videos.iter().any(|video| video == id))
     }
 
-    /// The video whose link ends with `link_id`.
-    fn linked(&self, link_id: &str) -> Option<&SiteVideo> {
+    /// The video whose link ends with `link_id`: the same video in each site of the project.
+    pub fn linked(&self, link_id: &str) -> Option<&SiteVideo> {
         self.videos.iter().find(|video| video.link_id == link_id)
     }
 

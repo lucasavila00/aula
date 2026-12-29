@@ -48,6 +48,7 @@ mod downloads;
 mod faults;
 mod git;
 mod home_lists;
+mod link_ids;
 mod narration;
 mod narration_urls;
 mod newest_version;
@@ -1185,9 +1186,11 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // The tab Issues has an issue whose sentence is gone, and one of a video that the project does not have any more.
     let gone = |kind: &str| vec![json!([bruno, kind, open(json!([]))])];
     assert_eq!(listed("open").await, (json!([1, 1]), gone("noSentence")));
-    install.sql("UPDATE issues SET video = 'loans' WHERE closed_at IS NULL").await;
+    install.sql("UPDATE issues SET link_id = 'loans' WHERE closed_at IS NULL").await;
     assert_eq!(listed("open").await, (json!([1, 1]), gone("noVideo")));
-    install.sql("UPDATE issues SET video = 'bonds' WHERE closed_at IS NULL").await;
+    install
+        .sql("UPDATE issues SET link_id = 'Ym9uZHMtYm9uZHMtYm9uZA' WHERE closed_at IS NULL")
+        .await;
 
     // A person closes an issue only with a text.
     let close = async |text: &str| {
@@ -1259,7 +1262,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
         }
     };
     closed_rows(["noSentence", "noSentence"]).await;
-    install.sql("UPDATE issues SET video = 'loans' WHERE closed_by IS NOT NULL").await;
+    install.sql("UPDATE issues SET link_id = 'loans' WHERE closed_by IS NOT NULL").await;
     install
         .sql("UPDATE issues SET paragraph = 'The bank pays interest on 110.' WHERE closed_in IS NOT NULL")
         .await;
@@ -1276,7 +1279,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     install
         .sql(
             "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 51)
-             INSERT INTO issues SELECT 'c' || i, project, 'bonds', chapter, number, paragraph, \"commit\", text,
+             INSERT INTO issues SELECT 'c' || i, project, 'Ym9uZHMtYm9uZHMtYm9uZA', chapter, number, paragraph, \"commit\", text,
                created_by, platform, created_at, closed_by, closed_text, closed_in, closed_at, NULL
              FROM issues, n WHERE closed_by IS NOT NULL",
         )

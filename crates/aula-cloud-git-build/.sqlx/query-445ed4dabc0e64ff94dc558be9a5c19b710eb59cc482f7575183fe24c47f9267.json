@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM link_ids WHERE project = $1 AND link_id <> ALL($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "445ed4dabc0e64ff94dc558be9a5c19b710eb59cc482f7575183fe24c47f9267"
+}

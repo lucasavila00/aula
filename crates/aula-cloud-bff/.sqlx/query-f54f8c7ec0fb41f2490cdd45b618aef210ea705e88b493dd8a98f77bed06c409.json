@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT issues.project AS \"project: ProjectId\", issues.id, issues.video, issues.chapter, issues.number, issues.paragraph, issues.text,\n                 author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,\n                 closer.email AS \"closed_by?\", versions.number AS \"version?\", drafts.branch AS \"branch?\",\n                 drafts.name AS \"name?\", closing.branches, closing.names FROM issues\n                 JOIN people AS author ON author.id = issues.created_by\n                 LEFT JOIN people AS closer ON closer.id = issues.closed_by\n                 LEFT JOIN versions ON versions.project = issues.project AND versions.\"commit\" = issues.closed_in\n                 LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft\n                 LEFT JOIN unnest($2::TEXT[], $3::TEXT[], $4::TEXT[]) AS videos (project, id, title)\n                   ON videos.project = issues.project AND videos.id = issues.video\n                 CROSS JOIN LATERAL (\n                   SELECT array_agg(open.branch ORDER BY pushed_at DESC, open.branch) AS branches,\n                     array_agg(open.name ORDER BY pushed_at DESC, open.branch) AS names\n                   FROM fixes\n                   JOIN drafts AS open ON open.project = fixes.project AND open.branch = fixes.branch\n                   JOIN newest_revisions AS newest ON newest.project = open.project AND newest.branch = open.branch\n                   WHERE fixes.project = issues.project AND fixes.issue = issues.id\n                     AND issues.closed_at IS NULL AND open.closed_at IS NULL\n                     AND NOT EXISTS (SELECT FROM versions AS published\n                       WHERE published.project = open.project AND published.draft = open.branch)\n                 ) AS closing\n                 WHERE issues.project = ANY($1) AND issues.archived_at IS NULL AND ($5::TEXT IS NULL OR issues.video = $5)\n                   AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,\n                     'version ' || versions.number,\n                     CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.video), drafts.name,\n                       array_to_string(closing.names, ' ')) END,\n                     CASE WHEN $7 THEN (SELECT name FROM projects WHERE projects.id = issues.project) END) AND (issues.closed_at IS NOT NULL) = $8\n             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $9 OFFSET $10",
+  "query": "SELECT issues.project AS \"project: ProjectId\", issues.id, issues.link_id, issues.chapter, issues.number, issues.paragraph, issues.text,\n                 author.email AS person, issues.platform, issues.created_at, issues.closed_at, issues.closed_text,\n                 closer.email AS \"closed_by?\", versions.number AS \"version?\", drafts.branch AS \"branch?\",\n                 drafts.name AS \"name?\", closing.branches, closing.names FROM issues\n                 JOIN people AS author ON author.id = issues.created_by\n                 LEFT JOIN people AS closer ON closer.id = issues.closed_by\n                 LEFT JOIN versions ON versions.project = issues.project AND versions.\"commit\" = issues.closed_in\n                 LEFT JOIN drafts ON drafts.project = versions.project AND drafts.branch = versions.draft\n                 LEFT JOIN unnest($2::TEXT[], $3::TEXT[], $4::TEXT[]) AS videos (project, link_id, title)\n                   ON videos.project = issues.project AND videos.link_id = issues.link_id\n                 CROSS JOIN LATERAL (\n                   SELECT array_agg(open.branch ORDER BY pushed_at DESC, open.branch) AS branches,\n                     array_agg(open.name ORDER BY pushed_at DESC, open.branch) AS names\n                   FROM fixes\n                   JOIN drafts AS open ON open.project = fixes.project AND open.branch = fixes.branch\n                   JOIN newest_revisions AS newest ON newest.project = open.project AND newest.branch = open.branch\n                   WHERE fixes.project = issues.project AND fixes.issue = issues.id\n                     AND issues.closed_at IS NULL AND open.closed_at IS NULL\n                     AND NOT EXISTS (SELECT FROM versions AS published\n                       WHERE published.project = open.project AND published.draft = open.branch)\n                 ) AS closing\n                 WHERE issues.project = ANY($1) AND issues.archived_at IS NULL AND ($5::TEXT IS NULL OR issues.link_id = $5)\n                   AND has_words($6, issues.text, issues.paragraph, author.email, issues.closed_text, closer.email,\n                     'version ' || versions.number,\n                     CASE WHEN $5 IS NULL THEN concat_ws(' ', COALESCE(videos.title, issues.link_id), drafts.name,\n                       array_to_string(closing.names, ' ')) END,\n                     CASE WHEN $7 THEN (SELECT name FROM projects WHERE projects.id = issues.project) END) AND (issues.closed_at IS NOT NULL) = $8\n             ORDER BY COALESCE(issues.closed_at, issues.created_at) DESC, issues.id LIMIT $9 OFFSET $10",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       },
       {
         "ordinal": 2,
-        "name": "video",
+        "name": "link_id",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "issues",
-            "name": "video"
+            "name": "link_id"
           }
         }
       },
@@ -227,5 +227,5 @@
       null
     ]
   },
-  "hash": "d955658b8ac0e43580ffc31907713bb166d92646b2b1888f3df2133e524bd15a"
+  "hash": "f54f8c7ec0fb41f2490cdd45b618aef210ea705e88b493dd8a98f77bed06c409"
 }

@@ -94,7 +94,7 @@ impl Server {
         let news = self.said_of(&news.collect::<Vec<_>>()).await?;
         // `said_of` has each video that it was asked for.
         let (old, new) =
-            (|video: &SiteVideo| &olds[&video.id], |video: &SiteVideo| &news[&video.id]);
+            (|video: &SiteVideo| &olds[&video.link_id], |video: &SiteVideo| &news[&video.link_id]);
         let videos = changes.videos.iter().map(|pair| match *pair {
             VideoPair::Added(video) => {
                 let chapters = whole_chapters(&new(video).video, ChangeState::Added);

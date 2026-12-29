@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT orgs.id FROM orgs JOIN projects ON projects.org = orgs.id WHERE projects.id = $1\n         FOR NO KEY UPDATE OF orgs",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "orgs",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "25c6717cf1b9de281b92e3bf3cd465cb2e562dbea7babfa2a2e2360e79dbf761"
+}

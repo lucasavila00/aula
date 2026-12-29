@@ -123,7 +123,7 @@ A published video has one link, `<org>/v/<link id>`. It is the same for each vis
 | Another `id`, title or folder of the video | The link stays the same. |
 | Another `linkId` | The new link opens the video. The old link opens nothing. |
 | The published version does not have the video | The link opens nothing. |
-| One project | The first project of an organization with a build that passed owns the `linkId`s of its videos forever, also when nobody publishes it. The build of another project of the organization with one of them fails. Two organizations can each have a video with the same `linkId`: the two links are different. |
+| One project | The first project of an organization with a build that passed owns the `linkId`s of its videos, also when nobody publishes it. The build of another project of the organization with one of them fails. A publish of the project deletes each `linkId` that is not in the new version and not in the newest build that passed of an open draft: the next project with a build that passed then owns it. Two organizations can each have a video with the same `linkId`: the two links are different. |
 
 The link of a video of a [revision](stored-data.md#revisions) or of a version is a [page of the app](#app-pages). It always opens the same videos, also after a new revision or a new version.
 

@@ -1,0 +1,235 @@
+//! Only the `linkId` says which video it is in two builds, and a publish deletes the link ids that the project does not use.
+
+use super::*;
+
+const SEE: StatusCode = StatusCode::SEE_OTHER;
+const DAY: &str = "2026-12-01T10:00:00.000Z";
+const SAYS: &str = "The interest is on 100.";
+// The link ids of three videos.
+const BONDS: &str = "Ym9uZHMtYm9uZHMtYm9uZA";
+const LOANS: &str = "bG9hbnMtbG9hbnMtbG9hbg";
+const SWAPS: &str = "c3dhcHMtc3dhcHMtc3dhcA";
+
+impl Install {
+    /// The site of the project at `address` with `videos`: the id, the title and the link id of each. Each one says `SAYS`.
+    async fn site_with(&self, address: &str, videos: &[[&str; 3]]) -> SiteFile {
+        let starts = json!({ "nova": { "chapters": [2.5], "paragraphs": [[3.0]], "end": 7.0 } });
+        let mut of_site = Vec::new();
+        for [id, title, link_id] in videos {
+            let text = json!({ "id": id, "title": title, "head": "h", "chapters": [chapter("one", SAYS)] });
+            of_site.push(json!({
+                "id": id, "linkId": link_id, "title": title, "seconds": 7.0, "narrator": "nova",
+                "voices": ["nova"], "picture": PICTURE,
+                "chapters": [{ "id": "one", "heading": "ONE", "start": 2.5 }],
+                "text": self.keeps(TEXTS, &text).await,
+                "play": self.plays_with(id, &starts, &json!({})).await,
+            }));
+        }
+        let ids: Vec<_> = videos.iter().map(|[id, ..]| id).collect();
+        serde_json::from_value(json!({
+            "project": self.id(address).await.key(), "aula": "1.9.0",
+            "playlists": [{ "id": "money", "title": "Money", "videos": ids }], "videos": of_site,
+        }))
+        .unwrap()
+    }
+
+    /// A push of the draft of `finance`, whose build passed with `videos`: its commit.
+    async fn draft_with(&self, draft: &str, videos: &[[&str; 3]]) -> String {
+        let text = format!("{draft} {}", self.git(&["rev-list", "--all", "--count"]));
+        let commit = self.commit(draft, &text).await;
+        let site = self.site_with("finance", videos).await;
+        self.built("finance", draft, &commit, DAY, &site).await;
+        commit
+    }
+
+    /// Publishes the draft: why the server refused it, or null.
+    async fn publish_draft(&self, draft: &str, commit: &str) -> Value {
+        let body = json!({ "address": "finance", "branch": draft, "commit": commit });
+        let (_, answer) = self.act("draft/publish", body).await;
+        let main = self.main();
+        self.git(&["checkout", "-q", "-B", "work", &main]);
+        answer.pointer("/props/refused").cloned().unwrap_or_default()
+    }
+
+    /// The link ids of `finance`.
+    async fn links(&self) -> Vec<String> {
+        sqlx::query_scalar("SELECT link_id FROM link_ids WHERE project = $1 ORDER BY link_id")
+            .bind(self.id("finance").await.key())
+            .fetch_all(&self.server.store.database)
+            .await
+            .unwrap()
+    }
+}
+
+/// The issue of a video stays on it with another `id`, and does not go to another video with the same `id`.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_issue_follows_the_link_id_of_its_video() {
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let first = install.draft_with("ana/first", &[["bonds", "Bonds", BONDS]]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let link = format!("/acme/v/{BONDS}");
+    let body = json!({ "address": "finance", "video": "bonds", "commit": install.main(), "back": link,
+        "chapter": "one", "number": 1, "text": "Too fast." });
+    assert_eq!(install.act("issue/write", body).await, (SEE, json!(link)));
+
+    // The rows of the tab, with the video of each: its title, its id and its link.
+    let listed = async |search: &str| {
+        let (_, page) = install.page(&format!("/acme/projects/finance/issues?q={search}")).await;
+        let rows = page["issues"]["items"].as_array().unwrap().iter();
+        let rows = rows.map(|one| json!([one["title"], one["video"], one["at"]]));
+        rows.collect::<Vec<_>>()
+    };
+    let of_tool = async || {
+        let answer = install.tool("issues", json!({ "address": "acme/finance" })).await;
+        let issue = &answer["structuredContent"]["issues"]["items"][0];
+        json!([issue["video"], issue["place"].is_null()])
+    };
+    let of_activity = async || {
+        let mut rows = install.activity_of("ana", "all").await["activity"]["items"].take();
+        let mut rows = rows.as_array_mut().unwrap().iter_mut();
+        let row = rows.find(|row| row["text"].as_str().unwrap().starts_with("wrote an issue"));
+        row.unwrap()["href"].take()
+    };
+    let lost = async || {
+        let (_, page) = install.page("/acme/projects/finance").await;
+        page["playlists"][0]["videos"][0]["lostIssues"].clone()
+    };
+    let of_draft = async |draft: &str| {
+        let (_, page) = install.page(&format!("/acme/projects/finance/drafts/{draft}")).await;
+        let issues = page["issues"].as_array().unwrap().iter();
+        let issues = issues.map(|one| json!([one["title"], one["says"]["kind"]]));
+        (page["changes"]["line"].clone(), issues.collect::<Vec<_>>())
+    };
+
+    // Another id.
+    let second = install.draft_with("ana/second", &[["notes", "Notes", BONDS]]).await;
+    assert_eq!(of_draft("ana/second").await, (json!("1 video changed."), vec![]));
+    // The page of the second revision of the same video is ready, also when its id is not the same.
+    let third = install.draft_with("ana/second", &[["papers", "Papers", BONDS]]).await;
+    let (_, page) =
+        install.page("/acme/projects/finance/revisions/1/videos/notes/ana/second").await;
+    let ready = "http://app.test/acme/projects/finance/revisions/2/videos/papers/ana/second";
+    let newer = page["bar"]["draft"]["revision"]["ready"]["link"].as_str().unwrap();
+    assert!(ready.ends_with(newer), "{newer}");
+    assert_ne!(second, third);
+    assert_eq!(install.publish_draft("ana/second", &third).await, Value::Null);
+    let (_, page) = install.page(&link).await;
+    assert_eq!(json!([page["video"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
+    let at = json!({ "kind": "sentence", "link": format!("{link}?at=one.1"), "seconds": 3.0 });
+    assert_eq!(listed("").await, [json!(["Papers", "papers", at])]);
+    assert_eq!(listed("papers").await.len(), 1);
+    assert_eq!(of_tool().await, json!(["papers", false]));
+    assert_eq!(of_activity().await, format!("http://app.test{link}"));
+    assert_eq!(lost().await, 0);
+
+    // Another link id, with the same id, title and text.
+    let new = install.draft_with("ana/new", &[["papers", "Papers", LOANS]]).await;
+    let gone = vec![json!(["Papers", "gone"])];
+    assert_eq!(of_draft("ana/new").await, (json!("1 video added, 1 removed."), gone));
+    assert_eq!(install.publish_draft("ana/new", &new).await, Value::Null);
+    let (_, page) = install.page(&format!("/acme/v/{LOANS}")).await;
+    assert_eq!(json!([page["issues"], page["closed"]["count"]]), json!([[], 0]));
+    // The video is gone. It has the title that it had when the person watched it.
+    let gone = [json!(["Bonds", "bonds", { "kind": "noVideo" }])];
+    assert_eq!(listed("").await, gone);
+    assert_eq!(listed("bonds").await, gone);
+    assert_eq!(listed("papers").await, <[Value; 0]>::default());
+    assert_eq!(of_tool().await, json!(["bonds", true]));
+    assert_eq!(of_activity().await, Value::Null);
+    assert_eq!(lost().await, 0);
+    assert_eq!(install.get(&link).await.0, StatusCode::NOT_FOUND);
+}
+
+/// A publish keeps the link ids of its version and of the open drafts, and another project can take each other one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_publish_deletes_the_link_ids_that_the_project_does_not_use() {
+    let install = Install::new().await;
+    install.finance().await;
+    let (bonds, loans, swaps) =
+        (["bonds", "Bonds", BONDS], ["loans", "Loans", LOANS], ["swaps", "Swaps", SWAPS]);
+    let first = install.draft_with("ana/first", &[bonds, loans]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let start = || install.git(&["checkout", "-q", "-B", "work", "FETCH_HEAD"]);
+
+    // An open draft adds a video, and its newest revision has no build yet. A closed draft has the removed one.
+    install.draft_with("ana/open", &[bonds, swaps]).await;
+    install.commit("ana/open", "no build").await;
+    start();
+    let closed = install.draft_with("ana/closed", &[bonds, loans]).await;
+    let body = json!({ "address": "finance", "branch": "ana/closed", "commit": closed });
+    assert_eq!(install.act("draft/close", body).await.0, SEE);
+    start();
+    let second = install.draft_with("ana/second", &[bonds]).await;
+    assert_eq!(install.links().await, [BONDS, LOANS, SWAPS]);
+    assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
+    assert_eq!(install.links().await, [BONDS, SWAPS]);
+
+    // Another project takes the free one, and cannot take the one of the draft.
+    assert!(install.create("copy").await);
+    let copy = install.id("copy").await;
+    let takes = async |video: [&str; 3]| {
+        let site = install.site_with("copy", &[video]).await;
+        let mut change = install.server.store.database.begin().await.unwrap();
+        let took = take_link_ids(&mut change, &copy, &site).await.unwrap();
+        if took.is_ok() {
+            change.commit().await.unwrap();
+        }
+        took.map_err(|errors| errors[0].rule.clone().unwrap())
+    };
+    assert_eq!(takes(loans).await, Ok(()));
+    assert_eq!(takes(swaps).await, Err("link-id-taken".to_owned()));
+
+    // A draft whose build passed before another project took one of its link ids.
+    let third = install.commit("ana/third", "third").await;
+    let site = install.site_with("finance", &[bonds]).await;
+    install.built("finance", "ana/third", &third, DAY, &site).await;
+    let with_loans = install.site_with("finance", &[bonds, loans]).await;
+    let old = install.edits_site(&third, |site| *site = with_loans).await;
+    let refused = install.publish_draft("ana/third", &third).await;
+    let refused = refused.as_str().unwrap();
+    assert!(refused.starts_with("Publish refused: loans [link-id-taken]: "), "{refused}");
+    assert_eq!(install.site_of(&third).await, old);
+    // When it is free, the publish takes it again.
+    install
+        .sql("DELETE FROM link_ids WHERE project <> (SELECT project FROM versions LIMIT 1)")
+        .await;
+    assert_eq!(install.publish_draft("ana/third", &third).await, Value::Null);
+    assert_eq!(install.links().await, [BONDS, LOANS, SWAPS]);
+}
+
+/// The build of a draft ends while another draft is published. The publish waits, and then keeps the link id of that build.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_publish_waits_for_a_build_that_takes_its_link_ids() {
+    let install = Install::new().await;
+    install.finance().await;
+    let (bonds, loans) = (["bonds", "Bonds", BONDS], ["loans", "Loans", LOANS]);
+    let first = install.draft_with("ana/first", &[bonds, loans]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let other = install.draft_with("ana/other", &[bonds]).await;
+    install.git(&["checkout", "-q", "-B", "work", "FETCH_HEAD"]);
+    let second = install.draft_with("ana/second", &[bonds]).await;
+
+    let database = &install.server.store.database;
+    let site = install.site_with("finance", &[bonds, loans]).await;
+    let hash = install.keeps(SITES, &site).await;
+    let mut end = database.begin().await.unwrap();
+    take_link_ids(&mut end, &install.id("finance").await, &site).await.unwrap().unwrap();
+    let row = r#"UPDATE builds SET site = $1 WHERE "commit" = $2"#;
+    sqlx::query(row).bind(hash).bind(other).execute(&mut *end).await.unwrap();
+    let (refused, ()) = tokio::join!(install.publish_draft("ana/second", &second), async {
+        let waits = "SELECT COUNT(*) FROM pg_stat_activity
+                     WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        until(SOON, "a publish that waits for the lock", async || {
+            sqlx::query_scalar::<_, i64>(waits).fetch_one(database).await.unwrap() > 0
+        })
+        .await;
+        end.commit().await.unwrap();
+    });
+    assert_eq!(refused, Value::Null);
+    assert_eq!(install.links().await, [BONDS, LOANS]);
+}

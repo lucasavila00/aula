@@ -21,6 +21,7 @@ const AT_ONCE: usize = 16;
 
 /// What a video of a build says, and when: its text file and its play file.
 pub struct Said {
+    pub link_id: String,
     pub video: SnapshotVideo,
     /// Its first narrator: where no player is on the page, each time is of this voice (ADR 57).
     pub narrator: String,
@@ -122,25 +123,30 @@ impl Server {
     /// What `video` says, and when.
     pub async fn said(&self, video: &SiteVideo) -> Result<Said, Failure> {
         let PlayFile { starts, .. } = self.play(video).await?;
-        let narrator = video.narrator.clone();
-        Ok(Said { video: self.named(TEXTS, &video.text).await?, narrator, voices: starts })
+        Ok(Said {
+            link_id: video.link_id.clone(),
+            video: self.named(TEXTS, &video.text).await?,
+            narrator: video.narrator.clone(),
+            voices: starts,
+        })
     }
 
-    /// What each of `videos` says, and when, by the id of the video.
+    /// What each of `videos` says, and when, by the link id of the video.
     pub async fn said_of(&self, videos: &[&SiteVideo]) -> Result<BTreeMap<String, Said>, Failure> {
-        let said = videos.iter().map(async |video| Ok((video.id.clone(), self.said(video).await?)));
+        let said =
+            videos.iter().map(async |video| Ok((video.link_id.clone(), self.said(video).await?)));
         let said: Vec<_> = said.collect();
         stream::iter(said).buffer_unordered(AT_ONCE).try_collect().await
     }
 
-    /// The text file of each of `videos`, by the id of the video.
+    /// The text file of each of `videos`, by the link id of the video.
     pub async fn texts_of(
         &self,
         videos: &[&SiteVideo],
     ) -> Result<BTreeMap<String, SnapshotVideo>, Failure> {
         let texts = videos
             .iter()
-            .map(async |video| Ok((video.id.clone(), self.named(TEXTS, &video.text).await?)));
+            .map(async |video| Ok((video.link_id.clone(), self.named(TEXTS, &video.text).await?)));
         let texts: Vec<_> = texts.collect();
         stream::iter(texts).buffer_unordered(AT_ONCE).try_collect().await
     }

@@ -1383,7 +1383,8 @@ data! {
     pub struct Issue {
         /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
-        /// The id of the video.
+        /// The id of the video, in the version or the draft that the answer is about. When that one does not have the video: its
+        /// id when the person wrote the issue.
         pub video: String,
         /// The id of the chapter that had the paragraph when the person wrote the issue.
         pub chapter: String,
@@ -1446,7 +1447,8 @@ data! {
         pub address: String,
         /// The name of the project: what people read.
         pub project_name: String,
-        /// The title of its video. The id of the video when the published version does not have the video.
+        /// The title of its video. When the published version does not have the video: its title when the person wrote the newest
+        /// issue on it.
         pub title: String,
         pub at: IssueAt,
         pub state: IssueState,
