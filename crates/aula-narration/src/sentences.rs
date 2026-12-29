@@ -6,7 +6,7 @@
 /// The most words of one sentence (owned by `aula-site`'s catalog, which the site list carries).
 pub const SENTENCE_WORDS: usize = aula_site::catalog::SENTENCE_WORDS;
 
-/// The number of words of `plain` (the text of one word for a text voice): a number is its
+/// The number of words of `plain`, what a person hears for one written word: a number is its
 /// words ("250,000" is "two hundred and fifty thousand", 5).
 fn word_count(plain: &str) -> usize {
     plain
@@ -36,7 +36,7 @@ pub struct LongSentence {
 }
 
 /// Each sentence that is longer than [`SENTENCE_WORDS`] ([`LongSentence`]). `words` are the written
-/// words of the cue and `plain` the text of each for a text voice.
+/// words of the cue and `plain` what a person hears for each.
 pub fn too_long(words: &[&str], plain: &[String]) -> Vec<LongSentence> {
     let starts = aula_script::sentences::sentence_starts(words);
     let mut out = Vec::new();

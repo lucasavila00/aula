@@ -625,11 +625,11 @@ impl From<aula_contract::NarrationLanguage>
 }
 
 /// The part of a `say` as `aula-stage` has it.
-pub(crate) fn say_part(SayPart { text, say }: SayPart) -> t::SayPart {
-    t::SayPart { text, say }
+pub(crate) fn say_part(SayPart { text, ipa }: SayPart) -> t::SayPart {
+    t::SayPart { text, ipa }
 }
 
 /// The WIT form of the parts of a `say`.
 fn wit_parts(parts: &[t::SayPart]) -> Vec<SayPart> {
-    parts.iter().map(|part| SayPart { text: part.text.clone(), say: part.say.clone() }).collect()
+    parts.iter().map(|part| SayPart { text: part.text.clone(), ipa: part.ipa.clone() }).collect()
 }

@@ -3,32 +3,33 @@
 // (crates/aula-narration/src/lexicon.rs) finds the words of the lexicon in each `say`.
 import type { LexiconEntry } from "./generated/narration.ts";
 
-/** How the voices say a word: `say` is the text that each voice says in place of the written word. */
+/** How the voices say a word: `ipa` is all its sounds in the International Phonetic Alphabet, with a stress mark before
+ * its syllable and a space between two spoken words. */
 export interface Reading {
-  readonly say: string;
+  readonly ipa: string;
 }
 
 /** The project lexicon: each key is a written word, and each value is its reading. A kit
  * exports one, and a project spreads it into its own:
- * `lexicon: { ...lexicon, GB: { say: "Great Britain" } }`. */
+ * `lexicon: { ...lexicon, GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" } }`. */
 export type Lexicon = Readonly<Record<string, Reading>>;
 
 /** The form of a reading, for the hints. */
-export const READING_FORM = '{ say: "words" }';
+export const READING_FORM = '{ ipa: "its sounds" }';
 
 /** True for an object that is not an array. */
 const isObject = (v: unknown): v is object => typeof v === "object" && v != null && !Array.isArray(v);
 
 /** The problem of the shape of `reading` (a value from JavaScript with no types), or undefined
- * when it is a reading: a key that is not `say`, and a `say` that is not there or not a string. */
+ * when it is a reading: a key that is not `ipa`, and an `ipa` that is not there or not a string. */
 export function readingProblem(reading: unknown): string | undefined | null {
   if (!isObject(reading)) return "it is not an object";
   for (const key of Object.keys(reading)) {
-    if (key !== "say") return `${JSON.stringify(key)} is not a key of a reading (say)`;
+    if (key !== "ipa") return `${JSON.stringify(key)} is not a key of a reading (ipa)`;
   }
-  const say: unknown = "say" in reading ? reading.say : undefined;
-  if (say == null) return "it has no say";
-  return typeof say === "string" ? undefined : "its say is not a string";
+  const ipa: unknown = "ipa" in reading ? reading.ipa : undefined;
+  if (ipa == null) return "it has no ipa";
+  return typeof ipa === "string" ? undefined : "its ipa is not a string";
 }
 
 const isReading = (reading: unknown): reading is Reading => readingProblem(reading) == null;
@@ -38,7 +39,7 @@ const isReading = (reading: unknown): reading is Reading => readingProblem(readi
 export function lexiconEntries(lexicon: Lexicon): LexiconEntry[] {
   const all: unknown = lexicon;
   if (!isObject(all)) return [];
-  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, say: reading.say }] : []));
+  return Object.entries(all).flatMap(([word, reading]) => (isReading(reading) ? [{ word, ipa: reading.ipa }] : []));
 }
 
 /** The problems of the shape of `lexicon` (a value from JavaScript with no types), each a

@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_cloud_build::Install;
-use aula_contract::{NarrationLanguage, SpokenSentence};
+use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::one_sentence;
@@ -168,10 +168,16 @@ impl OwnVoices {
         self.coming.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The WAV file of `text` by the voice of `language`. A drop of the future ends only this wait: the sentence keeps its
+    /// The WAV file of `text`, with the sounds `ipa`, by the voice of `language`. A drop of the future ends only this wait: the sentence keeps its
     /// place in the queue, and the next request finds its task or its file.
-    pub async fn speech(self: &Arc<Self>, language: NarrationLanguage, text: &str) -> Spoken {
-        let sentence = one_sentence(text, FrontEnd::of(language)).map_err(Failed::Refused)?;
+    pub async fn speech(
+        self: &Arc<Self>,
+        language: NarrationLanguage,
+        text: &str,
+        ipa: &[WordSounds],
+    ) -> Spoken {
+        let sentence = one_sentence(text, ipa, FrontEnd::of(language));
+        let sentence = sentence.map_err(Failed::Refused)?;
         let (models, files) = (Arc::clone(&self.models), Arc::new(Disk));
         let voice = Voice::new(language, self.cache.clone(), models, files);
         let file = voice.speech_file(&sentence);

@@ -34,7 +34,7 @@ use std::fmt;
 use std::io::{self, Read};
 
 use aula_diagnostic::Diagnostic;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;

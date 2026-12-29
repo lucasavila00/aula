@@ -1,16 +1,16 @@
 import type { Lexicon } from "@beff/aula";
 
-/** The names that the example projects and fixtures use, as a teacher says them, in words. It is the lexicon of the
+/** The names that the example projects and fixtures use, as a teacher says them. It is the lexicon of the
  * kit's `theme`; a project adds its own words in its part:
- * `theme: { narration: { lexicon: { aula: { say: "owlah" } } } }`. */
+ * `theme: { narration: { lexicon: { aula: { ipa: "ˈaʊlə" } } } }`. */
 export const lexicon: Lexicon = {
-  Mobject: { say: "M object" },
-  Mobjects: { say: "M objects" },
-  VMobject: { say: "V M object" },
-  VMobjects: { say: "V M objects" },
-  VGroup: { say: "V group" },
-  MathTex: { say: "math tek" },
-  addUpdater: { say: "add updater" },
-  FINMA: { say: "finma" },
-  esbuild: { say: "E S build" },
+  Mobject: { ipa: "ˈɛm ˈɒbdʒɛkt" },
+  Mobjects: { ipa: "ˈɛm ˈɒbdʒɛkts" },
+  VMobject: { ipa: "ˌviːˈɛm ˈɒbdʒɛkt" },
+  VMobjects: { ipa: "ˌviːˈɛm ˈɒbdʒɛkts" },
+  VGroup: { ipa: "ˈviː ˈɡɹuːp" },
+  MathTex: { ipa: "ˈmæθ ˈtɛk" },
+  addUpdater: { ipa: "ˈæd ʌpˈdeɪtə" },
+  FINMA: { ipa: "ˈfɪnmə" },
+  esbuild: { ipa: "ˌiːˈɛs ˈbɪld" },
 };

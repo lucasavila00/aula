@@ -13,6 +13,7 @@ fn a_cue_with_no_spoken_words_is_an_error_at_its_line() {
         place,
         pause: 0.0,
         plain: vec![],
+        ipa: vec![],
         sentences: vec![],
         sentence_pause: 0.0,
     };

@@ -1,5 +1,5 @@
 import type { m } from "@beff/aula";
 
 export default {
-  narration: { lexicon: { aula: { say: "owlah" }, GB: { say: "Great Britain" }, read: { say: "red" } } },
+  narration: { lexicon: { aula: { ipa: "ˈaʊlə" }, GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" }, read: { ipa: "ˈɹɛd" } } },
 } satisfies m.ThemePart;

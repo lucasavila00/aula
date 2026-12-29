@@ -63,15 +63,15 @@ test("the font files and the words of the lexicon add up from the project down; 
         { family: "B", weight: 700, file: fileAsset("fonts/b-root.ttf") },
       ],
     },
-    narration: { lexicon: { Kokoro: { say: "coco row" }, Aula: { say: "aw la" } } },
+    narration: { lexicon: { Kokoro: { ipa: "ˈkəʊkəʊ ˈɹəʊ" }, Aula: { ipa: "ˈɔː ˈlɑː" } } },
   };
   const theme: m.ThemePart = {
     picture: { fonts: [{ family: "b", weight: "BOLD", file: fileAsset("fonts/b-video.ttf") }] },
-    narration: { lexicon: { Aula: { say: "ow la" } } },
+    narration: { lexicon: { Aula: { ipa: "ˈaʊ ˈlɑː" } } },
   };
   const { picture, narration } = lazyVideo({ themes: [projectTheme], theme }).theme;
   expect(picture.fonts.map((font) => font.file.file)).toEqual(["fonts/a.ttf", "fonts/b-video.ttf"]);
-  expect(narration.lexicon).toEqual({ Kokoro: { say: "coco row" }, Aula: { say: "ow la" } });
+  expect(narration.lexicon).toEqual({ Kokoro: { ipa: "ˈkəʊkəʊ ˈɹəʊ" }, Aula: { ipa: "ˈaʊ ˈlɑː" } });
 });
 
 test("the rules add up from the project theme, the playlist and the video; the nearest part wins for one id", async () => {

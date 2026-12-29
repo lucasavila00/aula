@@ -103,11 +103,11 @@ fn unclear(script: Script) -> Vec<Vec<String>> {
     script.unclear.into_iter().flatten().map(lines).collect()
 }
 
-/// The parts of a `say`: `written=reading|text|…`, where a part with a `=` is a `pronounce` word.
+/// The parts of a `say`: `written=sounds|text|…`, where a part with a `=` is a `pronounce` word.
 fn parts(text: &str) -> Value {
     text.split('|')
         .map(|part| match part.split_once('=') {
-            Some((text, say)) => json!({ "text": text, "say": say }),
+            Some((text, ipa)) => json!({ "text": text, "ipa": ipa }),
             None => json!({ "text": part }),
         })
         .collect()
@@ -126,7 +126,7 @@ fn place(line: u32) -> Value {
 /// says start at line 5.
 fn video(title: &str, lexicon: &[(&str, &str)], heading: &str, says: &[&str]) -> Value {
     let entries: Vec<_> =
-        lexicon.iter().map(|(word, say)| json!({ "word": word, "say": say })).collect();
+        lexicon.iter().map(|(word, ipa)| json!({ "word": word, "ipa": ipa })).collect();
     let says: Vec<_> = says.iter().zip(5..).map(|(text, line)| say(line, text)).collect();
     json!({
         "title": say(1, title),
@@ -390,7 +390,7 @@ fn spoken(model: &mut Model, lexicon: &[(&str, &str)], text: &str) -> String {
 #[test]
 fn a_word_of_the_project_lexicon_has_its_reading_in_each_language() {
     let mut pt = Model::of(PT);
-    let words = spoken(&mut pt, &[("nginx", "engine xis")], "o nginx roda");
+    let words = spoken(&mut pt, &[("nginx", "ˈẽdʒĩ ˈʃis")], "o nginx roda");
     let phonemes = pt.phonemes(&words);
     assert_eq!(phonemes, "ʊ ˈe\u{303}ʤi\u{303} ʃˈis xˈɔdɐ");
     assert_ne!(phonemes, pt.phonemes("o nginx roda"));
@@ -398,21 +398,20 @@ fn a_word_of_the_project_lexicon_has_its_reading_in_each_language() {
     for (text, phonemes) in
         [("el nginx corre", "el ˈenʧin ˈekis kˈore"), ("¿nginx corre?", "ˈenʧin ˈekis kˈore?")]
     {
-        let words = spoken(&mut es, &[("nginx", "énchin equis")], text);
+        let words = spoken(&mut es, &[("nginx", "ˈentʃin ˈekis")], text);
         assert_eq!(es.phonemes(&words), phonemes);
     }
 }
 
 const LEXICON: [(&str, &str); 3] =
-    [("aula", "owlah"), ("Mobject", "M object"), ("GB", "Great Britain")];
+    [("aula", "ˈaʊlə"), ("Mobject", "ˈɛm ˈɒbdʒɛkt"), ("GB", "ˈɡɹeɪt ˈbɹɪtən")];
 
 /// The screen has the written word, and the narrator says its reading: one spoken word for each written word, so the word
 /// has its time.
 #[test]
 fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
     let mut en = Model::of(EN);
-    let [object, britain, gigabytes] =
-        ["M object", "Great Britain", "gigabytes"].map(|text| en.phonemes(text));
+    let [object, britain, gigabytes] = [LEXICON[1].1, LEXICON[2].1, "ˈɡɪɡəˌbaɪts"];
     let text = "So (aula's) Mobject is here.";
     let [title, heading, cue] =
         cues(en.script(video("Aula and GB", &LEXICON, "What aula's Mobject draws", &[text])));
@@ -430,61 +429,81 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
         ("aulas, Mobjects and GBs.", "aulas, Mobjects and GBs."),
         // `pronounce` comes before the lexicon.
         (
-            "The file is 4 |GB=gigabytes|, in GB.",
+            "The file is 4 |GB=ˈɡɪɡəˌbaɪts|, in GB.",
             &format!("The file is 4 [GB](/{gigabytes}/), in [GB](/{britain}/)."),
         ),
         // The words next to a `pronounce` word are spoken as they are with no `pronounce`.
         (
-            "Mobject and/or |GB=gigabytes|, and/or aula.",
+            "Mobject and/or |GB=ˈɡɪɡəˌbaɪts|, and/or aula.",
             &format!("{object} and/or [GB](/{gigabytes}/), and/or [aula](/ˈaʊlə/)."),
         ),
     ] {
         assert_eq!(spoken(&mut en, &LEXICON, text), words);
     }
     // aula's lexicon reads "GB" as "gigabytes", and the entry of the project replaces it.
-    assert_eq!(en.phonemes("GB"), gigabytes);
+    assert_eq!(en.phonemes("GB"), en.phonemes("gigabytes"));
     let words = spoken(&mut en, &LEXICON, "It is GB.");
     assert_eq!(en.phonemes(&words), en.phonemes("It is Great Britain."));
-    let words = spoken(&mut en, &[], "Yes and/or |GB=gigabytes|.");
+    let words = spoken(&mut en, &[], "Yes and/or |GB=ˈɡɪɡəˌbaɪts|.");
     assert_eq!(en.phonemes(&words), en.phonemes("Yes and/or gigabytes."));
 }
 
 #[test]
 fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
     let mut en = Model::of(EN);
-    let led = format!("[lead](/{}/)", en.phonemes("led"));
-    let text = "Why |lead=led| pipes failed.";
+    let led = "[lead](/ˈlɛd/)";
+    let text = "Why |lead=ˈlɛd| pipes failed.";
     let [title, heading, cue] = cues(en.script(video(
-        "The |GB=Great Britain| story",
-        &[("GB", "gigabytes")],
-        "Why |lead=led| pipes failed",
+        "The |GB=ˈɡɹeɪt ˈbɹɪtən| story",
+        &[("GB", "ˈɡɪɡəˌbaɪts")],
+        "Why |lead=ˈlɛd| pipes failed",
         &[text],
     )));
-    assert_eq!(title.words, ["The", "[GB](/ɡɹˈeɪt bɹˈɪtən/)", "story."]);
-    assert_eq!(heading.words, ["Why", &led, "pipes", "failed."]);
+    assert_eq!(title.words, ["The", "[GB](/ˈɡɹeɪt ˈbɹɪtən/)", "story."]);
+    assert_eq!(heading.words, ["Why", led, "pipes", "failed."]);
     assert_eq!((heading.text, heading.words), (cue.text, cue.words));
 }
 
-/// `plain` has the words of each reading for a voice that reads text.
+/// `plain` is the text for a speech server, and `ipa` the sounds of its words that have a reading.
 #[test]
-fn a_cue_has_the_text_of_each_word_and_the_first_word_of_each_sentence() {
+fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sentence() {
     let mut en = Model::of(EN);
-    let text = "It takes 50 ms. Then the |GB=Gee Bee| drive and the |lead=led| pipe end.";
+    let text =
+        "It takes 50 ms. Then the |GB=ˈdʒiː ˈbiː| drive and the 2 |lead=ˈlɛd| pipes, as JSON, end.";
     let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
     assert_eq!(
         cue.plain.join("|"),
-        "It|takes|fifty|milliseconds.|Then|the|Gee Bee|drive|and|the|led|pipe|end."
+        "It|takes|fifty|milliseconds.|Then|the|GB|drive|and|the|two|lead|pipes,|as|JSON,|end."
     );
     assert_eq!(cue.sentences, [0, 4]);
     assert_eq!(heading.plain, ["Units."]);
-    let lexicon = [("Felix", "fee-lix"), ("GB", "Great Britain")];
-    let text = "Felix's GB and |read=red|.";
-    let [_, _, cue] = cues(en.script(video("Pipes", &lexicon, "Units", &[text])));
-    assert_eq!(cue.plain, ["fee-lix's", "Great Britain", "and", "red."]);
+    // The place is that in the sentence.
+    let sentences = serde_json::to_value(cue.spoken_sentences().unwrap()).unwrap();
+    assert_eq!(sentences[0]["ipa"], json!([]));
+    assert_eq!(
+        sentences[1]["ipa"],
+        json!([
+            { "word": 3, "sounds": "ˈdʒiː ˈbiː" },
+            { "word": 8, "sounds": "ˈlɛd" },
+            { "word": 11, "sounds": "ˈdʒeɪsən" },
+        ])
+    );
+    let lexicon = [("Felix", "ˈfiːlɪks"), ("GB", "ˈɡɹeɪt ˈbɹɪtən")];
+    let [_, _, cue] = cues(en.script(video("Pipes", &lexicon, "Units", &["Felix's GB is red."])));
+    assert_eq!(cue.plain, ["Felix's", "GB", "is", "red."]);
+    assert_eq!(cue.ipa[0].sounds, "ˈfiːlɪksɪz");
     // Each language has its rules.
     let mut pt = Model::of(PT);
     let [title, _, _] = cues(pt.script(video("Dez ms", &[], "Fim", &["Fim."])));
     assert_eq!(title.plain, ["Dez", "milissegundos."]);
+}
+
+/// The `'s` after a word of `pronounce` is a part of the word.
+#[test]
+fn a_possessive_after_pronounce_is_spoken() {
+    let mut en = Model::of(EN);
+    let words = spoken(&mut en, &[], "The |nginx=ˈɛndʒɪn ˈɛks|'s file.");
+    assert_eq!(en.phonemes(&words), "ði ˈɛnʤɪn ˈɛksɪz fˈaɪl.");
 }
 
 #[test]
@@ -505,31 +524,35 @@ fn a_sentence_over_the_limit_is_an_error_at_its_say() {
     // A word of the lexicon counts as its spoken words, and the error names it. A number counts as its words.
     for (last, multi) in [("CPM", " (\"CPM\" is 3)"), ("120", " (\"120\" is 3)")] {
         let text = format!("{} {last}.", words(20));
-        let script = en.script(video("Pipes", &[("CPM", "C P M")], "Long", &[&text]));
+        let script = en.script(video("Pipes", &[("CPM", "ˌsiː ˌpiː ˈɛm")], "Long", &[&text]));
         assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 5, &*long(23, multi))]);
     }
     let script = en.script(video(&format!("{}.", words(23)), &[], "Long", &["Yes."]));
     assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 1, &*long(23, ""))]);
 }
 
+/// The error of a sound that English does not have: it names the word, the sound and the sounds of the language.
+const NO_SHORT_A: &str = "pronounce: the reading of \"run\": British English has no sound \"ɑ\". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː";
+
 #[test]
 fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let mut en = Model::of(EN);
-    let bad = "The |lead pipes=led pipes| |GB= ";
+    let bad = "The |lead pipes=ˈlɛd ˈpaɪps| |GB= | |run=ˈɹɑn";
     let script = en.script(video(bad, &[], bad, &["Yes.", bad]));
     let messages = |found: &[Diagnostic]| -> Vec<(u32, String)> {
         errors(found).into_iter().map(|(_, line, text)| (line, text.to_owned())).collect()
     };
     let wanted = |line| {
         [
+            "pronounce: the reading of \"GB\": there are no sounds",
+            NO_SHORT_A,
             "pronounce: the written part must be one word: \"lead pipes\"",
-            "pronounce: the reading of \"GB\" has no spoken words",
         ]
         .map(|text| (line, text.to_owned()))
     };
     assert_eq!(messages(&script.texts[0]), wanted(1));
     assert_eq!(messages(&script.texts[1]), [wanted(3), wanted(6)].concat());
-    let joined = en.script(video("Pipes", &[], "Pipes", &["It is 4|GB=gigabytes|."]));
+    let joined = en.script(video("Pipes", &[], "Pipes", &["It is 4|GB=ˈɡɪɡəˌbaɪts|."]));
     assert_eq!(
         messages(&joined.texts[1]),
         [(5, "pronounce: the written part must be one word: \"GB\"".to_owned())]
@@ -546,26 +569,33 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
     let message = "the title \"...\" has no spoken words";
     assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
-
-    // A reading of more than 4,096 slots is too long for the G2P: the word is not spoken as it is written.
-    let long = format!("The |lead={}| story", "nine ".repeat(4000));
-    let script = en.script(video(&long, &[], "Pipes", &["Yes."]));
-    assert_eq!(errors(&script.texts[0])[0].0, "g2p-read-error");
 }
 
 #[test]
 fn a_bad_entry_of_the_lexicon_is_an_error_at_the_video_and_the_others_apply() {
     let mut en = Model::of(EN);
-    let lexicon =
-        [("two words", "two"), ("(aula)", "owlah"), ("GB", " "), ("aula", "owlah"), ("Felix", "")];
+    let lexicon = [
+        ("two words", "ˈtuː"),
+        ("(aula)", "ˈaʊlə"),
+        ("GB", " "),
+        ("aula", "ˈaʊlə"),
+        ("Felix", "fiɾ"),
+    ];
     let script = en.script(video("Words", &lexicon, "Words", &["aula GB Felix"]));
     assert_eq!(
         errors(&script.lexicon),
         [
             ("lexicon-key", 2, "lexicon: the key \"two words\" is not one word"),
             ("lexicon-key", 2, "lexicon: the key \"(aula)\" is not one word"),
-            ("lexicon-empty-reading", 2, "lexicon: the reading of \"GB\" has no spoken words"),
-            ("lexicon-empty-reading", 2, "lexicon: the reading of \"Felix\" has no spoken words"),
+            ("lexicon-ipa", 2, "lexicon: the reading of \"GB\": there are no sounds"),
+            (
+                "lexicon-ipa",
+                2,
+                &NO_SHORT_A
+                    .replace("pronounce", "lexicon")
+                    .replace("run", "Felix")
+                    .replace("sound \"ɑ\"", "sound \"ɾ\"")
+            ),
         ]
     );
     assert_eq!(script.cues[1][1].words, ["[aula](/ˈaʊlə/)", "GB", "Felix"]);
@@ -615,12 +645,12 @@ fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
         unclear(script).into_iter().map(|words| words.join(", ")).collect::<Vec<_>>()
     };
     // Only the use with no `pronounce`.
-    let says = ["|Manim=man im| has |sin=sine| and 4 |GB=gigabytes|.", "Then sin is here."];
+    let says = ["|Manim=ˈmæn ˈɪm| has |sin=ˈsaɪn| and 4 |GB=ˈɡɪɡəˌbaɪts|.", "Then sin is here."];
     assert_eq!(
         found(&[], &says),
         ["ambiguous sin: sine", "ambiguous GB: gigabytes", "ambiguous sin: sine"]
     );
-    let lexicon = [("Vrelkin", "vrel kin"), ("GB", "gigabytes"), ("sin", "sine")];
+    let lexicon = [("Vrelkin", "ˈvɹɛl ˈkɪn"), ("GB", "ˈɡɪɡəˌbaɪts"), ("sin", "ˈsaɪn")];
     let says = ["Vrelkin's GB and Lottie, with sin and (Vrelkin)."];
     assert_eq!(found(&lexicon, &says), ["", "", ""]);
 }

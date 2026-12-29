@@ -141,6 +141,7 @@ function cueOf(sentences: readonly string[]): Cue {
     text: sentences.join(" "),
     words: words.flat(),
     plain: words.flat(),
+    ipa: [],
     sentences: starts,
     sentencePause: 1,
     kind: "paragraph",
@@ -175,7 +176,7 @@ test.for(["en", "pt-BR", "es"] as const)(
     const predicted = await predictedWords(language, [...SENTENCES[language], "Um."]);
     const voice = await plainVoice(language);
     for (const [i, plain] of SENTENCES[language].entries()) {
-      const sentence = { words: plain.split(" "), plain };
+      const sentence = { words: plain.split(" "), plain, ipa: [] };
       const speech = await speak(sentence);
       const spoken = saved[i] ?? fault(`no saved sentence for ${plain}`, "build it");
       const { samples, sound, frames } = spoken;

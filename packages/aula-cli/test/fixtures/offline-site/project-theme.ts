@@ -3,6 +3,6 @@ import type { ThemePart } from "@beff/aula";
 
 const theme: ThemePart = {
   music: { track: "major-125" },
-  narration: { lexicon: { GB: { say: "gigabytes" }, read: { say: "red" } } },
+  narration: { lexicon: { GB: { ipa: "ˈɡɪɡəˌbaɪts" }, read: { ipa: "ˈɹɛd" } } },
 };
 export default theme;

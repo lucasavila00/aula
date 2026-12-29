@@ -60,6 +60,20 @@
     {
       "video": "errors",
       "severity": "error",
+      "code": "pronounce-ipa",
+      "message": "pronounce: the reading of \"GB\": British English has no sound \"ɑ\". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː",
+      "location": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      },
+      "stack": [],
+      "hint": "give all the sounds of the word in the International Phonetic Alphabet: { ipa: \"…\" }",
+      "related": []
+    },
+    {
+      "video": "errors",
+      "severity": "error",
       "code": "pronounce-word",
       "message": "pronounce: the written part must be one word: \"lead pipes\"",
       "location": {
@@ -69,20 +83,6 @@
       },
       "stack": [],
       "hint": "give one word with no space and no square bracket, and put a space or a mark between it and the words around it",
-      "related": []
-    },
-    {
-      "video": "errors",
-      "severity": "error",
-      "code": "pronounce-empty",
-      "message": "pronounce: the reading of \"GB\" has no spoken words",
-      "location": {
-        "file": "errors/bad-heading.ts",
-        "line": 5,
-        "col": 12
-      },
-      "stack": [],
-      "hint": "give the words that the narrator must say: { say: \"…\" }",
       "related": []
     },
     {
@@ -447,6 +447,18 @@
     }
   ],
   "notes": [
+    {
+      "video": "errors",
+      "word": "GB",
+      "kind": "ambiguous",
+      "reading": "gigabytes",
+      "uses": 1,
+      "place": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      }
+    },
     {
       "video": "notes",
       "word": "Vrelkin",

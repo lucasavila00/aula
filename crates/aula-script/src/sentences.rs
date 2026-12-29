@@ -1,4 +1,4 @@
-//! aula's split of a cue into sentences: a voice that reads text speaks one sentence in each call
+//! aula's split of a cue into sentences: a voice speaks one sentence in each call
 //! (#934, ADR 59), and each voice puts the set pause between two sentences (#1009).
 //!
 //! A sentence ends at a word that ends with `.`, `!`, `?` or `…` (closing marks after it are
@@ -88,9 +88,9 @@ pub fn sentence_ranges(starts: &[u32], count: usize) -> Result<Vec<(usize, usize
 /// What a voice reads for one sentence, and nothing else: no pause and no place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sentence {
-    /// Its words with their readings, for a voice that reads phonemes.
+    /// Its words with their readings, for a voice of aula.
     pub words: Vec<String>,
-    /// Its text for a voice that reads text: its plain words that are not empty (a sign whose number has
+    /// Its text for a speech server: its plain words that are not empty (a sign whose number has
     /// its words has no words of its own), with one space.
     pub plain: String,
 }

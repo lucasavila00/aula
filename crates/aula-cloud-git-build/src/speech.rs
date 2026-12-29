@@ -26,7 +26,7 @@ use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
 use aula_contract::{
-    Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest,
+    Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };
 use aula_diagnostic::causes;
 use aula_site::catalog::{language_of, own_voices, voices_of_others};
@@ -166,6 +166,7 @@ impl Outcome {
 /// What the name of a sentence comes from.
 #[derive(Serialize)]
 struct Named<'a> {
+    ipa: &'a [WordSounds],
     text: &'a str,
     version: &'a str,
     voice: &'a str,
@@ -400,13 +401,13 @@ fn later() -> SpeechRefusal {
     SpeechRefusal { retry_after: Some("1".to_owned()), ..refusal(StatusCode::ACCEPTED, why) }
 }
 
-/// The sound of the sentence `text` by `voice`, the voice of aula of `language`. It is free, so no row counts it.
+/// The sound of a sentence by `voice`, the voice of aula of `language`. It is free, so no row counts it.
 async fn of_aula(
     server: &GitBuild,
     language: NarrationLanguage,
-    SpeechRequest { voice, text }: &SpeechRequest,
+    SpeechRequest { voice, text, ipa }: &SpeechRequest,
 ) -> Result<Answer, Failure> {
-    let Ok(spoken) = timeout(WAIT, server.own_voices.speech(language, text)).await else {
+    let Ok(spoken) = timeout(WAIT, server.own_voices.speech(language, text, ipa)).await else {
         return Ok(Err(later()));
     };
     Ok(match spoken {
@@ -432,7 +433,7 @@ async fn sentence(
     asker: Asker,
     request: SpeechRequest,
 ) -> Result<Answer, Failure> {
-    let SpeechRequest { voice, text } = &request;
+    let SpeechRequest { voice, text, ipa } = &request;
     if let Some(language) = language_of(voice) {
         return of_aula(&server, language, &request).await;
     }
@@ -443,7 +444,7 @@ async fn sentence(
             return Ok(Err(refusal));
         }
     };
-    let named = serde_json::to_vec(&Named { text, version: &version, voice })?;
+    let named = serde_json::to_vec(&Named { ipa, text, version: &version, voice })?;
     let name = format!("{:x}", Sha256::digest(named));
     let mut stopping = server.stopping.subscribe();
     let found = tokio::select! {
@@ -535,7 +536,7 @@ fn keep(file: &Path, sound: &[u8]) -> io::Result<()> {
 async fn record(
     server: &GitBuild,
     asker: &Asker,
-    SpeechRequest { voice, text }: &SpeechRequest,
+    SpeechRequest { voice, text, .. }: &SpeechRequest,
     outcome: Outcome,
     cost: Dollars,
 ) -> Result<(), Failure> {
@@ -572,8 +573,9 @@ async fn record(
 pub async fn of_url(server: Arc<GitBuild>, asked: AskSpeech) -> Result<Answer, Failure> {
     match asked {
         AskSpeech::Voices => Ok(server.speech.list().await),
-        AskSpeech::Sentence { org, person, voice, text } => {
-            sentence(server, Asker::Person { org, person }, SpeechRequest { voice, text }).await
+        AskSpeech::Sentence { org, person, voice, text, ipa } => {
+            let request = SpeechRequest { voice, text, ipa };
+            sentence(server, Asker::Person { org, person }, request).await
         }
     }
 }

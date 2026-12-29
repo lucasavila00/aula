@@ -37,7 +37,7 @@ impl Reader<'_> {
     /// The reading of `text`: the rules of the language, then the G2P. A text with no letter and no digit has only its
     /// marks: the model can give a sound for it.
     pub fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
-        let text = crate::lexicon::say(text, self.front_end);
+        let text = crate::lexicon::say(text, self.front_end)?;
         if has_words(&text) {
             return self.g2p.read(&text);
         }
@@ -68,19 +68,15 @@ pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagn
 }
 
 impl FrontEnd {
-    /// The text that a voice that reads text speaks for each word: the words of the spoken step
-    /// of this front end's language (#1541).
+    /// Each sentence of a cue that is longer than the limit. `written` are the words of the cue, and `spoken` the same words
+    /// with their readings.
     #[must_use]
-    pub fn plain(self, words: &[String]) -> Vec<String> {
-        crate::lexicon::plain(words, self)
-    }
-
-    /// Each sentence of `words` longer than the limit, counted in each word's `plain` text with
-    /// the spoken step of this front end already said as words in it (the conversion is this
-    /// front end's, as [`FrontEnd::plain`] gives it for a cue).
-    #[must_use]
-    pub fn too_long(self, words: &[&str], plain: &[String]) -> Vec<crate::sentences::LongSentence> {
-        crate::sentences::too_long(words, &self.plain(plain))
+    pub fn too_long(
+        self,
+        written: &[&str],
+        spoken: &[&str],
+    ) -> Vec<crate::sentences::LongSentence> {
+        crate::sentences::too_long(written, &crate::lexicon::heard(spoken, self))
     }
 
     /// The characters a second of this front end's aula-voice estimate.

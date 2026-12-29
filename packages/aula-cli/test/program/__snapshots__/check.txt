@@ -8,10 +8,12 @@ errors/show-first.ts
   8:39 error[show-before-say]: show: called before the first say of its paragraph
        fix: a move starts on the first word of the say above it: put this show below the first say
 errors/bad-heading.ts
+  5:12 error[pronounce-ipa]: pronounce: the reading of "GB": British English has no sound "ɑ". Its sounds are: b d f h j k l m n p s t v w x z ð ŋ ɡ ɹ ʃ ʒ θ dʒ tʃ æ ɒ ə ɛ ɪ i ʊ u ʌ eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ̃ æ̃ː ɑ̃ ɑ̃ː ɒ̃ ɒ̃ː ɔ̃ ɔ̃ː ɛ̃ ɛ̃ː
+       fix: give all the sounds of the word in the International Phonetic Alphabet: { ipa: "…" }
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
-  5:12 error[pronounce-empty]: pronounce: the reading of "GB" has no spoken words
-       fix: give the words that the narrator must say: { say: "…" }
+  5 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
+    fix: give the word its reading with pronounce or in the video lexicon
 errors/picture-as-clip.ts
   10:52 error[asset-kind]: embed: "errors/shot.png" is not a clip: MP4 or WebM video, WAV or MP3 sound
         fix: a picture goes with a sound: embed`note`(sound, { image: picture })
@@ -21,7 +23,7 @@ errors/path-as-clip.ts
 errors/silent-paragraph.ts
   8:20 error[paragraph-no-spoken]: paragraph "..." has no spoken words
        fix: give the say items words that the narrator can say
-errors: 8 errors, 0 warnings, 0 notes
+errors: 8 errors, 0 warnings, 1 note
 move-errors/not-finite.ts
   12:15 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
@@ -55,12 +57,11 @@ notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
 notes/words.ts
   10 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-     fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
   10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
-     fix: give the word its reading with pronounce or in the video lexicon
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
   16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two"
-     fix: write the words, or ${pronounce("Ca2+", { say: "<your words>" })}
+     fix: write the words, or ${pronounce("Ca2+", { ipa: "<its sounds>" })}
 notes: 1 error, 0 warnings, 4 notes
 ambient-motion/none.ts
   6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
@@ -94,6 +95,6 @@ open/move.ts
   8:52 error[show-open-move]: show: the move "a square fades in" has no animation yet
        fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
 open: 1 error, 0 warnings, 0 notes
-findings: 12 videos, 26 errors, 4 warnings, 4 notes
+findings: 12 videos, 26 errors, 4 warnings, 5 notes
 next: fix the first error of each file, then run aula check --video errors
 exit 1

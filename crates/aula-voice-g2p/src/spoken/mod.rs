@@ -1,7 +1,7 @@
 //! The words that a narrator says for the written words of a cue (#1541): one step, for each
 //! language, that writes numbers, amounts, units, dates, times, powers, symbols and file names as
 //! words. Every narrator speaks its output: aula-voice phonemizes it (its neural G2P), and
-//! a voice that reads text gets it as its text. No digit gets past it, so no G2P reads a number, and
+//! a speech server gets it as its text. No digit gets past it, so no G2P reads a number, and
 //! two voices say the same words for the same cue. A rule reads a form only when the form has one reading. Of
 //! each written word [`read`] also says if a rule reads all of it: the others are said with their letters only, and
 //! they get a note of `aula check`.

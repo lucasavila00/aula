@@ -8,7 +8,7 @@ export default AulaChapter({
   timeline: () => [
     paragraph({}, {}),
     // `pronounce` decides the two words, so they have no note here.
-    say`${pronounce("Manim", { say: "man im" })} draws the ${pronounce("sin", { say: "sine" })} with vello.`,
+    say`${pronounce("Manim", { ipa: "ˈmæn ˈɪm" })} draws the ${pronounce("sin", { ipa: "ˈsaɪn" })} with vello.`,
     show`a text fades in``25%`((s) => {
       s.play(m.FadeIn(m.Text("ok 日本")));
     }),

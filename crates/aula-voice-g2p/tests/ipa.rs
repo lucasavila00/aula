@@ -121,7 +121,7 @@ fn a_sound_that_the_language_does_not_have_is_the_error() {
         assert!(error.contains(&format!(" has no sound \"{sound}\". ")), "{sounds}: {error}");
     }
     let error = symbols(Spanish, "ˈθi").unwrap_err();
-    let want = "Spanish has no sound \"θ\". Its sounds are: b d f j k l m n p s t w x ɡ ɲ ɾ r ʃ ʝ ʧ a e i o u";
+    let want = "Spanish has no sound \"θ\". Its sounds are: b d f j k l m n p s t w x ɡ ɲ ɾ r ʃ ʝ tʃ a e i o u";
     assert_eq!(error, want);
 }
 

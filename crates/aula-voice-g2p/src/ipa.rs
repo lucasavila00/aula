@@ -236,7 +236,8 @@ impl Table {
                     "{} has no sound \"{}\". Its sounds are: {}",
                     self.name,
                     &rest[..end],
-                    self.sounds.join(" ")
+                    // As the standard writes them.
+                    self.sounds.join(" ").replace('ʤ', "dʒ").replace('ʧ', "tʃ")
                 ));
             };
             if symbols.starts_with(|c| VOWELS.contains(c)) {

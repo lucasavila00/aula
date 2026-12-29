@@ -120,7 +120,7 @@ export interface Theme {
      * paragraph: 0 or more. */
     sentencePauseSeconds: number;
     /** The words that have one reading in all of the video:
-     * `{ GB: { say: "Great Britain" }, nginx: { say: "engine x" } }`.
+     * `{ GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" }, nginx: { ipa: "ˈɛndʒɪn ˈɛks" } }`.
      * Each key is a written word, and each value is the reading (as for `pronounce`) that the
      * voices speak at each use of the word in a `say`, in the title and in a heading. The match is the whole word,
      * with marks around it and a possessive `'s`, in the same case; a key that starts with a
@@ -289,7 +289,7 @@ const track: FieldCheck = (at, value, call) => {
 };
 
 const lexicon: FieldCheck = (at, value) => {
-  if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { say: "Great Britain" } }');
+  if (!isObject(value)) fault(`${at} must be an object of words`, 'lexicon: { GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" } }');
 };
 
 /** The check of a field whose value is one of `options`. */
