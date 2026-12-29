@@ -103,6 +103,8 @@ pub struct Limits {
     pub git_tokens_per_person_per_hour: NonZeroU32,
     /// The MCP tool calls in one hour.
     pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
+    /// The sentences that a person asks of their narration URLs in one hour.
+    pub speech_calls_per_person_per_hour: NonZeroU32,
     /// The cost of the speech of the builds and the narration URLs of a person in one hour.
     #[serde(deserialize_with = "some_dollars")]
     pub speech_dollars_per_person_per_hour: Dollars,

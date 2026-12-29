@@ -1,6 +1,6 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter, Right, Visibility};
+use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter, Visibility};
 use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnRun, OnTask, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -11,7 +11,7 @@ use sqlx::types::Json;
 
 use crate::answer::Failure;
 use crate::downloads::size_text;
-use crate::levels::Member;
+use crate::levels::{Level, Member};
 use crate::pages::drafts::draft_href;
 use crate::pages::runs::task_href;
 use crate::pages::view::project_href;
@@ -184,7 +184,7 @@ macro_rules! actions {
                 + $end,
             member.org.id.key(),
             // Only an admin sees an action of no project.
-            member.allow(Right::NarrationUrls).is_ok(),
+            member.level == Level::Admin,
             member.person.code_mode,
             *person,
             *words,

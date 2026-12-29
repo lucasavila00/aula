@@ -414,7 +414,7 @@ async fn answer(
     let has_cost = uri.path() == "/speech" && !shared.hides_cost.load(Ordering::Relaxed);
     let (status, body) = found(&shared, method, uri, &headers, body).await;
     let busy = status == StatusCode::TOO_MANY_REQUESTS;
-    let later = busy.then(|| (RETRY_AFTER, HeaderValue::from_static("7")));
+    let later = busy.then(|| (RETRY_AFTER, HeaderValue::from_static("1")));
     let cost =
         has_cost.then(|| (HeaderName::from_static(SPEECH_COST), HeaderValue::from_static(COST)));
     (status, HeaderMap::from_iter(later.into_iter().chain(cost)), body)

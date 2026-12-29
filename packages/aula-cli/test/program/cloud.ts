@@ -18,6 +18,8 @@ export interface Cloud extends TestServer {
   mode: Mode;
   /** Its next answers to a request for speech, before it speaks: the status, the headers and the text. */
   answers: [number, http.OutgoingHttpHeaders, string][];
+  /** Its next answers to a request for its list of voices, before it gives the list. */
+  lists: Cloud["answers"];
   /** Its list of voices: JSON. */
   voices: string;
   /** The WAV file of its speech of a text. */
@@ -47,7 +49,7 @@ async function hostedFiles(): Promise<Map<string, string>> {
 
 /** The path of a speech server that nobody else knows, and that of one that ended. */
 export const SECRET = "/speech/kept-between-two";
-export const EXPIRED = "/speech/ended-in-january";
+export const EXPIRED = "/speech/after-its-hour";
 
 /** Starts a server of aula's CDN and of speech on a free port of this machine. */
 export async function startCloud(): Promise<Cloud> {
@@ -64,7 +66,10 @@ export async function startCloud(): Promise<Cloud> {
     requests.push([request.method, request.url, url.startsWith("/aula-cdn/") ? agent : type, body].join(" "));
     if (state.mode === "down") return void response.writeHead(503).end("closed for today\n");
     const at = url.replace(SECRET, "");
-    if (at === "/voices") return void response.end(state.voices);
+    if (at === "/voices") {
+      const [status, headers, text] = state.lists.shift() ?? [200, {}, state.voices];
+      return void response.writeHead(status, headers).end(text);
+    }
     if (at === "/speech") {
       asked.resolve();
       await state.speaks;
@@ -76,7 +81,7 @@ export async function startCloud(): Promise<Cloud> {
       return void response.writeHead(status, headers).end(text);
     }
     if (url.startsWith(EXPIRED)) {
-      const text = `This narration URL expired on 3 January. Ask an admin of the install for a new one. (${url})`;
+      const text = `This narration URL has ended. Make a new one with make_narration_url. (${url})`;
       return void response.writeHead(410).end(text);
     }
     const sha256 = state.mode === "old" ? null : files.get(url);
@@ -90,6 +95,7 @@ export async function startCloud(): Promise<Cloud> {
   const state: Cloud = {
     ...server,
     mode: "good",
+    lists: [],
     answers: [],
     voices: serverVoices(),
     wav: speechWav,

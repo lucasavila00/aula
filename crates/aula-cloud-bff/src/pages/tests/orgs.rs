@@ -13,7 +13,6 @@ use super::*;
 use crate::orgs::tests::address;
 
 const DRAFT: &str = "ana/more-bonds";
-const NARRATION_URL: i64 = 424_242_424;
 /// What only a person of `acme` can read.
 const SECRETS: [&str; 5] =
     [ANA, "Money course", "Too fast.", "Say who speaks.", "The interest is on 100."];
@@ -44,12 +43,6 @@ impl Two {
         let build = install.run("finance", &finance.draft).await;
         let link_id = finance.link_id("bonds").await;
         let database = &install.server.store.database;
-        // The id of the URL is a number that no other text has.
-        let start =
-            format!("ALTER TABLE narration_urls ALTER COLUMN id RESTART WITH {NARRATION_URL}");
-        sqlx::query(sqlx::AssertSqlSafe(start)).execute(database).await.unwrap();
-        let made = install.tool("make_narration_url", json!({ "name": "Ben", "days": 7 })).await;
-        assert_ne!(made["isError"], true, "{made}");
         let one = async |query: &'static str| {
             sqlx::query_scalar::<_, String>(query).fetch_one(database).await.unwrap()
         };
@@ -92,7 +85,6 @@ impl Two {
             .chain([
                 (DRAFT.to_owned(), "ana/none-bonds".to_owned()),
                 (person("ana"), person("eve")),
-                (NARRATION_URL.to_string(), "999999999".to_owned()),
                 (self.film.run.to_string(), "999999998".to_owned()),
                 (self.film.id.to_string(), "999999996".to_owned()),
                 (self.build.to_string(), "999999997".to_owned()),
@@ -345,8 +337,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             json!({ "address": "finance", "run": two.build, "group": 0, "cursor": null }),
         ),
         ("activity/show", json!({ "view": "all", "query": {}, "cursor": null })),
-        ("people/show", list.clone()),
-        ("narration-urls/show", list),
+        ("people/show", list),
         ("projects/show", page),
         ("people/level", json!({ "person": "ana", "level": "write", "query": {} })),
         ("run/retry", of_run.clone()),
@@ -373,11 +364,8 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         let (there, none) = (asks("acme", CARL, &body).await, asks("none", CARL, &body).await);
         assert_eq!(there, none, "{action}");
         let answer = asks("beta", CARL, &body).await;
-        // An organization other than the one of the settings has no narration URLs.
-        if action != "narration-urls/show" {
-            let wrong = asks("beta", CARL, "0").await;
-            assert_ne!(answer, wrong, "{action} does not have this body");
-        }
+        let wrong = asks("beta", CARL, "0").await;
+        assert_ne!(answer, wrong, "{action} does not have this body");
         two.has_nothing(&body, &answer.body);
         let ghost = two.with_no_ids(&body);
         if ghost != body {
@@ -423,9 +411,7 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("start_thread", of_draft(json!({ "text": "Say it again." }))),
         ("write_issue", json!({ "link": link, "text": "Slow.", "seconds": 3 })),
         ("archive", json!({ "address": "acme/finance", "id": two.issue })),
-        ("make_narration_url", json!({ "name": "Carl", "days": 1 })),
-        ("narration_urls", json!({})),
-        ("expire_narration_url", json!({ "id": NARRATION_URL })),
+        ("make_narration_url", json!({ "org": "acme" })),
     ];
     let list = two.calls("tools/list", &json!({})).await;
     let list = list.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
@@ -576,10 +562,11 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     assert_eq!(moves(&made).as_deref(), Some("/beta/projects/finance"), "{made:?}");
     let (_, props) = open.page("/beta").await;
     assert_eq!((&props["orgName"], &props["bar"]["level"]), (&json!("Beta"), &json!("admin")));
-    // No organization of this install makes narration URLs.
-    assert_eq!(props["bar"]["narrationUrls"], json!(false));
-    let answer = open.tool("make_narration_url", json!({ "name": "A", "days": 1 })).await;
-    assert_eq!(answer["isError"], true, "{answer}");
+    // A narration URL is only for a member.
+    for (person, refused) in [("ana", false), ("bruno", true)] {
+        let answer = open.tool_of(person, "make_narration_url", json!({ "org": "beta" })).await;
+        assert_eq!(answer["isError"], refused, "{answer}");
+    }
     let other = asks(&open, "bruno", "/beta", None).await;
     assert_eq!(other.status, StatusCode::NOT_FOUND, "{other:?}");
 }

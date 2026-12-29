@@ -1,15 +1,7 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about an issue, about a thread of a draft, about a draft, a version, a download or a run that failed, and about a narration URL. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about an issue, about a thread of a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
 
-import type {
-  BranchProps,
-  DownloadRow,
-  Finding,
-  NarrationUrl,
-  ProjectPath,
-  RunRow,
-  Thread,
-} from "./generated/contract.ts";
+import type { BranchProps, DownloadRow, Finding, ProjectPath, RunRow, Thread } from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
 
 /** What a prompt names. */
@@ -96,10 +88,7 @@ export const DOWNLOAD_VIDEO = {
       },
       {
         name: "Voices",
-        values: [
-          "The voices of aula. A voice of the server needs a narration URL, which an admin makes",
-          "Each voice of the video",
-        ],
+        values: ["Each voice of the video", "Each voice of the video"],
       },
     ],
   },
@@ -114,8 +103,8 @@ export const DOWNLOAD_VIDEO = {
     [
       `In the aula-cloud project ${project}, make the MP4 file of ${it}. Choose where to make it:`,
       "1. Look at your computer: its memory, and if ffmpeg is there.",
-      "2. With 8 GB of memory or more, ffmpeg, and a voice of aula: clone the project and run aula export.",
-      "3. With less memory, no ffmpeg, or a voice of the server and no narration URL: use the tool export of aula-cloud.",
+      "2. With 8 GB of memory or more, and ffmpeg: clone the project and run aula export. For a voice of the server, make a narration URL with the tool make_narration_url, and run aula export with it.",
+      "3. With less memory, or no ffmpeg: use the tool export of aula-cloud.",
       "4. Only your computer can make 4K, with --resolution 2160. In ~/.config/aula/config.jsonc, set limits.maxMemoryGigabytes to 8 or more, from the memory that your computer has: with no setting, aula uses 4. When your computer cannot make 4K, tell me why, and ask me before you make a smaller file.",
       "5. Tell me which of the two you used, and give me the file or its link.",
     ].join("\n"),
@@ -237,19 +226,4 @@ export const runPrompt = (
       return `\n${place === "" ? "" : `${place}: `}${error.message}${error.fix == null ? "" : `\nFix: ${error.fix}`}`;
     }),
   ].join("\n"),
-});
-
-/** The prompt that makes a narration URL. */
-export const NEW_NARRATION_URL: PromptText = {
-  title: "Ask your agent for a narration URL",
-  description: "Your agent makes the URL and shows it one time. Copy this and give it to your agent.",
-  example: "Change “For Ben” to the name that you want. A URL works for 1, 7 or 30 days.",
-  text: "In aula-cloud, make a narration URL with the name “For Ben” that works for 7 days. Give me the URL.",
-};
-
-/** The prompt that expires a narration URL. */
-export const expirePrompt = ({ id, name }: Pick<NarrationUrl, "id" | "name">): PromptText => ({
-  title: "Ask your agent to expire this narration URL",
-  description: "The URL then never works again. Copy this and give it to your agent.",
-  text: `In aula-cloud, expire the narration URL ${quoted(name)} with the id ${String(id)}.`,
 });

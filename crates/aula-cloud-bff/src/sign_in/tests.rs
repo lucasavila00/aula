@@ -6,13 +6,14 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::Owner;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
+use chrono::Utc;
 use serde_json::{Value, json};
 use tokio::time::sleep;
 use tower::ServiceExt as _;
 use url::Url;
 
 use super::*;
-use crate::grants::card_url;
+use crate::grants::{SPEECH, card_url, narration_url};
 use crate::oauth::authorize::tests::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
@@ -32,6 +33,7 @@ struct Keys {
     ids: [i64; 2],
     session: String,
     card: String,
+    speech: String,
     client: String,
     access: String,
     refresh: String,
@@ -41,7 +43,7 @@ struct Keys {
 }
 
 /// The keys of the browser, then those of the MCP client.
-const KEYS: [&str; 7] = ["page", "visit", "file", "mcp", "token", "git", "card"];
+const KEYS: [&str; 8] = ["page", "visit", "file", "mcp", "token", "git", "card", "speech"];
 
 /// A page that needs a sign-in.
 const PAGE: &str = "/acme/projects/finance";
@@ -143,6 +145,9 @@ impl Keys {
             ids: [web, mcp],
             session,
             card: path_of(&card_url(server, &server.member_of(mcp).await, &site, PICTURE).unwrap()),
+            speech: path_of(
+                &narration_url(server, &server.member_of(mcp).await, Utc::now() + SPEECH).unwrap(),
+            ),
             client,
             access,
             refresh,
@@ -165,6 +170,9 @@ impl Keys {
                 .header(header::COOKIE, &self.session)
                 .body(Body::empty()),
             "card" => on_app(&self.card).body(Body::empty()),
+            "speech" => Request::post(format!("{}/speech", self.speech))
+                .header(header::HOST, "app.test")
+                .body(Body::empty()),
             "mcp" => {
                 let body =
                     json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {} });
@@ -199,6 +207,7 @@ impl Keys {
             "visit" => (409, ""),
             "file" => (403, "sign in to watch this video\n"),
             "card" => (403, "this card link is not valid or has expired\n"),
+            "speech" => (410, "This narration URL has ended."),
             "mcp" => (401, "invalid_token"),
             "token" => (400, "invalid_grant"),
             _ => {
@@ -217,6 +226,8 @@ impl Keys {
         let got = self.send(server, key).await;
         let (status, body) = match key {
             "file" | "card" => (200, "the picture of bonds"),
+            // It reads the body only for a member.
+            "speech" => (415, "application/json"),
             "mcp" => (200, "tools"),
             "token" => (200, "access_token"),
             "git" => (200, "# service=git-upload-pack"),
@@ -227,7 +238,7 @@ impl Keys {
     }
 
     fn id_of(&self, key: &str) -> i64 {
-        self.ids[usize::from(["mcp", "token", "git", "card"].contains(&key))]
+        self.ids[usize::from(["mcp", "token", "git", "card", "speech"].contains(&key))]
     }
 }
 
@@ -283,7 +294,12 @@ async fn each_key_gets_each_answer_of_the_issuer() {
             ask_again(server).await;
             *issuer.says.lock().unwrap() = says;
             let got = keys.send(server, key).await;
-            let status = if key == "git" { StatusCode::OK } else { status };
+            let status = match (key, status) {
+                ("git", _) => StatusCode::OK,
+                // aula asks again.
+                ("speech", StatusCode::SERVICE_UNAVAILABLE) => StatusCode::TOO_MANY_REQUESTS,
+                _ => status,
+            };
             assert_eq!(got.status, status, "{key}: {}", got.body);
             assert!(got.body.contains(text), "{key}: {}", got.body);
             if key == "git" {

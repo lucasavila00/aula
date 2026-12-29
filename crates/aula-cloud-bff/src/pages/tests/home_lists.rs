@@ -75,7 +75,7 @@ async fn the_open_drafts_and_issues_of_all_the_projects() {
     };
     assert_eq!(json!({ "drafts": sum("openDrafts"), "issues": sum("openIssues") }), open);
     assert_eq!(home["projects"][2]["openDrafts"], json!(1));
-    for page in ["", "/drafts", "/issues", "/activity", "/people", "/narration-urls", "/runs"] {
+    for page in ["", "/drafts", "/issues", "/activity", "/people", "/runs"] {
         assert_eq!(install.page(&format!("/acme{page}")).await.1["openItems"], open, "{page}");
     }
 

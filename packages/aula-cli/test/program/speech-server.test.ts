@@ -212,6 +212,14 @@ test("a server that does not say what it costs is an error", { tags: ["program"]
   expect(noCost).not.toContain("new sentence");
 });
 
+test("aula asks again for the list of the voices after a 429", { tags: ["program"], timeout: 10_000 }, async () => {
+  await using made = await speaking(SERVER_VOICE);
+  made.server.lists = [[429, { "Retry-After": "1" }, "the server starts"]];
+  const { code, asked } = await made.export(made.url);
+  expect(code).toBe(0);
+  expect(asked.filter((one) => one === LIST)).toHaveLength(2);
+});
+
 test("aula does not ask again for a sentence after a 402", { tags: ["program"], timeout: 10_000 }, async () => {
   await using made = await speaking(SERVER_VOICE);
   const why = "You spoke for $5.02 this month, and the limit is $5.00.";
@@ -237,21 +245,21 @@ test("an error of the server has its text, and not the URL", { tags: ["program"]
     await made.export(`${server.url}/speech/unknown`),
     await made.export(EXPIRED),
   ].map((ran) => said(ran));
-  // The URL expires before the command asks for the first sentence.
-  server.answers = Array.from({ length: 4 }, () => [410, {}, "This narration URL expired on 3 January."]);
+  // The URL ends before the command asks for the first sentence.
+  server.answers = Array.from({ length: 4 }, () => [410, {}, "This narration URL has ended."]);
   expect(said(await made.export(made.url))).toMatch(
-    /failed: HTTP 410: This narration URL expired on 3 January\.\nfix: ask for a new URL, then run the command again\n/,
+    /failed: HTTP 410: This narration URL has ended\.\nfix: ask for a new URL, then run the command again\n/,
   );
   await server[Symbol.asyncDispose]();
   errors.push(said(await made.export(made.url)));
   expect(errors.join("\n").replaceAll(server.url, "<server>")).toMatchInlineSnapshot(`
     "project: 1 video, 0 errors, 0 warnings, 0 notes
-    error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one. (/…/voices)
+    error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 
     project: 1 video, 0 errors, 0 warnings, 0 notes
-    error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one. (/…/voices)
+    error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url. (/…/voices)
     fix: ask for a new URL, then run the command again
     exit 1
 

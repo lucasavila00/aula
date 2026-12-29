@@ -9,8 +9,9 @@ use std::time::Duration;
 use aula_contract::{Dollars, SPEECH_COST, ServerVoice, SpeechRequest};
 use aula_diagnostic::{Diagnostic, plural};
 use aula_site::catalog::server_voices;
-use reqwest::header::RETRY_AFTER;
+use reqwest::header::{HeaderMap, RETRY_AFTER};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::time::sleep;
 use url::{Position, Url};
 
 use crate::chapters::Failed;
@@ -20,7 +21,7 @@ use crate::outside::First;
 use crate::run::State;
 use crate::{MayFetch, lock};
 
-/// The most time that a sentence waits after the answers "too many requests", and the seconds between two tries when the
+/// The most time that a request waits after the answers "too many requests", and the seconds between two tries when the
 /// server does not give them.
 const BUSY: Duration = Duration::from_secs(120);
 const PAUSE: u64 = 5;
@@ -89,11 +90,28 @@ pub enum Answer {
     Later(Later),
 }
 
-/// When to ask for a sentence again.
+/// When to ask again.
 pub struct Later {
     pub pause: Duration,
-    /// How long the sentence waits in all after the answers "too many requests".
+    /// How long the request waits in all after the answers "too many requests".
     pub busy: Duration,
+}
+
+impl Later {
+    /// After the answer "too many requests" with `headers`, to a request that waited for `busy`. `None`: it waited for too
+    /// long.
+    fn after(headers: &HeaderMap, busy: Duration) -> Option<Self> {
+        let pause = pause(headers);
+        let busy = busy.saturating_add(pause);
+        (busy <= BUSY).then_some(Self { pause, busy })
+    }
+}
+
+/// The time that the server gives before the next try.
+fn pause(headers: &HeaderMap) -> Duration {
+    let seconds =
+        headers.get(RETRY_AFTER).and_then(|value| value.to_str().ok()?.trim().parse().ok());
+    Duration::from_secs(seconds.unwrap_or(PAUSE).max(1))
 }
 
 fn broken(message: String) -> Diagnostic {
@@ -174,7 +192,14 @@ impl SpeechServer {
     /// The voices that it speaks.
     pub async fn voices(&self) -> Result<Vec<ServerVoice>, Failed> {
         let what = "the speech server gave no list of its voices";
-        let Response { status, body, .. } = self.asked("voices", None, what).await?;
+        let mut busy = Duration::ZERO;
+        let Response { status, body, .. } = loop {
+            let answer = self.asked("voices", None, what).await?;
+            let later = (answer.status == 429).then(|| Later::after(&answer.headers, busy));
+            let Some(later) = later.flatten() else { break answer };
+            sleep(later.pause).await;
+            busy = later.busy;
+        };
         if status != 200 {
             let message = format!("{what}: HTTP {status}{}", self.why(&body));
             let error = if [404, 410].contains(&status) { gone(message) } else { broken(message) };
@@ -191,23 +216,22 @@ impl SpeechServer {
         let request = serde_json::to_vec(&request).map_err(|why| broken(why.to_string()))?;
         let what = format!("the speech of \"{text}\" failed");
         let Response { status, headers, body } = self.asked("speech", Some(request), &what).await?;
-        let retry_after = headers.get(RETRY_AFTER);
-        let retry_after = retry_after.and_then(|value| value.to_str().ok()?.trim().parse().ok());
         let cost = Dollars::of_header(headers.get(SPEECH_COST).map(|cost| cost.as_bytes()));
         // Only a sound must have its cost. The error of another answer says more than that of its header.
         let spoken = status == 200 && cost.is_ok();
         self.turns.spend(usize::from(spoken), cost.clone().unwrap_or(Dollars::ZERO));
-        let pause = Duration::from_secs(retry_after.unwrap_or(PAUSE).max(1));
+        if status == 429
+            && let Some(later) = Later::after(&headers, busy)
+        {
+            return Ok(Answer::Later(later));
+        }
         let error = match status {
             200 => match cost {
                 Ok(_) => return Ok(Answer::Sound(body)),
                 Err(why) => broken(format!("{what}: the speech server gave a sound, but {why}")),
             },
             // Each sentence of a full server gets its turn: only the end of the run ends this wait.
-            202 => return Ok(Answer::Later(Later { pause, busy })),
-            429 if busy.saturating_add(pause) <= BUSY => {
-                return Ok(Answer::Later(Later { pause, busy: busy + pause }));
-            }
+            202 => return Ok(Answer::Later(Later { pause: pause(&headers), busy })),
             422 => {
                 let why = self.why(&body);
                 let message = format!("the speech server refuses the sentence \"{text}\"{why}");

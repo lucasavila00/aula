@@ -14,6 +14,7 @@
     "buildsPerPersonPerHour": 30,
     "gitTokensPerPersonPerHour": 30,
     "mcpToolCallsPerPersonPerHour": 600,
+    "speechCallsPerPersonPerHour": 3000,
     "speechDollarsPerPersonPerHour": 4,
     "speechDollarsPerPersonPerDay": 10,
     "speechDollarsPerPersonPerWeek": 30,

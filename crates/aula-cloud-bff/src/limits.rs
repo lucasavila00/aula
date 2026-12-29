@@ -1,5 +1,7 @@
-//! The limits of a person: `docs/adr/34-cloud-rate-limits.md`. The table `starts` has a row for each MCP call and each token of
-//! the tool `remote` of the last hour, the runs are the builds, and `speech_calls` has the cost of each sentence.
+//! The limits of a person: `docs/adr/34-cloud-rate-limits.md`. The table `starts` has a row for each MCP call, each token of
+//! the tool `remote` and each sentence of a narration URL of the last hour, the runs are the builds, and `speech_calls` has the cost of each sentence.
+
+use std::fmt::Display;
 
 use aula_cloud_store::people::PersonId;
 use aula_contract::Dollars;
@@ -91,28 +93,29 @@ async fn used_of(
     Ok(SpeechUse { limit, used, again: sums.again })
 }
 
-/// Why `person` can start no speech that costs money now. `who` names them in the text. It reserves nothing, as `no_build`.
-pub async fn no_speech(
-    server: &Server,
-    person: &PersonId,
-    who: &str,
-) -> Result<Option<String>, Failure> {
-    let uses = speech_use(server, person).await?;
+/// Why `person` can start no speech that costs money now. It reserves nothing, as `no_build`.
+pub async fn no_speech(server: &Server, person: &Person) -> Result<Option<String>, Failure> {
+    let uses = speech_use(server, &person.id).await?;
     // When more than one is reached, the last one to end is the one that counts.
     let reached = uses.into_iter().filter_map(|of| Some((of.again?, of)));
     let Some((again, SpeechUse { limit, used, .. })) = reached.max_by_key(|&(again, _)| again)
     else {
         return Ok(None);
     };
-    // The text has no seconds: the next minute is not too early.
-    let again = (again + TimeDelta::minutes(1)).format("%H:%M UTC on %-d %B");
     Ok(Some(format!(
-        "Speech limit reached: {} in {} ({}). {who} used {}. Try again after {again}.",
+        "Speech limit reached: {} in {} ({}). {} used {}. Try again after {}.",
         limit.most.for_person(),
         limit.period,
         limit.setting,
+        person.email,
         used.for_person(),
+        minute(again),
     )))
+}
+
+/// The minute after `time`: the text has no seconds, and the person must not try too early.
+fn minute(time: DateTime<Utc>) -> impl Display {
+    (time + TimeDelta::minutes(1)).format("%H:%M UTC on %-d %B")
 }
 
 /// Why `person` can start no build now: the builds of the hour, or the speech, which a build can need. A push and a retry of a
@@ -128,7 +131,7 @@ pub async fn no_build(server: &Server, person: &Person) -> Result<Option<String>
     .fetch_one(&server.store.database)
     .await?;
     let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(builds.get())) else {
-        return no_speech(server, &person.id, &person.email).await;
+        return no_speech(server, person).await;
     };
     let after = (oldest + TimeDelta::hours(1)).format("%H:%M");
     let name = if builds.get() == 1 { "build" } else { "builds" };
@@ -144,8 +147,26 @@ pub async fn count_call(server: &Server, person: &Person) -> Result<Result<(), S
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
         let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour (mcpToolCallsPerPersonPerHour) for {}.\nTry again after {after}.",
-            person.email
+            "Tool call limit reached: {tools} {calls} in one hour (mcpToolCallsPerPersonPerHour) for {}.\nTry again after {}.",
+            person.email,
+            after.format("%H:%M")
+        )));
+    }
+    Ok(Ok(()))
+}
+
+/// Counts a sentence that `person` asks of a narration URL, or gives what the agent reads when it is over the limit.
+pub async fn count_sentence(
+    server: &Server,
+    person: &Person,
+) -> Result<Result<(), String>, Failure> {
+    let calls = server.settings.limits.speech_calls_per_person_per_hour;
+    if let Some(after) = over(server, "sentence", &person.id, calls.get()).await? {
+        let sentences = if calls.get() == 1 { "sentence" } else { "sentences" };
+        return Ok(Err(format!(
+            "Sentence limit reached: {calls} {sentences} in one hour (speechCallsPerPersonPerHour) for {}. Try again after {}.",
+            person.email,
+            minute(after),
         )));
     }
     Ok(Ok(()))
@@ -157,51 +178,45 @@ pub async fn count_token(server: &Server, person: &Person) -> Result<Result<(), 
     if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
         let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour (gitTokensPerPersonPerHour) for {}.\nTry again after {after}.",
-            person.email
+            "Token limit reached: {tokens} {write} in one hour (gitTokensPerPersonPerHour) for {}.\nTry again after {}.",
+            person.email,
+            after.format("%H:%M")
         )));
     }
     Ok(Ok(()))
 }
 
-/// Counts a call of `person`. Over the limit it counts none, and gives the time to try again, as `HH:MM`:
-/// one hour after the oldest call.
+/// Counts a call of `person`. Over the limit it counts none, and gives the time to try again: one hour after the oldest call.
+/// It locks nothing, so two calls at the same time can both pass.
 async fn over(
     server: &Server,
     kind: &str,
     person: &PersonId,
     most: u32,
-) -> Result<Option<String>, Failure> {
-    let mut change = server.store.database.begin().await?;
-    // Two calls at the same time do not count the same rows.
-    sqlx::query!("SELECT id FROM people WHERE id = $1 FOR UPDATE", person.key())
-        .fetch_one(&mut *change)
-        .await?;
+) -> Result<Option<DateTime<Utc>>, Failure> {
+    let database = &server.store.database;
     sqlx::query!(
         "DELETE FROM starts WHERE person = $1 AND at <= now() - interval '1 hour'",
         person.key(),
     )
-    .execute(&mut *change)
+    .execute(database)
     .await?;
     let counted = sqlx::query!(
         r#"SELECT COUNT(*) AS "count!", MIN(at) AS oldest FROM starts WHERE kind = $1 AND person = $2"#,
         kind,
         person.key(),
     )
-    .fetch_one(&mut *change)
+    .fetch_one(database)
     .await?;
-    if counted.count >= i64::from(most) {
-        change.commit().await?;
-        let after = counted.oldest.unwrap_or_else(Utc::now) + TimeDelta::hours(1);
-        return Ok(Some(after.format("%H:%M").to_string()));
+    if let Some(oldest) = counted.oldest.filter(|_| counted.count >= i64::from(most)) {
+        return Ok(Some(oldest + TimeDelta::hours(1)));
     }
     sqlx::query!(
         "INSERT INTO starts (kind, person, at) VALUES ($1, $2, now())",
         kind,
         person.key(),
     )
-    .execute(&mut *change)
+    .execute(database)
     .await?;
-    change.commit().await?;
     Ok(None)
 }

@@ -23,7 +23,6 @@ import type {
   OrgDraftsProps,
   OrgIssuesProps,
   OrgsProps,
-  NarrationUrlsProps,
   PeopleProps,
   ProjectProps,
   ProjectRunsProps,
@@ -166,7 +165,6 @@ const {
   orgDrafts: OrgDraftsProps;
   orgIssues: OrgIssuesProps;
 } = await happyPath("lists");
-const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
@@ -635,17 +633,17 @@ test("on a phone, a page opens with its tab in full view, out of the fade at the
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      "/acme/narration-urls": {
-        component: "NarrationUrls",
-        props: () => ({ ...narrationUrls, bar: { ...narrationUrls.bar, codeMode: true } }),
+      "/acme/people": {
+        component: "People",
+        props: () => ({ ...people, bar: { ...people.bar, codeMode: true } }),
       },
     },
     () => true,
   );
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(new URL("/acme/narration-urls", server.url).href);
+  await page.goto(new URL("/acme/people", server.url).href);
   const tab = page.getByRole("tab", { selected: true });
-  await expect(tab).toHaveText("Narration URLs Admin");
+  await expect(tab).toHaveText("People Admin");
   // The space from each end of the row to the tab, in pixels.
   const space = () =>
     tab.evaluate((element) => {
@@ -883,7 +881,7 @@ test("the search of the home page filters while a person types, and Back from a 
   const steps = await page.evaluate(() => history.length);
   // With the keyboard only.
   const field = page.getByRole("searchbox", { name: "Search projects and videos" });
-  await page.getByRole("tab", { name: "Narration URLs" }).focus();
+  await page.getByRole("tab", { name: "People" }).focus();
   await page.keyboard.press("Tab");
   await expect(field).toBeFocused();
   await page.keyboard.type("crisis finence");
@@ -1062,7 +1060,6 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "org-drafts": ["OrgDrafts", plain(orgDrafts)],
     "org-issues": ["OrgIssues", plain(orgIssues)],
     people: ["People", plain(people)],
-    "narration-urls": ["NarrationUrls", plain(narrationUrls)],
     video: ["Video", plain(videoIssues)],
     "video-draft": ["Video", plain(videoOfOpenDraft)],
     "video-old-revision": ["Video", plain(atRevision({ number: 1, newest: 2, state: "failed", ready: null }))],
@@ -1216,7 +1213,7 @@ const noLog = (_: string, response: ServerResponse): void => {
 test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
   page,
 }) => {
-  const home = ["People Admin", "Narration URLs Admin", "Runs Code mode"];
+  const home = ["People Admin", "Runs Code mode"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
   type Tagged = [
@@ -1232,7 +1229,6 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     "org-drafts": ["OrgDrafts", orgDrafts, home],
     "org-issues": ["OrgIssues", orgIssues, home],
     people: ["People", people, home, "Admin"],
-    "narration-urls": ["NarrationUrls", narrationUrls, home, "Admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
     drafts: ["Branches", branchesCodeModeOff, project],
@@ -1268,7 +1264,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     await expect(main).toBeVisible();
   };
 
-  as = { codeMode: true, level: "admin", narrationUrls: true };
+  as = { codeMode: true, level: "admin" };
   for (const [name, [, , ofTabs, title]] of Object.entries(pages)) {
     await open(name);
     await expect(tabs, name).toHaveText([...ofTabs]);
@@ -1277,17 +1273,16 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     const count = [...ofTabs, title ?? ""].filter((words) => /Code mode/.test(String(words))).length;
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
-  const ofAdmins = ["people", "narration-urls"];
   const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
   for (const level of ["admin", "write"] as const) {
-    as = { codeMode: false, level, narrationUrls: level === "admin" };
+    as = { codeMode: false, level };
     for (const name of regular) {
-      if (level === "write" && ofAdmins.includes(name)) continue;
+      if (level === "write" && name === "people") continue;
       await open(name);
       const ofHome = pages[name]?.[2] === home;
-      const shows = level === "admin" && ofHome ? ["People Admin", "Narration URLs Admin"] : [];
+      const shows = level === "admin" && ofHome ? ["People Admin"] : [];
       await expect(tabs, `${name}, ${level}`).toHaveText(shows);
-      await expect(titles, `${name}, ${level}`).toHaveText(ofAdmins.includes(name) ? ["Admin"] : []);
+      await expect(titles, `${name}, ${level}`).toHaveText(name === "people" ? ["Admin"] : []);
       if (level === "write") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
   }
@@ -1399,7 +1394,6 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     "/acme/drafts": ["OrgDrafts", orgDrafts],
     "/acme/issues": ["OrgIssues", orgIssues],
     "/acme/people": ["People", people],
-    "/acme/narration-urls": ["NarrationUrls", narrationUrls],
     "/acme/runs": ["Runs", allRuns],
     [project]: ["Project", projectCodeModeOff],
     [`${project}/drafts`]: ["Branches", manyDrafts],
@@ -2444,9 +2438,7 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   await expect(page.getByRole("dialog", { name: "New issue" })).toContainText("Sentence 4 of the chapter.");
 });
 
-test("the menu of an issue, of a comment and of a narration URL has each action in words, with the keyboard only", async ({
-  page,
-}) => {
+test("the menu of an issue and of a comment has each action in words, with the keyboard only", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
   await using server = await appServer(
     app,
@@ -2454,7 +2446,6 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
       "/acme/open": { component: "Branch", props: () => draftInReview },
       "/acme/closed": { component: "Branch", props: () => happyDraft },
       "/acme/issues": { component: "Issues", props: () => projectIssues },
-      "/acme/narration-urls": { component: "NarrationUrls", props: () => narrationUrls },
     },
     () => true,
   );
@@ -2507,12 +2498,6 @@ test("the menu of an issue, of a comment and of a narration URL has each action 
   await eachItem(page.getByRole("listitem").filter({ hasText: "This video is deleted" }).getByRole("button"), {
     Close: "Close this issue",
   });
-
-  await open("/acme/narration-urls");
-  await eachItem(page.getByRole("button", { name: "More about the narration URL For Diego" }), {
-    Expire: "Ask your agent to expire this narration URL",
-  });
-  await expect(page.getByRole("row", { name: /^For the launch video/ }).getByRole("button")).toHaveCount(0);
 });
 
 test("the player has the write button for the published video and an open draft, and not for a published or closed draft", async ({

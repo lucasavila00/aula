@@ -1,14 +1,16 @@
-//! Who can open a site or an MP4 file: `docs/contracts/public-urls.md`.
+//! Who can open a site or an MP4 file, or use the voices: `docs/contracts/public-urls.md`.
 //!
 //! | What | Where it is |
 //! | --- | --- |
 //! | The cookie of the web app (`session.rs`) | The browser of a person: `/<org>/s/<site>/<path>` |
 //! | A card token | The path of the card of a chat, which has no cookie: `/<org>/card/<token>/s/<site>/<path>` |
 //! | A download token | The link that an agent gives to a person: `/<org>/download/<token>` |
+//! | A speech token | The narration URL of a person: `/<org>/speech/<token>` |
 //!
-//! The first two are keys of a sign-in, and `Server::renew` says if one still works. They open a site only while the person can
-//! read a project of the organization that has it. A card token opens one site. A download token opens one MP4 file,
-//! for `DOWNLOAD`. The two tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
+//! The cookie, a card token and a speech token are keys of a sign-in, and `Server::renew` says if one still works. The first
+//! two open a site only while the person can read a project of the organization that has it. A card token opens one site. A
+//! download token opens one MP4 file, for `DOWNLOAD`. A speech token opens the voices of the install, for `SPEECH`, while the
+//! person is a member of its organization. The three tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
 //! `TOKEN_SIGNING_SECRET`, each in base64url.
 
 use std::sync::Arc;
@@ -32,6 +34,9 @@ use crate::sign_in::Renewed;
 /// How long a download token works. It counts at the start of the request.
 pub const DOWNLOAD: TimeDelta = TimeDelta::minutes(15);
 
+/// How long a narration URL works: as long as a write token of git.
+pub const SPEECH: TimeDelta = TimeDelta::hours(1);
+
 /// What a token opens. A token of one kind never opens what the other one does.
 #[derive(Serialize, Deserialize)]
 enum Claims {
@@ -39,6 +44,19 @@ enum Claims {
     Card { site: String, sign_in: i64 },
     /// The MP4 file of the download `id`, until the second `ends`.
     Download { id: TaskId, ends: i64 },
+    /// The voices of the install, for the person of `sign_in` in the organization with the id `org`, until the second `ends`.
+    Speech { org: String, sign_in: i64, ends: i64 },
+}
+
+/// Who asks with a speech token.
+pub enum Speaker {
+    Member(Member),
+    /// The hour is over, or the person signed out or left the organization.
+    Ended,
+    /// This server did not sign it for this organization.
+    Unknown,
+    /// The issuer is down.
+    Unavailable,
 }
 
 /// What a download token opens.
@@ -109,6 +127,43 @@ pub fn download(server: &Server, token: &str) -> Result<Opens, Failure> {
         Some(Claims::Download { id, .. }) => Opens::File(id),
         _ => Opens::Unknown,
     })
+}
+
+/// A narration URL of `member`. It works until `ends`.
+pub fn narration_url(
+    server: &Server,
+    member: &Member,
+    ends: DateTime<Utc>,
+) -> Result<String, Failure> {
+    let (org, sign_in) = (member.org.id.key().to_owned(), member.person.sign_in);
+    let token = sign(server, &Claims::Speech { org, sign_in, ends: ends.timestamp() })?;
+    let app = &server.settings.app_url.url;
+    Ok(format!("{app}/{}/speech/{token}", member.org.address))
+}
+
+/// Who asks with the speech token `token` at a path of `org`.
+pub async fn speaker(
+    server: &Arc<Server>,
+    org: Option<&Org>,
+    token: &str,
+) -> Result<Speaker, Failure> {
+    let (Some(org), Some(Claims::Speech { org: of, sign_in, ends })) =
+        (org, signed(server, token)?)
+    else {
+        return Ok(Speaker::Unknown);
+    };
+    if org.id.key() != of {
+        return Ok(Speaker::Unknown);
+    }
+    if ends <= Utc::now().timestamp() {
+        return Ok(Speaker::Ended);
+    }
+    let person = match server.renew(sign_in).await? {
+        Renewed::Signed(person) => person,
+        Renewed::Ended => return Ok(Speaker::Ended),
+        Renewed::Unavailable => return Ok(Speaker::Unavailable),
+    };
+    Ok(server.member(org, &person).await?.map_or(Speaker::Ended, Speaker::Member))
 }
 
 /// The access to `site` in `org` of the person of a key. The project can be archived, and

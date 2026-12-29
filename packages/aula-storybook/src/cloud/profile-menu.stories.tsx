@@ -16,7 +16,6 @@ const data: TopBarProps["data"] = {
   draft: null,
   user: "alice@acme.test",
   level: "admin",
-  narrationUrls: true,
   codeMode: false,
   archived: false,
   about: {

@@ -121,6 +121,7 @@ const HIGH_LIMITS = {
   maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1000,
   mcpToolCallsPerPersonPerHour: 1_000_000,
+  speechCallsPerPersonPerHour: 3000,
   speechDollarsPerPersonPerHour: 4,
   speechDollarsPerPersonPerDay: 10,
   speechDollarsPerPersonPerWeek: 30,
@@ -1875,7 +1876,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "People Admin",
-      "Narration URLs Admin",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2163,7 +2163,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "People Admin",
-      "Narration URLs Admin",
       "Runs Code mode",
     ]);
     expect(loads).toBe(loaded);
@@ -2977,7 +2976,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     );
     // The two ways, and the rule of the agent.
     await expect(download.getByRole("columnheader")).toHaveText(["", "On the agent's computer", "On aula-cloud"]);
-    for (const fact of ["With 8 GB of memory or more", "a voice of the server and no narration URL", "can make 4K"])
+    for (const fact of ["With 8 GB of memory or more", "make_narration_url", "can make 4K"])
       await expect(download).toContainText(fact);
     await expect(download.getByRole("listitem")).toHaveCount(5);
     await page.keyboard.press("Escape");

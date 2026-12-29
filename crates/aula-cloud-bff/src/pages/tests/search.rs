@@ -1,4 +1,4 @@
-//! The search of the lists that have pages: People, Narration URLs, Downloads, the two pages of the runs, the
+//! The search of the lists that have pages: People, Downloads, the two pages of the runs, the
 //! issues, and Activity.
 
 use super::strangers::Finance;
@@ -120,36 +120,6 @@ async fn the_people_by_their_email() {
     assert_eq!(page["url"], "/acme/people?q=person");
     assert_eq!(page["props"]["people"]["start"], 10);
     assert_eq!(page["props"]["people"]["items"][0]["level"], "admin");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_narration_urls_by_their_name_and_their_person() {
-    let install = Install::of_agents().await;
-    for n in 1..=11 {
-        install.makes(&format!("Série {n}"), 30).await;
-        install.makes(&format!("Other {n}"), 30).await;
-    }
-    install
-        .sql(
-            "INSERT INTO orgs (id, name) VALUES ('beta', 'Beta');
-             UPDATE narration_urls SET org = 'beta' WHERE name = 'Other 11'",
-        )
-        .await;
-    let urls = List {
-        install: &install,
-        page: "/acme/narration-urls",
-        action: "narration-urls/show",
-        prop: "urls",
-        field: "name",
-    };
-    for search in ["10%20SERIE", "ana%20serie%2010"] {
-        assert_eq!(urls.finds(search).await, ["Série 10"], "{search}");
-    }
-    for search in ["bruno", "other%2011"] {
-        assert_eq!(urls.finds(search).await, NONE, "{search}");
-    }
-    let all: Vec<_> = (1..=11).rev().map(|n| format!("Série {n}")).collect();
-    urls.finds_in_pages("serie", &all, 10).await;
 }
 
 /// Each run of a build has a number, a subject, a branch and a person. A list of the organization has the project too.

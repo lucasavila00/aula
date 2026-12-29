@@ -6,9 +6,9 @@
 use aula_cloud_contract::{
     ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, IssueView, NameErrors,
     PROJECT, ProjectPath, PublishDraft, REVISION_VIDEO, RenameDraft, RenameProject, Retry, Right,
-    RunAction, SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowNarrationUrls,
-    ShowPeople, ShowProjects, ShowRuns, ShowVideoIssues, ShowWarnings, StartThread, TextErrors,
-    ThreadChange, VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
+    RunAction, SetCodeMode, SetLevel, SetVisibility, ShowActivity, ShowCommits, ShowPeople,
+    ShowProjects, ShowRuns, ShowVideoIssues, ShowWarnings, StartThread, TextErrors, ThreadChange,
+    VERSION_VIDEO, VideoQuery, WATCH, WriteIssue, WriteMessage, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
@@ -22,7 +22,6 @@ use super::activity::activity_page;
 use super::changes::version_at;
 use super::drafts::{commits_page, draft_href, draft_page};
 use super::listed::home_page;
-use super::narration_urls::narration_urls_page;
 use super::people::people_page;
 use super::runs::{project_runs_page, run_page, runs_page};
 use super::video::{VideoAt, VideoLink, no_video, video_page};
@@ -380,18 +379,6 @@ pub async fn show_people(
     let ShowPeople { query, cursor } = body;
     let page = people_page(&view, &allowed, &query, cursor.as_deref()).await?;
     Ok(page_at(&aula_cloud_contract::PEOPLE, &view.org(), &query, &page))
-}
-
-/// The page of the narration URLs, with another page of its list.
-pub async fn show_narration_urls(
-    _: WebApp,
-    (view, allowed): (View, Allowed),
-    _: Request,
-    body: ShowNarrationUrls,
-) -> Result<Reply, Reply> {
-    let ShowNarrationUrls { query, cursor } = body;
-    let page = narration_urls_page(&view, &allowed, &query, cursor.as_deref()).await?;
-    Ok(page_at(&aula_cloud_contract::NARRATION_URLS, &view.org(), &query, &page))
 }
 
 /// The home page of a person with no sign-in, with another page of the listed projects. With no such project, a

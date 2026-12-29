@@ -252,7 +252,6 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
     level: options?.level ?? "admin",
-    narrationUrls: (options?.level ?? "admin") === "admin",
     codeMode: options?.codeMode ?? true,
     archived: false,
     about: {
@@ -1372,7 +1371,6 @@ const barOfNoOrg: TopBarData = {
   org: null,
   home: "/",
   level: null,
-  narrationUrls: false,
   codeMode: false,
 };
 /** The page `/` of a person in two organizations. */

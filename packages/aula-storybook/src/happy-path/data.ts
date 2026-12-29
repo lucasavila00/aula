@@ -256,7 +256,6 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
     draft: null,
     user: ANA,
     level: "admin",
-    narrationUrls: true,
     codeMode: false,
     archived: false,
     about: {

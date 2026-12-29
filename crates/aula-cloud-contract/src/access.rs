@@ -8,8 +8,6 @@ pub enum Right {
     ChangeLevels,
     /// To change the name and the address of the organization. Nobody has it in the organization of `seedOrg`.
     RenameOrg,
-    /// To make, list and expire the narration URLs, and to see these actions in the activity.
-    NarrationUrls,
 }
 
 /// What gives access to an endpoint that checks it itself.
@@ -23,7 +21,7 @@ pub enum Credential {
     CardToken,
     /// The token of the download of an MP4 file, in the path.
     DownloadToken,
-    /// The secret of a narration URL, in the path.
+    /// The token of a narration URL, in the path.
     NarrationUrl,
     /// The access token of an MCP client.
     Bearer,

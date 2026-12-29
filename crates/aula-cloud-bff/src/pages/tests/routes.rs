@@ -133,7 +133,6 @@ impl Examples<'_> {
             Name::ORG_DRAFTS => page!(ORG_DRAFTS, of_org(), SearchQuery { q: None }),
             Name::ORG_ISSUES => page!(ORG_ISSUES, of_org(), SearchQuery { q: None }),
             Name::PEOPLE => page!(PEOPLE, of_org()),
-            Name::NARRATION_URLS => page!(NARRATION_URLS, of_org()),
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }, VideoQuery::default()),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
@@ -154,7 +153,6 @@ impl Examples<'_> {
             Name::SHOW_WARNINGS => action!(SHOW_WARNINGS),
             Name::SHOW_ACTIVITY => action!(SHOW_ACTIVITY),
             Name::SHOW_PEOPLE => action!(SHOW_PEOPLE),
-            Name::SHOW_NARRATION_URLS => action!(SHOW_NARRATION_URLS),
             Name::SHOW_PROJECTS => action!(SHOW_PROJECTS),
             Name::SET_LEVEL => action!(SET_LEVEL),
             Name::RETRY_RUN => action!(RETRY_RUN),
@@ -196,10 +194,10 @@ impl Examples<'_> {
                 (link, reads)
             }
             Name::NARRATION_VOICES => {
-                endpoint!(NARRATION_VOICES, NarrationPath { org, secret: token })
+                endpoint!(NARRATION_VOICES, NarrationPath { org, token })
             }
             Name::NARRATION_SPEECH => {
-                endpoint!(NARRATION_SPEECH, NarrationPath { org, secret: token })
+                endpoint!(NARRATION_SPEECH, NarrationPath { org, token })
             }
             Name::EMBED => endpoint!(EMBED, WatchPath { org, link_id }),
             Name::WATCH_FILE => {

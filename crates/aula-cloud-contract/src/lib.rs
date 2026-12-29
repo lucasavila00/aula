@@ -11,10 +11,9 @@
 //! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! The crate also has seven answers of the MCP server: those to the cards of the videos in a chat, of the tools
+//! The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
 //! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`RunErrors`), `warnings`
-//! (`RunWarnings`), `issues` (`ProjectIssues`), `threads` (`DraftThreads`) and `narration_urls`
-//! (`NarrationUrls`).
+//! (`RunWarnings`), `issues` (`ProjectIssues`) and `threads` (`DraftThreads`).
 //!
 //! # Change a page or an action
 //!
@@ -393,15 +392,6 @@ pub struct ShowPeople {
     pub cursor: Option<String>,
 }
 
-/// Shows another page of the narration URLs. It changes nothing on the server. Only an admin can.
-#[derive(Deserialize, TS)]
-pub struct ShowNarrationUrls {
-    /// The query of the page.
-    pub query: SearchQuery,
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
-    pub cursor: Option<String>,
-}
-
 /// Shows another page of the listed projects, on the home page of a person with no sign-in. It is the only action that
 /// needs no sign-in, and it changes nothing on the server.
 #[derive(Deserialize, TS)]
@@ -488,7 +478,6 @@ components! {
     "OrgDrafts": OrgDraftsProps,
     "OrgIssues": OrgIssuesProps,
     "People": PeopleProps,
-    "NarrationUrls": NarrationUrlsProps,
     "Run": RunProps,
     "Issues": IssuesProps,
     "History": HistoryProps,
@@ -595,12 +584,12 @@ pub struct WatchPath {
     pub link_id: String,
 }
 
-/// The secret of a narration URL.
+/// The token of a narration URL.
 #[derive(Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NarrationPath {
     pub org: String,
-    pub secret: String,
+    pub token: String,
 }
 
 /// The query of a page that is a list.
@@ -751,8 +740,6 @@ data! {
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
-        /// Whether the person can open the page of the narration URLs of the organization.
-        pub narration_urls: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
         /// Whether the page is of an archived project: it has no control that writes.
@@ -1932,40 +1919,6 @@ data! {
         pub last_admin: bool,
         /// Who set the level. Null: nobody changed it, or the server sets it.
         pub level_set: Option<DoneBy>,
-    }
-    /// The page of the narration URLs, only for an admin.
-    pub struct NarrationUrlsProps {
-        pub bar: TopBarData,
-        pub head: PageHead,
-        /// The address of the organization.
-        pub org: String,
-        /// The name of the organization.
-        pub org_name: String,
-        pub open_items: OpenItems,
-        pub urls: PageAfter<NarrationUrl>,
-    }
-    /// The `structuredContent` of the tool `narration_urls`.
-    #[derive(JsonSchema)]
-    pub struct NarrationUrls {
-        /// The narration URLs, the newest first, also the expired ones.
-        pub urls: PageAfter<NarrationUrl>,
-    }
-    /// A narration URL, with no secret: nobody can read the URL again.
-    #[derive(JsonSchema)]
-    pub struct NarrationUrl {
-        /// The id, for the tool `expire_narration_url`.
-        pub id: i64,
-        pub name: String,
-        /// The admin who made it.
-        pub made: DoneBy,
-        /// The end of its last day: ISO 8601.
-        pub expires_at: String,
-        /// The admin who expired it before that time. Null: nobody did.
-        pub expired: Option<DoneBy>,
-        /// Whether it works now.
-        pub works: bool,
-        /// The time of its last use: ISO 8601. Null: nobody used it.
-        pub used_at: Option<String>,
     }
     /// The page of one run.
     pub struct RunProps {
