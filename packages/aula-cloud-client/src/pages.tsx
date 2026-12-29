@@ -8,9 +8,9 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `InertiaLink` of aula-inertia, `navigate` (the `onPlay` of the playlist, a click
-// on a table row), and the actions of `cloudApp` (`useAction`, or
-// `capabilities.inertia.post`). Only a move out of the app (sign in, sign out) loads a document.
+// `InertiaLink` of aula-inertia, a row that is a link (link-row.tsx), `navigate` (the `onPlay` of the
+// playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
+// out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
 import {
   Badge,
@@ -136,7 +136,7 @@ import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
 import { RunReport } from "./run-report.tsx";
 import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
-import { WHOLE_ROW } from "./part.tsx";
+import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { NarrationUrlsList } from "./narration-urls.tsx";
@@ -798,28 +798,19 @@ function DraftsList({
             </Table.Header>
             <Table.Body>
               {shown.map((draft) => {
-                const link = {
-                  to: "/{org}/projects/{address}/drafts/{...branch}",
-                  params: { org, address: draft.address, branch: draft.branch },
-                } as const;
                 const project = all && <Marked text={draft.projectName} words={words} />;
                 return (
-                  <Table.Row
-                    key={`${draft.address} ${draft.branch}`}
-                    className="cursor-pointer hover:bg-kumo-tint"
-                    onClick={() => navigate(capabilities, link)}
-                  >
+                  <LinkRow key={`${draft.address} ${draft.branch}`} as="tr">
                     <Table.Cell>
                       <span className="flex min-w-0 flex-col">
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <InertiaLink
+                          <RowLink
                             capabilities={capabilities}
-                            {...link}
-                            className="font-medium text-kumo-strong"
-                            onClick={(event) => event.stopPropagation()}
+                            to="/{org}/projects/{address}/drafts/{...branch}"
+                            params={{ org, address: draft.address, branch: draft.branch }}
                           >
                             <Marked text={draft.name} words={words} />
-                          </InertiaLink>
+                          </RowLink>
                           {draft.state === "open" && (
                             <RevisionState
                               capabilities={capabilities}
@@ -845,6 +836,7 @@ function DraftsList({
                               address={draft.address}
                               branch={draft.branch}
                               words={words}
+                              link={false}
                             />
                           </span>
                         )}
@@ -860,6 +852,7 @@ function DraftsList({
                             address={draft.address}
                             branch={draft.branch}
                             words={words}
+                            link={false}
                           />
                         </span>
                       </Table.Cell>
@@ -874,7 +867,7 @@ function DraftsList({
                         {draft.updated}
                       </time>
                     </Table.Cell>
-                  </Table.Row>
+                  </LinkRow>
                 );
               })}
             </Table.Body>
@@ -2518,19 +2511,15 @@ export function History({
       ) : (
         <LayerCard render={<ol aria-label="Versions" />}>
           {shown.map((version) => (
-            <li
-              key={version.commit}
-              className="relative flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-kumo-hairline px-4 py-3 last:border-b-0 hover:bg-kumo-tint"
-            >
+            <LinkRow key={version.commit} as="li" className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-                <InertiaLink
+                <RowLink
                   capabilities={capabilities}
                   to="/{org}/projects/{address}/history/{version}"
                   params={{ org, address, version: version.number }}
-                  className={`font-medium text-kumo-strong ${WHOLE_ROW}`}
                 >
                   <Marked text={`Version ${String(version.number)}`} words={words} />
-                </InertiaLink>
+                </RowLink>
                 <span className="text-kumo-subtle">
                   <Marked text={version.publishedBy} words={words} /> published it ·{" "}
                   <time dateTime={version.date} title={shortTime(version.date)}>
@@ -2546,11 +2535,11 @@ export function History({
                 </span>
               </span>
               {bar.codeMode && (
-                <span className="relative flex flex-none">
+                <RowPart>
                   <CommitRef capabilities={capabilities} org={org} address={address} commit={version.commit} />
-                </span>
+                </RowPart>
               )}
-            </li>
+            </LinkRow>
           ))}
         </LayerCard>
       )}

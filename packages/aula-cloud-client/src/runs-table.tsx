@@ -2,13 +2,14 @@
 import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
-import { InertiaLink, navigate } from "aula-inertia/react";
+import { InertiaLink } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import { cloudApp } from "./app.ts";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
-import { BranchRef, RunLink, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
+import { BranchRef, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
+import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { Marked } from "./marked.tsx";
@@ -49,12 +50,11 @@ export function RunTask({
 }) {
   return (
     <span className="text-kumo-default">
-      <Link
-        variant="plain"
-        render={<InertiaLink capabilities={capabilities} href={href} onClick={(event) => event.stopPropagation()} />}
-      >
-        <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
-      </Link>
+      <RowPart>
+        <Link variant="plain" render={<InertiaLink capabilities={capabilities} href={href} />}>
+          <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
+        </Link>
+      </RowPart>
       {" · "}
       <Marked text={detail} words={words} />
     </span>
@@ -93,7 +93,6 @@ function RunItem({
   readonly menu?: ReactNode | null | undefined;
 }) {
   const { org, address, warningCount } = run;
-  const link = { to: "/{org}/projects/{address}/runs/{run}", params: { org, address, run: run.run } } as const;
   const note = run.state === "running" ? run.step : run.error;
   const start = (
     <>
@@ -105,36 +104,38 @@ function RunItem({
   );
   const time = <RunTime run={run} />;
   const project = scope === "all" && (
-    <Link
-      variant="plain"
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/{org}/projects/{address}"
-          params={{ org, address }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      }
-    >
-      <Marked text={run.projectName} words={words} />
-    </Link>
+    <RowPart>
+      <Link
+        variant="plain"
+        render={<InertiaLink capabilities={capabilities} to="/{org}/projects/{address}" params={{ org, address }} />}
+      >
+        <Marked text={run.projectName} words={words} />
+      </Link>
+    </RowPart>
   );
   const branch = hasBranch(scope) && (
-    <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} words={words} />
+    <RowPart>
+      <BranchRef capabilities={capabilities} org={org} address={address} branch={run.branch} words={words} />
+    </RowPart>
   );
   return (
-    <Table.Row className="cursor-pointer align-top hover:bg-kumo-tint" onClick={() => navigate(capabilities, link)}>
+    <LinkRow as="tr" className="align-top">
       <Table.Cell>
         <div className="flex">
-          <RunStateLabel capabilities={capabilities} org={org} address={address} run={run} link word="wide" />
+          {/* The row opens the run. */}
+          <RunStateLabel capabilities={capabilities} org={org} address={address} run={run} link={false} word="wide" />
         </div>
       </Table.Cell>
       <Table.Cell>
         <div className="flex flex-col items-start gap-1 wrap-anywhere text-kumo-subtle">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="font-medium">
-              <RunLink capabilities={capabilities} run={run} words={words} />
-            </span>
+            <RowLink
+              capabilities={capabilities}
+              to="/{org}/projects/{address}/runs/{run}"
+              params={{ org, address, run: run.run }}
+            >
+              <Marked text={`Run ${String(run.run)}`} words={words} />
+            </RowLink>
             {warningCount > 0 && <WarningBadge count={warningCount} />}
           </span>
           {scope !== "build" && <RunTask capabilities={capabilities} run={run} words={words} />}
@@ -166,12 +167,13 @@ function RunItem({
         </div>
       </Table.Cell>
       {menu != null && (
-        // The menu does not open the page of the run.
-        <Table.Cell className="cursor-default" onClick={(event) => event.stopPropagation()}>
-          <div className="-my-1.5 flex justify-end">{menu}</div>
+        <Table.Cell>
+          <div className="-my-1.5 flex justify-end">
+            <RowPart>{menu}</RowPart>
+          </div>
         </Table.Cell>
       )}
-    </Table.Row>
+    </LinkRow>
   );
 }
 

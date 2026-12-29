@@ -147,6 +147,61 @@ const REACT = {
   },
 };
 
+/** In the web app of aula-cloud, only a button, a link or an item of a menu has `onClick` (ADR 37): a browser cannot open a
+ * row or a box with a click listener in a new tab. The elements of the DOM are a list of those that have no action of their
+ * own, because the rule has no list of the others. */
+const NO_CLICK_MESSAGE =
+  "Only a button, a link or a menu item has onClick. A row that opens a page is a LinkRow with a RowLink (packages/aula-cloud-client/src/link-row.tsx, ADR 37).";
+const CLICKS = {
+  files: ["packages/aula-cloud-client/src/**/*.tsx"],
+  rules: {
+    "react-js/forbid-component-props": [
+      "error",
+      {
+        forbid: [
+          {
+            propName: "onClick",
+            allowedForPatterns: ["*Button", "*Link", "*.Item", "*.Action"],
+            message: NO_CLICK_MESSAGE,
+          },
+        ],
+      },
+    ],
+    "react-js/forbid-dom-props": [
+      "error",
+      {
+        forbid: [
+          {
+            propName: "onClick",
+            disallowedFor: [
+              ...["table", "thead", "tbody", "tfoot", "tr", "td", "th", "ol", "ul", "li", "dl", "dt", "dd"],
+              ...[
+                "div",
+                "span",
+                "p",
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "h6",
+                "strong",
+                "em",
+                "code",
+                "pre",
+                "time",
+                "mark",
+              ],
+              ...["main", "section", "article", "aside", "header", "footer", "nav", "figure", "img", "svg", "video"],
+            ],
+            message: NO_CLICK_MESSAGE,
+          },
+        ],
+      },
+    ],
+  },
+} as const;
+
 /** Video code: the top-level folders `examples/`, `fixtures/` and `projects/`. `packages/` is
  * aula's own code and has every rule. The rules for aula's implementation (DIY capabilities, no
  * mocks, the nullish and default-parameter rules, the re-export and catch rules, the style rules)
@@ -339,6 +394,7 @@ export default defineConfig({
     // sets `no-restricted-imports` or `no-restricted-properties` replaces its setting, and carries
     // the manual memoization restriction too.
     REACT,
+    CLICKS,
     {
       files: [
         "packages/aula-player/src/**/*.ts",

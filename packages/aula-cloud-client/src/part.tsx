@@ -45,7 +45,3 @@ export function RowsPart({
     </section>
   );
 }
-
-/** The main link of a row: a click on the row opens it. The other links of the row are above it (`relative`). */
-export const WHOLE_ROW =
-  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-solid focus-visible:after:outline-kumo-brand";

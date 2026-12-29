@@ -2287,7 +2287,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(passedRow).toContainText("Passed");
     await expect(passedRow).toContainText("finance");
     await expect(passedRow).toContainText("maria/two-columns");
-    await expect(linkOf(passedRow, "Passed")).toHaveAttribute("href", passedRun);
+    // The row is the link of its run.
+    await expect(linkOf(passedRow, `Run ${passedRun.split("/").at(-1) ?? ""}`)).toHaveAttribute("href", passedRun);
     await expect(passedRow.getByRole("link", { name: /^Build \d+$/ })).toHaveAttribute(
       "href",
       `/acme/projects/finance/commit/${base}`,
@@ -2315,7 +2316,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const waits = queue.getByRole("row").filter({ has: page.locator(`a[href="${failedRun}"]`) });
     await expect(waits).toContainText("Queued, 1st");
     await expect(page.getByRole("region", { name: "Ended" }).locator(`a[href="${failedRun}"]`)).toHaveCount(0);
-    await linkOf(waits, "Queued, 1st").click();
+    await linkOf(waits, `Run ${failedId}`).click();
     await page.waitForURL(`${APP}${failedRun}`);
     await expect(page.getByRole("status")).toContainText("Queued, 1st");
     await page.getByRole("link", { name: "See the queue", exact: true }).click();
@@ -2342,7 +2343,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // In code mode, the page of a failed run shows its annotations and its steps, each with its time. The step
     // that failed is open at its error, and the others are closed.
     await page.goto(`${ORG}/runs`);
-    await linkOf(failedRow, "Failed").click();
+    await linkOf(failedRow, `Run ${failedId}`).click();
     await page.waitForURL(`${APP}${failedRun}`);
     await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
     const error = page.getByRole("region", { name: "Annotations" }).getByRole("listitem").first();
@@ -3275,7 +3276,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .click();
     await page.waitForURL(`${APP}${await runPageOf(bob, 1)}`);
     await page.goBack();
-    // A hash opens the page of the commit.
+    // The row of a commit opens its page.
     await page.getByRole("tab", { name: /^Commits/ }).click();
     const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
     await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
@@ -3286,7 +3287,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "href",
       "/acme/projects/finance/commits/bob/columns",
     );
-    await draftCommits.getByRole("link", { name: bob.slice(0, 7) }).click();
+    await draftCommits.getByRole("link", { name: "bob/columns", exact: true }).click();
     await page.waitForURL(`${ORG}/projects/finance/commit/${bob}`);
     // A version has the runs of the build of its draft.
     await page.goto(`${ORG}/projects/finance/history/1`);

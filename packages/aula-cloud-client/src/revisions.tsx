@@ -8,6 +8,7 @@ import { Person } from "./done-by.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Check, Revision, ShownRevision } from "./generated/contract.ts";
 import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
+import { RowPart } from "./link-row.tsx";
 import { follow } from "./links.ts";
 import { ITEM } from "./message.tsx";
 import { buildState, dayTime, isActive, shortTime } from "./page-texts.ts";
@@ -50,7 +51,9 @@ export function RevisionState({
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
       <RevisionNumber number={number} newest={newest} />
       {codeMode ? (
-        <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
+        <RowPart>
+          <RunStateLabel capabilities={capabilities} org={org} address={address} run={runOfCheck(check)} link />
+        </RowPart>
       ) : (
         <StateLabel capabilities={capabilities} words={READY_WORDS} state={buildState(check, ended)} />
       )}

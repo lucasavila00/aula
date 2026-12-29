@@ -1,13 +1,13 @@
 // The rows of the commits. A row has the subject, who and when, the state of the build and the hash.
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Table } from "@cloudflare/kumo";
-import { InertiaLink, navigate } from "aula-inertia/react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { FactsLine } from "./facts-line.tsx";
 import { Person } from "./done-by.tsx";
 import type { CommitRow } from "./generated/contract.ts";
 import { RunStateLabel, CommitRef, runOfCheck } from "./git-parts.tsx";
+import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
 
 export function CommitsTable({
@@ -33,26 +33,17 @@ export function CommitsTable({
         </colgroup>
         <Table.Body>
           {commits.map(({ hash, subject, author, time, check }) => {
-            const link = {
-              to: "/{org}/projects/{address}/commit/{commit}",
-              params: { org, address, commit: hash },
-            } as const;
             return (
-              <Table.Row
-                key={hash}
-                className="cursor-pointer hover:bg-kumo-tint"
-                onClick={() => navigate(capabilities, link)}
-              >
+              <LinkRow key={hash} as="tr">
                 <Table.Cell>
                   <div className="flex min-w-0 flex-col items-start gap-1 wrap-anywhere">
-                    <InertiaLink
+                    <RowLink
                       capabilities={capabilities}
-                      {...link}
-                      className="font-medium text-kumo-strong hover:underline"
-                      onClick={(event) => event.stopPropagation()}
+                      to="/{org}/projects/{address}/commit/{commit}"
+                      params={{ org, address, commit: hash }}
                     >
                       {subject}
-                    </InertiaLink>
+                    </RowLink>
                     <FactsLine
                       facts={[
                         { id: "author", fact: <Person email={author} /> },
@@ -63,18 +54,21 @@ export function CommitsTable({
                 </Table.Cell>
                 <Table.Cell>
                   <div className="flex items-center justify-end gap-4">
-                    <RunStateLabel
-                      capabilities={capabilities}
-                      org={org}
-                      address={address}
-                      run={runOfCheck(check)}
-                      link
-                      word="wide"
-                    />
-                    <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} />
+                    <RowPart>
+                      <RunStateLabel
+                        capabilities={capabilities}
+                        org={org}
+                        address={address}
+                        run={runOfCheck(check)}
+                        link
+                        word="wide"
+                      />
+                    </RowPart>
+                    {/* The row opens the commit. */}
+                    <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
                   </div>
                 </Table.Cell>
-              </Table.Row>
+              </LinkRow>
             );
           })}
         </Table.Body>

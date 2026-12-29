@@ -11,7 +11,8 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page), and
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// the place that the link of a row covers (cloud-rows), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
 // not here runs only in the `*-chromium` projects. In a file that is here, a test with the tag `@chromium` also
@@ -28,6 +29,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
   "video-page.spec.ts": ["chromium", "firefox", "webkit"],
+  "cloud-rows.spec.ts": ["chromium", "firefox", "webkit"],
   "no-dispose.spec.ts": ["webkit"],
 };
 
@@ -61,7 +63,7 @@ export const GROUPS: readonly Group[] = [
     testMatch: ["cloud.spec.ts", "cloud-sign-in.spec.ts", "cloud-conformance.spec.ts", "cloud-lock.spec.ts"],
   },
   { name: "one-vm", packages: [], workers: 1, testMatch: ["one-vm.spec.ts"] },
-  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts", "video-page.spec.ts"] },
+  { name: "cloud-app", packages: CLOUD, testMatch: ["cloud-app.spec.ts", "cloud-rows.spec.ts", "video-page.spec.ts"] },
   {
     name: "player",
     packages: PLAYER,

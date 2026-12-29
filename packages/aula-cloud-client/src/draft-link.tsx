@@ -26,8 +26,6 @@ export function DraftLink({
   return (
     <Link
       variant="plain"
-      // Above the link of the whole row (`WHOLE_ROW`).
-      className="relative"
       render={
         <InertiaLink
           capabilities={capabilities}
