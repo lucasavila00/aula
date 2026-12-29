@@ -100,15 +100,19 @@ impl Queue {
         Ok(())
     }
 
+    /// The runs that have a task.
+    fn known(&self) -> Vec<i64> {
+        self.handles.values().map(|handle| handle.run.key()).collect()
+    }
+
     /// Ends each run that runs with no task: its server stopped with no time to end it, or its end was not written.
     async fn end_lost(&self) -> Result<(), Failure> {
-        let known: Vec<_> = self.handles.values().map(|handle| handle.run.key()).collect();
         // The one that started first is the last one, so its next run is the first of the queue.
         let lost = sqlx::query_scalar!(
             r#"SELECT id AS "id: RunId" FROM runs
                WHERE state = 'running' AND id <> ALL($1)
                ORDER BY started_at DESC, id DESC"#,
-            &known,
+            &self.known(),
         );
         for id in lost.fetch_all(&self.server.store.database).await? {
             tell(&format!("the lost run {id}"), self.end_lost_run(id).await);
@@ -123,25 +127,28 @@ impl Queue {
     /// Starts the runs that have a place, in the order of the view `queue`. Only the queue of the one server with the lock of
     /// the folder `data` calls it, so no other one counts the runs at the same time.
     async fn fill(&mut self) -> Result<(), Failure> {
-        let places = self.server.settings.limits.builds_at_once.get();
-        // A task whose run a person stopped uses its place until its end, and a lost run that has no end uses its own.
-        while self.handles.len() < usize::try_from(places)? {
+        let places = i64::from(self.server.settings.limits.builds_at_once.get());
+        loop {
+            // A task has its place until its end, also when a person stopped its run. A run that runs with no task is a lost one
+            // whose end could not be written: it has a place too.
+            let known = self.known();
             let next = sqlx::query!(
                 r#"UPDATE runs SET state = 'running', started_at = now()
                    WHERE id = (SELECT run FROM queue WHERE place = 1)
                      AND state = 'queued'
-                     AND $1 > (SELECT COUNT(*) FROM runs WHERE state = 'running')
+                     AND $1 > (SELECT COUNT(*) FROM runs WHERE state = 'running' AND id <> ALL($2))
                    RETURNING id AS "id: RunId",
                      (EXTRACT(EPOCH FROM now() - queued_at) * 1000)::BIGINT AS "waited!""#,
-                i64::from(places),
+                places - i64::try_from(known.len())?,
+                &known,
             );
-            let Some(next) = next.fetch_optional(&self.server.store.database).await? else { break };
+            let next = next.fetch_optional(&self.server.store.database).await?;
+            let Some(next) = next else { return Ok(()) };
             tell(
                 &format!("the start of the run {}", next.id),
                 self.start_run(next.id, next.waited).await,
             );
         }
-        Ok(())
     }
 
     /// Starts the task of the run `id`, which waited `waited` milliseconds. After an error, it is a lost run.

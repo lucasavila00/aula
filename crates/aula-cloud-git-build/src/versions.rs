@@ -187,11 +187,10 @@ pub async fn take_link_ids(
     site: &SiteFile,
 ) -> Result<Result<(), Vec<Finding>>, Failure> {
     let ids: Vec<_> = site.videos.iter().map(|video| video.link_id.clone()).collect();
-    // When another build ends at this moment with one of them, this waits for its end. All take them in one order, so two
-    // builds never wait for each other.
+    // The queue ends one run at a time, so no two builds take a link id at the same moment.
     sqlx::query!(
         "INSERT INTO link_ids (org, link_id, project)
-         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1 ORDER BY link_id
+         SELECT org, link_id, id FROM projects, UNNEST($2::TEXT[]) AS link_id WHERE id = $1
          ON CONFLICT DO NOTHING",
         project.key(),
         &ids,
