@@ -60,7 +60,7 @@ export interface ListSearch {
 }
 
 /** How the page goes to a URL. A key press replaces the step of the history, and a click adds one. */
-interface Move {
+interface QueryChange {
   readonly url: string;
   readonly adds: boolean;
 }
@@ -69,12 +69,12 @@ interface Move {
 function useList<View extends string>(
   { name, views, names }: ListOf<View>,
   start: Query,
-  go: (move: Move, onFinish: () => void) => void,
+  go: (move: QueryChange, onFinish: () => void) => void,
 ) {
   const { q, view } = { q: "q", view: "view", ...names };
   const { url } = usePage();
   /** The last move while the page does not have its URL. After its end, also after an error, the state is that of the page. */
-  const [asked, setAsked] = useState<Move | null | undefined>(null);
+  const [asked, setAsked] = useState<QueryChange | null | undefined>(null);
   const field = useRef<HTMLInputElement>(null);
   const viewIn = (at: string): View => {
     const text = inQuery(at, view);
