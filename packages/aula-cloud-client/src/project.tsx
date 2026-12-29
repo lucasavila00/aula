@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
-import type { ProjectCounts, ProjectRow, Video } from "./generated/contract.ts";
+import type { ProjectCounts, ProjectRow, Video, Visibility } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -20,6 +20,7 @@ import { PromptMenu } from "./prompt-menu.tsx";
 import { PLAYLIST_PROMPTS, quoted, VIDEO_PROMPTS } from "./prompts.ts";
 import type { ShownPlaylist, ShownProject } from "./search.ts";
 import { CodeId } from "./videos.tsx";
+import { VisibilityBadge } from "./visibility.tsx";
 import { WordCount } from "./word-count.tsx";
 
 /** The strings of the lists of playlists. */
@@ -139,7 +140,7 @@ export function PlaylistRows({
   words,
   byId,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts" | "openIssues"> & {
+}: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The playlists and the videos that show. By default, all. */
@@ -210,7 +211,7 @@ export function PlaylistRows({
 export function ProjectBox({
   capabilities,
   showAddress,
-  project: { org, address, name, playlists, archived },
+  project: { org, address, name, visibility, playlists, archived },
   words,
   more,
   actions,
@@ -220,6 +221,8 @@ export function ProjectBox({
   readonly showAddress: boolean;
   /** The project, with all its playlists. */
   readonly project: Pick<ProjectRow, "org" | "address" | "name"> & {
+    /** Null: the person is not a member, who does not see it. */
+    readonly visibility?: Visibility | null | undefined;
     readonly archived?: ProjectRow["archived"] | null | undefined;
     readonly playlists: readonly { readonly videos: readonly unknown[] }[];
   };
@@ -238,15 +241,18 @@ export function ProjectBox({
     <LayerCard>
       <div className="flex items-start gap-2 p-6 pr-4 upto640:flex-col upto640:p-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
-            <InertiaLink
-              capabilities={capabilities}
-              {...page}
-              className="min-w-0 text-kumo-default no-underline hover:underline"
-            >
-              <Marked text={name} words={words} />
-            </InertiaLink>
-          </h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="m-0 flex flex-wrap items-center gap-x-3 text-[24px] leading-8 font-bold tracking-tight wrap-anywhere upto640:text-[22px]">
+              <InertiaLink
+                capabilities={capabilities}
+                {...page}
+                className="min-w-0 text-kumo-default no-underline hover:underline"
+              >
+                <Marked text={name} words={words} />
+              </InertiaLink>
+            </h2>
+            {visibility != null && archived == null && <VisibilityBadge visibility={visibility} />}
+          </div>
           <ProjectLines
             text={empty ? NOTHING_PUBLISHED : null}
             address={
@@ -286,7 +292,7 @@ export function ProjectPanel({
   readonly shown: ShownProject;
   readonly words: readonly string[];
 }) {
-  const { openDrafts, openIssues, ...rest } = project;
+  const { openDrafts, openIssues, visibility: _, ...rest } = project;
   const params = { org: project.org, address: project.address };
   return (
     <ProjectBox

@@ -3,7 +3,7 @@
 | Level | What the person can do in an organization |
 | --- | --- |
 | `write` | All but the actions of an admin. A new person has this level. |
-| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), sees the people of the organization, and changes a level. |
+| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [changes the visibility of a project](25-cloud-visibility.md#visibility), sees the people of the organization, and changes a level. |
 
 - A level is for one [organization](77-organizations-own-the-projects.md): an admin of an organization is not an admin of another one. No level is above the organizations.
 - A person who makes an organization is its admin. Nobody can take the level of its last admin.

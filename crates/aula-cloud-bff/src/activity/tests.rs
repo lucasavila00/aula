@@ -28,7 +28,7 @@ fn a_stored_action_never_changes() {
         ),
         (
             r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"public-unlisted"}"#,
-            "made the project Finance course public, unlisted",
+            "made the project Finance course unlisted",
         ),
         (
             r#"{"kind":"projectVisibilityChanged","project":"p","name":"Finance course","visibility":"private"}"#,
