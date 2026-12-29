@@ -1,0 +1,580 @@
+{
+  "base": {
+    "commit": "3a5f0c1e9b7d2468ace13579bdf02468ace13579",
+    "kind": "version",
+    "number": 3
+  },
+  "changes": {
+    "line": "10 videos: 1 changed, 9 unchanged.",
+    "many": false,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A bank in two columns",
+            "id": "a-bank-in-two-columns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "How a run feeds itself",
+            "id": "how-a-run-feeds-itself",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Insured up to a line",
+            "id": "insured-up-to-a-line",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Who absorbs the loss",
+            "id": "who-absorbs-the-loss",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The contract and the court",
+            "id": "the-contract-and-the-court",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "bank-funding-and-solvency",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-funding-and-solvency/diego-rate-label-1221",
+        "seconds": 468.6,
+        "state": "same",
+        "title": "Bank Funding and Solvency"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Most of the money is lent",
+            "id": "most-of-the-money-is-lent",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A small part stays",
+            "id": "a-small-part-stays",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "When everyone asks at once",
+            "id": "when-everyone-asks-at-once",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "bank-reserves",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-reserves/diego-rate-label-1221",
+        "seconds": 162.1,
+        "state": "same",
+        "title": "Why Banks Keep a Reserve"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Interest on interest",
+            "id": "interest-on-interest",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Ten years, then thirty",
+            "id": "ten-years-then-thirty",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/compound-interest/diego-rate-label-1221",
+        "seconds": 130.3,
+        "state": "same",
+        "title": "How Interest Compounds"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The tap",
+            "id": "the-tap",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Two banks talk",
+            "id": "two-banks-talk",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The shop waits",
+            "id": "the-shop-waits",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The money moves at night",
+            "id": "the-money-moves-at-night",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "card-payment",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/card-payment/diego-rate-label-1221",
+        "seconds": 235.9,
+        "state": "same",
+        "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The same payment each month",
+            "id": "the-same-payment-each-month",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Mostly interest at first",
+            "id": "mostly-interest-at-first",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The loan shrinks faster",
+            "id": "the-loan-shrinks-faster",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "mortgage",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/mortgage/diego-rate-label-1221",
+        "seconds": 165.4,
+        "state": "same",
+        "title": "How a Mortgage Is Paid Off"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "f235f9b125f9bede1e8145e0b13d708bcb45cbbd56cc658fed8149da1a5fb9db",
+              "before": "f235f9b125f9bede1e8145e0b13d708bcb45cbbd56cc658fed8149da1a5fb9db"
+            },
+            "heading": "The bank of the banks",
+            "id": "the-bank-of-the-banks",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "48a11769e943488bc3d6c5cd76637b12f929f990a1d150a7139c15db855addf9",
+              "before": "68ee4d63c5b95c210f2f14ac79cf5849e571a1c325b8aabdf4afafd0d0c89714"
+            },
+            "heading": "One rate for all",
+            "id": "one-rate-for-all",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221?at=one-rate-for-all",
+            "narration": true,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 54.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The central bank sets one rate."
+                    },
+                    {
+                      "changed": true,
+                      "text": " Today it is two percent."
+                    }
+                  ]
+                },
+                "before": {
+                  "seconds": 54.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The central bank sets one rate."
+                    }
+                  ]
+                },
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221?at=one-rate-for-all.1",
+                "state": "changed"
+              }
+            ],
+            "picture": false,
+            "state": "changed"
+          },
+          {
+            "fingerprint": {
+              "after": "feeec2ba193dffd0bbfafbbaa783d8c4a63b0479e7252124d2dd59b9e35fef6c",
+              "before": "feeec2ba193dffd0bbfafbbaa783d8c4a63b0479e7252124d2dd59b9e35fef6c"
+            },
+            "heading": "Slow down or speed up",
+            "id": "slow-down-or-speed-up",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": "cb21f9baa4b03a9172f2e5b3fe0a155b1f6ca8ca266f00d119b963d53bcdd32d",
+              "before": "cb21f9baa4b03a9172f2e5b3fe0a155b1f6ca8ca266f00d119b963d53bcdd32d"
+            },
+            "heading": "The lender of last resort",
+            "id": "the-lender-of-last-resort",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": "40caef38951e652c1eebb1673528cb2ba758101cdcff709e91f89a7e9d4d80b5",
+          "before": "40caef38951e652c1eebb1673528cb2ba758101cdcff709e91f89a7e9d4d80b5",
+          "changed": false
+        },
+        "href": null,
+        "id": "central-bank",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221",
+        "seconds": 251.9,
+        "state": "changed",
+        "title": "What a Central Bank Does"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Equity as a formula",
+            "id": "equity-as-a-formula",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "equity-in-one-line",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/equity-in-one-line/diego-rate-label-1221",
+        "seconds": 46.2,
+        "state": "same",
+        "title": "Equity in One Line"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A good year on paper",
+            "id": "a-good-year-on-paper",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "The customers pay later",
+            "id": "the-customers-pay-later",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "Out of cash",
+            "id": "out-of-cash",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "cash-is-not-profit",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/cash-is-not-profit/diego-rate-label-1221",
+        "seconds": 165.6,
+        "state": "same",
+        "title": "Cash Is Not Profit"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it owns",
+            "id": "what-it-owns",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What it earned",
+            "id": "what-it-earned",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "What came in",
+            "id": "what-came-in",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "three-statements",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/three-statements/diego-rate-label-1221",
+        "seconds": 162.9,
+        "state": "same",
+        "title": "The Three Statements"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A bond is a promise",
+            "id": "a-bond-is-a-promise",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          },
+          {
+            "fingerprint": {
+              "after": null,
+              "before": null
+            },
+            "heading": "A better promise next door",
+            "id": "a-better-promise-next-door",
+            "link": null,
+            "narration": false,
+            "paragraphs": [],
+            "picture": false,
+            "state": "same"
+          }
+        ],
+        "head": {
+          "after": null,
+          "before": null,
+          "changed": false
+        },
+        "href": null,
+        "id": "bond-prices",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bond-prices/diego-rate-label-1221",
+        "seconds": 138.3,
+        "state": "same",
+        "title": "Why Bond Prices Fall When Rates Rise"
+      }
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+[
+  {
+    "id": "how-banks-work",
+    "title": "How banks work",
+    "videos": [
+      {
+        "id": "bank-funding-and-solvency",
+        "title": "Bank Funding and Solvency",
+        "chapters": [
+          ["A bank in two columns", 87.5],
+          ["How a run feeds itself", 113.2],
+          ["Insured up to a line", 99.8],
+          ["Who absorbs the loss", 102.5],
+          ["The contract and the court", 65.6]
+        ]
+      },
+      {
+        "id": "bank-reserves",
+        "title": "Why Banks Keep a Reserve",
+        "chapters": [
+          ["Most of the money is lent", 48.3],
+          ["A small part stays", 52.1],
+          ["When everyone asks at once", 61.7]
+        ]
+      },
+      {
+        "id": "compound-interest",
+        "title": "How Interest Compounds",
+        "chapters": [
+          ["Interest on interest", 58.4],
+          ["Ten years, then thirty", 71.9]
+        ]
+      },
+      {
+        "id": "card-payment",
+        "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money",
+        "chapters": [
+          ["The tap", 39.6],
+          ["Two banks talk", 74.2],
+          ["The shop waits", 55.8],
+          ["The money moves at night", 66.3]
+        ]
+      },
+      {
+        "id": "mortgage",
+        "title": "How a Mortgage Is Paid Off",
+        "chapters": [
+          ["The same payment each month", 44.7],
+          ["Mostly interest at first", 63.5],
+          ["The loan shrinks faster", 57.2]
+        ]
+      },
+      {
+        "id": "central-bank",
+        "title": "What a Central Bank Does",
+        "chapters": [
+          ["The bank of the banks", 51.4],
+          ["One rate for all", 68.8],
+          ["Slow down or speed up", 72.6],
+          ["The lender of last resort", 59.1]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reading-the-numbers",
+    "title": "Reading the numbers",
+    "videos": [
+      {
+        "id": "equity-in-one-line",
+        "title": "Equity in One Line",
+        "chapters": [["Equity as a formula", 46.2]]
+      },
+      {
+        "id": "cash-is-not-profit",
+        "title": "Cash Is Not Profit",
+        "chapters": [
+          ["A good year on paper", 49.9],
+          ["The customers pay later", 62.4],
+          ["Out of cash", 53.3]
+        ]
+      },
+      {
+        "id": "three-statements",
+        "title": "The Three Statements",
+        "chapters": [
+          ["What it owns", 57.6],
+          ["What it earned", 54.8],
+          ["What came in", 50.5]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "markets",
+    "title": "Markets",
+    "videos": [
+      {
+        "id": "bond-prices",
+        "title": "Why Bond Prices Fall When Rates Rise",
+        "chapters": [
+          ["A bond is a promise", 60.9],
+          ["A better promise next door", 77.4]
+        ]
+      }
+    ]
+  }
+]

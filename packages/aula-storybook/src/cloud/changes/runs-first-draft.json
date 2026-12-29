@@ -1,0 +1,1031 @@
+{
+  "base": {
+    "kind": "first"
+  },
+  "changes": {
+    "line": "Every video changed: 10 videos, 30 chapters. The picture changed in 0 chapters, the narration in 0.",
+    "many": true,
+    "videos": [
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "3e53b0dfbb75523bf6cc6a38f9b6e6f1b1e13e686531639682f6a89bb2161e49",
+              "before": null
+            },
+            "heading": "A bank in two columns",
+            "id": "a-bank-in-two-columns",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=a-bank-in-two-columns",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A bank in two columns."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=a-bank-in-two-columns.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "65c7762558d1ff9fa4987b90baf5906cca0dbe15ffe9078570a4142634525bd0",
+              "before": null
+            },
+            "heading": "How a run feeds itself",
+            "id": "how-a-run-feeds-itself",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=how-a-run-feeds-itself",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 90.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "How a run feeds itself."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=how-a-run-feeds-itself.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "52a0a4410322c11453031fb57266f7d9d9c31824cd84bbab83e68fa09e2f8fb3",
+              "before": null
+            },
+            "heading": "Insured up to a line",
+            "id": "insured-up-to-a-line",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 203.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The limit applied per depositor, per insured bank, per ownership category. Above that line, money was uninsured."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line.1",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 210.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Uninsured balances give large depositors a reason to leave first and wait for answers later."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line.2",
+                "state": "new"
+              },
+              {
+                "after": {
+                  "seconds": 216.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The money spreads out, and the limit stays the same."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=insured-up-to-a-line.3",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "27fd981b7259d76b461383c0cb638e7a53c844d372d8b9383dfdd1fab2bafea8",
+              "before": null
+            },
+            "heading": "Who absorbs the loss",
+            "id": "who-absorbs-the-loss",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=who-absorbs-the-loss",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 303.5,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Who absorbs the loss."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=who-absorbs-the-loss.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "1ae36eeb25c73ce5d1e9738c01142b077a65a1b1f46f3d4472cbf1fc7bb4567f",
+              "before": null
+            },
+            "heading": "The contract and the court",
+            "id": "the-contract-and-the-court",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=the-contract-and-the-court",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 406.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The contract and the court."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212?at=the-contract-and-the-court.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "d6336b45d192f689825b561380363da00856e367941c7f7706cd351ebcc409d9",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/ana-first-videos-1212",
+        "id": "bank-funding-and-solvency",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-funding-and-solvency/ana-first-videos-1212",
+        "seconds": 468.6,
+        "state": "new",
+        "title": "Bank Funding and Solvency"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "8f5a02e765840775da8cde8e1b3ea03827d6546c431304d0c6a01af644b971b0",
+              "before": null
+            },
+            "heading": "Most of the money is lent",
+            "id": "most-of-the-money-is-lent",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=most-of-the-money-is-lent",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Most of the money is lent."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=most-of-the-money-is-lent.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "7f0a0c71313f2ce4d199508c2cfd9342dcae9de0ce005dc81e3afce361c6d3dc",
+              "before": null
+            },
+            "heading": "A small part stays",
+            "id": "a-small-part-stays",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=a-small-part-stays",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 51.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A small part stays."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=a-small-part-stays.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "ad090ea81b8321ed8721bd1c442b6a98dc7360b7c4d4d70ca782c087dfc4f3ef",
+              "before": null
+            },
+            "heading": "When everyone asks at once",
+            "id": "when-everyone-asks-at-once",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=when-everyone-asks-at-once",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 103.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "When everyone asks at once."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212?at=when-everyone-asks-at-once.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "0ef770104c9880e60c456f8a0fba866100c8846adea395fbe8037c95668da32a",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bank-reserves/ana-first-videos-1212",
+        "id": "bank-reserves",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bank-reserves/ana-first-videos-1212",
+        "seconds": 162.1,
+        "state": "new",
+        "title": "Why Banks Keep a Reserve"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "26582db1981d08acfab8b84b861b81bb0041571ccc27df5c98d32b0a722ddc58",
+              "before": null
+            },
+            "heading": "Interest on interest",
+            "id": "interest-on-interest",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=interest-on-interest",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Interest on interest."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=interest-on-interest.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "f4f523d237ffb8e84791199b4e1f7ea966aca7602006525017759710bddd445d",
+              "before": null
+            },
+            "heading": "Ten years, then thirty",
+            "id": "ten-years-then-thirty",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=ten-years-then-thirty",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 61.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Ten years, then thirty."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212?at=ten-years-then-thirty.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "250e0cf4ae943a6c17851a20ad1c8dd606aafa4ca5d3c89200d23f1e8438e302",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/compound-interest/ana-first-videos-1212",
+        "id": "compound-interest",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/compound-interest/ana-first-videos-1212",
+        "seconds": 130.3,
+        "state": "new",
+        "title": "How Interest Compounds"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "08b8c4df972c5881293eff5aae68d0a191d71ebdb68d7ee5bc748139d7acf0fa",
+              "before": null
+            },
+            "heading": "The tap",
+            "id": "the-tap",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-tap",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The tap."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-tap.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "ae58f12e1ae06f17c9094f759e42d6d88550fa83ca95955cfde82156e502c103",
+              "before": null
+            },
+            "heading": "Two banks talk",
+            "id": "two-banks-talk",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=two-banks-talk",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 42.6,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Two banks talk."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=two-banks-talk.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "494e60a8246496f11ec5277597764575af963e0db9ebeb2f7b4701e24bfe5526",
+              "before": null
+            },
+            "heading": "The shop waits",
+            "id": "the-shop-waits",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-shop-waits",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 116.8,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The shop waits."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-shop-waits.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "db3eeb08653584596f832b98d5d79fc5aee5a97d58c219fc94db1a447c06db25",
+              "before": null
+            },
+            "heading": "The money moves at night",
+            "id": "the-money-moves-at-night",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-money-moves-at-night",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 172.6,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The money moves at night."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212?at=the-money-moves-at-night.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "a2f2fbc8f81307469d36f2f6a4730557311c005f601f1952bbbd8caa8bceea31",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/card-payment/ana-first-videos-1212",
+        "id": "card-payment",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/card-payment/ana-first-videos-1212",
+        "seconds": 235.9,
+        "state": "new",
+        "title": "What Happens Between the Moment You Tap Your Card and the Moment the Shop Gets Its Money"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "26605b66d5f4e6794557c00f5e5382b86f1472d05b7bda933f6e36d259888029",
+              "before": null
+            },
+            "heading": "The same payment each month",
+            "id": "the-same-payment-each-month",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-same-payment-each-month",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The same payment each month."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-same-payment-each-month.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "d19f67ab9e4320c40fd17e51cf797b52f699e8bca381c8207548fa6aa5512ca3",
+              "before": null
+            },
+            "heading": "Mostly interest at first",
+            "id": "mostly-interest-at-first",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=mostly-interest-at-first",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 47.7,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Mostly interest at first."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=mostly-interest-at-first.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "4710c012066e5ca9a0498d07548128fc76638b4aabcb0133baf7c39fb1b8dab4",
+              "before": null
+            },
+            "heading": "The loan shrinks faster",
+            "id": "the-loan-shrinks-faster",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-loan-shrinks-faster",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 111.2,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The loan shrinks faster."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212?at=the-loan-shrinks-faster.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "89c4f9873db5ec266e1015780308631a9ecb6c3f0907de2a020d16fcab6a896c",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/mortgage/ana-first-videos-1212",
+        "id": "mortgage",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/mortgage/ana-first-videos-1212",
+        "seconds": 165.4,
+        "state": "new",
+        "title": "How a Mortgage Is Paid Off"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "f235f9b125f9bede1e8145e0b13d708bcb45cbbd56cc658fed8149da1a5fb9db",
+              "before": null
+            },
+            "heading": "The bank of the banks",
+            "id": "the-bank-of-the-banks",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-bank-of-the-banks",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The bank of the banks."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-bank-of-the-banks.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "68ee4d63c5b95c210f2f14ac79cf5849e571a1c325b8aabdf4afafd0d0c89714",
+              "before": null
+            },
+            "heading": "One rate for all",
+            "id": "one-rate-for-all",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=one-rate-for-all",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 54.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The central bank sets one rate."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=one-rate-for-all.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "feeec2ba193dffd0bbfafbbaa783d8c4a63b0479e7252124d2dd59b9e35fef6c",
+              "before": null
+            },
+            "heading": "Slow down or speed up",
+            "id": "slow-down-or-speed-up",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=slow-down-or-speed-up",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 123.2,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Slow down or speed up."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=slow-down-or-speed-up.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "cb21f9baa4b03a9172f2e5b3fe0a155b1f6ca8ca266f00d119b963d53bcdd32d",
+              "before": null
+            },
+            "heading": "The lender of last resort",
+            "id": "the-lender-of-last-resort",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-lender-of-last-resort",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 195.8,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The lender of last resort."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212?at=the-lender-of-last-resort.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "40caef38951e652c1eebb1673528cb2ba758101cdcff709e91f89a7e9d4d80b5",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/central-bank/ana-first-videos-1212",
+        "id": "central-bank",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/central-bank/ana-first-videos-1212",
+        "seconds": 251.9,
+        "state": "new",
+        "title": "What a Central Bank Does"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "56da52bb4976a7e2455f0037e243dbf2aae55b02ff20e46f60f44dc13feca692",
+              "before": null
+            },
+            "heading": "Equity as a formula",
+            "id": "equity-as-a-formula",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=equity-as-a-formula",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Equity as a formula."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212?at=equity-as-a-formula.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "5d0d288c49e49b7592682ca344c437e734e2703e8e51404f2320df9cca8807c9",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/ana-first-videos-1212",
+        "id": "equity-in-one-line",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/equity-in-one-line/ana-first-videos-1212",
+        "seconds": 46.2,
+        "state": "new",
+        "title": "Equity in One Line"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "05cdce9a8c0086858f715f16e77459309a63131d5e678bd9546018e5e4a9ae40",
+              "before": null
+            },
+            "heading": "A good year on paper",
+            "id": "a-good-year-on-paper",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=a-good-year-on-paper",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A good year on paper."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=a-good-year-on-paper.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "8f0967613b9fdab366b09b4f4adb1cb5f556a361e403501727a8bcf69915c8f2",
+              "before": null
+            },
+            "heading": "The customers pay later",
+            "id": "the-customers-pay-later",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=the-customers-pay-later",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 52.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "The customers pay later."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=the-customers-pay-later.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "3c328528e5a46067c4920ca4b6a2d9230f8356b9398ca235c644d329063f76e3",
+              "before": null
+            },
+            "heading": "Out of cash",
+            "id": "out-of-cash",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=out-of-cash",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 115.3,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Out of cash."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212?at=out-of-cash.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "f2e28c4906fc26e6ae50dd02d3d84d142facf409bea0d0e07f69ed6d0977ab5d",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/ana-first-videos-1212",
+        "id": "cash-is-not-profit",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/cash-is-not-profit/ana-first-videos-1212",
+        "seconds": 165.6,
+        "state": "new",
+        "title": "Cash Is Not Profit"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "696acb9075276eee06df14412fa5dc7719591504c9f070ff50c906c4ae9cdbaa",
+              "before": null
+            },
+            "heading": "What it owns",
+            "id": "what-it-owns",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-owns",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "What it owns."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-owns.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "bfa4eaa6e73472d5de536ab8e9829e0be31cd21cffc1730c3411b1aacd8413fe",
+              "before": null
+            },
+            "heading": "What it earned",
+            "id": "what-it-earned",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-earned",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 60.6,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "What it earned."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-it-earned.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "8ba1da3ea797d8e83ff9d655a576222af210897cec015190e6aadb89f2ad59b0",
+              "before": null
+            },
+            "heading": "What came in",
+            "id": "what-came-in",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-came-in",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 115.4,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "What came in."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212?at=what-came-in.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "d9f2cb24874ee62b11109498fb59c52b47c20b2a6891ab23d8a397e17c09bc79",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/three-statements/ana-first-videos-1212",
+        "id": "three-statements",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/three-statements/ana-first-videos-1212",
+        "seconds": 162.9,
+        "state": "new",
+        "title": "The Three Statements"
+      },
+      {
+        "chapters": [
+          {
+            "fingerprint": {
+              "after": "5c18277eb99ce3be2a4d3b2ed5b57e3b33a470e333f8345ef90e3b6765051d4f",
+              "before": null
+            },
+            "heading": "A bond is a promise",
+            "id": "a-bond-is-a-promise",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-bond-is-a-promise",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 3.0,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "A bond is a promise."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-bond-is-a-promise.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          },
+          {
+            "fingerprint": {
+              "after": "75ab011dea357f0dc70184e822deb1f786de8f4d0a9059f4afff472098d72861",
+              "before": null
+            },
+            "heading": "A better promise next door",
+            "id": "a-better-promise-next-door",
+            "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-better-promise-next-door",
+            "narration": false,
+            "paragraphs": [
+              {
+                "after": {
+                  "seconds": 63.9,
+                  "text": [
+                    {
+                      "changed": false,
+                      "text": "Nobody pays the full price for the old one."
+                    }
+                  ]
+                },
+                "before": null,
+                "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212?at=a-better-promise-next-door.1",
+                "state": "new"
+              }
+            ],
+            "picture": false,
+            "state": "new"
+          }
+        ],
+        "head": {
+          "after": "837749831bc91c04e36169b0a2be733f9f19a14b2e036a619f9a11150abb811c",
+          "before": null,
+          "changed": false
+        },
+        "href": "/acme/projects/explainer-videos/changes/bond-prices/ana-first-videos-1212",
+        "id": "bond-prices",
+        "link": "http://app.test/acme/projects/explainer-videos/revisions/1/videos/bond-prices/ana-first-videos-1212",
+        "seconds": 138.3,
+        "state": "new",
+        "title": "Why Bond Prices Fall When Rates Rise"
+      }
+    ]
+  },
+  "newLinks": [],
+  "notPublishable": null
+}

@@ -1,7 +1,6 @@
 // The page of one version in the aula-cloud web app. RealFirst is the page of the first version of the
 // live install (real.ts); DerivedLater is a version 2 derived from it. Passed, Running, Stopped and NotBuilt
-// (runs.ts, with code mode on) are the states of its build. The other stories (fixtures.ts, with code mode on)
-// are the cases of the changes section. Design is the frame of the design of #2410.
+// (runs.ts, with code mode on) are the states of its build. changes.stories.tsx has each kind of change. Design is the frame of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { Version } from "../../../aula-cloud-client/src/pages.tsx";
@@ -16,7 +15,7 @@ import {
   versionStoppedPlain,
   versionStopped,
 } from "./runs.ts";
-import { designVersion, versionNoChange, versionTypicalWriter, versionWholeAndRemoved } from "./fixtures.ts";
+import { designVersion } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { realVersionFirst, realVersionLater } from "./real.ts";
 
@@ -34,9 +33,6 @@ type Story = StoryObj<typeof meta>;
 
 export const RealFirst: Story = { args: realVersionFirst };
 export const DerivedLater: Story = { args: realVersionLater };
-export const Changes: Story = { args: versionTypicalWriter };
-export const WholeAndRemoved: Story = { args: versionWholeAndRemoved };
-export const NoChange: Story = { args: versionNoChange };
 export const Passed: Story = { args: versionPassed };
 export const Commits: Story = {
   args: versionPassed,

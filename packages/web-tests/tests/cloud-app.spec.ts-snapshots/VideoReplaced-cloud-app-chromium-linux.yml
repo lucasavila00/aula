@@ -1,0 +1,18 @@
+- region "Changes":
+  - text: Changes from version 1
+  - paragraph: "Every video changed: 2 videos, 14 chapters. The picture changed in 0 chapters, the narration in 0."
+  - list:
+    - listitem:
+      - link "Bank runs":
+        - /url: /acme/projects/video-replaced/changes/bank-runs/feature/add-docs
+      - button "Show Bank runs"
+      - text: 7 chapters · 0:46
+      - link "Watch":
+        - /url: http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs
+    - listitem:
+      - link "The old tour":
+        - /url: /acme/projects/video-replaced/changes/the-old-tour/feature/add-docs
+      - button "Show The old tour"
+      - text: 7 chapters · 0:46
+      - link "Watch":
+        - /url: http://app.test/acme/projects/video-replaced/history/1/videos/the-old-tour
