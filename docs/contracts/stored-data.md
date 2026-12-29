@@ -305,7 +305,7 @@ One row for each push to a draft that changed its head. The person sees it as "R
 | `number` | `BIGINT` | No | The number of the revision in its draft: 1, 2, 3 and so on, with no gap. |
 | `"commit"` | `TEXT` | No | The `<commit>` that was the head of the draft after the push. A push of many commits is one revision, of its newest commit. |
 | `subject` | `TEXT` | No | The first line of the message of that commit. |
-| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed it. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. |
+| `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed it. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. A null of the newest revision gets its person when somebody has that email. |
 | `pushed_at` | `TIMESTAMPTZ` | No | The time of the push. When the push could not write the row, it is the date of the commit. |
 
 The primary key is (`project`, `branch`, `number`). A commit is in one row of a draft only, so a push that git repeats, or that the check of each minute repairs, makes no second revision. When a push could not write its row and the next push comes before the repair, the two are one revision.

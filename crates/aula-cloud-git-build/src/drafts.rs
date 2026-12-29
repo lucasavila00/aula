@@ -134,6 +134,20 @@ impl GitBuild {
                 };
                 record(change, Actor::agent(person), &action).await?;
             }
+        } else if let Some(row) = &row
+            && row.newest.person.is_none()
+            && person.is_some()
+        {
+            // Nobody had the email of the head before.
+            sqlx::query!(
+                "UPDATE revisions SET pushed_by = $4 WHERE project = $1 AND branch = $2 AND number = $3",
+                project.key(),
+                branch,
+                row.newest.number,
+                pusher,
+            )
+            .execute(&mut *change)
+            .await?;
         }
         if let Some(person) = closer {
             let draft = Draft::of(&mut *change, project, branch).await?;
