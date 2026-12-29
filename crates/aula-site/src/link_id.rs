@@ -40,7 +40,7 @@ pub fn problems(
         let problem = match given.as_deref() {
             None if json.cloud.is_none() => continue,
             None => Diagnostic::error(format!(
-                "the video {id} has no linkId: with cloud in aula.json, each video needs one for its link"
+                "the video {id} has no linkId: each video of a project of aula-cloud needs one for its link"
             ))
             .code("link-id-missing"),
             Some(given) if BASE64_URL_SAFE_NO_PAD.decode(given).map(|id| id.len()) != Ok(16) => {

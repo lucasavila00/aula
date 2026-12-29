@@ -70,7 +70,7 @@ A playlist:
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
 | `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaThumbnail`](./api.md#the-thumbnail). |
 | `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
-| `linkId` | With `cloud` | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
+| `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
 - An id has lowercase letters and digits, in words joined by one `-`. It is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
@@ -97,7 +97,7 @@ A command stops only for an error in a part that it uses. So you can check a cha
 
 `linkId` is 22 random characters, for example `"3q2-7wAAECk0NTY3ODkxMg"`.
 
-- Never write one by hand. With no `linkId`, the fix of `aula check` has a new one: copy it.
+- Never write one by hand. With `cloud` in `aula.json` and no `linkId`, the fix of `aula check` has a new one: copy it.
 - Never change it: the old link then opens nothing. It stays the same with a new `id`, title or folder.
 - When you copy a video or a project, take a new one for each copy: remove the `linkId` and run `aula check`. On aula-cloud, the first build of a copied project fails for each `linkId` that another project of the organization has (`link-id-taken`), and the fix has a new one.
 
@@ -333,7 +333,7 @@ aula build-cloud <out> --language <language> --cloud <origin> --speech-server <u
 | `<out>` | A new or an empty folder outside the project. |
 | `--speech-server <url>` | The speech server. It speaks each voice that is not of aula. With none, a video can name only voices of aula. |
 | `--language <language>` | The language of the server. A project in another language is the error `wrong-language`. |
-| `--cloud <origin>` | The address of the server. The files that aula downloads come from it. |
+| `--cloud <origin>` | The address of the server. The files that aula downloads come from it, also when `aula.json` has no `cloud`. |
 
 - It always runs in the sandbox.
 - It checks the videos as `aula build` does. Each video must also have a [`linkId`](#the-link-of-a-video) that no other video has. With an error, the build fails and `<out>` has no video.

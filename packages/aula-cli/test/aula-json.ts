@@ -1,7 +1,7 @@
 // The text of an `aula.json` for the projects that tests and tools write.
 import path from "node:path";
 
-/** A link id: with `cloud` in `aula.json`, each video has one. */
+/** A link id: each video has one in a build of aula-cloud, and with `cloud` in `aula.json`. */
 export const LINK_ID = "3q2-7wAAECk0NTY3ODkxMg";
 
 /** A video of an `aula.json`. With no `title`, it is `The video <id>`, and with no `music`, `false`. */

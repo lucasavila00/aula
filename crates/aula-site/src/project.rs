@@ -21,7 +21,7 @@ pub struct PartProblem {
 /// The project that an `aula.json` declares. A path of a module is from the folder of `aula.json`, with `/`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredProject {
-    /// The fields of `aula.json`.
+    /// The fields of `aula.json`. Its `cloud` is the origin of `--cloud`, when the command has one.
     pub json: AulaJson,
     /// The folder of `aula.json`, absolute.
     pub folder: String,
@@ -112,7 +112,7 @@ fn name_from(cwd: &str, at: &str) -> String {
 /// The project that the `aula.json` of `folder` declares, with the working directory `cwd`. `text` is the text
 /// of the file, or `None` when it cannot be read. `listed` gives the path of the module that a path of the file names, or its
 /// error: then the module has the problem `bad-module`, and its path stays as written. `random` gives new random bytes for the
-/// link id that a fix has.
+/// link id that a fix has. `cloud` is the origin of `--cloud`, which takes the place of the `cloud` of the file.
 ///
 /// # Errors
 ///
@@ -123,12 +123,14 @@ pub fn declared(
     text: Option<&str>,
     listed: impl Fn(&str) -> Result<String, Diagnostic>,
     random: impl FnMut() -> Random,
+    cloud: Option<String>,
 ) -> Result<DeclaredProject, Vec<Diagnostic>> {
     let cwd = resolve("/", cwd);
     let folder = resolve("/", folder);
     let file = resolve(&folder, "aula.json");
     let shown = name_from(&cwd, &file);
-    let json = aula_json::read(&shown, text)?;
+    let mut json = aula_json::read(&shown, text)?;
+    json.cloud = cloud.or(json.cloud);
     let text = text.unwrap_or_default();
     let place = |path: &str| aula_json::place(&shown, text, path);
     let mut problems = link_id::problems(&json, place, random);
@@ -182,7 +184,7 @@ mod tests {
     #[test]
     fn a_project_has_the_modules_that_its_graph_gives_and_each_error_at_its_place() {
         let of = |listed: &dyn Fn(&str) -> Result<String, Diagnostic>| {
-            declared("/work", "/work/en", Some(TEXT), listed, Random::default)
+            declared("/work", "/work/en", Some(TEXT), listed, Random::default, None)
         };
         let project = of(&|path| Ok(path.replace("./", "real/"))).unwrap();
         assert_eq!((&*project.folder, &*project.shown), ("/work/en", "en/aula.json"));

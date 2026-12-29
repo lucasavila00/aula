@@ -14,7 +14,7 @@ Any voice of its language can speak a video. If a check depended on the voice, a
 
 [The contract of the voices](../contracts/voices.md) says who can speak each voice.
 
-## With `cloud` in `aula.json`
+## On aula-cloud
 
 Each voice of the list must be [a cloud voice](../contracts/voices.md#the-cloud-voices): a voice that the install makes. The default voice of the language is one. So a video that names no voice builds on each install.
 
