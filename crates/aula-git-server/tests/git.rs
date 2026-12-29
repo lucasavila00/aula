@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use aula_cloud_contract::CodeEntryKind;
 use aula_cloud_contract::{FileDiff, FileStatus};
-use aula_cloud_s2s_contract::{CommitId, EMAIL, PERSON, RepositoryId};
+use aula_cloud_s2s_contract::{CommitId, EMAIL, PERSON, RepositoryId, Version};
 use aula_git_server::{Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
@@ -54,6 +54,9 @@ fn main() -> ExitCode {
         ("publish_after_a_merge_by_hand", publish_after_a_merge_by_hand),
         ("a_new_version_in_a_draft", a_new_version_in_a_draft),
         ("a_new_version_and_a_push_at_the_same_time", a_new_version_and_a_push_at_the_same_time),
+        ("a_draft_from_a_published_draft", a_draft_from_a_published_draft),
+        ("a_draft_from_the_draft_of_version_1", a_draft_from_the_draft_of_version_1),
+        ("a_version_with_one_parent", a_version_with_one_parent),
         ("two_publishes_at_the_same_time", two_publishes_at_the_same_time),
         ("close_archives_a_draft", close_archives_a_draft),
         ("the_pages_read_a_repository", the_pages_read_a_repository),
@@ -219,12 +222,22 @@ impl Site {
         self.repositories.close(&finance(), draft, &id(commit)).map_err(|error| error.to_string())
     }
 
-    /// Merges the newest version into the draft `draft` at its head `head`, which has the version `base`.
-    fn add_version(&self, draft: &str, head: &str, base: usize) -> bool {
+    /// The versions, newest first.
+    fn versions(&self) -> Vec<Version> {
         let repository = self.repositories.read(&finance()).unwrap().unwrap();
-        let versions = repository.versions(&repository.refs().unwrap()).unwrap();
-        let base = versions.iter().find(|version| version.number == base).unwrap();
-        self.repositories.add_version(&finance(), draft, &id(head), base, &versions[0]).unwrap()
+        repository.versions(&repository.refs().unwrap()).unwrap()
+    }
+
+    /// Merges the newest version into the draft `draft` at its head `head`.
+    fn add_version(&self, draft: &str, head: &str) -> bool {
+        let (head, versions) = (id(head), self.versions());
+        let repository = self.repositories.read(&finance()).unwrap().unwrap();
+        let base = repository.base(&head, &versions).unwrap();
+        let merged = self.repositories.merged(&finance(), &head, base, &versions[0]).unwrap();
+        merged.is_some_and(|merged| {
+            let tree = &merged.tree;
+            self.repositories.add_version(&finance(), draft, &head, &versions[0], tree).unwrap()
+        })
     }
 
     /// The archive refs of a draft that start with `kind`.
@@ -901,7 +914,7 @@ fn publish_makes_versions() {
     let show = |format: &str, commit: &str| {
         server.git(&["show", "-s", &format!("--format={format}"), commit])
     };
-    assert_eq!(show("%P|%T", &one), format!("|{}", show("%T", &empty)));
+    assert_eq!(show("%P|%T", &one), format!("{empty}|{}", show("%T", &empty)));
     assert_eq!(
         show("%an <%ae> %cn <%ce>", &one),
         format!("{ANA} <{ANA}> aula-cloud <aula-cloud@127.0.0.1>")
@@ -915,7 +928,7 @@ fn publish_makes_versions() {
     let two = site.publish("ana/third", &third).unwrap();
     assert_eq!(two.version, 2);
     let two = two.commit.to_string();
-    assert_eq!(show("%P", &two), one);
+    assert_eq!(show("%P", &two), format!("{one} {third}"));
     assert!(
         message(&two).ends_with(&format!(
             "Source: {third}\nBase: {one}\nPublished-by: {ANA}\nAula: 0.48.0\nSquashed: {third} third"
@@ -941,7 +954,7 @@ fn publish_refusals() {
     let none = "the project has no such draft";
     refused("three", &first, none);
     refused("--all", &first, none);
-    let moved = "your agent changed the draft: review its new changes, then publish it";
+    let moved = "the draft has a new revision: review it, then publish it";
     refused("two", &first, moved);
     assert_eq!(site.state(), before);
 
@@ -965,7 +978,7 @@ fn publish_refusals() {
     let server = Checkout(site.bare());
     let two = server.git(&["show", "-s", "--format=%P %T%n%B", two.commit.as_str()]);
     let tree = server.git(&["show", "-s", "--format=%T", &other]);
-    assert!(two.starts_with(&format!("{one} {tree}\n")), "{two}");
+    assert!(two.starts_with(&format!("{one} {other} {tree}\n")), "{two}");
     assert!(two.contains(&format!("\nBase: {one}\n")), "{two}");
     let squashed: Vec<_> = two.lines().filter(|line| line.starts_with("Squashed: ")).collect();
     assert_eq!(squashed, [format!("Squashed: {other} two")]);
@@ -1081,7 +1094,7 @@ fn a_new_version_in_a_draft() {
     site.close("closed", &closed).unwrap();
     site.publish("two", &two).unwrap();
     // A conflict.
-    assert!(!site.add_version("other", &other, 1));
+    assert!(!site.add_version("other", &other));
     assert_eq!(site.at("refs/heads/other"), Some(other));
     // Version 3 gives the file its text of version 1 again.
     ana.git(&["fetch", "-q", "origin"]);
@@ -1091,19 +1104,19 @@ fn a_new_version_in_a_draft() {
     let main = site.publish("three", &three).unwrap().commit.to_string();
 
     // A head that moved, a closed draft and a published one.
-    assert!(!site.add_version("next", &two, 2));
-    assert!(!site.add_version("closed", &closed, 1));
-    assert!(!site.add_version("two", &two, 2));
+    assert!(!site.add_version("next", &two));
+    assert!(!site.add_version("closed", &closed));
+    assert!(!site.add_version("two", &two));
     assert_eq!(site.at("refs/heads/next"), Some(next.clone()));
 
-    assert!(site.add_version("next", &next, 2));
+    assert!(site.add_version("next", &next));
     ana.git(&["switch", "-q", "next"]);
     ana.git(&["pull", "-q", "--no-rebase", "origin", "next"]);
     // The draft did not change the file, so it has the text of version 3.
     assert_eq!(base_text(), "base");
     assert!(ana.0.join("next.txt").exists());
     let shown = ana.git(&["log", "-1", "--format=%P|%an|%ae|%cn|%ce|%B"]);
-    assert_eq!(shown, format!("{next} {main}|{ANA}|{ANA}|{ANA}|{ANA}|Version 3 added"));
+    assert_eq!(shown, format!("{next} {main}|ana|{ANA}|ana|{ANA}|Version 3 added"));
     // The next push and the publish take the merge.
     let head = ana.commit("more.txt", "more");
     ana.git(&["push", "-q", "origin", "next"]);
@@ -1125,7 +1138,7 @@ fn a_new_version_and_a_push_at_the_same_time() {
         ana.git(&["switch", "-q", &draft]);
         let next = ana.commit("next.txt", &draft);
         let [merged, pushed] = together(
-            || site.add_version(&draft, head, 1),
+            || site.add_version(&draft, head),
             || ana.try_git(&["push", "-q", "origin", &draft]).0,
         );
         assert_ne!(merged, pushed, "only one moves the draft");
@@ -1137,6 +1150,102 @@ fn a_new_version_and_a_push_at_the_same_time() {
             assert_eq!(site.at(&format!("refs/heads/{draft}")), Some(next));
         }
     }
+}
+
+/// The draft has the commits of version 2 by its source. git knows that `main` has them too.
+fn a_draft_from_a_published_draft() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    site.publish("base", &base).unwrap();
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["switch", "-q", "-c", "a", "origin/main"]);
+    let middle = ana.commit("base.txt", "of a");
+    let a = ana.commit("a.txt", "a");
+    ana.git(&["push", "-q", "origin", "a"]);
+    let b = ana.draft("b", &["a"]);
+    let early = ana.draft("early", &[&middle]);
+    site.publish("a", &a).unwrap();
+    // The draft has the version: there is nothing to merge.
+    let repository = site.repositories.read(&finance()).unwrap().unwrap();
+    let versions = site.versions();
+    assert_eq!(repository.base(&id(&b), &versions).unwrap(), versions.first());
+    // A commit of a published draft that was no newest commit of a push has no draft and is no version.
+    ana.git(&["push", "-q", "origin", &format!("{middle}:refs/heads/middle")]);
+
+    // Version 3 gives the file its text of version 1 again.
+    ana.git(&["fetch", "-q", "origin"]);
+    ana.git(&["switch", "-q", "-c", "back", "origin/main"]);
+    let back = ana.commit("base.txt", "base");
+    ana.git(&["push", "-q", "origin", "back"]);
+    site.publish("back", &back).unwrap();
+    let clone = site.clone("bob", "bob");
+    for (draft, head) in [("b", &b), ("early", &early)] {
+        clone.git(&["switch", "-q", draft]);
+        clone.git(&["merge", "-q", "-m", "merge main", "origin/main"]);
+        assert_eq!(fs::read_to_string(clone.0.join("base.txt")).unwrap(), "base");
+        assert!(site.add_version(draft, head));
+        let server = Checkout(site.bare());
+        assert_eq!(server.git(&["show", &format!("{draft}:base.txt")]), "base");
+    }
+}
+
+/// `main` and the draft have a common commit, also when the project had no version at the start of the draft.
+fn a_draft_from_the_draft_of_version_1() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let a = ana.draft("a", &[]);
+    ana.draft("b", &["a"]);
+    // This draft starts from an earlier commit than the head that is version 1: it has no version.
+    ana.git(&["switch", "-q", "a"]);
+    let head = ana.commit("more.txt", "more");
+    ana.git(&["push", "-q", "origin", "a"]);
+    let early = ana.draft("early", &[&a]);
+    // This one has no common commit with `main`.
+    ana.git(&["switch", "-q", "--orphan", "alone"]);
+    let alone = ana.commit("alone.txt", "alone");
+    ana.git(&["push", "-q", "origin", "alone"]);
+    site.publish("a", &head).unwrap();
+    ana.git(&["fetch", "-q", "origin"]);
+    let other = ana.draft("other", &["origin/main"]);
+    site.publish("other", &other).unwrap();
+
+    let bob = site.clone("bob", "bob");
+    bob.git(&["switch", "-q", "b"]);
+    bob.git(&["merge", "-q", "-m", "merge main", "origin/main"]);
+    assert!(bob.0.join("other.txt").exists());
+    assert!(site.add_version("early", &early));
+    assert!(!site.add_version("alone", &alone));
+
+    assert_eq!(site.versions().len(), 2);
+    let repository = site.repositories.read(&finance()).unwrap().unwrap();
+    assert_eq!(repository.log("main").unwrap().len(), 2);
+}
+
+/// The commit of version 2 has only the version before it as a parent. git takes version 1 as the base of a draft that has
+/// version 2 by its source, so the merge is not right.
+fn a_version_with_one_parent() {
+    let site = Site::new();
+    let ana = site.clone("ana", "ana");
+    let base = ana.draft("base", &[]);
+    site.publish("base", &base).unwrap();
+    ana.git(&["fetch", "-q", "origin"]);
+    let a = ana.draft("a", &["origin/main"]);
+    let b = ana.draft("b", &["a"]);
+    let two = site.publish("a", &a).unwrap().commit.to_string();
+    let server = Checkout(site.bare());
+    let object = server.git(&["cat-file", "commit", &two]);
+    let file = site.temp.path().join("commit");
+    fs::write(&file, format!("{}\n", object.replace(&format!("parent {a}\n"), ""))).unwrap();
+    let file = file.to_str().unwrap();
+    let two = server.git(&["hash-object", "-t", "commit", "-w", file]);
+    server.git(&["update-ref", MAIN, &two]);
+    ana.git(&["fetch", "-q", "--force", "origin"]);
+    let by_commit = ana.draft("by-commit", &["origin/main"]);
+    let three = ana.draft("three", &["origin/main"]);
+    site.publish("three", &three).unwrap();
+    assert!(!site.add_version("b", &b));
+    assert!(site.add_version("by-commit", &by_commit));
 }
 
 fn two_publishes_at_the_same_time() {
@@ -1183,7 +1292,7 @@ fn two_publishes_at_the_same_time() {
             };
             assert_eq!(site.at(archive), Some(reviewed.clone()));
         } else {
-            let moved = "your agent changed the draft: review its new changes, then publish it";
+            let moved = "the draft has a new revision: review it, then publish it";
             assert_eq!(results[0], Err(moved.to_owned()));
             assert!(site.archives(&draft, "published").is_empty());
             assert_eq!(results[1], Ok(()));
@@ -1203,7 +1312,7 @@ fn close_archives_a_draft() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let first = ana.draft("ana/rates", &[]);
-    let moved = "your agent changed the draft: load its page again".to_owned();
+    let moved = "the draft has a new revision: load its page again".to_owned();
     assert_eq!(site.close("ana/rates", &"1".repeat(40)), Err(moved));
     let none = "the project has no such draft".to_owned();
     assert_eq!(site.close("rates", &first), Err(none));

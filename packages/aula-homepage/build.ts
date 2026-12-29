@@ -1,10 +1,10 @@
-// The entry file of the homepage build: it writes the homepage, the four docs pages and their
+// The entry file of the homepage build: it writes the homepage, the docs pages and their
 // pictures into the folder that its argument names, the root of the Pages site.
 // `pnpm --filter aula-homepage build ../../site`.
 //
 // Each page is a hand-written fragment (home.html, docs/*.html) that this file puts in the one
 // shell (shell.html: the head, the styles, the header and the footer). A docs page also gets the
-// list of the four docs pages and its Next link. Every link between the pages is relative, so the
+// list of the docs pages and its Next link. Every link between the pages is relative, so the
 // site works under `/aula/`.
 //
 // `<say>` in a fragment is a message to the agent: this file writes it as a blue box with a Copy button.
@@ -38,6 +38,11 @@ const DOCS: readonly { file: string; path: string; description: string }[] = [
   { file: "docs/index.html", path: "docs/", description: "Go from nothing to an agent that can make an aula video." },
   { file: "docs/ask.html", path: "docs/ask/", description: "Write a request that gives a good first video." },
   { file: "docs/watch.html", path: "docs/watch/", description: "Watch the video and get the changes that you want." },
+  {
+    file: "docs/drafts.html",
+    path: "docs/drafts/",
+    description: "Review the changes of your agent on aula-cloud and publish them.",
+  },
   { file: "docs/share.html", path: "docs/share/", description: "Give the finished video to other people." },
 ];
 

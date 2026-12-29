@@ -76,19 +76,10 @@ test(
     };
     const zooms = "a-picture-that-zooms.ts";
 
-    // What the video is made of: its entry in aula.json, and the files that it reaches through its imports.
-    const { source } = onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") })).site;
-    expect(source?.entry).toEqual({
-      linkId: LINK_ID,
-      title: "Image Scene",
-      language: "en",
-      warningsAreErrors: false,
-      themes: ["theme.ts"],
-      thumbnail: "thumbnail.ts",
-      chapters: ["pictures-in-a-scene.ts", zooms],
-    });
-    expect(source?.files).toContain("shared/example-kit/palette.ts");
-    expect(source?.files.filter((file) => !file.startsWith("shared/"))).toEqual([
+    // The files that the video reaches through its imports.
+    const { files } = onlyVideo(await buildCloud(cloud, { cwd, out: temp.at("out") })).site;
+    expect(files).toContain("shared/example-kit/palette.ts");
+    expect(files?.filter((file) => !file.startsWith("shared/"))).toEqual([
       "a-picture-that-zooms.ts",
       "package-lock.json",
       "package.json",

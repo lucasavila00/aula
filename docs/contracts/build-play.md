@@ -84,7 +84,7 @@ With a result that is not `built`, `<out>` has only `build.json`.
 
 `build.json` names the text file and the play file of each video. **When the text file has the same name in two builds, the video did not change.** Another voice or another version of aula changes only the play file.
 
-`source` of a video in `build.json` says what the video is made of: its entry in `aula.json`, and the files of the project that it reaches through its imports. The host compares it between builds ([ADR 31](../adr/31-cloud-git-owns-the-work.md#a-new-version-in-the-open-drafts)).
+`files` of a video in `build.json` has the files of the project that the video reaches through its imports, and `package.json` and `package-lock.json`. The host uses it to [add a new version to a draft](../adr/81-a-merge-keeps-each-video-as-it-was.md).
 
 | Field of a `PlayFile` | What the host does with it |
 | --- | --- |

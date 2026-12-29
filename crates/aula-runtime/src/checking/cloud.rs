@@ -24,7 +24,6 @@ use crate::chapters::Failed;
 use crate::draw::{make_folder, write};
 use crate::host::Failure;
 use crate::player::empty_folder;
-use crate::project::Project;
 use crate::run::{Printed, State};
 use crate::speech_server::BROKEN;
 
@@ -67,17 +66,13 @@ impl Out {
     /// Writes the two files of a video whose other files are `saved`: what the site has of it.
     fn video(
         &self,
-        project: &Project,
+        link_id: Option<String>,
+        reached: Vec<String>,
         Written { listed, loaded, text: read, .. }: &Written,
         text: SnapshotVideo,
         saved: SavedVideo,
     ) -> Result<SiteVideo, Failure> {
         let wrong = |what: &str| Failure::from(format!("the video {} has no {what}", listed.id));
-        let link_id = project.declared.json.video(&listed.id).and_then(|one| one.link_id.clone());
-        let link_id = link_id.ok_or_else(|| wrong("link id"))?;
-        let of_run = project.run.videos.iter().find(|video| video.id == listed.id);
-        let of_run = of_run.ok_or_else(|| wrong("entry in aula.json"))?;
-        let source = project.source(of_run, link_id.clone())?;
         let narrator = loaded.look.narrator.clone();
         let SavedVideo { files, picture, starts, player } = saved;
         let first = starts.get(&narrator).ok_or_else(|| wrong("start of its narrator"))?;
@@ -92,7 +87,7 @@ impl Out {
         let chapters = text.chapters.into_iter().zip(chapters);
         Ok(SiteVideo {
             id: listed.id.clone(),
-            link_id,
+            link_id: link_id.ok_or_else(|| wrong("link id"))?,
             title: loaded.title.clone(),
             description: first_paragraph(read),
             seconds,
@@ -108,7 +103,7 @@ impl Out {
                 .collect(),
             text: said,
             play,
-            source: Some(source),
+            files: Some(reached),
         })
     }
 }
@@ -204,8 +199,11 @@ impl Checking {
         }
         let listed = videos.iter().zip(texts).zip(saved);
         let json = &self.project.declared.json;
-        let listed =
-            listed.map(|((video, text), saved)| out.video(&self.project, video, text, saved));
+        let link_id = |video: &Written| json.video(&video.listed.id)?.link_id.clone();
+        let listed = listed.map(|((video, text), saved)| {
+            let reached = self.project.files(&video.listed.id)?;
+            out.video(link_id(video), reached, video, text, saved)
+        });
         let listed = listed.collect::<Result<Vec<_>, _>>()?;
         let playlist = |playlist: &DeclaredPlaylist| BuildPlaylist {
             id: playlist.id.clone(),

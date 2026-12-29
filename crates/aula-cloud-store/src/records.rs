@@ -408,8 +408,8 @@ impl Display for NotPublishable {
     }
 }
 
-/// Why a draft cannot be published, or `None` when it can: it is open, it has the newest version, its build passed, and it
-/// has no open thread. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
+/// Why a draft cannot be published, or `None` when it can: it is open, its build passed, it has the newest version, and it
+/// has no open thread. Only after the build it is known that aula-cloud does not add the version. `missing` is the version that it does not have, `shown` the build of its head, and `open_threads` the
 /// number of its open threads. Git refuses more: a draft or a `main` that moved after the review.
 pub fn not_publishable(
     draft: &DraftRow,
@@ -423,12 +423,11 @@ pub fn not_publishable(
     if draft.closed.is_some() {
         return Some(NotPublishable::Closed);
     }
-    if let Some(version) = missing {
-        return Some(NotPublishable::Missing(version));
-    }
     match shown {
-        ShownBuild::Passed(_) if open_threads == 0 => None,
-        ShownBuild::Passed(_) => Some(NotPublishable::OpenThreads(open_threads)),
+        ShownBuild::Passed(_) => match missing {
+            Some(version) => Some(NotPublishable::Missing(version)),
+            None => (open_threads > 0).then_some(NotPublishable::OpenThreads(open_threads)),
+        },
         ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
         ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => Some(NotPublishable::NotBuilt),
         ShownBuild::Ended(_) => Some(NotPublishable::Failed),

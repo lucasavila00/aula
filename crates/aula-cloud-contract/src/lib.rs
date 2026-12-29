@@ -1692,9 +1692,6 @@ data! {
         pub threads: Vec<Thread>,
         /// Whether a person can write on the draft: it is open, and its project is not archived.
         pub takes_comment: bool,
-        /// The number of the newest version of the project, when the draft does not have it. Null: the draft has it, or the
-        /// project has no version.
-        pub missing_version: Option<i64>,
         /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
         pub not_publishable: Option<String>,
         /// Which action was refused, and why: "Publish refused: …", or null.

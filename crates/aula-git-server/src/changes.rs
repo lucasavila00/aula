@@ -49,11 +49,11 @@ impl Change {
 }
 
 impl Repository {
-    /// The path of each file that the commit `head` changes, adds or deletes from the commit `base`. A renamed file gives
-    /// its two paths.
-    pub fn changed_paths(&self, base: &CommitId, head: &CommitId) -> io::Result<BTreeSet<String>> {
+    /// The path of each file that is not the same in the two commits or trees `one` and `other`. A renamed file gives its
+    /// two paths.
+    pub(crate) fn different_paths(&self, one: &str, other: &str) -> io::Result<BTreeSet<String>> {
         let (mut old, mut new) = (Files::new(), Files::new());
-        self.compare(Some(base.as_str()), Some(head.as_str()), "", [&mut old, &mut new])?;
+        self.compare(Some(one), Some(other), "", [&mut old, &mut new])?;
         Ok(old.into_keys().chain(new.into_keys()).collect())
     }
 

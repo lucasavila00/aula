@@ -11,7 +11,7 @@ import { expect, test } from "vitest";
 
 const BUILD = fileURLToPath(new URL("../build.ts", import.meta.url));
 /** Each page of the site, as its folder. */
-const PAGES = ["", "docs", "docs/ask", "docs/watch", "docs/share"];
+const PAGES = ["", "docs", "docs/ask", "docs/watch", "docs/drafts", "docs/share"];
 /** The addresses of the videos, which `aula build` writes beside these pages. */
 const VIDEOS = /^(en|pt-br|es)\/([a-z-]+\/)?$/;
 

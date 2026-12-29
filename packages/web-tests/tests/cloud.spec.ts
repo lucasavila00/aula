@@ -1625,7 +1625,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const signedOut = await actionAs(null, "/acme/actions/draft/publish", "POST", draft);
     expect(signedOut.headers.get("location")).toContain("/login?next=");
     expect(await publishAs(session, { ...draft, branch: "bob/columns" })).toContain(
-      "your agent changed the draft: review its new changes, then publish it",
+      "the draft has a new revision: review it, then publish it",
     );
     expect(main()).toBe("");
     // A project owns a link from the first build that passed, before a publish.

@@ -2,6 +2,6 @@
 "@beff/aula-cli": patch
 ---
 
-**Before:** after each publish on aula-cloud, the agent had to merge `main` into each other open draft, also when the drafts were about different videos.
+**Before:** after each publish on aula-cloud, the agent had to merge `main` into each other open draft, also when the drafts were about different videos. The commit of a version had only the version before it as a parent, so git did not know that `main` has the commits of the draft: a merge of `main` could keep a text that a later version removed.
 
-**Now:** aula-cloud merges the new version into a draft by itself when the draft and `main` affect different videos. The draft gets the revision "Version 12 added", with its own build. A change affects a video when the video reaches a changed file through its imports. When both affect one same video, the agent merges as before. `aula build-cloud` writes the files and the `aula.json` entry of each video into `build.json`, so the project needs this version of aula.
+**Now:** the commit of a version has two parents: the version before it, and the head of the draft. After a publish, and after each build of a draft that passed, aula-cloud merges the newest version into the open drafts that do not have it. It keeps the merge only when each video of the draft and of the new version is in it, the same as in the draft or the same as in the new version. The draft then gets the revision "Version 12 added", with its own build. Else the agent merges `main` as before. `aula build-cloud` writes the files that each video reaches into `build.json`, so the project needs this version of aula.

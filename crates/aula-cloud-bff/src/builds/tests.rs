@@ -1069,9 +1069,15 @@ impl Install {
     /// The answer to the action at `path` of the web app, for the person `ana`: its status, and the link
     /// to go to, the page, or the text of an unexpected error.
     async fn act(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        self.act_as("ana", path, body).await
+    }
+
+    /// The same, for the person with the cookie `cookie`.
+    async fn act_as(&self, cookie: &str, path: &str, body: Value) -> (StatusCode, Value) {
         let app = &self.server.settings.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
-        let request = request.header("origin", app).header("cookie", "aula-session=ana");
+        let session = format!("aula-session={cookie}");
+        let request = request.header("origin", app).header("cookie", session);
         let answer = request.header("x-inertia", "true").json(&body).send().await.unwrap();
         let status = answer.status();
         match answer.headers().get(header::LOCATION) {

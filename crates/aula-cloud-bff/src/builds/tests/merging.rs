@@ -53,8 +53,11 @@ const FOUR: (&str, &str) = ("four", "Zm91ci1mb3VyLWZvdXItZg");
 async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     let mut install = Install::new(20).await;
     install.sign_in().await;
+    // Another person publishes: a merge is by the person of the draft.
+    install.server.add_person("bruno", "bruno@acme.com").await;
+    install.server.add_sign_in("bruno", Some("bruno")).await;
     let publish = async |install: &Install, body: Value| {
-        let (status, answer) = install.act("draft/publish", body).await;
+        let (status, answer) = install.act_as("bruno", "draft/publish", body).await;
         assert_eq!(status, StatusCode::SEE_OTHER, "{answer}");
     };
     install.videos(&[ONE, TWO]);
@@ -86,7 +89,8 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     assert_eq!(install.newest("adds-four").await, pushed);
     assert_eq!(install.newest("notes").await, pushed);
     let page = install.props("/acme/projects/finance/drafts/adds-four").await;
-    assert_eq!(page["missingVersion"], 2);
+    let why = page["notPublishable"].as_str().unwrap();
+    assert!(why.starts_with("version 2 is not in this draft: "), "{why}");
 
     install.start_queue();
     until(BUILT, "the merge after the build", async || install.newest("notes").await == added)

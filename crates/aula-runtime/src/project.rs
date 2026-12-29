@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use aula_check::targets::{preview_targets, run_targets, run_videos};
 use aula_command::{Command, CommandName};
-use aula_contract::{VideoEntry, VideoSource};
 use aula_diagnostic::Diagnostic;
 use aula_media::Clip;
 use aula_site::link_id::Random;
@@ -16,7 +15,7 @@ use aula_site::project::{DeclaredProject, RunProject, RunVideo, declared, no_aul
 
 use crate::chapters::Failed;
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, read, settled, text};
-use crate::load::{FileId, Found, Graph, Import, Package, Reach, TREE};
+use crate::load::{FileId, Graph, Package, Reach, TREE};
 use crate::modules;
 use crate::run::{State, string};
 use crate::types::questions;
@@ -126,46 +125,24 @@ impl Project {
         video.ok_or_else(|| Failed::Isolate(format!("no video {id}")))
     }
 
-    /// What the video `video` with the link id `link_id` is made of. The run loaded all its modules.
-    pub fn source(&self, video: &RunVideo, link_id: String) -> Result<VideoSource, Failure> {
-        // The place in the file is no value of the entry.
-        let RunVideo { id: _, title, place: _, seed, theme, thumbnail, chapters, playlist_theme } =
-            video;
-        let RunProject { language, warnings_are_errors, theme: of_project, videos: _ } = &self.run;
-        let themes = [Some(of_project), playlist_theme.as_ref(), theme.as_ref()];
-        let entry = VideoEntry {
-            link_id,
-            title: title.clone(),
-            language: *language,
-            warnings_are_errors: *warnings_are_errors,
-            music: seed.clone(),
-            themes: themes.into_iter().flatten().cloned().collect(),
-            thumbnail: thumbnail.clone(),
-            chapters: chapters.clone(),
-        };
+    /// The files of the project that the video `id` reaches through its imports, in the order of the paths, with `package.json`
+    /// and `package-lock.json`. The run loaded all its modules.
+    pub fn files(&self, id: &str) -> Result<Vec<String>, Failure> {
+        let video = self.run.videos.iter().find(|video| video.id == id);
+        let video = video.ok_or_else(|| format!("no video {id}"))?;
+        let RunVideo { playlist_theme, theme, thumbnail, chapters, .. } = video;
+        let themes = [playlist_theme.as_ref(), theme.as_ref()].into_iter().flatten();
+        let modules = [&self.run.theme, thumbnail].into_iter().chain(themes).chain(chapters);
         let graph = &self.graph;
-        let modules = entry.themes.iter().chain([&entry.thumbnail]).chain(&entry.chapters);
         let known = |path: &String| {
             graph.known(path).ok_or_else(|| format!("the graph has no file {path}").into())
         };
         let modules = modules.map(known).collect::<Result<Vec<_>, Failure>>()?;
-        let mut files = BTreeSet::new();
-        for id in graph.reach(&modules, Reach::Types) {
-            if graph.package(id.as_str()).is_some() {
-                continue;
-            }
-            let file = graph.file(&id).map_err(|problem| problem.message)?;
-            let of_package = |one: &Import| match &one.to {
-                Ok(Found::File(to)) => graph.package(to.as_str()).is_some(),
-                Ok(Found::Provided) => true,
-                Err(_) => false,
-            };
-            if file.imports.iter().any(of_package) {
-                files.extend(["package.json", "package-lock.json"].map(str::to_owned));
-            }
-            files.insert(id.to_string());
-        }
-        Ok(VideoSource { entry, files: files.into_iter().collect() })
+        let reached = graph.reach(&modules, Reach::Types).into_iter();
+        let of_project = reached.filter(|id| graph.package(id.as_str()).is_none());
+        let mut files: BTreeSet<String> = of_project.map(|id| id.to_string()).collect();
+        files.extend(["package.json", "package-lock.json"].map(str::to_owned));
+        Ok(files.into_iter().collect())
     }
 
     /// The name of the file `id` in the messages: its path from the working directory, or `node_modules/<name>/…` for a file

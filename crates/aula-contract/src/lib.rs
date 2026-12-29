@@ -558,45 +558,11 @@ pub struct SiteVideo {
     pub text: String,
     /// The name of what plays it, in [`PLAYS`].
     pub play: String,
-    /// What it is made of.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional = nullable)]
-    pub source: Option<VideoSource>,
-}
-
-/// What a video is made of: a change of one of these can change the video.
-#[derive(Clone, Debug, Deserialize, Serialize, TS)]
-pub struct VideoSource {
-    /// Its entry in `aula.json`.
-    pub entry: VideoEntry,
     /// The files of the project that it reaches through its imports, from the folder of `aula.json`, in the order of the
-    /// paths. With an import of a package, it has `package.json` and `package-lock.json` too.
-    pub files: Vec<String>,
-}
-
-/// The entry of a video in `aula.json`, with the values that it takes from its playlist and the project. The path of a module
-/// is from the folder of `aula.json`.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct VideoEntry {
-    /// The end of its link.
-    pub link_id: String,
-    /// Its title.
-    pub title: String,
-    /// The language of the project.
-    pub language: NarrationLanguage,
-    /// Whether each warning of the project is an error.
-    pub warnings_are_errors: bool,
-    /// The seed of its music. Absent: it has no music.
+    /// paths. Each video has `package.json` and `package-lock.json`. Absent: the aula that built it does not write them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub music: Option<String>,
-    /// Its theme modules: that of the project, that of its playlist and its own one, when they are there.
-    pub themes: Vec<String>,
-    /// The module of its thumbnail.
-    pub thumbnail: String,
-    /// The module of each chapter, in order.
-    pub chapters: Vec<String>,
+    pub files: Option<Vec<String>>,
 }
 
 /// A chapter of a video of a site.

@@ -10,7 +10,7 @@ use aula_cloud_s2s_contract::{CommitId, Entry, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_git_server::{Error, Publish, Published, Refs, Repositories, Repository};
+use aula_git_server::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
 /// Reads the disk or runs git. The other requests go on.
@@ -167,18 +167,30 @@ impl ProjectGit {
         refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
-    /// Merges the version `newest` into the draft `branch` at its head `head`. `false`: git has a conflict, or a push or a
+    /// The merge of the version `newest` into the head `head` of a draft that has the version `base`. `None`: git cannot
+    /// merge the two.
+    pub(crate) async fn merged(
+        &self,
+        project: &ProjectId,
+        head: &CommitId,
+        base: Option<&Version>,
+        newest: &Version,
+    ) -> Result<Option<Merged>, Failure> {
+        Ok(reading(|| self.0.merged(project.repository(), head, base, newest))?)
+    }
+
+    /// Adds the version `newest` to the draft `branch` at its head `head`, with the files of `tree`. `false`: a push or a
     /// publish came first.
     pub(crate) async fn add_version(
         &self,
         project: &ProjectId,
         branch: &str,
         head: &CommitId,
-        base: &Version,
         newest: &Version,
+        tree: &str,
     ) -> Result<bool, Failure> {
         let repository = project.repository();
-        Ok(reading(|| self.0.add_version(repository, branch, head, base, newest))?)
+        Ok(reading(|| self.0.add_version(repository, branch, head, newest, tree))?)
     }
 
     /// Closes a draft at its head `commit`, or says why git refuses it. A draft that is closed already keeps its time.
