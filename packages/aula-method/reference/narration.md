@@ -84,16 +84,16 @@ aula's lexicon fixes words that the G2P reads badly. Give each other word its re
 
 The order for each word: `pronounce`, the video lexicon, aula's lexicon, the G2P.
 
-A reading is `{ say: "…" }`: the word as it sounds, in words. Each voice says this text.
+A reading is `{ ipa: "…" }`: all the sounds of the word, in the International Phonetic Alphabet ([The sounds](#the-sounds)). Each voice speaks these sounds.
 
 ### A reading that depends on the context
 
 Use `pronounce` in a `say`. A heading is a `say` too. The title is a text in `aula.json`: give its words a reading in the video lexicon.
 
 ```ts
-say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
-say`The base class is ${pronounce("Mobject", { say: "M object" })}.`,
-heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
+say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.`,
+say`The base class is ${pronounce("Mobject", { ipa: "ˈɛm ˈɒbdʒɛkt" })}.`,
+heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
 ```
 
 - The first argument is one written word: no space, no square bracket. Captions, cards and the word times show it. The narrator speaks the reading.
@@ -108,8 +108,8 @@ Put the words with one reading in the whole video in `theme.narration.lexicon`. 
 theme: {
   narration: {
     lexicon: {
-      aula: { say: "owlah" },
-      GB: { say: "Great Britain" },
+      aula: { ipa: "ˈaʊlə" },
+      GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" },
     },
   },
 },
@@ -121,6 +121,57 @@ theme: {
 - A plural is its own key.
 - Put in a kit lexicon only words that have one reading in each video of the kit.
 
+### The sounds
+
+Write the standard IPA, as a dictionary does, but with no `/` around it.
+
+- Put the stress mark before its syllable: `ˈ` for the main stress, `ˌ` for a weaker one. A word with no stress mark is weak, as "the" is.
+- Put a space between two spoken words: `JSONL` is `ˈdʒeɪsən ˈɛl`. It is one written word with one time.
+- Give all the sounds of the word, with those of a plural. aula adds the sounds of a possessive `'s` in English.
+- Use only the sounds of the language of the project. Another symbol is an error of `aula check` (`pronounce-ipa`, `lexicon-ipa`), which names it.
+
+**English** has British sounds, for each voice:
+
+| Kind | Sounds |
+| --- | --- |
+| Short vowels | `ɪ` k**i**t, `ɛ` b**e**d, `æ` tr**a**p, `ɒ` l**o**t, `ʌ` c**u**p, `ʊ` f**oo**t, `ə` **a**bout, `i` happ**y**, `u` infl**u**ence |
+| Long vowels | `iː` s**ee**, `uː` bl**ue**, `ɑː` st**ar**t, `ɔː` l**aw**, `ɜː` n**ur**se |
+| Diphthongs | `eɪ` d**ay**, `aɪ` m**y**, `ɔɪ` b**oy**, `aʊ` n**ow**, `əʊ` g**o**, `ɪə` n**ear**, `ɛə` h**air**, `ʊə` t**our** |
+| Consonants | `b d f ɡ h j k l m n p ɹ s t v w z`, `ŋ` si**ng**, `ʃ` **sh**e, `ʒ` vi**s**ion, `θ` **th**in, `ð` **th**is, `tʃ` **ch**air, `dʒ` **j**ob, `x` lo**ch** |
+
+The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American dictionary has other sounds. Write the British one:
+
+| American | Write |
+| --- | --- |
+| `ɑ` with no length mark | `ɒ` in "lot", `ɑː` in "father" |
+| `ɚ`, `ɝ` | `ə` in "water", `ɜː` in "nurse", with no `ɹ` before a consonant or at the end |
+| `ɾ` | `t` in "water", `d` in "ladder" |
+| `oʊ` | `əʊ` |
+
+**Brazilian Portuguese:**
+
+| Kind | Sounds |
+| --- | --- |
+| Vowels | `a` c**a**sa, `ɐ` cas**a**, `ɛ` p**é**, `e` m**e**sa, `i` v**i**da, `ɪ` noit**e**, `ɔ` p**ó**, `o` b**o**ca, `u` l**u**a, `ʊ` carr**o** |
+| Nasal vowels | `ɐ̃` m**ã**e, `ẽ` t**e**mpo, `ĩ` s**i**m, `õ` b**o**m, `ũ` **u**m |
+| Glides | `j` pa**i**, `w` ma**u**, `j̃` mã**e**, `w̃` pã**o** |
+| Consonants | `b d f ɡ k l m n p s t v z`, `ɲ` ni**nh**o, `ʎ` fi**lh**o, `ʃ` **ch**á, `ʒ` **j**á, `tʃ` **t**ia, `dʒ` **d**ia, `ɾ` ca**r**o, `r` po**r**ta, `x` **r**ato |
+
+**Spanish** (Latin American):
+
+| Kind | Sounds |
+| --- | --- |
+| Vowels | `a e i o u`, `j` b**i**en, `w` b**u**eno |
+| Consonants | `b d f ɡ k l m n p s t`, `ɲ` ni**ñ**o, `tʃ` **ch**ico, `ʝ` **ll**uvia, `x` **j**ota, `ɾ` pe**r**o, `r` pe**rr**o, `ʃ` **sh**ow |
+
+`θ` is not a sound of these voices: write `s`.
+
+| Word | en | pt-BR | es |
+| --- | --- | --- | --- |
+| `nginx` | `ˈɛndʒɪn ˈɛks` | `ˈẽdʒĩ ˈʃis` | `ˈentʃin ˈekis` |
+| `Docker` | `ˈdɒkə` | `ˈdɔker` | `ˈdokeɾ` |
+| `Nguyen` | `ˈwɪn` | `ˈwĩ` | `ˈwin` |
+
 ### Words whose reading is not clear
 
 `aula check` gives a note (not an error) for each such word, once per video:
@@ -130,7 +181,7 @@ theme: {
 - **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
 - **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The note shows the words that the voice says.
 
-To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unknown or an unsure word, write it as it sounds, in words. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { say: "all day, every day" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
+To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
 
 ## The music bed
 

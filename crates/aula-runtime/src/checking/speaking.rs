@@ -184,7 +184,7 @@ impl Asked {
     /// has no word times: they come from the speech of the voice of this computer.
     async fn save(self, busy: Duration) -> Result<Option<(Self, Later)>, Failed> {
         let SpeechKey { sentence, voice, .. } = &self.key;
-        let sound = match self.server.sound(voice, &sentence.plain, busy).await? {
+        let sound = match self.server.sound(voice, sentence, busy).await? {
             Answer::Sound(sound) => sound,
             Answer::Later(later) => return Ok(Some((self, later))),
         };

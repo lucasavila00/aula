@@ -30,14 +30,14 @@ impl Say {
 pub struct SayPart {
     /// The text as written.
     pub text: String,
-    /// The words that the narrator says for a `pronounce` word.
-    pub say: Option<String>,
+    /// The sounds of a `pronounce` word, in the International Phonetic Alphabet.
+    pub ipa: Option<String>,
 }
 
 impl SayPart {
     /// Text that is spoken as it is written.
     pub fn plain(text: &str) -> SayPart {
-        SayPart { text: text.to_string(), say: None }
+        SayPart { text: text.to_string(), ipa: None }
     }
 }
 
@@ -46,8 +46,8 @@ pub(crate) fn written(parts: &[SayPart]) -> String {
     parts.iter().map(|part| part.text.as_str()).collect()
 }
 
-/// The byte length of the inline form (`[word](/phonemes/)`) at the start of `text`, if
-/// it starts with one. The word has no space and no square bracket; the phonemes have no `/`.
+/// The byte length of the inline form (`[word](/sounds/)`) at the start of `text`, if
+/// it starts with one. The word has no space and no square bracket; the sounds have no `/`.
 fn inline_len(text: &str) -> Option<usize> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
@@ -56,13 +56,13 @@ fn inline_len(text: &str) -> Option<usize> {
     after[end + 1..].starts_with(')').then(|| 1 + close + 3 + end + 2)
 }
 
-/// True when `word` has the inline form (`[word](/phonemes/)`) in it.
+/// True when `word` has the inline form (`[word](/sounds/)`) in it.
 pub fn has_inline_form(word: &str) -> bool {
     word.char_indices().any(|(i, _)| inline_len(&word[i..]).is_some())
 }
 
 /// The words of a narration text: its runs with no space. The inline form
-/// (`[word](/phonemes/)`) is a part of one word, also when its phonemes have spaces. So a
+/// (`[word](/sounds/)`) is a part of one word, also when its sounds have spaces. So a
 /// `pronounce` word is one word of the written text and one word of the spoken text. It is the
 /// only word splitter: the engine gives the narrator these words, and the narrator gives the
 /// start of each one.

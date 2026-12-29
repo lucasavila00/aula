@@ -33,9 +33,9 @@ interface types {
     related: list<related>,
   }
 
-  /// One part of a `say` text: plain text (no `say`), or one written word and the words that the
-  /// voices say for it (`pronounce`).
-  record say-part { text: string, say: option<string> }
+  /// One part of a `say` text: plain text (no `ipa`), or one written word and its sounds in the
+  /// International Phonetic Alphabet (`pronounce`).
+  record say-part { text: string, ipa: option<string> }
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script), and `parts` are its parts, which the narrator reads (`aula-narration`).
   record say { place: location, text: string, parts: list<say-part> }

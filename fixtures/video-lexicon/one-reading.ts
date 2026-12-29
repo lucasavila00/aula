@@ -19,7 +19,7 @@ export default AulaChapter({
         s.play(m.Create(box));
       }),
       paragraph(),
-      say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { say: "gigabytes" })}.`,
+      say`GB is Great Britain. Pronounce comes first, and here the file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.`,
       show`the box and the word stay``25%`(() => {}),
     ];
   },

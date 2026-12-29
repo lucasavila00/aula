@@ -42,7 +42,7 @@ async function written(chapter: AulaChapter, title: string) {
 test("a heading with pronounce shows the written text and keeps the reading, at the line of its say", async () => {
   await using _run = await videoRun(await pageEngine());
   const line = here() + 1;
-  const heading = say`Why ${pronounce("lead", { say: "led" })} pipes failed`;
+  const heading = say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`;
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
     heading,
@@ -60,7 +60,7 @@ test("a heading with pronounce shows the written text and keeps the reading, at 
   });
   expect(video.chapters[0]).toMatchObject({
     place: { file: "spoken-titles.test.ts", line },
-    headingParts: [{ text: "Why " }, { text: "lead", say: "led" }, { text: " pipes failed" }],
+    headingParts: [{ text: "Why " }, { text: "lead", ipa: "ˈlɛd" }, { text: " pipes failed" }],
   });
 });
 
@@ -72,7 +72,7 @@ test("the title card and the chapter card draw the written text", async () => {
   };
   const chapter = AulaChapter({
     id: "why-lead-pipes-failed",
-    heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`,
+    heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`,
     metaphor: "a pipe",
     ambientMotion: "off",
     timeline,

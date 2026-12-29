@@ -87,6 +87,7 @@ fn hash_script(hash: &mut Sha256, cues: &[Cue]) {
         for word in &cue.plain {
             hash_str(hash, word);
         }
+        // `ipa` comes from `words`.
         hash_u32(hash, cue.sentences.len() as u32);
         for sentence in &cue.sentences {
             hash_u32(hash, *sentence);

@@ -3885,13 +3885,13 @@ export interface Pronounce {
   readonly reading: Reading;
 }
 
-/** ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``: one word that the screen,
+/** ``say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.` ``: one word that the screen,
  * the word times and `aula timeline` show as `written`, and that the voices say with `reading`:
- * its `say` is the text that each voice says. The written part is one word, and
+ * its `ipa` is all the sounds of the word. The written part is one word, and
  * its word time covers all of the reading. Use it only for a word whose reading changes with the
  * context. It goes in a `say`: a `say` item or the `heading` of
  * `AulaChapter`. `aula check` gives an error when the written part is not one word, or when
- * the reading has no spoken words. */
+ * the reading has a sound that the language of the project does not have. */
 export function pronounce(written: string, reading: Reading): Pronounce {
   const usage = `pronounce("word", ${READING_FORM})`;
   if (typeof written !== "string") fault("pronounce: the written word must be a string", usage);
@@ -3928,7 +3928,7 @@ function tagParts(name: string, strings: TemplateStringsArray, values: readonly 
         "the text in the source is the text that is spoken",
       );
     }
-    parts.push({ text: value.written, say: value.reading.say });
+    parts.push({ text: value.written, ipa: value.reading.ipa });
   });
   return parts;
 }
@@ -3958,7 +3958,7 @@ function isSay(v: unknown): v is SayTimelineItem {
 }
 
 /** ``say`text` ``: the next words of the narration. A `${…}` can only be
- * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.` ``.
+ * `pronounce(written, reading)`: ``say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.` ``.
  * The written text is on the screen where aula shows the text (the cards, for a title or a
  * heading), in the word times and in `aula timeline`, and the narrator speaks the reading. A
  * `say` is an item or the `heading` of `AulaChapter`. */

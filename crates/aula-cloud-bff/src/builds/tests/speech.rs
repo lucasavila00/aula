@@ -1,6 +1,6 @@
 //! The speech server in front of the real one: the new sentences of the builds and of the narration URLs.
 
-use aula_contract::{ServerVoice, ServerVoices};
+use aula_contract::{ServerVoice, ServerVoices, WordSounds};
 use aula_site::catalog::own_voices;
 
 use aula_cloud_store::tasks::TaskId;
@@ -113,7 +113,14 @@ impl Install {
 
     /// Asks the narration URL `url` for a sentence.
     async fn asks(&self, url: &str, voice: &str, text: &str) -> Said {
-        let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
+        self.asks_with(url, voice, text, &[]).await
+    }
+
+    /// Asks the narration URL `url` for a sentence whose words `ipa` have exact sounds.
+    async fn asks_with(&self, url: &str, voice: &str, text: &str, ipa: &[(u32, &str)]) -> Said {
+        let ipa = ipa.iter().map(|&(word, sounds)| WordSounds { word, sounds: sounds.to_owned() });
+        let request =
+            SpeechRequest { voice: voice.to_owned(), text: text.to_owned(), ipa: ipa.collect() };
         self.says(self.http.post(format!("{url}/speech")).json(&request)).await
     }
 
@@ -180,7 +187,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     install.refuses(&of_ben, StatusCode::GONE, ENDED).await;
     let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
     assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
-    let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
+    let named = format!(r#"{{"ipa":[],"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
     let builds = &install.git_build.settings.builds_folder;
     let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
     assert_eq!(fs::read(kept).unwrap(), two[0].body);
@@ -929,4 +936,39 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
     assert_eq!((install.paid().len(), install.of_urls().await.len()), (0, 0));
     let none = install.asks(&url, "aula/none", SENTENCE).await;
     assert_eq!(none.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_voice_gets_the_exact_sounds_of_the_words() {
+    const GEORGE: &str = "aula/george";
+    const TEXT: &str = "Ask Nguyen first.";
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    // The speech server gets the list as it came. Other sounds are another sentence.
+    let body =
+        |ipa: &str| format!(r#"POST /speech {{"voice":"{VOICE}","text":"{TEXT}","ipa":{ipa}}}"#);
+    for (ipa, sent) in [
+        (&[(2, "ˈwɪn")][..], r#"[{"word":2,"sounds":"ˈwɪn"}]"#),
+        (&[(2, "ˈnjuːən")], r#"[{"word":2,"sounds":"ˈnjuːən"}]"#),
+        (&[], "[]"),
+    ] {
+        assert_eq!(install.asks_with(&url, VOICE, TEXT, ipa).await.status, StatusCode::OK);
+        assert_eq!(install.paid(), [body(sent)]);
+        assert_eq!(install.asks_with(&url, VOICE, TEXT, ipa).await.status, StatusCode::OK);
+        assert_eq!(install.paid().len(), 0);
+    }
+
+    // A voice of aula speaks them too.
+    let sounds = async |text: &str, ipa: &[(u32, &str)]| {
+        let said = install.asks_with(&url, GEORGE, text, ipa).await;
+        assert_eq!(said.status, StatusCode::OK, "{}", String::from_utf8_lossy(&said.body));
+        said.body
+    };
+    assert_ne!(sounds("Ask Bob first.", &[(2, "ˈwɪn")]).await, sounds("Ask Bob first.", &[]).await);
+    for (ipa, why) in [((2, "ˈwɑn"), "English has no sound \"ɑ\""), ((4, "ˈwɪn"), "4")] {
+        let said = install.asks_with(&url, GEORGE, TEXT, &[ipa]).await;
+        assert_eq!(said.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(said.text().contains(why), "{}", said.text());
+    }
 }

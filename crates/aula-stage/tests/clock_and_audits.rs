@@ -181,7 +181,7 @@ fn a_say_with_the_inline_form_is_an_error() {
         "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written"
             .to_string(),
         Some(
-            r#"to give a word a reading, use pronounce: ${pronounce("word", { say: "…" })}"#
+            r#"to give a word a reading, use pronounce: ${pronounce("word", { ipa: "…" })}"#
                 .to_string(),
         ),
     );
@@ -321,7 +321,7 @@ fn a_pronounce_word_is_written_on_the_screen() {
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
-    let word = SayPart { text: "GB".into(), say: Some("gigabytes".into()) };
+    let word = SayPart { text: "GB".into(), ipa: Some("ˈɡɪɡəbaɪts".into()) };
     let parts = vec![SayPart::plain("The file is 4 "), word, SayPart::plain(".")];
     s.say_parts(&here!(), parts.clone()).unwrap();
     s.say(&here!(), "Plain text.").unwrap();

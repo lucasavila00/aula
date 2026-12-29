@@ -70,7 +70,7 @@ test("the tags take only a template", async () => {
     `[AulaError: say: write the text as it is; a \${…} can only be pronounce(written, reading)]`,
   );
   // @ts-expect-error a show text is not spoken: it takes no `${…}`
-  expect(() => show`a ${pronounce("GB", { say: "gigabytes" })}`).toThrowErrorMatchingInlineSnapshot(
+  expect(() => show`a ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}`).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: show: write the text as it is, with no \${…}]`,
   );
   // @ts-expect-error the move goes to the open move, not to show
@@ -137,11 +137,11 @@ const loose = (...args: unknown[]): void => {
 
 test("tagText takes only the value of pronounce, and gives the written text", async () => {
   await using _run = await videoRun(await pageEngine());
-  const gb = pronounce("GB", { say: "gigabytes" });
+  const gb = pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" });
   expect(tag`The file is 4 ${gb}.`).toBe("The file is 4 GB.");
-  expect(tag`${pronounce("Mobject", { say: "M object" })} and ${gb}`).toBe("Mobject and GB");
+  expect(tag`${pronounce("Mobject", { ipa: "ˈɛm ˈɒbdʒɛkt" })} and ${gb}`).toBe("Mobject and GB");
   expect(tag`plain`).toBe("plain");
-  for (const value of [4, "GB", { written: "GB", reading: { say: "gigabytes" } }, null, undefined]) {
+  for (const value of [4, "GB", { written: "GB", reading: { ipa: "ˈɡɪɡəˌbaɪts" } }, null, undefined]) {
     expect(() => tag`a ${value} b`).toThrow(
       "note: write the text as it is; a ${…} can only be pronounce(written, reading)",
     );
@@ -154,27 +154,31 @@ test("tagText takes only the value of pronounce, and gives the written text", as
 
 test("pronounce takes one written word and its reading", async () => {
   await using _run = await videoRun(await pageEngine());
-  expect(pronounce("sin", { say: "sine" })).toMatchObject({ written: "sin", reading: { say: "sine" } });
+  expect(pronounce("sin", { ipa: "ˈsaɪn" })).toMatchObject({ written: "sin", reading: { ipa: "ˈsaɪn" } });
   const problems = [
-    [{ say: "sine", words: "sine" }, '"words" is not a key of a reading (say)'],
-    [{ say: 4 }, "its say is not a string"],
-    [{}, "it has no say"],
+    [{ ipa: "ˈsaɪn", words: "sine" }, '"words" is not a key of a reading (ipa)'],
+    [{ ipa: 4 }, "its ipa is not a string"],
+    [{}, "it has no ipa"],
     ["sine", "it is not an object"],
     [null, "it is not an object"],
   ] as const;
   for (const [reading, problem] of problems) {
     expect(() => loose("sin", reading)).toThrow(`pronounce: the reading of "sin": ${problem}`);
   }
-  expect(() => loose(4, { say: "four" })).toThrow("pronounce: the written word must be a string");
+  expect(() => loose(4, { ipa: "ˈfɔː" })).toThrow("pronounce: the written word must be a string");
 });
 
 test("a say keeps the written text, and its parts have the readings", async () => {
   await using _run = await videoRun(await pageEngine());
   const text = (
-    await read(() => [paragraph({}, {}), say`The file is 4 ${pronounce("GB", { say: "gigabytes" })}.`, say`No change.`])
+    await read(() => [
+      paragraph({}, {}),
+      say`The file is 4 ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })}.`,
+      say`No change.`,
+    ])
   ).value;
   expect(text?.paragraphs[0]?.says.map((s) => [s.text, s.parts])).toEqual([
-    ["The file is 4 GB.", [{ text: "The file is 4 " }, { text: "GB", say: "gigabytes" }, { text: "." }]],
+    ["The file is 4 GB.", [{ text: "The file is 4 " }, { text: "GB", ipa: "ˈɡɪɡəˌbaɪts" }, { text: "." }]],
     ["No change.", [{ text: "No change." }]],
   ]);
 });

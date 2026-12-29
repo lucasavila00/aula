@@ -12,7 +12,7 @@
 //! The predicted clock ([`predict`]) comes from the lengths of the tokens alone, with no audio. It is near the clock of
 //! the speech, and not equal to it. The checks use it, and never the clock of the speech.
 //!
-//! A voice that reads text has no durations: its sound is found by its level too, and its word starts come from the
+//! A voice of a speech server has no durations: its sound is found by its level too, and its word starts come from the
 //! speech of aula-voice ([`warped`]).
 
 use aula_contract::{NarrationLanguage, SpokenSentence};
@@ -391,7 +391,7 @@ mod tests {
 
     fn sentence(text: &str) -> SpokenSentence {
         let words = text.split(' ').map(str::to_string).collect();
-        SpokenSentence { words, plain: text.to_string() }
+        SpokenSentence { ipa: vec![], words, plain: text.to_string() }
     }
 
     /// Two frames for each token.

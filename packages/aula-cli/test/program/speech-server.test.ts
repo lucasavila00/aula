@@ -84,6 +84,40 @@ test(
   },
 );
 
+/** A chapter text with the sounds `sounds` for a name. */
+const says = (sounds: string) => `Look. In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
+
+/** The request for its last sentence. The place counts the words after a number is a word, and the possessive is a part
+ * of its word. */
+const request = (sounds: string) =>
+  `{"voice":"acme/maeve","text":"In two days, ask Nguyen's team.","ipa":[{"word":5,"sounds":"${sounds}"}]}`;
+
+test(
+  "the speech server gets the exact sounds of a word, and the word as people write it",
+  { tags: ["program"], timeout: 20_000 },
+  async () => {
+    await using made = await speaking(SERVER_VOICE);
+    const chapter = made.at("project/a-cup-shrinks.ts");
+    const source = (await fs.readFile(chapter, "utf8")).replace("say, show", "pronounce, say, show");
+    expect(source).toContain("pronounce, say, show");
+    /** The requests for the sentences with a word of `ipa`, after the chapter says `text`. */
+    const asked = async (text: string) => {
+      await fs.writeFile(chapter, source.replace("Look. Go.", text));
+      const { code, stderr, asked: requests } = await made.build(made.url);
+      expect([code, stderr]).toEqual([0, ""]);
+      return requests.filter((one) => one.includes('"ipa":[{')).map((one) => one.slice(one.indexOf("{")));
+    };
+    expect(await asked(says("ˈwɪn"))).toEqual([request("ˈwɪnz")]);
+    expect(await asked(says("ˈwɪn"))).toEqual([]);
+    // Other sounds are another sentence.
+    expect(await asked(says("ˈnjuːən"))).toEqual([request("ˈnjuːənz")]);
+    // A word of aula's own lexicon.
+    expect(await asked("Look. Read the JSON, then go.")).toEqual([
+      '{"voice":"acme/maeve","text":"Read the JSON, then go.","ipa":[{"word":3,"sounds":"ˈdʒeɪsən"}]}',
+    ]);
+  },
+);
+
 /** The level of the tone at `hz` in the sound of the MP4 file `bytes`, in dB. */
 async function toneOf(bytes: Buffer, file: string, hz: number): Promise<number> {
   await fs.writeFile(file, bytes);

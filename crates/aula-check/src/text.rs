@@ -20,12 +20,12 @@ fn note_fix(note: &WordNote) -> String {
             "give the word its reading with pronounce or in the video lexicon".to_string()
         }
         UnclearKind::Unknown | UnclearKind::Unsure => {
-            "write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+            "give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon"
                 .to_string()
         }
         UnclearKind::Unread => {
             let word = serde_json::json!(note.word);
-            format!("write the words, or ${{pronounce({word}, {{ say: \"<your words>\" }})}}")
+            format!("write the words, or ${{pronounce({word}, {{ ipa: \"<its sounds>\" }})}}")
         }
     }
 }

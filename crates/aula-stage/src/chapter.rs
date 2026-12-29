@@ -873,7 +873,7 @@ impl Chapter {
             );
         }
         let p = self.current("say", &place)?;
-        // The G2P reads the inline form `[word](/phonemes/)` as phonemes. Only `pronounce` makes
+        // The G2P reads the inline form `[word](/sounds/)` as sounds. Only `pronounce` makes
         // it: in the written text it is a mistake, also when it starts in the say before.
         let before = p.text();
         let inline = !has_inline_form(&before) && has_inline_form(&format!("{before} {text}"));
@@ -883,7 +883,7 @@ impl Chapter {
                 "say-inline-form",
                 "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written".into(),
                 &place,
-                "to give a word a reading, use pronounce: ${pronounce(\"word\", { say: \"…\" })}",
+                "to give a word a reading, use pronounce: ${pronounce(\"word\", { ipa: \"…\" })}",
             );
         }
         if self.pass != Pass::Render {

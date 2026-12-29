@@ -8,7 +8,7 @@
 
 use std::sync::OnceLock;
 
-use aula_contract::SpokenSentence;
+use aula_contract::{SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Spoken, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
-use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, spoken_parts};
+use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::sentences::{LongSentence, SENTENCE_WORDS};
 use crate::speech;
@@ -106,7 +106,8 @@ pub struct Script {
 pub struct Cue {
     /// The text as written.
     pub text: String,
-    /// The words that the narrator speaks: one for each word of `text`.
+    /// The words that the narrator speaks: one for each word of `text`. A word with a reading has the form
+    /// `[word](/sounds/)`, with the sounds in the International Phonetic Alphabet.
     pub words: Vec<String>,
     /// What it is.
     #[ts(type = "\"title\" | \"heading\" | \"paragraph\"")]
@@ -117,8 +118,10 @@ pub struct Cue {
     pub place: Option<Location>,
     /// The seconds of silence after it.
     pub pause: f64,
-    /// The text of each word for a voice that reads text.
+    /// The text of each word for a speech server.
     pub plain: Vec<String>,
+    /// The words of `plain` that have exact sounds. A place is that in the whole cue.
+    pub ipa: Vec<WordSounds>,
     /// The first word of each sentence.
     pub sentences: Vec<u32>,
     /// The seconds of silence between two sentences.
@@ -143,7 +146,19 @@ impl Cue {
     pub fn spoken_sentences(&self) -> Result<Vec<SpokenSentence>, Diagnostic> {
         let sentences = cue_sentences(&self.words, &self.plain, &self.sentences)
             .map_err(|message| Diagnostic::error(message).code("speech-sentences"))?;
-        let spoken = |Sentence { plain, words }| SpokenSentence { plain, words };
+        // The words of the sentences before.
+        let mut before = 0;
+        let spoken = |Sentence { plain, words }| {
+            let count = plain.split_whitespace().count() as u32;
+            let here = |one: &WordSounds| {
+                let word =
+                    one.word.checked_sub(before).filter(|word| (1..=count).contains(word))?;
+                Some(WordSounds { word, sounds: one.sounds.clone() })
+            };
+            let ipa = self.ipa.iter().filter_map(here).collect();
+            before += count;
+            SpokenSentence { ipa, plain, words }
+        };
         Ok(sentences.into_iter().map(spoken).collect())
     }
 
@@ -232,8 +247,8 @@ impl Read {
         }
     }
 
-    /// The error of each sentence that is longer than [`SENTENCE_WORDS`] (#934): a voice that
-    /// reads text speaks one sentence in each call, and aula never cuts inside a sentence.
+    /// The error of each sentence that is longer than [`SENTENCE_WORDS`] (#934): a voice
+    /// speaks one sentence in each call, and aula never cuts inside a sentence.
     fn long_sentences(&self, front_end: FrontEnd) -> Vec<Diagnostic> {
         let words = aula_stage::words(&self.said.text);
         let error = |LongSentence { start, count, multi }| {
@@ -250,7 +265,11 @@ impl Read {
             )
             .at_opt(self.place_of(start))
         };
-        front_end.too_long(&words, &self.said.plain).into_iter().map(error).collect()
+        front_end
+            .too_long(&words, &aula_stage::words(&self.said.spoken))
+            .into_iter()
+            .map(error)
+            .collect()
     }
 
     /// The error of each sentence of `line`, the cue of this text, with too many phonemes ([`too_many_phonemes`]), and the
@@ -258,7 +277,7 @@ impl Read {
     /// ([`Read::long_sentences`]).
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let words = aula_stage::words(&line.text);
-        let long = reader.front_end.too_long(&words, &self.said.plain);
+        let long = reader.front_end.too_long(&words, &aula_stage::words(&self.said.spoken));
         let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
         let (mut problems, mut guesses) = (vec![], vec![]);
         for (start, end) in line.sentences.iter().copied().zip(ends) {
@@ -298,17 +317,17 @@ fn written(parts: &[SayPart]) -> String {
 }
 
 /// The texts of the parts `parts` of a `say` at `place`, with the readings of `project` and of `pronounce`. A reading that
-/// the narrator cannot read is a problem, and the word stays as it is written.
+/// the narrator cannot speak is a problem, and the word stays as it is written.
 fn say(
     parts: &[SayPart],
     place: Option<&Location>,
     project: &Project,
-    reader: &mut Reader<'_>,
+    front_end: FrontEnd,
     problems: &mut Vec<Diagnostic>,
 ) -> SayTexts {
     let mut spoken = Vec::new();
     for part in parts {
-        match spoken_parts(part, project, reader) {
+        match spoken_parts(part, project, front_end) {
             Ok(parts) => spoken.extend(parts),
             Err(error) => {
                 problems.push(error.at_opt(place.cloned()));
@@ -363,7 +382,7 @@ impl VideoText {
     pub fn read(&self, part: usize, lexicon: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let LexiconText { place, entries } = &self.lexicon;
         let (project, problems) =
-            lexicon.0.get_or_init(|| lexicon::project(entries, place, reader));
+            lexicon.0.get_or_init(|| lexicon::project(entries, place, reader.front_end));
         match part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter)) {
             None => Part { lexicon: problems.clone(), ..self.title.read(project, reader) },
             Some(chapter) => chapter.read(project, reader),
@@ -413,8 +432,7 @@ impl VideoText {
         });
         let lines = narration::script(title, chapters.collect(), self.pauses());
         let cues = lines.into_iter().zip(&parts).map(|(lines, part)| {
-            let cue = |(line, read): (Line, &Read)| cue(line, &read.said.plain, front_end);
-            lines.into_iter().zip(&part.texts).map(cue).collect()
+            lines.into_iter().zip(&part.texts).map(|(line, _)| cue(line, front_end)).collect()
         });
         let cues = cues.collect();
         let lexicon = parts.first_mut().map(|title| std::mem::take(&mut title.lexicon));
@@ -423,16 +441,10 @@ impl VideoText {
     }
 }
 
-/// The cue of `line`, whose words have the texts `plain` before the spoken step.
-fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
-    let mut plain = front_end.plain(plain);
-    // A title or a heading gets a period when it has no final mark. The last word can have no text.
-    let last = plain.iter_mut().rfind(|w| !w.is_empty());
-    let stop =
-        |w: &&mut String| line.text.ends_with('.') && !aula_script::sentences::ends_sentence(w);
-    if let Some(last) = last.filter(stop) {
-        last.push('.');
-    }
+/// The cue of `line`.
+fn cue(line: Line, front_end: FrontEnd) -> Cue {
+    let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
+    let ServerText { words: plain, ipa } = for_server(&words, front_end);
     Cue {
         text: line.text,
         words: line.words,
@@ -440,27 +452,33 @@ fn cue(line: Line, plain: &[String], front_end: FrontEnd) -> Cue {
         place: line.place,
         pause: line.pause,
         plain,
+        ipa,
         sentences: line.sentences.iter().map(|&i| i as u32).collect(),
         sentence_pause: line.sentence_pause,
     }
 }
 
-/// The sentence of `text`, as a build speaks it in a paragraph: with no project lexicon, so each word has the reading of the
-/// language.
+/// The sentence of a request to a speech server, as a build speaks it in a paragraph: `text`, with the sounds `ipa`. Each other
+/// word has the reading of the language.
 ///
 /// # Errors
 ///
-/// `text` is not one sentence, or the sentence is too long.
-pub fn one_sentence(text: &str, front_end: FrontEnd) -> Result<SpokenSentence, Diagnostic> {
+/// `text` is not one sentence, the sentence is too long, or `ipa` is not correct.
+pub fn one_sentence(
+    text: &str,
+    ipa: &[WordSounds],
+    front_end: FrontEnd,
+) -> Result<SpokenSentence, Diagnostic> {
+    let spoken = lexicon::of_server(text, ipa, front_end)?.join(" ");
+    let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said| Read { said, place: None, pause: None, says: vec![] };
-    let texts =
-        [of(SayTexts::default()), of(say_texts(&[SpokenPart::Text(text.trim().to_owned())]))];
+    let texts = [of(SayTexts::default()), of(said)];
     let [_, paragraph] = &texts;
     if let Some(long) = paragraph.long_sentences(front_end).into_iter().next() {
         return Err(long);
     }
     let line = lines(&texts).pop();
-    let cue = line.map(|line| cue(line, &paragraph.said.plain, front_end));
+    let cue = line.map(|line| cue(line, front_end));
     let mut sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.spoken_sentences())?;
     match (sentences.pop(), sentences.len()) {
         (Some(sentence), 0) => Ok(sentence),
@@ -487,7 +505,7 @@ impl SayText {
     fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let place = Some(&self.place);
-        let said = say(&self.parts, place, project, reader, &mut problems);
+        let said = say(&self.parts, place, project, reader.front_end, &mut problems);
         let title = Read { said, place: place.cloned(), pause: None, says: vec![] };
         let error = |code: &str, message: String, hint: &str| {
             vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
@@ -520,8 +538,9 @@ impl SpokenChapter {
     /// The heading, then each paragraph.
     fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
+        let front_end = reader.front_end;
         let place = self.place.as_ref();
-        let said = say(&self.heading_parts, place, project, reader, &mut problems);
+        let said = say(&self.heading_parts, place, project, front_end, &mut problems);
         let mut texts = vec![Read { said, place: place.cloned(), pause: None, says: vec![] }];
         for SpokenParagraph { place, pause, says } in &self.paragraphs {
             let mut read = Read {
@@ -531,14 +550,13 @@ impl SpokenChapter {
                 says: vec![],
             };
             for one in says {
-                let next = say(&one.parts, Some(&one.place), project, reader, &mut problems);
+                let next = say(&one.parts, Some(&one.place), project, front_end, &mut problems);
                 let said = &mut read.said;
                 read.says.push((aula_stage::words(&said.text).len(), one.place.clone()));
                 // The says are joined with one space.
                 let space = if read.says.len() > 1 { " " } else { "" };
                 said.text.extend([space, &next.text]);
                 said.spoken.extend([space, &next.spoken]);
-                said.plain.extend(next.plain);
             }
             texts.push(read);
         }

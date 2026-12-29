@@ -31,25 +31,25 @@ test("aula check: a reading with the wrong shape is an error at the title in aul
     theme: {
       narration: {
         lexicon: {
-          aula: { say: "owlah" },
+          aula: { ipa: "ˈaʊlə" },
         },
       },
     },
   });
   // Readings from JavaScript with no types.
   for (const [word, reading] of [
-    ["bad", { say: "bad", words: "x" }],
+    ["bad", { ipa: "ˈbæd", words: "x" }],
     ["Manim", {}],
-    ["sin", { say: 1 }],
+    ["sin", { ipa: 1 }],
     ["tan", "tan"],
   ] as const) {
     Reflect.set(project.theme.narration.lexicon, word, reading);
   }
   expect(checkLexicon(project, { host }).map((d) => [d.severity, d.message, ...at(d)])).toEqual(
     [
-      'lexicon: the reading of "bad": "words" is not a key of a reading (say)',
-      'lexicon: the reading of "Manim": it has no say',
-      'lexicon: the reading of "sin": its say is not a string',
+      'lexicon: the reading of "bad": "words" is not a key of a reading (ipa)',
+      'lexicon: the reading of "Manim": it has no ipa',
+      'lexicon: the reading of "sin": its ipa is not a string',
       'lexicon: the reading of "tan": it is not an object',
     ].map((message) => ["error", message, "aula.json", 1]),
   );

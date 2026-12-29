@@ -156,7 +156,7 @@ Double the side (75.2 s, starts at 4.9 s)  a.ts
     4    0.0s paragraph
         sources: a, b
               note[unknown]: \"GB\": aula does not know it, and guesses how it sounds
-              fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon
+              fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon
     5    0.2s   say  The side doubles.
               warning[narration-waits]: the narration waits
     6    2.0s   show the square grows (25%)
@@ -342,6 +342,7 @@ fn snapshot_video() -> (SnapshotVideo, SnapshotBytes) {
             "of".into(),
             "money.".into(),
         ],
+        ipa: vec![],
         sentences: vec![0],
         sentence_pause: 0.25,
     };

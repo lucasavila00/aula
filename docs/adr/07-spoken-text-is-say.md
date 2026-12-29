@@ -5,7 +5,7 @@ One kind of text has one form. So a word that later needs a reading does not cha
 1. **Each text that the narrator speaks is a `say`:** a row of a chapter and the `heading` of `AulaChapter`. It takes no `${…}` other than `pronounce`, for a word that needs a reading:
 
    ```ts
-   heading: say`Why ${pronounce("lead", { say: "led" })} pipes failed`
+   heading: say`Why ${pronounce("lead", { ipa: "ˈlɛd" })} pipes failed`
    ```
 
 2. **A plain string is only for text that is never spoken**, for example an id or the text of an `m.Text`.

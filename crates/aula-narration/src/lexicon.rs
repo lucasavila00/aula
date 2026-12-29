@@ -4,9 +4,11 @@
 //! writes numbers, amounts, units, dates, times, symbols and file names as words, for each
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
 //! for English, a word of `WORDS` (any case) or of `CASED` (this case only) gets the
-//! inline form `[word](/phonemes/)`. The tables have the sounds in the standard IPA, and
-//! `aula_voice_g2p::ipa` changes them into the phonemes. The match is the whole word. A plural of a word that ends in
-//! a capital letter (`IDEs`) gets the phonemes of the word and `s`.
+//! inline form `[word](/sounds/)`. The match is the whole word. A plural of a word that ends in
+//! a capital letter (`IDEs`) gets the sounds of the word and `s`.
+//!
+//! The sounds of each reading, of these tables and of the author, are in the standard IPA. A speech server gets them so
+//! (`for_server`). For the voices of aula, `aula_voice_g2p::ipa` changes them into the phonemes (`say`).
 //!
 //! A text that the lexicon changes has one space between its words. Each text has round brackets in place
 //! of square ones (the inline form would take them).
@@ -14,19 +16,19 @@
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
 //! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
 
-use aula_contract::NarrationLanguage;
-use aula_diagnostic::{Diagnostic, Location};
+use aula_contract::{NarrationLanguage, WordSounds};
+use aula_diagnostic::{Diagnostic, Location, plural};
 use aula_stage::SayPart;
 use aula_voice_g2p::ipa;
-use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
+use aula_voice_g2p::spoken::{
+    self, Language, OPENING, Said, Sure, has_inline_form, inline_form, is_end_mark, marks,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::say::SpokenPart;
-use crate::text::Reader;
 
-/// Each word, in lower case, and its sounds in the standard IPA: the stress mark is before the syllable. [`ipa::symbols`]
-/// changes them into the symbols of the voices of aula. The match has any case. The standard is British English, as a
+/// Each word, in lower case, and its sounds in the standard IPA: the stress mark is before the syllable. The match has any case. The standard is British English, as a
 /// teacher says the word in a lesson.
 const WORDS: &[(&str, &str)] = &[
     // "arc cos", "arc sine", "arc tan", not "arcoz", "arksin", "arktan".
@@ -156,36 +158,36 @@ const CASED: &[(&str, &str)] = &[
     ("QUIC", "ˈkwɪk"),
 ];
 
-/// The phonemes of a word of the tables, in the symbols of the English G2P.
-fn phonemes_of(word: &str) -> Option<String> {
+/// The sounds of a word of the tables.
+fn sounds_of(word: &str) -> Option<&'static str> {
     let (_, sounds) = CASED
         .iter()
         .find(|(w, _)| *w == word)
         .or_else(|| WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)))?;
-    Some(ipa::symbols(Language::English, sounds).expect("a word of the tables has English sounds"))
+    Some(sounds)
 }
 
-/// The phonemes of a word of the tables, or of the plural of one that ends in a capital letter
+/// The sounds of a word of the tables, or of the plural of one that ends in a capital letter
 /// (`IDEs`, `GUIDs`).
 fn entry(word: &str) -> Option<String> {
-    if let Some(p) = phonemes_of(word) {
-        return Some(p);
+    if let Some(sounds) = sounds_of(word) {
+        return Some(sounds.to_owned());
     }
     let stem = word.strip_suffix('s')?;
     if !stem.ends_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }
-    let p = phonemes_of(stem)?;
-    Some(format!("{p}{}", possessive(&p)))
+    sounds_of(stem).map(with_s)
 }
 
-/// The phonemes of the possessive `'s` after `phonemes`.
-fn possessive(phonemes: &str) -> &'static str {
-    match phonemes.chars().last() {
+/// `sounds`, in the standard IPA, with those of the possessive `'s`. `tʃ` and `dʒ` end as `ʃ` and `ʒ` do.
+fn with_s(sounds: &str) -> String {
+    let end = match sounds.chars().last() {
         Some(c) if "ptkfθ".contains(c) => "s",
         Some(c) if "szʃʒʧʤ".contains(c) => "ɪz",
         _ => "z",
-    }
+    };
+    format!("{sounds}{end}")
 }
 
 /// One word of the text and its possessive `'s` (or nothing): the word as the G2P must read it.
@@ -194,7 +196,7 @@ fn possessive(phonemes: &str) -> &'static str {
 fn word(word: &str, s: &str, inline: bool) -> String {
     match entry(word) {
         Some(p) if inline && s.is_empty() => format!("[{word}](/{p}/)"),
-        Some(p) if inline => format!("[{word}{s}](/{p}{}/)", possessive(&p)),
+        Some(p) if inline => format!("[{word}{s}](/{}/)", with_s(&p)),
         _ => format!("{word}{s}"),
     }
 }
@@ -270,18 +272,17 @@ impl FrontEnd {
     }
 }
 
-/// The text as the narrator of `front_end` reads it: the words of the spoken step, then, in
-/// English, each word of the tables in the inline form. An English word of the tables with a digit
-/// in it (`ipv4`) gets its inline form first, so the step does not read its digit. A word that has
-/// the inline form already (a `pronounce` word of a `say`, whose phonemes can have spaces) stays as
-/// it is.
-pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
+/// What is said for each of `words`, the written words of a text: the words of the spoken step, then, in English, each word
+/// of the tables in the inline form. An English word of the tables with a digit in it (`ipv4`) gets its inline form first,
+/// so the step does not read its digit. A word that has the inline form already (a reading of the author) stays as it is,
+/// but the possessive `'s` after it goes inside.
+fn said(words: &[&str], front_end: FrontEnd) -> Vec<String> {
     let english = front_end == FrontEnd::British;
     let with_digit = |w: &str| {
         let (lead, core, trail) = marks(w);
         let digit = english && core.contains(|c: char| c.is_ascii_digit());
         match entry(core).filter(|_| digit) {
-            Some(p) => format!("{lead}[{core}](/{p}/){trail}"),
+            Some(p) => format!("{lead}{}{trail}", inline(core, &p)),
             None => w.to_string(),
         }
     };
@@ -292,62 +293,214 @@ pub(crate) fn say(text: &str, front_end: FrontEnd) -> String {
             w.to_string()
         }
     };
-    spoken::say_text(text, &aula_stage::words(text), front_end.language(), with_digit, in_tables)
+    let mut said = spoken::say_words(words, front_end.language(), with_digit, in_tables);
+    if front_end.has_possessive() {
+        for word in said.iter_mut().filter(|word| has_inline_form(word)) {
+            *word = with_possessives(word);
+        }
+    }
+    said
 }
 
-/// `text` with each inline form `[word](/phonemes/)` replaced by its word.
-pub(crate) fn written_words(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(open) = rest.find('[') {
-        out.push_str(&rest[..open]);
-        let tail = &rest[open..];
-        let form = tail.find("](/").and_then(|mid| {
-            let end = tail[mid + 3..].find("/)")?;
-            Some((mid, mid + 3 + end + 2))
-        });
-        match form.filter(|(mid, _)| !tail[1..*mid].contains(char::is_whitespace)) {
-            Some((mid, end)) => {
-                out.push_str(&tail[1..mid]);
-                rest = &tail[end..];
-            }
-            None => {
-                out.push('[');
-                rest = &tail[1..];
+/// The text as the narrator of `front_end` reads it: its words as they are said ([`said`]), with the phonemes of each word in
+/// the inline form.
+///
+/// # Errors
+///
+/// The language does not have a sound of an inline form.
+pub(crate) fn say(text: &str, front_end: FrontEnd) -> Result<String, Diagnostic> {
+    let words = aula_stage::words(text);
+    let mut said = said(&words, front_end);
+    if said == words && !text.contains('[') {
+        return Ok(text.to_owned());
+    }
+    said.retain(|word| !word.is_empty());
+    let mut out = String::new();
+    for part in parts(&said.join(" ")) {
+        match part {
+            Part::Text(text) => out.push_str(text),
+            Part::Word { word, sounds } => {
+                let phonemes = ipa::symbols(front_end.language(), sounds)
+                    .map_err(|why| Diagnostic::error(format!("the reading of {word:?}: {why}")))?;
+                out.push_str(&inline(word, &phonemes));
             }
         }
     }
-    out.push_str(rest);
-    out
+    Ok(out)
 }
 
-/// The text that a voice that reads text speaks for each word of a cue (#934): `words` has, for
-/// each written word, the words of its `{ say }` reading or the written word. It is the spoken
-/// step of the language of `front_end` over the whole cue (#1541), so a form of two written
-/// words (`R$ 20`) is read in one piece: the sign has no words, and the number has all of them.
-/// A word of `WORDS` or `CASED` stays as written, since such a voice cannot speak phonemes.
-pub(crate) fn plain(words: &[String], front_end: FrontEnd) -> Vec<String> {
-    let tokens: Vec<(usize, &str)> = words
-        .iter()
-        .enumerate()
-        .flat_map(|(i, w)| aula_stage::words(w).into_iter().map(move |t| (i, t)))
-        .collect();
-    // No table word gets an inline form here: a voice that reads text says `ipv4` as the step
-    // writes it ("ipv four").
-    let said =
-        spoken::spoken(&tokens.iter().map(|(_, t)| *t).collect::<Vec<_>>(), front_end.language());
-    let mut out = vec![String::new(); words.len()];
-    for ((i, _), s) in tokens.iter().zip(said) {
-        let s = written_words(&s);
-        if s.is_empty() {
+/// The inline form of `word` with `sounds`.
+pub(crate) fn inline(word: &str, sounds: &str) -> String {
+    format!("[{word}](/{sounds}/)")
+}
+
+/// A part of a text.
+#[derive(Clone, Copy)]
+enum Part<'a> {
+    Text(&'a str),
+    /// A word in the inline form.
+    Word {
+        word: &'a str,
+        sounds: &'a str,
+    },
+}
+
+/// The parts of `text`, in order. Two texts are never one after the other.
+fn parts(text: &str) -> Vec<Part<'_>> {
+    let mut out = Vec::new();
+    // Where the open text starts.
+    let (mut start, mut at) = (0, 0);
+    while let Some(open) = text[at..].find('[') {
+        at += open;
+        let Some((word, sounds, length)) = inline_form(&text[at..]) else {
+            at += 1;
             continue;
+        };
+        if start < at {
+            out.push(Part::Text(&text[start..at]));
         }
-        if !out[*i].is_empty() {
-            out[*i].push(' ');
-        }
-        out[*i].push_str(&s);
+        out.push(Part::Word { word, sounds });
+        at += length;
+        start = at;
+    }
+    if start < text.len() {
+        out.push(Part::Text(&text[start..]));
     }
     out
+}
+
+/// `text` with each possessive `'s` that comes after an inline form in that form: `[nginx](/…/)'s` is `[nginx's](/…/)`.
+fn with_possessives(text: &str) -> String {
+    let parts = parts(text);
+    let s_at = |i: usize| match parts.get(i) {
+        Some(Part::Text(after)) => possessive_at(after),
+        _ => "",
+    };
+    let mut out = String::with_capacity(text.len());
+    for (i, part) in parts.iter().enumerate() {
+        match *part {
+            // A text that is not the first part comes after a word.
+            Part::Text(text) => out.push_str(if i > 0 { &text[s_at(i).len()..] } else { text }),
+            Part::Word { word, sounds } if s_at(i + 1).is_empty() => {
+                out.push_str(&inline(word, sounds));
+            }
+            Part::Word { word, sounds } => {
+                out.push_str(&inline(&format!("{word}{}", s_at(i + 1)), &with_s(sounds)));
+            }
+        }
+    }
+    out
+}
+
+/// `text` with each inline form `[word](/sounds/)` replaced by its word.
+pub(crate) fn written_words(text: &str) -> String {
+    let written = |part| match part {
+        Part::Text(text) => text,
+        Part::Word { word, .. } => word,
+    };
+    parts(text).into_iter().map(written).collect()
+}
+
+/// What a speech server gets for the written words of a cue.
+#[derive(Default)]
+pub(crate) struct ServerText {
+    /// The text of each written word: the words of the spoken step, or the word itself when it has a reading. A form of two
+    /// written words (`R$ 20`) is read in one piece: the sign has no words, and the number has all of them.
+    pub(crate) words: Vec<String>,
+    /// The sounds of each word that has a reading, of the author or of the tables. Its place is that in all of `words`: the
+    /// parts between the spaces.
+    pub(crate) ipa: Vec<WordSounds>,
+}
+
+/// What a speech server gets for `words`, the written words of a cue. Each voice says the same words: the voices of aula
+/// read [`said`] too.
+pub(crate) fn for_server(words: &[&str], front_end: FrontEnd) -> ServerText {
+    let mut out = ServerText::default();
+    let mut before = 0;
+    for said in said(words, front_end) {
+        let parts = parts(&said);
+        let mut text = String::new();
+        for (i, part) in parts.iter().enumerate() {
+            match *part {
+                Part::Text(joint) => text.push_str(&apart(joint, i > 0, i + 1 < parts.len())),
+                Part::Word { word, sounds } => {
+                    text.push_str(word);
+                    // Its opening marks are already there, in the same place.
+                    let word = before + text.split_whitespace().count() as u32;
+                    out.ipa.push(WordSounds { word, sounds: sounds.to_owned() });
+                }
+            }
+        }
+        before += text.split_whitespace().count() as u32;
+        out.words.push(text);
+    }
+    out
+}
+
+/// `text`, which has a word with sounds before it (`after`) or after it (`before`). A place in the text of a speech server
+/// has all the sounds of its word, so another word that is joined to it (`OS-level`, `TCP/IP`) gets a space. Marks stay
+/// with their word.
+fn apart(text: &str, after: bool, before: bool) -> String {
+    let gap = |joint: &str| {
+        if joint.contains(char::is_whitespace) {
+            return joint.to_owned();
+        }
+        let close = joint.trim_end_matches(|c| OPENING.contains(c));
+        format!("{} {}", close.trim_matches(['-', '/']), &joint[close.len()..])
+    };
+    let Some(first) = text.find(char::is_alphanumeric) else {
+        return if after && before { gap(text) } else { text.to_owned() };
+    };
+    let last = text.trim_end_matches(|c: char| !c.is_alphanumeric()).len();
+    let (lead, trail) = (&text[..first], &text[last..]);
+    let lead = if after { gap(lead) } else { lead.to_owned() };
+    let trail = if before { gap(trail) } else { trail.to_owned() };
+    format!("{lead}{}{trail}", &text[first..last])
+}
+
+/// What a person hears for each of `words`: a word with a reading is its sounds, which have a space between two spoken
+/// words.
+pub(crate) fn heard(words: &[&str], front_end: FrontEnd) -> Vec<String> {
+    let part = |part| match part {
+        Part::Text(text) => text,
+        Part::Word { sounds, .. } => sounds,
+    };
+    said(words, front_end).iter().map(|said| parts(said).into_iter().map(part).collect()).collect()
+}
+
+/// The words of a sentence that a program sends to a speech server, in the form of a cue: `text`, with the sounds `ipa`.
+///
+/// # Errors
+///
+/// A place that is not in the text, that is only a mark or that comes two times, and sounds that the language does not have.
+pub(crate) fn of_server(
+    text: &str,
+    ipa: &[WordSounds],
+    front_end: FrontEnd,
+) -> Result<Vec<String>, Diagnostic> {
+    // A square bracket of the text is never the start of an inline form.
+    let text = text.replace('[', "(").replace(']', ")");
+    let mut words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
+    let count = plural(words.len(), "word", "words");
+    for WordSounds { word: place, sounds } in ipa {
+        let word = place.checked_sub(1).and_then(|place| words.get_mut(place as usize));
+        let Some(word) = word else {
+            let message = format!("`ipa` has the word {place}, and the text has {count}");
+            return Err(Diagnostic::error(message));
+        };
+        if has_inline_form(word) {
+            return Err(Diagnostic::error(format!("`ipa` has the word {place} two times")));
+        }
+        let (lead, core, trail) = marks(word);
+        if core.is_empty() {
+            let message = format!("the word {place} of the text, {word:?}, is only a mark");
+            return Err(Diagnostic::error(message));
+        }
+        let sounds = reading(sounds, front_end)
+            .map_err(|why| Diagnostic::error(format!("the sounds of {core:?}: {why}")))?;
+        *word = format!("{lead}{}{trail}", inline(core, &sounds));
+    }
+    Ok(words)
 }
 
 /// The middle of a token: the token with no marks around it and no possessive `'s`.
@@ -388,12 +541,12 @@ pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
 pub struct LexiconEntry {
     /// The written word.
     pub word: String,
-    /// The words that the narrator says for it.
-    pub say: String,
+    /// Its sounds, in the International Phonetic Alphabet.
+    pub ipa: String,
 }
 
 /// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
-/// project and its reading. The narrator speaks a word of it as a `pronounce` word: the
+/// project and its sounds. The narrator speaks a word of it as a `pronounce` word: the
 /// script splits each `say` at its words (`Project::split`), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in the
 /// inline form.
@@ -404,19 +557,10 @@ pub struct LexiconEntry {
 /// of a sentence).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Project {
-    /// Each key and its reading.
-    words: Vec<(String, Reading)>,
+    /// Each key and its sounds.
+    words: Vec<(String, String)>,
     /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
     possessive: bool,
-}
-
-/// The reading of a word of the project lexicon.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Reading {
-    /// The words of its `say`, for a voice that reads text.
-    said: String,
-    /// The phonemes of `said`, for the voices of `aula`.
-    phonemes: String,
 }
 
 /// True when `key` can be a key of the project lexicon: one word with no space, no square
@@ -434,48 +578,43 @@ fn capital(word: &str) -> String {
 }
 
 impl Project {
-    /// The lexicon of `words` (a key and its reading), for text of `front_end`. A later key replaces
+    /// The lexicon of `words` (a key and its sounds), for text of `front_end`. A later key replaces
     /// an earlier one, as in a JavaScript object.
-    fn new(words: Vec<(String, Reading)>, front_end: FrontEnd) -> Project {
+    fn new(words: Vec<(String, String)>, front_end: FrontEnd) -> Project {
         Project { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
     }
 
-    /// The reading of `word`: its key, or the key in lower case of a word with a capital first
+    /// The sounds of `word`: its key, or the key in lower case of a word with a capital first
     /// letter.
-    fn find(&self, word: &str) -> Option<&Reading> {
+    fn find(&self, word: &str) -> Option<&String> {
         let same = self.words.iter().find(|(w, _)| w == word);
         let capitalised = || {
             self.words
                 .iter()
                 .find(|(w, _)| w.starts_with(|c: char| c.is_lowercase()) && capital(w) == word)
         };
-        same.or_else(capitalised).map(|(_, reading)| reading)
+        same.or_else(capitalised).map(|(_, sounds)| sounds)
     }
 
-    /// The reading of the middle of a token (the token with no marks): a word of the lexicon,
-    /// or a word of the lexicon with its possessive `'s` (in its phonemes and its words).
-    fn reading(&self, core: &str) -> Option<Reading> {
-        if let Some(reading) = self.find(core) {
-            return Some(reading.clone());
+    /// The sounds of the middle of a token (the token with no marks): a word of the lexicon,
+    /// or a word of the lexicon with its possessive `'s`.
+    fn sounds(&self, core: &str) -> Option<String> {
+        if let Some(sounds) = self.find(core) {
+            return Some(sounds.clone());
         }
         if !self.possessive {
             return None;
         }
         let s = core.char_indices().rev().nth(1).map(|(i, _)| i)?;
-        let stem = &core[..s];
-        let Reading { said, phonemes } =
-            self.find(stem).filter(|_| possessive_at(&core[s..]).len() == core.len() - s)?;
-        Some(Reading {
-            said: format!("{said}{}", &core[s..]),
-            phonemes: format!("{phonemes}{}", possessive(phonemes)),
-        })
+        let sounds = self.find(&core[..s])?;
+        (possessive_at(&core[s..]).len() == core.len() - s).then(|| with_s(sounds))
     }
 
-    /// The parts of `text`: plain text (none), and each word of the lexicon with its reading.
+    /// The parts of `text`: plain text (none), and each word of the lexicon with its sounds.
     /// The parts in order are `text`. A word in the inline form (a `pronounce` word) stays
     /// in the plain text.
-    pub(crate) fn split(&self, text: &str) -> Vec<(String, Option<Reading>)> {
-        let mut out: Vec<(String, Option<Reading>)> = Vec::new();
+    pub(crate) fn split(&self, text: &str) -> Vec<(String, Option<String>)> {
+        let mut out: Vec<(String, Option<String>)> = Vec::new();
         let mut plain = String::new();
         let mut at = 0;
         for t in aula_stage::words(text) {
@@ -484,9 +623,8 @@ impl Project {
             plain.push_str(&text[at..start]);
             at = start + t.len();
             let (lead, core, trail) = marks(t);
-            let found = (!core.is_empty() && !aula_stage::has_inline_form(t))
-                .then(|| self.reading(core))
-                .flatten();
+            let found =
+                (!core.is_empty() && !has_inline_form(t)).then(|| self.sounds(core)).flatten();
             match found {
                 Some(p) => {
                     plain.push_str(lead);
@@ -536,149 +674,161 @@ impl FrontEnd {
     }
 }
 
-/// The reading `say` with the front end of the narrator of its language (this lexicon of the
-/// language, then its G2P). Only the symbols of the token table stay, as the narrator keeps only
-/// those.
-fn reading(say: &str, reader: &mut Reader<'_>) -> Result<Reading, Diagnostic> {
-    let phonemes = reader.phonemes(say)?;
-    let phonemes: String =
-        phonemes.chars().filter(|&c| aula_voice_tts::tokens::is_phoneme(c)).collect();
-    Ok(Reading { said: say.trim().to_string(), phonemes: phonemes.trim().to_string() })
+/// The sounds `ipa` of a reading, with one space between two spoken words, or why the narrator of `front_end` cannot speak
+/// them.
+fn reading(ipa: &str, front_end: FrontEnd) -> Result<String, String> {
+    ipa::symbols(front_end.language(), ipa)?;
+    Ok(ipa.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
-/// The spoken parts of one part of a `say` (a `say` item, the title or a heading). The words of a
-/// reading become phonemes here (`reading`). So the spoken text has one inline form for
-/// the written word, and the word times keep the written word as one word. Plain text is split at
-/// the words of the project lexicon: each is a `pronounce` word. A reading that the front end cannot
-/// read is the error.
+/// The error of the reading of `word` in `place`, which starts its text and its code.
+fn bad_reading(place: &str, word: &str, why: &str) -> Diagnostic {
+    Diagnostic::error(format!("{place}: the reading of {word:?}: {why}"))
+        .code(format!("{place}-ipa"))
+        .hint("give all the sounds of the word in the International Phonetic Alphabet: { ipa: \"…\" }")
+}
+
+/// The spoken parts of one part of a `say` (a `say` item, the title or a heading). Plain text is split at
+/// the words of the project lexicon: each is a `pronounce` word. A reading with a sound that the language does not have is
+/// the error.
 pub(crate) fn spoken_parts(
     part: &SayPart,
     lexicon: &Project,
-    reader: &mut Reader<'_>,
+    front_end: FrontEnd,
 ) -> Result<Vec<SpokenPart>, Diagnostic> {
-    let pronounce =
-        |written, Reading { said, phonemes }| SpokenPart::Pronounce { written, phonemes, said };
-    if let Some(say) = &part.say {
-        return Ok(vec![pronounce(part.text.clone(), reading(say, reader)?)]);
+    let written = &part.text;
+    if let Some(ipa) = &part.ipa {
+        let sounds =
+            reading(ipa, front_end).map_err(|why| bad_reading("pronounce", written, &why))?;
+        return Ok(vec![SpokenPart::Pronounce { written: written.clone(), sounds }]);
     }
-    let parts = lexicon.split(&part.text).into_iter().map(|(text, reading)| match reading {
-        Some(reading) => pronounce(text, reading),
+    let parts = lexicon.split(written).into_iter().map(|(text, sounds)| match sounds {
+        Some(sounds) => SpokenPart::Pronounce { written: text, sounds },
         None => SpokenPart::Text(text),
     });
     Ok(parts.collect())
 }
 
-/// The project lexicon of `entries` with the readings of `reader`, and the problems of its entries, at `place`. An entry
+/// The project lexicon of `entries`, and the problems of its entries, at `place`. An entry
 /// with a problem is left out of the lexicon.
 pub(crate) fn project(
     entries: &[LexiconEntry],
     place: &Location,
-    reader: &mut Reader<'_>,
+    front_end: FrontEnd,
 ) -> (Project, Vec<Diagnostic>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
-    for LexiconEntry { word, say } in entries {
-        let error = |code: &str, message: String| {
-            Diagnostic::error(format!("lexicon: {message}")).code(code).at(place.clone())
-        };
+    for LexiconEntry { word, ipa } in entries {
         if !is_project_key(word) {
-            problems.push(error("lexicon-key", format!("the key {word:?} is not one word")).hint(
+            let key = Diagnostic::error(format!("lexicon: the key {word:?} is not one word"));
+            problems.push(key.code("lexicon-key").at(place.clone()).hint(
                 "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
             ));
             continue;
         }
-        match reading(say, reader) {
-            Ok(reading) if reading.phonemes.is_empty() => problems.push(
-                error(
-                    "lexicon-empty-reading",
-                    format!("the reading of {word:?} has no spoken words"),
-                )
-                .hint("give the words that the narrator must say: { say: \"…\" }"),
-            ),
-            Ok(reading) => words.push((word.clone(), reading)),
-            Err(e) => problems.push(error(
-                e.code.as_deref().unwrap_or("lexicon-reading"),
-                format!("the reading of {word:?}: {}", e.message),
-            )),
+        match reading(ipa, front_end) {
+            Ok(sounds) => words.push((word.clone(), sounds)),
+            Err(why) => problems.push(bad_reading("lexicon", word, &why).at(place.clone())),
         }
     }
-    (Project::new(words, reader.front_end), problems)
+    (Project::new(words, front_end), problems)
 }
 
 #[cfg(test)]
-mod plain_tests {
-    use super::{FrontEnd, plain};
+mod server_tests {
+    use super::{FrontEnd, for_server, of_server};
 
-    fn of(words: &[&str], front_end: FrontEnd) -> Vec<String> {
-        plain(&words.iter().map(|w| w.to_string()).collect::<Vec<_>>(), front_end)
+    /// The text of `words`, with `|` between two written words, and each word that has sounds with its place.
+    fn of(text: &str, front_end: FrontEnd) -> (String, Vec<(u32, String)>) {
+        let server = for_server(&aula_stage::words(text), front_end);
+        let ipa = server.ipa.into_iter().map(|one| (one.word, one.sounds)).collect();
+        (server.words.join("|"), ipa)
     }
 
     #[test]
-    fn the_step_says_its_words_and_a_table_word_stays_written() {
-        assert_eq!(
-            of(
-                &["It", "takes", "50", "ms,", "see", "package.json.", "The", "config", "->", "x."],
-                FrontEnd::British
+    fn a_word_with_a_reading_keeps_its_spelling_and_its_place_is_after_the_words_of_the_numbers() {
+        for (text, said, ipa) in [
+            ("It takes 50 ms -> x.", "It|takes|fifty|milliseconds|arrow|x.", &[][..]),
+            // A word of the author, with its marks, after a number of two words.
+            (
+                "The 42 files, ([nginx](/ˈɛndʒɪn ˈɛks/)), run.",
+                "The|forty two|files,|(nginx),|run.",
+                &[(5, "ˈɛndʒɪn ˈɛks")],
             ),
-            [
-                "It",
-                "takes",
-                "fifty",
-                "milliseconds,",
-                "see",
-                "package dot json.",
-                "The",
-                "config",
-                "arrow",
-                "x."
-            ]
-        );
-    }
-
-    #[test]
-    fn a_say_reading_is_said_as_its_words() {
-        assert_eq!(
-            of(&["The", "Gee Bee", "drive."], FrontEnd::British),
-            ["The", "Gee Bee", "drive."]
-        );
-    }
-
-    #[test]
-    fn a_table_word_with_a_digit_has_no_digit_in_the_plain_text() {
-        assert_eq!(
-            of(&["the", "ipv4", "address"], FrontEnd::British),
-            ["the", "ipv four", "address"]
-        );
+            // Two spoken words are one place.
+            ("An [I/O](/ˌaɪ ˈəʊ/) call.", "An|I/O|call.", &[(2, "ˌaɪ ˈəʊ")]),
+            // The words of the tables: alone, with a digit, and in a word that the step writes as three.
+            (
+                "The JSON, ipv4 and package.json files.",
+                "The|JSON,|ipv4|and|package dot json|files.",
+                &[(2, "ˈdʒeɪsən"), (3, "ˌaɪˌpiːˈviː ˈfɔː"), (7, "ˈdʒeɪsən")],
+            ),
+            // The possessive is a part of the word.
+            (
+                "[nginx](/ˈɛndʒɪn ˈɛks/)'s and [George](/ˈdʒɔːdʒ/)’s, and JSON's.",
+                "nginx's|and|George’s,|and|JSON's.",
+                &[(1, "ˈɛndʒɪn ˈɛksɪz"), (3, "ˈdʒɔːdʒɪz"), (5, "ˈdʒeɪsənz")],
+            ),
+            // A word joined to a word with sounds gets its own place.
+            (
+                "An OS-level, \"json-yaml\" [TCP](/ˌtiːˌsiːˈpiː/)/[IP](/ˌaɪˈpiː/) link.",
+                "An|OS level,|\"json yaml\"|TCP IP|link.",
+                &[
+                    (2, "ˌəʊˈɛs"),
+                    (4, "ˈdʒeɪsən"),
+                    (5, "ˈjæməl"),
+                    (6, "ˌtiːˌsiːˈpiː"),
+                    (7, "ˌaɪˈpiː"),
+                ],
+            ),
+            ("A non-([OS](/ˌəʊˈɛs/)) thing.", "A|non (OS)|thing.", &[(3, "ˌəʊˈɛs")]),
+        ] {
+            let ipa = ipa.iter().map(|(word, sounds)| (*word, (*sounds).to_owned())).collect();
+            assert_eq!(of(text, FrontEnd::British), (said.to_owned(), ipa), "{text}");
+        }
     }
 
     #[test]
     fn an_amount_of_two_words_is_read_in_one_piece() {
-        assert_eq!(
-            of(&["custa", "R$", "20."], FrontEnd::Portuguese),
-            ["custa", "", "vinte reais."]
-        );
-        assert_eq!(of(&["cuesta", "$", "20"], FrontEnd::Spanish), ["cuesta", "", "veinte pesos"]);
+        let ipa = vec![(4, "ˈtʃaw".to_owned())];
+        let said = of("custa R$ 20. [Ciao](/ˈtʃaw/)", FrontEnd::Portuguese);
+        assert_eq!(said, ("custa||vinte reais.|Ciao".to_owned(), ipa.clone()));
+        let said = of("cuesta $ 20 [Ciao](/ˈtʃaw/)", FrontEnd::Spanish);
+        assert_eq!(said, ("cuesta||veinte pesos|Ciao".to_owned(), ipa));
+    }
+
+    /// aula-cloud is a speech server that gets what aula sends.
+    #[test]
+    fn a_speech_server_reads_what_aula_sends() {
+        for text in [
+            "The 42 files, ([nginx](/ˈɛndʒɪn ˈɛks/)), run.",
+            "[nginx](/ˈɛndʒɪn ˈɛks/)'s OS-level \"JSON\" is package.json.",
+        ] {
+            let words = aula_stage::words(text);
+            let sent = for_server(&words, FrontEnd::British);
+            let text = sent.words.join(" ");
+            let read = of_server(&text, &sent.ipa, FrontEnd::British).unwrap();
+            let words: Vec<&str> = read.iter().map(String::as_str).collect();
+            let again = for_server(&words, FrontEnd::British);
+            assert_eq!((again.words.join(" "), again.ipa), (text, sent.ipa));
+        }
     }
 }
 
 #[cfg(test)]
 mod project_tests {
-    use super::{FrontEnd, Project, Reading, is_project_key};
+    use super::{FrontEnd, Project, inline, is_project_key};
 
-    fn reading(said: &str, phonemes: &str) -> Reading {
-        Reading { said: said.into(), phonemes: phonemes.into() }
-    }
-
-    /// The English lexicon of `words`: a key and its phonemes.
+    /// The English lexicon of `words`: a key and its sounds.
     fn lexicon(words: &[(&str, &str)]) -> Project {
-        let words = words.iter().map(|(w, p)| (w.to_string(), reading("words", p))).collect();
+        let words = words.iter().map(|(w, p)| (w.to_string(), p.to_string())).collect();
         Project::new(words, FrontEnd::British)
     }
 
-    /// `text` with each word of `lexicon` in the inline form `[word](/phonemes/)`.
+    /// `text` with each word of `lexicon` in the inline form `[word](/sounds/)`.
     fn apply(lexicon: &Project, text: &str) -> String {
-        let part = |(t, reading): (String, Option<Reading>)| match reading {
-            Some(Reading { phonemes, .. }) => format!("[{t}](/{phonemes}/)"),
+        let part = |(t, sounds): (String, Option<String>)| match sounds {
+            Some(sounds) => inline(&t, &sounds),
             None => t,
         };
         lexicon.split(text).into_iter().map(part).collect()
@@ -746,9 +896,9 @@ mod project_tests {
             p.split("So (aula's) GB."),
             vec![
                 ("So (".to_string(), None),
-                ("aula's".to_string(), Some(reading("words's", "ˈaʊləz"))),
+                ("aula's".to_string(), Some("ˈaʊləz".to_string())),
                 (") ".to_string(), None),
-                ("GB".to_string(), Some(reading("words", "ɡɹˈeɪt bɹˈɪtən"))),
+                ("GB".to_string(), Some("ɡɹˈeɪt bɹˈɪtən".to_string())),
                 (".".to_string(), None),
             ]
         );
@@ -758,12 +908,12 @@ mod project_tests {
 
     #[test]
     fn a_word_has_a_possessive_only_in_english() {
-        let words = vec![("Felix".to_string(), reading("fee-lix", "fˈilɪks"))];
+        let words = vec![("Felix".to_string(), "fˈilɪks".to_string())];
         let portuguese = Project::new(words.clone(), FrontEnd::Portuguese);
         assert_eq!(apply(&portuguese, "Felix's Felix"), "Felix's [Felix](/fˈilɪks/)");
         assert_eq!(
             Project::new(words, FrontEnd::British).split("Felix's"),
-            vec![("Felix's".to_string(), Some(reading("fee-lix's", "fˈilɪksɪz")))]
+            vec![("Felix's".to_string(), Some("fˈilɪksɪz".to_string()))]
         );
     }
 
@@ -791,7 +941,7 @@ mod tests {
     use super::{CASED, FrontEnd, WORDS, ambiguous, middle};
 
     fn apply(text: &str) -> String {
-        super::say(text, FrontEnd::British)
+        super::say(text, FrontEnd::British).unwrap()
     }
 
     #[test]
@@ -807,8 +957,8 @@ mod tests {
         );
         for front_end in [FrontEnd::Portuguese, FrontEnd::Spanish] {
             assert_eq!(
-                super::say("o [Docker](/dˈɔkeʁ/) aqui", front_end),
-                "o [Docker](/dˈɔkeʁ/) aqui"
+                super::say("o [Docker](/ˈdokeɾ/) aqui", front_end).unwrap(),
+                "o [Docker](/dˈokeɾ/) aqui"
             );
         }
     }
@@ -829,7 +979,7 @@ mod tests {
                 FrontEnd::Spanish,
             ),
         ] {
-            let said = super::say(text, front_end);
+            let said = super::say(text, front_end).unwrap();
             assert!(!said.contains(|c: char| c.is_ascii_digit()), "{said}");
         }
     }
@@ -837,7 +987,7 @@ mod tests {
     #[test]
     fn a_word_of_the_tables_with_a_digit_keeps_its_phonemes() {
         assert_eq!(apply("the ipv4 address"), "the [ipv4](/ˌaɪpˌiːvˈiː fˈɔː/) address");
-        assert_eq!(super::say("o ipv4", FrontEnd::Portuguese), "o ipv quatro");
+        assert_eq!(super::say("o ipv4", FrontEnd::Portuguese).unwrap(), "o ipv quatro");
     }
 
     #[test]

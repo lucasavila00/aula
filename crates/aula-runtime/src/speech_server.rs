@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use aula_contract::{Dollars, SPEECH_COST, ServerVoice, SpeechRequest};
+use aula_contract::{Dollars, SPEECH_COST, ServerVoice, SpeechRequest, SpokenSentence};
 use aula_diagnostic::{Diagnostic, plural};
 use aula_site::catalog::server_voices;
 use reqwest::header::{HeaderMap, RETRY_AFTER};
@@ -209,10 +209,17 @@ impl SpeechServer {
         Ok(server_voices(&body).map_err(wrong)?)
     }
 
-    /// Asks for the sound of `text` by `voice`. `busy` is that of the last `Later` of the sentence. Ask again only after
+    /// Asks for the sound of `sentence` by `voice`. `busy` is that of the last `Later` of the sentence. Ask again only after
     /// `Answer::Later`: after another failure, the provider of the voice can already have taken the money.
-    pub async fn sound(&self, voice: &str, text: &str, busy: Duration) -> Result<Answer, Failed> {
-        let request = SpeechRequest { voice: voice.to_owned(), text: text.to_owned() };
+    pub async fn sound(
+        &self,
+        voice: &str,
+        sentence: &SpokenSentence,
+        busy: Duration,
+    ) -> Result<Answer, Failed> {
+        let SpokenSentence { plain: text, ipa, .. } = sentence;
+        let request =
+            SpeechRequest { voice: voice.to_owned(), text: text.clone(), ipa: ipa.clone() };
         let request = serde_json::to_vec(&request).map_err(|why| broken(why.to_string()))?;
         let what = format!("the speech of \"{text}\" failed");
         let Response { status, headers, body } = self.asked("speech", Some(request), &what).await?;

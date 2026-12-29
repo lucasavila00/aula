@@ -25,7 +25,7 @@ test.for(["en", "pt-BR", "es"] as const)(
   { tags: ["program"], timeout: 30_000 },
   async (language) => {
     const tested = await pageEngine();
-    const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain }));
+    const sentences = TEXTS[language].map((plain) => ({ words: plain.split(" "), plain, ipa: [] }));
     const cues = sentences.map(({ words }) => ({ words, plain: words, sentences: [0] }));
     const speak = await programSpeech(language, cues);
     const saved = await savedSentences(language, TEXTS[language]);

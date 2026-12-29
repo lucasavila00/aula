@@ -80,7 +80,7 @@ pub const COST: &str = "0.0041";
 
 /// The request for the speech of `text`, as `Shared` keeps it.
 pub fn asked(text: &str) -> String {
-    let body = SpeechRequest { voice: "acme/zoey".to_owned(), text: text.to_owned() };
+    let body = SpeechRequest { voice: "acme/zoey".to_owned(), text: text.to_owned(), ipa: vec![] };
     format!("POST /speech {}", serde_json::to_string(&body).unwrap())
 }
 

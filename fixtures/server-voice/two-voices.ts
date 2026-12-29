@@ -9,8 +9,8 @@ const bar = (width: number) =>
     .moveTo([width / 2 - 3, 0]);
 
 export default AulaChapter({
-  id: "a-voice-that-reads-text",
-  heading: say`A voice that reads text`,
+  id: "a-voice-of-a-speech-server",
+  heading: say`A voice of a speech server`,
   metaphor: "a bar that grows with the words.",
   ambientMotion: "off",
   timeline: () => {
@@ -19,11 +19,11 @@ export default AulaChapter({
 
     return [
       paragraph(),
-      say`This narrator reads the words of each sentence, not their sounds.`,
+      say`This narrator comes from another server, and reads one sentence at a time.`,
       show`a short blue bar fades in``25%`((s) => {
         s.play(m.FadeIn(short));
       }),
-      say`It says ${pronounce("GB", { say: "gigabytes" })} as words, and aula gives each word its time.`,
+      say`It says ${pronounce("GB", { ipa: "ˈɡɪɡəˌbaɪts" })} with the sounds that it gets, and aula gives each word its time.`,
       show`the bar grows to the full width``50%`((s) => {
         s.play(m.Transform(short, long));
       }),

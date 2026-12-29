@@ -1,6 +1,6 @@
 //! The call for the voices and the speech of the speech servers of the install.
 
-use aula_contract::{Dollars, SPEECH_COST};
+use aula_contract::{Dollars, SPEECH_COST, WordSounds};
 use http::{HeaderValue, Response, StatusCode, header};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,6 +23,8 @@ pub enum AskSpeech {
         voice: String,
         /// The sentence.
         text: String,
+        /// The words of `text` that must have exact sounds.
+        ipa: Vec<WordSounds>,
     },
 }
 

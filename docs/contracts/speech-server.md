@@ -55,10 +55,29 @@ The body of `POST /speech` is a [`SpeechRequest`](../../crates/aula-contract/src
 
 ```bash
 curl http://localhost:8080/speech -o speech.wav \
-  --json '{ "voice": "acme/zoey", "text": "A bank owes deposits." }'
+  --json '{ "voice": "acme/zoey", "text": "Ask Nguyen first.", "ipa": [{ "word": 2, "sounds": "ˈwɪn" }] }'
 ```
 
-`text` is one sentence. A sentence has [22 spoken words](../adr/22-the-narrator-is-a-late-decision.md#the-rules) at most.
+```json
+{
+  "voice": "acme/zoey",
+  "text": "Ask Nguyen first.",
+  "ipa": [{ "word": 2, "sounds": "ˈwɪn" }]
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `text` | One sentence, as people write it. It has [22 spoken words](../adr/22-the-narrator-is-a-late-decision.md#the-rules) at most. |
+| `ipa` | The words that must have exact sounds. The list is always there, and can be empty. |
+| `word` | The place of the word in `text`, from 1. The words are the parts between the spaces. The marks around a word stay. |
+| `sounds` | All the sounds of the word, in the [International Phonetic Alphabet](https://en.wikipedia.org/wiki/International_Phonetic_Alphabet) (IPA). A stress mark is before its syllable. A space is between two spoken words: "json lines" for `JSONL`, for example. |
+
+**The server speaks each word of `ipa` with these sounds.** When its model or its provider wants another form, the server changes it: aula sends only this one. A server that cannot do it for a voice does not list the voice. For sounds that the voice cannot speak, the answer is `422` with a text that names them.
+
+- The words come from the author of the video, and from the lexicon of aula: `JSON` and `config`, for example.
+- `text` has no digit, except in a word of `ipa`: aula writes a number, a date and a unit as words first. The places count these words.
+- A possessive is a part of its word: `Nguyen's` has the sounds `ˈwɪnz`.
 
 | Answer | Meaning | What aula does |
 | --- | --- | --- |
@@ -148,7 +167,7 @@ The git + build server speaks the voices of aula itself, for example `aula/georg
 - `limits.speechRequestsAtOnce` is not for them. The server speaks as many sentences at the same time as its processor cores and [its free memory](../cloud/install.md#the-memory-of-the-server) permit. A sentence that waits for 30 seconds gets the answer `202`.
 - The next request for a sentence gets the sound, or waits for the same work. A stop of the server ends the sentences that wait: ask again.
 - The first sentence of a voice waits for the model files of the voice, which come from [the CDN files](cdn.md) of the install. When they do not come, the answer is `502`.
-- A text that is not one sentence, or that is too long, gets the answer `422`.
+- A text that is not one sentence, or that is too long, gets the answer `422`. So does an `ipa` that is not correct: a sound that the language does not have, or a place that is not in the text.
 
 ## The speech that is kept
 
@@ -157,9 +176,9 @@ This is for the voices of `speechServers`. The speech of a voice of aula is in t
 An install asks for a sentence one time, and keeps its sound in the volume `builds`, at `sounds/<hash>.wav`. The hash is the SHA-256, in lowercase hexadecimal, of this JSON, with no space and with the fields in this order:
 
 ```json
-{"text":"A bank owes deposits.","version":"1","voice":"acme/zoey"}
+{"ipa":[{"word":2,"sounds":"ˈwɪn"}],"text":"Ask Nguyen first.","version":"1","voice":"acme/zoey"}
 ```
 
-So it asks for the sentence again only when its text changes, or the `id` or the `version` of the voice. The hash does not have the server: a voice can move to another server and keep its sentences.
+With no such word, `ipa` is `[]`. So it asks for the sentence again only when its text or its `ipa` changes, or the `id` or the `version` of the voice. The hash does not have the server: a voice can move to another server and keep its sentences.
 
 An install also asks again for each sentence when [the volume is lost](../cloud/install.md#the-cost-of-a-lost-volume).

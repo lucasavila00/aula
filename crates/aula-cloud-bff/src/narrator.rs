@@ -97,7 +97,7 @@ pub async fn speech(
     let Ok(body) = to_bytes(body, NARRATION_SPEECH.most()).await else {
         return Ok(text(StatusCode::PAYLOAD_TOO_LARGE, "the body is too large for one sentence"));
     };
-    let SpeechRequest { voice, text: sentence } = match serde_json::from_slice(&body) {
+    let SpeechRequest { voice, text: sentence, ipa } = match serde_json::from_slice(&body) {
         Ok(request) => request,
         Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
     };
@@ -111,5 +111,6 @@ pub async fn speech(
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
     let (org, person) = (org.id.key().to_owned(), person.id.key().to_owned());
-    asked(server, "audio/wav", AskSpeech::Sentence { org, person, voice, text: sentence }).await
+    asked(server, "audio/wav", AskSpeech::Sentence { org, person, voice, text: sentence, ipa })
+        .await
 }

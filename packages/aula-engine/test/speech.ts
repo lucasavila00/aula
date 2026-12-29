@@ -1,16 +1,17 @@
 // The narration of a chapter from the speech of its sentences, for the tests. A person's narration is made in Rust
 // (crates/aula-narration).
 import { fault, type Narration } from "../src/index.ts";
-import type { Cue } from "../src/generated/narration.ts";
+import type { Cue, WordSounds } from "../src/generated/narration.ts";
 import { joinedSpeech, narrations } from "./page-engine.ts";
 
 /** The samples a second of the sound of a video. */
 const RATE = 48_000;
 
-/** A sentence to speak: its words, and its text. */
+/** A sentence to speak: its words, its text, and the words that have exact sounds. */
 export interface Sentence {
   words: readonly string[];
   plain: string;
+  ipa: readonly WordSounds[];
 }
 
 /** The speech of a sentence: its samples, and the sample where each of its words starts. */
@@ -35,14 +36,15 @@ export interface NarratedChapter {
   narration: Narration;
 }
 
-/** What a voice reads of a cue: its words, its plain words and the first word of each sentence. */
+/** What a voice reads of a cue with no exact sounds: its words, its plain words and the first word of each sentence. */
 export type CueText = Pick<Cue, "words" | "plain" | "sentences">;
 
-/** The sentences of `cue`: all that a voice gets. */
+/** The sentences of `cue`, a cue with no exact sounds: all that a voice gets. */
 export const cueSentences = ({ words, plain, sentences }: CueText): Sentence[] =>
   sentences.map((from, i) => ({
     words: words.slice(from, sentences[i + 1]),
     plain: plain.slice(from, sentences[i + 1]).join(" "),
+    ipa: [],
   }));
 
 /** The speech of `cue`, whose sentences `speak` gives. */

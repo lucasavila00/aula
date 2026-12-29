@@ -482,7 +482,7 @@ test(
       '      s.warn("test-warning", "a warning of a move");\n',
       "",
     );
-    const lexicon = { Vrelkin: { say: "vrélquin" }, nginx: { say: "engine xis" } };
+    const lexicon = { Vrelkin: { ipa: "ˈvɾɛwkĩ" }, nginx: { ipa: "ˈẽdʒĩ ˈʃis" } };
     const title = "O vídeo";
     await using project = await writtenProject({
       "aula.json": aulaJson(
@@ -500,7 +500,7 @@ test(
     expect(said(await project.run(["check"]))).toMatchInlineSnapshot(`
       "guessed/chapter.ts
         8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-          fix: write it as it sounds, in words: { say: "…" }, with pronounce or in the video lexicon
+          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
         8 note[unsure]: "nginx": aula is not sure how it sounds here
       guessed: 0 errors, 0 warnings, 2 notes
       project: 2 videos, 0 errors, 0 warnings, 2 notes
@@ -517,8 +517,8 @@ test(
   async () => {
     const says = [
       "A file named __init__, and the rest.",
-      'A file named ${pronounce("__init__", { say: "init" })}, and the rest.',
-      'A file named "${pronounce("_", { say: "init" })}", and the rest.',
+      'A file named ${pronounce("__init__", { ipa: "ɪˈnɪt" })}, and the rest.',
+      'A file named "${pronounce("_", { ipa: "ɪˈnɪt" })}", and the rest.',
       "A file named __, and the rest.",
     ];
     await using signs = await writtenProject({
@@ -531,9 +531,9 @@ test(
     expect(said(await signs.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-          fix: write the words, or \${pronounce("__init__", { say: "<your words>" })}
+          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
         8 note[unread]: "__": no rule reads this number or sign, and the voice says nothing for it
-          fix: write the words, or \${pronounce("__", { say: "<your words>" })}
+          fix: write the words, or \${pronounce("__", { ipa: "<its sounds>" })}
       one: 0 errors, 0 warnings, 2 notes
       project: 1 video, 0 errors, 0 warnings, 2 notes
       next: aula timeline --video one

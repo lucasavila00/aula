@@ -245,7 +245,7 @@ writeFileSync(
 writeFileSync(join(install, "aula.json"), aulaJson({ consumer: videoIn(".", "chapter.ts") }, {}));
 writeFileSync(
   join(install, "theme.ts"),
-  `const theme = { music: { track: "major-125" as const }, narration: { lexicon: { aula: { say: "ow la" } } } };\nexport default theme;\n`,
+  `const theme = { music: { track: "major-125" as const }, narration: { lexicon: { aula: { ipa: "ˈaʊ ˈlɑː" } } } };\nexport default theme;\n`,
 );
 // The types of the import of each extension: no module of the video imports this file, so the
 // files need not be there.

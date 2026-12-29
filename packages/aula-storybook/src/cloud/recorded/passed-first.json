@@ -702,7 +702,7 @@
     {
       "ms": 19260,
       "step": "check",
-      "text": "     fix: write it as it sounds, in words: { say: \"…\" }, with pronounce or in the video lexicon"
+      "text": "     fix: give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon"
     },
     {
       "ms": 19260,
