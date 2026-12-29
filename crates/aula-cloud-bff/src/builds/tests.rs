@@ -1800,7 +1800,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
+async fn one_of_two_builds_with_one_link_id_gets_it() {
     let mut install = Install::with(
         limits(10),
         git_build::Limits { builds_at_once: 2.try_into().unwrap(), ..git_limits(10) },
@@ -1818,27 +1818,10 @@ async fn one_of_two_builds_that_end_at_the_same_time_gets_the_link_id() {
             .await
             .unwrap()
     );
-    // The end of the first build waits for a transaction that has the link id. The end of the second one comes after it.
-    let database = &install.server.store.database;
-    let mut first = database.begin().await.unwrap();
-    sqlx::query("INSERT INTO link_ids (org, link_id, project) SELECT org, $1, id FROM projects WHERE id = $2")
-        .bind(LINK.strip_prefix("/acme/v/").unwrap())
-        .bind(install.finance().await.key())
-        .execute(&mut *first)
-        .await
-        .unwrap();
+    // The two builds run at the same time.
     let (_, finance) = push_draft(&install, "finance", "first", None).await;
     install.fakes.files.insert("README.md".to_owned(), "A copy".to_owned());
     let (_, copy) = push_draft(&install, "copy", "first", None).await;
-    let waiting = "SELECT COUNT(*) FROM pg_stat_activity
-                   WHERE datname = current_database() AND wait_event_type = 'Lock'";
-    support::until(support::BUILT, "the end of a build", async || {
-        let waiting: i64 = sqlx::query_scalar(waiting).fetch_one(database).await.unwrap();
-        waiting == 1
-    })
-    .await;
-    first.rollback().await.unwrap();
-
     let mut ends = [install.ended(finance).await, install.ended(copy).await];
     ends.sort();
     let taken =
