@@ -1,5 +1,44 @@
 # @beff/aula-cli
 
+## 0.57.2
+
+### Patch Changes
+
+- eb182aa: aula-cloud: Back to a video page, and a reload of it, show the place of the page where you were. Back to a draft or a version shows the tab that was open. The find of the browser also finds the text of closed chapters and of unchanged paragraphs, and opens them.
+- 8329859: **Before:** George, the English voice of aula, spoke at 24 kHz. The highs of his vowels were spread over each period of the pitch, which is heard as a buzz, and an equalizer lowered them.
+
+  **Now:** he speaks at 48 kHz, with sound up to 20 kHz. The highs of his vowels have one sharp pulse in each period of the pitch, as a real voice has. He has no equalizer. His voice file has 29.7 MB in place of 28.4 MB, and his rhythm does not change. aula makes the English speech again one time.
+
+- ba1652f: aula-cloud keeps the npm packages of the projects on the disk of the builds. A build downloads only the packages that no build used before, so it also passes when npm is down. The settings file of the git + build server needs the new setting `cache.packages`, for example `{ "maxGigabytes": 1, "unusedDays": 30 }`.
+- df6dae7: **Before:** when one speech server of aula-cloud was stopped, the tool `voices` gave an error, and each build with a voice of another speech server failed too.
+
+  **Now:** aula-cloud uses the last list of voices of the stopped server. Only a new sentence of its voices gives an error, which names the server. When the server comes back with another version of a voice, build again.
+
+- 255fc3c: aula-cloud: each row of Drafts, Commits, Runs, History and Issues is a plain link to its page, at each place of the row. A middle click, Ctrl+click, "Open link in new tab" and "Copy link address" work on all the row, not only on its title.
+- f599371: aula-cloud, in the browser of the code of a project:
+
+  **Before:** "View raw" and "Download" of a file were buttons. "View raw" opened a temporary copy of the text, so its address stopped working, and a person could not copy the address of a file.
+
+  **Now:** they are links to the file on the server. "Open link in new tab", "Copy link address" and a middle click work, and the address continues to work.
+
+- f599371: aula-cloud, in the code changes of a draft or of a version:
+
+  **Before:** the header of a file covered the first item of the open "Diff options" menu, so a person could not press "Unified".
+
+  **Now:** each menu and each dialog shows above the page.
+
+- f967397: aula-cloud: the page People is only for an admin, as Narration URLs is. A member with the level `Write` has no tab People, and the address of the page gives the refusal 403. An admin who takes their own level away goes to the page Projects.
+- d1901f0: **Before:** aula-cloud refused to publish a draft that has the commits of another draft, when the other one was published while the page was open.
+
+  **Now:** it publishes the draft. The version has the files that the person reviewed.
+
+- 5cf57ca: aula counts 80 MB of memory for each sentence that the voice speaks, and not 64 MB: the new voice of George needs up to 68 MB. With little memory, fewer sentences then run at the same time.
+- bdca014: The player makes the silent parts of a saved sound as fast as the parts with speech. On computers with an Intel processor, silence took about 20 to 30 times longer when the sound device does not play 48,000 samples a second, so a video with long silences was slow to load.
+- a611d2d: aula-cloud: a server that stops starts no run of the queue. Before, it could start the next run at the moment of its stop, and the list of the runs then had one more stopped run.
+- 569fdef: **Before:** after each publish on aula-cloud, the agent had to merge `main` into each other open draft, also when the drafts were about different videos. The commit of a version had only the version before it as a parent, so git did not know that `main` has the commits of the draft: a merge of `main` could keep a text that a later version removed.
+
+  **Now:** the commit of a version has two parents: the version before it, and the head of the draft. After a publish, and after each build of a draft that passed, aula-cloud merges the newest version into the open drafts that do not have it. It keeps the merge only when each video of the draft and of the new version is in it, the same as in the draft or the same as in the new version. The draft then gets the revision "Version 12 added", with its own build. Else the agent merges `main` as before. `aula build-cloud` writes the files that each video reaches into `build.json`, so the project needs this version of aula.
+
 ## 0.57.1
 
 ### Patch Changes
