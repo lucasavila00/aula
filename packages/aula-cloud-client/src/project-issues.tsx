@@ -4,7 +4,7 @@ import type { Capabilities } from "@beff/diy";
 import { DropdownMenu, LayerCard } from "@cloudflare/kumo";
 import { clockOf } from "aula-ui/clock";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { Answer, ISSUE_VIEWS } from "./closed-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import type { IssuesProps, ListedIssue } from "./generated/contract.ts";
@@ -125,7 +125,7 @@ export function ProjectIssues({
   counts,
   issues,
 }: Pick<IssuesProps, "issues"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   /** The project of the list. Null: the list has the open issues of all the projects. */

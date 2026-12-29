@@ -680,7 +680,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let base = json!({ "kind": "version", "number": 1, "commit": main });
     assert_eq!((&props["base"], &props["newest"]["author"]), (&base, &json!(ANA)));
     // With code mode off, the page has nothing of code mode.
-    let code = json!([props["commits"], props["commitCount"], props["runs"], props["errors"]]);
+    let code = json!([props["commits"], props["commitCount"], props["runs"], props["buildErrors"]]);
     assert_eq!(code, json!([[], 0, [], []]));
     assert_eq!(props["newest"]["check"], json!({ "state": "passed", "detail": null }));
     assert_eq!((&props["newest"]["number"], &props["newest"]["commit"]), (&json!(1), &json!(null)));
@@ -775,6 +775,7 @@ async fn a_project_with_a_version_and_a_draft() {
     // The video links.
     let (_, props) = install.page(&video_link).await;
     assert_eq!(props["title"], "Bonds");
+    assert_eq!(video_link, format!("/acme/v/{}", props["linkId"].as_str().unwrap()));
     let frame = props["frame"].as_str().unwrap();
     assert_eq!(frame, format!("http://app.test/acme/s/{}/bonds/", install.site_of(main).await));
     let one = install

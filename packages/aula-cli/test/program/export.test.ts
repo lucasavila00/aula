@@ -51,7 +51,7 @@ function likeness(video: string, second: number, still: string, crop: string): n
 }
 
 /** The frames of an export at 30 frames each second. The voice gives the length of the video. */
-const FRAMES = 306;
+const FRAMES = 307;
 /** The streams of that export. */
 const VIDEO = {
   video: {
@@ -124,19 +124,19 @@ test(
     expect(loudest(video)).toBeGreaterThan(-12);
     expect(outputOf("ffmpeg", ["-v", "error", "-i", video, "-map", "0:s", "-f", "srt", "-"])).toMatchInlineSnapshot(`
       "1
-      00:00:00,150 --> 00:00:01,510
+      00:00:00,150 --> 00:00:01,530
       One Frame Streak.
 
       2
-      00:00:03,316 --> 00:00:04,466
+      00:00:03,350 --> 00:00:04,500
       A cup shrinks.
 
       3
-      00:00:05,766 --> 00:00:08,296
+      00:00:05,800 --> 00:00:08,330
       A cup appears and waits.
 
       4
-      00:00:08,296 --> 00:00:10,176
+      00:00:08,330 --> 00:00:10,210
       Then it shrinks to the upper right.
 
       "

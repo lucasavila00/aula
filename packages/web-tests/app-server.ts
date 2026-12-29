@@ -37,6 +37,8 @@ export interface Shown {
   /** The status of an answer that the server makes before it compares the version: the error page of a path that does
    * not exist or of a refusal, and each answer of an action. */
   status?: number | null | undefined;
+  /** Another URL in place of the page: 303 after an action that the server ran, or 409 when the sign-in ended. */
+  sends?: { status: 303 | 409; url: string } | null | undefined;
 }
 
 /** The server of the web app, with `props` as the page of each path. `log` answers for the log of a run. */
@@ -99,14 +101,20 @@ export async function appServer(
         return;
       }
       app.visits.push(url.pathname + url.search);
+      if (shown.sends != null) {
+        const { status, url: to } = shown.sends;
+        response.writeHead(status, { [status === 303 ? "Location" : "X-Inertia-Location"]: to });
+        response.end();
+        return;
+      }
       if (shown.status == null && visit !== app.version) {
         response.writeHead(409, { "X-Inertia-Location": url.href });
         response.end();
         return;
       }
-      // A partial reload gets only the props that it asks for, and the errors.
+      // A partial reload gets only the props that it asks for, and the errors. An answer with another component has all.
       const only = request.headers["x-inertia-partial-data"]?.toString().split(",");
-      if (only != null)
+      if (only != null && request.headers["x-inertia-partial-component"] === shown.component)
         page.props = Object.fromEntries(
           Object.entries(props).filter(([name]) => name === "errors" || only.includes(name)),
         );

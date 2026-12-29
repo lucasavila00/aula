@@ -15,10 +15,14 @@ import { keepVersion, versionCheck } from "./new-version.ts";
 import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
+import { texts } from "./texts.ts";
 import { namesOf, withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
 declare const AULA_CLOUD_VERSION: string;
+
+/** The path that the server sends a visit to when the sign-in ended. */
+const SIGN_IN = "/login";
 
 // The bag of the web app: the entry makes it one time.
 const capabilities = Capabilities.create<CloudAppCapability>({
@@ -26,6 +30,7 @@ const capabilities = Capabilities.create<CloudAppCapability>({
   http: (input, init) => fetch(input, init),
   clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
   appearance: appearance(window),
+  texts: texts(window.localStorage, () => window.Date.now()),
   calendar: calendar(window, () => window.Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone),
 });
 
@@ -112,6 +117,11 @@ window.addEventListener("popstate", (event) => {
     ...(pathname === shownPath && { only: ["closed"], preserveState: true }),
   });
 });
+// The sign-in ended: the server did not run the action, and the browser goes to the sign-in. Any other place says nothing
+// about a text: an action that a tab of an old version sent gets one after the server took it.
+router.on("location", ({ detail: { url } }) => {
+  if (url.pathname === SIGN_IN) capabilities.texts.keepSent();
+});
 // A visit that replaces the step of the history has no `navigate`.
 router.on("success", ({ detail: { page } }) => {
   shownPath = new URL(page.url, window.location.href).pathname;
@@ -131,7 +141,8 @@ void createInertiaApp({
   resolve: resolve(capabilities, cloudApp, pages),
   setup: ({ App, props }) => {
     // The document names the files of its own version, so its version is that of the code of this tab.
-    keepVersion(http, props.initialPage.version, (url) => {
+    keepVersion(http, props.initialPage.version, (url, refused) => {
+      if (refused) capabilities.texts.keepSent();
       window.location.assign(url);
     });
     root.show(<App {...props} />);

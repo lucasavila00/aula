@@ -1811,7 +1811,7 @@ data! {
         /// Why the server does not start the build of `newest` now. Null: it has a build, or it starts in about a minute.
         pub waits: Option<String>,
         /// The errors of the build of `newest`, as `errors` of [`RunDetail`]. Empty with code mode off.
-        pub errors: Vec<Finding>,
+        pub build_errors: Vec<Finding>,
         /// The runs of the builds of `commits`, newest first. Empty with code mode off.
         pub runs: Vec<RunRow>,
         /// The newest commits that Publish squashes or squashed, newest first. Empty with code mode off.
@@ -2207,6 +2207,7 @@ data! {
         pub draft: Option<String>,
         /// The `localId` of the video.
         pub local_id: String,
+        pub link_id: String,
         pub title: String,
         /// The URL of the frame.
         pub frame: String,

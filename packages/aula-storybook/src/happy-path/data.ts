@@ -65,6 +65,7 @@ import {
   VIDEO_TITLE,
   revisionLinkOf,
   videoLinkOf,
+  linkIdOf,
 } from "./team.ts";
 import { finishedReview, review } from "./threads.ts";
 
@@ -429,7 +430,7 @@ export const draft = draftWith(changesOfDraft, {
   closed: null,
   version: null,
   retry: null,
-  errors: [],
+  buildErrors: [],
   runs: [run],
   commits: commitRows,
   commitCount: commitRows.length,
@@ -519,6 +520,7 @@ export const video = (frame: string): VideoProps => ({
   commit: VERSION_3,
   draft: null,
   localId: VIDEO,
+  linkId: linkIdOf(ADDRESS, VIDEO),
   title: VIDEO_TITLE,
   frame,
   next: nextWith(videoLink),

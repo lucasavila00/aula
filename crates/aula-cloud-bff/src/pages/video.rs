@@ -375,6 +375,7 @@ async fn video_page(
         address,
         commit: build.commit.clone(),
         local_id: local_id.clone(),
+        link_id: known.link_id.clone(),
         title: known.title.clone(),
         frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
         next,
