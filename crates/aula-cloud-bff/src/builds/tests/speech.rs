@@ -187,7 +187,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     install.refuses(&of_ben, StatusCode::GONE, ENDED).await;
     let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
     assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
-    let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
+    let named = format!(r#"{{"ipa":[],"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
     let builds = &install.git_build.settings.builds_folder;
     let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
     assert_eq!(fs::read(kept).unwrap(), two[0].body);

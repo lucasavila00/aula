@@ -200,7 +200,7 @@ test(
     const [list, ...asked] = built.asked;
     expect(list).toBe("GET /voices  ");
     for (const one of asked)
-      expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+"\}$/);
+      expect(one).toMatch(/^POST \/speech application\/json \{"voice":"acme\/maeve","text":"[^"]+","ipa":\[\]\}$/);
     expect(asked.length).toBe(new Set(asked).size + 2);
     // The cache has each sentence, so the server only gives its list.
     expect((await made.build(AULA)).asked).toEqual(["GET /voices  "]);
