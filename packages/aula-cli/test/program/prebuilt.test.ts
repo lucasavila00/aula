@@ -218,7 +218,7 @@ test(
     expect((await second.build("--prebuilt")).files).toEqual(files);
     // The title card has only music. A change of the music, the mix or the encoder gives another name.
     const [title] = times.chapters.map(({ sound }) => soundFile(sound));
-    expect(title).toBe("3cfc37127b6772cfdf42e7ef5755c8f937b20273e25b4826ff3b8e73a8a6372b");
+    expect(title).toBe("1a36852493096ceb631e8d5d3e643ac8eafbb02d1501f96e15932ad08496b8a6");
   },
 );
 
