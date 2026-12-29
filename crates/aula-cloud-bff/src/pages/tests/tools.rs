@@ -4,6 +4,7 @@ use std::num::NonZeroU32;
 
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::TEXTS;
+use aula_diagnostic::plural;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
@@ -37,6 +38,25 @@ impl Install {
         let answer = self.tool(tool, input).await;
         assert_ne!(answer["isError"], true, "{answer}");
         answer["content"][0]["text"].as_str().unwrap().to_owned()
+    }
+
+    /// `project` says for the open draft `branch` the count of the videos that `draft` lists.
+    async fn same_count(&self, branch: &str, count: usize) {
+        let input = json!({ "address": "acme/finance", "branch": branch });
+        let draft = self.says("draft", input).await;
+        let states = ["    new ", "    changed ", "    removed "];
+        let listed =
+            draft.lines().filter(|line| states.iter().any(|state| line.starts_with(state)));
+        assert_eq!(listed.count(), count, "{draft}");
+        let project = self.says("project", json!({ "address": "acme/finance" })).await;
+        let line =
+            project.lines().find(|line| line.contains(&format!("({branch}) revision "))).unwrap();
+        let changes = match count {
+            0 => "changes no video".to_owned(),
+            _ => format!("changes {}", plural(count, "video", "videos")),
+        };
+        assert!(line.ends_with(&format!(": passed, {changes}")), "{line}");
+        assert!(draft.contains(&format!("\n  {changes}")), "{draft}");
     }
 
     /// The numbers of the build of `commit` and of its first run.
@@ -81,6 +101,7 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
             videos("rates")
         )
     );
+    install.same_count("ana/first", 3).await;
     let publish =
         json!({ "address": "finance", "branch": "ana/first", "commit": first, "base": null });
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
@@ -96,6 +117,11 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     install.passed_with_three("ana/theme", &theme, "The rate is 5%.").await;
     let (numbers, waits) = (install.numbers(&rates).await, install.numbers(&theme).await);
     let site = install.site_of(&theme).await;
+    // The build of a version is that of its draft, and it has a warning.
+    let of_main = install.numbers(&first).await;
+    let run = install.run("finance", &first).await;
+    let warns = sqlx::query("UPDATE runs SET warnings = 1 WHERE id = $1").bind(run);
+    warns.execute(&install.server.store.database).await.unwrap();
     // Its run is the last one.
     install
         .sql(
@@ -116,6 +142,8 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
         format!(
             "{head}
   main @{main}
+  passed {of_main}: check 0 s (total 0 s)
+  1 warning: call warnings with run {run}, correct it if it is right in a draft
   3 published videos:
     bonds \"Bonds\": http://app.test/acme/v/Ym9uZHMtYm9uZHMtYm9uZA
     loans \"Loans\": http://app.test/acme/v/loans-loans-loans-loans
@@ -157,6 +185,12 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
         install.says("draft", of("ana/theme")).await,
         format!("{of_theme}  passed {waits}\n  changes no video from version 1{page}")
     );
+    install.same_count("ana/theme", 0).await;
+    install.same_count("ana/rates", 1).await;
+    // A draft that removes a video, changes one, and has a new one.
+    let edit = |site: &mut SiteFile| site.videos[0].id = "stocks".to_owned();
+    install.edits_site(&rates, edit).await;
+    install.same_count("ana/rates", 3).await;
 
     // After the publish of one, the other one does not have the newest version: the page says it too.
     let publish =
@@ -164,8 +198,10 @@ async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
     let says = install.says("draft", of("ana/rates")).await;
     let why = "version 2 is not in this draft: merge main into it, and push";
-    let end = format!("ana/rates\n  cannot be published: {why}\n  draft page: {drafts}/ana/rates");
+    let end = format!("\n  cannot be published: {why}\n  draft page: {drafts}/ana/rates");
     assert!(says.ends_with(&end), "{says}");
+    // The base of this draft is not the newest version.
+    install.same_count("ana/rates", 3).await;
     let (_, page) = install.page("/acme/projects/finance/drafts/ana/rates").await;
     let why = page["notPublishable"].as_str().unwrap();
     assert!(why.starts_with("version 2 is not in this draft: "), "{why}");

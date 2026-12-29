@@ -1,19 +1,20 @@
-//! The resampler of the mix: from the rate of the narration and the music (24 kHz) to the rate
-//! of the player's audio context (the rate of the device), so that neither the browser nor the
+//! The resampler of aula. It changes the sound of each source (a voice of aula, a speech server and the
+//! files of the music) to the rate of the video ([`crate::music::RATE`]), one time. The player also changes the mix
+//! to the rate of its audio context (the rate of the device), so that neither the browser nor the
 //! system resamples the sound (issue #1110).
 //!
-//! It is a polyphase filter with the response of the export's resampler (swresample with
+//! It is a polyphase filter with the response of the export's resampler of a clip (swresample with
 //! `filter_size=256:cutoff=0.99`, a Kaiser window with β 9), made as swresample makes it
 //! (`build_filter` of libswresample/resample.c): 256 taps of a windowed sinc. When the rate goes
 //! up, swresample does not use the cutoff: the sinc is cut at the Nyquist frequency of the input
-//! (12 kHz), the band stays flat to about 11.7 kHz, and the images of the input above 12.3 kHz are
+//! (12 kHz for a voice of aula), the band stays flat to about 0.97 of it, and the images of the input above 1.03 of it are
 //! more than 90 dB down. When the rate goes down, the cut is at 0.99 of the output's Nyquist
 //! frequency, and the filter is longer by the same factor. Each phase is divided by the sum of
 //! phase 0, as in swresample.
 //!
 //! Output sample `n` is the value of the input at input position `n * input / output`: the
 //! output has no delay. The phases are exact: the filter has one phase for each output sample of
-//! a period of `output / gcd(input, output)` samples (2 from 24 kHz to 48 kHz, 147 to 44.1 kHz).
+//! a period of `output / gcd(input, output)` samples (2 from 24 kHz to 48 kHz, 160 from 44.1 kHz).
 //!
 //! The code uses only additions, multiplications, divisions and square roots (its own sine and
 //! Bessel function), so every machine gives the same bits.
@@ -67,6 +68,15 @@ fn bessel0(x: f64) -> f64 {
         k += 1.0;
     }
     sum
+}
+
+/// All of `samples` at `input` samples per second, at `output` samples per second. An error as in [`Resampler::new`].
+pub fn resampled(samples: Vec<f32>, input: u32, output: u32) -> Result<Vec<f32>, String> {
+    if input == output {
+        return Ok(samples);
+    }
+    let resampler = Resampler::new(input, output)?;
+    Ok(resampler.resample(&samples, 0, 0, resampler.length(samples.len())))
 }
 
 /// The resampler from `input` to `output` samples per second.

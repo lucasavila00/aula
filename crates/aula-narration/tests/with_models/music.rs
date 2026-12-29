@@ -17,15 +17,18 @@ use aula_stage::Clock;
 use aula_stage::chapter::FPS;
 use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Take, Voice};
+use aula_stage::music::{
+    BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, RATE, Span, SpanKind, Take, Voice,
+};
+use aula_stage::resample::resampled;
 use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_voice_tts::Engine;
 use serde_json::{Value, json};
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};
 
-/// The samples of a second.
-const RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
+/// The samples of a second of the voice engine.
+const MODEL_RATE: f64 = aula_voice_tts::SAMPLE_RATE as f64;
 /// The seed of the takes.
 const SEED: &str = "warm-field";
 
@@ -128,7 +131,7 @@ fn spoken(model: &mut Model, language: NarrationLanguage, cues: &[Cue]) -> Vec<C
                 let said = engine.speak(&call.tokens, &call.options()).unwrap();
                 let equalize = |samples: &mut [f32]| engine.equalize(samples);
                 let (samples, sound) =
-                    speech_by_level(&said.audio, &sentence.plain, RATE, equalize).unwrap();
+                    speech_by_level(&said.audio, &sentence.plain, MODEL_RATE, equalize).unwrap();
                 Ok(Said { samples, sound, frames: said.durations })
             };
             speak(&mut model.reader(), &sentence, said).unwrap().speech
@@ -169,7 +172,13 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 fn bed(track: &str) -> Bed {
     let files = stems::pick(track, SEED).unwrap().files;
     let samples = files.iter().map(|file| stems::samples(&cached(file), &file.name).unwrap());
-    Bed::of(track, samples.map(Take::new).collect(), Mix::DEFAULT, &Ducks::DEFAULT).unwrap()
+    Bed::of(
+        track,
+        samples.map(|one| Take::of_stem(&one).unwrap()).collect(),
+        Mix::DEFAULT,
+        &Ducks::DEFAULT,
+    )
+    .unwrap()
 }
 
 /// What the music of a chapter measures.
@@ -273,9 +282,9 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     }
 }
 
-/// `samples` over `hz` when `high`, or under it: a Butterworth filter of the 4th order.
+/// [`measured`] samples over `hz` when `high`, or under it: a Butterworth filter of the 4th order.
 fn pass(samples: &[f64], hz: f64, high: bool) -> Vec<f64> {
-    let k = (PI * hz / RATE).tan();
+    let k = (PI * hz / MODEL_RATE).tan();
     let once = |samples: &[f64], q: f64| {
         let a0 = 1.0 + k / q + k * k;
         let b = if high { [1.0, -2.0, 1.0] } else { [k * k, 2.0 * k * k, k * k] };
@@ -285,7 +294,13 @@ fn pass(samples: &[f64], hz: f64, high: bool) -> Vec<f64> {
     once(&once(samples, 0.541_196_1), 1.306_563)
 }
 
-/// `samples` in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz).
+/// `samples` at the rate of the voice engine: the voices and the music have no sound above it. The slope of a filter
+/// depends on the rate, and the measures of the bands are those of this rate.
+fn measured(samples: &[f32]) -> Vec<f32> {
+    resampled(samples.to_vec(), RATE as u32, MODEL_RATE as u32).unwrap()
+}
+
+/// [`measured`] samples in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz).
 fn band(samples: &[f32], highs: bool) -> Vec<f64> {
     let samples: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
     if highs {
@@ -303,26 +318,28 @@ fn power(samples: &[f64]) -> f64 {
 /// How far the typical level of the voice `speech` is over the mean level of `music` in a band, in decibels. The typical
 /// level is the median of the pieces of 20 ms that are not pauses.
 fn over(speech: &[f32], music: &[f32], highs: bool) -> f64 {
+    let (speech, music) = (measured(speech), measured(music));
     let own: Vec<f64> = speech.iter().map(|&x| x.into()).collect();
-    let own_band = band(speech, highs);
+    let own_band = band(&speech, highs);
     let pause = power(&own) - 20.0;
     let pieces = own.as_chunks::<480>().0.iter().zip(own_band.as_chunks::<480>().0);
     let mut spoken: Vec<f64> =
         pieces.filter(|(own, _)| power(*own) > pause).map(|(_, band)| power(band)).collect();
     spoken.sort_by(f64::total_cmp);
-    spoken[spoken.len() / 2] - power(&band(music, highs))
+    spoken[spoken.len() / 2] - power(&band(&music, highs))
 }
 
 /// `samples` with the sound over 2,400 Hz, and so all the highs, `db` decibels lower (higher, when it is negative).
 /// The filter runs forward and backward, so the parts stay in phase.
 fn darker(samples: &[f32], db: f64) -> Vec<f32> {
-    let own: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
+    let own: Vec<f64> = measured(samples).into_iter().map(f64::from).collect();
     let mut high = pass(&own, 2_400.0, true);
     high.reverse();
     let mut high = pass(&high, 2_400.0, true);
     high.reverse();
     let cut = 1.0 - 10f64.powf(-db / 20.0);
-    own.iter().zip(high).map(|(x, high)| (x - high * cut) as f32).collect()
+    let dark = own.iter().zip(high).map(|(x, high)| (x - high * cut) as f32).collect();
+    resampled(dark, MODEL_RATE as u32, RATE as u32).unwrap()
 }
 
 /// The music under a voice of each language, and under the same voice with lower highs. The music is a loop of 30 s or more
@@ -369,7 +386,8 @@ fn no_band_of_the_music_is_near_the_voice() {
                 // The whole music follows the loudness of the voice, so this voice gets its own loudness again.
                 let other = darker(&speech, db);
                 let gain = 10f64.powf((loudness(&speech) - loudness(&other)) / 20.0) as f32;
-                power(&band(&music(&other.iter().map(|x| x * gain).collect::<Vec<_>>()), true))
+                let music = music(&other.iter().map(|x| x * gain).collect::<Vec<_>>());
+                power(&band(&measured(&music), true))
             };
             let cut = highs(40.0) - highs(-20.0);
             println!("{language:?} {track}: the highs go down by {cut:.1} dB");

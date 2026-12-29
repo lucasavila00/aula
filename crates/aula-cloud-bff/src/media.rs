@@ -23,7 +23,6 @@ use tokio_util::io::ReaderStream;
 use crate::answer::{Failure, text};
 use crate::embed;
 use crate::grants::{self, Access};
-use crate::levels::Member;
 use crate::pages::WebApp;
 use crate::players::{self, Still};
 use crate::server::Server;
@@ -130,7 +129,7 @@ pub async fn site_file(
     let server = &app.server;
     let person = server.person(&headers).await?;
     let signed_in = matches!(person, Renewed::Signed(_));
-    let access = grants::access(server, person, org.as_ref(), &site, Member::in_web_app).await?;
+    let access = grants::access(server, person, org.as_ref(), &site).await?;
     if signed_in && matches!(access, Access::Denied) {
         // As a site that does not exist.
         return Ok(not_found());

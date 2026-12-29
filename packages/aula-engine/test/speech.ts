@@ -4,8 +4,8 @@ import { fault, type Narration } from "../src/index.ts";
 import type { Cue } from "../src/generated/narration.ts";
 import { joinedSpeech, narrations } from "./page-engine.ts";
 
-/** The samples a second of each voice of aula. */
-const RATE = 24_000;
+/** The samples a second of the sound of a video. */
+const RATE = 48_000;
 
 /** A sentence to speak: its words, and its text. */
 export interface Sentence {

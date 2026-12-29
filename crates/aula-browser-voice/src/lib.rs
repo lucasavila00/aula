@@ -14,7 +14,7 @@
 //! - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
 //!   the model and the sample after its last one, the number of its tokens, the tokens, the frames of each one, the number of
 //!   the word of each one, then the characters of the words (`SpeechSentence` of `aula-contract`). The `n` samples
-//!   (`f32`, mono, 24,000 a second) are at `samples_ptr()` until the next call.
+//!   (`f32`, mono, 48,000 a second) are at `samples_ptr()` until the next call.
 //!
 //! The pointers are byte addresses in the memory of the module. The memory can grow in `stage`, `load` and `speak`:
 //! after them, the caller makes its views of the memory again.
@@ -26,6 +26,8 @@
 use std::cell::RefCell;
 
 use aula_script::pace::{SentenceSound, cut_sentence};
+use aula_stage::music::RATE;
+use aula_stage::resample::resampled;
 use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
 
 /// The voice, the staged bytes, and what the last call gave.
@@ -69,7 +71,7 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
     let sound = SentenceSound { start: (*start).into(), end: (*end).into() };
     let mut samples = cut_sentence(&spoken.audio, sound, SAMPLE_RATE.into());
     voice.equalize(&mut samples);
-    Ok(samples)
+    resampled(samples, SAMPLE_RATE, RATE as u32)
 }
 
 /// The address of `len` bytes for the next call.
@@ -147,8 +149,8 @@ mod tests {
         let list = [&sound[..], &count, &ids, &frames, &words, &text].concat();
         let list = list.iter().flat_map(|n| n.to_le_bytes());
         staged(&list.collect::<Vec<u8>>());
-        // 0.15 seconds before the sound and 0.2 seconds after it.
-        assert_eq!(speak(), 7200 - 3000 + 3600 + 4800);
+        // 0.15 seconds before the sound and 0.2 seconds after it. The sound is in samples of the model.
+        assert_eq!(speak(), 2 * (7200 - 3000 + 3600 + 4800));
         with(|s| assert!(s.samples.iter().any(|sample| *sample != 0.0)));
     }
 }

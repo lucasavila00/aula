@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 aula-script.workspace = true
+aula-stage.workspace = true
 aula-voice-tts.workspace = true
 
 [lints]

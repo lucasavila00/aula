@@ -41,12 +41,6 @@ impl Install {
         watched["structuredContent"]["start"]["files"].as_str().unwrap().to_owned()
     }
 
-    async fn show_archived(&self, on: bool) {
-        let body = json!({ "showArchived": on, "back": "/" });
-        let shown = self.act("archived-projects", body).await;
-        assert_eq!(shown, (StatusCode::SEE_OTHER, json!("/")));
-    }
-
     /// Bruno gets the answer of a project that does not exist.
     async fn no_project_for_bruno(&self, tool: &str, input: &Value) {
         let refused = self.tool_of("bruno", tool, input.clone()).await;
@@ -96,7 +90,7 @@ fn text_of(answer: &Value) -> &str {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_an_admin_with_the_setting_opens_the_pages() {
+async fn only_an_admin_opens_the_pages() {
     let finance = Finance::new().await;
     let install = &finance.install;
     install.sign_in("bruno").await;
@@ -119,38 +113,27 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
 
     // This action only reads.
     let commits = json!({ "address": "finance", "branch": "main", "cursor": null });
-    // Bruno, also with the setting in the database, and Ana with the setting off: there is no project.
-    let hidden = async |person: &str| {
-        for path in &paths {
-            let answer = install.sees(person, path).await;
-            assert_eq!(answer.status, StatusCode::NOT_FOUND, "{person} {path}: {answer:?}");
-            if path.starts_with("/acme/projects/") {
-                let ghost = install.sees(person, &path.replace("finance", "missing")).await;
-                assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
-                assert_eq!(answer.headers, ghost.headers, "{path}");
-            }
+    // For Bruno, there is no project.
+    for path in &paths {
+        let answer = install.sees("bruno", path).await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND, "{path}: {answer:?}");
+        if path.starts_with("/acme/projects/") {
+            let ghost = install.sees("bruno", &path.replace("finance", "missing")).await;
+            assert_eq!(answer.body.replace("finance", "missing"), ghost.body, "{path}");
+            assert_eq!(answer.headers, ghost.headers, "{path}");
         }
-        let (status, page) = install.act_of(person, "commits/show", commits.clone()).await;
-        let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
-        assert_eq!((status, &page["props"]["message"]), no_project);
-        let gone = install.sees(person, video).await;
-        assert_eq!(gone, install.sees(person, &format!("/acme/v/{NO_LINK_ID}")).await);
-        assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
-        let (_, home) = install.page_of(person, "/acme").await;
-        assert_eq!(home["projects"].as_array().unwrap().len(), 1);
-        assert_eq!(home["projects"][0]["address"], "other");
-    };
-    hidden("ana").await;
-    hidden("bruno").await;
-    install.sql("UPDATE people SET show_archived = TRUE WHERE id = 'bruno'").await;
-    hidden("bruno").await;
-    let on = json!({ "showArchived": true, "back": "/" });
-    let (status, page) = install.act_of("bruno", "archived-projects", on).await;
-    let why = json!("Only an admin can see the archived projects.");
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
+    }
+    let (status, page) = install.act_of("bruno", "commits/show", commits.clone()).await;
+    let no_project = (StatusCode::NOT_FOUND, &json!(NO_PROJECT));
+    assert_eq!((status, &page["props"]["message"]), no_project);
+    let gone = install.sees("bruno", video).await;
+    assert_eq!(gone, install.sees("bruno", &format!("/acme/v/{NO_LINK_ID}")).await);
+    assert_eq!(gone.status, StatusCode::NOT_FOUND, "{gone:?}");
+    let (_, home) = install.page_of("bruno", "/acme").await;
+    assert_eq!(home["projects"].as_array().unwrap().len(), 1);
+    assert_eq!(home["projects"][0]["address"], "other");
 
-    // Ana with the setting on: each page as before.
-    install.show_archived(true).await;
+    // For Ana, each page is as before.
     for (path, before) in paths.iter().zip(&before) {
         let answer = install.sees("ana", path).await;
         if path.ends_with("/settings") {
@@ -179,7 +162,7 @@ async fn only_an_admin_with_the_setting_opens_the_pages() {
     let activity = install.activity_of("ana", "all").await;
     assert_eq!(activity["activity"]["items"][0]["href"], "/acme/projects/finance");
 
-    // A person with no sign-in sees no project, whatever the setting of Ana is. (`closed` compares with a project
+    // A person with no sign-in sees no project, also when an admin sees it. (`closed` compares with a project
     // that does not exist.)
     for path in &paths {
         install.closed(path).await;
@@ -204,7 +187,6 @@ async fn the_queue_has_no_name_of_an_archived_project() {
         "kind": "hidden", "state": "queued", "place": 1, "milliseconds": row["milliseconds"],
     });
     assert_eq!(row, hidden);
-    install.show_archived(true).await;
     let (_, props) = install.page("/acme/runs").await;
     assert_eq!(props["queue"]["runs"][0]["run"]["address"], "finance");
 }
@@ -229,20 +211,16 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     install.archive().await;
 
-    // The setting is off: the page plays nothing, and the chat plays the video.
-    let closed = install.plays(&frame, "bruno").await;
-    assert_eq!((closed.status, &*closed.body), (StatusCode::NOT_FOUND, NO_FRAME));
+    // An admin plays the video on its page and in the chat.
+    assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
     assert_eq!(install.plays(&video(&card), "nobody").await.status, StatusCode::OK);
     let new_card = install.card("bruno").await;
     assert_eq!(install.plays(&video(&new_card), "nobody").await.status, StatusCode::OK);
 
-    // The setting is on.
-    install.sql("UPDATE people SET show_archived = TRUE WHERE id = 'bruno'").await;
-    assert_eq!(install.plays(&frame, "bruno").await.status, StatusCode::OK);
-
     // Bruno is no admin now. His keys are not at their end, and the next request is closed.
     level("write").await;
-    assert_eq!(install.plays(&frame, "bruno").await, closed);
+    let closed = install.plays(&frame, "bruno").await;
+    assert_eq!((closed.status, &*closed.body), (StatusCode::NOT_FOUND, NO_FRAME));
     let first = video(&card);
     let (_, rest) = first.split_once("/acme/card/").unwrap().1.split_once('/').unwrap();
     let wrong = install.plays(&format!("http://app.test/acme/card/wrong/{rest}"), "nobody").await;
@@ -297,7 +275,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     ];
     install.archive().await;
 
-    // The setting of the web app is off. The archived project is last, and it has its mark.
+    // The archived project is last, and it has its mark.
     let list = install.tool("list", json!({})).await;
     let list = text_of(&list);
     let (other, archived) = (
@@ -327,7 +305,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     }
 
     // No tool writes.
-    install.show_archived(true).await;
     let rows = install.rows().await;
     let writes = [
         ("remote", of_project.clone()),
@@ -408,7 +385,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         "projects/show",
         "people/level",
         "code-mode",
-        "archived-projects",
         "org/rename",
     ];
     let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
@@ -451,10 +427,6 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         let done = install.act(action, ended.clone()).await;
         assert_eq!(done, (StatusCode::SEE_OTHER, json!("/")), "{action}");
         assert_eq!(answer("bruno", action, &ended).await.0, StatusCode::NOT_FOUND, "{action}");
-    }
-    install.show_archived(false).await;
-    for (action, body) in &writes {
-        assert_eq!(answer("ana", action, body).await, none(body), "{action}");
     }
     assert_eq!(install.git(&["ls-remote", "origin"]), heads);
     // `starts` counts the calls of the tools.

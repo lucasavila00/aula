@@ -258,7 +258,6 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
     level: "admin",
     narrationUrls: true,
     codeMode: false,
-    showArchived: false,
     archived: false,
     about: {
       name: "aula-cloud",

@@ -1390,6 +1390,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let why = format!("the draft has {open}: close each one, then publish");
         assert_eq!(page["notPublishable"], why);
         let now = text(&install.tool("draft", draft.clone()).await);
+        let open = open.replace("comment", "thread");
         let why = format!(
             "\n  cannot be published: the draft has {open}: call threads with this address and branch\n  draft page: "
         );
@@ -2515,8 +2516,6 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     assert_eq!(*items, json!([ana(false), bruno("admin", &items[1]["levelSet"])]));
     let archived = install.act_of("bruno", "project/archive", finance).await;
     assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
-    let shown = json!({ "showArchived": true, "back": "/" });
-    assert_eq!(install.act("archived-projects", shown).await.0, StatusCode::SEE_OTHER);
     let (_, home) = install.page("/acme").await;
     let archived = &home["projects"][1]["archived"];
     assert_eq!(

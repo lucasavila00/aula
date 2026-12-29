@@ -97,7 +97,7 @@ pub const VIDEO_FILE: &str = "video.json";
 ///
 /// 1. The length of the clock in bytes: 4 bytes, little-endian.
 /// 2. The clock: a [`SpeechClock`] in JSON.
-/// 3. The samples: mono, 24,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
+/// 3. The samples: mono, 48,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
 ///    multiplied by 32,767 and rounded. A reader divides by 32,767.
 ///
 /// Each release reads the speech that another one stored, so from aula v1 this form never changes.
@@ -165,7 +165,7 @@ pub struct SavedScene {
 }
 
 /// A video by one voice: its text, its times, and the names of its files. The player has all that it shows from it, but
-/// the scenes, the pictures, the sounds and the speech. A time is a sample from the start of the video. There are 24,000 samples in
+/// the scenes, the pictures, the sounds and the speech. A time is a sample from the start of the video. There are 48,000 samples in
 /// a second. A frame is a frame of the scene of its chapter.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 pub struct VideoTimes {
@@ -285,7 +285,7 @@ pub struct ChapterTimes {
 pub enum ChapterSound {
     /// The file of the final sound, by a prebuilt voice.
     Saved {
-        /// The name of the file. After its pre-skip of 156 samples, it has the samples of the chapter, then `tail`
+        /// The name of the file. After its pre-skip of 312 samples, it has the samples of the chapter, then `tail`
         /// samples. The decoded samples after them are not of the sound.
         file: String,
         /// The samples of the music after the chapter: the player adds them to the start of the next chapter.
@@ -337,7 +337,8 @@ pub struct SpeechSentence {
     /// The number of the samples of its speech, with the silence at its start and its end.
     pub samples: u32,
     /// The first sample of its sound in the audio that the model makes of `tokens` and `frames`, and the sample after its
-    /// last one. The speech is this sound with 0.15 seconds before it and 0.2 seconds after it.
+    /// last one: samples of the model, 24,000 a second. The speech is this sound with 0.15 seconds before it and 0.2 seconds
+    /// after it.
     pub sound: (u32, u32),
     /// The number of each sound and mark in the table of the voice.
     pub tokens: Vec<u32>,

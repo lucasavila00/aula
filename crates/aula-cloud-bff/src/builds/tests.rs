@@ -673,10 +673,10 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         let url = format!("{page}{sound}");
         let (status, _, sound) = install.get(&url, &cookie).await;
         assert_eq!(status, StatusCode::OK);
-        // Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
+        // Opus packets of 960 samples and 240 bytes, after a pre-skip of 312 samples.
         let samples =
             chapter["samples"].as_u64().unwrap() + chapter["sound"]["tail"].as_u64().unwrap();
-        assert_eq!(sound.len() as u64, (156 + samples).div_ceil(480) * 240);
+        assert_eq!(sound.len() as u64, (312 + samples).div_ceil(960) * 240);
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
         // The player asks for a part.
         let (status, headers, part) =
@@ -960,7 +960,7 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     // The times are those of the drawn chapters.
     let seconds = |of: &Value| of.as_f64().unwrap();
     let starts = &starts[GEORGE];
-    let length = |chapter: &Value| seconds(&chapter["samples"]) / 24_000.0;
+    let length = |chapter: &Value| seconds(&chapter["samples"]) / 48_000.0;
     let real: f64 = times["chapters"].as_array().unwrap().iter().map(length).sum();
     assert!((seconds(&starts["end"]) - real).abs() < 1e-9, "{starts}, not {real}");
     let [chapter, said, end] =

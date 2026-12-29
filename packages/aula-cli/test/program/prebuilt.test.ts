@@ -28,7 +28,7 @@ const dataOf = (page: string): PageData =>
   JSON.parse(/<script id="aula-page" type="application\/json">(.*?)<\/script>/s.exec(page)?.[1] ?? "");
 
 /** The second of the sample `sample` of a video. */
-const seconds = (sample: number): number => sample / 24_000;
+const seconds = (sample: number): number => sample / 48_000;
 
 /** The names of the files of `saved`. */
 const sceneNames = (saved: SavedScene | null | undefined): string[] =>
@@ -127,9 +127,9 @@ test(
     for (const [name, bytes] of first.files)
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(name.replace(/\.png$/, ""));
     // A sound has the samples of the timeline: this video has no music that goes on in the next chapter.
-    // Its file has Opus packets of 480 samples and 240 bytes, after a pre-skip of 156 samples.
+    // Its file has Opus packets of 960 samples and 240 bytes, after a pre-skip of 312 samples.
     for (const { sound, samples } of chapters)
-      expect(first.files.get(soundFile(sound) ?? "")?.length).toBe(240 * Math.ceil((156 + samples) / 480));
+      expect(first.files.get(soundFile(sound) ?? "")?.length).toBe(240 * Math.ceil((312 + samples) / 960));
 
     // `aula build-cloud` makes the same files, in a cache of its own.
     await using cloud = await startCloud();
@@ -218,7 +218,7 @@ test(
     expect((await second.build("--prebuilt")).files).toEqual(files);
     // The title card has only music. A change of the music, the mix or the encoder gives another name.
     const [title] = times.chapters.map(({ sound }) => soundFile(sound));
-    expect(title).toBe("9bac067695714147c3e74a4c673ef12114ca18f66ad7244e739eadca883c624d");
+    expect(title).toBe("3cfc37127b6772cfdf42e7ef5755c8f937b20273e25b4826ff3b8e73a8a6372b");
   },
 );
 

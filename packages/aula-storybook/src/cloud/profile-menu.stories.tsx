@@ -1,6 +1,5 @@
-// The profile menu of the top bar (Kumo's DropdownMenu), in both states of its check items: who is
-// signed in, the Appearance, Code mode, for an admin Show archived projects, About and Sign out. About opens its dialog, with the commit
-// of the build.
+// The profile menu of the top bar (Kumo's DropdownMenu), in both states of its check item: who is signed in, the
+// Appearance, Code mode, About and Sign out. About opens its dialog, with the commit of the build.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
@@ -19,7 +18,6 @@ const data: TopBarProps["data"] = {
   level: "admin",
   narrationUrls: true,
   codeMode: false,
-  showArchived: false,
   archived: false,
   about: {
     name: "aula-cloud",
@@ -38,7 +36,6 @@ const meta = {
     data,
     onSignOut: () => undefined,
     onCodeModeChange: () => undefined,
-    onShowArchivedChange: () => undefined,
     onCopy: async () => undefined,
   },
 } satisfies Meta<typeof TopBar>;
@@ -60,14 +57,6 @@ export const CodeModeOn: Story = {
   play: async ({ canvasElement }) => {
     const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
     button?.click();
-  },
-};
-
-/** The menu of an admin who sees the archived projects. */
-export const ShowArchivedOn: Story = {
-  args: { data: { ...data, showArchived: true } },
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "alice@acme.test" }));
   },
 };
 

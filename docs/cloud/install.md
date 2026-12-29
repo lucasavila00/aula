@@ -550,7 +550,7 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. An admin can read it: turn on **Show archived projects** in the profile menu. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your settings, `<org>` is the address of the organization, and `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. An admin can read it: choose **Archived** on the page **Projects**. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your settings, `<org>` is the address of the organization, and `<address>` is an address of the project:
 
 ```bash
 docker exec postgres psql --username aula --dbname aula-cloud-054 --command \

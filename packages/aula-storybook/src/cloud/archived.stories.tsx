@@ -1,11 +1,11 @@
-// An archived project, as an admin who turned on **Show archived projects** sees it: last on the home page, and its
-// pages with the mark Archived and no control that writes.
+// The pages of an archived project, as an admin sees them: with the mark Archived and no control that writes. The home page
+// with archived projects is in list-head.stories.tsx.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import type { DoneBy, TopBarData } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Branch, Project, Videos } from "../../../aula-cloud-client/src/pages.tsx";
-import { draftInReview, home, project, video, videoOfDraft } from "../happy-path/data.ts";
+import { Branch, Project } from "../../../aula-cloud-client/src/pages.tsx";
+import { draftInReview, project, video, videoOfDraft } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { VideoPage } from "../happy-path/video-page.tsx";
 import { LONG_AUTHOR } from "./fixtures.ts";
@@ -25,26 +25,9 @@ const bag = { capabilities: storyCapabilities };
 /** The props of a page when its project is archived. */
 const archived = <P extends { readonly bar: TopBarData }>(props: P): P => ({
   ...props,
-  bar: { ...props.bar, showArchived: true, archived: true },
+  bar: { ...props.bar, archived: true },
 });
 
-const [first, ...others] = home.projects;
-
-/** The first project of the home page is archived: it is after the others. */
-export const Home: Story = {
-  render: () => (
-    <PageStory
-      component={Videos}
-      name="Videos"
-      props={{
-        ...home,
-        ...bag,
-        bar: { ...home.bar, showArchived: true },
-        projects: [...others, ...(first == null ? [] : [{ ...first, archived: ARCHIVED }])],
-      }}
-    />
-  ),
-};
 export const ProjectPage: Story = {
   render: () => (
     <PageStory

@@ -8,7 +8,6 @@ pub enum Right {
     ChangeLevels,
     /// To change the name and the address of the organization. Nobody has it in the organization of `seedOrg`.
     RenameOrg,
-    ShowArchived,
     /// To make, list and expire the narration URLs, and to see these actions in the activity.
     NarrationUrls,
 }

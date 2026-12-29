@@ -83,7 +83,6 @@ One row for each account. A row is never deleted. Only this table has an email: 
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
 | `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
-| `show_archived` | `BOOLEAN` | No | `true`: the person turned on **Show archived projects** in the web app. `false`: off. It counts only where the person is an admin. |
 
 ### `identities`
 

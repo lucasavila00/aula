@@ -137,6 +137,7 @@ const {
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
 const { people }: { people: PeopleProps } = await happyPath("people");
+const { homeOfBen, homeWithArchived }: Record<"homeOfBen" | "homeWithArchived", VideosProps> = await happyPath("lists");
 const { narrationUrls }: { narrationUrls: NarrationUrlsProps } = await happyPath("narration-urls");
 const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
@@ -484,7 +485,7 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
     for (const colorScheme of ["light", "dark"] as const) {
       const accent = [...Buffer.from(PAGE_TOKENS[colorScheme]["--aula-accent"].slice(1), "hex")];
       // Each channel is less than 50 from the accent. A row that scrolls fades at its ends, and the ring is up to 2 px in
-      // the 48 px of the fade: that changes a channel by 10 or less. A side that is cut has the colour of the page, whose
+      // the 24 px of the fade: that changes a channel by 25 or less. A side that is cut has the colour of the page, whose
       // red and green are more than 125 from the accent.
       const ring = accent.map((channel) => expect.closeTo(channel, -2));
       await page.setViewportSize({ width, height: 800 });
@@ -502,6 +503,30 @@ test("the focus ring of each tab has its four sides, in light and dark, on a wid
       }
     }
   }
+});
+
+test("on a phone, a page opens with its tab in full view, out of the fade at the end of the row", async ({ page }) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/narration-urls": {
+        component: "NarrationUrls",
+        props: () => ({ ...narrationUrls, bar: { ...narrationUrls.bar, codeMode: true } }),
+      },
+    },
+    () => true,
+  );
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(new URL("/acme/narration-urls", server.url).href);
+  const tab = page.getByRole("tab", { selected: true });
+  await expect(tab).toHaveText("Narration URLs Admin");
+  // The space from each end of the row to the tab, in pixels.
+  const space = () =>
+    tab.evaluate((element) => {
+      const [box, row] = [element, element.parentElement].map((one) => one?.getBoundingClientRect());
+      return box == null || row == null ? 0 : Math.round(Math.min(box.left - row.left, row.right - box.right));
+    });
+  await expect.poll(space).toBeGreaterThanOrEqual(23);
 });
 
 /** The page of the video of a draft that shows `revision`. */
@@ -697,6 +722,53 @@ test("the search of the home page filters while a person types, and Back from a 
   await page.getByRole("status").getByRole("button", { name: "Clear the search" }).click();
   await expect(field).toBeFocused();
   await expect(projects).toHaveCount(videosManyProjects.projects.length);
+});
+
+test("an admin chooses the archived projects, and the search counts its matches in the two choices", async ({
+  page,
+}) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  let props = homeWithArchived;
+  await using server = await appServer(
+    app,
+    {
+      "/acme": { component: "Videos", props: () => props },
+      [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
+    },
+    () => true,
+  );
+  const home = new URL("/acme", server.url).href;
+  await page.goto(home);
+  const projects = page.getByRole("listitem", { name: /^Project / });
+  const names = projects.getByRole("heading", { level: 2 });
+  const choice = page.getByRole("tablist", { name: "Which projects" });
+  const field = page.getByRole("searchbox", { name: "Search projects and videos" });
+  const options = choice.getByRole("tab");
+  const active = homeWithArchived.projects.filter(({ archived }) => archived == null).map(({ name }) => name);
+  await expect(names).toHaveText(active);
+  await expect(options).toHaveText([`Active${String(active.length)}`, "Archived2"]);
+
+  // The choice does not change by itself, also when only an archived project matches.
+  await field.fill("banking");
+  await expect(options).toHaveText(["Active0", "Archived1"]);
+  await expect(page.getByRole("status")).toContainText("No active project or video matches “banking”");
+  await options.last().click();
+  await expect(names).toHaveText(["Banking basics 2025"]);
+  await expect(names.locator("mark")).toHaveText(["Banking"]);
+
+  // Back shows the same choice, and a new visit starts with the active projects.
+  await page.goto(new URL(VIDEO_PAGE, server.url).href);
+  await page.goBack();
+  await expect(names).toHaveText(["Banking basics 2025"]);
+  await page.goto(home);
+  await expect(names).toHaveText(active);
+
+  // With no archived project there is nothing to choose.
+  props = homeOfBen;
+  await options.last().click();
+  await page.reload();
+  await expect(names).toHaveText(active);
+  await expect(choice).toHaveCount(0);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";

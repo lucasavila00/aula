@@ -57,8 +57,7 @@ pub(super) fn key(
     sentence: &SpokenSentence,
 ) -> SpeechKey {
     let ServerVoice { voice, version } = voice;
-    let (version, voice) = (version.clone(), voice.id.clone());
-    SpeechKey { language, sentence: sentence.clone(), version, voice }
+    SpeechKey::new(language, sentence, version.clone(), voice.id.clone())
 }
 
 impl Checking {
