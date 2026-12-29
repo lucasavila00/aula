@@ -44,7 +44,10 @@
           "title": "Unloaded",
           "music": false,
           "thumbnail": "unloaded/thumbnail.ts",
-          "chapters": ["unloaded/good.ts", "unloaded/broken.ts"]
+          "chapters": [
+            "unloaded/good.ts",
+            "unloaded/broken.ts"
+          ]
         },
         {
           "id": "notes",
@@ -52,7 +55,10 @@
           "music": false,
           "theme": "notes/theme.ts",
           "thumbnail": "notes/thumbnail.ts",
-          "chapters": ["notes/words.ts", "notes/decided.ts"]
+          "chapters": [
+            "notes/words.ts",
+            "notes/decided.ts"
+          ]
         },
         {
           "id": "ambient-motion",
@@ -72,7 +78,9 @@
           "music": false,
           "theme": "held-picture/theme.ts",
           "thumbnail": "held-picture/thumbnail.ts",
-          "chapters": ["held-picture/held.ts"]
+          "chapters": [
+            "held-picture/held.ts"
+          ]
         },
         {
           "id": "voice-language",
@@ -110,14 +118,18 @@
           "title": "Clean",
           "music": false,
           "thumbnail": "clean/thumbnail.ts",
-          "chapters": ["clean/words.ts"]
+          "chapters": [
+            "clean/words.ts"
+          ]
         },
         {
           "id": "open",
           "title": "Open",
           "music": false,
           "thumbnail": "open/thumbnail.ts",
-          "chapters": ["open/move.ts"]
+          "chapters": [
+            "open/move.ts"
+          ]
         }
       ]
     }
