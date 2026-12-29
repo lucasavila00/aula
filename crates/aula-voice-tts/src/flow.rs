@@ -378,7 +378,7 @@ mod tests {
     /// The noise of the levels of the same text: the first two bands and the last one of frame 0, and the first of frame 1.
     #[test]
     fn the_noise_of_the_levels_is_that_of_aula_voice() {
-        let mut got = [0.0f32; 2 * crate::weights::LEVELS];
+        let mut got = [0.0f32; 2 * 35];
         noise(255_237_063 + LEVEL_SEED, got.iter_mut());
         let bits = [got[0], got[1], got[34], got[35]].map(f32::to_bits);
         assert_eq!(bits, [0x3fa9_141b, 0xbf3a_80c8, 0xbd8c_ef6a, 0x3f69_e192]);

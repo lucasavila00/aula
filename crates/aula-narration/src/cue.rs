@@ -34,8 +34,8 @@ impl From<CueTime> for Spoken {
     }
 }
 
-/// What a [`MeasuredCue`] has of the level of its speech: a part of the name of its file, so a file has all of them.
-pub const MEASURES: [&str; 3] = ["loudness", "mids", "highs"];
+/// What a [`MeasuredCue`] has of its speech: a part of the name of its file, so a file has all of them.
+pub const MEASURES: [&str; 4] = ["loudness", "mids", "highs", "the sound at the rate of the video"];
 
 /// The speech of a cue with no samples, measured in its audio.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]

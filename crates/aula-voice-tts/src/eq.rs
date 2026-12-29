@@ -35,16 +35,17 @@ use aula_kernels::{Biquad, Filter, Shape, decibels};
 use serde_json::{Map, Value};
 
 use crate::Error;
-use crate::model::{HOP, SAMPLE_RATE};
+use crate::rate::Rate;
 
 /// The key of the equalizer in `student_config`.
 pub(crate) const EQ: &str = "eq";
-/// The samples of the ramp between an unvoiced and a voiced frame: 30 ms, with its middle at the edge of the frame.
-const RAMP: usize = 721;
+/// The seconds of the ramp between an unvoiced and a voiced frame.
+const RAMP: f64 = 0.03;
 
 /// The equalizer of a model.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Equalizer {
+    rate: Rate,
     /// The factor of each sample.
     gain: f64,
     filters: Vec<Biquad>,
@@ -52,17 +53,17 @@ pub(crate) struct Equalizer {
 }
 
 impl Equalizer {
-    /// The equalizer of the JSON `eq`.
-    pub(crate) fn read(eq: &Value) -> Result<Equalizer, Error> {
+    /// The equalizer of the JSON `eq`, for a voice at `rate`.
+    pub(crate) fn read(eq: &Value, rate: Rate) -> Result<Equalizer, Error> {
         let eq = Fields::of(EQ.into(), eq)?;
         eq.only(&["gain", "filters", "voiced_filters"])?;
         let gain = decibels(eq.number("gain", "a number", |_| true)?);
-        let filters = biquads(&eq, "filters", eq.get("filters")?)?;
+        let filters = biquads(&eq, "filters", eq.get("filters")?, rate)?;
         let voiced_filters = match eq.find("voiced_filters") {
-            Some(list) => biquads(&eq, "voiced_filters", list)?,
+            Some(list) => biquads(&eq, "voiced_filters", list, rate)?,
             None => Vec::new(),
         };
-        Ok(Equalizer { gain, filters, voiced_filters })
+        Ok(Equalizer { rate, gain, filters, voiced_filters })
     }
 
     /// Filters `audio`, the whole speech of a sentence. The filters start at rest, so a sentence does not depend on
@@ -83,29 +84,31 @@ impl Equalizer {
         }
         let mut filters: Vec<Filter> =
             self.voiced_filters.iter().copied().map(Filter::new).collect();
-        let is_voiced = |sample: usize| voiced.get(sample / HOP) == Some(&true);
-        // The voiced samples of the `RAMP` samples around each sample.
-        let half = RAMP / 2;
+        let hop = self.rate.hop();
+        let is_voiced = |sample: usize| voiced.get(sample / hop) == Some(&true);
+        // The voiced samples of the `ramp` samples around each sample. The middle of the ramp is at the edge of the frame.
+        let half = (RAMP / 2.0 * f64::from(self.rate.hertz())) as usize;
+        let ramp = (2 * half + 1) as f64;
         let mut count = (0..half).filter(|&sample| is_voiced(sample)).count();
         for (i, sample) in audio.iter_mut().enumerate() {
             count += usize::from(is_voiced(i + half));
             let dry = f64::from(*sample);
             let filtered = filters.iter_mut().fold(dry, |x, f| f.next(x));
-            *sample = (dry + count as f64 / RAMP as f64 * (filtered - dry)) as f32;
+            *sample = (dry + count as f64 / ramp * (filtered - dry)) as f32;
             count -= usize::from(i >= half && is_voiced(i - half));
         }
     }
 }
 
 /// The filters of `list`, the JSON of the key `key` of `eq`.
-fn biquads(eq: &Fields, key: &str, list: &Value) -> Result<Vec<Biquad>, Error> {
+fn biquads(eq: &Fields, key: &str, list: &Value, rate: Rate) -> Result<Vec<Biquad>, Error> {
     let filters = list.as_array().ok_or_else(|| eq.wrong(key, list, "an array"))?;
     let filters = filters.iter().enumerate();
-    filters.map(|(i, filter)| biquad(format!("{EQ}.{key}[{i}]"), filter)).collect()
+    filters.map(|(i, filter)| biquad(format!("{EQ}.{key}[{i}]"), filter, rate)).collect()
 }
 
 /// The filter of the JSON `filter`, which is at `path`.
-fn biquad(path: String, filter: &Value) -> Result<Biquad, Error> {
+fn biquad(path: String, filter: &Value, rate: Rate) -> Result<Biquad, Error> {
     let filter = Fields::of(path, filter)?;
     let kind = filter.get("type")?;
     let q = || filter.number("q", "a number above 0", |q| q > 0.0);
@@ -122,10 +125,11 @@ fn biquad(path: String, filter: &Value) -> Result<Biquad, Error> {
         }
     };
     filter.only(keys)?;
-    let half = SAMPLE_RATE / 2.0;
+    let rate = f64::from(rate.hertz());
+    let half = rate / 2.0;
     let want = format!("a number above 0 and below {half}");
     let hz = filter.number("hz", &want, |hz| hz > 0.0 && hz < half)?;
-    Ok(Biquad::new(shape, hz, SAMPLE_RATE))
+    Ok(Biquad::new(shape, hz, rate))
 }
 
 /// The keys of the JSON object at `path` of `student_config`. Each error names the key and its value.

@@ -12,7 +12,7 @@ export function wholeSnr(ours: Float32Array, reference: Float32Array): number {
   return 10 * Math.log10(signal / error);
 }
 
-/** The samples of one frame of the model (its hop). */
+/** The samples of a frame of 12.5 ms at 24 kHz. */
 const HOP = 300;
 /** A frame is silent when its reference energy is less than this part of the mean frame energy of
  * the call (-60 dB). The SNR of a silent frame is noise, so the median does not use it. */

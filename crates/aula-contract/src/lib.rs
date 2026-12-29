@@ -337,7 +337,7 @@ pub struct SpeechSentence {
     /// The number of the samples of its speech, with the silence at its start and its end.
     pub samples: u32,
     /// The first sample of its sound in the audio that the model makes of `tokens` and `frames`, and the sample after its
-    /// last one: samples of the model, 24,000 a second. The speech is this sound with 0.15 seconds before it and 0.2 seconds
+    /// last one, at the rate of the video. The speech is this sound with 0.15 seconds before it and 0.2 seconds
     /// after it.
     pub sound: (u32, u32),
     /// The number of each sound and mark in the table of the voice.

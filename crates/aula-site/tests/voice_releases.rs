@@ -24,7 +24,7 @@ use std::{array, env, fs, iter};
 
 use aula_contract::NarrationLanguage;
 use aula_site::catalog::voice_files;
-use aula_voice_tts::{Engine, HOP, Options, Speech, tokens, weight_file};
+use aula_voice_tts::{Engine, Options, Rate, Speech, tokens, weight_file};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -114,30 +114,33 @@ fn cached(url: &str, name: &str, sha: &str) -> Vec<u8> {
     got.stdout
 }
 
-/// The bins of a frame of the spectrum of the model, and the bands of its levels.
-const BINS: usize = 301;
+/// The bands of the levels of a frame.
 const BANDS: usize = 80;
 
 /// The mel levels (dB) of each frame of the last call of `engine`: the power of the voice and of the noise in each bin.
 fn levels(engine: &Engine, speech: &Speech) -> Vec<f32> {
+    // A bin has 40 Hz, up to half of the sample rate.
+    let bins = engine.rate().hop() + 1;
+    let top = f64::from(engine.rate().hertz()) / 2.0;
     let hz = |edge: usize| {
-        let mel = 2595.0 * (1.0f64 + 12_000.0 / 700.0).log10() * edge as f64 / (BANDS + 1) as f64;
+        let mel = 2595.0 * (1.0 + top / 700.0).log10() * edge as f64 / (BANDS + 1) as f64;
         700.0 * (10f64.powf(mel / 2595.0) - 1.0)
     };
-    let filters: [[f64; BINS]; BANDS] = array::from_fn(|band| {
+    let filters: [Vec<f64>; BANDS] = array::from_fn(|band| {
         let [low, mid, high] = [hz(band), hz(band + 1), hz(band + 2)];
-        array::from_fn(|bin| {
+        let part = |bin: usize| {
             let at = bin as f64 * 40.0;
             ((at - low) / (mid - low)).min((high - at) / (high - mid)).max(0.0)
-        })
+        };
+        (0..bins).map(part).collect()
     });
     let power = |log: f32| (2.0 * f64::from(log).min(6.0)).exp();
     let mut levels = Vec::new();
-    for frame in engine.spectrum(speech).chunks(3 * BINS) {
+    for frame in engine.spectrum(speech).chunks(3 * bins) {
         for filter in &filters {
-            let bins = filter.iter().enumerate();
+            let parts = filter.iter().enumerate();
             let sum: f64 =
-                bins.map(|(k, part)| part * (power(frame[k]) + power(frame[k + 2 * BINS]))).sum();
+                parts.map(|(k, part)| part * (power(frame[k]) + power(frame[k + 2 * bins]))).sum();
             levels.push((10.0 * sum.max(1e-10).log10()) as f32);
         }
     }
@@ -175,12 +178,13 @@ fn powers(ours: &[f32], reference: &[f32]) -> (f64, f64) {
 }
 
 /// The SNR of `ours` in dB: the median of the frames that are not silent, and that of the whole call.
-fn snrs(ours: &[f32], reference: &[f32]) -> (f64, f64) {
+fn snrs(rate: Rate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
+    let hop = rate.hop();
     assert_eq!(ours.len(), reference.len());
     let snr = |(signal, error): (f64, f64)| 10.0 * (signal / error).log10();
     let whole = powers(ours, reference);
-    let silent = 1e-6 * whole.0 * HOP as f64 / reference.len() as f64;
-    let frames = ours.chunks(HOP).zip(reference.chunks(HOP)).map(|(a, b)| powers(a, b));
+    let silent = 1e-6 * whole.0 * hop as f64 / reference.len() as f64;
+    let frames = ours.chunks(hop).zip(reference.chunks(hop)).map(|(a, b)| powers(a, b));
     let mut frames: Vec<f64> = frames.filter(|(signal, _)| *signal >= silent).map(snr).collect();
     frames.sort_by(f64::total_cmp);
     (frames[frames.len() / 2], snr(whole))
@@ -228,7 +232,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let options = Options { text, words: &words, ..Options::default() };
             let ours = plain.speak(&ids, &options).unwrap();
             assert_eq!(ours.durations, durations);
-            let (median, whole) = snrs(&ours.audio, &audio);
+            let (median, whole) = snrs(plain.rate(), &ours.audio, &audio);
             let p99 = level_distance(&levels(&plain, &ours), &reference);
             println!("ONNX Runtime: SNR {median:.1} / {whole:.1} dB, levels p99 {p99:.4} dB");
             // PyTorch against ONNX Runtime has 59 / 53 dB here.
@@ -244,7 +248,8 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             let ids = [&[tokens::PAD], &tokens::tokenize(phonemes).0[..], &[tokens::PAD]].concat();
             let reference = float32.speak(&ids, &options).unwrap();
             let ours = hosted.speak(&ids, &options).unwrap();
-            let (frames, expected) = (ours.audio.len() / HOP, reference.audio.len() / HOP);
+            let frames = |speech: &Speech| speech.durations.iter().sum::<u32>();
+            let (frames, expected) = (frames(&ours), frames(&reference));
             let distance = average_distance(&levels(&hosted, &ours), &levels(&float32, &reference));
             println!(
                 "{}: {frames} frames of {expected}, average levels {distance:.3} dB",

@@ -10,7 +10,8 @@
 //! is an error too: a new setting of aula-voice can change the sound (as `source_fade` did,
 //! aula-voice PR #139), so the engine must learn it before it loads such a model.
 //!
-//! Some keys are not constants: the engine reads `g2p` ([`G2p`]), and those that a model can have: `eq`, the equalizer of
+//! Some keys are not constants: the engine reads `g2p` ([`G2p`]) and `sample_rate` ([`Rate`]), which also gives the value of
+//! `hop`, `head_fft` and `harmonic_limit`, and those that a model can have: `eq`, the equalizer of
 //! the voice ([`crate::eq`]), and the parts of [`Parts`].
 
 use aula_kernels::transformer::HEADS;
@@ -19,12 +20,11 @@ use serde_json::Value;
 use crate::Error;
 use crate::eq::{EQ, Equalizer};
 use crate::meaning::STATES;
-use crate::model::{
-    F0_MAX, F0_MIN, FFT, HARMONIC_LIMIT, HOP, PITCH_REF, SAMPLE_RATE, SOURCE_FADE, UNVOICED_NOISE,
-};
+use crate::model::{F0_MAX, F0_MIN, PITCH_REF, SOURCE_FADE, UNVOICED_NOISE};
+use crate::rate::{Rate, SAMPLE_RATE};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER, HEAD_KERNEL, KERNEL,
-    PROSODY_LAYERS,
+    LEVEL_IN, PROSODY_LAYERS,
 };
 
 /// The value of a key that the engine supports.
@@ -59,10 +59,6 @@ impl Setting {
 /// value. `vocab_size` and `head_blocks` are not here: the engine takes them from the tensors, and
 /// [`check`] checks them against the weight file's header.
 pub(crate) const SETTINGS: &[(&str, Setting)] = &[
-    ("sample_rate", Setting::Number(SAMPLE_RATE)),
-    ("hop", Setting::Number(HOP as f64)),
-    // The window of the head's STFT and inverse STFT. 0 would mean n_fft (1200).
-    ("head_fft", Setting::Number(FFT as f64)),
     ("channels", Setting::Number(CHANNELS as f64)),
     ("heads", Setting::Number(HEADS as f64)),
     ("feedforward", Setting::Number(FEEDFORWARD as f64)),
@@ -84,7 +80,6 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     ("head", Setting::Text("convnext-src")),
     ("source_phase", Setting::Text("seeded")),
     ("source_aperiodic", Setting::Flag(true)),
-    ("harmonic_limit", Setting::Number(HARMONIC_LIMIT)),
     // The soft edge of the source above the band limit, in octaves (aula-voice issue #138).
     ("source_fade", Setting::Number(SOURCE_FADE)),
     // The noise rule of the head, and its part for a breath.
@@ -93,6 +88,16 @@ pub(crate) const SETTINGS: &[(&str, Setting)] = &[
     // A text encoder that the engine does not have.
     ("context", Setting::Flag(false)),
 ];
+
+/// The keys whose value the sample rate gives.
+fn of_rate(rate: Rate) -> [(&'static str, Setting); 3] {
+    [
+        ("hop", Setting::Number(rate.hop() as f64)),
+        // The window of the head's STFT and inverse STFT. 0 would mean n_fft.
+        ("head_fft", Setting::Number(rate.fft() as f64)),
+        ("harmonic_limit", Setting::Number(rate.harmonic_limit())),
+    ]
+}
 
 /// The key of the G2P whose phonemes the model reads ([`G2p`]).
 const G2P: &str = "g2p";
@@ -105,8 +110,9 @@ const TEXT_STATES: &str = "text_states";
 /// The parts that a model can have. A model with no such key does not have the part.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Parts {
-    /// It samples the levels of the highs of its voiced frames, and makes its sound from them (`high_levels`).
-    pub high_levels: bool,
+    /// The levels of the highs that it samples in each voiced frame, and makes its sound from (`high_levels`): their number,
+    /// or 0. The settings only say that a model has them, and the shape of [`LEVEL_IN`] is their number.
+    pub high_levels: usize,
     /// The networks of the lengths and of the pitch have a text part of their own (`reading_encoder`).
     pub reading: bool,
     /// That text part also gets what a language model knows of each word ([`crate::meaning`], `text_states`).
@@ -114,8 +120,8 @@ pub(crate) struct Parts {
 }
 
 impl Parts {
-    /// Those of the settings of a model.
-    pub fn of(settings: &Value) -> Result<Parts, Error> {
+    /// Those of the settings of a model whose file has a tensor for `levels` levels of the highs, or 0.
+    pub fn of(settings: &Value, levels: usize) -> Result<Parts, Error> {
         let flag = |key: &str| match settings.get(key) {
             None | Some(Value::Null) => Ok(false),
             Some(Value::Bool(flag)) => Ok(*flag),
@@ -129,11 +135,14 @@ impl Parts {
                 "the model's config.json has {TEXT_STATES} {other}; the engine has {STATES}"
             )));
         }
-        let parts = Parts {
-            high_levels: flag(HIGH_LEVELS)?,
-            reading: flag(READING_ENCODER)?,
-            meaning: states.is_some(),
-        };
+        let high_levels = if flag(HIGH_LEVELS)? { levels } else { 0 };
+        if flag(HIGH_LEVELS)? && levels == 0 {
+            return Err(Error::new(format!(
+                "the model's config.json has {HIGH_LEVELS}, and the model has no tensor \"{LEVEL_IN}\""
+            )));
+        }
+        let parts =
+            Parts { high_levels, reading: flag(READING_ENCODER)?, meaning: states.is_some() };
         if parts.meaning && !parts.reading {
             return Err(Error::new(format!(
                 "the model's config.json has {TEXT_STATES} and no {READING_ENCODER}; the engine needs both"
@@ -193,6 +202,8 @@ pub(crate) const NOT_USED: &[&str] = &[
 /// What the engine takes from the model's settings.
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
+    /// Its sample rate.
+    pub rate: Rate,
     /// The G2P whose phonemes the model reads.
     pub g2p: G2p,
     /// The equalizer of the voice: none = no filter.
@@ -202,15 +213,23 @@ pub(crate) struct Settings {
 }
 
 /// Checks the model's settings (`student_config` of its config.json) against the engine's
-/// constants, and its `vocab_size` and `head_blocks` against the weight file's header. Returns
+/// constants, and its `vocab_size` and `head_blocks` against the weight file's header. `levels` is that of [`Parts::of`]. Returns
 /// the settings that are not constants of the engine.
-pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Result<Settings, Error> {
+pub(crate) fn check(
+    settings: &Value,
+    vocab: usize,
+    head_blocks: usize,
+    levels: usize,
+) -> Result<Settings, Error> {
     let Value::Object(fields) = settings else {
         return Err(Error::new("the model's config.json: student_config is not an object"));
     };
     let header = [("vocab_size", vocab), ("head_blocks", head_blocks)];
+    let rate = Rate::of(settings)?;
+    let of_rate = of_rate(rate);
     let known = |key: &str| {
-        SETTINGS.iter().any(|&(k, _)| k == key)
+        SETTINGS.iter().chain(&of_rate).any(|&(k, _)| k == key)
+            || key == SAMPLE_RATE
             || header.iter().any(|&(k, _)| k == key)
             || key == G2P
             || key == EQ
@@ -224,6 +243,7 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
     }
     let all = SETTINGS
         .iter()
+        .chain(&of_rate)
         .copied()
         .chain(header.iter().map(|&(key, n)| (key, Setting::Number(n as f64))));
     for (key, want) in all {
@@ -248,8 +268,8 @@ pub(crate) fn check(settings: &Value, vocab: usize, head_blocks: usize) -> Resul
         ))
     })?;
     let eq = settings.get(EQ).filter(|eq| **eq != Value::Null);
-    let eq = eq.map(Equalizer::read).transpose()?;
-    Ok(Settings { g2p, eq, parts: Parts::of(settings)? })
+    let eq = eq.map(|eq| Equalizer::read(eq, rate)).transpose()?;
+    Ok(Settings { rate, g2p, eq, parts: Parts::of(settings, levels)? })
 }
 
 #[cfg(test)]
@@ -269,16 +289,16 @@ mod tests {
     }
 
     fn message(settings: &Value) -> String {
-        check(settings, 178, 8).unwrap_err().to_string()
+        check(settings, 178, 8, 35).unwrap_err().to_string()
     }
 
     #[test]
     fn a_model_with_the_engine_values_loads() {
-        check(&serde_json::from_str(FITS).unwrap(), 178, 8).unwrap();
+        check(&serde_json::from_str(FITS).unwrap(), 178, 8, 35).unwrap();
         // The language is metadata that the engine does not use.
-        check(&with("language", Some("\"pt-BR\"")), 178, 8).unwrap();
+        check(&with("language", Some("\"pt-BR\"")), 178, 8, 35).unwrap();
         // 600.0 and 600 are the same number.
-        check(&with("head_fft", Some("600.0")), 178, 8).unwrap();
+        check(&with("head_fft", Some("600.0")), 178, 8, 35).unwrap();
     }
 
     #[test]
@@ -286,6 +306,7 @@ mod tests {
         let keys = SETTINGS
             .iter()
             .copied()
+            .chain(of_rate(Rate::Khz24))
             .chain([("vocab_size", Setting::Number(178.0)), ("head_blocks", Setting::Number(8.0))]);
         for (key, want) in keys {
             assert_eq!(
@@ -309,8 +330,33 @@ mod tests {
     }
 
     #[test]
+    fn the_sample_rate_gives_the_samples_of_a_frame() {
+        let fits = |rate: &str, hop: &str, fft: &str, limit: &str| {
+            let mut settings: Value = serde_json::from_str(FITS).unwrap();
+            for (key, value) in
+                [("sample_rate", rate), ("hop", hop), ("head_fft", fft), ("harmonic_limit", limit)]
+            {
+                settings[key] = serde_json::from_str(value).unwrap();
+            }
+            check(&settings, 178, 8, 35).map(|settings| settings.rate).map_err(|e| e.to_string())
+        };
+        assert_eq!(fits("24000", "300", "600", "0.1042"), Ok(Rate::Khz24));
+        assert_eq!(fits("48000", "600", "1200", "0.0521"), Ok(Rate::Khz48));
+        let error = |message: &str| Err(format!("the model's config.json has {message}"));
+        assert_eq!(fits("48000", "300", "1200", "0.0521"), error("hop 300; the engine has 600"));
+        assert_eq!(
+            fits("44100", "300", "600", "0.1042"),
+            error("sample_rate 44100; the engine has 24000 or 48000")
+        );
+        assert_eq!(
+            message(&with("sample_rate", None)),
+            "the model's config.json has no sample_rate; the engine has 24000 or 48000"
+        );
+    }
+
+    #[test]
     fn the_model_names_the_g2p_that_it_reads() {
-        let g2p = |value| check(&with(G2P, value), 178, 8).map(|settings| settings.g2p);
+        let g2p = |value| check(&with(G2P, value), 178, 8, 35).map(|settings| settings.g2p);
         assert_eq!(g2p(Some("\"aula-en\"")).unwrap(), G2p::AulaEn);
         assert_eq!(g2p(Some("\"aula-pt\"")).unwrap(), G2p::AulaPt);
         assert_eq!(g2p(Some("\"aula-es\"")).unwrap(), G2p::AulaEs);
@@ -326,10 +372,15 @@ mod tests {
 
     #[test]
     fn a_model_can_have_more_parts() {
-        let levels = |value| check(&with(HIGH_LEVELS, value), 178, 8).map(|s| s.parts.high_levels);
-        assert_eq!(levels(None), Ok(false));
-        assert_eq!(levels(Some("false")), Ok(false));
-        assert_eq!(levels(Some("true")), Ok(true));
+        let levels =
+            |value| check(&with(HIGH_LEVELS, value), 178, 8, 35).map(|s| s.parts.high_levels);
+        assert_eq!(levels(None), Ok(0));
+        assert_eq!(levels(Some("false")), Ok(0));
+        assert_eq!(levels(Some("true")), Ok(35));
+        assert_eq!(
+            check(&with(HIGH_LEVELS, Some("true")), 178, 8, 0).unwrap_err().to_string(),
+            "the model's config.json has high_levels, and the model has no tensor \"model.head.level_in.weight\""
+        );
         assert_eq!(
             message(&with(HIGH_LEVELS, Some("1"))),
             "the model's config.json has high_levels 1; it must be true or false"
@@ -387,8 +438,8 @@ mod tests {
     #[test]
     fn the_keys_that_the_engine_does_not_use_may_have_any_value() {
         for key in NOT_USED {
-            check(&with(key, Some("\"any\"")), 178, 8).unwrap();
-            check(&with(key, None), 178, 8).unwrap();
+            check(&with(key, Some("\"any\"")), 178, 8, 35).unwrap();
+            check(&with(key, None), 178, 8, 35).unwrap();
         }
     }
 
@@ -419,7 +470,7 @@ mod tests {
             "the model's config.json has no source_phase; the engine has \"seeded\""
         );
         assert_eq!(
-            check(&serde_json::json!([]), 178, 8).unwrap_err().to_string(),
+            check(&serde_json::json!([]), 178, 8, 35).unwrap_err().to_string(),
             "the model's config.json: student_config is not an object"
         );
     }

@@ -7,13 +7,13 @@ The speech, the music, the mix, the saved sound, the player and the MP4 file hav
 | Rate | Name in the code | Who has it |
 | --- | --- | --- |
 | 48 kHz | `aula_stage::music::RATE` | Each time and each sound of a video |
-| 24 kHz | `aula_voice_tts::SAMPLE_RATE` | The voices of aula: it is the rate of their model |
+| 24 or 48 kHz | `aula_voice_tts::Rate` | A voice of aula: its weight file has the rate of its model |
 | 24 kHz | `aula_stage::music::STEM_RATE` | The files of the music on [the asset host](38-asset-host.md) |
 | Its own | The header of its WAV file | [A speech server](../contracts/speech-server.md#the-sample-rate) |
 
-- **aula changes the rate of a source one time**, when the sound comes in, with [one filter](../../crates/aula-stage/src/resample.rs). After that, no code knows the rate of the source.
+- **aula changes the rate of a source one time**, when the sound comes in, with [one filter](../../crates/aula-stage/src/resample.rs). After that, no code knows the rate of the source. A source at 48 kHz does not change.
 - **The times of a voice of aula come from the sound of its model**, and are then exact times at 48 kHz. So the rate of the video does not move a word.
-- A higher rate cannot give back what a source does not have. A voice of aula and the music have nothing above 12 kHz.
+- A higher rate cannot give back what a source does not have. The music and a voice at 24 kHz have nothing above 12 kHz.
 
 ## The cost
 

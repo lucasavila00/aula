@@ -1,4 +1,4 @@
-// The log-mel distance of two versions of the same speech of the narrator (24 kHz), and the levels that its model asks
+// The log-mel distance of two versions of the same speech of the narrator (at 24 kHz), and the levels that its model asks
 // for.
 
 import { fft } from "./fft.ts";
@@ -19,17 +19,17 @@ const toMel = (hz: number): number => 2595 * Math.log10(1 + hz / 700);
 const toHz = (mel: number): number => 700 * (10 ** (mel / 2595) - 1);
 
 /** The triangular mel filters (HTK scale, 0 Hz to half the rate) on the bins of a window. */
-function melFilters(window: number): Float64Array[] {
-  const edges = Array.from({ length: MEL_BANDS + 2 }, (_, i) => toHz((toMel(RATE / 2) * i) / (MEL_BANDS + 1)));
+function melFilters(rate: number, window: number): Float64Array[] {
+  const edges = Array.from({ length: MEL_BANDS + 2 }, (_, i) => toHz((toMel(rate / 2) * i) / (MEL_BANDS + 1)));
   return Array.from({ length: MEL_BANDS }, (_band, band) => {
     const [low, mid, high] = [edges[band] ?? 0, edges[band + 1] ?? 0, edges[band + 2] ?? 0];
     return Float64Array.from({ length: window / 2 + 1 }, (_bin, k) => {
-      const f = (k * RATE) / window;
+      const f = (k * rate) / window;
       return Math.max(0, Math.min((f - low) / (mid - low), (high - f) / (high - mid)));
     });
   });
 }
-const MEL_FILTERS = melFilters(MEL_WINDOW);
+const MEL_FILTERS = melFilters(RATE, MEL_WINDOW);
 
 /** The log-mel bands (dB) of a power spectrum. */
 const bands = (filters: readonly Float64Array[], power: Float64Array): Float64Array =>
@@ -64,24 +64,22 @@ function logMel(x: ArrayLike<number>): Float64Array[] {
   return frames;
 }
 
-/** The window of the spectrum of the model, and its bins. */
-const MODEL_WINDOW = 600;
-const BINS = MODEL_WINDOW / 2 + 1;
-const MODEL_FILTERS = melFilters(MODEL_WINDOW);
-
 /** The power of a log magnitude, at the limit of the head. */
 const power = (log: number): number => Math.exp(2 * Math.min(log, 6));
 
 /** The log-mel levels (dB) of a `spectrum` of the model (`Engine::spectrum` of crates/aula-voice-tts), MEL_BANDS values for
- * each frame: the power of the voice and of the noise in each bin, with no phase. */
-export function levels(spectrum: ArrayLike<number>): Float32Array {
-  const out = new Float32Array((spectrum.length / (3 * BINS)) * MEL_BANDS);
+ * each frame: the power of the voice and of the noise in each bin, with no phase. A frame of the model has `hop` samples and
+ * 12.5 ms, and its window two times that. */
+export function levels(spectrum: ArrayLike<number>, hop: number): Float32Array {
+  const bins = hop + 1;
+  const filters = melFilters(80 * hop, 2 * hop);
+  const out = new Float32Array((spectrum.length / (3 * bins)) * MEL_BANDS);
   for (let t = 0; t < out.length / MEL_BANDS; t++) {
-    const frame = Float64Array.from({ length: BINS }, (_bin, k) => {
-      const at = t * 3 * BINS + k;
-      return power(spectrum[at] ?? 0) + power(spectrum[at + 2 * BINS] ?? 0);
+    const frame = Float64Array.from({ length: bins }, (_bin, k) => {
+      const at = t * 3 * bins + k;
+      return power(spectrum[at] ?? 0) + power(spectrum[at + 2 * bins] ?? 0);
     });
-    out.set(bands(MODEL_FILTERS, frame), t * MEL_BANDS);
+    out.set(bands(filters, frame), t * MEL_BANDS);
   }
   return out;
 }

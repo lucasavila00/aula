@@ -12,7 +12,7 @@
 //! - `load() -> status`: takes the staged weight file of the voice. A negative status is an error, here and in `speak`: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 //! - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
-//!   the model and the sample after its last one, the number of its tokens, the tokens, the frames of each one, the number of
+//!   the model and the sample after its last one, at the rate of the video, the number of its tokens, the tokens, the frames of each one, the number of
 //!   the word of each one, then the characters of the words (`SpeechSentence` of `aula-contract`). The `n` samples
 //!   (`f32`, mono, 48,000 a second) are at `samples_ptr()` until the next call.
 //!
@@ -28,7 +28,7 @@ use std::cell::RefCell;
 use aula_script::pace::{SentenceSound, cut_sentence};
 use aula_stage::music::RATE;
 use aula_stage::resample::resampled;
-use aula_voice_tts::{Engine, Options, SAMPLE_RATE};
+use aula_voice_tts::{Engine, Options};
 
 /// The voice, the staged bytes, and what the last call gave.
 #[derive(Default)]
@@ -68,10 +68,12 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
     let text: String = text.iter().filter_map(|&c| char::from_u32(c)).collect();
     let options = Options { durations: Some(frames), text: &text, words };
     let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
-    let sound = SentenceSound { start: (*start).into(), end: (*end).into() };
-    let mut samples = cut_sentence(&spoken.audio, sound, SAMPLE_RATE.into());
+    let rate = voice.rate().hertz();
+    let to_model = |sample: u32| i64::from(sample) * i64::from(rate) / RATE as i64;
+    let sound = SentenceSound { start: to_model(*start), end: to_model(*end) };
+    let mut samples = cut_sentence(&spoken.audio, sound, rate.into());
     voice.equalize(&mut samples);
-    resampled(samples, SAMPLE_RATE, RATE as u32)
+    resampled(samples, rate, RATE as u32)
 }
 
 /// The address of `len` bytes for the next call.
@@ -144,13 +146,13 @@ mod tests {
         assert_eq!(load(), 0);
         // The start mark, two sounds, the period and the end mark.
         let (ids, frames) = ([0, 50, 51, 4, 0], [10, 6, 8, 4, 12]);
-        let (sound, count, words) = ([3000, 7200], [5], [0, 1, 1, 2, 0]);
+        let (sound, count, words) = ([6000, 14_400], [5], [0, 1, 1, 2, 0]);
         let text: Vec<u32> = "ab .".chars().map(u32::from).collect();
         let list = [&sound[..], &count, &ids, &frames, &words, &text].concat();
         let list = list.iter().flat_map(|n| n.to_le_bytes());
         staged(&list.collect::<Vec<u8>>());
-        // 0.15 seconds before the sound and 0.2 seconds after it. The sound is in samples of the model.
-        assert_eq!(speak(), 2 * (7200 - 3000 + 3600 + 4800));
+        // 0.15 seconds before the sound and 0.2 seconds after it.
+        assert_eq!(speak(), 14_400 - 6000 + 7200 + 9600);
         with(|s| assert!(s.samples.iter().any(|sample| *sample != 0.0)));
     }
 }

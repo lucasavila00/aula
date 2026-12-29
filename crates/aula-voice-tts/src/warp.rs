@@ -22,7 +22,7 @@
 use crate::fft::Plan;
 
 /// Samples a second of both sounds.
-const RATE: f32 = 24_000.0;
+pub const WARP_RATE: u32 = 24_000;
 /// The window, the FFT size and the hop of the features, in samples.
 const WINDOW: usize = 600;
 const FFT: usize = 1024;
@@ -106,7 +106,7 @@ fn mel_filters() -> Vec<[f32; FFT / 2 + 1]> {
             let (lo, mid, hi) = (edges[b], edges[b + 1], edges[b + 2]);
             let mut filter = [0.0f32; FFT / 2 + 1];
             for (k, value) in filter.iter_mut().enumerate() {
-                let hz = k as f64 * f64::from(RATE) / FFT as f64;
+                let hz = k as f64 * f64::from(WARP_RATE) / FFT as f64;
                 let rise = (hz - lo) / (mid - lo);
                 let fall = (hi - hz) / (hi - mid);
                 *value = rise.min(fall).max(0.0) as f32;
