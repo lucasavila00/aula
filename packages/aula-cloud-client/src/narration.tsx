@@ -39,7 +39,7 @@ export function Plan({
               {...(again == null ? {} : { indicatorClassName: "from-kumo-danger via-kumo-danger to-kumo-danger" })}
             />
             {again != null && (
-              <span className="text-xs text-kumo-danger">
+              <span className="text-xs text-(--color-kumo-danger)">
                 Room again: <LocalTime capabilities={capabilities} time={again} />
               </span>
             )}
@@ -72,14 +72,14 @@ export function CostOfDays({
         </Text>
       </div>
       <LayerCard>
-        <div className="min-h-75 p-4">
+        <div className="min-h-68 p-4">
           <Suspense>
             <Chart capabilities={capabilities} days={days} />
           </Suspense>
         </div>
         <dl
           aria-label="Cost of each voice"
-          className="m-0 grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-x-8 gap-y-2 border-t border-kumo-hairline p-4"
+          className="m-0 grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-x-8 gap-y-2 border-t border-kumo-hairline p-4"
         >
           {voices.map(({ voice, cost }) => (
             <div key={voice} className="flex min-w-0 justify-between gap-4">
@@ -147,7 +147,7 @@ export function CallsTable({
           {hasPerson && <col className="w-[190px] upto640:hidden" />}
           <col className="w-[160px] upto640:hidden" />
           <col />
-          <col className="w-[110px] upto640:hidden" />
+          <col className="w-[140px] upto640:hidden" />
           <col className="w-[96px] upto640:hidden" />
           <col className="w-[90px] upto640:hidden" />
         </colgroup>

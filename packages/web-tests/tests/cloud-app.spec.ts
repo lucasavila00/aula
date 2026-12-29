@@ -1687,6 +1687,51 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
 });
 
+test("the person and the search of the page Narration are in the address together, and each page of the list keeps them", async ({
+  page,
+}) => {
+  const [NARRATION, SHOW, BEN] = ["/acme/narration", "/acme/actions/narration/show", "ben@acme.test"];
+  const pageOf = (person: string | null | undefined, q: string): NarrationProps => {
+    const items = narration.calls.items.filter(
+      (call) => (person == null || call.person === person) && call.text.includes(q),
+    );
+    return { ...narration, person, calls: { items, previousCursor: null, nextCursor: "after:1" } };
+  };
+  const asked: unknown[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [NARRATION]: { component: "Narration", props: (query) => pageOf(query.get("person"), query.get("q") ?? "") },
+      [SHOW]: {
+        component: "Narration",
+        props: (_, body) => {
+          asked.push(body);
+          return pageOf(BEN, "Equity");
+        },
+        url: `${NARRATION}?person=${encodeURIComponent(BEN)}&q=Equity`,
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(NARRATION, server.url).href);
+  const rows = page.getByRole("row").filter({ has: page.getByRole("cell") });
+  await expect(rows).toHaveCount(10);
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("combobox", { name: "Whose use" }).click();
+  await page.getByRole("option", { name: BEN }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search sentences" }).fill("Equity");
+  const query = () => Object.fromEntries(new URL(page.url()).searchParams);
+  await expect.poll(query).toEqual({ person: BEN, q: "Equity" });
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect.poll(() => asked).toEqual([{ query: { person: BEN, q: "Equity" }, cursor: "after:1" }]);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Whose use" })).toContainText(BEN);
+  await page.getByRole("combobox", { name: "Whose use" }).click();
+  await page.getByRole("option", { name: "Everyone" }).click();
+  await expect.poll(query).toEqual({ q: "Equity" });
+});
+
 test("the search of the issues of a project keeps the choice, and reads the two options", async ({ page }) => {
   const [ISSUES, SHOW] = ["/acme/projects/finance/issues", "/acme/actions/issues/show"];
   const listOf = (view: IssuesProps["view"], q: string): IssuesProps => {

@@ -68,7 +68,7 @@ const CALLS: readonly Call[] = [
     "22T15:19",
     LONG_PERSON,
     "international-division/the-narrator-of-the-annual-report",
-    "Each person of the international division who uses a computer that belongs to the company needs the second step, also when they work at home, when they travel to another office, or when they only read the messages of their team on a telephone that they share with another person of the same office, because the second step protects the account and not the computer.",
+    "Each person of the international division who uses a computer that belongs to the company needs the second key, also when they work at home, when they travel to another office, or when they only read the messages of their team on a telephone that they share with another person of the same office, because the second key protects the account and not the computer.",
     null,
     "new",
     0.0312,

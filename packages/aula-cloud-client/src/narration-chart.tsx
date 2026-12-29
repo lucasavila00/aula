@@ -83,7 +83,8 @@ export function NarrationChart({
               name={part.name}
               color={part.color}
               value={dollars(part.data.reduce((sum, [, cost]) => sum + cost, 0))}
-              className="max-w-full"
+              // On a phone, a long email is cut and not in two lines.
+              className="max-w-full [&>:first-child]:shrink-0 [&>:nth-child(2)]:truncate"
             />
           ))}
         </div>
