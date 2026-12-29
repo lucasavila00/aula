@@ -61,18 +61,26 @@ const versionName = (base: Base & { readonly kind: "version" }): string => `vers
 /** One video, or one part of the project, in the list of its group. */
 const ROW = "border-b border-kumo-hairline px-4 py-3 last:border-b-0";
 /** One chapter of a video in that list. */
-const CHAPTER_ROW = "border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0";
+const CHAPTER_ROW = "border-t border-kumo-hairline py-3 first:border-t-0 first:pt-0 last:pb-0";
 /** The name of a video, a chapter or a part of the project. */
 const NAME = "min-w-0 font-medium wrap-anywhere text-kumo-strong";
+
+/** The id of a video or of a chapter, for code mode. */
+const Id = ({ children }: { children: string }) => (
+  <code className="min-w-0 text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>
+);
 
 /** The head of each row: its name, its badge, what it says of itself, and its link. On a phone, these are three lines. */
 function RowHead({
   name,
+  ids,
   state,
   line,
   link,
 }: {
   name: ReactNode;
+  /** Its id and its hashes, in code mode. */
+  ids?: readonly string[] | null | undefined;
   state: ChangeState;
   line?: string | null | undefined;
   link?: ReactNode | null | undefined;
@@ -81,11 +89,20 @@ function RowHead({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="flex max-w-full min-w-0 items-center gap-2 upto640:basis-full">{name}</div>
+      {ids != null && (
+        <div className="flex max-w-full min-w-0 flex-wrap gap-x-3 upto640:basis-full">
+          {ids.map((id) => (
+            <Id key={id}>{id}</Id>
+          ))}
+        </div>
+      )}
       <ChangeBadge state={state} />
       {(says || link != null) && (
-        <div className="ml-auto flex max-w-full min-w-0 items-center gap-x-3 upto640:ml-0 upto640:basis-full upto640:justify-between">
+        <div
+          className={`ml-auto flex max-w-full min-w-0 items-center gap-x-3 ${says ? "upto640:ml-0 upto640:basis-full" : ""}`}
+        >
           {says && <span className="min-w-0 text-sm text-kumo-subtle">{line}</span>}
-          {link}
+          {link != null && <span className="ml-auto flex-none">{link}</span>}
         </div>
       )}
     </div>
@@ -93,11 +110,18 @@ function RowHead({
 }
 
 /** The old and the new text of a part that is not the same. */
-function OldAndNew({ name, sides: { before, after } }: { name: string; sides: BeforeAfter }) {
+function OldAndNew({
+  name,
+  sides: { before, after },
+}: {
+  /** Null when the row says it. */
+  name: string | null | undefined;
+  sides: BeforeAfter;
+}) {
   if (before == null && after == null) return null;
   return (
     <p className="m-0 text-[14px] leading-5 wrap-anywhere">
-      <span className="text-kumo-subtle">{name}: </span>
+      {name != null && <span className="text-kumo-subtle">{name}: </span>}
       {before ?? "none"} → {after ?? "none"}
     </p>
   );
@@ -282,11 +306,6 @@ function Paragraphs({
   );
 }
 
-/** The id of a video or of a chapter, for code mode. */
-const Id = ({ children }: { children: string }) => (
-  <code className="min-w-0 text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>
-);
-
 /** An added, a removed or a changed chapter of a changed video. The text of a removed one is closed. */
 function Chapter({
   capabilities,
@@ -299,25 +318,23 @@ function Chapter({
 }) {
   const { id, heading, oldHeading, state, parts, fingerprint, link } = chapter;
   const removed = state === "removed";
+  const hashes = `${short(fingerprint.before)} → ${short(fingerprint.after)}`;
   const head = (
     <RowHead
       name={
-        <>
-          {removed ? (
-            <Collapsible.DefaultTrigger className="min-h-7 min-w-0 text-left wrap-anywhere">
-              {heading}
-            </Collapsible.DefaultTrigger>
-          ) : (
-            <span className={NAME}>{heading}</span>
-          )}
-          {codeMode && <Id>{id}</Id>}
-          {codeMode && state === "changed" && <Id>{`${short(fingerprint.before)} → ${short(fingerprint.after)}`}</Id>}
-        </>
+        removed ? (
+          <Collapsible.DefaultTrigger className="min-h-7 min-w-0 text-left wrap-anywhere">
+            {heading}
+          </Collapsible.DefaultTrigger>
+        ) : (
+          <span className={NAME}>{heading}</span>
+        )
       }
+      ids={codeMode ? [id, ...(state === "changed" ? [hashes] : [])] : null}
       state={state}
       line={chapterLine(chapter)}
       link={
-        link != null && (
+        link == null ? null : (
           <Watch capabilities={capabilities} link={link}>
             Watch the chapter
           </Watch>
@@ -436,16 +453,18 @@ function VideoRow({
               <Collapsible.DefaultTrigger className="relative -m-1.5 flex-none gap-0 p-1.5">
                 <span className="sr-only">{`${open ? "Hide" : "Show"} ${video.title}`}</span>
               </Collapsible.DefaultTrigger>
-              {codeMode && <Id>{video.id}</Id>}
             </>
           }
+          ids={codeMode ? [video.id] : null}
           state={video.state}
           line={videoRowLine(video)}
-          link={video.link != null && <Watch capabilities={capabilities} link={video.link} />}
+          link={video.link == null ? null : <Watch capabilities={capabilities} link={video.link} />}
         />
         <Collapsible.Panel hiddenUntilFound>
-          <div className="pt-3">
-            <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} />
+          <div className="pt-3 medium:pl-4">
+            <div className="border-t border-kumo-hairline pt-3">
+              <VideoBody capabilities={capabilities} video={video} codeMode={codeMode} />
+            </div>
           </div>
         </Collapsible.Panel>
       </Collapsible.Root>
@@ -460,7 +479,7 @@ function ProjectRows({ project: { description, playlistOrder, playlists } }: { p
       {description != null && (
         <li className={`flex flex-col gap-2 ${ROW}`}>
           <RowHead name={<span className={NAME}>Description of the project</span>} state="changed" />
-          <OldAndNew name="Description" sides={description} />
+          <OldAndNew name={null} sides={description} />
         </li>
       )}
       {playlistOrder && (

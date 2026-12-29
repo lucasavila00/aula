@@ -1,9 +1,11 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: "4 chapters: 2 changed, 1 new, 1 unchanged."
+  - paragraph: 2 chapters changed, 1 added
   - list:
     - listitem "Chapter What interest is":
-      - text: What interest is
+      - text: What interest is Changed Narration
+      - link "Watch the chapter":
+        - /url: http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=what-interest-is
       - button "1 paragraph unchanged"
       - paragraph:
         - text: "Before: 0:09 Interest is the price of"
@@ -63,13 +65,15 @@
         - text: You pay it each year.
       - button "2 paragraphs unchanged"
     - listitem "Chapter The formula":
-      - text: The formula Picture changed
+      - text: The formula Changed Picture
       - link "Watch the chapter":
         - /url: http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=the-formula
     - listitem:
-      - paragraph: Doubling time — unchanged
+      - button "1 chapter unchanged"
     - listitem "Chapter An example":
-      - text: An example new
+      - text: An example Added
+      - link "Watch the chapter":
+        - /url: http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs?at=an-example
       - paragraph:
         - text: "Now:"
         - link "0:47":

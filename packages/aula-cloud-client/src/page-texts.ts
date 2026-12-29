@@ -165,9 +165,11 @@ const partsLine = (names: readonly string[]): string =>
 /** What is not the same in a chapter: "Narration, picture". */
 export const chapterLine = ({ parts }: ChapterChange): string => partsLine(parts.map((part) => CHAPTER_PART[part]));
 
-/** What is not the same in a playlist: "Title, order of the videos". */
+/** What is not the same in a playlist, without the parts whose old and new text show below: "Order of the videos". */
 export const playlistLine = ({ parts }: PlaylistChange): string =>
-  partsLine(parts.map(({ part }) => PLAYLIST_PART[part]));
+  partsLine(
+    parts.filter(({ before, after }) => before == null && after == null).map(({ part }) => PLAYLIST_PART[part]),
+  );
 
 /** What a video row says: "1 chapter changed, 1 added · Title" for a changed video, or "7 chapters · 3:10". */
 export function videoRowLine(video: VideoChange): string {

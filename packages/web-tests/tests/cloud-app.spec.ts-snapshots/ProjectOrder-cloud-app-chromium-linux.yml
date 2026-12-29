@@ -1,7 +1,11 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: This version changes no video.
-  - list:
-    - listitem: Your first budget — unchanged
-    - listitem: Simple interest — unchanged
-    - listitem: Compound interest — unchanged
+  - paragraph: No video changed. The project changed.
+  - region "Unchanged":
+    - heading "Unchanged 3" [level=2]:
+      - button "Unchanged 3"
+  - region "Project":
+    - heading "Project" [level=2]
+    - list:
+      - listitem: Order of the playlists Changed
+      - listitem: Playlist Money Changed Order of the videos

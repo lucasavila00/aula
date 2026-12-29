@@ -1,7 +1,20 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: This version changes no video.
-  - list:
-    - listitem: Compound interest — unchanged
-    - listitem: Simple interest — unchanged
-    - listitem: Your first budget — unchanged
+  - paragraph: 1 video changed, 2 unchanged.
+  - region "Changed":
+    - heading "Changed" [level=2]
+    - text: "1"
+    - list:
+      - listitem "Simple interest":
+        - link "Simple interest":
+          - /url: /acme/projects/voices/changes/simple-interest/feature/add-docs
+        - button "Hide Simple interest" [expanded]
+        - text: Changed Voices
+        - link "Watch":
+          - /url: http://app.test/acme/projects/voices/revisions/1/videos/simple-interest/feature/add-docs
+        - list:
+          - listitem:
+            - button "3 chapters unchanged"
+  - region "Unchanged":
+    - heading "Unchanged 2" [level=2]:
+      - button "Unchanged 2"

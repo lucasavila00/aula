@@ -1,7 +1,18 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: This version changes no video.
-  - list:
-    - listitem: Compound interest — unchanged
-    - listitem: Simple interest — unchanged
-    - listitem: Your first budget — unchanged
+  - paragraph: No video changed. The project changed.
+  - region "Unchanged":
+    - heading "Unchanged 3" [level=2]:
+      - button "Unchanged 3"
+  - region "Project":
+    - heading "Project" [level=2]
+    - list:
+      - listitem:
+        - text: Description of the project Changed
+        - paragraph: Short videos about money. → Short videos about money, for each new person of the team.
+      - listitem:
+        - text: Playlist Loans Changed
+        - paragraph: "Title: Money → Loans"
+      - listitem:
+        - text: Playlist Saving Changed
+        - paragraph: "Description: How to keep some money. → How to keep some money each month."

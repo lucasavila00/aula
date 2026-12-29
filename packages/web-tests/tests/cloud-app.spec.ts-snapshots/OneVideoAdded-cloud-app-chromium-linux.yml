@@ -1,11 +1,10 @@
 - region "Changes":
   - text: Changes from version 1
-  - paragraph: "1 chapter: 1 new."
+  - paragraph: 1 chapter · 0:08
   - list:
     - listitem "Chapter Hello":
-      - text: Hello new
+      - text: Hello
       - paragraph:
-        - text: "Now:"
         - link "0:05":
           - /url: http://app.test/acme/projects/one-video-added/revisions/1/videos/first-video/feature/add-docs?at=hello.1
         - text: This is the first video.

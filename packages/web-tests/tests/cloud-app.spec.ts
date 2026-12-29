@@ -549,7 +549,7 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     { version: "1.0.0", visits: [] },
     {
       [few]: { component: "Branch", props: () => branchChanges },
-      [many]: { component: "Branch", props: () => changesPages["VideoReplaced"]?.props ?? {} },
+      [many]: { component: "Branch", props: () => changesPages["ManyChapters"]?.props ?? {} },
     },
     () => true,
   );
@@ -558,8 +558,9 @@ test("the find of the browser opens each closed part of Changes and of Videos", 
     [few, "Changes", "This is the first video.", /First Video$/],
     [few, "Changes", "It has two sentences more.", "2 paragraphs unchanged"],
     [few, "Videos", "Find a video", /chapters$/],
-    // A closed chapter in a closed video.
-    [many, "Changes", "Here is the old tour.", /The old tour$/],
+    [few, "Changes", "Your first budget", "Unchanged 2"],
+    // A closed chapter in a closed video: it has more than ten chapters that are not the same.
+    [many, "Changes", "The tour ends here.", /A tour of a bank$/],
   ] as const) {
     await page.goto(new URL(path, server.url).href);
     await page.getByRole("tab", { name: tab, exact: true }).click();
@@ -595,6 +596,28 @@ test("each kind of change: what the page says, in order", { tag: "@chromium" }, 
     const text = await page.getByRole("region", { name: "Changes", exact: true }).ariaSnapshot();
     expect.soft(`${text}\n`, name).toMatchSnapshot(`${name}.yml`);
   }
+});
+
+test("on a phone, the changes with long titles do not scroll sideways", async ({ page }) => {
+  const path = "/acme/projects/demo-videos/drafts/a";
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [path]: { component: "Branch", props: () => changesPages["LongTitles"]?.props ?? {} } },
+    () => true,
+  );
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(new URL(path, server.url).href);
+  const changes = page.getByRole("region", { name: "Changes", exact: true });
+  const closed = changes.getByRole("button", { expanded: false });
+  while ((await closed.count()) > 0) await closed.first().click();
+  // What goes over the right side of the section, also when its part cuts it.
+  const wide = await changes.evaluate((region) =>
+    [...region.querySelectorAll("*")]
+      .filter((element) => element.getBoundingClientRect().right > region.getBoundingClientRect().right + 1)
+      .map((element) => element.outerHTML.slice(0, 200)),
+  );
+  expect(wide).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 /** The colours around the element with the focus, 1 px out of the middle of each side, in a screenshot of `page`. */
