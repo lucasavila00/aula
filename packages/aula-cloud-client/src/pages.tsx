@@ -732,7 +732,7 @@ function DraftsList({
   address,
   branches,
 }: {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly bar: TopBarData;
   readonly org: string;
   /** The project of the list. Null: the list has the open drafts of all the projects. */
