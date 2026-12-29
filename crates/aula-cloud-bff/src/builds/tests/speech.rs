@@ -168,6 +168,32 @@ async fn two_builds_share_the_places_at_the_speech_server() {
     assert_eq!(paid, all.map(support::asked));
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sentence_that_waits_for_its_turn_does_not_get_the_sound_of_another_version() {
+    let one = 1.try_into().unwrap();
+    let of_git = git_build::Limits { speech_requests_at_once: one, ..git_limits(10) };
+    let install = Install::with(limits(10), of_git).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let shared = &install.fakes.shared;
+    shared.unspoken.send_replace(Some((SENTENCE, None)));
+    let changes = async {
+        sleep(Duration::from_millis(500)).await;
+        shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
+        install.says(install.http.get(format!("{url}/voices"))).await;
+        shared.unspoken.send_replace(None);
+    };
+    let waits = async {
+        // After `SENTENCE`, which has the one place.
+        sleep(Duration::from_millis(200)).await;
+        install.asks(&url, VOICE, OTHERS[0]).await
+    };
+    let (first, said, ()) = tokio::join!(install.asks(&url, VOICE, SENTENCE), waits, changes);
+    assert_eq!((first.status, said.status), (StatusCode::OK, StatusCode::BAD_GATEWAY));
+    assert!(said.text().contains("another version of the voice acme/zoey"), "{}", said.text());
+    assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
 /// The voice of the second speech server.
 const MAX: &str = "beta/max";
 
@@ -267,6 +293,78 @@ async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
     let none = list(&install).await;
     assert!(none.starts_with("the speech server \"beta\" gives no answer: "), "{none}");
     assert!(none.contains("refused") && !none.contains("127.0.0.1"), "{none}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_speech_server_that_stops_keeps_its_last_list() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    install.speaks_with(&[("acme", &acme), ("beta", &beta)]).await;
+    let list = async || install.says(install.http.get(format!("{url}/voices"))).await;
+    let gives = |version: Option<&str>| {
+        let mut voices = support::voices();
+        voices.voices[0].voice.id = MAX.to_owned();
+        *of_beta.voices.lock().unwrap() = version.map(|version| {
+            voices.voices[0].version = version.to_owned();
+            voices
+        });
+    };
+    let asked = || std::mem::take(&mut *of_beta.requests.lock().unwrap());
+    let good = list().await;
+    let kept = install.asks(&url, MAX, OTHERS[0]).await;
+    assert_eq!((good.status, kept.status), (StatusCode::OK, StatusCode::OK));
+
+    gives(None);
+    let last = list().await;
+    assert_eq!((last.status, last.text()), (StatusCode::OK, good.text()));
+    let (_, answer) = install.tool("voices", json!({})).await;
+    let offered = answer["content"][0]["text"].as_str().unwrap();
+    assert!(offered.contains(VOICE) && offered.contains(MAX), "{offered}");
+    let built = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(built).await, ("Passed".to_owned(), String::new()));
+    assert_eq!(install.asks(&url, MAX, OTHERS[0]).await.body, kept.body);
+    asked();
+    let said = install.asks(&url, MAX, SENTENCE).await;
+    let down = "the speech server \"beta\" gives HTTP 503: closed for today";
+    assert_eq!((said.status, said.text()), (StatusCode::BAD_GATEWAY, down));
+    assert_eq!(asked(), ["GET /voices"]);
+
+    // It comes back with the same version: the new sentences ask for its list one time.
+    gives(Some("1"));
+    let two = [install.asks(&url, MAX, SENTENCE), install.asks(&url, MAX, OTHERS[1])];
+    for said in futures_util::future::join_all(two).await {
+        assert_eq!(said.status, StatusCode::OK);
+    }
+    assert_eq!(install.asks(&url, MAX, "A circle.").await.status, StatusCode::OK);
+    let asked_now = asked();
+    assert_eq!(asked_now.iter().filter(|one| *one == "GET /voices").count(), 1);
+    assert_eq!(asked_now.len(), 4);
+
+    // It comes back with another version, or with no such voice: no sound gets the name of the old version.
+    gives(None);
+    assert_eq!(list().await.text(), good.text());
+    asked();
+    let changed = "the speech server \"beta\" now has another version of the voice beta/max, or does not have it: build again";
+    let other = Some(support::voices()).map(|mut voices| {
+        voices.voices[0].voice.id = "beta/other".to_owned();
+        voices
+    });
+    *of_beta.voices.lock().unwrap() = other;
+    let said = install.asks(&url, MAX, "A line.").await;
+    assert_eq!((said.status, said.text()), (StatusCode::BAD_GATEWAY, changed));
+    gives(Some("2"));
+    let two = [install.asks(&url, MAX, "A line."), install.asks(&url, MAX, "A dot.")];
+    for said in futures_util::future::join_all(two).await {
+        assert_eq!((said.status, said.text()), (StatusCode::BAD_GATEWAY, changed));
+    }
+    assert!(asked().iter().all(|one| one == "GET /voices"));
+    install.narrator(MAX);
+    let built = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(built).await, ("Passed".to_owned(), String::new()));
+    let paid = asked().into_iter().filter(|one| one.starts_with("POST ")).count();
+    assert_eq!(paid, 3);
 }
 
 #[tokio::test(flavor = "multi_thread")]

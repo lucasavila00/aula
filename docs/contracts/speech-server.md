@@ -101,7 +101,8 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 | A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
 - Its list has the voices of all the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
-- When a server gives no correct list, or when two servers have a voice with the same `id`, the answer to `GET /voices` is `502`. Its text names the servers.
+- When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`. The text names the servers.
+- For a new sentence of a voice from a last list, aula-cloud first asks the server for its list again. When there is no correct list, or when the `version` is another one, the answer is `502`: the sound must not get the name of the old version.
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
 - A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.

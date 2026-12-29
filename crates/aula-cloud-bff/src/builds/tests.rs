@@ -889,6 +889,9 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     });
     assert_eq!((of(GEORGE), of(VOICE)), (vec![&george], vec![&zoey]));
     install.fakes.shared.voices.lock().unwrap().take();
+    // After a start, the server has no last list.
+    install.stop().await;
+    install.start("052").await;
     let (_, answer) = install.tool("voices", json!({})).await;
     let text = answer["content"][0]["text"].as_str().unwrap();
     assert!(answer["isError"] == true && text.contains("closed for today"), "{text}");
