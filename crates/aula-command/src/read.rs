@@ -105,6 +105,10 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
         return Err(error(message.to_owned())
             .hint("add --prebuilt: in a plain site, the browser speaks with the voice of aula"));
     }
+    if command.words && command.json {
+        return Err(error("aula timeline takes --words or --json, not the two".to_owned())
+            .hint("remove one: --words prints only the spoken words"));
+    }
     match row.name {
         CommandName::Speak => of_text(&command).map_err(|(why, fix)| error(why).hint(fix))?,
         CommandName::Music => of_files(&command).map_err(|(why, fix)| error(why).hint(fix))?,
@@ -158,6 +162,7 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         PROJECT => command.project = Some(value),
         "--video" => command.video = Some(value),
         "--json" => command.json = true,
+        "--words" => command.words = true,
         "--text" => command.text = Some(value),
         "--narrator" => command.narrators.push(value),
         "--track" => command.track = Some(value),

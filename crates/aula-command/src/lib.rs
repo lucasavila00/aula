@@ -98,6 +98,8 @@ pub struct Command {
     pub video: Option<String>,
     /// `--json`.
     pub json: bool,
+    /// `--words`.
+    pub words: bool,
     /// `--text <phrase>`.
     pub text: Option<String>,
     /// `--narrator <voice>`. Only `aula speak` takes more than one.
@@ -140,6 +142,7 @@ impl Command {
             project: None,
             video: None,
             json: false,
+            words: false,
             text: None,
             narrators: Vec::new(),
             speech_server: None,

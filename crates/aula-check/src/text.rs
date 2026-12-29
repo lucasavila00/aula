@@ -253,7 +253,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
 /// chapter that did not load has only its `##` line and its findings.
 fn chapter_text(c: &ChapterCheck, seen_fixes: &mut HashSet<String>) -> String {
     let mut lines = vec![format!("## {}", c.name)];
-    let loaded = !c.file.is_empty() || !c.items.is_empty();
+    let loaded = loaded(c);
     if loaded {
         let start = c.start.map_or(String::new(), |s| format!(", starts at {}", duration_text(s)));
         let length = c.seconds.map_or(String::new(), |s| format!(" ({s:.1} s{start})"));
@@ -313,6 +313,34 @@ fn pace_text(pace: Option<&Pace>) -> String {
         format!("  Waits: {} ({:.1} s)", p.waits, p.wait_seconds),
     ];
     format!("{}\n", lines.join("\n"))
+}
+
+/// `aula timeline --words`: the number and the heading of each chapter, then the text of each of its paragraphs, with an
+/// empty line between. `numbers` has the number of each chapter of `v`. None when the text of a chapter was not read.
+pub fn words_text(v: &CheckedVideo, numbers: &[u32]) -> Option<String> {
+    let mut blocks = Vec::new();
+    for (c, number) in v.chapters.iter().zip(numbers) {
+        if !loaded(c) {
+            return None;
+        }
+        blocks.push(format!("{number}. {}", c.heading).trim_end().to_string());
+        let mut says: Vec<&str> = Vec::new();
+        // An empty item after the last one ends the last paragraph.
+        for item in c.items.iter().map(Some).chain([None]) {
+            match item {
+                Some(item) if matches!(item.kind, ItemKind::Say) => says.push(&item.text),
+                Some(item) if !matches!(item.kind, ItemKind::Paragraph) => {}
+                _ if says.is_empty() => {}
+                _ => blocks.push(std::mem::take(&mut says).join(" ")),
+            }
+        }
+    }
+    Some(blocks.join("\n\n"))
+}
+
+/// Whether the chapter of the model has its text.
+fn loaded(c: &ChapterCheck) -> bool {
+    !c.file.is_empty() || !c.items.is_empty()
 }
 
 /// `aula timeline`: the title with the findings and notes of the video, then each

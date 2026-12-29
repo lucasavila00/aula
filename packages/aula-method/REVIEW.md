@@ -19,7 +19,7 @@ A **blocking** finding stops the video until it is fixed:
 - key content that a viewer cannot read;
 - an item that the project skill adds as blocking.
 
-A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other check looks for polish findings. They are fixed with the blocking findings, unless the effort level is `fast` (refer to [Effort](METHOD.md#effort)). The warnings of `aula timeline` and `aula preview` are not polish findings: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)).
+A **polish** finding does not block: a bad transition, a small overlap, a leftover, a label that almost does not fit. The picture reviewer lists each polish defect that is cheap to fix. No other check looks for polish findings. They are fixed with the blocking findings, unless the effort level is `quick` (refer to [Effort](METHOD.md#effort)). The warnings of `aula timeline` and `aula preview` are not polish findings: the agent that makes the script or the animation fixes them (refer to [The warnings](METHOD.md#the-warnings)).
 
 A picture finding that adds an object, or changes what a move shows, is never polish, also when it is small. Mark it blocking. A finding about a way of Storyboards 9 is polish, unless the viewer then misses the mechanism.
 

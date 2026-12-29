@@ -90,6 +90,12 @@ pub const OPTIONS: &[OptionRow] = &[
         about: "print the result as one JSON object",
     },
     OptionRow {
+        name: "--words",
+        value: None,
+        choices: &[],
+        about: "print only the spoken words, by chapter: its heading, then its paragraphs (default: the whole timeline)",
+    },
+    OptionRow {
         name: "--text",
         value: Some("<phrase>"),
         choices: &[],
@@ -208,7 +214,7 @@ pub const COMMANDS: &[CommandRow] = &[
     CommandRow {
         name: CommandName::Timeline,
         arguments: &[CHAPTER_LINE],
-        options: &["--video", "--json"],
+        options: &["--video", "--json", "--words"],
         repeated: &[],
         required: &[],
         summary: "The video as text, for the agent: each item with its line and second, and the findings of check.",

@@ -73,7 +73,7 @@ export function CostOfDays({
       </div>
       <LayerCard>
         <div className="min-h-68 p-4">
-          <Suspense>
+          <Suspense fallback={<div aria-busy="true" />}>
             <Chart capabilities={capabilities} days={days} />
           </Suspense>
         </div>

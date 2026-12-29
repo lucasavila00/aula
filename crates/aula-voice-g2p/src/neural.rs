@@ -6,7 +6,8 @@
 //!    symbol or nothing. The phonemes are the symbols in order, with no repeats (CTC).
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
 //!    file. A word in the inline form `[word](/phonemes/)` gets its phonemes: the model still reads
-//!    the letters of the written word, so the words around it keep their context.
+//!    the letters of the written word, so the words around it keep their context. A space of the text
+//!    beside it is always in the phonemes.
 //! 4. The slots also say which word of the text each phoneme comes from ([`Reading::words`]): a voice can have a model
 //!    that knows the words.
 //! 5. A word that the training does not have, or whose phonemes the model is not sure of, is a
@@ -674,6 +675,8 @@ impl Model {
         let spaces: Vec<usize> = (0..best.len()).filter(|&i| between(best[i])).collect();
         let own = |c: &Choice| (edges[c.first], edges[c.last]);
         let (mut out, mut done, mut guesses) = (Phonemes::default(), 0, Vec::new());
+        // Each given word, and the place of its phonemes in `out`.
+        let mut given = Vec::new();
         for (k, choice) in choices.iter().enumerate() {
             let (first, last) = own(choice);
             let listed = !choice.readings.is_empty();
@@ -753,7 +756,11 @@ impl Model {
                 let (before, after) = (slots(&old[..left]), slots(&old[..right]));
                 out.text.push_str(&around(ipa));
                 out.slots.extend_from_slice(&decoded.slots[..before]);
+                let place = out.slots.len();
                 out.slots.extend(ipa.chars().map(|_| first..last));
+                if choice.given {
+                    given.push((choice, place..out.slots.len()));
+                }
                 out.slots.extend_from_slice(&decoded.slots[after..]);
                 done = end;
             }
@@ -774,6 +781,19 @@ impl Model {
             guesses.push(Guess { word, phonemes: ipa.to_string(), doubt });
         }
         out.extend(self.decode(&best, done..best.len()));
+        // The model can join a given word to its neighbour, as it joins the letters of a name ("A C B"). A space of the
+        // text beside the word stays. From the last word, so a new space does not move the places before it.
+        for (word, place) in given.into_iter().rev() {
+            let space = |&i: &usize| chars[i] == ' ';
+            let mark = |&i: &usize| BREAKS.contains(chars[i]);
+            let right = (word.last..chars.len()).take_while(mark).find(space);
+            let left = (0..word.first).rev().take_while(mark).find(space);
+            for (space, at) in [(right, place.end), (left, place.start)] {
+                if let Some(i) = space {
+                    out.separate(at, edges[i]..edges[i + 1]);
+                }
+            }
+        }
         let (text, words) = out.words(chars, edges);
         Reading { phonemes: out.text, text, words, guesses }
     }
@@ -796,6 +816,16 @@ impl Phonemes {
     fn extend(&mut self, more: Phonemes) {
         self.text.push_str(&more.text);
         self.slots.extend(more.slots);
+    }
+
+    /// Puts a space with the slots `slots` before the character `at`, when it is in the middle of a word.
+    fn separate(&mut self, at: usize, slots: Range<usize>) {
+        let sound = |i: usize| self.text.chars().nth(i).is_some_and(|c| !BREAKS.contains(c));
+        if at > 0 && sound(at - 1) && sound(at) {
+            let byte = self.text.chars().take(at).map(char::len_utf8).sum();
+            self.text.insert(byte, ' ');
+            self.slots.insert(at, slots);
+        }
     }
 
     /// `Reading::text` and `Reading::words` of the sentence `chars`, whose character i has the slots from `edges[i]` to

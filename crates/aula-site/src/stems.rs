@@ -2,10 +2,11 @@
 //! takes. The values of each track (its id, its loop length, the gain and entry of each instrument) are
 //! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
-use aula_cdn::{Pin, hosted};
+use aula_cdn::{HOSTED_ORIGIN, Pin, hosted};
 use aula_contract::PinnedFile;
 use aula_stage::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
 
+use crate::SITE_CDN;
 use crate::catalog::pinned_file;
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
@@ -24,6 +25,14 @@ pub struct Instrument {
 pub struct Track {
     /// The id of the track (`major-125`, `minor-94` or `major-107`).
     pub id: &'static str,
+    /// Its key (`E minor`).
+    pub key: &'static str,
+    /// Its beats a minute.
+    pub bpm: f64,
+    /// How it sounds: a sentence.
+    pub mood: &'static str,
+    /// The videos that it fits, for the words after "Good for".
+    pub good_for: &'static str,
     /// The instruments, in the order of a bed (`pulse`, `piano`, `pad`, `bass`).
     pub instruments: &'static [Instrument],
 }
@@ -32,6 +41,10 @@ pub struct Track {
 pub const TRACKS: [Track; 3] = [
     Track {
         id: MAJOR_125,
+        key: "F major",
+        bpm: 125.0,
+        mood: "Bright and lively.",
+        good_for: "a product, a success or a short, quick video",
         instruments: &[
             Instrument {
                 name: "pulse",
@@ -73,6 +86,10 @@ pub const TRACKS: [Track; 3] = [
     },
     Track {
         id: MINOR_94,
+        key: "E minor",
+        bpm: 93.75,
+        mood: "Calm and thoughtful.",
+        good_for: "history, a problem or a serious subject",
         instruments: &[
             Instrument {
                 name: "pulse",
@@ -114,6 +131,10 @@ pub const TRACKS: [Track; 3] = [
     },
     Track {
         id: MAJOR_107,
+        key: "D major",
+        bpm: 107.14,
+        mood: "Gentle, warm and hopeful.",
+        good_for: "an introduction, a course or a general subject",
         instruments: &[
             Instrument {
                 name: "pulse",
@@ -155,6 +176,47 @@ pub const TRACKS: [Track; 3] = [
     },
 ];
 
+impl Track {
+    /// The seconds of one loop of its files.
+    #[must_use]
+    pub fn loop_seconds(&self) -> f64 {
+        let samples = music::track(self.id).map_or(0, |track| track.loop_samples);
+        f64::from(samples) / f64::from(music::STEM_RATE)
+    }
+
+    /// How it sounds, and what it is good for.
+    #[must_use]
+    pub fn words(&self) -> String {
+        format!("{} Good for {}.", self.mood, self.good_for)
+    }
+}
+
+/// The license of the files.
+pub const LICENSE: &str = "Apache-2.0";
+/// The credit that a video with music gives.
+pub const CREDIT: &str = "Music made with Magenta RealTime 2 (Google)";
+/// The key of the text of [`LICENSE`] on the CDN.
+const LICENSE_KEY: &str = "aula-ost/stems/LICENSE-cfc7749b";
+/// The key of the notice of the files on the CDN.
+const NOTICE_KEY: &str = "aula-ost/stems/NOTICE-1e1ab909";
+
+/// The URL of the file `key` of the CDN.
+fn cdn_url(key: &str) -> String {
+    format!("{HOSTED_ORIGIN}/{SITE_CDN}{key}")
+}
+
+/// The URL of the text of [`LICENSE`].
+#[must_use]
+pub fn license_url() -> String {
+    cdn_url(LICENSE_KEY)
+}
+
+/// The URL of the notice of the files.
+#[must_use]
+pub fn notice_url() -> String {
+    cdn_url(NOTICE_KEY)
+}
+
 /// The tracks of the library.
 pub fn tracks() -> &'static [Track] {
     &TRACKS
@@ -178,10 +240,18 @@ fn stem_track(name: &str) -> Option<&'static Track> {
 /// A bed of a track: one take of each instrument.
 #[derive(Clone, Debug)]
 pub struct Pick {
-    /// Its name (`major-125: pulse-2 piano-0 pad-1 bass-1`).
-    pub name: String,
+    /// The name of each take (`pulse-2`), in the order of the instruments.
+    pub takes: Vec<String>,
     /// The file of each take, in the order of the instruments.
     pub files: Vec<PinnedFile>,
+}
+
+impl Pick {
+    /// Its name in the track `track_id` (`major-125: pulse-2 piano-0 pad-1 bass-1`).
+    #[must_use]
+    pub fn name(&self, track_id: &str) -> String {
+        format!("{track_id}: {}", self.takes.join(" "))
+    }
 }
 
 /// The bed of the track `track_id` that `seed` picks.
@@ -194,15 +264,15 @@ pub fn pick(track_id: &str, seed: &str) -> Result<Pick, String> {
         track(track_id).ok_or_else(|| format!("the music library has no track {track_id}"))?;
     let takes: Vec<u32> = track.instruments.iter().map(|i| i.takes.len() as u32).collect();
     let picks = music::pick(seed, &takes);
-    let (mut files, mut names) = (Vec::new(), Vec::new());
+    let (mut files, mut takes) = (Vec::new(), Vec::new());
     for (instrument, pick) in track.instruments.iter().zip(picks) {
         let file = instrument.takes.get(pick as usize).ok_or_else(|| {
             format!("the music library has no take of {} in {track_id}", instrument.name)
         })?;
         files.push(pinned_file(file));
-        names.push(format!("{}-{pick}", instrument.name));
+        takes.push(format!("{}-{pick}", instrument.name));
     }
-    Ok(Pick { name: format!("{track_id}: {}", names.join(" ")), files })
+    Ok(Pick { takes, files })
 }
 
 /// The samples of the file `wav` of the take `name`.
@@ -230,10 +300,15 @@ mod tests {
             }
         }
         assert_eq!(
-            pick(MAJOR_125, "warm-field").unwrap().name,
+            pick(MAJOR_125, "warm-field").unwrap().name(MAJOR_125),
             "major-125: pulse-0 piano-0 pad-0 bass-3"
         );
         assert_eq!(pick("x", "my-video").unwrap_err(), "the music library has no track x");
+    }
+
+    #[test]
+    fn the_cdn_has_the_license_and_the_notice() {
+        assert!([LICENSE_KEY, NOTICE_KEY].iter().all(|key| aula_cdn::hosted_sha256(key).is_some()));
     }
 
     #[test]

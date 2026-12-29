@@ -41,7 +41,7 @@
 //! | Command | Where it runs |
 //! | --- | --- |
 //! | `check`, `timeline`, `preview`, `speak`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
-//! | `install`, `player` and `export-cloud` | In the process of the command |
+//! | `install`, `music`, `player` and `export-cloud` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -147,7 +147,7 @@ use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
 use isolation::{Options, RunsIn};
-use release::{PLAYER, Release};
+use release::{PLAYER, Release, SOUNDS};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
 /// call. The feature `override` gives this one to V8 and to the C code too.
@@ -208,7 +208,7 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The host of `aula --host`, which runs no code of a video.
+/// The host of `aula --host` and of `aula music`, which run no code of a video.
 struct Terminal {
     env: Env,
     files: Arc<dyn Files>,
@@ -273,6 +273,22 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
     match write_player(&files, Path::new(PLAYER), Path::new(&out)) {
         Ok(line) => {
             print(io::stdout().lock(), &format!("{line}\n"))?;
+            Ok(0)
+        }
+        Err(problems) => {
+            print(io::stderr().lock(), &report::text(&problems))?;
+            Ok(1)
+        }
+    }
+}
+
+/// Runs `aula music`: the exit code.
+fn music(command: &Command) -> Result<i32, Box<dyn Error>> {
+    lower_priority()?;
+    let mut host = Terminal::new()?;
+    match aula_runtime::music(&mut host, Path::new(SOUNDS), command) {
+        Ok(text) => {
+            print(io::stdout().lock(), &format!("{text}\n"))?;
             Ok(0)
         }
         Err(problems) => {
@@ -357,6 +373,7 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
             export_of_cloud(&command, config.max_memory())
         }
+        RunsIn::ThisProcess if command.name == CommandName::Music => music(&command),
         RunsIn::ThisProcess => player(&command),
     }
 }

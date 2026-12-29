@@ -11,7 +11,7 @@ use std::sync::Arc;
 use aula_cdn::HOSTED_ORIGIN;
 use aula_diagnostic::Diagnostic;
 use aula_site::{CDN_FOLDER, HostedFile, SITE_CDN, catalog};
-use futures_util::future::{BoxFuture, FutureExt, Shared, ready};
+use futures_util::future::{BoxFuture, FutureExt, Shared, ready, try_join_all};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
@@ -224,16 +224,28 @@ pub fn hosted_alone(host: &mut dyn Host, call: &HostedCall) -> Result<PathBuf, D
 
 /// Gets `file` with no isolate: its path.
 pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagnostic> {
+    let path = Hosted::new(host).path(&file);
+    get_all_alone(host, vec![file]).map(|_| path)
+}
+
+/// Gets `files` with no isolate, at the same time: the path of each one.
+pub fn get_all_alone(
+    host: &mut dyn Host,
+    files: Vec<HostedFile>,
+) -> Result<Vec<PathBuf>, Diagnostic> {
     let hosted = Hosted::new(host);
     let outside = host.files();
-    let (files, path) = (Arc::clone(&hosted.files), hosted.path(&file));
-    if let Some(missing) = Missing::new(&*files, file, path.clone()) {
+    let paths: Vec<_> = files.iter().map(|file| hosted.path(file)).collect();
+    let wanted = files.into_iter().zip(paths.clone());
+    let missing: Vec<_> =
+        wanted.filter_map(|(file, path)| Missing::new(&*hosted.files, file, path)).collect();
+    if !missing.is_empty() {
         let failed = |failure: Failure| Diagnostic::error(failure.message);
         let client = new_client(host, &*outside).map_err(failed)?;
         let going = Going::default();
-        let download = missing.download(&client, &*files, &going, None);
-        let got = new_runtime().map_err(failed)?.block_on(download);
-        got.map_err(|failed| failed.diagnostic())?;
+        let download = |one| Missing::download(one, &client, &*hosted.files, &going, None);
+        let got = try_join_all(missing.iter().map(download));
+        new_runtime().map_err(failed)?.block_on(got).map_err(|failed| failed.diagnostic())?;
     }
-    Ok(path)
+    Ok(paths)
 }

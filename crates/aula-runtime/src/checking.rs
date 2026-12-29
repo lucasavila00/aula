@@ -13,7 +13,7 @@ mod saving;
 mod speaking;
 mod speech_files;
 
-pub use self::mixing::{ChapterToMix, FinalSound, mix_memory};
+pub use self::mixing::{ChapterToMix, FinalSound, bed_of, mix_memory, music_error};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
 
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ use aula_check::steps::{
     ThumbnailDrawn, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, run_targets};
-use aula_check::text::timeline_text;
+use aula_check::text::{timeline_text, words_text};
 use aula_check::types::{
     ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter,
     SnapshotMusic, VideoOutcome,
@@ -120,7 +120,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name))
+    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name(track)))
 }
 
 /// The scene of a thumbnail, or its findings.
@@ -407,6 +407,9 @@ impl Checking {
         let id = &selected.one()?.id;
         let plan = run_targets(self.project.video(id)?.count(), &command.positional)?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
+        // The title card has no heading and no paragraph.
+        let numbers: Vec<u32> =
+            plan.targets.iter().map(|one| one.chapter).filter(|&i| i > 0).collect();
         // The view of the author: a move that is not written yet stops nothing.
         let video = VideoToCheck {
             warnings_are_errors: false,
@@ -418,8 +421,12 @@ impl Checking {
             made_of(&steps, &self.speaker.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
         let (model, _) = made?;
+        // The words need no check: only a text that is not read fails them.
+        if let Some(words) = command.words.then(|| words_text(&model, &numbers)).flatten() {
+            return Ok(CheckEnd { lines: vec![words], ok: true });
+        }
         let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
-        Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 })
+        Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 && !command.words })
     }
 
     /// The findings of `thumbnail`, with files from the folder of `aula.json`.

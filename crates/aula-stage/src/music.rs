@@ -655,6 +655,20 @@ impl Bed {
         Ok(Bed { loops, loudness, bands, mix })
     }
 
+    /// One loop of the bed alone: each instrument at its level in the library, plus `gain_db` decibels. It is the music of a
+    /// video with no speech, out of the fades, at another gain.
+    #[must_use]
+    pub fn alone(&self, gain_db: f64) -> Vec<f32> {
+        let mut out = vec![0.0f32; self.loops.first().map_or(0, |one| one.take.samples.len())];
+        for stem in self.loops.iter() {
+            let gain = decibels(stem.gain_db + gain_db) / FULL;
+            for (value, &sample) in out.iter_mut().zip(&stem.take.samples) {
+                *value += (f64::from(sample) * gain) as f32;
+            }
+        }
+        out
+    }
+
     /// The level of the bed under a cue of `loudness` LUFS, in decibels.
     fn target(&self, loudness: f64) -> f64 {
         loudness.clamp(QUIETEST_CUE, LOUDEST_CUE) - self.mix.under_voice - self.loudness

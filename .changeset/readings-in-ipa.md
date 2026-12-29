@@ -2,7 +2,6 @@
 "@beff/aula": patch
 "@beff/aula-method": patch
 "@beff/aula-cli": patch
-"@beff/aula-cloud": patch
 ---
 
 A reading of a word is its exact sounds in the International Phonetic Alphabet (IPA), and each speech server gets them.

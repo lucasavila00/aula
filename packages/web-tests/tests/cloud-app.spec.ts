@@ -1246,6 +1246,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     await page.goto(new URL(path, server.url).href);
     const [texts, hrefs]: [string[], string[]] = [[], []];
     const look = async () => {
+      await settled(page);
       texts.push(await main.innerText());
       const valuesOf = (name: string) =>
         main.locator(`[${name}]`).evaluateAll((all, key) => all.map((one) => one.getAttribute(key) ?? ""), name);
@@ -1654,6 +1655,10 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   }
   expect(wrong).toEqual([]);
   expect(known.size).toBeGreaterThan(100);
+  // The chart of the page Narration loads after the page (`lazy`): the first visit waits for it.
+  expect([...known].filter((id) => id.startsWith("Narration ") && id.endsWith("clara@acme.test$26.75"))).toHaveLength(
+    1,
+  );
 });
 
 test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
