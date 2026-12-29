@@ -18,7 +18,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 | `<app>/.well-known/oauth-protected-resource/mcp`, `<app>/.well-known/oauth-authorization-server`, `<app>/authorize`, `<app>/token`, `<app>/register` | Each MCP client, which can keep the addresses that it read |
 | `<app>/callback` | The identity provider, where the operator registered it |
 | `<app>/aula-cdn/<key>` | Each site that `aula build` made with `cloud`, on any web server ([ADR 38](../adr/38-asset-host.md#with-aula-cloud-the-files-come-from-the-install)) |
-| `<org>/speech/<secret>/voices`, `<org>/speech/<secret>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), until it expires |
+| `<org>/speech/<token>/voices`, `<org>/speech/<token>/speech` | The person with a [narration URL](speech-server.md#aula-cloud-is-a-speech-server), for one hour |
 | `<app>/health` | The probes of the operator |
 
 ## Terms
@@ -67,7 +67,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/drafts?q=<text>`, `P/history?q=<text>` | The drafts and the versions that match the text of the search. The browser finds them. |
-| `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/people?q=<text>`, `<org>/narration-urls?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
+| `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/people?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
 | `<the page of a video>?q=<text>` | The video, with the issues below it that match the text of the search. A stranger does not see the issues, and the text does nothing. |
 | `P/issues`, `P/issues?q=<text>` | The issues of the videos: the open ones, or the closed ones. With `q`, those that match the text of the search. The server finds them. |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
@@ -83,7 +83,6 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/issues`, `<org>/issues?q=<text>` | The open issues of the same projects. With `q`, those that match the text of the search. The server finds them. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
 | `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
-| `<org>/narration-urls`                                                         | The [narration URLs](../adr/65-two-access-levels.md#a-narration-url). Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
 

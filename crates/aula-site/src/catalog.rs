@@ -256,7 +256,7 @@ pub fn not_live(voices: &[String], more: &str) -> Option<Diagnostic> {
     let voice = voices.iter().find(|id| is_voice_id(id) && !of_aula(id))?;
     let message = format!("this computer cannot speak {voice}: it is a voice of aula-cloud");
     Some(Diagnostic::error(message).code("voice-not-live").hint(format!(
-        "ask an admin of the install for a narration URL and add --speech-server <url>{more}"
+        "make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>{more}"
     )))
 }
 

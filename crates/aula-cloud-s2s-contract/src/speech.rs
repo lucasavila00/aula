@@ -15,8 +15,10 @@ pub enum AskSpeech {
     Voices,
     /// The WAV file of a sentence.
     Sentence {
-        /// The id of the narration URL that asks: the sentence counts for the person who made it.
-        narration_url: i64,
+        /// The id of the organization of the narration URL.
+        org: String,
+        /// The id of the person of the narration URL: the sentence counts for them.
+        person: String,
         /// The id of the voice.
         voice: String,
         /// The sentence.

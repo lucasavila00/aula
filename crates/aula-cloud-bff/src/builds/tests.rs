@@ -102,6 +102,7 @@ pub fn limits(hourly: u32) -> Limits {
         git_tokens_per_person_per_hour: 1.try_into().unwrap(),
         mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
         builds_per_person_per_hour: hourly.try_into().unwrap(),
+        speech_calls_per_person_per_hour: 100.try_into().unwrap(),
         speech_dollars_per_person_per_hour: 4.0.try_into().unwrap(),
         speech_dollars_per_person_per_day: 10.0.try_into().unwrap(),
         speech_dollars_per_person_per_week: 30.0.try_into().unwrap(),
@@ -1122,9 +1123,14 @@ impl Install {
 
     /// The answer of `/mcp` to the client of `ana`: the result, or the text of a refused request.
     async fn mcp(&self, method: &str, params: Value) -> (StatusCode, Value) {
+        self.mcp_of("ana", method, params).await
+    }
+
+    /// The same for the agent of the person `name`.
+    async fn mcp_of(&self, name: &str, method: &str, params: Value) -> (StatusCode, Value) {
         let request = self.http.post(format!("{}/mcp", self.server.settings.app_url.url));
         let request = request
-            .header("authorization", "Bearer ana")
+            .header("authorization", format!("Bearer {name}"))
             .header("accept", "application/json, text/event-stream")
             .json(&json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params }));
         let answer = request.send().await.unwrap();

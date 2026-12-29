@@ -18,7 +18,6 @@ import {
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
 import { closedOfVideo } from "../happy-path/issues.ts";
 import { modeOf } from "../happy-path/overview.tsx";
-import { narrationUrls } from "../happy-path/narration-urls.ts";
 import { activityFrom } from "../happy-path/activity.ts";
 import { people } from "../happy-path/people.ts";
 import { VideoPage } from "../happy-path/video-page.tsx";
@@ -123,18 +122,6 @@ export const ActivityAll = activityOf("all");
 export const ActivitySearch = activityOf("mine", "onboarding");
 export const ActivityAllSearch = activityOf("all", "launch");
 export const ActivityNoMatch = activityOf("mine", "mortgage");
-
-const urls = (q?: string | null | undefined): Story => ({
-  render: () => {
-    const items = narrationUrls.urls.items.filter(({ name }) => q == null || name.includes(q));
-    const shown = { ...narrationUrls, urls: { ...narrationUrls.urls, items } };
-    return (
-      <PageStory component={pages.NarrationUrls} name="NarrationUrls" url={urlOf(q)} props={{ ...shown, ...bag }} />
-    );
-  },
-});
-export const NarrationUrls = urls();
-export const NarrationUrlsSearch = urls("Diego");
 
 const runs = (q?: string | null | undefined): Story => ({
   render: () => {

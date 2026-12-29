@@ -3,7 +3,7 @@
 | Level | What the person can do in an organization |
 | --- | --- |
 | `write` | All but the actions of an admin. A new person has this level. |
-| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), sees the people of the organization, changes a level, and makes, lists and expires a [narration URL](#a-narration-url). |
+| `admin` | All. Only an admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), makes a project [public](25-cloud-visibility.md#a-public-project), sees the people of the organization, and changes a level. |
 
 - A level is for one [organization](77-organizations-own-the-projects.md): an admin of an organization is not an admin of another one. No level is above the organizations.
 - A person who makes an organization is its admin. Nobody can take the level of its last admin.
@@ -18,14 +18,13 @@
 
 ## A narration URL
 
-A narration URL is a secret URL, for the voices of the install on the computer of a person. Its use can cost money, so only an admin makes, lists or expires one. It answers [the two requests of a speech server](../contracts/speech-server.md#aula-cloud-is-a-speech-server), and nothing else: it opens no project and no video.
+A narration URL is a secret URL, for the voices of aula-cloud on the computer of a person. It answers [the two requests of a speech server](../contracts/speech-server.md#aula-cloud-is-a-speech-server), and nothing else: it opens no project and no video.
 
-- **An agent makes and expires it**, with the MCP tools `make_narration_url`, `narration_urls` and `expire_narration_url`. The page **Narration URLs** only lists them.
-- **Each person sees the tools in the list of tools.** The server checks the level at each call. The refusal says that no other way exists, so the agent stops.
-- **It works for 1, 7 or 30 days**, or until an admin expires it. It never works again after that.
-- **The URL shows one time.** The database has only the hash of its secret.
-- **Nobody deletes one.** The list has the expired ones too.
-- Only an admin sees in the activity that a URL was made or expired.
+- **Each member makes one**, with the MCP tool `make_narration_url`. The use counts for this person, and [the limits](34-cloud-rate-limits.md#the-limits-of-one-person) protect the money. So it needs no right of an admin.
+- **It opens each voice**, those of aula too.
+- **It works for one hour.** For more time, the agent makes a new one. Nobody stops one before that.
+- **Each request checks the person**: the URL works only while they are signed in and a member of the organization.
+- **The server keeps nothing about it.** The URL has a signed token, as the link of a download has.
 
 ## Who a person is
 

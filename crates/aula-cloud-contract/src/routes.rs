@@ -146,9 +146,6 @@ aula_inertia::routes! {
 
     // What only an admin can do.
     scope who: Admin, cache: Nobody {
-        page "/{org}/narration-urls" => NARRATION_URLS(path: OrgPath, query: SearchQuery) -> NarrationUrlsProps, needs: Right::NarrationUrls;
-        action "/{org}/actions/narration-urls/show"
-            => SHOW_NARRATION_URLS(path: OrgPath, body: ShowNarrationUrls), needs: Right::NarrationUrls;
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
@@ -163,8 +160,8 @@ aula_inertia::routes! {
         // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
         any "/{org}/git/{...path}" => GIT(path: GitPath), needs: Credential::GitToken, max_body: UNLIMITED;
         // The speech server of a narration URL (docs/contracts/speech-server.md).
-        get "/{org}/speech/{secret}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
-        post "/{org}/speech/{secret}/speech"
+        get "/{org}/speech/{token}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;
+        post "/{org}/speech/{token}/speech"
             => NARRATION_SPEECH(path: NarrationPath), needs: Credential::NarrationUrl, max_body: 16 * KIB;
         // The MP4 file of a video, with the link that the tool `export` gives.
         get "/{org}/download/{token}" => DOWNLOAD_LINK(path: DownloadLinkPath), needs: Credential::DownloadToken;

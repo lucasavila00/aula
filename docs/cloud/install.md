@@ -119,7 +119,7 @@ Three settings say how people get an organization. Each one works with no other 
 
 | Setting | What it does |
 | --- | --- |
-| `seedOrg` | Optional. The server makes this organization at its start: `address`, `name` and `adminEmail`. The person with `adminEmail` is always an admin of it ([the levels](#the-levels)). Only this organization has [narration URLs](../adr/65-two-access-levels.md#a-narration-url). |
+| `seedOrg` | Optional. The server makes this organization at its start: `address`, `name` and `adminEmail`. The person with `adminEmail` is always an admin of it ([the levels](#the-levels)). |
 | `autoJoinOrg` | Optional. The address of an organization. Each person joins it at the sign-in. When no organization has this address, the server does not start. |
 | `canCreateOrgs` | `true`: each person can make organizations with **Create organization**, and is the admin of what they make. `false`: nobody can. |
 
@@ -183,10 +183,10 @@ With another `oidcIssuerUrl`, each person gets a new account: aula-cloud does no
 
 A member of an organization can use each page and each tool of it, but not those of an admin. A level decides these:
 
-| Level | Archive a project | Read an archived project | Make a project public | See the people of the organization, and change a level | Make, list and expire a [narration URL](../adr/65-two-access-levels.md#a-narration-url) |
-| --- | --- | --- | --- | --- | --- |
-| `Write` | No | No | No | No | No |
-| `Admin` | Yes | Yes | Yes | Yes | Yes |
+| Level | Archive a project | Read an archived project | Make a project public | See the people of the organization, and change a level |
+| --- | --- | --- | --- | --- |
+| `Write` | No | No | No | No |
+| `Admin` | Yes | Yes | Yes | Yes |
 
 A level is for one organization: an admin of an organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
@@ -228,6 +228,7 @@ The two files have some settings in common. Give them the same values, and start
 | `limits.buildsPerPersonPerHour` | The frontend server | The runs of builds that one person starts in one hour, with a push or a retry. Over it, a push and a retry are refused. A run of an MP4 file does not count. |
 | `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
 | `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
+| `limits.speechCallsPerPersonPerHour` | The frontend server | The sentences that one person asks for in one hour with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. Over it, the next sentence is refused. |
 | `limits.speechDollarsPerPersonPerHour` | The frontend server | The most US dollars for the speech of one person in one hour, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
 | `limits.speechDollarsPerPersonPerDay` | The frontend server | The same in 24 hours. |
 | `limits.speechDollarsPerPersonPerWeek` | The frontend server | The same in 7 days. |
@@ -386,7 +387,7 @@ The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, a
 
 aula-cloud exports up to 1080p and 60 fps. Its build server has the power for builds, not for 4K. For a larger file, a person or their agent runs `aula export <file.mp4> --resolution 2160` on another computer, with the source of the project. [Share](../../packages/aula-method/METHOD.md#share) has the rule by which an agent chooses between its computer and aula-cloud, for each size.
 
-A voice of aula-cloud also needs `--speech-server <url>`. An admin makes this [narration URL](../adr/65-two-access-levels.md#a-narration-url) and gives it to the person, or makes the file.
+A voice of aula-cloud also needs `--speech-server <url>`. The agent makes this [narration URL](../adr/65-two-access-levels.md#a-narration-url) with the MCP tool `make_narration_url`.
 
 A rented computer for this needs:
 
@@ -443,7 +444,7 @@ An agent sees the voices and their prices with the MCP tool `voices`. To add a v
 The speech server says what each new sentence costs. aula-cloud adds the costs of each person:
 
 - A build counts for the person who started its run.
-- A [narration URL](../adr/65-two-access-levels.md#a-narration-url) counts for the admin who made it.
+- A [narration URL](../adr/65-two-access-levels.md#a-narration-url) counts for the person who made it.
 - A sentence that the install has already costs nothing, and the voices of aula are free.
 
 When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, its setting, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.

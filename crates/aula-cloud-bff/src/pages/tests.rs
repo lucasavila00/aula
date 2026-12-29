@@ -2827,7 +2827,6 @@ async fn each_page_has_a_title() {
         ("/acme", "aula-cloud"),
         ("/acme/activity", "Activity · aula-cloud"),
         ("/acme/people", "People · aula-cloud"),
-        ("/acme/narration-urls", "Narration URLs · aula-cloud"),
         ("/acme/runs", "Runs · aula-cloud"),
         ("/acme/projects/finance", "Finance course · aula-cloud"),
         ("/acme/projects/finance/drafts", "Drafts · Finance course · aula-cloud"),

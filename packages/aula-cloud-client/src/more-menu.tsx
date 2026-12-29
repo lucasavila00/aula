@@ -1,5 +1,5 @@
-// The "…" button of a playlist, a video, a draft, a version, a commit, a build, an issue, a comment and a
-// narration URL, and its menu with the actions that are not the main one.
+// The "…" button of a playlist, a video, a draft, a version, a commit, a build, an issue and a comment,
+// and its menu with the actions that are not the main one.
 import { Button, DropdownMenu } from "@cloudflare/kumo";
 import { DotsThreeIcon } from "@phosphor-icons/react";
 import type { ReactNode, Ref } from "react";

@@ -63,11 +63,11 @@ curl http://localhost:8080/speech -o speech.wav \
 | Answer | Meaning | What aula does |
 | --- | --- | --- |
 | `200`, `audio/wav` | The sound: 16-bit PCM, one channel, with [the sample rate](#the-sample-rate) in its header. The answer has the header [`Speech-Cost-Dollars`](#the-cost). | Keeps it |
-| `429` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again. The waits for one sentence are 2 minutes at most together |
+| `429`, also for `GET /voices` | Too many requests. `Retry-After` can give the seconds to wait. | Asks again. The waits for one sentence, or for the list, are 2 minutes at most together |
 | `202` | The sentence waits for its turn in the server. `Retry-After` can give the seconds to wait. | Asks again, with no limit: a full server is no error |
 | `422` and a text | The provider refuses this sentence | Stops the build, and shows the sentence and the text to the author |
 | `402` and a text | The person is over a limit of speech | Stops the command, and shows the text. It does not ask again |
-| `410` and a text; for `GET /voices`, also `404` | The URL has expired, or the server does not know it | Stops the command, shows the text, and says to ask for a new URL |
+| `410` and a text; for `GET /voices`, also `404` | The URL has ended, or the server does not know it | Stops the command, shows the text, and says to ask for a new URL |
 | Each other status, and a text | An error of the server | Stops the command, and shows the text. It is for the person who runs the server. |
 
 - **aula asks again only after a `429` or a `202`.** After another answer, the provider can already have taken the money for the sentence.
@@ -115,26 +115,28 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 | Who asks | The URL of the speech server |
 | --- | --- |
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
-| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
+| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<token>`. The token is the access, for one hour. The request has no cookie, but the person must still be signed in and a member of the organization. |
 
 - Its list has every voice of the install: [the voices of aula](#the-voices-of-aula) first, and then those of the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
 - When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`, or when a server has a voice of the family `aula`. The text names the servers.
 - For a new sentence of a voice from a last list, aula-cloud first asks the server for its list again. When there is no correct list, or when the `version` is another one, the answer is `502`: the sound must not get the name of the old version.
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
-- The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
+- The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each person gets a turn before another one gets its next one.
 - A new sentence has the cost that its server gives. A sentence that aula-cloud has already costs `0`.
 - A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer. The sentence keeps its turn.
 - aula-cloud speaks and keeps each sentence that it gets, also when the one who asked goes away. So a sentence that got a `202` can cost `0` at the next request: its cost is in the row of the first one.
 - Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice. [A voice of aula](#the-voices-of-aula) has its own answers.
 - Each answer has a row in [`speech_calls`](stored-data.md#speech_calls), with its person and its cost.
-- The answer to a narration URL is `402` when the person who made the URL is over [a limit in dollars](../cloud/install.md#the-settings). aula-cloud then does not ask the speech server, also for a sentence that it has.
+- The answer to a narration URL is `402` when its person is over [a limit in dollars](../cloud/install.md#the-limits-in-dollars), except for a voice of aula, or over [`limits.speechCallsPerPersonPerHour`](../cloud/install.md#the-settings). aula-cloud then does not ask the speech server, also for a sentence that it has. The text has the limit and the time to try again.
+- Each request for a sentence counts for `limits.speechCallsPerPersonPerHour`, also one that gets `429` or `202`.
+- When the git + build server does not answer, for example at a restart, the answer to a narration URL is `429` with `Retry-After: 5`. aula asks again, so the command goes on.
 
-A narration URL that does not work gives one of these answers. The text is for an agent:
+A narration URL that does not work gives one of these answers. The text is for an agent. A URL has also ended when its person signs out or leaves the organization.
 
 | Status | Text |
 | --- | --- |
-| `410` | This narration URL expired on 3 January. Ask an admin of the organization for a new one. |
-| `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the organization for a new one. |
+| `410` | This narration URL has ended. Make a new one with make_narration_url. |
+| `404` | aula-cloud does not know this narration URL. Make a new one with make_narration_url. |
 
 ### The voices of aula
 

@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{
     Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OpenItems, OrgPath,
-    PageHead, ProjectHead, ProjectPath, Right, SITE_FILE, SiteFilePath, TabChapter, TabVideo,
-    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -126,7 +126,6 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         draft: None,
         user: person.map(|person| person.email.clone()),
         level: member.map(|member| member.level),
-        narration_urls: member.is_some_and(|member| member.has(Right::NarrationUrls)),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
         about: TopBarAbout {

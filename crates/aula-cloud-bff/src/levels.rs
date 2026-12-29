@@ -62,7 +62,6 @@ impl Member {
     pub fn has(&self, right: Right) -> bool {
         self.level == Level::Admin
             && match right {
-                Right::NarrationUrls => self.in_seed_org,
                 Right::RenameOrg => !self.in_seed_org,
                 Right::ArchiveProject | Right::ChangeVisibility | Right::ChangeLevels => true,
             }
@@ -78,7 +77,6 @@ impl Member {
                 "The settings of the server give this organization its name and its address."
             }
             Right::RenameOrg => "Only an admin can rename the organization.",
-            Right::NarrationUrls => "Only an admin can see the narration URLs.",
         };
         if !self.has(right) {
             return Err(failure(StatusCode::FORBIDDEN, refusal));

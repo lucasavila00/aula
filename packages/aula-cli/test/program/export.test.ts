@@ -174,7 +174,7 @@ test(
     expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
     expect(refused.stderr).toMatchInlineSnapshot(`
       "error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
+      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       "
     `);
     const errors = [];

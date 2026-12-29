@@ -304,11 +304,11 @@ test(
       exit 1
 
       error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: ask an admin of the install for a narration URL and add --speech-server <url>
+      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>
       exit 1
 
       error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: ask an admin of the install for a narration URL and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
+      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
       exit 1
 
       project: 1 video, 0 errors, 0 warnings, 0 notes

@@ -302,11 +302,11 @@ A 4K export (`--resolution 2160`) needs 8 GB of memory. With less, it stops at o
 `aula export` and `aula build --prebuilt` speak such a voice with a speech server:
 
 ```sh
-aula export video.mp4 --speech-server "https://videos.example.com/acme/speech/<secret>"
-aula build out --prebuilt --speech-server "https://videos.example.com/acme/speech/<secret>"
+aula export video.mp4 --speech-server "https://videos.example.com/acme/speech/<token>"
+aula build out --prebuilt --speech-server "https://videos.example.com/acme/speech/<token>"
 ```
 
-- For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
+- For a voice of aula-cloud, make the URL with its MCP tool `make_narration_url`. The URL works for one hour: after that, make a new one and run the command again. Without the option, the error is `voice-not-live`.
 - aula speaks its own voices itself, for example `aula/george`. It does not ask the server for them, also when the list of the server has them.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. At its end, also after an error, the command prints the sentences that the server spoke and their cost in US dollars: `12 new sentences, $0.05`. It prints no such line when it asked for no sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).

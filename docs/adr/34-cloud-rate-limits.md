@@ -16,7 +16,7 @@ A person can start work that costs time or money: a build, or a sentence of a vo
 | --- | --- |
 | Builds in one hour | A push, a retry of a build |
 | Dollars for speech in one hour, one day and one week | A push, a retry of a build, a sentence of a voice that costs money |
-| Sentences in one hour | A sentence of a [narration URL](65-two-access-levels.md#a-narration-url) |
+| Sentences in one hour | A sentence of a [narration URL](65-two-access-levels.md#a-narration-url), also of a voice of aula |
 | Git write tokens in one hour | A call of the MCP tool `remote` |
 | MCP tool calls in one hour | A call of an MCP tool |
 

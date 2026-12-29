@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import * as pages from "../../../aula-cloud-client/src/pages.tsx";
 import { home, project } from "../happy-path/data.ts";
-import { narrationUrls } from "../happy-path/narration-urls.ts";
+import { people } from "../happy-path/people.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { allRuns } from "./runs.ts";
 
@@ -40,9 +40,9 @@ export const ProjectTabsPhone: Story = { ...ProjectTabs, globals: PHONE };
 export const AdminTitle: Story = {
   render: () => (
     <PageStory
-      component={pages.NarrationUrls}
-      name="NarrationUrls"
-      props={{ ...narrationUrls, bar: { ...narrationUrls.bar, codeMode: true }, ...bag }}
+      component={pages.People}
+      name="People"
+      props={{ ...people, bar: { ...people.bar, codeMode: true }, ...bag }}
     />
   ),
 };

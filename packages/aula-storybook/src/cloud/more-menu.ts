@@ -1,4 +1,4 @@
-// What a story does with the "…" menu of an issue, of a comment or of a narration URL.
+// What a story does with the "…" menu of an issue or of a comment.
 import { screen, userEvent, within } from "storybook/test";
 
 /** The width of a computer. The default of a story is a phone. */

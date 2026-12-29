@@ -3,7 +3,17 @@
 use aula_contract::{ServerVoice, ServerVoices};
 use aula_site::catalog::own_voices;
 
+use aula_cloud_store::tasks::TaskId;
+use chrono::Utc;
+
 use super::*;
+use crate::grants::{SPEECH, download_url, narration_url};
+use crate::orgs::tests::address as org_address;
+
+/// The answers of a narration URL that does not work.
+const ENDED: &str = "This narration URL has ended. Make a new one with make_narration_url.";
+const UNKNOWN: &str =
+    "aula-cloud does not know this narration URL. Make a new one with make_narration_url.";
 
 /// A sentence of the project, and the two others.
 const SENTENCE: &str = "A square.";
@@ -53,6 +63,12 @@ impl Install {
         sqlx::query_scalar(rows).fetch_all(&self.server.store.database).await.unwrap()
     }
 
+    /// The number of the rows that `of_urls` gives.
+    async fn of_urls_now(&self) -> i64 {
+        let rows = "SELECT COUNT(*) FROM speech_calls WHERE run IS NULL";
+        sqlx::query_scalar(rows).fetch_one(&self.server.store.database).await.unwrap()
+    }
+
     /// Ana used `dollars` for speech, `minutes` ago.
     async fn used(&self, dollars: i64, minutes: i32) {
         let row = "INSERT INTO speech_calls (org, person, at, voice, text, result, cost_microdollars)
@@ -63,9 +79,30 @@ impl Install {
 
     /// A narration URL that the agent of Ana makes.
     async fn narration_url(&self) -> String {
-        let (_, made) =
-            self.tool("make_narration_url", json!({ "name": "For Ben", "days": 1 })).await;
-        made["content"][0]["text"].as_str().unwrap().lines().nth(1).unwrap().to_owned()
+        self.narration_url_of("ana", "acme").await
+    }
+
+    /// A narration URL of the organization `org` that the agent of the person `name` makes.
+    async fn narration_url_of(&self, name: &str, org: &str) -> String {
+        let call = json!({ "name": "make_narration_url", "arguments": { "org": org } });
+        let (_, made) = self.mcp_of(name, "tools/call", call).await;
+        let made = made["content"][0]["text"].as_str().unwrap();
+        let url = made.lines().next().unwrap();
+        assert!(url.contains(&format!("/{org}/speech/")), "{made}");
+        url.to_owned()
+    }
+
+    /// A narration URL of Ana that ended now.
+    async fn ended_url(&self) -> String {
+        narration_url(&self.server, &self.server.member_of(CHAT).await, Utc::now()).unwrap()
+    }
+
+    /// The two requests of the narration URL `url`, which does not work, get this answer.
+    async fn refuses(&self, url: &str, status: StatusCode, why: &str) {
+        let voices = self.says(self.http.get(format!("{url}/voices"))).await;
+        for said in [voices, self.asks(url, VOICE, SENTENCE).await] {
+            assert_eq!((said.status, said.text().trim_end()), (status, why));
+        }
     }
 
     async fn says(&self, request: reqwest::RequestBuilder) -> Said {
@@ -112,10 +149,24 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     assert_eq!(costs, [Some("0"), Some(support::COST)]);
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
-    // The same sentence for another person.
-    install.server.add_person("ben", "ben@acme.com").await;
-    install.sql("UPDATE narration_urls SET made_by = 'ben'").await;
-    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
+    // The same sentence for a person with the level `write`, in another organization than that of `seedOrg`.
+    let server = &install.server;
+    server.add_person("ben", "ben@acme.com").await;
+    server.add_agent("ben", "ben").await;
+    let admin = server.person_of(CHAT).await.id;
+    assert!(server.create_org(&org_address("beta"), "Beta", &admin).await.unwrap());
+    install.sql("UPDATE members SET org = (SELECT org FROM org_addresses WHERE address = 'beta') WHERE person = 'ben'").await;
+    let of_ben = install.narration_url_of("ben", "beta").await;
+    assert_eq!(install.asks(&of_ben, VOICE, SENTENCE).await.cost(), Some("0"));
+    let of_beta = "SELECT person FROM speech_calls JOIN orgs ON orgs.id = org WHERE name = 'Beta'";
+    let of_beta: Vec<String> =
+        sqlx::query_scalar(of_beta).fetch_all(&server.store.database).await.unwrap();
+    assert_eq!(of_beta, ["ben"]);
+    // It does not work in another organization, or after the person leaves this one.
+    let moved = of_ben.replace("/beta/", "/acme/");
+    install.refuses(&moved, StatusCode::NOT_FOUND, UNKNOWN).await;
+    install.sql("DELETE FROM members WHERE person = 'ben'").await;
+    install.refuses(&of_ben, StatusCode::GONE, ENDED).await;
     let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
     assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
     let named = format!(r#"{{"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
@@ -299,7 +350,7 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         }
         let says = async || {
             format!(
-                "Speech limit reached: {limit}. The person who made this narration URL used {used}. Try again after {}.",
+                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}.",
                 minute(again).await
             )
         };
@@ -330,6 +381,31 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
     let said = install.asks(&url, VOICE, SENTENCE).await;
     assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_has_so_many_sentences_in_one_hour_with_each_voice() {
+    let two = 2.try_into().unwrap();
+    let of_person = Limits { speech_calls_per_person_per_hour: two, ..limits(10) };
+    let install = Install::with(of_person, git_limits()).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    for voice in [VOICE, "aula/george"] {
+        assert_eq!(install.asks(&url, voice, SENTENCE).await.status, StatusCode::OK);
+    }
+    // Another URL has the same count.
+    let again = install.narration_url().await;
+    let limit = "Sentence limit reached: 2 sentences in one hour (speechCallsPerPersonPerHour) for ana@acme.com. Try again after ";
+    for (url, voice) in [(&url, VOICE), (&again, "aula/george")] {
+        let said = install.asks(url, voice, OTHERS[0]).await;
+        assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
+        assert!(said.text().starts_with(limit), "{}", said.text());
+    }
+    assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+    // The oldest sentence is out of the hour.
+    install.sql("UPDATE starts SET at = at - interval '1 hour' WHERE kind = 'sentence' AND at = (SELECT MIN(at) FROM starts WHERE kind = 'sentence')").await;
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
+    assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::PAYMENT_REQUIRED);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -547,7 +623,7 @@ async fn a_narration_url_gives_each_error() {
     install.sign_in().await;
     let url = install.narration_url().await;
     // Each status of the speech server goes back, and nothing is paid. The server does not ask again.
-    for (status, after) in [(402, None), (422, None), (429, Some("7")), (500, None)] {
+    for (status, after) in [(402, None), (422, None), (429, Some("1")), (500, None)] {
         let status = StatusCode::from_u16(status).unwrap();
         install.fakes.shared.unspoken.send_replace(Some((SENTENCE, Some(status))));
         let said = install.asks(&url, VOICE, SENTENCE).await;
@@ -581,32 +657,18 @@ async fn a_narration_url_gives_each_error() {
     let costs = [4100, 4100, 4100, 0, 0];
     let rows = costs.map(|cost| format!("ana failed {cost} {SENTENCE}"));
     assert_eq!(install.of_urls().await, rows);
-    let used = "SELECT COUNT(used_at) FROM narration_urls";
-    let used: i64 =
-        sqlx::query_scalar(used).fetch_one(&install.server.store.database).await.unwrap();
-    assert_eq!(used, 1);
 
-    // The two requests of a URL that does not work.
-    let refused = async |url: &str, status: StatusCode, why: &str| {
-        let voices = install.says(install.http.get(format!("{url}/voices"))).await;
-        for said in [voices, install.asks(url, VOICE, SENTENCE).await] {
-            assert_eq!((said.status, said.text().trim_end()), (status, why));
-        }
-    };
-    install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;
-    let why = "This narration URL expired on 3 January. Ask an admin of the install for a new one.";
-    refused(&url, StatusCode::GONE, why).await;
-    install
-        .sql(
-            "UPDATE narration_urls SET expires_at = '2255-01-01', expired_by = 'ana',
-               expired_at = '2026-02-14T10:00:00Z'",
-        )
-        .await;
-    let why =
-        "This narration URL expired on 14 February. Ask an admin of the install for a new one.";
-    refused(&url, StatusCode::GONE, why).await;
-    let why = "aula-cloud does not know this narration URL. Copy it again, or ask an admin of the install for a new one.";
-    refused(&format!("{url}x"), StatusCode::NOT_FOUND, why).await;
+    install.refuses(&install.ended_url().await, StatusCode::GONE, ENDED).await;
+    install.refuses(&format!("{url}x"), StatusCode::NOT_FOUND, UNKNOWN).await;
+    // The token of a download opens no voice.
+    let project = install.project().await;
+    let ends = Utc::now() + SPEECH;
+    let download = download_url(&install.server, &project, TaskId::of(1), ends).unwrap();
+    let download = download.replace("/download/", "/speech/");
+    install.refuses(&download, StatusCode::NOT_FOUND, UNKNOWN).await;
+    // The person signs out.
+    install.server.end(CHAT).await.unwrap();
+    install.refuses(&url, StatusCode::GONE, ENDED).await;
     assert_eq!(install.paid().len(), 0);
 
     // A build has another secret: a guess gives nothing.
@@ -667,14 +729,84 @@ async fn a_person_makes_the_video_on_their_computer_with_a_narration_url() {
     assert!(passed && said.ends_with("\n3 new sentences, $0.00\n"), "{said}");
     assert_eq!((install.paid().len(), sorted().await), (0, rows("cached 0").to_vec()));
 
-    install.sql("UPDATE narration_urls SET expires_at = '2026-01-03T10:00:00Z'").await;
-    let why = "error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL expired on 3 January. Ask an admin of the install for a new one.\nfix: ask for a new URL, then run the command again\n";
+    let url = install.ended_url().await;
+    let why = "error[speech-server]: the speech server gave no list of its voices: HTTP 410: This narration URL has ended. Make a new one with make_narration_url.\nfix: ask for a new URL, then run the command again\n";
     let site = place("other");
     let video = place("a.mp4");
     for args in [&["build", &*site, "--prebuilt"][..], &["export", &*video, "--video", "one"]] {
         let (passed, said) = second.runs(args, &url).await;
         assert!(!passed && said.contains(why), "{said}");
         assert!(!said.contains(url.rsplit('/').next().unwrap()), "{said}");
+    }
+}
+
+impl Install {
+    /// Stops the git + build server. The frontend server goes on.
+    async fn stop_git_build(&mut self) {
+        self.stop_queue().await;
+        let [_, git] = &mut self.listen;
+        git.abort();
+        assert!(git.await.unwrap_err().is_cancelled());
+        self.git_build._data_lock.unlock().unwrap();
+    }
+
+    /// Starts the git + build server again, on the same volumes and at the same port.
+    async fn start_git_build(&mut self) {
+        let settings = &self.server.settings;
+        let port = settings.git_build_url.port().unwrap();
+        let of_git = git_settings(
+            &self.fakes.at(""),
+            &self.fakes.install.app,
+            git_limits(),
+            "052",
+            settings.app_url.root.port().unwrap(),
+            settings.database_url.clone(),
+            &self.bucket.0,
+        );
+        self.git_build = GitBuild::open(of_git, port).await.unwrap();
+        let app = aula_cloud_git_build::router(&self.git_build).unwrap();
+        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
+        self.listen[1] = tokio::spawn(async move { axum::serve(listener, app).await });
+        self.start_queue();
+    }
+}
+
+/// The git + build server stops and starts while the program speaks: the program waits, and asks for no sentence that it has.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_of_the_git_build_server_does_not_stop_the_command() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let url = install.narration_url().await;
+    let (project, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    support::write(project.path(), &install.fakes.files);
+    let computer = Computer { project: project.path(), cache: tempfile::tempdir().unwrap() };
+    let site = out.path().join("site").to_str().unwrap().to_owned();
+    // The last sentence must ask again after one second.
+    let busy = Some(StatusCode::TOO_MANY_REQUESTS);
+    install.fakes.shared.unspoken.send_replace(Some((OTHERS[1], busy)));
+    let database = install.server.store.database.clone();
+    let asked = async || {
+        let asked = "SELECT COUNT(*) FROM starts WHERE kind = 'sentence'";
+        sqlx::query_scalar::<_, i64>(asked).fetch_one(&database).await.unwrap()
+    };
+    let restart = async {
+        support::until(support::BUILT, "the two sentences", async || {
+            install.of_urls_now().await == 2 && asked().await >= 3
+        })
+        .await;
+        install.stop_git_build().await;
+        let before = asked().await;
+        support::until(support::BUILT, "a request with no server", async || asked().await > before)
+            .await;
+        install.start_git_build().await;
+        install.fakes.shared.unspoken.send_replace(None);
+    };
+    let args = ["build", &site, "--prebuilt"];
+    let ((passed, said), ()) = tokio::join!(computer.runs(&args, &url), restart);
+    assert!(passed && said.contains("\n3 new sentences, "), "{said}");
+    let paid = install.paid();
+    for kept in [SENTENCE, OTHERS[0]] {
+        assert_eq!(paid.iter().filter(|one| **one == support::asked(kept)).count(), 1, "{paid:?}");
     }
 }
 

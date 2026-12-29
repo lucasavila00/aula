@@ -44,7 +44,7 @@ export const homeAllArchived: VideosProps = { ...home, projects: archived };
 export const homeOfBen: VideosProps = {
   ...home,
   canRename: false,
-  bar: { ...home.bar, user: BEN, level: "write", narrationUrls: false },
+  bar: { ...home.bar, user: BEN, level: "write" },
 };
 
 const [first] = drafts.branches;

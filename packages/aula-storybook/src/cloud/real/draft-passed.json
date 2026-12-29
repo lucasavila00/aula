@@ -10,7 +10,6 @@
     "draft": null,
     "user": "lucas@example.com",
     "level": "admin",
-    "narrationUrls": true,
     "codeMode": false,
     "archived": false,
     "about": {

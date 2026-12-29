@@ -25,6 +25,7 @@ pub const OF_BFF: OfOther = OfOther {
         "limits.buildsPerPersonPerHour",
         "limits.gitTokensPerPersonPerHour",
         "limits.mcpToolCallsPerPersonPerHour",
+        "limits.speechCallsPerPersonPerHour",
         "limits.speechDollarsPerPersonPerDay",
         "limits.speechDollarsPerPersonPerHour",
         "limits.speechDollarsPerPersonPerWeek",

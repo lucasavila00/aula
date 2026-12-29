@@ -21,7 +21,7 @@ version that a project pins.
 `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, and the access key of the bucket in
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Its database is Postgres 18, and its bucket is
 one of any S3 server.
-The keys of the sign-ins, the MCP clients, the cards and the links of the MP4 files come from
+The keys of the sign-ins, the MCP clients, the cards, the narration URLs and the links of the MP4 files come from
 `TOKEN_SIGNING_SECRET`: [the install page](../../docs/cloud/install.md#the-settings) says what a change of it does.
 It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
 
@@ -58,7 +58,7 @@ the head of the draft, so its build is the build of that head.
 
 `src/people.rs` has the members of an organization, and `src/levels.rs` what the level of a person lets them do.
 
-`src/narration_urls.rs` has the narration URLs that an admin makes with their agent.
+`src/narrator.rs` has the narration URLs: a member makes one with their agent, and aula speaks with it.
 
 `src/strangers.rs` says what a request with no sign-in can read: the home page, one published video of a public
 project, with its link id, and the pages of a listed project. `src/embed.rs` is the player of such a video in a page of
@@ -72,7 +72,7 @@ thread stops the publish. A message and a publish lock the row of the project, s
 `src/undo.rs` lets an agent archive an issue or a thread that it wrote, and nothing of a person.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
-chat. `src/limits.rs` counts the calls of the tools.
+chat. `src/limits.rs` counts the calls of the tools, and the sentences of the narration URLs.
 
 ## Tests
 

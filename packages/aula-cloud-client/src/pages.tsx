@@ -56,7 +56,6 @@ import type {
   OrgDraftsProps,
   OrgIssuesProps,
   Level,
-  NarrationUrlsProps,
   PeopleProps,
   PersonRow,
   ProjectHead,
@@ -139,8 +138,7 @@ import { BranchRuns, RunsList, RunTask, RunTime } from "./runs-table.tsx";
 import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
-import { NarrationUrlsList } from "./narration-urls.tsx";
-import { NEW_NARRATION_URL, notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
+import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewThreadDialog } from "./new-thread-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
@@ -291,19 +289,19 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "narrationUrls" | "runs";
+type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "runs";
 
 /** The number of the open items of a tab. With none, the tab has no number. */
 const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
   count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
 
 /** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, and Activity, then People
- * for an admin, Narration URLs for who makes them, and Runs with code mode on. The tab of this page stays when a person turns
+ * for an admin, and Runs with code mode on. The tab of this page stays when a person turns
  * code mode off on it. */
 function HomeTabs({
   capabilities,
   org,
-  bar: { level, narrationUrls, codeMode },
+  bar: { level, codeMode },
   openItems,
   current,
 }: {
@@ -330,12 +328,6 @@ function HomeTabs({
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
   ];
   if (level === "admin") tabs.push({ id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" });
-  if (narrationUrls)
-    tabs.push({
-      id: "narrationUrls",
-      link: { to: "/{org}/narration-urls", params: { org } },
-      label: "Narration URLs",
-    });
   if (codeMode || current === "runs")
     tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
@@ -2019,53 +2011,6 @@ export function People({
   );
 }
 
-/** The page of the narration URLs, only for an admin. It changes nothing: the agent of the admin makes and expires a
- * URL. */
-export function NarrationUrls({
-  capabilities,
-  bar,
-  head,
-  org,
-  orgName,
-  openItems,
-  urls,
-}: NarrationUrlsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const search = useServerSearch(capabilities, "Search narration URLs", (q) => ({
-    to: "/{org}/narration-urls",
-    params: { org },
-    search: { q },
-  }));
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <HomeHead
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        openItems={openItems}
-        bar={bar}
-        current="narrationUrls"
-        title="Narration URLs"
-        tag={<PageTag kind={PAGE_KIND["/{org}/narration-urls"]} />}
-      >
-        <AskAgent capabilities={capabilities} prompt={NEW_NARRATION_URL} place="page" />
-      </HomeHead>
-      <ListHead search={search} />
-      <NarrationUrlsList capabilities={capabilities} search={search} urls={urls.items} />
-      <PageAfterControls
-        page={urls}
-        onCursor={(cursor) =>
-          void capabilities.inertia.post(
-            "/{org}/actions/narration-urls/show",
-            { org },
-            { query: search.query, cursor },
-            { only: ["urls"], preserveScroll: true, preserveState: true },
-          )
-        }
-      />
-    </Shell>
-  );
-}
-
 /** The page of the runs of all the projects: the queue, then those that ended, newest first. A page of code mode: it is the
  * same with code mode off. */
 export function Runs({
@@ -2882,7 +2827,6 @@ export const pages = {
   ProjectRuns,
   Activity,
   People,
-  NarrationUrls,
   Issues,
   Run,
   History,

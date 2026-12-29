@@ -26,7 +26,6 @@ import {
   video,
 } from "./data.ts";
 import { modeOf, StorySteps } from "./overview.tsx";
-import { narrationUrls } from "./narration-urls.ts";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
 import { nextParagraph, openWriting, PLAYING, VideoPage } from "./video-page.tsx";
@@ -64,7 +63,6 @@ export const Overview: Story = {
         Settings,
         Activity,
         People,
-        NarrationUrls,
         VideoCard,
         VideoCardIssue,
         CodeMode,
@@ -162,10 +160,6 @@ export const Activity = {
 export const People = {
   name: "People",
   render: () => <PageStory component={pages.People} name="People" props={{ ...people, ...bag }} />,
-} satisfies Story;
-export const NarrationUrls = {
-  name: "Narration URLs",
-  render: () => <PageStory component={pages.NarrationUrls} name="NarrationUrls" props={{ ...narrationUrls, ...bag }} />,
 } satisfies Story;
 export const VideoCard = {
   name: "Video card in the chat",

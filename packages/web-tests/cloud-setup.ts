@@ -231,6 +231,7 @@ export async function installImages(
     buildsPerPersonPerHour,
     gitTokensPerPersonPerHour,
     mcpToolCallsPerPersonPerHour,
+    speechCallsPerPersonPerHour,
     speechDollarsPerPersonPerHour,
     speechDollarsPerPersonPerDay,
     speechDollarsPerPersonPerWeek,
@@ -258,6 +259,7 @@ export async function installImages(
       buildsPerPersonPerHour,
       gitTokensPerPersonPerHour,
       mcpToolCallsPerPersonPerHour,
+      speechCallsPerPersonPerHour,
       speechDollarsPerPersonPerHour,
       speechDollarsPerPersonPerDay,
       speechDollarsPerPersonPerWeek,
@@ -722,6 +724,7 @@ interface InstallLimits {
   readonly maxMemoryGigabytes: number;
   readonly gitTokensPerPersonPerHour: number;
   readonly mcpToolCallsPerPersonPerHour: number;
+  readonly speechCallsPerPersonPerHour: number;
   readonly speechDollarsPerPersonPerHour: number;
   readonly speechDollarsPerPersonPerDay: number;
   readonly speechDollarsPerPersonPerWeek: number;
@@ -738,6 +741,7 @@ export const LOW_LIMITS: InstallLimits = {
   maxMemoryGigabytes: 2,
   gitTokensPerPersonPerHour: 1,
   mcpToolCallsPerPersonPerHour: 1,
+  speechCallsPerPersonPerHour: 1,
   speechDollarsPerPersonPerHour: 1,
   speechDollarsPerPersonPerDay: 1,
   speechDollarsPerPersonPerWeek: 1,

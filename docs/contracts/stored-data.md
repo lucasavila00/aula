@@ -59,7 +59,7 @@ One row for each [organization](../cloud/install.md#the-organizations). A row is
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `name` | `TEXT` | No | The name that people read. |
 
-A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity`, `narration_urls` and `speech_calls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
+A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity` and `speech_calls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
 
 ### `org_addresses`
 
@@ -164,7 +164,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a [narration URL](#narration_urls) that was made or expired. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a narration URL that was made or expired. Only old rows have these actions. |
 
 A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -419,32 +419,15 @@ One row: what the [two servers](../adr/46-cloud-server.md#the-calls-between-the-
 
 ### `starts`
 
-The starts of the hourly limits. aula-cloud deletes a row when it is older than one hour.
+The starts of the hourly limits. The next start of a person deletes their rows that are older than one hour.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. |
+| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. `sentence`: a sentence of a [narration URL](../adr/65-two-access-levels.md#a-narration-url). |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `at` | `TIMESTAMPTZ` | No | The time. |
 
 Index `starts_kind_person_at` on (`kind`, `person`, `at`).
-
-### `narration_urls`
-
-One row for each [narration URL](../adr/65-two-access-levels.md#a-narration-url), `<app>/<org address>/speech/<secret>`. A row is never deleted. No row and no log has the secret.
-
-| Column | Type | Null | Meaning |
-| --- | --- | --- | --- |
-| `id` | `BIGINT`, primary key | No | The id of the URL, for the list and the tools. A higher id is a newer URL. |
-| `org` | `TEXT`, foreign key of `orgs` | No | The organization of the admin who made it. |
-| `secret_hash` | `TEXT`, unique | No | The SHA-256 of the secret, in hexadecimal. The secret is 256 random bits in base64url. |
-| `name` | `TEXT` | No | The name that the admin gave it. Two URLs can have the same one. |
-| `made_by` | `TEXT`, foreign key of `people` | No | The admin who made it. |
-| `made_at` | `TIMESTAMPTZ` | No | The time when the admin made it. |
-| `expires_at` | `TIMESTAMPTZ` | No | The end of its last day: 1, 7 or 30 times 24 hours after `made_at`. |
-| `expired_by` | `TEXT`, foreign key of `people` | Yes | The admin who expired it before that time. It is null when nobody did. |
-| `expired_at` | `TIMESTAMPTZ` | Yes | The time when the admin expired it. It is null when nobody did. |
-| `used_at` | `TIMESTAMPTZ` | Yes | The time of its last use. It is null when nobody used it. |
 
 ### `speech_calls`
 
@@ -454,7 +437,7 @@ One row for each sentence that the git + build server answered, for a build or f
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | A higher id is a newer answer. |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization of the project of the build, or of the narration URL. |
-| `person` | `TEXT`, foreign key of `people` | No | The person who asked for the run, or who made the narration URL. |
+| `person` | `TEXT`, foreign key of `people` | No | The person who asked for the run, or of the narration URL. |
 | `at` | `TIMESTAMPTZ` | No | The time of the answer. |
 | `run` | `BIGINT`, foreign key of `runs` | Yes | The run of the build. It is null for a narration URL. |
 | `voice` | `TEXT` | No | The id of the voice. |

@@ -110,7 +110,11 @@ pub struct Speech {
 #[derive(Clone)]
 enum Asker {
     Build(RunId),
-    NarrationUrl(i64),
+    /// A person with a narration URL of an organization, by their ids.
+    Person {
+        org: String,
+        person: String,
+    },
 }
 
 impl Asker {
@@ -118,7 +122,7 @@ impl Asker {
     fn name(&self) -> String {
         match self {
             Self::Build(id) => format!("run {id}"),
-            Self::NarrationUrl(id) => format!("narration URL {id}"),
+            Self::Person { person, .. } => format!("person {person}"),
         }
     }
 }
@@ -549,10 +553,11 @@ async fn record(
             outcome.name(),
             cost,
         ),
-        Asker::NarrationUrl(id) => sqlx::query!(
+        Asker::Person { org, person } => sqlx::query!(
             "INSERT INTO speech_calls (org, person, at, voice, text, result, cost_microdollars)
-             SELECT org, made_by, now(), $2, $3, $4, $5 FROM narration_urls WHERE id = $1",
-            id,
+             VALUES ($1, $2, now(), $3, $4, $5, $6)",
+            org,
+            person,
             voice,
             text,
             outcome.name(),
@@ -567,9 +572,8 @@ async fn record(
 pub async fn of_url(server: Arc<GitBuild>, asked: AskSpeech) -> Result<Answer, Failure> {
     match asked {
         AskSpeech::Voices => Ok(server.speech.list().await),
-        AskSpeech::Sentence { narration_url, voice, text } => {
-            sentence(server, Asker::NarrationUrl(narration_url), SpeechRequest { voice, text })
-                .await
+        AskSpeech::Sentence { org, person, voice, text } => {
+            sentence(server, Asker::Person { org, person }, SpeechRequest { voice, text }).await
         }
     }
 }
