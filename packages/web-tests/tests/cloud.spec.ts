@@ -3596,13 +3596,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await draftOf("finance", replaced)).toContain(
       `    added the-gap "The Gap": ${preview(replaced, "the-gap")}\n    removed two-columns-short "Two Columns Short": ${removed}\n`,
     );
-    for (const [group, title, video] of [
+    for (const [group, name, video] of [
       ["Added", "The Gap", preview(replaced, "the-gap")],
       ["Removed", "Two Columns Short", removed],
     ] as const) {
       await page.goto(`${ORG}/projects/finance/drafts/${replaced}`);
       await expect(page.getByRole("region", { name: "Changes", exact: true })).toContainText(line);
-      const rows = page.getByRole("region", { name: group, exact: true }).getByRole("listitem", { name: title });
+      const rows = page.getByRole("region", { name: group, exact: true }).getByRole("listitem", { name });
       await expect(rows).toHaveCount(1);
       await rows.getByRole("link", { name: "Watch", exact: true }).click();
       await page.waitForURL(video);
