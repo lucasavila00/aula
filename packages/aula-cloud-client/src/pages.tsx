@@ -495,7 +495,7 @@ export function Videos({
   const [renaming, setRenaming] = useState(false);
   const { url } = usePage();
   const button = (
-    <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
+    <Button variant="primary" size="lg" className="max-[359px]:px-3" onClick={() => setCreating(true)}>
       New project
     </Button>
   );
@@ -504,12 +504,14 @@ export function Videos({
       <DropdownMenu.Item onClick={() => setRenaming(true)}>Rename</DropdownMenu.Item>
     </MoreMenu>
   );
-  const page = { capabilities, org, orgName, bar, current: "projects", title: "Projects" } as const;
+  const page = { org, orgName, bar, current: "projects", title: "Projects" } as const;
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {projects.length === 0 ? (
         <>
-          <HomeHead {...page}>{menu}</HomeHead>
+          <HomeHead capabilities={capabilities} {...page}>
+            {menu}
+          </HomeHead>
           <div className="flex flex-col items-start gap-6">
             <p className="m-0 text-[17px] leading-6">A project keeps related videos together in playlists.</p>
             {button}
@@ -520,10 +522,10 @@ export function Videos({
         </>
       ) : (
         <>
-          <HomeHead {...page} stacked>
+          <HomeHead capabilities={capabilities} {...page} stacked>
             {/* The narrowest phone has no place for the two buttons and the menu at their full width. */}
-            <div className="flex items-center gap-2 max-[359px]:gap-1 max-[359px]:*:px-3">
-              <Button variant="secondary" size="lg" onClick={() => setConnecting(true)}>
+            <div className="flex items-center gap-2 max-[359px]:gap-1">
+              <Button variant="secondary" size="lg" className="max-[359px]:px-3" onClick={() => setConnecting(true)}>
                 Connect your agent
               </Button>
               {button}
