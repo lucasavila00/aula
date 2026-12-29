@@ -16,10 +16,8 @@ function aula(...args: readonly string[]): void {
   expect([status, stderr]).toEqual([0, ""]);
 }
 
-/** Plays the sound of each row of the page, one after the other. */
+/** Plays the sound of each of `files`, one after the other. Each one is longer than its checks. */
 async function playEach(page: Page, files: readonly string[]): Promise<void> {
-  const rows = page.getByRole("listitem");
-  await expect(rows.getByRole("link")).toHaveText([...files]);
   const audio = page.locator("audio");
   await expect(audio).toHaveCount(0);
   for (const file of files) {
@@ -36,13 +34,15 @@ async function playEach(page: Page, files: readonly string[]): Promise<void> {
 
 test("the page of aula speak plays each sentence, and the end of a sound stops it", async ({ page }, testInfo) => {
   const out = testInfo.outputPath("speech");
-  aula("speak", out, "--text", "A bank </script> owes deposits. It lends.");
+  const long = "to the people and to the companies that keep their money in it until they ask";
+  aula("speak", out, "--text", `A bank </script> owes deposits ${long}. It lends ${long}. It waits.`);
   await page.goto(pathToFileURL(join(out, "index.html")).href);
   await expect(page.getByRole("heading", { name: "Speech" })).toBeVisible();
-  await expect(page.getByRole("listitem").first()).toContainText("A bank </script> owes deposits.");
+  await expect(page.getByRole("listitem").first()).toContainText("A bank </script> owes deposits");
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["text.wav", "text-2.wav", "text-3.wav"]);
   await playEach(page, ["text.wav", "text-2.wav"]);
-  await page.getByRole("button", { name: "Play text-2.wav" }).click();
-  await expect(page.getByRole("button", { name: "Play text-2.wav" })).toBeVisible();
+  await page.getByRole("button", { name: "Play text-3.wav" }).click();
+  await expect(page.getByRole("button", { name: "Play text-3.wav" })).toBeVisible();
 });
 
 test("the page of aula music plays each mix, with its track, its words and its seed", async ({ page }, testInfo) => {

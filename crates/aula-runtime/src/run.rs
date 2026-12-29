@@ -229,36 +229,43 @@ pub fn in_isolate<T>(
 /// Runs `program`. With a type error, its code does nothing outside the isolates and ends. The program then runs again, with
 /// the errors and with no code of the project: it shows them as all other errors. Those of `aula draw` are shown here.
 pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Result<i32, RunError> {
-    let (made, wrong, mut host) = run_one(program, command, host, None);
-    let Some(wrong) = wrong.filter(|_| made != Err(RunError::Stopped)) else { return made };
+    let own = Own::new(program);
+    let (made, mut host) = run_one(program, &own, command, host, None);
+    let wrong = own.types.take().filter(|_| made != Err(RunError::Stopped));
+    let Some(wrong) = wrong else { return made };
+    let failed = |error| RunError::Code(Failure::of_file(&error, "write the output").message);
     if command.name != CommandName::Draw {
-        return run_one(program, command, host, Some(wrong)).0;
+        let (made, mut host) = run_one(program, &Own::new(program), command, host, Some(wrong));
+        // The speech did not wait for the types.
+        if let Some(spent) = checking::spent(&own, command) {
+            host.stderr(&spent).map_err(failed)?;
+        }
+        return made;
     }
     let errors = wrong.unwrap_or_else(|failed| vec![Diagnostic::error(failed).code("thrown")]);
-    host.stderr(&report::text(&errors))
-        .map_err(|error| RunError::Code(Failure::of_file(&error, "write the output").message))?;
+    host.stderr(&report::text(&errors)).map_err(failed)?;
     Ok(1)
 }
 
-/// One run: what it made, why its types end it, and its host.
+/// One run: what it made, and its host.
 fn run_one(
     program: &Program<'_>,
+    own: &Own,
     command: &Command,
     host: Box<dyn Host>,
     wrong: Option<Wrong>,
-) -> (Result<i32, RunError>, Option<Wrong>, Box<dyn Host>) {
-    let own = Own::new(program);
+) -> (Result<i32, RunError>, Box<dyn Host>) {
     let project = Arc::default();
     let first = Start {
         modules: Modules::new(program.modules, program.entry),
-        isolates: Some(Isolates::new(program, &*host, &own, Arc::clone(&project))),
+        isolates: Some(Isolates::new(program, &*host, own, Arc::clone(&project))),
         project,
         wrong,
         kept: Arc::clone(&program.kept),
         version: program.version.into(),
         host,
     };
-    let (made, host) = in_isolate(&own, first, |scope| {
+    in_isolate(own, first, |scope| {
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
@@ -273,8 +280,7 @@ fn run_one(
             state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
         }
         made
-    });
-    (made, own.types.take(), host)
+    })
 }
 
 /// Compiles a module with the text `text`, and each function in it.
