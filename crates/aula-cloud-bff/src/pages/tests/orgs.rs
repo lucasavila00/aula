@@ -317,7 +317,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             json!({ "address": "finance", "visibility": "public-listed", "back": back }),
         ),
         ("draft/rename", of_draft(json!({ "name": "A" }))),
-        ("draft/publish", of_draft(json!({ "commit": draft, "base": main }))),
+        ("draft/publish", of_draft(json!({ "commit": draft }))),
         ("draft/close", of_draft(json!({ "commit": draft }))),
         (
             "issue/write",

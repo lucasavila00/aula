@@ -13,10 +13,9 @@ impl Install {
         json!([page["missingVersion"].take(), page["notPublishable"].take()])
     }
 
-    /// Publishes a draft from the version `base`: why the server refused it, or null.
-    async fn refused(&self, branch: &str, commit: &str, base: Option<&str>) -> Value {
-        let body =
-            json!({ "address": "finance", "branch": branch, "commit": commit, "base": base });
+    /// Publishes a draft: why the server refused it, or null.
+    async fn refused(&self, branch: &str, commit: &str) -> Value {
+        let body = json!({ "address": "finance", "branch": branch, "commit": commit });
         let (_, answer) = self.act("draft/publish", body).await;
         // A publish that was done answers with the path of the next page.
         answer.pointer("/props/refused").cloned().unwrap_or_default()
@@ -53,9 +52,9 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     let alone = install.commit("ana/alone", "alone").await;
     install.passed("ana/alone", &alone, DAY, chapters()).await;
     assert_eq!(install.missing("ana/alone").await, ready);
-    assert_eq!(install.refused("ana/first", &first, None).await, json!(null));
+    assert_eq!(install.refused("ana/first", &first).await, json!(null));
     assert_eq!(install.missing("ana/alone").await, missing(1));
-    assert_eq!(install.refused("ana/alone", &alone, None).await, refusal(1));
+    assert_eq!(install.refused("ana/alone", &alone).await, refusal(1));
 
     // Two drafts from version 1. The build of the second one did not run: the version comes first.
     let one = install.main();
@@ -66,11 +65,11 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     start();
     let right = install.commit("ana/right", "right").await;
     assert_eq!(install.missing("ana/left").await, ready);
-    assert_eq!(install.refused("ana/left", &left, Some(&one)).await, json!(null));
+    assert_eq!(install.refused("ana/left", &left).await, json!(null));
     assert_eq!(install.missing("ana/right").await, missing(2));
     install.passed("ana/right", &right, DAY, chapters()).await;
     assert_eq!(install.missing("ana/right").await, missing(2));
-    assert_eq!(install.refused("ana/right", &right, Some(&one)).await, refusal(2));
+    assert_eq!(install.refused("ana/right", &right).await, refusal(2));
 
     // After a merge of main, a person can publish it.
     let two = install.main();
@@ -78,5 +77,5 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     let merge = install.commit("ana/right", "merged").await;
     install.passed("ana/right", &merge, DAY, chapters()).await;
     assert_eq!(install.missing("ana/right").await, ready);
-    assert_eq!(install.refused("ana/right", &merge, Some(&two)).await, json!(null));
+    assert_eq!(install.refused("ana/right", &merge).await, json!(null));
 }

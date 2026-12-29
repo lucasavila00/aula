@@ -198,15 +198,13 @@ impl Site {
         assert_eq!(told(&output), [""; 0], "{output}");
     }
 
-    fn publish(&self, draft: &str, commit: &str, base: Option<&str>) -> Result<Published, String> {
-        let base = base.map(id);
+    fn publish(&self, draft: &str, commit: &str) -> Result<Published, String> {
         self.repositories
             .publish(
                 &finance(),
                 &Publish {
                     draft,
                     commit: &id(commit),
-                    base: base.as_ref(),
                     title: "Two\ncolumns",
                     published_by: ANA,
                     aula: "0.48.0",
@@ -393,7 +391,7 @@ fn a_push_to_main_is_refused() {
     // Before the first publish and after it.
     site.refused(&ana, &["HEAD:main"], &to_main);
     site.refused(&ana, &["HEAD:refs/heads/main/x"], PROTECTED);
-    site.publish("base", &base, None).unwrap();
+    site.publish("base", &base).unwrap();
     ana.commit("rates.txt", "rates");
     site.refused(&ana, &["--force", "HEAD:main"], &to_main);
     let deleted = format!("! [remote rejected] main {PROTECTED}");
@@ -719,9 +717,9 @@ fn a_commit_has_one_draft() {
     assert_eq!(site.at("refs/heads/music"), Some(music.clone()));
 
     // The commit of a version, and the commit of the draft that it came from.
-    let one = site.publish("music", &music, None).unwrap().commit.to_string();
+    let one = site.publish("music", &music).unwrap().commit.to_string();
     let next = ana.draft("next", &["music"]);
-    site.publish("next", &next, Some(&one)).unwrap();
+    site.publish("next", &next).unwrap();
     ana.git(&["fetch", "-q", "origin"]);
     for (version, commit) in [(1, "origin/main~1"), (2, "origin/main")] {
         let published =
@@ -735,7 +733,7 @@ fn a_commit_has_one_draft() {
     // commands of the next refusal make a new draft that has it.
     let main = site.at(MAIN).unwrap();
     let head = ana.draft("late", &["origin/main"]);
-    site.publish("late", &head, Some(&main)).unwrap();
+    site.publish("late", &head).unwrap();
     let late = ana.commit("during.txt", "during the publish");
     let server = Checkout(site.bare());
     server.git(&["fetch", "-q", &ana.0.display().to_string(), "late:late"]);
@@ -795,18 +793,18 @@ fn a_published_draft_takes_no_more_commits() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let one = site.publish("base", &base, None).unwrap().commit.to_string();
+    let one = site.publish("base", &base).unwrap().commit.to_string();
     ana.git(&["fetch", "-q", "origin"]);
     // The first two names for the new draft are taken: one is closed, and one is a folder.
     let closed = ana.draft("ana/$bonds-2", &["origin/main"]);
     site.close("ana/$bonds-2", &closed).unwrap();
     ana.draft("ana/$bonds-3/fix", &["origin/main"]);
     let head = ana.draft("ana/$bonds", &["origin/main"]);
-    let two = site.publish("ana/$bonds", &head, Some(&one)).unwrap().commit.to_string();
+    let two = site.publish("ana/$bonds", &head).unwrap().commit.to_string();
     // Another version, which this clone does not have: its `origin/main` is old.
     let bob = site.clone("bob", "bob");
     let other = bob.draft("other", &["origin/main"]);
-    site.publish("other", &other, Some(&two)).unwrap();
+    site.publish("other", &other).unwrap();
 
     // A push with no new commit is no push.
     ana.git(&["push", "-q", "origin", "ana/$bonds"]);
@@ -832,7 +830,7 @@ git push origin 'ana/$bonds-4'
     let new = Checkout(site.bare()).git(&["log", "--format=%s", &format!("{MAIN}..{made}")]);
     assert_eq!(new, "fees\nrates");
     let main = site.at(MAIN).unwrap();
-    assert_eq!(site.publish("ana/$bonds-4", &made, Some(&main)).unwrap().version, 4);
+    assert_eq!(site.publish("ana/$bonds-4", &made).unwrap().version, 4);
 }
 
 /// The rebase of the message is only for new commits in a line after the published head.
@@ -840,7 +838,7 @@ fn a_new_draft_when_a_rebase_is_wrong() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let head = ana.draft("bonds", &[]);
-    let one = site.publish("bonds", &head, None).unwrap().commit.to_string();
+    let one = site.publish("bonds", &head).unwrap().commit.to_string();
     ana.git(&["fetch", "-q", "origin"]);
     let finished = "is published as version 1, so it takes no more commits.";
     // The clone merged main.
@@ -865,7 +863,7 @@ fn a_new_draft_when_a_rebase_is_wrong() {
     site.refused(&ana, &["--force", "bonds"], &message);
     shell(&ana, &commands(&message));
     assert_eq!(site.at("refs/heads/bonds-3"), Some(restarted));
-    site.publish("bonds-2", &merged, Some(&one)).unwrap();
+    site.publish("bonds-2", &merged).unwrap();
 }
 
 fn publish_makes_versions() {
@@ -875,7 +873,7 @@ fn publish_makes_versions() {
     ana.git(&["commit", "-q", "--allow-empty", "--allow-empty-message", "-m", ""]);
     let empty = ana.git(&["rev-parse", "HEAD"]);
     ana.git(&["push", "-q", "origin", "ana/columns"]);
-    let one = site.publish("ana/columns", &empty, None).unwrap();
+    let one = site.publish("ana/columns", &empty).unwrap();
     assert_eq!(one.version, 1);
     let one = one.commit.to_string();
     assert_eq!(site.at(MAIN), Some(one.clone()));
@@ -906,7 +904,7 @@ fn publish_makes_versions() {
     ana.git(&["switch", "-q", "-c", "ana/third"]);
     let third = ana.commit("third.txt", "third\nline\n\nbody");
     ana.git(&["push", "-q", "origin", "ana/third"]);
-    let two = site.publish("ana/third", &third, Some(&one)).unwrap();
+    let two = site.publish("ana/third", &third).unwrap();
     assert_eq!(two.version, 2);
     let two = two.commit.to_string();
     assert_eq!(show("%P", &two), one);
@@ -929,34 +927,40 @@ fn publish_refusals() {
     let first = ana.draft("one", &[]);
     let other = ana.draft("two", &["one"]);
     let before = site.state();
-    let refused = |draft: &str, commit: &str, base: Option<&str>, message: &str| {
-        assert_eq!(site.publish(draft, commit, base), Err(message.to_owned()));
+    let refused = |draft: &str, commit: &str, message: &str| {
+        assert_eq!(site.publish(draft, commit), Err(message.to_owned()));
     };
     let none = "the project has no such draft";
-    refused("three", &first, None, none);
-    refused("--all", &first, None, none);
+    refused("three", &first, none);
+    refused("--all", &first, none);
     let moved = "your agent changed the draft: review its new changes, then publish it";
-    refused("two", &first, None, moved);
-    let base_moved =
-        "the changes of the draft are from no version now: review them again, then publish it";
-    refused("one", &first, Some(&first), base_moved);
+    refused("two", &first, moved);
     assert_eq!(site.state(), before);
 
-    let one = site.publish("one", &first, None).unwrap().commit.to_string();
+    let one = site.publish("one", &first).unwrap().commit.to_string();
     let before = site.state();
-    refused("main", &one, Some(&one), none);
+    refused("main", &one, none);
     let not_in_draft = "version 1 is not in this draft: ask your agent to update the draft, then review its changes again";
-    let base_moved =
-        "the changes of the draft are from version 1 now: review them again, then publish it";
-    refused("two", &other, None, base_moved);
-    refused("one", &first, Some(&one), "the draft is published as version 1");
+    refused("one", &first, "the draft is published as version 1");
     // A draft with no version in its history, although the page showed the newest main.
     ana.git(&["switch", "-q", "--orphan", "alone"]);
     let alone = ana.commit("alone.txt", "alone");
     ana.git(&["push", "-q", "origin", "alone"]);
-    refused("alone", &alone, Some(&one), not_in_draft);
-    assert_eq!(site.at(MAIN), Some(one));
+    refused("alone", &alone, not_in_draft);
+    assert_eq!(site.at(MAIN), Some(one.clone()));
     assert_ne!(site.state(), before);
+
+    // This draft has the commits of the other one, and its page was open before that one was published. The version has the
+    // files that the person saw, and it is after the newest version.
+    let two = site.publish("two", &other).unwrap();
+    assert_eq!(two.version, 2);
+    let server = Checkout(site.bare());
+    let two = server.git(&["show", "-s", "--format=%P %T%n%B", two.commit.as_str()]);
+    let tree = server.git(&["show", "-s", "--format=%T", &other]);
+    assert!(two.starts_with(&format!("{one} {tree}\n")), "{two}");
+    assert!(two.contains(&format!("\nBase: {one}\n")), "{two}");
+    let squashed: Vec<_> = two.lines().filter(|line| line.starts_with("Squashed: ")).collect();
+    assert_eq!(squashed, [format!("Squashed: {other} two")]);
 
     let missing = RepositoryId::parse("safety").unwrap();
     let error = site.repositories.close(&missing, "one", &id(&first)).unwrap_err();
@@ -967,7 +971,7 @@ fn publish_of_a_draft_with_no_change() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let source = ana.draft("one", &[]);
-    let one = site.publish("one", &source, None).unwrap().commit.to_string();
+    let one = site.publish("one", &source).unwrap().commit.to_string();
     let server = Checkout(site.bare());
     let why =
         "the draft has no change since version 1: ask your agent to change it, then publish it";
@@ -975,7 +979,7 @@ fn publish_of_a_draft_with_no_change() {
         // A push of this commit is refused, so the test makes the branch on the server.
         server.git(&["branch", draft, commit]);
         let before = site.state();
-        assert_eq!(site.publish(draft, commit, Some(&one)), Err(why.to_owned()));
+        assert_eq!(site.publish(draft, commit), Err(why.to_owned()));
         assert_eq!(site.state(), before);
     }
     let repository = site.repositories.read(&finance()).unwrap().unwrap();
@@ -984,7 +988,7 @@ fn publish_of_a_draft_with_no_change() {
     // The draft can be published after a commit.
     let next = ana.commit("next.txt", "next");
     ana.git(&["push", "-q", "origin", "one:at-the-source"]);
-    assert_eq!(site.publish("at-the-source", &next, Some(&one)).unwrap().version, 2);
+    assert_eq!(site.publish("at-the-source", &next).unwrap().version, 2);
 }
 
 /// The reader takes each message that a publish writes.
@@ -1009,7 +1013,6 @@ fn publish_of_texts_with_odd_spaces() {
     let publish = Publish {
         draft,
         commit: &id(&head),
-        base: None,
         title: "\u{3000}\t Two \r\n\n\u{a0}columns\u{85} ",
         published_by: "\n ana@acme.com\u{2003}",
         aula: "\u{a0}0.48.0\r",
@@ -1028,18 +1031,18 @@ fn publish_after_a_merge_by_hand() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let one = site.publish("base", &base, None).unwrap().commit.to_string();
+    let one = site.publish("base", &base).unwrap().commit.to_string();
     // Two drafts from the source of version 1.
     let left = ana.draft("left", &["base"]);
     let right = ana.draft("right", &["base"]);
-    let two = site.publish("left", &left, Some(&one)).unwrap().commit.to_string();
-    let moved = site.publish("right", &right, Some(&two));
+    let two = site.publish("left", &left).unwrap().commit.to_string();
+    let moved = site.publish("right", &right);
     assert!(moved.unwrap_err().starts_with("version 2 is not in this draft: "));
     ana.git(&["fetch", "-q", "origin"]);
     ana.git(&["merge", "-q", "-m", "merge main", "--allow-unrelated-histories", "origin/main"]);
     let merge = ana.git(&["rev-parse", "HEAD"]);
     ana.git(&["push", "-q", "origin", "right"]);
-    let three = site.publish("right", &merge, Some(&two)).unwrap();
+    let three = site.publish("right", &merge).unwrap();
     assert_eq!(three.version, 3);
     let (_, message) = run(git(&site.bare()).args(["log", "-1", "--format=%B", "main"]));
     let squashed: Vec<&str> =
@@ -1054,15 +1057,15 @@ fn two_publishes_at_the_same_time() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let base = ana.draft("base", &[]);
-    let mut main = site.publish("base", &base, None).unwrap().commit.to_string();
+    let mut main = site.publish("base", &base).unwrap().commit.to_string();
     for round in 0..8 {
         let start = ["origin/main"];
         ana.git(&["fetch", "-q", "origin"]);
         let drafts = ["left", "right"].map(|side| format!("{side}-{round}"));
         let commits = [ana.draft(&drafts[0], &start), ana.draft(&drafts[1], &start)];
         let results = together(
-            || site.publish(&drafts[0], &commits[0], Some(&main)),
-            || site.publish(&drafts[1], &commits[1], Some(&main)),
+            || site.publish(&drafts[0], &commits[0]),
+            || site.publish(&drafts[1], &commits[1]),
         );
         let moved = Err(format!(
             "version {} is not in this draft: ask your agent to update the draft, then review its changes again",
@@ -1083,7 +1086,7 @@ fn two_publishes_at_the_same_time() {
         let reviewed = ana.draft(&draft, &["origin/main"]);
         let next = ana.commit("next.txt", &draft);
         let results = together(
-            || site.publish(&draft, &reviewed, Some(&main)).map(|_| ()),
+            || site.publish(&draft, &reviewed).map(|_| ()),
             || {
                 let (ok, output) = ana.try_git(&["push", "origin", &draft]);
                 if ok { Ok(()) } else { Err(output) }
@@ -1133,12 +1136,12 @@ fn close_archives_a_draft() {
     assert!(time > 1_700_000_000);
     assert_eq!(site.at(archive), Some(first.clone()));
     assert_eq!(site.at("refs/heads/ana/rates"), Some(first.clone()));
-    let refused = site.publish("ana/rates", &first, None).unwrap_err();
+    let refused = site.publish("ana/rates", &first).unwrap_err();
     assert_eq!(refused, "the draft is closed: it opens again when your agent changes it");
     // A later push opens the draft again, and it can be published.
     let next = ana.commit("next.txt", "next");
     ana.git(&["push", "-q", "origin", "ana/rates"]);
-    site.publish("ana/rates", &next, None).unwrap();
+    site.publish("ana/rates", &next).unwrap();
     // A published draft is not closed.
     let published = "the draft is published as version 1".to_owned();
     assert_eq!(site.close("ana/rates", &next), Err(published));
@@ -1164,11 +1167,11 @@ fn the_pages_read_a_repository() {
     assert_eq!(read().refs().unwrap().main(), None);
     assert_eq!(read().squashed(&id(&second), &[]).unwrap().len(), 2);
 
-    let one = site.publish("ana/columns", &second, None).unwrap().commit;
+    let one = site.publish("ana/columns", &second).unwrap().commit;
     ana.git(&["switch", "-q", "-c", "ana/third"]);
     let third = ana.commit("a.txt", "third");
     ana.git(&["push", "-q", "origin", "ana/third"]);
-    let two = site.publish("ana/third", &third, Some(one.as_str())).unwrap().commit;
+    let two = site.publish("ana/third", &third).unwrap().commit;
     ana.git(&["switch", "-q", "-c", "ana/fourth"]);
     let closed = ana.commit("a.txt", "closed");
     ana.git(&["push", "-q", "origin", "ana/fourth"]);
@@ -1291,7 +1294,7 @@ fn a_commit_of_main_with_a_wrong_message() {
     let site = Site::new();
     let ana = site.clone("ana", "ana");
     let head = ana.draft("rates", &[]);
-    let one = site.publish("rates", &head, None).unwrap().commit.to_string();
+    let one = site.publish("rates", &head).unwrap().commit.to_string();
     let server = Checkout(site.bare());
     let object = server.git(&["cat-file", "commit", &one]);
     let (header, message) = object.split_once("\n\n").unwrap();

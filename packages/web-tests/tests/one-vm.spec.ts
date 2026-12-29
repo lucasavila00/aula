@@ -336,7 +336,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
       expect(draft).toMatch(/\n {2}(passed|failed) /);
     }).toPass({ timeout: 120_000, intervals: [2000] });
     expect(draft).toMatch(/\n {4}new first-video "[^"]*": https:/);
-    await act(person, `/${ORG}/actions/draft/publish`, { address: "first", branch: "bia-first", commit, base: null });
+    await act(person, `/${ORG}/actions/draft/publish`, { address: "first", branch: "bia-first", commit });
     await act(person, `/${ORG}/actions/project/visibility`, {
       address: "first",
       visibility: "public-unlisted",

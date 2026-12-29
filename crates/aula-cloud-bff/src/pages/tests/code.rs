@@ -19,7 +19,6 @@ async fn the_code_of_a_project() {
     let publish = Publish {
         draft: "ana/bonds",
         commit: &CommitId::parse(&first).unwrap(),
-        base: None,
         title: "Bonds",
         published_by: ANA,
         aula: "1.9.0",

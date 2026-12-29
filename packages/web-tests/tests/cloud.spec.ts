@@ -165,7 +165,7 @@ const MORE_ABOUT_COMMENT = /^More about the comment of /;
  * Gives why the page refused it, or null. */
 async function publishAs(
   session: string,
-  draft: { address: string; branch: string; commit: string; base: string | null | undefined },
+  draft: { address: string; branch: string; commit: string },
 ): Promise<string | null | undefined> {
   const answer = await actionAs(session, "/acme/actions/draft/publish", "POST", draft);
   if (answer.status === 303) return null;
@@ -1617,7 +1617,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   });
 
   await step("Publish refuses a failed build, and publishes onboarding: one squash commit, a version", async () => {
-    const draft = { address: "finance", branch: "maria/two-columns", commit: base, base: null };
+    const draft = { address: "finance", branch: "maria/two-columns", commit: base };
     const shortId = await actionAs(session, "/acme/actions/draft/publish", "POST", { ...draft, commit: "c3d4" });
     expect(shortId.status).toBe(400);
     const noProject = { ...draft, address: "nosuchproject" };
@@ -2240,7 +2240,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const previous = main();
       expect(await draftOf("finance", "maria/two-columns-2")).toContain(" from version 1");
       const newerDraft = { address: "finance", branch: "maria/two-columns-2", commit: newer };
-      expect(await publishAs(session, { ...newerDraft, base: previous })).toBeNull();
+      expect(await publishAs(session, newerDraft)).toBeNull();
       const secondVersion = mainVersion(work);
       expect(secondVersion.parents).toEqual([previous]);
       expect(tree(work, secondVersion.commit)).toBe(tree(work, newer));
@@ -2251,9 +2251,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(lines.filter((line) => line.startsWith("Squashed: "))).toEqual([`Squashed: ${newer} a newer version`]);
       expect(refOf(work, "refs/archive/maria/two-columns-2/published-2")).toBe(newer);
       // A second publish of the draft is refused.
-      expect(await publishAs(session, { ...newerDraft, base: secondVersion.commit })).toContain(
-        "the draft is published as version 2",
-      );
+      expect(await publishAs(session, newerDraft)).toContain("the draft is published as version 2");
     },
   );
 
@@ -3339,9 +3337,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(page.getByText(moved)).toBeVisible();
       await expect(page.getByRole("button", { name: PUBLISH })).toBeDisabled();
       // Giving the new main as the base cannot bypass the check of the reviewed pair.
-      expect(
-        await publishAs(session, { address: "finance", branch: "bob/columns", commit: original, base: previous }),
-      ).toContain(moved);
+      expect(await publishAs(session, { address: "finance", branch: "bob/columns", commit: original })).toContain(
+        moved,
+      );
       expect(main()).toBe(previous);
       // The first squash and the draft have separate roots. Keep Bob's title on conflict.
       gitOk(work, "switch", "bob/columns");
@@ -3681,7 +3679,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       address: "onboarding",
       branch: "first-week",
       commit: firstWeek,
-      base: null,
     });
     expect(refusedPublish.status).toBe(403);
     expect(await refusedPublish.text()).toContain("the project onboarding is archived");
