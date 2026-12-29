@@ -2,6 +2,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_script::narration;
+use aula_voice_g2p::ipa;
 use aula_voice_g2p::neural::{NeuralG2p, Reading, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
@@ -40,9 +41,10 @@ impl Reader<'_> {
         if has_words(&text) {
             return self.g2p.read(&text);
         }
+        let language = self.front_end.language();
         let mut marks = clean(&text);
         // A hyphen is only between two words.
-        marks.retain(|c| c != '-' && self.front_end.symbols().has(c));
+        marks.retain(|c| c != '-' && ipa::is_mark(language, c));
         let words = marks.chars().map(|_| 0).collect();
         Ok(Reading { phonemes: marks, words, ..Reading::default() })
     }
@@ -54,10 +56,10 @@ impl Reader<'_> {
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
-/// (`FrontEnd::symbols`).
+/// (`aula_voice_g2p::ipa`).
 pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
-    let symbols = front_end.symbols();
-    let other: String = writes.iter().map(|s| symbols.other(s)).collect();
+    let language = front_end.language();
+    let other: Vec<&String> = writes.iter().filter(|s| !ipa::has_symbol(language, s)).collect();
     if other.is_empty() {
         return Ok(());
     }

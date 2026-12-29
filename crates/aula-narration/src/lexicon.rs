@@ -4,7 +4,8 @@
 //! writes numbers, amounts, units, dates, times, symbols and file names as words, for each
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
 //! for English, a word of `WORDS` (any case) or of `CASED` (this case only) gets the
-//! inline form `[word](/phonemes/)`. The match is the whole word. A plural of a word that ends in
+//! inline form `[word](/phonemes/)`. The tables have the sounds in the standard IPA, and
+//! `aula_voice_g2p::ipa` changes them into the phonemes. The match is the whole word. A plural of a word that ends in
 //! a capital letter (`IDEs`) gets the phonemes of the word and `s`.
 //!
 //! A text that the lexicon changes has one space between its words. Each text has round brackets in place
@@ -16,6 +17,7 @@
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_stage::SayPart;
+use aula_voice_g2p::ipa;
 use aula_voice_g2p::spoken::{self, Language, OPENING, Said, Sure, is_end_mark, marks};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -23,236 +25,158 @@ use ts_rs::TS;
 use crate::say::SpokenPart;
 use crate::text::Reader;
 
-/// The symbols of the phonemes of a language: those that its neural G2P writes. Each is of the token
-/// table of the voices, which has other symbols too (`A` for eɪ).
-pub(crate) struct Symbols {
-    /// The symbols of one character.
-    one: &'static str,
-    /// The symbols of more characters. A part of one is not a symbol, if it is not in `one` too.
-    more: &'static [&'static str],
-}
-
-impl Symbols {
-    /// The symbol at the start of `phonemes`: the longest one.
-    fn first<'a>(&self, phonemes: &'a str) -> Option<&'a str> {
-        let more = self.more.iter().filter(|s| phonemes.starts_with(**s)).map(|s| s.len()).max();
-        let one = || phonemes.chars().next().filter(|c| self.one.contains(*c)).map(char::len_utf8);
-        more.or_else(one).map(|length| &phonemes[..length])
-    }
-
-    /// The characters of `phonemes` that are not a part of a symbol, each one time.
-    pub(crate) fn other(&self, phonemes: &str) -> String {
-        let mut other = String::new();
-        let mut rest = phonemes;
-        while let Some(c) = rest.chars().next() {
-            let symbol = self.first(rest);
-            if symbol.is_none() && !other.contains(c) {
-                other.push(c);
-            }
-            rest = &rest[symbol.map_or(c.len_utf8(), str::len)..];
-        }
-        other
-    }
-
-    /// True when the one character `c` is a symbol.
-    pub(crate) fn has(&self, c: char) -> bool {
-        self.one.contains(c)
-    }
-}
-
-/// The symbols of English. A long vowel and a diphthong are each one symbol.
-const ENGLISH_SYMBOLS: Symbols = Symbols {
-    one: " -;:,.!?—…\"()“”ˈˌæɒəɛɪiʊuʌbdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ",
-    more: &[
-        "eɪ",
-        "aɪ",
-        "aʊ",
-        "ɔɪ",
-        "əʊ",
-        "ɪə",
-        "ɛə",
-        "ʊə",
-        "iː",
-        "uː",
-        "ɑː",
-        "ɔː",
-        "ɜː",
-        "æ\u{303}",
-        "æ\u{303}ː",
-        "ɑ\u{303}",
-        "ɑ\u{303}ː",
-        "ɒ\u{303}",
-        "ɒ\u{303}ː",
-        "ɔ\u{303}",
-        "ɔ\u{303}ː",
-        "ɛ\u{303}",
-        "ɛ\u{303}ː",
-    ],
-};
-
-/// The symbols of Portuguese. The tilde can be on each vowel.
-const PORTUGUESE_SYMBOLS: Symbols = Symbols {
-    one: " ;:,.!?—…\"()“”ˈˌ\u{303}aɐɛeiɪɔouʊbdfjklmnpstvwxzɡɲɾrʃʎʒʤʧ",
-    more: &[],
-};
-
-/// The symbols of Spanish. The G2P also writes "¿" and "¡", which are not in the token table: the
-/// narrator leaves them out.
-const SPANISH_SYMBOLS: Symbols =
-    Symbols { one: " ;:,.!?—…\"()“”¿¡ˈˌaeioubdfjklmnpstwxɡɲɾrʃʝʧ", more: &[] };
-
-/// Each word, in lower case, and its phonemes. The match has any case. The phonemes use the
-/// symbols of the English G2P ([`ENGLISH_SYMBOLS`]), with each stress mark before its vowel. The
-/// standard is British English, as a teacher says the word in a lesson.
+/// Each word, in lower case, and its sounds in the standard IPA: the stress mark is before the syllable. [`ipa::symbols`]
+/// changes them into the symbols of the voices of aula. The match has any case. The standard is British English, as a
+/// teacher says the word in a lesson.
 const WORDS: &[(&str, &str)] = &[
     // "arc cos", "arc sine", "arc tan", not "arcoz", "arksin", "arktan".
-    ("arccos", "ˈɑːk kˈɒz"),
-    ("arcsin", "ˈɑːk sˈaɪn"),
-    ("arctan", "ˈɑːk tˈæn"),
+    ("arccos", "ˈɑːk ˈkɒz"),
+    ("arcsin", "ˈɑːk ˈsaɪn"),
+    ("arctan", "ˈɑːk ˈtæn"),
     // "arg max", "arg min", not "ogmax".
-    ("argmax", "ˈɑːɡ mˈæks"),
-    ("argmin", "ˈɑːɡ mˈɪn"),
+    ("argmax", "ˈɑːɡ ˈmæks"),
+    ("argmin", "ˈɑːɡ ˈmɪn"),
     // "ber-NOO-lee", not "ber-NOO-ee".
-    ("bernoulli", "bɜːnˈuːli"),
+    ("bernoulli", "bɜːˈnuːli"),
     // "KOH-shee", not "KAW-chee".
-    ("cauchy", "kˈəʊʃi"),
+    ("cauchy", "ˈkəʊʃi"),
     // "change log", not "C H A N G E L O G".
-    ("changelog", "ʧˈeɪnʤ lˈɒɡ"),
+    ("changelog", "ˈtʃeɪndʒ ˈlɒɡ"),
     // "CON-fig" (stress on the first syllable), not "con-FIG".
-    ("config", "kˈɒnfɪɡ"),
-    ("configs", "kˈɒnfɪɡz"),
+    ("config", "ˈkɒnfɪɡ"),
+    ("configs", "ˈkɒnfɪɡz"),
     // "koz", the maths function, not "koss".
-    ("cos", "kˈɒz"),
+    ("cos", "ˈkɒz"),
     // "cosec", not "C S C".
-    ("csc", "kˈəʊsɛk"),
+    ("csc", "ˈkəʊsɛk"),
     // "EE-num", not "i-NUM".
     ("enum", "ˈiːnəm"),
     // "gigaflops", not "G F L O P S".
-    ("gflops", "ɡˈɪɡəflɒps"),
+    ("gflops", "ˈɡɪɡəflɒps"),
     // "GOO-id", not "gid".
-    ("guid", "ɡˈuːɪd"),
+    ("guid", "ˈɡuːɪd"),
     // "hertz", not "H Z".
-    ("hz", "hˈɜːts"),
+    ("hz", "ˈhɜːts"),
     // "I D E", not "eyed".
-    ("ide", "ˌaɪdˌiːˈiː"),
+    ("ide", "ˌaɪˌdiːˈiː"),
     // "I triple E", not "I E E E".
-    ("ieee", "ˌaɪ tɹˈɪpəl ˈiː"),
+    ("ieee", "ˌaɪ ˈtɹɪpəl ˈiː"),
     // "I O", not "Iowa".
     ("io", "ˌaɪˈəʊ"),
     // "I P V four", not "ipv four".
-    ("ipv4", "ˌaɪpˌiːvˈiː fˈɔː"),
-    ("ipv6", "ˌaɪpˌiːvˈiː sˈɪks"),
+    ("ipv4", "ˌaɪˌpiːˈviː ˈfɔː"),
+    ("ipv6", "ˌaɪˌpiːˈviː ˈsɪks"),
     // "I size", not "is-ize".
-    ("isize", "ˈaɪ sˈaɪz"),
+    ("isize", "ˈaɪ ˈsaɪz"),
     // "jason", not "J S O N".
-    ("json", "ʤˈeɪsən"),
+    ("json", "ˈdʒeɪsən"),
     // "jason L", not "J S O N L".
-    ("jsonl", "ʤˈeɪsən ˈɛl"),
+    ("jsonl", "ˈdʒeɪsən ˈɛl"),
     // "kilohertz", not "K H Z".
-    ("khz", "kˈɪləʊhɜːts"),
+    ("khz", "ˈkɪləʊhɜːts"),
     // "la-GRAHNZH", not "LAG-range".
-    ("lagrange", "ləɡɹˈɑːnʤ"),
+    ("lagrange", "ləˈɡɹɑːndʒ"),
     // "la-PLAHSS", not "LAP-lace".
-    ("laplace", "ləplˈɑːs"),
+    ("laplace", "ləˈplɑːs"),
     // "LIBE-nits", not "LAYB-niz".
-    ("leibniz", "lˈaɪbnɪts"),
+    ("leibniz", "ˈlaɪbnɪts"),
     // "mute" (Rust), not "moot".
-    ("mut", "mjˈuːt"),
+    ("mut", "ˈmjuːt"),
     // "NER-ta", not "no there".
-    ("noether", "nˈɜːtə"),
+    ("noether", "ˈnɜːtə"),
     // "PWAH-son", not "poison".
-    ("poisson", "pwˈɑːsɒn"),
+    ("poisson", "ˈpwɑːsɒn"),
     // "print line", not "println".
-    ("println", "pɹˈɪnt lˈaɪn"),
+    ("println", "ˈpɹɪnt ˈlaɪn"),
     // "ra-MAH-nu-jan".
-    ("ramanujan", "ɹəmˈɑːnʊʤən"),
+    ("ramanujan", "ɹəˈmɑːnʊdʒən"),
     // "read me", not "R E A D M E".
-    ("readme", "ɹˈiːd mˌiː"),
+    ("readme", "ˈɹiːd ˌmiː"),
     // "RAY-loo", not "R E L U".
-    ("relu", "ɹˈeɪluː"),
+    ("relu", "ˈɹeɪluː"),
     // "signum", not "S G N".
-    ("sgn", "sˈɪɡnəm"),
+    ("sgn", "ˈsɪɡnəm"),
     // "SIM-dee", not "S I M D".
-    ("simd", "sˈɪmdiː"),
+    ("simd", "ˈsɪmdiː"),
     // "sine", the maths function, not "sin".
-    ("sin", "sˈaɪn"),
+    ("sin", "ˈsaɪn"),
     // "shine", not "sin".
-    ("sinh", "ʃˈaɪn"),
+    ("sinh", "ˈʃaɪn"),
     // "square root", not "S Q R T".
-    ("sqrt", "skwˈɛə ɹˈuːt"),
+    ("sqrt", "ˈskwɛə ˈɹuːt"),
     // "standard error", "standard in", "standard out", not "S T D err".
-    ("stderr", "stˈændəd ˈɛɹə"),
-    ("stdin", "stˈændəd ˈɪn"),
-    ("stdout", "stˈændəd ˈaʊt"),
+    ("stderr", "ˈstændəd ˈɛɹə"),
+    ("stdin", "ˈstændəd ˈɪn"),
+    ("stdout", "ˈstændəd ˈaʊt"),
     // "than", not "tan".
-    ("tanh", "θˈæn"),
+    ("tanh", "ˈθæn"),
     // "teraflops", not "T F L O P S".
-    ("tflops", "tˈɛɹəflɒps"),
+    ("tflops", "ˈtɛɹəflɒps"),
     // "to do", not "T O D O".
-    ("todo", "tˈuː dˈuː"),
+    ("todo", "ˈtuː ˈduː"),
     // "TOM-el", not "T O M L".
-    ("toml", "tˈɒməl"),
+    ("toml", "ˈtɒməl"),
     // "U size", not "use-ize".
-    ("usize", "jˈuː sˈaɪz"),
+    ("usize", "ˈjuː ˈsaɪz"),
     // "wazzy", not "W A S I".
-    ("wasi", "wˈɒzi"),
+    ("wasi", "ˈwɒzi"),
     // "wazzum", not "W A S M".
-    ("wasm", "wˈɒzəm"),
+    ("wasm", "ˈwɒzəm"),
     // "wave", not "W A V".
-    ("wav", "wˈeɪv"),
+    ("wav", "ˈweɪv"),
     // "YAM-el", not "W Y A M L" or "IM-el".
-    ("yaml", "jˈæməl"),
-    ("yml", "jˈæməl"),
+    ("yaml", "ˈjæməl"),
+    ("yml", "ˈjæməl"),
     // The abbreviations that the spoken step puts alone: the ending of a file name (`dot js`), and a
     // unit after a number (`60 fps`).
-    ("css", "sˌiːˌɛsˈɛs"),
-    ("fps", "ˌɛfpˌiːˈɛs"),
-    ("js", "ʤˌeɪˈɛs"),
-    ("jsx", "ʤˌeɪˌɛsˈɛks"),
-    ("md", "ˌɛmdˈiː"),
-    ("mp", "ˌɛmpˈiː"),
-    ("pdf", "pˌiːdˌiːˈɛf"),
-    ("png", "pˌiːˌɛnʤˈiː"),
-    ("py", "pˈaɪ"),
+    ("css", "ˌsiːˌɛsˈɛs"),
+    ("fps", "ˌɛfˌpiːˈɛs"),
+    ("js", "ˌdʒeɪˈɛs"),
+    ("jsx", "ˌdʒeɪˌɛsˈɛks"),
+    ("md", "ˌɛmˈdiː"),
+    ("mp", "ˌɛmˈpiː"),
+    ("pdf", "ˌpiːˌdiːˈɛf"),
+    ("png", "ˌpiːˌɛnˈdʒiː"),
+    ("py", "ˈpaɪ"),
     ("rs", "ˌɑːˈɛs"),
-    ("svg", "ˌɛsvˌiːʤˈiː"),
-    ("ts", "tˌiːˈɛs"),
-    ("tsx", "tˌiːˌɛsˈɛks"),
-    ("txt", "tˌiːˌɛkstˈiː"),
-    ("uk", "jˌuːkˈeɪ"),
+    ("svg", "ˌɛsˌviːˈdʒiː"),
+    ("ts", "ˌtiːˈɛs"),
+    ("tsx", "ˌtiːˌɛsˈɛks"),
+    ("txt", "ˌtiːˌɛksˈtiː"),
+    ("uk", "ˌjuːˈkeɪ"),
 ];
 
 /// The words that match only in this case: in another case they are other words (`nan`, `os`).
 const CASED: &[(&str, &str)] = &[
     // "nan", not "N A N".
-    ("NaN", "nˈæn"),
+    ("NaN", "ˈnæn"),
     // "O S", not "oss".
     ("OS", "ˌəʊˈɛs"),
     // "quick", not "Q U I C".
-    ("QUIC", "kwˈɪk"),
+    ("QUIC", "ˈkwɪk"),
 ];
 
-/// The phonemes of a word of the tables.
-fn phonemes_of(word: &str) -> Option<&'static str> {
-    CASED
+/// The phonemes of a word of the tables, in the symbols of the English G2P.
+fn phonemes_of(word: &str) -> Option<String> {
+    let (_, sounds) = CASED
         .iter()
         .find(|(w, _)| *w == word)
-        .or_else(|| WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)))
-        .map(|(_, p)| *p)
+        .or_else(|| WORDS.iter().find(|(w, _)| w.eq_ignore_ascii_case(word)))?;
+    Some(ipa::symbols(Language::English, sounds).expect("a word of the tables has English sounds"))
 }
 
 /// The phonemes of a word of the tables, or of the plural of one that ends in a capital letter
 /// (`IDEs`, `GUIDs`).
 fn entry(word: &str) -> Option<String> {
     if let Some(p) = phonemes_of(word) {
-        return Some(p.to_string());
+        return Some(p);
     }
     let stem = word.strip_suffix('s')?;
     if !stem.ends_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }
     let p = phonemes_of(stem)?;
-    Some(format!("{p}{}", possessive(p)))
+    Some(format!("{p}{}", possessive(&p)))
 }
 
 /// The phonemes of the possessive `'s` after `phonemes`.
@@ -606,15 +530,6 @@ impl FrontEnd {
         }
     }
 
-    /// The symbols that the neural G2P of this front end writes.
-    pub(crate) fn symbols(self) -> &'static Symbols {
-        match self {
-            FrontEnd::British => &ENGLISH_SYMBOLS,
-            FrontEnd::Portuguese => &PORTUGUESE_SYMBOLS,
-            FrontEnd::Spanish => &SPANISH_SYMBOLS,
-        }
-    }
-
     /// True when a word can have a possessive `'s`, which is not a part of the word: only in English.
     fn has_possessive(self) -> bool {
         self == FrontEnd::British
@@ -948,17 +863,23 @@ mod tests {
         }
     }
 
+    /// Another symbol is another sound of the word, and the narrator makes each kept sentence with it again.
     #[test]
-    fn each_entry_becomes_the_inline_form_and_its_phonemes_are_in_the_token_table() {
-        for (w, p) in WORDS.iter().chain(CASED) {
+    fn each_word_of_the_tables_has_its_symbols() {
+        let rows: Vec<(&str, &str)> = include_str!("../tests/data/lexicon.tsv")
+            .lines()
+            .filter_map(|row| row.split_once('\t'))
+            .collect();
+        let words = |rows: &[(&'static str, &'static str)]| -> Vec<&str> {
+            rows.iter().map(|(w, _)| *w).collect()
+        };
+        assert_eq!(words(&rows), [words(WORDS), words(CASED)].concat());
+        for (w, p) in rows {
             assert_eq!(apply(w), format!("[{w}](/{p}/)"), "{w}");
-            if w.is_ascii() && !CASED.iter().any(|(c, _)| c == w) {
+            if !CASED.iter().any(|(c, _)| *c == w) {
                 let upper = w.to_ascii_uppercase();
                 assert_eq!(apply(&upper), format!("[{upper}](/{p}/)"), "{upper}");
             }
-            let missing: Vec<char> =
-                p.chars().filter(|&c| c != ' ' && !aula_voice_tts::tokens::is_phoneme(c)).collect();
-            assert!(missing.is_empty(), "{w}: {missing:?} is not in the token table");
         }
     }
 
