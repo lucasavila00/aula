@@ -9,7 +9,7 @@ length, and why aula cannot use it. A clip can be large, so `probe_clip` reads t
 It is a separate crate because the engine reads the pictures, and the program the clips. The length of a clip
 is the one in its header, so every command gets the same number. A
 problem is a text that fits after the path of the file (`"a.png" is cut short: …`).
-The WAV files that aula reads and writes itself are here too (`stem_samples`, `speech_samples`, `float_wav`).
+The WAV files that aula reads and writes itself are here too (`stem_samples`, `speech_samples`, `float_wav`, `pcm_wav`).
 Not here: decoding of the files of a video. The renderer decodes the pictures, and the export
 and the browser play the clips.
 

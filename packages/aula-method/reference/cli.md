@@ -307,6 +307,7 @@ aula build out --prebuilt --speech-server "https://videos.example.com/acme/speec
 ```
 
 - For a voice of aula-cloud, an admin of the install makes the URL. No other person can make it, and this computer has no other way to speak the voice. Without the option, the error is `voice-not-live`: ask the person to get a URL from an admin.
+- aula speaks its own voices itself, for example `aula/george`. It does not ask the server for them, also when the list of the server has them.
 - The URL is a secret. Do not write it in a file of the project. The commands do not print it, and the code of a video does not get it.
 - The server can take money for each sentence. At its end, also after an error, the command prints the sentences that the server spoke and their cost in US dollars: `12 new sentences, $0.05`. It prints no such line when it asked for no sentence. The command keeps each sentence in the asset cache, and does not ask for it again while [the file is there](#files).
 - The command asks for 8 sentences at the same time. When the provider permits another number, a person can write it in [the settings of the computer](#the-settings-of-the-computer): `{ "limits": { "speechRequestsAtOnce": 2 } }`.

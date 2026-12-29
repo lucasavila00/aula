@@ -35,6 +35,7 @@
 //! makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
 //! download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
 //! `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
+//! `own_voices.rs` speaks the voices of aula for them.
 //!
 //! # Change a query
 //!
@@ -66,6 +67,7 @@ mod downloading;
 mod drafts;
 mod making;
 mod merging;
+mod own_voices;
 mod players;
 mod project_git;
 mod pushes;
@@ -82,6 +84,7 @@ mod versions;
 
 use checks::Round;
 pub use drafts::By;
+use own_voices::OwnVoices;
 pub use project_git::ProjectGit;
 pub use s2s::router;
 use settings::Settings;
@@ -99,6 +102,8 @@ pub struct GitBuild {
     port: u16,
     /// The voices and the sentences of the speech servers.
     speech: Speech,
+    /// The voices of aula.
+    own_voices: Arc<OwnVoices>,
     /// The database and the bucket.
     store: Store,
     /// The contract of the calls of this server.
@@ -155,6 +160,8 @@ impl GitBuild {
             max_memory: settings.limits.max_memory_gigabytes,
             speech_requests_at_once: settings.limits.speech_requests_at_once,
         };
+        let stopping = watch::Sender::default();
+        let own_voices = OwnVoices::open(&install, &settings.limits, stopping.subscribe())?;
         let sounds = settings.builds_folder.join("sounds");
         let at_once = settings.limits.speech_requests_at_once;
         let speech = Speech::open(settings.speech_servers.clone(), at_once, sounds)?;
@@ -162,6 +169,7 @@ impl GitBuild {
             settings,
             port,
             speech,
+            own_voices: Arc::new(own_voices),
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,
@@ -170,7 +178,7 @@ impl GitBuild {
             git: ProjectGit::new(repositories.clone()),
             repositories,
             install,
-            stopping: watch::Sender::default(),
+            stopping,
             _data_lock: data_lock,
         }))
     }

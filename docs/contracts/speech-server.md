@@ -1,6 +1,6 @@
 # Contract: the speech server
 
-aula speaks one voice for each language. Each other voice comes from a speech server: an HTTP server with the two requests of this page. It can use a model, or call a provider that you pay.
+aula speaks one voice for each language itself. Each other voice comes from a speech server: an HTTP server with the two requests of this page. It can use a model, or call a provider that you pay.
 
 | Who uses it | Where the URL comes from |
 | --- | --- |
@@ -38,7 +38,7 @@ The two paths are after the URL: with `http://speech:8080/v1`, aula asks `http:/
 
 | Field | What it is |
 | --- | --- |
-| `id` | `<family>/<speaker>`, with one `/`. The family `aula` is only for the voices of aula. |
+| `id` | `<family>/<speaker>`, with one `/`. The family `aula` is only for the voices of aula, and only aula-cloud lists them. aula speaks them itself, and does not ask a server for them. |
 | `name` | The name that people read. |
 | `gender` | `female` or `male`. |
 | `locale` | The language and the country, for example `en-US`. The voice speaks the projects in this language. |
@@ -117,14 +117,14 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
 | A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<secret>`. The secret is the access: the request needs no sign-in. |
 
-- Its list has the voices of all the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
-- When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`. The text names the servers.
+- Its list has every voice of the install: [the voices of aula](#the-voices-of-aula) first, and then those of the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
+- When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`, or when a server has a voice of the family `aula`. The text names the servers.
 - For a new sentence of a voice from a last list, aula-cloud first asks the server for its list again. When there is no correct list, or when the `version` is another one, the answer is `502`: the sound must not get the name of the old version.
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.
 - The builds and the narration URLs together ask for `limits.speechRequestsAtOnce` sentences at the same time. Each build and each narration URL gets a turn before another one gets its next one.
 - A new sentence has the cost that its server gives. A sentence that aula-cloud has already costs `0`.
 - A sentence that waits for its turn for 30 seconds gets the answer `202`. So the wait never looks like a speech server that gives no answer.
-- Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice.
+- Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice. [A voice of aula](#the-voices-of-aula) has its own answers.
 - A new sentence adds to the numbers of the build or of the narration URL.
 
 A narration URL that does not work gives one of these answers. The text is for an agent:
@@ -134,7 +134,21 @@ A narration URL that does not work gives one of these answers. The text is for a
 | `410` | This narration URL expired on 3 January. Ask an admin of the organization for a new one. |
 | `404` | aula-cloud does not know this narration URL. Copy it again, or ask an admin of the organization for a new one. |
 
+### The voices of aula
+
+The git + build server speaks the voices of aula itself, for example `aula/george`. The sound is that of `aula export` with the version of aula of the install, at 48,000 samples a second.
+
+- The list has all of them, also those of another language than that of the install. A voice speaks only the language of its `locale`.
+- They work with no `speechServers`, and when a server of `speechServers` is stopped.
+- The price and the cost are `0`. A sentence does not add to the numbers of a build or of a narration URL.
+- `limits.speechRequestsAtOnce` is not for them. The server speaks as many sentences at the same time as its processor cores and [its free memory](../cloud/install.md#the-memory-of-the-server) permit. A sentence that waits for 30 seconds gets the answer `202`.
+- The server speaks and keeps each sentence that it gets, also after a `202` and when the program that asked goes away. The next request for the sentence gets the sound, or waits for the same work. A stop of the server ends the sentences that wait: ask again.
+- The first sentence of a voice waits for the model files of the voice, which come from [the CDN files](cdn.md) of the install. When they do not come, the answer is `502`.
+- A text that is not one sentence, or that is too long, gets the answer `422`.
+
 ## The speech that is kept
+
+This is for the voices of `speechServers`. The speech of a voice of aula is in the asset cache of the builds, with the name that a build gives it ([ADR 59](../adr/59-speech-is-one-sentence.md#the-name-of-a-speech)). So a sentence of a build is there already.
 
 An install asks for a sentence one time, and keeps its sound in the volume `builds`, at `sounds/<hash>.wav`. The hash is the SHA-256, in lowercase hexadecimal, of this JSON, with no space and with the fields in this order:
 

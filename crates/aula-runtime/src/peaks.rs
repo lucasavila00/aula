@@ -18,9 +18,7 @@ use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
 use aula_narration::script::{Lexicon, VideoText};
 use aula_scene::Recording;
-use aula_site::catalog::voice_files;
-use aula_site::hosted_file;
-use aula_site::text_models::text_model;
+use aula_speech::{Models, SENTENCE_MEMORY, Voice};
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{self, Bed, Chapter, Ducks, Mix};
 use aula_stage::sound::encode;
@@ -35,8 +33,7 @@ use crate::ffmpeg::Stop;
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, SoundToEncode, sound_memory};
 use crate::nodes::NO_WORK;
-use crate::voice::{SENTENCE_MEMORY, Voice};
-use crate::{Disk, Kept, asset_cache};
+use crate::{Disk, asset_cache};
 
 /// The allocator of the program.
 #[global_allocator]
@@ -108,18 +105,8 @@ fn sentence() -> u64 {
     let language = NarrationLanguage::En;
     let home = env::var("HOME").expect("a home folder");
     let cache = asset_cache(&home, &env::vars().collect());
-    let file = |file| {
-        let hosted = hosted_file(&file, None);
-        cache.join(&hosted.path)
-    };
-    let voice = Voice {
-        language,
-        g2p: file(text_model(language).swap_remove(0)),
-        weights: file(voice_files(language).swap_remove(0)),
-        kept: Arc::new(Kept::new(1, 0)),
-        files: Arc::new(Disk::default()),
-        cache: cache.clone(),
-    };
+    let models = Arc::<Models>::default();
+    let voice = Voice::new(language, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));
     let sentence = |text: &str| {
         let place = json!({ "file": "a.ts", "line": 1, "col": 1 });
         let text = json!({
@@ -138,7 +125,7 @@ fn sentence() -> u64 {
     let long = "The international organization immediately published seventeen extraordinarily detailed photographs of \
         the northern mountains, while seven thousand visitors waited patiently beside the television station.";
     voice.speech(&short).expect("the voice is there");
-    voice.kept.trim();
+    models.trim();
     peak(|| voice.speech(&sentence(long)).expect("it speaks").speech)
 }
 
