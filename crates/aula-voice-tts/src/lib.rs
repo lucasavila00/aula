@@ -11,6 +11,8 @@
 //! the same bytes. A model can also sample the levels of the highs of its voiced frames (`high_levels` in the
 //! `student_config` of its config.json), and its sound then follows them.
 //!
+//! A model has its sample rate: 24 or 48 kHz (`src/rate.rs`). All the code is the same for the two.
+//!
 //! A model can have a language model (`text_states`: `src/meaning.rs`). It reads the text of the sentence, and the two
 //! networks get what it knows of the word of each token (`Options::text`, `Options::words`). They then have a text part of
 //! their own (`reading_encoder`), and the sound part has another one.
@@ -29,6 +31,7 @@ mod kernels;
 mod meaning;
 mod model;
 mod musl;
+mod rate;
 mod tables;
 #[cfg(test)]
 mod tests;
@@ -39,9 +42,9 @@ mod weights;
 pub use align::{Phone, Span, align_words};
 
 pub use config::G2p;
-pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, SAMPLE_RATE, Speech};
-pub use model::HOP;
-pub use warp::warp;
+pub use engine::{Encoding, Engine, Error, MAX_TOKENS, Options, Speech};
+pub use rate::Rate;
+pub use warp::{WARP_RATE, warp};
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 pub use weights::synthetic_weight_file;

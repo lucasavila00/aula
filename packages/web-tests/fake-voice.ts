@@ -34,9 +34,8 @@ function voiceSwap(): void {
     postMessage({ id, arg: { port } }: { id: number; arg: { port: MessagePort } }): void {
       // oxlint-disable-next-line typescript/no-misused-promises -- the worker of the page has the same handler of an error
       port.addEventListener("message", async ({ data: [start = 0, end = 0] }: MessageEvent<Uint32Array>) => {
-        // The voice gives 0.15 s before the sound of a sentence and 0.2 s after it. The sound has the 24,000 samples a
-        // second of the model, and the speech has 48,000.
-        const samples = await window.testVoice(2 * (end - start) + 0.35 * 48_000);
+        // The voice gives 0.15 s before the sound of a sentence and 0.2 s after it.
+        const samples = await window.testVoice(end - start + 0.35 * 48_000);
         if (typeof samples === "string")
           this.say({ kind: "crash", crash: { message: samples, place: null, stack: [] } });
         else port.postMessage({ kind: "speech", samples }, [samples.buffer]);

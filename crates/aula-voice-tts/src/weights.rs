@@ -27,14 +27,14 @@ use crate::Error;
 use crate::config::{self, Parts, Settings};
 use crate::flow;
 use crate::meaning::{self, Vocabulary};
-use crate::model::BINS;
+use crate::rate::Rate;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
 use aula_kernels::transformer::Shape;
 use serde_json::Value;
 
 /// The kind in the header of a weight file: the aula-voice student (a ConvNeXt head and an
-/// inverse STFT, 300 samples a frame).
+/// inverse STFT).
 pub const KIND: &str = "student";
 
 pub(crate) const FEEDFORWARD: usize = 640;
@@ -49,10 +49,8 @@ pub(crate) const ACOUSTIC_LAYERS: usize = 5;
 pub(crate) const HEAD: usize = 256;
 pub(crate) const HEAD_INNER: usize = 768;
 pub(crate) const HEAD_KERNEL: usize = 7;
-/// The levels of the highs of a frame (`high_levels` of config.json): 35 bands of 200 Hz, from 5 to 12 kHz.
-pub(crate) const LEVELS: usize = 35;
-/// Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
-const BINS3: usize = 3 * BINS;
+/// The tensor whose inputs are the levels of the highs of a frame.
+pub(crate) const LEVEL_IN: &str = "model.head.level_in.weight";
 /// The names of the tensors where a part of the model starts.
 pub(crate) const VOWELS: &str = "vowel_tokens";
 pub(crate) const READING: &str = "model.reading_tokens.weight";
@@ -82,9 +80,11 @@ pub(crate) fn tensor_list(
     voices: usize,
     head_blocks: usize,
     parts: Parts,
+    rate: Rate,
     pieces: usize,
 ) -> Vec<(String, Vec<usize>)> {
-    let c = CHANNELS;
+    // Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
+    let (c, levels, bins) = (CHANNELS, parts.high_levels, rate.bins());
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
     let s = |x: &str| x.to_string();
@@ -96,7 +96,6 @@ pub(crate) fn tensor_list(
     add(s("model.frame_position.weight"), &[3, c]);
     add(s("model.frame_position.bias"), &[c]);
     STACK.tensors("model.prosody_stack", PROSODY_LAYERS, &mut add);
-    let levels = if parts.high_levels { LEVELS } else { 0 };
     flow::tensors("model.prosody_flow", flow::CURVES + levels, &mut add);
     add(s("model.prosody_projection.weight"), &[3, c]);
     add(s("model.prosody_projection.bias"), &[c]);
@@ -119,15 +118,15 @@ pub(crate) fn tensor_list(
     }
     add(s("model.head.norm_out.weight"), &[HEAD]);
     add(s("model.head.norm_out.bias"), &[HEAD]);
-    add(s("model.head.out.weight"), &[HEAD, BINS3]);
-    add(s("model.head.out.bias"), &[BINS3]);
+    add(s("model.head.out.weight"), &[HEAD, 3 * bins]);
+    add(s("model.head.out.bias"), &[3 * bins]);
     // The source input of the head convnext-src: 3 × bins → head channels.
-    add(s("model.head.source_in.weight"), &[BINS3, HEAD]);
+    add(s("model.head.source_in.weight"), &[3 * bins, HEAD]);
     add(s("model.head.source_in.bias"), &[HEAD]);
-    if parts.high_levels {
+    if levels > 0 {
         // From the levels of the highs to the input of the blocks, and to the log magnitude of each bin.
-        add(s("model.head.level_in.weight"), &[LEVELS, HEAD]);
-        add(s("model.head.level_out.weight"), &[LEVELS, BINS]);
+        add(s(LEVEL_IN), &[levels, HEAD]);
+        add(s("model.head.level_out.weight"), &[levels, bins]);
     }
     add(s(VOWELS), &[vocab]);
     if parts.reading {
@@ -188,18 +187,21 @@ impl Weights {
         let settings = header.get("student_config").ok_or_else(|| {
             bad("the header has no student_config (the settings of the model's config.json)")
         })?;
-        let settings = config::check(settings, vocab, head_blocks)?;
+        let listed = header
+            .get("tensors")
+            .and_then(Value::as_array)
+            .ok_or_else(|| bad("the header has no tensor list"))?;
+        let levels = listed.iter().find(|item| item[0] == LEVEL_IN);
+        let levels = levels.and_then(|item| safetensors::count(&item[1][0])).unwrap_or(0);
+        let settings = config::check(settings, vocab, head_blocks, levels)?;
         let vocabulary = match header.get(VOCABULARY).and_then(Value::as_str) {
             Some(pieces) if settings.parts.meaning => Some(Vocabulary::new(pieces)?),
             None if settings.parts.meaning => return Err(bad("the header has no vocabulary")),
             _ => None,
         };
         let pieces = vocabulary.as_ref().map_or(0, Vocabulary::len);
-        let listed = header
-            .get("tensors")
-            .and_then(Value::as_array)
-            .ok_or_else(|| bad("the header has no tensor list"))?;
-        let expected = tensor_list(vocab, voices, head_blocks, settings.parts, pieces);
+        let expected =
+            tensor_list(vocab, voices, head_blocks, settings.parts, settings.rate, pieces);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -348,10 +350,13 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     if vowel_ids.iter().any(|&id| id >= vocab) {
         return Err(raw(format!("config.json's tokens.vowel_ids must be token ids below {vocab}")));
     }
-    let parts = Parts::of(settings)?;
+    let rate = Rate::of(settings)?;
+    // PyTorch has the inputs of a linear layer after its outputs.
+    let levels = shape_of("head.level_in.weight").map_or(0, |shape| at(shape, 1));
+    let parts = Parts::of(settings, levels)?;
     let pieces = metadata.get(VOCABULARY).and_then(Value::as_str).filter(|_| parts.meaning);
     let count = pieces.map_or(0, |pieces| pieces.lines().count());
-    let list = tensor_list(vocab, voices, head_blocks, parts, count);
+    let list = tensor_list(vocab, voices, head_blocks, parts, rate, count);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -468,10 +473,15 @@ pub fn synthetic_weight_file_with(
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         s as f64 / 4_294_967_296.0 - 0.5
     };
-    let parts = serde_json::from_str(settings).map(|settings| Parts::of(&settings));
-    let parts = parts.ok().and_then(Result::ok).unwrap_or_default();
+    let settings_json: Value = serde_json::from_str(settings).unwrap();
+    let rate = Rate::of(&settings_json).unwrap();
+    let levels = match rate {
+        Rate::Khz24 => 35,
+        Rate::Khz48 => 43,
+    };
+    let parts = Parts::of(&settings_json, levels).unwrap();
     let pieces = SYNTHETIC_VOCABULARY.lines().count();
-    let tensors = tensor_list(vocab, voices, 8, parts, pieces);
+    let tensors = tensor_list(vocab, voices, 8, parts, rate, pieces);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);

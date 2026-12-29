@@ -3,7 +3,7 @@
 //! token table gives their ids (`aula_voice_tts::tokens`), and the model gives the audio and the
 //! frames of each token. A sentence that is too long for one call is an error. The frames give each phoneme its
 //! samples, and the sounds of each word read alone are aligned to them (`aula_voice_tts::align_words`). A word
-//! starts at a sample: the frames of its first sound times the hop of the model. A sound has the frames of its
+//! starts at a sample: the frames of its first sound times the samples of a frame. A sound has the frames of its
 //! own token, of the stress marks before it and of the tilde after it (`sounds`). The sound of the sentence
 //! is found in the audio by its level: its first word starts there, and each other word has its predicted place
 //! in the audio ([`speak`]). `aula_script::pace` cuts the audio to that sound and its margins. The equalizer of
@@ -24,17 +24,13 @@ use aula_stage::music;
 use aula_stage::resample::resampled;
 use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
-use aula_voice_tts::{G2p, HOP, Options, Phone, SAMPLE_RATE, align_words};
+use aula_voice_tts::{G2p, Options, Phone, Rate, WARP_RATE, align_words};
 use serde::{Deserialize, Serialize};
 
 use crate::text::Reader;
 
 /// Samples a second of the speech: the rate of the video.
 pub(crate) const RATE: f64 = music::RATE;
-/// Samples a second of the audio of a model.
-const MODEL_RATE: f64 = SAMPLE_RATE as f64;
-/// Samples a frame of a model.
-const HOP_SAMPLES: i64 = HOP as i64;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of
 /// its last token to the end of that sound: 2 frames are 25 ms. The speech that the voices learned from has it: there,
@@ -60,7 +56,8 @@ pub struct SentenceSpeech {
 pub struct SpokenSpeech {
     /// The speech.
     pub speech: SentenceSpeech,
-    /// The first sample of its sound in the audio of the model call, and the sample after its last one.
+    /// The first sample of its sound in the audio of the model call, and the sample after its last one, at the rate of the
+    /// video.
     pub sound: (u32, u32),
     /// The call.
     pub call: Call,
@@ -115,6 +112,26 @@ pub enum SentenceTime {
     },
 }
 
+/// The lengths of the tokens of a call.
+pub struct Frames {
+    /// The frames of each token.
+    pub tokens: Vec<u32>,
+    /// The sample rate of the model. It gives the samples of a frame.
+    pub rate: Rate,
+}
+
+impl Frames {
+    /// The samples of a frame.
+    fn hop(&self) -> i64 {
+        self.rate.hop() as i64
+    }
+
+    /// The samples of a second.
+    fn hertz(&self) -> f64 {
+        self.rate.hertz().into()
+    }
+}
+
 /// What a model gives for one call: the samples of the speech, cut to its sound with its margins and equalized, where that
 /// sound is in all the audio of the call, and the frames of each token. All are at the rate of the model.
 pub struct Said {
@@ -123,7 +140,7 @@ pub struct Said {
     /// The place of the sound.
     pub sound: SentenceSound,
     /// The frames.
-    pub frames: Vec<u32>,
+    pub frames: Frames,
 }
 
 /// The name of the G2P that writes the tokens of `language`, as a model has it: a model for another one is an error.
@@ -175,8 +192,9 @@ fn read(
 /// The samples of each sound of one call: phoneme i is token i + 1 of the call, after the first pad. The voice
 /// learned to give the start of a sound to the stress marks before it, and the end of a nasal vowel to its tilde: a
 /// sound has the frames of these tokens too.
-fn sounds(phonemes: &str, durations: &[u32]) -> Vec<Phone> {
-    let frames = |i: usize| i64::from(durations.get(i).copied().unwrap_or(0)) * HOP_SAMPLES;
+fn sounds(phonemes: &str, durations: &Frames) -> Vec<Phone> {
+    let frames =
+        |i: usize| i64::from(durations.tokens.get(i).copied().unwrap_or(0)) * durations.hop();
     let mut edge = frames(0);
     let mut stress = None;
     let mut sounds: Vec<Phone> = Vec::new();
@@ -199,7 +217,7 @@ fn sounds(phonemes: &str, durations: &[u32]) -> Vec<Phone> {
     sounds
 }
 
-/// The predicted sound of the speech whose sounds are `spoken`, and the sample where each of `words` starts in it. The
+/// The predicted sound of the speech whose sounds are `spoken`, with `hop` samples a frame, and the sample where each of `words` starts in it. The
 /// sound is what a person hears, as the lengths of the tokens give it: from [`EDGE_FRAMES`] after the start of the
 /// first token to [`EDGE_FRAMES`] after the end of the last one. The words are the sounds of
 /// each word read alone, aligned to the spoken sounds.
@@ -207,6 +225,7 @@ fn sound_and_words(
     reader: &mut Reader<'_>,
     words: &[String],
     spoken: &[Phone],
+    hop: i64,
 ) -> Result<(SentenceSound, Vec<i64>), Diagnostic> {
     let sounds = |word: &String| {
         Ok(reader.phonemes(word)?.chars().filter(|&c| tokens::is_sound(c)).collect())
@@ -221,14 +240,14 @@ fn sound_and_words(
         };
         return Err(Diagnostic::error(message).code("speech-no-sound"));
     };
-    let edge = EDGE_FRAMES * HOP_SAMPLES;
+    let edge = EDGE_FRAMES * hop;
     let sound = SentenceSound { start: (first.start + edge).min(first.end), end: last.end + edge };
     Ok((sound, align_words(spoken, &read).into_iter().map(|s| s.start).collect()))
 }
 
-/// The starts of the words in the audio of a model, as an answer has them.
-fn starts(words: Vec<i64>) -> Vec<u32> {
-    words.into_iter().map(|word| at_rate(MODEL_RATE, RATE, word) as u32).collect()
+/// The starts of the words in an audio of `rate` samples a second, as an answer has them.
+fn starts(rate: f64, words: Vec<i64>) -> Vec<u32> {
+    words.into_iter().map(|word| at_rate(rate, RATE, word) as u32).collect()
 }
 
 /// The speech of `sentence`: `model` speaks the tokens of its call. The first word starts at
@@ -252,19 +271,22 @@ pub fn speak(
     };
     let Said { samples, sound, frames } = model(&read.call)?;
     let spoken = sounds(&read.phonemes, &frames);
-    let (predicted, words) = sound_and_words(reader, &sentence.words, &spoken)?;
+    let (predicted, words) = sound_and_words(reader, &sentence.words, &spoken, frames.hop())?;
     // The first word is the one that starts before the predicted sound: the edge of the sentence is in it.
     let words: Vec<i64> = words
         .into_iter()
         .map(|word| if word < predicted.start { sound.start } else { word })
         .collect();
-    let words = starts(sound.clock(&words, MODEL_RATE).words);
-    let samples = resampled(samples, SAMPLE_RATE, RATE as u32).map_err(Diagnostic::error)?;
+    let rate = frames.hertz();
+    let words = starts(rate, sound.clock(&words, rate).words);
+    let samples =
+        resampled(samples, frames.rate.hertz(), RATE as u32).map_err(Diagnostic::error)?;
+    let to_video = |sample: i64| at_rate(rate, RATE, sample) as u32;
     Ok(SpokenSpeech {
         speech: SentenceSpeech { samples, words },
-        sound: (sound.start as u32, sound.end as u32),
+        sound: (to_video(sound.start), to_video(sound.end)),
         call: read.call,
-        frames,
+        frames: frames.tokens,
     })
 }
 
@@ -277,18 +299,20 @@ pub fn speak(
 pub fn predict(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
-    model: impl FnOnce(&Call) -> Result<Vec<u32>, Diagnostic>,
+    model: impl FnOnce(&Call) -> Result<Frames, Diagnostic>,
 ) -> Result<SentenceTime, Diagnostic> {
     let read = match read(reader, sentence)? {
         Ok(read) => read,
         Err(silent) => return Ok(silent),
     };
-    let spoken = sounds(&read.phonemes, &model(&read.call)?);
-    let (sound, words) = sound_and_words(reader, &sentence.words, &spoken)?;
-    let clock = sound.clock(&words, MODEL_RATE);
+    let frames = model(&read.call)?;
+    let spoken = sounds(&read.phonemes, &frames);
+    let (sound, words) = sound_and_words(reader, &sentence.words, &spoken, frames.hop())?;
+    let rate = frames.hertz();
+    let clock = sound.clock(&words, rate);
     Ok(SentenceTime::Spoken {
-        samples: at_rate(MODEL_RATE, RATE, clock.samples) as u32,
-        words: starts(clock.words),
+        samples: at_rate(rate, RATE, clock.samples) as u32,
+        words: starts(rate, clock.words),
         spoken: tokens::spoken_words(&read.phonemes) as u32,
     })
 }
@@ -296,7 +320,7 @@ pub fn predict(
 /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`. The start of each
 /// word is the sample of the start of that word in `reference` (the speech of aula-voice of the same
 /// sentence) on the warp of the two sounds. The first word starts at the first sound of both. The warp hears the two
-/// sounds at the rate of a model.
+/// sounds at its own rate.
 ///
 /// # Errors
 ///
@@ -317,17 +341,17 @@ pub fn warped(
         .map(|(&mark, &at)| (mark, at as u32))
         .into_iter()
         .collect();
-    let to_model = |at: u32| at_rate(RATE, MODEL_RATE, at.into()) as u32;
+    let to_warp = |at: u32| at_rate(RATE, WARP_RATE.into(), at.into()) as u32;
     let heard = |sound: &[f32]| {
-        resampled(sound.to_vec(), RATE as u32, SAMPLE_RATE).map_err(Diagnostic::error)
+        resampled(sound.to_vec(), RATE as u32, WARP_RATE).map_err(Diagnostic::error)
     };
-    let marks: Vec<u32> = marks.into_iter().map(to_model).collect();
+    let marks: Vec<u32> = marks.into_iter().map(to_warp).collect();
     let anchors: Vec<_> =
-        anchors.into_iter().map(|(mark, at)| (to_model(mark), to_model(at))).collect();
+        anchors.into_iter().map(|(mark, at)| (to_warp(mark), to_warp(at))).collect();
     let (own, other) = (heard(&reference.samples)?, heard(&samples)?);
     let words = aula_voice_tts::warp(&own, &other, &marks, &anchors)
         .map_err(|e| Diagnostic::error(e.0).code("warp-error"))?;
-    let words = starts(words.into_iter().map(i64::from).collect());
+    let words = starts(WARP_RATE.into(), words.into_iter().map(i64::from).collect());
     Ok(SentenceSpeech { samples, words })
 }
 
@@ -371,33 +395,45 @@ mod tests {
     }
 
     /// Two frames for each token.
-    fn frames(call: &Call) -> Vec<u32> {
-        vec![2; call.tokens.len()]
+    fn frames(call: &Call, rate: Rate) -> Frames {
+        Frames { tokens: vec![2; call.tokens.len()], rate }
+    }
+
+    fn time_at(rate: Rate, text: &str) -> Result<SentenceTime, Diagnostic> {
+        predict(&mut reader(&mut Letters), &sentence(text), |call| Ok(frames(call, rate)))
     }
 
     fn time(text: &str) -> Result<SentenceTime, Diagnostic> {
-        predict(&mut reader(&mut Letters), &sentence(text), |call| Ok(frames(call)))
+        time_at(Rate::Khz24, text)
     }
 
+    /// The speech has the rate of the video, and a voice has the same times at each rate of its model.
     #[test]
     fn the_first_word_starts_at_the_sound_and_the_others_at_their_predicted_places() {
-        // The start mark, "hi", a space, "you", the period and the end mark.
-        let sound = SentenceSound { start: 3 * HOP_SAMPLES, end: 15 * HOP_SAMPLES };
-        let model = |call: &Call| Ok(Said { samples: vec![0.5; 100], sound, frames: frames(call) });
-        let spoken = speak(&mut reader(&mut Letters), &sentence("Hi you."), model).unwrap();
-        // The speech has the rate of the video: two times that of the model.
-        let samples = resampled(vec![0.5; 100], 24_000, 48_000).unwrap();
-        assert_eq!((spoken.speech.samples.len(), spoken.speech.samples), (200, samples));
-        // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after the first token.
-        // The predicted sound starts two frames after the start of that token, and the audio starts it one frame
-        // after: "you" has the same place in the audio in both.
-        let (lead, trail, hop) = (7200, 9600, 2 * HOP_SAMPLES as u32);
-        assert_eq!(spoken.speech.words, vec![lead, lead + (3 * 2 - 1) * hop]);
-        let time = time("Hi you.").unwrap();
-        // The predicted sound is six tokens: its two edges are equal.
-        let samples = lead + 6 * 2 * hop + trail;
-        let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
-        assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2 });
+        for (rate, samples) in [
+            (Rate::Khz24, resampled(vec![0.5; 100], 24_000, 48_000).unwrap()),
+            (Rate::Khz48, vec![0.5; 100]),
+        ] {
+            // The start mark, "hi", a space, "you", the period and the end mark.
+            let hop = rate.hop() as i64;
+            let sound = SentenceSound { start: 3 * hop, end: 15 * hop };
+            let model = |call: &Call| {
+                Ok(Said { samples: vec![0.5; 100], sound, frames: frames(call, rate) })
+            };
+            let spoken = speak(&mut reader(&mut Letters), &sentence("Hi you."), model).unwrap();
+            assert_eq!(spoken.speech.samples, samples);
+            // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after the first token.
+            // The predicted sound starts two frames after the start of that token, and the audio starts it one frame
+            // after: "you" has the same place in the audio in both.
+            let (lead, trail, hop) = (7200, 9600, 600);
+            assert_eq!(spoken.sound, (3 * hop, 15 * hop));
+            assert_eq!(spoken.speech.words, vec![lead, lead + (3 * 2 - 1) * hop]);
+            let time = time_at(rate, "Hi you.").unwrap();
+            // The predicted sound is six tokens: its two edges are equal.
+            let samples = lead + 6 * 2 * hop + trail;
+            let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
+            assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2 });
+        }
     }
 
     #[test]

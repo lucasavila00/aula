@@ -37,7 +37,7 @@ test.for(["en", "pt-BR", "es"] as const)(
       const spoken = voice.speak(spokenList(one, one.sound));
       expect([spoken.length, native.samples.length]).toEqual([one.samples, one.samples]);
       // Both as a stored speech: its samples have 16 bits, and that rounding is most of what a silent margin has. The
-      // speech has 48,000 samples a second, and each second one is a sample of the model.
+      // speech has 48,000 samples a second, and each second one is sufficient: a voice at 24 kHz made only these.
       const ours = native.samples.filter((_, i) => i % 2 === 0);
       const theirs = spoken.filter((_, i) => i % 2 === 0).map((sample) => Math.round(sample * 32_767) / 32_767);
       const median = medianFrameSnr(ours, theirs);

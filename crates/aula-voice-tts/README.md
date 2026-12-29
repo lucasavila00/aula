@@ -15,6 +15,8 @@ pitch, the voicing and the energy of the frames. The noise is a function of the 
 the same bytes. A model can also sample the levels of the highs of its voiced frames (`high_levels` in the
 `student_config` of its config.json), and its sound then follows them.
 
+A model has its sample rate: 24 or 48 kHz (`src/rate.rs`). All the code is the same for the two.
+
 A model can have a language model (`text_states`: `src/meaning.rs`). It reads the text of the sentence, and the two
 networks get what it knows of the word of each token (`Options::text`, `Options::words`). They then have a text part of
 their own (`reading_encoder`), and the sound part has another one.

@@ -10,40 +10,28 @@ use aula_kernels::{
 };
 
 use crate::Error;
-use crate::config::Parts;
+use crate::config::{Parts, Settings};
 use crate::fft::Plan;
 use crate::flow::{self, CURVES, Flow, FlowWork};
 use crate::kernels::{conv, im2col_weight};
 use crate::meaning::{self, MeaningWork, Vocabulary};
 use crate::musl::{self, eight};
-use crate::tables::STUDENT_WINDOW;
+use crate::rate::{BIN_HZ, HARMONIC_LIMIT, PARTS, Rate};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
-    LEVELS, PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights, tensor_list,
+    PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights, tensor_list,
 };
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
-// model's config.json when the engine loads it (config.rs, aula issue #792).
-/// Samples a frame of the model.
-pub const HOP: usize = 300;
-/// The window of the head's STFT and inverse STFT (`head_fft` of config.json, aula issue #746).
-pub(crate) const FFT: usize = 600;
-pub(crate) const BINS: usize = FFT / 2 + 1;
-/// The hops in a window: each output sample is the sum of this many frames.
-const PARTS: usize = FFT / HOP;
-const _: () = assert!(FFT.is_multiple_of(HOP) && PARTS >= 2);
-const BINS3: usize = 3 * BINS;
+// model's config.json when the engine loads it (config.rs, aula issue #792). A frequency is in Hz, so it has the same bins
+// at each sample rate ([`Rate`]).
 /// The tensors of a block of the head.
 const HEAD_BLOCK: usize = 9;
-/// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602.
+/// The K block of the DFT MatMul (two activations): MLAS's stride rule for n = 600, k = 602, and for the double of them.
 const DFT_BLOCK: usize = 128;
-pub(crate) const SAMPLE_RATE: f64 = crate::engine::SAMPLE_RATE as f64;
 pub(crate) const PITCH_REF: f32 = 200.0;
 pub(crate) const F0_MIN: f32 = 50.0;
 pub(crate) const F0_MAX: f32 = 600.0;
-/// The band limit of the harmonic source, as a part of the sample rate: 2.5 kHz (`harmonic_limit` of
-/// config.json).
-pub(crate) const HARMONIC_LIMIT: f64 = 0.1042;
 /// The soft edge of the source, in octaves above the band limit (`source_fade` of config.json;
 /// aula-voice issue #138). The harmonics go on up to HARMONIC_LIMIT × 2^1
 /// (5 kHz), at a level that falls from 1 at the limit to 0 at the end of the edge.
@@ -53,36 +41,30 @@ const FADE_OCTAVES: f32 = (core::f64::consts::LN_2 * SOURCE_FADE) as f32;
 pub(crate) const SEED: u32 = 20_261_203;
 const NOISE_SEED: u32 = SEED.wrapping_add(1_000_003);
 const MAX_HARMONICS: usize = 256;
-/// The samples before sample 0 in the first window of the head: frame t covers the samples from
-/// t × HOP - PAD (model.time_noise_spectrum).
-const PAD: usize = (FFT - HOP) / 2;
-/// The square root of the sum of the squared window (15 for the Hann window of 600, exact in
-/// float32): the noise in time over it has a mean power of 1 in each bin.
-const NOISE_NORM: f32 = 15.0;
-/// The end of the soft edge, as a part of the sample rate: HARMONIC_LIMIT × 2^SOURCE_FADE (a const
+/// The end of the soft edge in Hz: HARMONIC_LIMIT × 2^SOURCE_FADE (a const
 /// cannot use powf, so the 2 is written out for SOURCE_FADE = 1).
 const SOURCE_TOP: f64 = HARMONIC_LIMIT * 2.0;
 const _: () = assert!(SOURCE_FADE == 1.0, "SOURCE_TOP is HARMONIC_LIMIT x 2^SOURCE_FADE");
-/// Harmonics kept at the lowest F0: ceil(SOURCE_TOP × sample_rate / f0_min) (export.SourceGraph.top).
+/// Harmonics kept at the lowest F0: ceil(SOURCE_TOP / f0_min) (export.SourceGraph.top).
 const TOP_HARMONICS: usize = 101;
 const _: () = {
-    let top = SOURCE_TOP * SAMPLE_RATE / F0_MIN as f64;
+    let top = SOURCE_TOP / F0_MIN as f64;
     assert!(((TOP_HARMONICS - 1) as f64) < top && top <= TOP_HARMONICS as f64);
     assert!(TOP_HARMONICS < MAX_HARMONICS);
 };
 /// The output band (model.source_band with 0 octaves): the first bin above the band limit plus the
-/// window's main lobe, the first k with k > HARMONIC_LIMIT × FFT + 2. From this bin, the head makes
+/// window's main lobe, the first k with k > HARMONIC_LIMIT / BIN_HZ + 2. From this bin, the head makes
 /// the phase itself: the phasor of the source is 1.
 const BAND_FROM: usize = 65;
 const _: () = {
-    let edge = HARMONIC_LIMIT * FFT as f64 + 2.0;
+    let edge = HARMONIC_LIMIT / BIN_HZ + 2.0;
     assert!(BAND_FROM as f64 > edge && (BAND_FROM - 1) as f64 <= edge);
 };
 /// The input band (model.source_band with SOURCE_FADE octaves): the first k with
-/// k > SOURCE_TOP × FFT + 2. From this bin, the features of the head have no source.
+/// k > SOURCE_TOP / BIN_HZ + 2. From this bin, the features of the head have no source.
 const INPUT_BAND_FROM: usize = 128;
 const _: () = {
-    let edge = SOURCE_TOP * FFT as f64 + 2.0;
+    let edge = SOURCE_TOP / BIN_HZ + 2.0;
     assert!(INPUT_BAND_FROM as f64 > edge && (INPUT_BAND_FROM - 1) as f64 <= edge);
 };
 /// The noise rule of the head, in Hz (`unvoiced_noise` of config.json): in a frame with voicing 0,
@@ -91,9 +73,8 @@ pub(crate) const UNVOICED_NOISE: f64 = 4000.0;
 /// The first bin above UNVOICED_NOISE.
 const NOISE_FROM: usize = 101;
 const _: () = {
-    let hz = SAMPLE_RATE / FFT as f64;
-    assert!(NOISE_FROM as f64 * hz > UNVOICED_NOISE);
-    assert!((NOISE_FROM - 1) as f64 * hz <= UNVOICED_NOISE);
+    assert!(NOISE_FROM as f64 * BIN_HZ > UNVOICED_NOISE);
+    assert!((NOISE_FROM - 1) as f64 * BIN_HZ <= UNVOICED_NOISE);
 };
 /// A breath is an unvoiced frame with an energy more than this below that of the loudest frame of the
 /// call: 30 dB in the units of the energy of the condition (aula-voice `model.BREATH_BELOW`). All
@@ -308,8 +289,8 @@ impl Scratch {
             + self.duration_out.capacity())
     }
 
-    /// Sizes the buffers of a call of `tokens` tokens. A call that is not longer than the ones before allocates nothing.
-    pub fn grow_tokens(&mut self, tokens: usize) {
+    /// Sizes the buffers of a call of `tokens` tokens, with outputs of at most `widest` columns. A call that is not longer than the ones before allocates nothing.
+    pub fn grow_tokens(&mut self, tokens: usize, widest: usize) {
         if tokens > self.duration_out.len() {
             let tokens = tokens.next_multiple_of(GROW);
             let floats = tokens * CHANNELS * 3 + tokens;
@@ -322,16 +303,17 @@ impl Scratch {
             durations.resize(tokens, 0);
             self.duration_out = durations;
         }
-        self.grow_rows(tokens);
+        self.grow_rows(tokens, widest);
     }
 
-    /// Sizes the buffers of the transformers and of the matrix product for `rows` time steps: tokens or frames. The
+    /// Sizes the buffers of the transformers and of the matrix product for `rows` time steps, tokens or frames, and
+    /// outputs of at most `widest` columns. The
     /// buffers of the tokens keep their values.
-    pub fn grow_rows(&mut self, rows: usize) {
+    pub fn grow_rows(&mut self, rows: usize, widest: usize) {
         if rows > self.rows {
             self.rows = rows.next_multiple_of(GROW);
-            // The output of the head is the widest product, but for the scores of a long call: a column for each row.
-            let columns = self.rows.max(BINS3);
+            // The scores of a call have a column for each row.
+            let columns = self.rows.max(widest);
             let bytes = StackWork::bytes_for::<CHANNELS, WIDTH>(self.rows, columns, FEEDFORWARD);
             // The old buffers go before the new ones come.
             self.stack = StackWork::default();
@@ -349,6 +331,7 @@ pub struct Model {
     pub vocab: usize,
     head_blocks: usize,
     parts: Parts,
+    rate: Rate,
     /// That of the language model, for a voice that has one.
     vocabulary: Option<Vocabulary>,
     t: Vec<Vec<f32>>,
@@ -359,7 +342,9 @@ pub struct Model {
     pitch: Flow,
     embed: Vec<f32>,
     plan: Plan,
-    /// The inverse DFT as a matrix [602, 600] (only in the parity build).
+    /// The window of the head, for its two transforms.
+    window: Vec<f32>,
+    /// The inverse DFT as a matrix [2 × bins, FFT] (only in the parity build).
     basis: Option<Vec<f32>>,
     /// The forward DFT of the source's bins below INPUT_BAND_FROM, as the graph builds it: for each
     /// such bin, its cos row, then its -sin row, in groups of ROWS rows: [group, FFT, ROWS] (both builds).
@@ -377,34 +362,40 @@ pub(crate) fn hash32(mut value: u32) -> u32 {
     value ^ (value >> 16)
 }
 
-/// The inverse DFT as the graph builds it: rows k < 301 are W[k] cos(angle), rows 301 + k
-/// are -W[k] sin(angle), angle = ((k n) mod 600) * float32(2 pi / 600); W = 1/600 for bins 0 and
-/// 300, 2/600 for the others.
-fn student_basis() -> Vec<f32> {
-    let step = f32::from_bits(0x3c2b_92a6);
-    let mut basis = vec![0.0f32; 2 * BINS * FFT];
-    for k in 0..BINS {
-        let w = f32::from_bits(if k == 0 || k == BINS - 1 { 0x3ada_740e } else { 0x3b5a_740e });
-        for n in 0..FFT {
-            let angle = ((k * n) % FFT) as f32 * step;
-            basis[k * FFT + n] = w * libm::cosf(angle);
-            basis[(BINS + k) * FFT + n] = -w * libm::sinf(angle);
-        }
-    }
-    pack(&basis, 2 * BINS, FFT)
+/// The angle of a sample at bin 1, as the graph has it.
+fn angle_step(rate: Rate) -> f32 {
+    (2.0 * core::f64::consts::PI / rate.fft() as f64) as f32
 }
 
-/// The forward DFT as the graph builds it, for the bins k < INPUT_BAND_FROM: angle = ((k n) mod 600)
-/// × float32(2 pi / 600); row 2k is cos(angle), row 2k + 1 is -sin(angle), each over n. The bins
+/// The inverse DFT as the graph builds it: rows k < bins are W[k] cos(angle), rows bins + k
+/// are -W[k] sin(angle), angle = ((k n) mod FFT) * float32(2 pi / FFT); W = 1 / FFT for the first and
+/// the last bin, 2 / FFT for the others.
+fn student_basis(rate: Rate) -> Vec<f32> {
+    let (fft, bins, step) = (rate.fft(), rate.bins(), angle_step(rate));
+    let mut basis = vec![0.0f32; 2 * bins * fft];
+    for k in 0..bins {
+        let part = if k == 0 || k == bins - 1 { 1.0 } else { 2.0 };
+        let w = (part / fft as f64) as f32;
+        for n in 0..fft {
+            let angle = ((k * n) % fft) as f32 * step;
+            basis[k * fft + n] = w * libm::cosf(angle);
+            basis[(bins + k) * fft + n] = -w * libm::sinf(angle);
+        }
+    }
+    pack(&basis, 2 * bins, fft)
+}
+
+/// The forward DFT as the graph builds it, for the bins k < INPUT_BAND_FROM: angle = ((k n) mod FFT)
+/// × float32(2 pi / FFT); row 2k is cos(angle), row 2k + 1 is -sin(angle), each over n. The bins
 /// from INPUT_BAND_FROM are not used: the head gets no source there.
-fn forward_basis() -> Vec<f32> {
-    let step = f32::from_bits(0x3c2b_92a6);
-    let mut basis = vec![0.0f32; INPUT_BAND_FROM * 2 * FFT];
+fn forward_basis(rate: Rate) -> Vec<f32> {
+    let (fft, step) = (rate.fft(), angle_step(rate));
+    let mut basis = vec![0.0f32; INPUT_BAND_FROM * 2 * fft];
     for k in 0..INPUT_BAND_FROM {
         let (group, row) = (2 * k / ROWS, 2 * k % ROWS);
-        for n in 0..FFT {
-            let angle = ((k * n) % FFT) as f32 * step;
-            let at = (group * FFT + n) * ROWS + row;
+        for n in 0..fft {
+            let angle = ((k * n) % fft) as f32 * step;
+            let at = (group * fft + n) * ROWS + row;
             basis[at] = libm::cosf(angle);
             basis[at + 1] = -libm::sinf(angle);
         }
@@ -425,7 +416,8 @@ fn forward(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
 
 #[inline(always)]
 fn forward_rows(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
-    for (group, rows) in basis.as_chunks::<{ ROWS * FFT }>().0.iter().enumerate() {
+    let bins = spectrum.len() / 2;
+    for (group, rows) in basis.chunks_exact(ROWS * frame.len()).enumerate() {
         let mut sums = [0.0f64; ROWS];
         for (rows, &x) in rows.as_chunks::<ROWS>().0.iter().zip(frame) {
             for j in 0..ROWS {
@@ -435,7 +427,7 @@ fn forward_rows(basis: &[f32], frame: &[f32], spectrum: &mut [f32]) {
         for (j, sum) in sums.into_iter().enumerate() {
             // Row 2k is the real part of bin k, row 2k + 1 its imaginary part.
             let (k, part) = ((group * ROWS + j) / 2, j % 2);
-            spectrum[part * BINS + k] = sum as f32;
+            spectrum[part * bins + k] = sum as f32;
         }
     }
 }
@@ -489,24 +481,25 @@ fn harmonic_sum(phases: &[f32], theta: f32, harmonics: f32, present: f32) -> f32
     sample
 }
 
-/// The harmonic source at the pitch `knots` (the log Hz of each frame, and one more), to `wave` [frames × HOP].
-fn harmonics(phases: &[f32], knots: &[f64], wave: &mut [f32]) {
-    wide!(harmonic_frames(phases: &[f32], knots: &[f64], wave: &mut [f32]));
-    harmonic_frames(phases, knots, wave);
+/// The harmonic source at the pitch `knots` (the log Hz of each frame, and one more), to `wave` [frames × hop].
+fn harmonics(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]) {
+    wide!(harmonic_frames(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]));
+    harmonic_frames(rate, phases, knots, wave);
 }
 
 #[inline(always)]
-fn harmonic_frames(phases: &[f32], knots: &[f64], wave: &mut [f32]) {
+fn harmonic_frames(rate: Rate, phases: &[f32], knots: &[f64], wave: &mut [f32]) {
+    let (hop, hertz) = (rate.hop(), f64::from(rate.hertz()));
     let mut theta = 0.0f64;
     let two_pi = 2.0 * core::f64::consts::PI;
-    for (t, frame) in wave.as_chunks_mut::<HOP>().0.iter_mut().enumerate() {
+    for (t, frame) in wave.chunks_exact_mut(hop).enumerate() {
         for (i, out) in frame.iter_mut().enumerate() {
-            let weight = i as f64 / HOP as f64;
+            let weight = i as f64 / hop as f64;
             let frequency = libm::exp(knots[t] * (1.0 - weight) + knots[t + 1] * weight);
-            theta = (theta + two_pi * frequency / SAMPLE_RATE).rem_euclid(two_pi);
-            let harmonics = (HARMONIC_LIMIT * SAMPLE_RATE / frequency).max(1.0) as f32;
+            theta = (theta + two_pi * frequency / hertz).rem_euclid(two_pi);
+            let harmonics = (HARMONIC_LIMIT / frequency).max(1.0) as f32;
             // The harmonics in the source: up to the end of the soft edge.
-            let present = (SOURCE_TOP * SAMPLE_RATE / frequency).max(1.0) as f32;
+            let present = (SOURCE_TOP / frequency).max(1.0) as f32;
             let sample = harmonic_sum(phases, theta as f32, harmonics, present);
             *out = sample * libm::sqrtf(2.0 / harmonics);
         }
@@ -559,9 +552,9 @@ impl Model {
             "text_states.weight",
             "text_model.up.weight",
         ];
-        let parts = w.settings.parts;
+        let Settings { parts, rate, .. } = w.settings;
         let pieces = w.vocabulary.as_ref().map_or(0, Vocabulary::len);
-        let list = tensor_list(w.vocab, w.voices, w.head_blocks, parts, pieces);
+        let list = tensor_list(w.vocab, w.voices, w.head_blocks, parts, rate, pieces);
         let l = layout(&list);
         for (tensor, (name, shape)) in t.iter_mut().zip(list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
@@ -575,22 +568,24 @@ impl Model {
             vocab: w.vocab,
             head_blocks: w.head_blocks,
             parts,
+            rate,
             vocabulary: w.vocabulary,
             t,
             l,
             lengths,
             pitch,
             embed,
-            plan: Plan::new(FFT),
+            plan: Plan::new(rate.fft()),
+            window: rate.window(),
             basis: None,
-            forward: forward_basis(),
+            forward: forward_basis(rate),
             seeded_phases: seeded_phases(),
         }
     }
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     pub fn set_parity(&mut self, parity: bool) {
-        self.basis = parity.then(student_basis);
+        self.basis = parity.then(|| student_basis(self.rate));
     }
 
     /// The weight file's tensors and the work space, in bytes.
@@ -601,6 +596,7 @@ impl Model {
             + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len())
             + self.forward.len()
+            + self.window.len()
             + self.seeded_phases.len())
     }
 
@@ -618,7 +614,7 @@ impl Model {
         words: &[u32],
         s: &mut Scratch,
     ) -> Result<(), Error> {
-        s.grow_tokens(ids.len());
+        s.grow_tokens(ids.len(), 3 * self.rate.bins());
         if !self.parts.reading {
             self.text_part(ids, self.l.reading, self.l.reading_encoder, false, s);
             return Ok(());
@@ -699,7 +695,7 @@ impl Model {
         let l = &self.l;
         let t = &self.t;
         let total: usize = durations.iter().map(|&d| d as usize).sum();
-        s.grow_rows(total);
+        s.grow_rows(total, 3 * self.rate.bins());
         s.owner.clear();
         for (i, &d) in durations.iter().enumerate() {
             s.owner.extend(core::iter::repeat_n(i as u32, d as usize));
@@ -828,6 +824,7 @@ impl Model {
         let first = self.l.after;
         let t = &self.t;
         const IN: usize = CHANNELS + 3;
+        let bins = self.rate.bins();
         self.source(frames, s);
         let input = take(&mut s.head_input, frames * IN);
         for i in 0..frames {
@@ -851,9 +848,9 @@ impl Model {
         // The source features through source_in, added before norm_in (as ConvNeXtSourceHead.trunk).
         let last = first + 4 + self.head_blocks * HEAD_BLOCK;
         linear(
-            &s.source_features[..frames * BINS3],
+            &s.source_features[..frames * 3 * bins],
             frames,
-            BINS3,
+            3 * bins,
             &t[last + 4],
             &t[last + 5],
             HEAD,
@@ -862,10 +859,10 @@ impl Model {
             &mut s.stack.gemm,
         );
         // The levels of the highs, through level_in: also before norm_in. It has no bias.
-        let levels = &s.levels[..];
-        if self.parts.high_levels {
+        let (levels, bands) = (&s.levels[..], self.parts.high_levels);
+        if bands > 0 {
             let w = &t[last + 6];
-            gemm(levels, frames, LEVELS, w, HEAD, &[LEVELS], None, true, x, &mut s.stack.gemm);
+            gemm(levels, frames, bands, w, HEAD, &[bands], None, true, x, &mut s.stack.gemm);
         }
         layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
         let y = take(&mut s.head_y, frames * HEAD);
@@ -886,15 +883,25 @@ impl Model {
             }
         }
         layer_norm(x, frames, HEAD, &t[last], &t[last + 1]);
-        let out = take(&mut s.head_out, frames * BINS3);
-        linear(x, frames, HEAD, &t[last + 2], &t[last + 3], BINS3, out, false, &mut s.stack.gemm);
+        let out = take(&mut s.head_out, frames * 3 * bins);
+        linear(
+            x,
+            frames,
+            HEAD,
+            &t[last + 2],
+            &t[last + 3],
+            3 * bins,
+            out,
+            false,
+            &mut s.stack.gemm,
+        );
         // The straight way of the levels to the log magnitudes: level_out, with no bias.
-        if self.parts.high_levels {
-            let add = take(&mut s.level_out, frames * BINS);
+        if bands > 0 {
+            let add = take(&mut s.level_out, frames * bins);
             let w = &t[last + 7];
-            gemm(levels, frames, LEVELS, w, BINS, &[LEVELS], None, false, add, &mut s.stack.gemm);
-            let rows = out.as_chunks_mut::<BINS3>().0.iter_mut();
-            for (row, add) in rows.zip(add.as_chunks::<BINS>().0) {
+            gemm(levels, frames, bands, w, bins, &[bands], None, false, add, &mut s.stack.gemm);
+            let rows = out.chunks_exact_mut(3 * bins);
+            for (row, add) in rows.zip(add.chunks_exact(bins)) {
                 for (magnitude, add) in row.iter_mut().zip(add) {
                     *magnitude += add;
                 }
@@ -907,12 +914,13 @@ impl Model {
     /// What the head says for each bin in a call of `audio` with this many frames: for each frame, the
     /// log magnitude, the phase and the log magnitude of the aperiodic part of each bin.
     pub fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
-        &s.head_out[..frames * BINS3]
+        &s.head_out[..frames * 3 * self.rate.bins()]
     }
 
     /// The seeded harmonic source at F0, its STFT features and its unit phasor (export.SourceGraph).
     fn source(&self, frames: usize, s: &mut Scratch) {
-        let samples = frames * HOP;
+        let (fft, hop, bins) = (self.rate.fft(), self.rate.hop(), self.rate.bins());
+        let samples = frames * hop;
         take(&mut s.source_wave, samples);
         // Pitch knots: log Hz of each frame, then the last held for the final hop.
         let mut knots = vec![0.0f64; frames + 1];
@@ -922,120 +930,127 @@ impl Model {
             *knot = libm::log(hz.max(1.0) as f64);
         }
         knots[frames] = knots[frames - 1];
-        harmonics(&self.seeded_phases[1..], &knots, &mut s.source_wave[..samples]);
+        harmonics(self.rate, &self.seeded_phases[1..], &knots, &mut s.source_wave[..samples]);
         // Forward STFT of the source, frame for frame with the inverse STFT.
-        let window: [f32; FFT] = core::array::from_fn(|i| f32::from_bits(STUDENT_WINDOW[i]));
-        let pad = PAD;
-        take(&mut s.source_features, frames * BINS3);
-        take(&mut s.source_phasor, frames * 2 * BINS);
-        take(&mut s.segment, FFT);
-        take(&mut s.spectrum, 2 * BINS);
+        let pad = self.pad();
+        take(&mut s.source_features, frames * 3 * bins);
+        take(&mut s.source_phasor, frames * 2 * bins);
+        take(&mut s.segment, fft);
+        take(&mut s.spectrum, 2 * bins);
         for t in 0..frames {
-            for (n, &w) in window.iter().enumerate() {
-                let at = t * HOP + n;
+            for (n, &w) in self.window.iter().enumerate() {
+                let at = t * hop + n;
                 let sample =
                     if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
                 s.segment[n] = sample * w;
             }
             // Float64 matmul as the graph (export.SourceGraph), in both builds: with the soft edge,
             // the weak bins near its end have a phase that an FFT in float32 moves too far.
-            forward(&self.forward, &s.segment[..FFT], &mut s.spectrum);
-            for k in 0..BINS {
+            forward(&self.forward, &s.segment[..fft], &mut s.spectrum);
+            for k in 0..bins {
                 // From INPUT_BAND_FROM: no source (magnitude 0, phasor 1).
                 let (re, im) = if k < INPUT_BAND_FROM {
-                    (s.spectrum[k], s.spectrum[BINS + k])
+                    (s.spectrum[k], s.spectrum[bins + k])
                 } else {
                     (0.0, 0.0)
                 };
                 let magnitude = libm::sqrtf(re * re + im * im);
                 let (pr, pi) =
                     if magnitude > 1e-7 { (re / magnitude, im / magnitude) } else { (1.0, 0.0) };
-                let base = t * BINS3;
+                let base = t * 3 * bins;
                 s.source_features[base + k] = (libm::logf(magnitude + 1e-4) + 4.0) / 5.0;
-                s.source_features[base + BINS + k] = pr;
-                s.source_features[base + 2 * BINS + k] = pi;
+                s.source_features[base + bins + k] = pr;
+                s.source_features[base + 2 * bins + k] = pi;
                 // Above the output band, the head makes the phase itself.
                 let (pr, pi) = if k >= BAND_FROM { (1.0, 0.0) } else { (pr, pi) };
-                let pb = t * 2 * BINS;
+                let pb = t * 2 * bins;
                 s.source_phasor[pb + k] = pr;
-                s.source_phasor[pb + BINS + k] = pi;
+                s.source_phasor[pb + bins + k] = pi;
             }
         }
     }
 
+    /// The samples before sample 0 in the first window: frame t covers the samples from t × hop - pad
+    /// (model.time_noise_spectrum).
+    fn pad(&self) -> usize {
+        (self.rate.fft() - self.rate.hop()) / 2
+    }
+
     /// The STFT of the noise in time over frame t of a call (model.time_noise_spectrum), into
-    /// `s.noise` (BINS re parts, then BINS im parts): the samples t × HOP - PAD .. t × HOP - PAD + FFT times the
-    /// window, through the FFT, over NOISE_NORM. Before sample 0 and after the end of the call the
+    /// `s.noise` (its re parts, then its im parts): the samples from t × hop - pad times the
+    /// window, through the fft, over [`Rate::noise_norm`]. Before sample 0 and after the end of the call the
     /// noise goes on, so frame t is the same for every length of call.
     fn time_noise_frame(&self, t: usize, s: &mut Scratch) {
-        let segment = take(&mut s.segment, FFT);
-        let first = (t * HOP) as i64 - PAD as i64;
-        for (n, value) in segment.iter_mut().enumerate() {
-            *value = time_noise(first + n as i64) * f32::from_bits(STUDENT_WINDOW[n]);
+        let (fft, bins, norm) = (self.rate.fft(), self.rate.bins(), self.rate.noise_norm());
+        let segment = take(&mut s.segment, fft);
+        let first = (t * self.rate.hop()) as i64 - self.pad() as i64;
+        for (n, (value, w)) in segment.iter_mut().zip(&self.window).enumerate() {
+            *value = time_noise(first + n as i64) * w;
         }
-        let spectrum = take(&mut s.spectrum, 2 * BINS);
+        let spectrum = take(&mut s.spectrum, 2 * bins);
         self.plan.rfft(segment, spectrum, take(&mut s.fft_work, self.plan.work_size()));
-        let noise = take(&mut s.noise, 2 * BINS);
-        for k in 0..BINS {
-            noise[k] = spectrum[2 * k] / NOISE_NORM;
-            noise[BINS + k] = spectrum[2 * k + 1] / NOISE_NORM;
+        let noise = take(&mut s.noise, 2 * bins);
+        for k in 0..bins {
+            noise[k] = spectrum[2 * k] / norm;
+            noise[bins + k] = spectrum[2 * k + 1] / norm;
         }
     }
 
     /// The trunk's mag/phase/aperiodic into a complex spectrum [frames, re|im].
     fn combine(&self, frames: usize, s: &mut Scratch) {
-        take(&mut s.complex, frames * 2 * BINS);
+        let bins = self.rate.bins();
+        take(&mut s.complex, frames * 2 * bins);
         let energies = s.condition[..3 * frames].iter().skip(2).step_by(3);
         let quiet = energies.copied().fold(f32::NEG_INFINITY, f32::max) - BREATH_BELOW;
         for t in 0..frames {
             // The noise of frame t: its re parts, then its im parts.
             self.time_noise_frame(t, s);
-            let noise = &s.noise[..2 * BINS];
+            let noise = &s.noise[..2 * bins];
             let unvoiced = s.condition[3 * t + 1] < 0.5;
             let noise_from = if !unvoiced {
-                BINS
+                bins
             } else if s.condition[3 * t + 2] < quiet {
                 0
             } else {
                 NOISE_FROM
             };
-            for k in 0..BINS {
-                let magnitude = exp(s.head_out[t * BINS3 + k].min(6.0));
-                let aperiodic = exp(s.head_out[t * BINS3 + 2 * BINS + k].min(6.0));
+            for k in 0..bins {
+                let magnitude = exp(s.head_out[t * 3 * bins + k].min(6.0));
+                let aperiodic = exp(s.head_out[t * 3 * bins + 2 * bins + k].min(6.0));
                 if k >= noise_from {
                     let level = libm::sqrtf(magnitude * magnitude + aperiodic * aperiodic);
-                    s.complex[t * 2 * BINS + k] = level * noise[k];
-                    s.complex[t * 2 * BINS + BINS + k] = level * noise[BINS + k];
+                    s.complex[t * 2 * bins + k] = level * noise[k];
+                    s.complex[t * 2 * bins + bins + k] = level * noise[bins + k];
                     continue;
                 }
-                let phase = s.head_out[t * BINS3 + BINS + k];
+                let phase = s.head_out[t * 3 * bins + bins + k];
                 let corr_re = magnitude * libm::cosf(phase);
                 let corr_im = magnitude * libm::sinf(phase);
-                let pr = s.source_phasor[t * 2 * BINS + k];
-                let pi = s.source_phasor[t * 2 * BINS + BINS + k];
-                s.complex[t * 2 * BINS + k] = corr_re * pr - corr_im * pi + aperiodic * noise[k];
-                s.complex[t * 2 * BINS + BINS + k] =
-                    corr_re * pi + corr_im * pr + aperiodic * noise[BINS + k];
+                let pr = s.source_phasor[t * 2 * bins + k];
+                let pi = s.source_phasor[t * 2 * bins + bins + k];
+                s.complex[t * 2 * bins + k] = corr_re * pr - corr_im * pi + aperiodic * noise[k];
+                s.complex[t * 2 * bins + bins + k] =
+                    corr_re * pi + corr_im * pr + aperiodic * noise[bins + k];
             }
         }
     }
 
-    /// The inverse STFT of a complex spectrum [frames, re (301) | im (301)].
+    /// The inverse STFT of a complex spectrum [frames, re | im].
     fn istft(&self, frames: usize, s: &mut Scratch) -> Vec<f32> {
-        let out = &s.complex[..frames * 2 * BINS];
-        let window: [f32; FFT] = core::array::from_fn(|i| f32::from_bits(STUDENT_WINDOW[i]));
-        // The frames [frames, 600], times the window.
-        let wave_frames = take(&mut s.segment, frames * FFT);
+        let (fft, hop, bins) = (self.rate.fft(), self.rate.hop(), self.rate.bins());
+        let (out, window) = (&s.complex[..frames * 2 * bins], &self.window);
+        // The frames [frames, fft], times the window.
+        let wave_frames = take(&mut s.segment, frames * fft);
         match &self.basis {
             Some(basis) => {
                 let mut sizes = [0usize; 16];
-                let count = fill_blocks(2 * BINS, DFT_BLOCK, &mut sizes);
+                let count = fill_blocks(2 * bins, DFT_BLOCK, &mut sizes);
                 gemm(
                     out,
                     frames,
-                    2 * BINS,
+                    2 * bins,
                     basis,
-                    FFT,
+                    fft,
                     &sizes[..count],
                     None,
                     false,
@@ -1046,37 +1061,34 @@ impl Model {
             None => {
                 let plan = &self.plan;
                 let fft_work = take(&mut s.fft_work, plan.work_size());
-                let spectrum = take(&mut s.spectrum, 2 * BINS);
-                for (row, frame) in out
-                    .as_chunks::<{ 2 * BINS }>()
-                    .0
-                    .iter()
-                    .zip(wave_frames.as_chunks_mut::<FFT>().0.iter_mut())
+                let spectrum = take(&mut s.spectrum, 2 * bins);
+                for (row, frame) in
+                    out.chunks_exact(2 * bins).zip(wave_frames.chunks_exact_mut(fft))
                 {
-                    for k in 0..BINS {
+                    for k in 0..bins {
                         spectrum[2 * k] = row[k];
-                        spectrum[2 * k + 1] = row[BINS + k];
+                        spectrum[2 * k + 1] = row[bins + k];
                     }
                     plan.irfft(spectrum, frame, fft_work);
                 }
             }
         }
-        for frame in wave_frames.as_chunks_mut::<FFT>().0 {
-            for (v, w) in frame.iter_mut().zip(&window) {
+        for frame in wave_frames.chunks_exact_mut(fft) {
+            for (v, w) in frame.iter_mut().zip(window) {
                 *v *= w;
             }
         }
         // Overlap-add as the graph: the PARTS hops of each frame, padded and added in order,
         // (q0 + q1) + …; the envelope the same from the squared window.
-        let squares: [f32; FFT] = core::array::from_fn(|i| window[i] * window[i]);
         let chunks = frames + PARTS - 1;
-        let wave = take(&mut s.wave, chunks * HOP);
-        let envelope = take(&mut s.envelope, chunks * HOP);
+        let wave = take(&mut s.wave, chunks * hop);
+        let envelope = take(&mut s.envelope, chunks * hop);
         for j in 0..chunks {
-            for i in 0..HOP {
+            for i in 0..hop {
                 let part = |q: usize| -> (f32, f32) {
                     if j >= q && j - q < frames {
-                        (wave_frames[(j - q) * FFT + q * HOP + i], squares[q * HOP + i])
+                        let w = window[q * hop + i];
+                        (wave_frames[(j - q) * fft + q * hop + i], w * w)
                     } else {
                         (0.0, 0.0)
                     }
@@ -1086,18 +1098,22 @@ impl Model {
                     let p = part(q);
                     sum = (sum.0 + p.0, sum.1 + p.1);
                 }
-                wave[j * HOP + i] = sum.0;
-                envelope[j * HOP + i] = sum.1;
+                wave[j * hop + i] = sum.0;
+                envelope[j * hop + i] = sum.1;
             }
         }
-        let pad = (FFT - HOP) / 2;
-        (0..frames * HOP).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
+        let pad = self.pad();
+        (0..frames * hop).map(|i| wave[i + pad] / envelope[i + pad].max(1e-8)).collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const RATE: Rate = Rate::Khz24;
+    const BINS: usize = 301;
+    const BINS3: usize = 3 * BINS;
 
     /// aula-voice's `model.time_noise(-150, 1000)`: sample n and its float32 bits.
     #[test]
@@ -1131,12 +1147,13 @@ mod tests {
             voices: 1,
             head_blocks: 0,
             settings: crate::config::Settings {
+                rate: RATE,
                 g2p: crate::G2p::AulaEn,
                 eq: None,
                 parts: Parts::default(),
             },
             vocabulary: None,
-            tensors: tensor_list(1, 1, 0, Parts::default(), 0)
+            tensors: tensor_list(1, 1, 0, Parts::default(), RATE, 0)
                 .iter()
                 .map(|(_, s)| vec![0.0; s.iter().product()])
                 .collect(),
@@ -1212,7 +1229,7 @@ mod tests {
         for (t, row) in noise.iter().enumerate() {
             for (i, &value) in row.iter().enumerate() {
                 let (at, k) = (t * 2 * BINS + i, i % BINS);
-                if k as f64 * SAMPLE_RATE / FFT as f64 <= limits[t] {
+                if k as f64 * BIN_HZ <= limits[t] {
                     assert_eq!(got[at].to_bits(), voiced[at].to_bits(), "frame {t} bin {k}");
                     continue;
                 }

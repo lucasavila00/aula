@@ -87,6 +87,8 @@ const spectrum = out[SPECTRUM]?.data;
 if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array) || !(spectrum instanceof Float32Array)) {
   throw new Error("the graph has no audio, durations or spectrum");
 }
-const values = [ids.length, ...ids, ...Array.from(durations, Number), ...levels(spectrum), ...audio];
+const lengths = Array.from(durations, Number);
+const hop = audio.length / lengths.reduce((sum, frames) => sum + frames, 0);
+const values = [ids.length, ...ids, ...lengths, ...levels(spectrum, hop), ...audio];
 const file = new URL(`../../../crates/aula-site/tests/${RELEASE}.f32`, import.meta.url);
 await writeFile(file, new Uint8Array(Float32Array.from(values).buffer));

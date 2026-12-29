@@ -16,7 +16,7 @@ The exports, in the order of use:
 - `load() -> status`: takes the staged weight file of the voice. A negative status is an error, here and in `speak`: the
   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 - `speak() -> n`: speaks the staged sentence, a list of `u32`: the first sample of its sound in the audio of
-  the model and the sample after its last one, the number of its tokens, the tokens, the frames of each one, the number of
+  the model and the sample after its last one, at the rate of the video, the number of its tokens, the tokens, the frames of each one, the number of
   the word of each one, then the characters of the words (`SpeechSentence` of `aula-contract`). The `n` samples
   (`f32`, mono, 48,000 a second) are at `samples_ptr()` until the next call.
 

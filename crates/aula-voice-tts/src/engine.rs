@@ -16,11 +16,10 @@
 use std::sync::Arc;
 
 use crate::config::Settings;
-use crate::model::{HOP, Model, Scratch};
+use crate::model::{Model, Scratch};
+use crate::rate::Rate;
 use crate::weights::{CHANNELS, Weights};
 
-/// The sample rate of the audio, in Hz.
-pub const SAMPLE_RATE: u32 = 24_000;
 /// The most tokens in one call.
 pub const MAX_TOKENS: usize = 10_000;
 /// The most frames in one call (625 s of audio).
@@ -63,7 +62,7 @@ pub struct Options<'a> {
 /// The output of [`Engine::speak`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct Speech {
-    /// The audio at 24 kHz (`SAMPLE_RATE`): the sum of the durations times [`Engine::hop`] samples.
+    /// The audio at the rate of the voice ([`Engine::rate`]): the sum of the durations times the samples of a frame.
     pub audio: Vec<f32>,
     /// The frames of each token.
     pub durations: Vec<u32>,
@@ -80,7 +79,7 @@ pub struct Encoding {
 
 /// An engine: one model and its work space. It keeps no state between calls except the work space
 /// (it grows to the longest input, then stays), so every call gives the same bytes for the same input. The work space of a
-/// sentence of 15 seconds is about 60 MB, and the weights are up to 104 MB: [`Engine::another`] shares the weights, for a
+/// sentence of 15 seconds is about 60 MB at 24 kHz, and the weights are up to 104 MB: [`Engine::another`] shares the weights, for a
 /// thread of its own.
 ///
 /// ```no_run
@@ -89,7 +88,7 @@ pub struct Encoding {
 /// let weights: Vec<u8> = std::fs::read("student.avw").unwrap();
 /// let mut engine = Engine::new(&weights).unwrap();
 /// let speech = engine.speak(&[0, 50, 83, 156, 0], &Options::default()).unwrap();
-/// assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.hop());
+/// assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * engine.rate().hop());
 /// ```
 pub struct Engine {
     voice: Arc<Voice>,
@@ -133,9 +132,9 @@ impl Engine {
         )))
     }
 
-    /// Samples a frame: [`HOP`].
-    pub fn hop(&self) -> usize {
-        HOP
+    /// The sample rate of the voice.
+    pub fn rate(&self) -> Rate {
+        self.voice.settings.rate
     }
 
     /// The bytes that the engine holds: the weights and the work space.
@@ -229,7 +228,7 @@ impl Engine {
     /// each frame, the log magnitude, the phase and the log magnitude of the noise of each bin. For
     /// tests: its levels do not depend on the phase, and those of the audio do.
     pub fn spectrum(&self, speech: &Speech) -> Vec<f32> {
-        self.voice.model.trunk(speech.audio.len() / HOP, &self.scratch).to_vec()
+        self.voice.model.trunk(speech.audio.len() / self.rate().hop(), &self.scratch).to_vec()
     }
 
     /// The encoder output and the duration logits, for tests that compare the engine with ONNX
