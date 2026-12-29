@@ -13,7 +13,8 @@ promise that. So this engine is plain Rust with its own math, and it does no I/O
 A model has two networks that start from noise (`src/flow.rs`): one gives the lengths of the tokens, and one the
 pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives
 the same bytes. A model can also sample the levels of the highs of its voiced frames (`high_levels` in the
-`student_config` of its config.json), and its sound then follows them.
+`student_config` of its config.json), and its sound then follows them. The highs of its voiced frames can have a
+sharp pulse in each period of the pitch (`pops`), as a real voice has.
 
 A model has its sample rate: 24 or 48 kHz (`src/rate.rs`). All the code is the same for the two.
 

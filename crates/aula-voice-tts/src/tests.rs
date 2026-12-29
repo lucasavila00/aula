@@ -25,6 +25,8 @@ const GOLDEN_EQ: &str = "f0f8ec1295d6fc132d6878d13413f6b4f026950ae375b1b16c6a6fb
 const GOLDEN_LEVELS: &str = "61ef0d9084287685fcc633b7221daa5cd33ab70e0c9ac8c2034ad0b683b0d082";
 /// The hash of the audio of a model at 48 kHz with the levels of the highs.
 const GOLDEN_48_KHZ: &str = "d57498f6256bb4e795692a81c98478d0732ca11504191e02593ece79132a12a4";
+/// The hash of the audio of that model with the pulses in the highs.
+const GOLDEN_PULSES: &str = "0e3e9aee32af2d76fe4d5805d4f39b4b1f5eaa41c2564fc93bc32d08bc55de89";
 
 fn random_weights(edit: impl Fn(&mut String, &mut Vec<usize>)) -> Vec<u8> {
     synthetic_weight_file(edit)
@@ -198,27 +200,29 @@ fn with_levels(edit: impl Fn(&str, &mut [f32])) -> crate::Speech {
     portable(|| engine.speak(&IDS, &Options::default())).unwrap()
 }
 
-/// A model at 48 kHz has two times the samples in a frame. The bytes are those that WebAssembly gives too.
+/// A model at 48 kHz has two times the samples in a frame, and it can have pulses in the highs of its voiced frames. The bytes are those that WebAssembly gives too.
 #[test]
 fn a_model_at_48_khz_speaks_with_the_same_code() {
     use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
-    let settings = STUDENT_CONFIG
-        .replacen('{', "{\"high_levels\": true, ", 1)
-        .replace("\"sample_rate\": 24000", "\"sample_rate\": 48000")
-        .replace("\"hop\": 300", "\"hop\": 600")
-        .replace("\"head_fft\": 600", "\"head_fft\": 1200")
-        .replace("\"harmonic_limit\": 0.1042", "\"harmonic_limit\": 0.0521");
-    let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-    assert_eq!((e.rate(), e.rate().hop()), (Rate::Khz48, 600));
-    let speech = portable(|| e.speak(&IDS, &Options::default())).unwrap();
-    assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * 600);
-    assert_eq!(sha256(speech.durations.iter().copied()), GOLDEN.0, "durations");
-    assert_eq!(sha256(speech.audio.iter().map(|x| x.to_bits())), GOLDEN_48_KHZ, "audio");
-    let fast = e.speak(&IDS, &Options::default()).unwrap();
-    e.set_parity(true);
-    let exact = e.speak(&IDS, &Options::default()).unwrap();
-    let (snr, max) = distance(&fast.audio, &exact.audio);
-    assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
+    for (pops, audio) in [(false, GOLDEN_48_KHZ), (true, GOLDEN_PULSES)] {
+        let settings = STUDENT_CONFIG
+            .replacen('{', &format!("{{\"high_levels\": true, \"pops\": {pops}, "), 1)
+            .replace("\"sample_rate\": 24000", "\"sample_rate\": 48000")
+            .replace("\"hop\": 300", "\"hop\": 600")
+            .replace("\"head_fft\": 600", "\"head_fft\": 1200")
+            .replace("\"harmonic_limit\": 0.1042", "\"harmonic_limit\": 0.0521");
+        let mut e = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
+        assert_eq!((e.rate(), e.rate().hop()), (Rate::Khz48, 600));
+        let speech = portable(|| e.speak(&IDS, &Options::default())).unwrap();
+        assert_eq!(speech.audio.len(), speech.durations.iter().sum::<u32>() as usize * 600);
+        assert_eq!(sha256(speech.durations.iter().copied()), GOLDEN.0, "durations");
+        assert_eq!(sha256(speech.audio.iter().map(|x| x.to_bits())), audio, "audio");
+        let fast = e.speak(&IDS, &Options::default()).unwrap();
+        e.set_parity(true);
+        let exact = e.speak(&IDS, &Options::default()).unwrap();
+        let (snr, max) = distance(&fast.audio, &exact.audio);
+        assert!(snr >= 100.0 && max <= 1e-5, "SNR {snr:.1} dB, max {max:e}");
+    }
 }
 
 /// The bytes that WebAssembly gives too.

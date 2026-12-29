@@ -206,7 +206,7 @@ fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
 /// The `config.json` of a release without the equalizer of the voice.
 fn without_equalizer(config: &[u8]) -> Vec<u8> {
     let mut config: Value = serde_json::from_slice(config).unwrap();
-    config["student_config"].as_object_mut().unwrap().remove("eq").unwrap();
+    config["student_config"].as_object_mut().unwrap().remove("eq");
     serde_json::to_vec(&config).unwrap()
 }
 
