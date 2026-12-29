@@ -27,7 +27,7 @@ const offline = 8769;
 // - "golden": golden.spec.ts compares frames of the player with their pictures, on a server of the test.
 // - "cloud": aula-cloud, one test at a time (it uses the ports of the servers and of Keycloak) in one worker,
 //   which starts Keycloak in Docker one time (cloud-setup.ts). cloud.spec.ts runs the Docker images of the
-//   servers (`pnpm build:cloud-images`) with the speech server phonon-native-en, pushes a repository in git,
+//   servers (`pnpm build:cloud-images`) with the speech server kokoro-native-en, pushes a repository in git,
 //   which the server builds, plays the links and publishes it. cloud-sign-in.spec.ts: the sign-in of the
 //   server. cloud-conformance.spec.ts: the official MCP tests against the server.
 //   cloud-lock.spec.ts: two git + build servers on one folder.

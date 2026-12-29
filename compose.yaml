@@ -12,7 +12,7 @@
 # It is only for tests on one computer. The secret and the passwords are public: they are those of the browser
 # tests. docs/cloud/install.md is the page for a real install.
 #
-# The browser tests (packages/web-tests/cloud-setup.ts) use the images of `keycloak` and `phonon-native-en`
+# The browser tests (packages/web-tests/cloud-setup.ts) use the images of `keycloak` and `kokoro-native-en`
 # of this file, and its services `postgres` and `s3`.
 name: aula-cloud-local
 
@@ -90,8 +90,8 @@ services:
     # A narration ends its sentences in 20 seconds. The default is 10 seconds.
     stop_grace_period: 30s
 
-  phonon-native-en:
-    image: ghcr.io/lucasavila00/phonon-native-en@sha256:dc44d9e4babf1c288bafbd23254a2c3d1e764ab49eeedc51f7fecdb64d6588fc
+  kokoro-native-en:
+    image: ghcr.io/lucasavila00/kokoro-native-en@sha256:9e34e3d8b75f16fb798634f585f8e9abb199a9719eea6a8c495cd52a5ccbfa07
     command: ["127.0.0.1:8081", "/voices"]
     network_mode: service:keycloak
     volumes: ["voices:/voices"]
@@ -144,7 +144,7 @@ configs:
           "sound": { "maxGigabytes": 1, "unusedDays": 30 },
           "packages": { "maxGigabytes": 1, "unusedDays": 30 },
         },
-        "speechServers": { "phonon": "http://127.0.0.1:8081" },
+        "speechServers": { "kokoro": "http://127.0.0.1:8081" },
         "limits": {
           "buildsAtOnce": 2,
           "maxMemoryGigabytes": 2,

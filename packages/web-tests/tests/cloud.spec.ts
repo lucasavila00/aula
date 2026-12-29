@@ -55,7 +55,7 @@ import { rpc, showInHost } from "../mcp-host.ts";
 import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker images of the servers, with the
-// voices of the image phonon-native-en and a local fake aula host that serves the hosted files of the asset cache.
+// voices of the image kokoro-native-en and a local fake aula host that serves the hosted files of the asset cache.
 // The server starts with no player and no hosted file: the first build gets each hosted file that its site
 // names from the fake host one time, and the player of its aula from a fake npm registry one time, and the
 // site plays from the files of the install.
@@ -93,7 +93,7 @@ const VERSION = String(
 );
 
 /** The voice of the test projects, which the speech server speaks. */
-const VOICE = { id: "phonon/hugh", name: "Hugh" } as const;
+const VOICE = { id: "kokoro/daniel", name: "Daniel" } as const;
 
 /** The voice of aula, which speaks with no speech server. */
 const GEORGE = { id: "aula/george", name: "George" } as const;
@@ -1380,15 +1380,15 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       if (player == null) throw new Error("the page has no frame of the video");
       return player;
     };
-    const maeve = '{"narrator":"phonon/maeve"}';
+    const emma = '{"narrator":"kokoro/emma"}';
     await opened().evaluate((value) => {
       localStorage.setItem("aula.narrator", value);
-    }, maeve);
+    }, emma);
     await page.reload();
     await expect(full.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await expectNoNarratorRow(full);
     // The voice stays kept for the videos that have it. The next steps have no kept setting.
-    expect(await opened().evaluate(() => localStorage.getItem("aula.narrator"))).toBe(maeve);
+    expect(await opened().evaluate(() => localStorage.getItem("aula.narrator"))).toBe(emma);
     await opened().evaluate(() => {
       localStorage.removeItem("aula.narrator");
     });
@@ -3072,7 +3072,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(row).toContainText(/Ready, [\d.]+ MB/, { timeout: 60_000 });
     console.log(`the MP4 file took ${String(Date.now() - start)} ms`);
     await expect(row).toContainText("v1");
-    await expect(row).toContainText("Hugh, 720p, 30 fps");
+    await expect(row).toContainText("Daniel, 720p, 30 fps");
     await expect(row).toContainText("alice@example.com's agent");
     const state = await tool(bearer, "run", { run: Number(run) });
     expect(state.text).toContain(`run ${String(run)} of download ${String(id)} (`);

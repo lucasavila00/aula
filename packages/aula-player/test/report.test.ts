@@ -10,8 +10,8 @@ test("the report of a crash with a cause has the build, the page, the voice, the
     browser: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
     crash: {
       message: "acme/zoey: runtime load failed: thread pool start failed\ncaused by: called `Result::unwrap_throw()`",
-      place: "phonon_tts.js:10:4",
-      stack: ["at build (phonon_tts.js:10:4)", "at start (pool.js:2:1)"],
+      place: "kokoro_tts.js:10:4",
+      stack: ["at build (kokoro_tts.js:10:4)", "at start (pool.js:2:1)"],
     },
     later: [
       { message: "Error: the voice stopped\ncaused by: a worker crashed", place: null, stack: [] },
@@ -34,8 +34,8 @@ test("the report of a crash with a cause has the build, the page, the voice, the
       "```text",
       "acme/zoey: runtime load failed: thread pool start failed",
       "caused by: called `Result::unwrap_throw()`",
-      "at phonon_tts.js:10:4",
-      "at build (phonon_tts.js:10:4)",
+      "at kokoro_tts.js:10:4",
+      "at build (kokoro_tts.js:10:4)",
       "at start (pool.js:2:1)",
       "```",
       "",

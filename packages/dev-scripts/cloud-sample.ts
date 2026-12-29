@@ -26,10 +26,10 @@ const BRANCH = "sample";
 /** The videos of the sample. The id is also the folder. */
 const VIDEOS = [
   {
-    id: "first-video-hugh",
-    linkId: "Zmlyc3QtdmlkZW8taHVnaA",
-    title: "First video: Hugh of the speech server",
-    voice: "phonon/hugh",
+    id: "first-video-emma",
+    linkId: "Zmlyc3QtdmlkZW8tZW1tYQ",
+    title: "First video: Emma of the speech server",
+    voice: "kokoro/emma",
   },
   {
     id: "first-video-george",

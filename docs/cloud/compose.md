@@ -6,7 +6,7 @@ It is only for tests: the passwords and the secret are public, and only your com
 
 ## What you need
 
-- Linux x64 with Docker Compose. The CPU must have AVX2.
+- Linux x64 with Docker Compose, on a CPU with AVX2 ([why](https://github.com/lucasavila00/kokoro-native-en#the-cpu-and-the-memory)).
 - The ports 8787, 8082, 5432 and 7070, free.
 - Git and Node 24.4 or later.
 - A clone of this repository.
@@ -30,7 +30,7 @@ In another terminal, in the same folder:
 node packages/dev-scripts/cloud-sample.ts
 ```
 
-The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Hugh of the speech server and George of aula. The speech server is [`phonon-native-en`](install.md#the-speech-server). If you run it again, it prints the same links.
+The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Emma of the speech server and George of aula. The speech server is [`kokoro-native-en`](install.md#the-speech-server). If you run it again, it prints the same links.
 
 Open the link of a video, and sign in:
 
@@ -82,7 +82,7 @@ The agent pushes a new draft. Its page shows what changed.
 | What you see | What to do |
 | --- | --- |
 | `port is already allocated` | Stop the program that uses the port 8787, 8082, 5432 or 7070. |
-| The app does not start | Read `docker compose logs phonon-native-en`: the two servers wait for the speech server. |
+| The app does not start | Read `docker compose logs kokoro-native-en`: the two servers wait for the speech server. |
 | A build fails | Give the error to the agent. |
 
 ## Remove it

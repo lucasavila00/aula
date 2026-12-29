@@ -7,7 +7,7 @@
 // The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), with
 // a settings file for each one, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
-// https://github.com/lucasavila00/phonon-native-en.
+// https://github.com/lucasavila00/kokoro-native-en.
 //
 // The ports are fixed: the realm has the redirect URI of the app, and
 // the frontend server serves the app at http://localhost:8787, and reaches the git + build server at the port 8080. So the cloud project of
@@ -43,7 +43,7 @@ export const ORG = `${APP}/acme`;
 export const GIT_BUILD = "http://127.0.0.1:8080";
 
 /** The image of a service of compose.yaml, with its digest. */
-function imageOf(service: "keycloak" | "phonon-native-en"): string {
+function imageOf(service: "keycloak" | "kokoro-native-en"): string {
   const { services }: { services: Record<typeof service, { image: string }> } = JSON.parse(
     execFileSync("docker", ["compose", "--file", join(ROOT, "compose.yaml"), "config", "--format", "json"], {
       encoding: "utf8",
@@ -280,7 +280,7 @@ export async function installImages(
       sound: { maxGigabytes: 1, unusedDays: 30 },
       packages: { maxGigabytes: 1, unusedDays: 30 },
     },
-    speechServers: fakes == null ? undefined : { phonon: fakes.speech },
+    speechServers: fakes == null ? undefined : { kokoro: fakes.speech },
     limits: ofGitBuild,
     npmRegistryUrl: `${fakes?.npm.url ?? "https://registry.npmjs.org"}/`,
   };
@@ -369,7 +369,7 @@ export const streamsOf = (file: string): readonly string[] => {
   return streams.trim().split("\n");
 };
 
-/** The speech server of the voices: the image phonon-native-en, behind a server that records each
+/** The speech server of the voices: the image kokoro-native-en, behind a server that records each
  * sentence, refuses `UNSPOKEN` and does not answer `HELD`. Its files are in the asset cache. */
 async function speechServer(): Promise<{
   url: string;
@@ -381,14 +381,14 @@ async function speechServer(): Promise<{
   // The network and the user of this machine, as `installImages`.
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
   const options = ["--rm", "--network", "host", "--user", user, "-v", `${voices}:/voices`];
-  const phonon = await started(
+  const kokoro = await started(
     "docker",
-    ["run", ...options, imageOf("phonon-native-en"), "127.0.0.1:0", "/voices"],
+    ["run", ...options, imageOf("kokoro-native-en"), "127.0.0.1:0", "/voices"],
     {},
     "listening on ",
     () => undefined,
   );
-  const origin = /listening on (\S+)/.exec(phonon.output)?.[1] ?? "";
+  const origin = /listening on (\S+)/.exec(kokoro.output)?.[1] ?? "";
   const calls: SpeechCall[] = [];
   const speak = async (request: IncomingMessage, response: ServerResponse) => {
     const body = await consumers.text(request);
@@ -420,7 +420,7 @@ async function speechServer(): Promise<{
     calls,
     [Symbol.asyncDispose]: async () => {
       await close();
-      await phonon[Symbol.asyncDispose]();
+      await kokoro[Symbol.asyncDispose]();
     },
   };
 }

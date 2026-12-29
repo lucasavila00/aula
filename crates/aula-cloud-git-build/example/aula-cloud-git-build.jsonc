@@ -17,9 +17,9 @@
   },
 
   // Only this file has these settings.
-  // Optional: the speech servers, for more voices than that of aula. https://github.com/lucasavila00/phonon-native-en is one.
+  // Optional: the speech servers, for more voices than that of aula. https://github.com/lucasavila00/kokoro-native-en is one.
   // Each one has a name, which the errors use, and its URL. Two servers cannot have the same voice.
-  "speechServers": { "phonon": "http://phonon-native-en:8080" },
+  "speechServers": { "kokoro": "http://kokoro-native-en:8080" },
   // npm: the packages of the projects, and the program of each version of aula. The URL ends with a slash.
   "npmRegistryUrl": "https://registry.npmjs.org/",
   // The two volumes. `dataFolder` has the git repositories: back it up together with the database.

@@ -14,7 +14,7 @@ The tests build their sites with `target/aula`: run `pnpm build:aula` first.
 
 `tests/playback.spec.ts` goes through each path of the player (play, a click on a chapter, pause, seek, the end, a reload, an error, a slow network) and checks what the viewer sees: the loading indicator, the spinner on the chapter that loads and the play button.
 
-The group `cloud` (Chromium only) tests the Docker images of [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) and [`aula-cloud-git-build`](../../crates/aula-cloud-git-build/README.md) with a real Keycloak in Docker and the voices of the image [`phonon-native-en`](https://github.com/lucasavila00/phonon-native-en), which Docker downloads. [`compose.yaml`](../../compose.yaml) has the versions of these two. Build the images of the servers first:
+The group `cloud` (Chromium only) tests the Docker images of [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) and [`aula-cloud-git-build`](../../crates/aula-cloud-git-build/README.md) with a real Keycloak in Docker and the voices of the image [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en), which Docker downloads. [`compose.yaml`](../../compose.yaml) has the versions of these two. Build the images of the servers first:
 
 ```bash
 pnpm build:cloud-images

@@ -224,9 +224,9 @@ mod tests {
             ("10,", "-1,", "cache.speech.maxGigabytes is -1, but it must be larger than 0"),
             ("90 }", "2 }", "cache.speech.unusedDays is 2, but it must be 3 or more"),
             (
-                "http://phonon-native-en:8080",
-                "phonon",
-                "speechServers.phonon: relative URL without a base",
+                "http://kokoro-native-en:8080",
+                "kokoro",
+                "speechServers.kokoro: relative URL without a base",
             ),
             ("\"downloadDays\"", "// \"downloadDays\"", "limits: missing field `downloadDays`"),
             (

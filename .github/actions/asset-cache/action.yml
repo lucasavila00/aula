@@ -16,8 +16,9 @@ runs:
     # The tests get the pinned files as a user's install does (#1530): the product's download puts
     # a missing file in the asset cache and checks its SHA-256, and reads a kept file through the
     # same check. A miss downloads through the product's code; a hit downloads nothing. The pins
-    # are in the Rust files of the key.
+    # are in the Rust files of the key. The job `cloud` also keeps the files of the speech server, whose image
+    # compose.yaml pins.
     - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ~/.cache/aula/assets
-        key: aula-asset-cache-${{ inputs.files }}-${{ hashFiles('crates/aula-site/tests/voice_releases.rs', 'crates/aula-site/src/catalog.rs', 'crates/aula-site/src/voices.rs', 'crates/aula-site/src/stems.rs', 'crates/aula-site/src/text_models.rs', 'crates/aula-cdn/hosted.tsv') }}
+        key: aula-asset-cache-${{ inputs.files }}-${{ hashFiles('crates/aula-site/tests/voice_releases.rs', 'crates/aula-site/src/catalog.rs', 'crates/aula-site/src/voices.rs', 'crates/aula-site/src/stems.rs', 'crates/aula-site/src/text_models.rs', 'crates/aula-cdn/hosted.tsv') }}${{ inputs.files == 'cloud' && format('-{0}', hashFiles('compose.yaml')) || '' }}
