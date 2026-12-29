@@ -154,7 +154,8 @@ const {
   activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
-const { narration, narrationPlain }: Record<"narration" | "narrationPlain", NarrationProps> = await happyPath("narration");
+const { narration, narrationPlain }: Record<"narration" | "narrationPlain", NarrationProps> =
+  await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const {
   homeOfBen,
@@ -2383,11 +2384,11 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
   // The sounds wait. The player has its times.
-  const narration = Promise.withResolvers<undefined>();
+  const sounds = Promise.withResolvers<undefined>();
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    { head: 0, rest: () => narration.promise },
+    { head: 0, rest: () => sounds.promise },
   );
   // The paragraphs of the second chapter of the video. The issue is on the last one.
   const chapter = "a-steady-pace";
@@ -2434,7 +2435,7 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   await page.getByRole("button", { name: "Go to 1:00" }).click();
   await expect.poll(position).toBeGreaterThan(0);
   const before = { position: await position(), length: await length() };
-  narration.resolve(undefined);
+  sounds.resolve(undefined);
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   // The video has its exact length before its sound loads.

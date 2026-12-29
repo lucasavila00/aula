@@ -30,7 +30,7 @@ import { MODE_FRAME, type ShownView } from "aula-engine/contract";
 import { usePage, useRemember } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import type { PageLink } from "aula-inertia";
-import { InertiaLink, navigate, useAction } from "aula-inertia/react";
+import { InertiaLink, useAction } from "aula-inertia/react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
@@ -123,7 +123,14 @@ import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerChoice, useServerSearch } from "./use-list-search.ts";
+import {
+  type ListSearch,
+  SEARCH_VISIT,
+  usePageSearch,
+  useServerChoice,
+  useServerFilter,
+  useServerSearch,
+} from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -1913,17 +1920,11 @@ export function Narration({
     search,
     value: chosen,
     onChange: choose,
-  } = useServerChoice<string>("Search sentences", person ?? EVERYONE, (ask, how) =>
-    navigate(
-      capabilities,
-      {
-        to: "/{org}/narration",
-        params: { org },
-        search: { person: people == null || ask.view === EVERYONE ? null : ask.view, q: ask.q },
-      },
-      how,
-    ),
-  );
+  } = useServerFilter<string>(capabilities, "Search sentences", person ?? EVERYONE, (ask) => ({
+    to: "/{org}/narration",
+    params: { org },
+    search: { person: people == null || ask.view === EVERYONE ? null : ask.view, q: ask.q },
+  }));
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead

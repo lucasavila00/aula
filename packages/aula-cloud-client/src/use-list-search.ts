@@ -92,6 +92,16 @@ export function useServerChoice<View extends string>(
   return { search, value, onChange: (next) => show({ view: next, q: search.text === "" ? null : search.text }) };
 }
 
+/** The same for a choice that is in the query of the page, as the text is. `page` is the page with this choice and this text. */
+export function useServerFilter<View extends string>(
+  capabilities: Capabilities<CloudInertiaCapability>,
+  name: string,
+  view: View,
+  page: (ask: Ask<View>) => PageLink<CloudDecl>,
+): ReturnType<typeof useServerChoice<View>> {
+  return useServerChoice(name, view, (ask, how) => navigate(capabilities, page(ask), how));
+}
+
 /** The search of a list in another page. The history entry of the page keeps its text, by `key`. */
 export function useRememberedSearch(name: string, key: string): ListSearch {
   const [text, setText] = useRemember("", key);

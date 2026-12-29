@@ -32,8 +32,7 @@ export function NarrationChart({
   readonly capabilities: Capabilities<AppearanceCapability | CalendarCapability>;
   readonly days: NarrationProps["days"];
 }) {
-  const { appearance, calendar } = capabilities;
-  const isDark = useSyncExternalStore(appearance.subscribe, appearance.mode) === "dark";
+  const isDark = useSyncExternalStore(capabilities.appearance.subscribe, capabilities.appearance.mode) === "dark";
   const totals = new Map<string, number>();
   for (const { people } of days) {
     for (const { person, cost } of people) totals.set(person, (totals.get(person) ?? 0) + cost);
@@ -48,14 +47,14 @@ export function NarrationChart({
   if (others.length > 0) {
     parts.push({ name: "Other people", people: others, color: ChartPalette.semantic("Disabled", isDark) });
   }
-  const starts = days.map(({ day }) => ({ day, start: calendar.startOf(day) }));
+  const starts = days.map(({ day }) => ({ day, start: capabilities.calendar.startOf(day) }));
   /** The day of a place on the axis. */
   const dayAt = (time: number): string => dayText(starts.findLast(({ start }) => start <= time)?.day ?? "");
   const data = parts.map((part) => ({
     name: part.name,
     color: part.color,
     data: days.map(({ day, people: of }): [number, number] => [
-      calendar.startOf(day),
+      capabilities.calendar.startOf(day),
       of.reduce((sum, { person, cost }) => (part.people.includes(person) ? sum + cost : sum), 0),
     ]),
   }));
