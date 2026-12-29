@@ -1,7 +1,7 @@
 //! The log of a run: its lines, each with its time and its step.
 //!
-//! The server writes the new lines of a run that runs each second (`show` of the queue), and the last ones with its
-//! end: a row of `run_log` for each line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
+//! The task of a run adds the lines, and the queue writes them: the new ones each second (`show`), and the last ones with
+//! the end of the run (`end`). A row of `run_log` is a line. After the end, the queue moves the log to the bucket: the object `logs/<hash>`.
 //! The page of a run reads the lines, while the run runs and after its end.
 //!
 //! The code of a video can print anything. So a line loses its terminal colours and its control characters, and the log

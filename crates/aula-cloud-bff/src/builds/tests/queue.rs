@@ -10,9 +10,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use aula_cloud_contract::LogLevel;
-use aula_cloud_git_build::queue::start;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::log;
 use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::Run;
 use serde_json::{Value, json};
@@ -21,7 +21,7 @@ use tokio::time::sleep;
 use url::Url;
 
 use super::support::{BUILT, SOON, processes, until, video_theme};
-use super::{ANA, Install, Limits, git_limits, git_settings, limits};
+use super::{ANA, Install, Limits, git_build, git_limits, git_settings, limits};
 use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
@@ -142,11 +142,6 @@ impl Install {
         self.server.store.build(self.build(commit, n).await).await.unwrap().unwrap()
     }
 
-    pub async fn stop_queue(&mut self) {
-        self.queue.abort();
-        assert!((&mut self.queue).await.unwrap_err().is_cancelled());
-    }
-
     /// Each run in the order of the rows: its commit, its number and its state.
     async fn states(&self) -> Vec<(String, i64, String)> {
         let rows = r#"SELECT "commit", (SELECT COUNT(*) FROM runs AS before WHERE before.task = runs.task AND before.id <= runs.id), state
@@ -208,7 +203,7 @@ async fn a_killed_server_loses_no_build() {
 
     // It is lost too: there is no third one, and the others run in their order.
     install.kill(other);
-    install.queue = start(&install.git_build).await;
+    install.start_queue();
     for commit in [&second, &third] {
         assert_eq!(install.ended(install.build(commit, 1).await).await.0, "Failed");
     }
@@ -269,7 +264,7 @@ async fn a_stopped_server_leaves_its_build_at_the_top_of_the_queue() {
         let next = [install.build(&first, n + 1).await, install.build(&second, 1).await];
         assert_eq!(waiting, [(next[0], Some(1)), (next[1], Some(2))]);
     }
-    install.queue = start(&install.git_build).await;
+    install.start_queue();
     install.runs(&first, 4).await;
     // The builds of the queue do not count for the limit of the person.
     install.fakes.files.insert("more.txt".to_owned(), String::new());
@@ -295,7 +290,7 @@ async fn a_stopped_server_does_not_wait_for_a_speech_server() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_builds_start_in_the_order_of_their_places() {
     let mut install = Install::new(4).await;
-    install.occupy().await;
+    install.stop_queue().await;
     // Each build fails at once.
     install.narrator("aula/dora-pt");
     let mut commits = Vec::new();
@@ -338,7 +333,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     let places = expected(&[three, two, one, four]);
     assert_eq!(waiting().await, places);
 
-    install.free().await;
+    install.start_queue();
     for (commit, n) in [(three, 1), (two, 2), (one, 1), (four, 1)] {
         assert_eq!(install.ended(install.build(commit, n).await).await.0, "Failed");
     }
@@ -358,13 +353,13 @@ async fn the_builds_start_in_the_order_of_their_places() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     let mut install = Install::new(10).await;
-    install.occupy().await;
+    install.stop_queue().await;
     // Each build fails at once.
     install.narrator("aula/dora-pt");
     let commit = install.push().await;
     // The queue starts the build, and then its task cannot open the log.
     install.sql("ALTER TABLE run_log RENAME TO away").await;
-    install.free().await;
+    install.start_queue();
     let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
     until(SOON, "the start of the build", async || install.states().await == [row(1, "running")])
         .await;
@@ -378,6 +373,120 @@ async fn a_build_whose_task_cannot_write_its_end_starts_again() {
     assert!(error.ends_with(AGAIN), "{error}");
     assert_eq!(install.ended(install.build(&commit, 2).await).await.0, "Failed");
     assert_eq!(install.states().await, [row(1, "stopped"), row(2, "failed")]);
+}
+
+/// The work passes, and its end cannot be written: the run gives nothing, and the next one makes the build.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_passed_and_has_no_end_starts_again() {
+    let install = Install::new(10).await;
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
+    let commit = install.push().await;
+    let first = install.build(&commit, 1).await;
+    until(BUILT, "a request for speech", async || install.asked() > 0).await;
+    install.sql("ALTER TABLE run_log RENAME TO away").await;
+    install.fakes.shared.unspoken.send_replace(None);
+    // The end of the work removes its folder.
+    until(BUILT, "the end of the work", async || {
+        fs::read_dir(install.work()).unwrap().count() == 0
+    })
+    .await;
+    sleep(Duration::from_secs(2)).await;
+    let row = |n: i64, state: &str| (commit.clone(), n, state.to_owned());
+    assert_eq!(install.states().await, [row(1, "running")]);
+    assert_eq!(install.build_row(&commit, 1).await.site, None);
+
+    install.sql("ALTER TABLE away RENAME TO run_log").await;
+    let (state, error) = install.ended(first).await;
+    assert_eq!(state, "Stopped");
+    assert!(error.ends_with(AGAIN), "{error}");
+    assert_eq!(install.ended(install.build(&commit, 2).await).await.0, "Passed");
+    assert_eq!(install.states().await, [row(1, "stopped"), row(2, "passed")]);
+}
+
+/// The server stops after a log is in the bucket and before its rows are gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_log_that_moved_with_no_end_moves_again() {
+    let mut install = Install::new(10).await;
+    // The build fails at once.
+    install.narrator("aula/dora-pt");
+    let id = install.build(&install.push().await, 1).await;
+    assert_eq!(install.ended(id).await.0, "Failed");
+    install.kept_logs().await;
+    install.stop_queue().await;
+    let database = install.server.store.database.clone();
+    let hash = async || -> Option<String> {
+        let hash = sqlx::query_scalar("SELECT log FROM runs WHERE id = $1").bind(id.key());
+        hash.fetch_one(&database).await.unwrap()
+    };
+    let (moved, text) = (hash().await, install.log(id).await);
+    assert!(moved.is_some() && !text.is_empty());
+
+    let lines = log::read(&install.server.store, id, 0).await.unwrap();
+    let mut change = database.begin().await.unwrap();
+    log::write(&mut change, id, lines).await.unwrap();
+    sqlx::raw_sql("UPDATE runs SET log = NULL").execute(&mut *change).await.unwrap();
+    change.commit().await.unwrap();
+    install.start_queue();
+    install.kept_logs().await;
+    assert_eq!((hash().await, install.log(id).await), (moved, text));
+}
+
+/// The lines of one run cannot be written. The other runs start, show their lines and end.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_with_an_error_at_each_look_does_not_stop_the_queue() {
+    let two = 2.try_into().unwrap();
+    let mut install =
+        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits(10) })
+            .await;
+    install.sql("ALTER TABLE run_log ADD CHECK (text NOT LIKE '%not a line%')").await;
+    let bad = format!("console.log(\"not a line\"); {SLOW}");
+    let good = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(&bad)).unwrap();
+    let bad = install.push().await;
+    until(BUILT, "the code of the video", async || !processes(&install.work()).is_empty()).await;
+
+    install.fakes.shared.unspoken.send_replace(Some(("", None)));
+    install.fakes.files.insert("video-theme.ts".to_owned(), good);
+    let good = install.push().await;
+    let id = install.build(&good, 1).await;
+    until(BUILT, "the lines of the other build", async || {
+        install.log(id).await.contains("spoke 0/3 sentences")
+    })
+    .await;
+    install.fakes.shared.unspoken.send_replace(None);
+    assert_eq!(install.ended(id).await, ("Passed".to_owned(), String::new()));
+    install.kept_logs().await;
+    let row = |commit: &str, state: &str| (commit.to_owned(), 1, state.to_owned());
+    assert_eq!(install.states().await, [row(&bad, "running"), row(&good, "passed")]);
+    // Its programs run, and its row does not have that step.
+    assert!(!processes(&install.work()).is_empty());
+    assert_ne!(install.build_row(&bad, 1).await.step.as_deref(), Some("build"));
+}
+
+/// Four builds wait, and two have a place.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_that_waits_starts_when_another_one_ends() {
+    let two = 2.try_into().unwrap();
+    let mut install =
+        Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits(10) })
+            .await;
+    install.stop_queue().await;
+    let mut commits = Vec::new();
+    for at in 0..4 {
+        install.fakes.files.insert("push.txt".to_owned(), at.to_string());
+        commits.push(install.push().await);
+    }
+    install.start_queue();
+    for commit in &commits {
+        assert_eq!(install.ended(install.build(commit, 1).await).await.0, "Passed");
+    }
+    // For each build, in the order of the starts: its commit, and how many ran at its start, with itself.
+    let rows = r#"SELECT "commit", (SELECT COUNT(*) FROM runs AS other
+                    WHERE other.started_at <= runs.started_at AND other.ended_at > runs.started_at)
+                  FROM builds JOIN runs USING (task) ORDER BY started_at"#;
+    let rows: Vec<(String, i64)> =
+        sqlx::query_as(rows).fetch_all(&install.server.store.database).await.unwrap();
+    let (started, at_once): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+    assert_eq!((started, at_once), (commits, vec![1, 2, 2, 2]));
 }
 
 #[tokio::test(flavor = "multi_thread")]

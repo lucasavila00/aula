@@ -2205,7 +2205,7 @@ async fn the_activity_of_all_projects() {
     }
 
     // Three pushes, and what follows each one.
-    aula_cloud_git_build::queue::start(&install.git_build).await;
+    aula_cloud_git_build::queue::start(&install.git_build);
     install.clone_of("course").await;
     let project = install.id("course").await;
     let (mut run, mut title, mut page) = (0, String::new(), String::new());
