@@ -445,10 +445,15 @@ async fn a_run_with_an_error_at_each_look_does_not_stop_the_queue() {
     let mut install =
         Install::with(limits(10), git_build::Limits { builds_at_once: two, ..git_limits(10) })
             .await;
-    install.sql("ALTER TABLE run_log ADD CHECK (text NOT LIKE '%not a line%')").await;
-    let bad = format!("console.log(\"not a line\"); {SLOW}");
-    let good = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(&bad)).unwrap();
+    install.stop_queue().await;
+    let good = install.fakes.files.insert("video-theme.ts".to_owned(), video_theme(SLOW)).unwrap();
     let bad = install.push().await;
+    // From its first look, the queue can write no line of this run. `NOT VALID`: the row of the push stays.
+    let run = install.build(&bad, 1).await.key();
+    let check = format!("ALTER TABLE run_log ADD CHECK (run <> {run}) NOT VALID");
+    let database = &install.server.store.database;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(check)).execute(database).await.unwrap();
+    install.start_queue();
     until(BUILT, "the code of the video", async || !processes(&install.work()).is_empty()).await;
 
     install.fakes.shared.unspoken.send_replace(Some(("", None)));
@@ -464,9 +469,9 @@ async fn a_run_with_an_error_at_each_look_does_not_stop_the_queue() {
     install.kept_logs().await;
     let row = |commit: &str, state: &str| (commit.to_owned(), 1, state.to_owned());
     assert_eq!(install.states().await, [row(&bad, "running"), row(&good, "passed")]);
-    // Its programs run, and its row does not have that step.
+    // Its programs run, and no look wrote its step.
     assert!(!processes(&install.work()).is_empty());
-    assert_ne!(install.build_row(&bad, 1).await.step.as_deref(), Some("build"));
+    assert_eq!(install.build_row(&bad, 1).await.step, None);
 }
 
 /// Four builds wait, and two have a place.
