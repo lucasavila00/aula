@@ -449,7 +449,7 @@ The speech server says what each new sentence costs. aula-cloud adds the costs o
 
 When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, its setting, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
 
-The MCP tool `voices` says how many dollars the person has left.
+The page **Narration** of the web app shows a person how much of each limit they used, and what each of their sentences cost. An admin sees the sentences of all the people. The MCP tool `voices` says how many dollars the person has left.
 
 ### Move from one speech server to another
 

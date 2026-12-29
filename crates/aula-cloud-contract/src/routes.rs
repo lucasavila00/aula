@@ -142,6 +142,10 @@ aula_inertia::routes! {
         // The activity.
         page "/{org}/activity" => ACTIVITY(path: OrgPath, query: SearchQuery) -> ActivityProps;
         action "/{org}/actions/activity/show" => SHOW_ACTIVITY(path: OrgPath, body: ShowActivity);
+
+        // The use of the voices that cost money.
+        page "/{org}/narration" => NARRATION(path: OrgPath, query: NarrationQuery) -> NarrationProps;
+        action "/{org}/actions/narration/show" => SHOW_NARRATION(path: OrgPath, body: ShowNarration);
     }
 
     // What only an admin can do.

@@ -1,0 +1,56 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT day AS \"day!\", email, voice, cost AS \"cost!\"\n               FROM (SELECT (at AT TIME ZONE 'UTC')::DATE AS day, person, voice, SUM(cost_microdollars)::BIGINT AS cost\n                 FROM speech_calls\n                 WHERE org = $1 AND ($2::TEXT IS NULL OR person = $2) AND cost_microdollars > 0 AND at >= $3\n                 GROUP BY day, person, voice) sums\n                 JOIN people ON people.id = person",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "voice",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "speech_calls",
+            "name": "voice"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "cost!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d3a9f0ac405af1af930715f857debeaa740dc649220134c989018356c3d5c102"
+}

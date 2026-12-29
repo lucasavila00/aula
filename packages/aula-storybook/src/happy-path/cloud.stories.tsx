@@ -26,6 +26,7 @@ import {
   video,
 } from "./data.ts";
 import { modeOf, StorySteps } from "./overview.tsx";
+import { narration } from "./narration.ts";
 import { people } from "./people.ts";
 import { PROJECT_NAME } from "./team.ts";
 import { nextParagraph, openWriting, PLAYING, VideoPage } from "./video-page.tsx";
@@ -62,6 +63,7 @@ export const Overview: Story = {
         Version,
         Settings,
         Activity,
+        Narration,
         People,
         VideoCard,
         VideoCardIssue,
@@ -156,6 +158,10 @@ export const Settings = {
 export const Activity = {
   name: "Activity",
   render: () => <ActivityPage view="mine" from={0} />,
+} satisfies Story;
+export const Narration = {
+  name: "Narration",
+  render: () => <PageStory component={pages.Narration} name="Narration" props={{ ...narration, ...bag }} />,
 } satisfies Story;
 export const People = {
   name: "People",

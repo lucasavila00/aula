@@ -67,7 +67,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/drafts?q=<text>`, `P/history?q=<text>` | The drafts and the versions that match the text of the search. The browser finds them. |
-| `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/people?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
+| `P/downloads?q=<text>`, `P/runs?q=<text>`, `<org>/runs?q=<text>`, `<org>/activity?q=<text>`, `<org>/narration?q=<text>`, `<org>/people?q=<text>` | The rows that match the text of the search. The server finds them, except those of the queue of the runs. |
 | `<the page of a video>?q=<text>` | The video, with the issues below it that match the text of the search. A stranger does not see the issues, and the text does nothing. |
 | `P/issues`, `P/issues?q=<text>` | The issues of the videos: the open ones, or the closed ones. With `q`, those that match the text of the search. The server finds them. |
 | `P/changes/<video>/<branch>`                                              | Video changes in a draft                                                  |
@@ -82,6 +82,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/drafts`, `<org>/drafts?q=<text>` | The open drafts of all the projects that are not archived. With `q`, those that match the text of the search. The browser finds them. |
 | `<org>/issues`, `<org>/issues?q=<text>` | The open issues of the same projects. With `q`, those that match the text of the search. The server finds them. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
+| `<org>/narration`, `<org>/narration?person=<id>` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An admin sees those of all the people, or of the one with this [id](stored-data.md#people). Another person always sees only their own ones. |
 | `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |

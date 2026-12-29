@@ -56,6 +56,7 @@ import type {
   OrgDraftsProps,
   OrgIssuesProps,
   Level,
+  NarrationProps,
   PeopleProps,
   PersonRow,
   ProjectHead,
@@ -122,7 +123,14 @@ import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";
 import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { type ListSearch, SEARCH_VISIT, usePageSearch, useServerChoice, useServerSearch } from "./use-list-search.ts";
+import {
+  type ListSearch,
+  SEARCH_VISIT,
+  usePageSearch,
+  useServerChoice,
+  useServerFilter,
+  useServerSearch,
+} from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -131,6 +139,7 @@ import { CommitsTable } from "./commits-table.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { MoreMenu } from "./more-menu.tsx";
+import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
 import { RunReport } from "./run-report.tsx";
@@ -289,13 +298,13 @@ function PageTabs<Id extends string>({
   );
 }
 
-type HomeTab = "projects" | "drafts" | "issues" | "activity" | "people" | "runs";
+type HomeTab = "projects" | "drafts" | "issues" | "activity" | "narration" | "people" | "runs";
 
 /** The number of the open items of a tab. With none, the tab has no number. */
 const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
   count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
 
-/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, and Activity, then People
+/** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and Narration, then People
  * for an admin, and Runs with code mode on. The tab of this page stays when a person turns
  * code mode off on it. */
 function HomeTabs({
@@ -326,6 +335,7 @@ function HomeTabs({
       counter: counterOf("Issues", openItems.issues),
     },
     { id: "activity", link: { to: "/{org}/activity", params: { org } }, label: "Activity" },
+    { id: "narration", link: { to: "/{org}/narration", params: { org } }, label: "Narration" },
   ];
   if (level === "admin") tabs.push({ id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" });
   if (codeMode || current === "runs")
@@ -1885,6 +1895,87 @@ export function Activity({
   );
 }
 
+/** The choice of an admin that is no person. The id of a person is a UUID. */
+const EVERYONE = "everyone";
+
+/** The page Narration: what is left of the plan of the person, the cost of each day and of each voice, and the sentences. An admin
+ * chooses whose use it shows, but the plan is always their own. */
+export function Narration({
+  capabilities,
+  bar,
+  head,
+  org,
+  orgName,
+  openItems,
+  plan,
+  people,
+  person,
+  days,
+  voices,
+  calls,
+}: NarrationProps & {
+  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
+}) {
+  const {
+    search,
+    value: chosen,
+    onChange: choose,
+  } = useServerFilter<string>(capabilities, "Search sentences", person ?? EVERYONE, (ask) => ({
+    to: "/{org}/narration",
+    params: { org },
+    search: { person: people == null || ask.view === EVERYONE ? null : ask.view, q: ask.q },
+  }));
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <HomeHead
+        capabilities={capabilities}
+        org={org}
+        orgName={orgName}
+        openItems={openItems}
+        bar={bar}
+        current="narration"
+        title="Narration"
+      />
+      <Plan capabilities={capabilities} plan={plan} />
+      {people != null && people.others.length > 0 && (
+        <Select
+          aria-label="Whose use"
+          className="w-80 upto640:w-full"
+          items={{
+            [EVERYONE]: "Everyone",
+            [people.me]: "Mine",
+            ...Object.fromEntries(people.others.map(({ id, email }) => [id, email])),
+          }}
+          value={chosen}
+          onValueChange={(next) => {
+            if (next != null && next !== chosen) choose(next);
+          }}
+        />
+      )}
+      {voices.length > 0 && <CostOfDays capabilities={capabilities} days={days} voices={voices} />}
+      <section aria-label="Sentences" className="flex flex-col gap-3">
+        <ListHead heading="Sentences" search={search} />
+        {calls.items.length === 0 ? (
+          <EmptyList search={search} what="sentence" title="No sentence yet" />
+        ) : (
+          <CallsTable capabilities={capabilities} calls={calls.items} hasPerson={people != null} words={search.words} />
+        )}
+        <PageAfterControls
+          page={calls}
+          onCursor={(cursor) =>
+            void capabilities.inertia.post(
+              "/{org}/actions/narration/show",
+              { org },
+              { query: { person: people == null ? null : person, ...search.query }, cursor },
+              { only: ["calls"], preserveScroll: true, preserveState: true },
+            )
+          }
+        />
+      </section>
+    </Shell>
+  );
+}
+
 /** The names of the levels, in the order of the select. */
 const LEVELS: Readonly<Record<Level, string>> = { admin: "Admin", write: "Write" };
 
@@ -2826,6 +2917,7 @@ export const pages = {
   Runs,
   ProjectRuns,
   Activity,
+  Narration,
   People,
   Issues,
   Run,

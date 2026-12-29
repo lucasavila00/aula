@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_contract::{ChangeSpan, ChangeState, Finding, Start, Writing};
+use aula_contract::{ChangeSpan, ChangeState, Dollars, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -383,6 +383,36 @@ pub enum ActivityView {
     All,
 }
 
+/// The time of a limit in dollars. It ends now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum PlanPeriod {
+    Hour,
+    Day,
+    Week,
+}
+
+/// How a sentence got its sound.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum SpeechResult {
+    /// The speech server spoke it.
+    New,
+    /// The install had its sound.
+    Cached,
+    /// It got none: the answer was an error.
+    Failed,
+}
+
+/// Shows another page of the sentences on the page Narration. It changes nothing on the server.
+#[derive(Deserialize, TS)]
+pub struct ShowNarration {
+    /// The query of the page.
+    pub query: NarrationQuery,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. `null`: the first page.
+    pub cursor: Option<String>,
+}
+
 /// Shows another page of the people. It changes nothing on the server. Only an admin can.
 #[derive(Deserialize, TS)]
 pub struct ShowPeople {
@@ -477,6 +507,7 @@ components! {
     "Activity": ActivityProps,
     "OrgDrafts": OrgDraftsProps,
     "OrgIssues": OrgIssuesProps,
+    "Narration": NarrationProps,
     "People": PeopleProps,
     "Run": RunProps,
     "Issues": IssuesProps,
@@ -617,6 +648,17 @@ pub struct VideoQuery {
 pub struct DownloadsQuery {
     /// Only this download, by its number.
     pub download: Option<i64>,
+    /// The text of the search.
+    pub q: Option<String>,
+}
+
+/// The query of the page Narration.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct NarrationQuery {
+    /// Only the sentences of the person with this id. An admin with no such query sees those of all the people. Each other
+    /// person sees only their own ones, also with the id of another person here.
+    pub person: Option<String>,
     /// The text of the search.
     pub q: Option<String>,
 }
@@ -1895,6 +1937,92 @@ data! {
         pub href: Option<String>,
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
+    }
+    /// The page Narration: the use of the voices that cost money. A person sees their own use, and an admin that of all the
+    /// people of the organization.
+    pub struct NarrationProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The address of the organization.
+        pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
+        pub open_items: OpenItems,
+        /// What the signed-in person used in the last hour, the last day and the last week, in all the organizations.
+        pub plan: Vec<PlanUse>,
+        /// The people that an admin can choose. Null: the person is no admin.
+        pub people: Option<Speakers>,
+        /// The id of the person whose use the page shows. Null: that of all the people.
+        pub person: Option<String>,
+        /// The last 30 days of UTC, the oldest first.
+        pub days: Vec<DayCost>,
+        /// The cost of each voice in these days, the highest first. A voice that cost nothing is not here.
+        pub voices: Vec<VoiceCost>,
+        /// The sentences, newest first.
+        pub calls: PageAfter<SpeechCall>,
+    }
+    /// What a person used of one of their limits in dollars.
+    pub struct PlanUse {
+        pub period: PlanPeriod,
+        pub used: Dollars,
+        pub limit: Dollars,
+        /// The time when the person can use more: `2026-12-18T14:05:00.000Z`. Null: the limit is not reached.
+        pub again: Option<String>,
+    }
+    /// The people whose use an admin can choose.
+    pub struct Speakers {
+        /// The id of the admin.
+        pub me: String,
+        /// Each other person who asked for a sentence in the organization, in the order of their emails.
+        pub others: Vec<Speaker>,
+    }
+    /// A person who asked for a sentence.
+    pub struct Speaker {
+        pub id: String,
+        pub email: String,
+    }
+    /// The cost of one day.
+    pub struct DayCost {
+        /// The day in UTC: `2026-12-18`.
+        pub day: String,
+        /// The cost of each person who used money on this day, in the order of their emails.
+        pub people: Vec<PersonCost>,
+    }
+    /// What one person used.
+    pub struct PersonCost {
+        /// The email of the person.
+        pub person: String,
+        pub cost: Dollars,
+    }
+    /// What one voice cost.
+    pub struct VoiceCost {
+        /// The id of the voice: `acme/zoey`.
+        pub voice: String,
+        pub cost: Dollars,
+    }
+    /// One sentence that a build or a narration URL asked for.
+    pub struct SpeechCall {
+        /// The time of the answer: `2026-12-18T14:05:00.000Z`.
+        pub time: String,
+        /// The email of the person.
+        pub person: String,
+        /// The id of the voice.
+        pub voice: String,
+        pub text: String,
+        pub from: SpeechFrom,
+        pub result: SpeechResult,
+        pub cost: Dollars,
+    }
+    /// What asked for a sentence.
+    #[serde(tag = "kind")]
+    pub enum SpeechFrom {
+        /// A narration URL.
+        Computer,
+        /// A build. With code mode on, `Run 418` and the page of the run. With code mode off, the name and the page of the
+        /// project.
+        Build { name: String, href: String },
+        /// A build of an archived project that the person cannot read.
+        Hidden,
     }
     /// The page of the people, only for an admin: each person who signed in, in the order of their emails.
     pub struct PeopleProps {

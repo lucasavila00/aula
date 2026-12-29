@@ -7,6 +7,9 @@ export interface Calendar {
   readonly local: (time: string) => string;
   /** The days of now in that zone, each as `2026-12-22`. */
   readonly days: () => { readonly today: string; readonly yesterday: string };
+  /** The start of the day `date` (`2026-12-22`) on the clock of the browser, in milliseconds since 1970: a chart puts its days
+   * there. */
+  readonly startOf: (date: string) => number;
 }
 
 const DAY_MS = 86_400_000;
@@ -23,5 +26,7 @@ export function calendar(page: Pick<typeof window, "Date">, now: () => number, z
       const yesterday = new page.Date(page.Date.parse(today) - DAY_MS).toISOString().slice(0, 10);
       return { today, yesterday };
     },
+    // A date and a time with no zone are those of the browser.
+    startOf: (date) => page.Date.parse(`${date}T00:00`),
   };
 }

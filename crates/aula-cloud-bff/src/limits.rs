@@ -3,6 +3,8 @@
 
 use std::fmt::Display;
 
+use aula_cloud_contract::{PlanPeriod, PlanUse};
+use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_contract::Dollars;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -17,7 +19,7 @@ struct SpeechLimit {
     most: Dollars,
     /// Its name in the settings.
     setting: &'static str,
-    period: &'static str,
+    period: PlanPeriod,
     hours: i32,
 }
 
@@ -34,6 +36,16 @@ impl SpeechUse {
     pub const fn left(&self) -> Dollars {
         self.limit.most.left_after(self.used)
     }
+
+    /// Its bar on the page Narration.
+    pub fn bar(&self) -> PlanUse {
+        PlanUse {
+            period: self.limit.period,
+            used: self.used,
+            limit: self.limit.most,
+            again: self.again.map(|again| iso(next_minute(again))),
+        }
+    }
 }
 
 /// The three limits of a person: the hour, the day and the week. Each person has those of the settings.
@@ -42,19 +54,19 @@ const fn speech_limits(limits: &Limits) -> [SpeechLimit; 3] {
         SpeechLimit {
             most: limits.speech_dollars_per_person_per_hour,
             setting: "speechDollarsPerPersonPerHour",
-            period: "one hour",
+            period: PlanPeriod::Hour,
             hours: 1,
         },
         SpeechLimit {
             most: limits.speech_dollars_per_person_per_day,
             setting: "speechDollarsPerPersonPerDay",
-            period: "one day",
+            period: PlanPeriod::Day,
             hours: 24,
         },
         SpeechLimit {
             most: limits.speech_dollars_per_person_per_week,
             setting: "speechDollarsPerPersonPerWeek",
-            period: "one week",
+            period: PlanPeriod::Week,
             hours: 7 * 24,
         },
     ]
@@ -102,10 +114,14 @@ pub async fn no_speech(server: &Server, person: &Person) -> Result<Option<String
     else {
         return Ok(None);
     };
+    let period = match limit.period {
+        PlanPeriod::Hour => "one hour",
+        PlanPeriod::Day => "one day",
+        PlanPeriod::Week => "one week",
+    };
     Ok(Some(format!(
-        "Speech limit reached: {} in {} ({}). {} used {}. Try again after {}.",
+        "Speech limit reached: {} in {period} ({}). {} used {}. Try again after {}.",
         limit.most.for_person(),
-        limit.period,
         limit.setting,
         person.email,
         used.for_person(),
@@ -113,9 +129,14 @@ pub async fn no_speech(server: &Server, person: &Person) -> Result<Option<String
     )))
 }
 
-/// The minute after `time`: the text has no seconds, and the person must not try too early.
+/// The minute after `time`: a person reads no seconds, and must not try too early.
+fn next_minute(time: DateTime<Utc>) -> DateTime<Utc> {
+    time + TimeDelta::minutes(1)
+}
+
+/// The text of [`next_minute`].
 fn minute(time: DateTime<Utc>) -> impl Display {
-    (time + TimeDelta::minutes(1)).format("%H:%M UTC on %-d %B")
+    next_minute(time).format("%H:%M UTC on %-d %B")
 }
 
 /// Why `person` can start no build now: the builds of the hour, or the speech, which a build can need. A push and a retry of a

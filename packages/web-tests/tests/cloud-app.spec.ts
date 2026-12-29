@@ -23,6 +23,7 @@ import type {
   OrgDraftsProps,
   OrgIssuesProps,
   OrgsProps,
+  NarrationProps,
   PeopleProps,
   ProjectProps,
   ProjectRunsProps,
@@ -153,6 +154,8 @@ const {
   activityFrom: (view: ActivityView, start: number, q?: string | null | undefined) => ActivityProps;
   noActivity: (view: ActivityView) => ActivityProps;
 } = await happyPath("activity");
+const { narration, narrationPlain }: Record<"narration" | "narrationPlain", NarrationProps> =
+  await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const {
   homeOfBen,
@@ -1059,6 +1062,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     "activity-all-older": ["Activity", plain(activityFrom("all", 10))],
     "org-drafts": ["OrgDrafts", plain(orgDrafts)],
     "org-issues": ["OrgIssues", plain(orgIssues)],
+    narration: ["Narration", narrationPlain],
     people: ["People", plain(people)],
     video: ["Video", plain(videoIssues)],
     "video-draft": ["Video", plain(videoOfOpenDraft)],
@@ -1228,6 +1232,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     activity: ["Activity", activityFrom("mine", 0), home],
     "org-drafts": ["OrgDrafts", orgDrafts, home],
     "org-issues": ["OrgIssues", orgIssues, home],
+    narration: ["Narration", narration, home],
     people: ["People", people, home, "Admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
@@ -1393,6 +1398,7 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
     "/acme/activity": ["Activity", activityFrom("all", 10)],
     "/acme/drafts": ["OrgDrafts", orgDrafts],
     "/acme/issues": ["OrgIssues", orgIssues],
+    "/acme/narration": ["Narration", narration],
     "/acme/people": ["People", people],
     "/acme/runs": ["Runs", allRuns],
     [project]: ["Project", projectCodeModeOff],
@@ -1679,6 +1685,53 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(field).toBeFocused();
   await expect(page.getByText("1–10 of 24")).toBeVisible();
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
+});
+
+/** The page Narration with the use of `person`, and the sentences that have `q`. */
+const narrationOf = (person: string | null | undefined, q: string): NarrationProps => {
+  const items = narration.calls.items.filter(
+    (call) => (person == null || call.person === person) && call.text.includes(q),
+  );
+  return { ...narration, person, calls: { items, previousCursor: null, nextCursor: "after:1" } };
+};
+
+test("the person and the search of the page Narration are in the address together, and each page of the list keeps them", async ({
+  page,
+}) => {
+  const [NARRATION, SHOW, BEN] = ["/acme/narration", "/acme/actions/narration/show", "ben@acme.test"];
+  const asked: unknown[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [NARRATION]: { component: "Narration", props: (query) => narrationOf(query.get("person"), query.get("q") ?? "") },
+      [SHOW]: {
+        component: "Narration",
+        props: (_, body) => {
+          asked.push(body);
+          return narrationOf(BEN, "Equity");
+        },
+        url: `${NARRATION}?person=${encodeURIComponent(BEN)}&q=Equity`,
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(NARRATION, server.url).href);
+  const rows = page.getByRole("row").filter({ has: page.getByRole("cell") });
+  await expect(rows).toHaveCount(10);
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("combobox", { name: "Whose use" }).click();
+  await page.getByRole("option", { name: BEN }).click();
+  await expect(rows).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search sentences" }).fill("Equity");
+  const query = () => Object.fromEntries(new URL(page.url()).searchParams);
+  await expect.poll(query).toEqual({ person: BEN, q: "Equity" });
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect.poll(() => asked).toEqual([{ query: { person: BEN, q: "Equity" }, cursor: "after:1" }]);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Whose use" })).toContainText(BEN);
+  await page.getByRole("combobox", { name: "Whose use" }).click();
+  await page.getByRole("option", { name: "Everyone" }).click();
+  await expect.poll(query).toEqual({ q: "Equity" });
 });
 
 test("the search of the issues of a project keeps the choice, and reads the two options", async ({ page }) => {
@@ -2378,11 +2431,11 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
   // The sounds wait. The player has its times.
-  const narration = Promise.withResolvers<undefined>();
+  const sounds = Promise.withResolvers<undefined>();
   await using media = await mediaServer(
     () => appUrl,
     () => true,
-    { head: 0, rest: () => narration.promise },
+    { head: 0, rest: () => sounds.promise },
   );
   // The paragraphs of the second chapter of the video. The issue is on the last one.
   const chapter = "a-steady-pace";
@@ -2429,7 +2482,7 @@ test("a jump to an issue before the narration is there stays at its paragraph wh
   await page.getByRole("button", { name: "Go to 1:00" }).click();
   await expect.poll(position).toBeGreaterThan(0);
   const before = { position: await position(), length: await length() };
-  narration.resolve(undefined);
+  sounds.resolve(undefined);
   await expect(main).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   await expect(main).toHaveAttribute("data-playback", "paused");
   // The video has its exact length before its sound loads.

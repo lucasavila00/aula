@@ -149,6 +149,17 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     assert_eq!(costs, [Some("0"), Some(support::COST)]);
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.cost(), Some("0"));
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+    // The page Narration has the new one and the two from the cache.
+    let calls = install.props("/acme/narration").await["calls"]["items"].take();
+    let rows = calls.as_array().unwrap().iter().map(|call| {
+        assert_eq!((&call["voice"], &call["text"]), (&json!(VOICE), &json!(SENTENCE)));
+        assert_eq!(
+            (&call["person"], &call["from"]),
+            (&json!("ana@acme.com"), &json!({ "kind": "computer" }))
+        );
+        (call["result"].as_str().unwrap(), call["cost"].as_f64().unwrap())
+    });
+    assert_eq!(rows.collect::<Vec<_>>(), [("cached", 0.0), ("cached", 0.0), ("new", 0.0041)]);
     // The same sentence for a person with the level `write`, in another organization than that of `seedOrg`.
     let server = &install.server;
     server.add_person("ben", "ben@acme.com").await;
@@ -188,6 +199,20 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         sqlx::query_scalar(of_build).fetch_all(&install.server.store.database).await.unwrap();
     let rows = [("cached 0", SENTENCE), ("new 4100", OTHERS[0]), ("new 4100", OTHERS[1])];
     assert_eq!(of_build, rows.map(|(row, text)| format!("ana {row} {text}")));
+    // A build has the name of its project, and the number of its run with code mode on.
+    let calls = install.props("/acme/narration").await["calls"]["items"].take();
+    let of_project =
+        json!({ "kind": "build", "name": "finance", "href": "/acme/projects/finance" });
+    assert_eq!((calls.as_array().unwrap().len(), &calls[0]["from"]), (3, &of_project));
+    install.sql("UPDATE people SET code_mode = TRUE").await;
+    let calls = install.props("/acme/narration").await["calls"]["items"].take();
+    let run: i64 = sqlx::query_scalar("SELECT run FROM speech_calls LIMIT 1")
+        .fetch_one(&install.server.store.database)
+        .await
+        .unwrap();
+    let of_run = json!({ "kind": "build", "name": format!("Run {run}"), "href": format!("/acme/projects/finance/runs/{run}") });
+    assert_eq!(calls[0]["from"], of_run);
+    install.sql("UPDATE people SET code_mode = FALSE").await;
 
     // Another project with the same sentences pays for none, also with no speech in the asset cache of aula.
     fs::remove_dir_all(builds.join("cache/aula-speech")).unwrap();
@@ -361,6 +386,22 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
         let text = said.text().trim_end();
         assert!(text == before || text == after, "{text}\n{before}");
+        // The bars of the page Narration have the same numbers: the limit that ends last, what she used, and the time.
+        let page = install.props("/acme/narration").await;
+        let full = page["plan"].as_array().unwrap().iter().filter(|bar| !bar["again"].is_null());
+        let full = full.max_by_key(|bar| bar["again"].as_str().unwrap()).unwrap();
+        let (dollars, of) = (&full["used"], &full["limit"]);
+        assert!(limit.starts_with(&format!(
+            "${:.2} in one {}",
+            of.as_f64().unwrap(),
+            full["period"].as_str().unwrap()
+        )));
+        assert_eq!(used, format!("${:.2}", dollars.as_f64().unwrap()));
+        let time =
+            "SELECT to_char($1::TIMESTAMPTZ AT TIME ZONE 'UTC', 'HH24:MI \"UTC on\" FMDD FMMonth')";
+        let time = sqlx::query_scalar(time).bind(full["again"].as_str().unwrap());
+        let time: String = time.fetch_one(&install.server.store.database).await.unwrap();
+        assert!(text.contains(&time) || time == minute(again).await, "{text}\n{time}");
         // A voice of aula is free, and has no row.
         let free = install.asks(&url, "aula/george", SENTENCE).await;
         assert_eq!((free.status, free.cost()), (StatusCode::OK, Some("0")));
