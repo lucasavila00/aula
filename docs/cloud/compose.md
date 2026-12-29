@@ -6,7 +6,7 @@ It is only for tests: the passwords and the secret are public, and only your com
 
 ## What you need
 
-- Linux x64 with Docker Compose, and a CPU that the speech server [supports](https://github.com/lucasavila00/kokoro-native-en).
+- Linux x64 with Docker Compose, on a CPU with AVX2 ([why](https://github.com/lucasavila00/kokoro-native-en#the-cpu-and-the-memory)).
 - The ports 8787, 8082, 5432 and 7070, free.
 - Git and Node 24.4 or later.
 - A clone of this repository.
@@ -30,7 +30,7 @@ In another terminal, in the same folder:
 node packages/dev-scripts/cloud-sample.ts
 ```
 
-The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Daniel of the speech server and George of aula. The speech server is [`kokoro-native-en`](install.md#the-speech-server). If you run it again, it prints the same links.
+The script waits for the app, adds one short video in two voices, and prints the link of each video and of their draft. The voices are Emma of the speech server and George of aula. The speech server is [`kokoro-native-en`](install.md#the-speech-server). If you run it again, it prints the same links.
 
 Open the link of a video, and sign in:
 

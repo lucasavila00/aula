@@ -91,7 +91,7 @@ services:
     stop_grace_period: 30s
 
   kokoro-native-en:
-    image: ghcr.io/lucasavila00/kokoro-native-en@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    image: ghcr.io/lucasavila00/kokoro-native-en@sha256:9e34e3d8b75f16fb798634f585f8e9abb199a9719eea6a8c495cd52a5ccbfa07
     command: ["127.0.0.1:8081", "/voices"]
     network_mode: service:keycloak
     volumes: ["voices:/voices"]

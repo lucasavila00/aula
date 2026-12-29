@@ -424,7 +424,7 @@ The image of the git + build server has `ffmpeg` 8.0 of Alpine Linux, which make
 
 aula-cloud speaks [the voices of aula](../contracts/speech-server.md#the-voices-of-aula) itself, for example `aula/george`. A speech server gives it more voices: each HTTP server with [this API](../contracts/speech-server.md) is one. To use the voices of a provider that you pay, start a small server that calls the provider. It gives [the price of each voice and the cost of each sentence](../contracts/speech-server.md#the-cost) in US dollars.
 
-[`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a free one, with 8 British voices, for example `kokoro/daniel` and `kokoro/emma`. Its README has the CPU that it needs, the size of its download and its licenses. Start it in the network of aula-cloud:
+[`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a free one, with 7 British voices, for example `kokoro/emma`. Use an x86-64 CPU with AVX2. Its README has [the memory that it needs](https://github.com/lucasavila00/kokoro-native-en#the-cpu-and-the-memory) and [the licenses](https://github.com/lucasavila00/kokoro-native-en#licenses) of the server and of its models. Start it in the network of aula-cloud:
 
 ```bash
 docker run --detach --name kokoro-native-en --restart unless-stopped \
@@ -432,7 +432,7 @@ docker run --detach --name kokoro-native-en --restart unless-stopped \
   ghcr.io/lucasavila00/kokoro-native-en
 ```
 
-- When it starts for the first time, it downloads its model and its voices into the volume. The volume needs no backup.
+- When it starts for the first time, it downloads its models and its voices into the volume ([the sizes](https://github.com/lucasavila00/kokoro-native-en#the-downloads)). The volume needs no backup.
 - Set `limits.speechRequestsAtOnce` to the number of requests that the server, or the provider that you pay, permits at the same time.
 - Add it to `speechServers`: `"speechServers": { "kokoro": "http://kokoro-native-en:8080" }`. The container of the git + build server must reach this URL: `localhost` is the container itself.
 - A speech server has no authentication. Keep it in a private network.
