@@ -65,7 +65,8 @@ impl GitBuild {
         by: By<'_>,
     ) -> Result<Copied, Failure> {
         if branch == "main" {
-            return Ok(Copied::Main(self.copy_versions(change, project).await?));
+            let drafts = self.link_ids_of_drafts(change, project).await?;
+            return Ok(Copied::Main(self.copy_versions(change, project, drafts).await?));
         }
         let Some(head) = self.git.draft_head(project, branch).await? else {
             return Ok(Copied::Nothing);

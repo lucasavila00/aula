@@ -308,7 +308,7 @@ mod tests {
             (place.line, place.col)
         };
         assert_eq!(at("theme"), (1, 32));
-        assert_eq!(at("playlists/0/videos/0/localId"), (2, 59));
+        assert_eq!(at("playlists/0/videos/0/localId"), (2, 64));
         assert_eq!(at("playlists/0/videos/0/linkId"), (2, 52));
     }
 

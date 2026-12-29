@@ -201,7 +201,7 @@ pub async fn write_issue(
     _: Request,
     body: WriteIssue,
 ) -> Result<Reply, Reply> {
-    let WriteIssue { address, commit, video, chapter, number, text, back } = body;
+    let WriteIssue { address, commit, local_id, chapter, number, text, back } = body;
     let project = view.unarchived(&address).await?;
     let back = page_of(&app, &back)?;
     let text = match WrittenText::parse(&text, "Write what must change.") {
@@ -214,7 +214,7 @@ pub async fn write_issue(
     let by = Actor::web(&view.member.person.id);
     let issue = NewIssue { commit: &commit, chapter: &chapter, number, text: &text, by };
     let site = app.server.site_of(&project.id, commit.as_str()).await?;
-    let written = match site.as_ref().and_then(|site| site.video(&video)) {
+    let written = match site.as_ref().and_then(|site| site.video(&local_id)) {
         Some(video) => {
             let said = app.server.said(video).await?;
             app.server.write_issue(&project, &said, issue).await?

@@ -101,7 +101,8 @@ impl Examples<'_> {
             Name::DRAFTS => page!(DRAFTS, ProjectPath { org, address }, SearchQuery { q: None }),
             Name::DRAFT => page!(DRAFT, BranchPath { org, address, branch }),
             Name::REVISION_VIDEO => {
-                let params = RevisionVideoPath { org, address, revision: 1, video, branch };
+                let params =
+                    RevisionVideoPath { org, address, revision: 1, local_id: video, branch };
                 page!(REVISION_VIDEO, params, VideoQuery::default())
             }
             Name::DRAFT_VIDEO_CHANGES => {

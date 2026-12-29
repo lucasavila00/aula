@@ -80,8 +80,8 @@
           }
         ],
         "href": "/acme/projects/playlist-added/changes/what-a-bond-is/feature/add-docs",
-        "id": "what-a-bond-is",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs",
+        "localId": "what-a-bond-is",
         "parts": [],
         "seconds": 14.9,
         "state": "added",
@@ -130,8 +130,8 @@
           }
         ],
         "href": "/acme/projects/playlist-added/changes/compound-interest/feature/add-docs",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/compound-interest/feature/add-docs",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
         "state": "same",
@@ -180,8 +180,8 @@
           }
         ],
         "href": "/acme/projects/playlist-added/changes/simple-interest/feature/add-docs",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/simple-interest/feature/add-docs",
+        "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -217,8 +217,8 @@
           }
         ],
         "href": "/acme/projects/playlist-added/changes/your-first-budget/feature/add-docs",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/playlist-added/revisions/1/videos/your-first-budget/feature/add-docs",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

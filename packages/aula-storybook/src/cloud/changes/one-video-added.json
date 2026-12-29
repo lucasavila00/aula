@@ -36,8 +36,8 @@
       }
     ],
     "href": "/acme/projects/one-video-added/changes/first-video/feature/add-docs",
-    "id": "first-video",
     "link": "http://app.test/acme/projects/one-video-added/revisions/1/videos/first-video/feature/add-docs",
+    "localId": "first-video",
     "parts": [],
     "seconds": 8.5,
     "state": "added",

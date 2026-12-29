@@ -209,8 +209,8 @@
           }
         ],
         "href": "/acme/projects/video-replaced/changes/bank-runs/feature/add-docs",
-        "id": "bank-runs",
         "link": "http://app.test/acme/projects/video-replaced/revisions/1/videos/bank-runs/feature/add-docs",
+        "localId": "bank-runs",
         "parts": [],
         "seconds": 46.9,
         "state": "added",
@@ -416,8 +416,8 @@
           }
         ],
         "href": "/acme/projects/video-replaced/changes/the-old-tour/feature/add-docs",
-        "id": "the-old-tour",
         "link": "http://app.test/acme/projects/video-replaced/history/1/videos/the-old-tour",
+        "localId": "the-old-tour",
         "parts": [],
         "seconds": 46.5,
         "state": "removed",

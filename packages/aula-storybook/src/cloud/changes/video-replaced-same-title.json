@@ -209,8 +209,8 @@
           }
         ],
         "href": "/acme/projects/video-replaced-same-title/changes/the-new-tour/feature/add-docs",
-        "id": "the-new-tour",
         "link": "http://app.test/acme/projects/video-replaced-same-title/revisions/1/videos/the-new-tour/feature/add-docs",
+        "localId": "the-new-tour",
         "parts": [],
         "seconds": 46.9,
         "state": "added",
@@ -416,8 +416,8 @@
           }
         ],
         "href": "/acme/projects/video-replaced-same-title/changes/the-old-tour/feature/add-docs",
-        "id": "the-old-tour",
         "link": "http://app.test/acme/projects/video-replaced-same-title/history/1/videos/the-old-tour",
+        "localId": "the-old-tour",
         "parts": [],
         "seconds": 46.5,
         "state": "removed",

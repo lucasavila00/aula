@@ -163,7 +163,7 @@ struct ErrorsInput {
 struct WarningsInput {
     /// The number of the run of a build: draft, project, retry and git push give it.
     run: i64,
-    /// Only the warnings of this video, by its id.
+    /// Only the warnings of this video, by its `localId`.
     video: Option<String>,
     /// Only the warnings of this rule.
     rule: Option<String>,

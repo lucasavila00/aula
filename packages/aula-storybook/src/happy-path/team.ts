@@ -26,8 +26,8 @@ export const HEAD = "684448063a20b5c033111dfe11fb1c431dfc3ead";
 export const TIME = "2026-12-19T14:05:00Z";
 
 /** The path of a video of the revision `revision` of the draft. */
-export const revisionLinkOf = (revision: number, id: string): string =>
-  `/acme/projects/${ADDRESS}/revisions/${String(revision)}/videos/${id}/${BRANCH}`;
+export const revisionLinkOf = (revision: number, localId: string): string =>
+  `/acme/projects/${ADDRESS}/revisions/${String(revision)}/videos/${localId}/${BRANCH}`;
 
 /** The link of a published video. It has the key of the video, and no address. */
 export const videoLinkOf = (address: string, id: string): string =>

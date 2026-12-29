@@ -77,7 +77,7 @@ export const playerFile = (path: string): string => new URL(path, PLAYER_FILES).
 const PUBLISHED = "2026-12-19T15:10:00Z";
 
 type StoryVideo = {
-  readonly id: string;
+  readonly localId: string;
   readonly title: string;
   /** The heading and the seconds of each chapter. */
   readonly chapters: readonly (readonly [heading: string, seconds: number])[];
@@ -101,7 +101,7 @@ const ONBOARDING: readonly StoryPlaylist[] = [
     title: "Your first week",
     videos: [
       {
-        id: "first-day",
+        localId: "first-day",
         title: "Your First Day",
         chapters: [
           ["Before you start", 35.2],
@@ -110,7 +110,7 @@ const ONBOARDING: readonly StoryPlaylist[] = [
         ],
       },
       {
-        id: "plan-the-week",
+        localId: "plan-the-week",
         title: "How We Plan the Week",
         chapters: [
           ["The board", 52.7],
@@ -118,7 +118,7 @@ const ONBOARDING: readonly StoryPlaylist[] = [
         ],
       },
       {
-        id: "bug-report",
+        localId: "bug-report",
         title: "Write a Bug Report That Helps",
         chapters: [
           ["What you did", 38.8],
@@ -127,7 +127,7 @@ const ONBOARDING: readonly StoryPlaylist[] = [
         ],
       },
       {
-        id: "safe-account",
+        localId: "safe-account",
         title: "Keep Your Account Safe",
         chapters: [
           ["One password for each site", 47.3],
@@ -138,10 +138,10 @@ const ONBOARDING: readonly StoryPlaylist[] = [
   },
 ];
 
-const still = (id: string): string => playerFile(`thumbnails/${id}.png`);
-const videoLink = (id: string): string => videoLinkOf(ADDRESS, id);
-const draftLink = (id: string): string => revisionLinkOf(3, id);
-const versionLink = (id: string): string => `/acme/projects/${ADDRESS}/history/3/videos/${id}`;
+const still = (localId: string): string => playerFile(`thumbnails/${localId}.png`);
+const videoLink = (localId: string): string => videoLinkOf(ADDRESS, localId);
+const draftLink = (localId: string): string => revisionLinkOf(3, localId);
+const versionLink = (localId: string): string => `/acme/projects/${ADDRESS}/history/3/videos/${localId}`;
 
 const params = { org: "acme", address: ADDRESS };
 const projectHref = cloudApp.href({ to: "/{org}/projects/{address}", params });
@@ -210,14 +210,14 @@ type Row = VideosProps["projects"][number];
 const playlistsOf = (address: string, playlists: readonly StoryPlaylist[]): Row["playlists"] =>
   playlists.map(({ title, videos }) => ({
     title,
-    videos: videos.map(({ id, title: videoTitle, chapters }) => ({
-      video: id,
+    videos: videos.map(({ localId, title: videoTitle, chapters }) => ({
+      localId,
       title: videoTitle,
       description: null,
       chapters: chapters.length,
       seconds: chapters.reduce((sum, [, seconds]) => sum + seconds, 0),
-      link: videoLinkOf(address, id),
-      still: still(id),
+      link: videoLinkOf(address, localId),
+      still: still(localId),
       lostIssues: 0,
     })),
   }));
@@ -342,19 +342,19 @@ const VERSION_3 = "5b7e2c9a41d80f36e2b19c7d5a04f8e3c61b92d7";
 const idOf = (heading: string): string => heading.toLowerCase().replaceAll(/[^a-z]+/g, "-");
 
 /** The videos of the build of `commit`, each played by `linkOf`. */
-const videosOf = (commit: string, linkOf: (id: string) => string): TabVideos => ({
+const videosOf = (commit: string, linkOf: (localId: string) => string): TabVideos => ({
   commit,
-  videos: VIDEOS.map(({ id, title, chapters }) => {
+  videos: VIDEOS.map(({ localId, title, chapters }) => {
     let start = 0;
     return {
-      id,
+      localId,
       title,
-      link: linkOf(id),
-      still: still(id),
+      link: linkOf(localId),
+      still: still(localId),
       chapters: chapters.map(([heading, seconds]) => {
         const from = start;
         start += seconds;
-        return { id: idOf(heading), heading, start: from, link: linkOf(id) };
+        return { id: idOf(heading), heading, start: from, link: linkOf(localId) };
       }),
       seconds: start,
     };
@@ -506,9 +506,9 @@ export const drafts: BranchesProps = {
 };
 
 /** The video after `VIDEO` in the first playlist. */
-const nextWith = (linkOf: (id: string) => string): VideoProps["next"] => {
+const nextWith = (linkOf: (localId: string) => string): VideoProps["next"] => {
   const next = EXPLAINERS[0]?.videos[1];
-  return next && { title: next.title, link: linkOf(next.id) };
+  return next && { title: next.title, link: linkOf(next.localId) };
 };
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
@@ -517,7 +517,7 @@ export const video = (frame: string): VideoProps => ({
   ...inProject(projectHref),
   commit: VERSION_3,
   draft: null,
-  video: VIDEO,
+  localId: VIDEO,
   title: VIDEO_TITLE,
   frame,
   next: nextWith(videoLink),
@@ -579,7 +579,7 @@ export const videoOfOldRevision =
       ...newest,
       commit: SECOND_COMMIT,
       link: revisionLinkOf(2, VIDEO),
-      next: nextWith((id) => revisionLinkOf(2, id)),
+      next: nextWith((localId) => revisionLinkOf(2, localId)),
       bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
     };
   };
@@ -643,7 +643,7 @@ export const projectLostIssues: ProjectProps = {
   ...project,
   playlists: project.playlists.map((shown, at) => ({
     ...shown,
-    videos: shown.videos.map((one) => ({ ...one, lostIssues: at === 0 && one.video === VIDEO ? 1 : 0 })),
+    videos: shown.videos.map((one) => ({ ...one, lostIssues: at === 0 && one.localId === VIDEO ? 1 : 0 })),
   })),
 };
 

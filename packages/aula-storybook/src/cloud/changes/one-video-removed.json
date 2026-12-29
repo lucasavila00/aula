@@ -92,8 +92,8 @@
       }
     ],
     "href": "/acme/projects/one-video-removed/changes/what-inflation-is/feature/add-docs",
-    "id": "what-inflation-is",
     "link": "http://app.test/acme/projects/one-video-removed/history/1/videos/what-inflation-is",
+    "localId": "what-inflation-is",
     "parts": [],
     "seconds": 23.3,
     "state": "removed",

@@ -539,7 +539,7 @@ pub struct BuiltSite {
 #[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteVideo {
-    /// Its id.
+    /// Its `localId` in `aula.json`. The files of a build name it `id`.
     pub id: String,
     /// Its `linkId` in `aula.json`: the end of its link when it is published.
     pub link_id: String,
@@ -625,7 +625,7 @@ pub struct StoredFile {
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub struct Finding {
-    /// The id of the video. `null`: it is of the project.
+    /// The `localId` of the video. `null`: it is of the project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
     /// The number of the chapter; the title card is 0. `null`: it is of the video or of the project.
@@ -753,7 +753,7 @@ impl NarrationLanguage {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotVideo {
-    /// Its id.
+    /// Its `localId` in `aula.json`. The files of a build name it `id`.
     pub id: String,
     /// Its title.
     pub title: String,

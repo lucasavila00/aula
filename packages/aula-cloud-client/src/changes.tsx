@@ -65,7 +65,7 @@ const CHAPTER_ROW = "border-t border-kumo-hairline py-3 first:border-t-0 first:p
 /** The name of a video, a chapter or a part of the project. */
 const NAME = "min-w-0 font-medium wrap-anywhere text-kumo-strong";
 
-/** The id of a video or of a chapter, for code mode. */
+/** The `localId` of a video or the id of a chapter, for code mode. */
 const Id = ({ children }: { children: string }) => (
   <code className="min-w-0 text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>
 );
@@ -455,7 +455,7 @@ function VideoRow({
               </Collapsible.DefaultTrigger>
             </>
           }
-          ids={codeMode ? [video.id] : null}
+          ids={codeMode ? [video.localId] : null}
           state={video.state}
           line={videoRowLine(video)}
           link={video.link == null ? null : <Watch capabilities={capabilities} link={video.link} />}
@@ -551,7 +551,7 @@ export function VideoChanges({
               <ul>
                 {videos.map((video) => (
                   <VideoRow
-                    key={video.id}
+                    key={video.localId}
                     capabilities={capabilities}
                     video={video}
                     codeMode={codeMode}
@@ -566,8 +566,8 @@ export function VideoChanges({
       {same.length > 0 && (
         <ClosedRowsPart title="Unchanged" count={String(same.length)}>
           <ul>
-            {same.map(({ id, title }) => (
-              <li key={id} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
+            {same.map(({ localId, title }) => (
+              <li key={localId} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
                 {title}
               </li>
             ))}

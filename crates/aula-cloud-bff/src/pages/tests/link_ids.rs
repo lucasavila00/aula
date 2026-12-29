@@ -73,7 +73,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     let first = install.draft_with("ana/first", &[["bonds", "Bonds", BONDS]]).await;
     assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
     let link = format!("/acme/v/{BONDS}");
-    let body = json!({ "address": "finance", "video": "bonds", "commit": install.main(), "back": link,
+    let body = json!({ "address": "finance", "localId": "bonds", "commit": install.main(), "back": link,
         "chapter": "one", "number": 1, "text": "Too fast." });
     assert_eq!(install.act("issue/write", body).await, (SEE, json!(link)));
 
@@ -109,7 +109,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     // Another id.
     let second = install.draft_with("ana/second", &[["notes", "Notes", BONDS]]).await;
     assert_eq!(of_draft("ana/second").await, (json!("1 video changed."), vec![]));
-    // The page of the second revision of the same video is ready, also when its id is not the same.
+    // The page of the second revision of the same video is ready, also when its `localId` is not the same.
     let third = install.draft_with("ana/second", &[["papers", "Papers", BONDS]]).await;
     let (_, page) =
         install.page("/acme/projects/finance/revisions/1/videos/notes/ana/second").await;
@@ -119,7 +119,7 @@ async fn an_issue_follows_the_link_id_of_its_video() {
     assert_ne!(second, third);
     assert_eq!(install.publish_draft("ana/second", &third).await, Value::Null);
     let (_, page) = install.page(&link).await;
-    assert_eq!(json!([page["video"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
+    assert_eq!(json!([page["localId"], page["issues"][0]["text"]]), json!(["papers", "Too fast."]));
     let at = json!({ "kind": "sentence", "link": format!("{link}?at=one.1"), "seconds": 3.0 });
     assert_eq!(listed("").await, [json!(["Papers", "papers", at])]);
     assert_eq!(listed("papers").await.len(), 1);
@@ -232,4 +232,110 @@ async fn a_publish_waits_for_a_build_that_takes_its_link_ids() {
     });
     assert_eq!(refused, Value::Null);
     assert_eq!(install.links().await, [BONDS, LOANS]);
+}
+
+/// The first start could not write the link id of an issue: the row has the id of the video, and its build is lost. Each page
+/// with the issue says that the video is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let bonds = ["bonds", "Bonds", BONDS];
+    let first = install.draft_with("ana/first", &[bonds]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let main = install.main();
+    let body = json!({ "address": "finance", "localId": "bonds", "commit": main,
+        "back": format!("/acme/v/{BONDS}"), "chapter": "one", "number": 1, "text": "Too fast." });
+    assert_eq!(install.act("issue/write", body).await.0, SEE);
+    let second = install.draft_with("ana/second", &[bonds]).await;
+    assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
+    install.draft_with("ana/open", &[bonds]).await;
+    install
+        .sql(
+            "UPDATE issues SET link_id = 'bonds';
+             INSERT INTO fixes (project, branch, issue) SELECT project, 'ana/open', id FROM issues",
+        )
+        .await;
+
+    // The site file is not there, and then it is not one that the server can read.
+    let unreadable = install.keeps(SITES, &json!({ "old": true })).await;
+    for site in ["0".repeat(64), unreadable] {
+        let row = r#"UPDATE builds SET site = $1 WHERE "commit" = $2"#;
+        let row = sqlx::query(row).bind(site).bind(&first);
+        row.execute(&install.server.store.database).await.unwrap();
+        for list in ["/acme/projects/finance/issues", "/acme/projects/finance/issues?q=bonds"] {
+            let (_, page) = install.page(list).await;
+            let issue = &page["issues"]["items"][0];
+            assert_eq!(
+                json!([issue["title"], issue["at"]]),
+                json!(["bonds", { "kind": "noVideo" }])
+            );
+        }
+        let (_, page) = install.page("/acme/projects/finance/drafts/ana/open").await;
+        let issue = &page["issues"][0];
+        assert_eq!(json!([issue["title"], issue["closes"]]), json!(["bonds", true]));
+        let answer = install.tool("issues", json!({ "address": "acme/finance" })).await;
+        let issue = &answer["structuredContent"]["issues"]["items"][0];
+        assert_eq!(json!([issue["video"], issue["place"]]), json!(["bonds", null]));
+    }
+}
+
+/// A draft removes a video, and gives its `localId` to another one: the page of the changes of that `localId` is of the video that the draft
+/// has. It is the same on the page of the version.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_changes_of_an_id_are_those_of_the_new_video() {
+    let install = Install::new().await;
+    install.finance().await;
+    let (bonds, loans) = (["bonds", "Bonds", BONDS], ["loans", "Loans", LOANS]);
+    let first = install.draft_with("ana/first", &[bonds, loans]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let second = install.draft_with("ana/second", &[["bonds", "Loans", LOANS]]).await;
+    let changed = async |link: &str| {
+        let (_, page) = install.page(link).await;
+        let videos = page["changes"]["videos"].as_array().unwrap();
+        let href = videos.iter().find_map(|video| video["href"].as_str()).unwrap().to_owned();
+        let (_, page) = install.page(&href).await;
+        json!([page["video"]["title"], page["video"]["state"]])
+    };
+    let loans = json!(["Loans", "changed"]);
+    assert_eq!(changed("/acme/projects/finance/drafts/ana/second").await, loans);
+    assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
+    assert_eq!(changed("/acme/projects/finance/history/2").await, loans);
+}
+
+/// The site file of an open draft is lost: the publish of another draft fails before git changes. When the file is there again,
+/// the publish works. A version that git has and the database lost takes its link ids again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_publish_reads_the_open_drafts_before_git_changes() {
+    let install = Install::new().await;
+    install.finance().await;
+    let (bonds, loans) = (["bonds", "Bonds", BONDS], ["loans", "Loans", LOANS]);
+    let first = install.draft_with("ana/first", &[bonds]).await;
+    assert_eq!(install.publish_draft("ana/first", &first).await, Value::Null);
+    let open = install.draft_with("ana/open", &[bonds, loans]).await;
+    install.git(&["checkout", "-q", "-B", "work", "FETCH_HEAD"]);
+    let second = install.draft_with("ana/second", &[bonds]).await;
+    let site = install.site_of(&open).await;
+    let gives = async |site: &str| {
+        let row = r#"UPDATE builds SET site = $1 WHERE "commit" = $2"#;
+        let row = sqlx::query(row).bind(site).bind(&open);
+        row.execute(&install.server.store.database).await.unwrap();
+    };
+    gives(&"0".repeat(64)).await;
+    let main = install.main();
+    let body = json!({ "address": "finance", "branch": "ana/second", "commit": second });
+    assert_eq!(install.act("draft/publish", body).await.0, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(install.main(), main);
+    gives(&site).await;
+    assert_eq!(install.publish_draft("ana/second", &second).await, Value::Null);
+    assert_eq!(install.links().await, [BONDS, LOANS]);
+
+    install.sql("DELETE FROM versions WHERE number = 2; DELETE FROM link_ids").await;
+    install.git_build.follow_git(None).await.unwrap();
+    assert_eq!(install.links().await, [BONDS]);
+    assert_eq!(install.get(&format!("/acme/v/{BONDS}")).await.0, StatusCode::OK);
 }

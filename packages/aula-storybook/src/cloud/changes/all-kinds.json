@@ -41,8 +41,8 @@
           }
         ],
         "href": "/acme/projects/all-kinds/changes/first-video/feature/add-docs",
-        "id": "first-video",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/first-video/feature/add-docs",
+        "localId": "first-video",
         "parts": [],
         "seconds": 8.5,
         "state": "added",
@@ -136,8 +136,8 @@
           }
         ],
         "href": "/acme/projects/all-kinds/changes/what-inflation-is/feature/add-docs",
-        "id": "what-inflation-is",
         "link": "http://app.test/acme/projects/all-kinds/history/1/videos/what-inflation-is",
+        "localId": "what-inflation-is",
         "parts": [],
         "seconds": 23.3,
         "state": "removed",
@@ -595,8 +595,8 @@
           }
         ],
         "href": "/acme/projects/all-kinds/changes/compound-interest/feature/add-docs",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/compound-interest/feature/add-docs",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 50.1,
         "state": "changed",
@@ -645,8 +645,8 @@
           }
         ],
         "href": "/acme/projects/all-kinds/changes/simple-interest/feature/add-docs",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/simple-interest/feature/add-docs",
+        "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -682,8 +682,8 @@
           }
         ],
         "href": "/acme/projects/all-kinds/changes/your-first-budget/feature/add-docs",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/all-kinds/revisions/1/videos/your-first-budget/feature/add-docs",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

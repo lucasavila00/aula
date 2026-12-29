@@ -8,7 +8,7 @@
 // - `videos/`: what `aula build-cloud` makes of `videos/`: the final sound of each chapter, the times of each video and its
 //   picture. The player plays them, and downloads no voice. The speech stays in the asset cache, so a later run makes only
 //   the sentences that changed;
-// - `thumbnails/`: the picture of each video, by the id of the video.
+// - `thumbnails/`: the picture of each video, by the `localId` of the video.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";

@@ -31,10 +31,10 @@ fn values(output: &str) -> Vec<serde_json::Value> {
 #[test]
 fn isolates_do_the_steps_of_a_run() {
     let main = "
-        export const serve = (declared) => steps(declared.videos.map(({ id }) => id), async (id) => {
-            console.log(`step ${id}`);
+        export const serve = (declared) => steps(declared.videos.map(({ localId }) => localId), async (localId) => {
+            console.log(`step ${localId}`);
             await new Promise((done) => setTimeout(done, 5));
-            return { value: id };
+            return { value: localId };
         });";
     let ids: Vec<String> = (0..20).map(|i| format!("v{i}")).collect();
     let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
@@ -50,8 +50,8 @@ fn isolates_do_the_steps_of_a_run() {
 fn an_isolate_that_ended_gets_a_new_one() {
     let main = "
         let ended = false;
-        export const serve = (declared) => steps(declared.videos.map(({ id }) => id), (id) => {
-            const at = Number(id.slice(1)) % 3;
+        export const serve = (declared) => steps(declared.videos.map(({ localId }) => localId), (localId) => {
+            const at = Number(localId.slice(1)) % 3;
             const value = { ended };
             ended = at !== 0;
             if (at === 1) throw new Error('error[step]: ' + JSON.stringify(value));

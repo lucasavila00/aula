@@ -41,8 +41,8 @@
           }
         ],
         "href": "/acme/projects/of-version/history/2/changes/first-video",
-        "id": "first-video",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/first-video",
+        "localId": "first-video",
         "parts": [],
         "seconds": 8.5,
         "state": "added",
@@ -136,8 +136,8 @@
           }
         ],
         "href": "/acme/projects/of-version/history/2/changes/what-inflation-is",
-        "id": "what-inflation-is",
         "link": "http://app.test/acme/projects/of-version/history/1/videos/what-inflation-is",
+        "localId": "what-inflation-is",
         "parts": [],
         "seconds": 23.3,
         "state": "removed",
@@ -595,8 +595,8 @@
           }
         ],
         "href": "/acme/projects/of-version/history/2/changes/compound-interest",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/compound-interest",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 50.1,
         "state": "changed",
@@ -645,8 +645,8 @@
           }
         ],
         "href": "/acme/projects/of-version/history/2/changes/simple-interest",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/simple-interest",
+        "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -682,8 +682,8 @@
           }
         ],
         "href": "/acme/projects/of-version/history/2/changes/your-first-budget",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/of-version/history/2/videos/your-first-budget",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

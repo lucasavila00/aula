@@ -78,9 +78,9 @@ pub fn file_key(name: &str) -> String {
 }
 
 impl SiteFile {
-    /// The video `id` of this site. In another site, the id can be of another video: [`SiteFile::linked`] finds the same one.
-    pub fn video(&self, id: &str) -> Option<&SiteVideo> {
-        self.videos.iter().find(|video| video.id == id)
+    /// The video of this site with this `localId`. In another site, it can be that of another video: [`SiteFile::linked`] finds the same one.
+    pub fn video(&self, local_id: &str) -> Option<&SiteVideo> {
+        self.videos.iter().find(|video| video.id == local_id)
     }
 
     /// The videos of `playlist`, in order.

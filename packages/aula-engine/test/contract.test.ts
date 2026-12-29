@@ -8,7 +8,7 @@ const start = {
   app: "https://videos.example",
   files: "https://videos.example/s/abcd/first-week/",
   player: {
-    id: "first-week",
+    localId: "first-week",
     title: "The first week",
     language: "en",
     narrator: "aula/george",

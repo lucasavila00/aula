@@ -22,7 +22,7 @@ use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;
-use super::changes::{Before, base_of};
+use super::changes::{Before, base_of, change_of};
 use super::history::history_href;
 use super::runs::rows_of;
 use super::view::{
@@ -338,8 +338,7 @@ pub async fn video(
     let link = |video: &str| Some(app.server.revision_link(&project, branch, number, video));
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
-    let changes = view.shown_changes(changes);
-    let video = changes.videos.iter().find(|video| video.local_id == path.video).cloned();
+    let video = change_of(view.shown_changes(changes), &path.video);
     let video = video.ok_or_else(|| missing(format!("this draft has no video {}", path.video)))?;
     Ok(VideoDiffProps {
         head: page_head(&[&format!("Changes of {}", video.title), &project.name]),

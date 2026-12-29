@@ -838,8 +838,8 @@
           }
         ],
         "href": "/acme/projects/many-chapters/changes/a-tour-of-a-bank/feature/add-docs",
-        "id": "a-tour-of-a-bank",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs",
+        "localId": "a-tour-of-a-bank",
         "parts": [],
         "seconds": 86.1,
         "state": "changed",
@@ -888,8 +888,8 @@
           }
         ],
         "href": "/acme/projects/many-chapters/changes/compound-interest/feature/add-docs",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/compound-interest/feature/add-docs",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 42.1,
         "state": "same",
@@ -938,8 +938,8 @@
           }
         ],
         "href": "/acme/projects/many-chapters/changes/simple-interest/feature/add-docs",
-        "id": "simple-interest",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/simple-interest/feature/add-docs",
+        "localId": "simple-interest",
         "parts": [],
         "seconds": 21.7,
         "state": "same",
@@ -975,8 +975,8 @@
           }
         ],
         "href": "/acme/projects/many-chapters/changes/your-first-budget/feature/add-docs",
-        "id": "your-first-budget",
         "link": "http://app.test/acme/projects/many-chapters/revisions/1/videos/your-first-budget/feature/add-docs",
+        "localId": "your-first-budget",
         "parts": [],
         "seconds": 14.1,
         "state": "same",

@@ -35,8 +35,8 @@ impl<'a> Side<'a> {
         has_files.then_some(side)
     }
 
-    fn files(&self, id: &str) -> Option<&Vec<String>> {
-        self.site.video(id)?.files.as_ref()
+    fn files(&self, local_id: &str) -> Option<&Vec<String>> {
+        self.site.video(local_id)?.files.as_ref()
     }
 
     /// Whether this side has the video with the `linkId` `link`, and `merge` has the same one.

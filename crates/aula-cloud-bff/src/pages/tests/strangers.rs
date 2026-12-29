@@ -178,7 +178,7 @@ impl Finance {
         };
         let draft_site = install.edits_site(&draft, edit).await;
 
-        let issue = json!({ "address": "finance", "video": "bonds", "commit": main, "back": "/acme/projects/finance",
+        let issue = json!({ "address": "finance", "localId": "bonds", "commit": main, "back": "/acme/projects/finance",
             "chapter": "one", "number": 1, "text": "Too fast." });
         assert_eq!(install.act("issue/write", issue).await.0, StatusCode::SEE_OTHER);
         let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
@@ -233,6 +233,7 @@ impl Finance {
                     .replace("{commit}", main)
                     .replace("{version}", "1")
                     .replace("{video}", "bonds")
+                    .replace("{localId}", "bonds")
                     .replace("{revision}", "1")
                     .replace("{...path}", "videos/index.ts")
                     .replace("{run}", &self.run.to_string())
@@ -971,7 +972,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!(install.page_of("none", &format!("/acme/v/{other}")).await.1["next"], json!(null));
     let video = |site: &str, id: &str, title: &str, link_id: &str| {
         json!({
-            "video": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
+            "localId": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
             "link": format!("/acme/v/{link_id}"), "still": format!("/acme/v/{link_id}/{site}/{PICTURE}"),
         })
     };

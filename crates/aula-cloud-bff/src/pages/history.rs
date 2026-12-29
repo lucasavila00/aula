@@ -10,7 +10,7 @@ use aula_cloud_store::records::{VersionRow, current, newest};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
-use super::changes::base_of_version;
+use super::changes::{base_of_version, change_of};
 use super::drafts::NO_CHANGES;
 use super::runs::rows_of;
 use super::view::{View, info, missing, page_head, path_of, tab_videos, version_of};
@@ -148,8 +148,7 @@ pub async fn video(
     let site = app.server.site_of(&project.id, version.source.as_str()).await?;
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
     let changes = changes.ok_or_else(|| missing(NO_CHANGES))?;
-    let changes = view.shown_changes(changes);
-    let video = changes.videos.iter().find(|video| video.local_id == path.video).cloned();
+    let video = change_of(view.shown_changes(changes), &path.video);
     let video =
         video.ok_or_else(|| missing(format!("this version has no video {}", path.video)))?;
     Ok(VideoDiffProps {

@@ -58,6 +58,26 @@ pub enum VideoFile {
 }
 
 impl Server {
+    /// The text of the file `hash` of the folder `folder`, or `None` when there is no such file. A request can have any text
+    /// as `hash`.
+    async fn text(&self, folder: &str, hash: &str) -> Result<Option<Arc<str>>, Failure> {
+        if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        let key = format!("{folder}/{hash}");
+        Ok(match self.memory.get(&key) {
+            Some(file) => Some(file),
+            None => {
+                let object = self.store.bucket.get(&key, None).await?;
+                let Some(Object { body, .. }) = object else { return Ok(None) };
+                let file = String::from_utf8(body.collect().await?.to_vec())?;
+                let file: Arc<str> = file.into();
+                self.memory.keep(key, file.clone());
+                Some(file)
+            }
+        })
+    }
+
     /// The JSON file `hash` of the folder `folder`, or `None` when there is no such file. A request can have any text as
     /// `hash`.
     async fn file<T: DeserializeOwned>(
@@ -65,22 +85,8 @@ impl Server {
         folder: &str,
         hash: &str,
     ) -> Result<Option<T>, Failure> {
-        if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Ok(None);
-        }
-        let key = format!("{folder}/{hash}");
-        let file = match self.memory.get(&key) {
-            Some(file) => file,
-            None => {
-                let object = self.store.bucket.get(&key, None).await?;
-                let Some(Object { body, .. }) = object else { return Ok(None) };
-                let file = String::from_utf8(body.collect().await?.to_vec())?;
-                let file: Arc<str> = file.into();
-                self.memory.keep(key, file.clone());
-                file
-            }
-        };
-        Ok(Some(serde_json::from_str(&file)?))
+        let file = self.text(folder, hash).await?;
+        Ok(file.map(|file| serde_json::from_str(&file)).transpose()?)
     }
 
     /// The JSON file `hash` of the folder `folder`, which a row or another file names.
@@ -105,6 +111,21 @@ impl Server {
             Some(site) => Some(self.named(SITES, site).await?),
             None => None,
         })
+    }
+
+    /// The site of the current build of a commit that an issue names. `None`: no build of it passed, or its site file is not
+    /// there or cannot be read. An issue can be older than the files of the bucket.
+    pub async fn old_site_of(
+        &self,
+        project: &ProjectId,
+        commit: &str,
+    ) -> Result<Option<SiteFile>, Failure> {
+        let builds = self.store.builds_of(project, commit).await?;
+        let Some(site) = current(&builds).and_then(|build| build.site.as_deref()) else {
+            return Ok(None);
+        };
+        let file = self.text(SITES, site).await?;
+        Ok(file.and_then(|file| serde_json::from_str(&file).ok()))
     }
 
     /// The report of a run, with the hash that its row has. `None`: the run did not end.

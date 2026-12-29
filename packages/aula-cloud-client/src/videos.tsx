@@ -14,7 +14,7 @@ import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
 
-/** An id of code mode: a video id or a chapter id. */
+/** An id of code mode: the `localId` of a video or the id of a chapter. */
 export function CodeId({ children }: { readonly children: ReactNode }) {
   return <code className="font-mono text-[12px] wrap-anywhere text-kumo-subtle">{children}</code>;
 }
@@ -61,7 +61,7 @@ function VideoItem({
           <InertiaLink capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
             {video.title}
           </InertiaLink>
-          {codeMode && <CodeId>{video.id}</CodeId>}
+          {codeMode && <CodeId>{video.localId}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>
           <Collapsible.DefaultTrigger className="min-h-7">
@@ -132,7 +132,7 @@ export function VideoList({
       </Text>
       <LayerCard render={<ul />}>
         {current.videos.map((video) => (
-          <VideoItem key={video.id} capabilities={capabilities} video={video} codeMode={codeMode} />
+          <VideoItem key={video.localId} capabilities={capabilities} video={video} codeMode={codeMode} />
         ))}
       </LayerCard>
     </section>

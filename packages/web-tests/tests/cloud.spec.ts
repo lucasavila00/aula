@@ -1447,14 +1447,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     // A change of the narrator does not load the player again.
     await expect(full.locator("html")).toHaveAttribute("data-mark", "the first load");
     // The time of an issue is that of the voice, and a click on it moves the player to that time (ADR 57).
-    const data: { props: Pick<VideoProps, "paragraphs" | "video"> } = JSON.parse(
+    const data: { props: Pick<VideoProps, "localId" | "paragraphs"> } = JSON.parse(
       (await page.locator('script[data-page="app"]').textContent()) ?? "null",
     );
-    const { paragraphs, video } = data.props;
+    const { paragraphs, localId } = data.props;
     const last = paragraphs.at(-1);
     if (last == null || paragraphs.length < 2) throw new Error("the video has no second paragraph");
     await local.run(`INSERT INTO issues (id, project, link_id, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
-       VALUES ('voices', '${financeId}', '${linkIdOf("finance", video)}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
+       VALUES ('voices', '${financeId}', '${linkIdOf("finance", localId)}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     const issues = page.getByRole("region", { name: "Issues", exact: true });

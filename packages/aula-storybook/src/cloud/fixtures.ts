@@ -63,7 +63,7 @@ const still = (label: string): string =>
   )}`;
 
 const makeVideo = (name: string, title: string, chapters: number, description?: string | null | undefined): Video => ({
-  video: name,
+  localId: name,
   title,
   description,
   chapters,
@@ -588,11 +588,11 @@ const runRow = (address: string, branch: string, commit: string, subject: string
   endedAt: "2026-12-18T14:07:00Z",
 });
 
-/** The page of the video `video` of a revision of a draft, and of a version. */
-const revisionLink = (address: string, branch: string, revision: number, video: string): string =>
+/** The page of the video `localId` of a revision of a draft, and of a version. */
+const revisionLink = (address: string, branch: string, revision: number, localId: string): string =>
   cloudApp.href({
-    to: "/{org}/projects/{address}/revisions/{revision}/videos/{video}/{...branch}",
-    params: { org: "acme", address, branch, revision, video },
+    to: "/{org}/projects/{address}/revisions/{revision}/videos/{localId}/{...branch}",
+    params: { org: "acme", address, branch, revision, localId },
   });
 const versionLink = (address: string, version: number, video: string): string =>
   cloudApp.href({
@@ -605,11 +605,11 @@ const versionLink = (address: string, version: number, video: string): string =>
  * plays from a start 30 s after the one before. */
 const draftCurrent = (
   commit: string,
-  videos: readonly { readonly id: string; readonly title: string; readonly chapters: readonly string[] }[],
+  videos: readonly { readonly localId: string; readonly title: string; readonly chapters: readonly string[] }[],
 ): TabVideos => ({
   commit,
-  videos: videos.map(({ id, title, chapters }) => ({
-    id,
+  videos: videos.map(({ localId, title, chapters }) => ({
+    localId,
     title,
     link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
     still: still(title),
@@ -624,7 +624,7 @@ const draftCurrent = (
 });
 const typicalCurrent = draftCurrent(DEMO_FEATURE, [
   {
-    id: "intro",
+    localId: "intro",
     title: "Introducing the video catalog",
     chapters: [
       "What the catalog is",
@@ -757,7 +757,7 @@ export const branchLongNames: BranchProps = {
   errors: [],
   current: draftCurrent(LONG_FEATURE, [
     {
-      id: "long-video",
+      localId: "long-video",
       title: longTitle,
       chapters: [longTitle, "A short chapter", `${longTitle} and its second part`],
     },
@@ -989,7 +989,7 @@ export const historyCodeMode: HistoryProps = {
 const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
   id,
   run: 420 + id,
-  video: "bond-prices",
+  localId: "bond-prices",
   title: "Bond prices",
   link: versionLink("explainer-videos", 12, "bond-prices"),
   version: "v12",
@@ -1091,7 +1091,7 @@ export const versionTypicalWriter = versionWith(ofVersion, {
   commitCount: 2,
   runs: [runRow("demo-videos", "main", DEMO_MAIN, "Add the doubling example")],
   current: draftCurrent(DEMO_MAIN, [
-    { id: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
+    { localId: "compound-interest", title: "Compound interest", chapters: ["The doubling example", "The formula"] },
   ]),
   base: VERSION_3,
 });
@@ -1118,12 +1118,12 @@ const spoken = (chapters: readonly (readonly [string, string, readonly (readonly
       text,
     })),
   );
-/** What every video page has here: the commit, the id of the video and its paragraphs. */
+/** What every video page has here: the commit, the `localId` of the video and its paragraphs. */
 const VIDEO_DATA = {
   commit: DEMO_MAIN,
   draft: null,
   share: null,
-  video: "intro",
+  localId: "intro",
   paragraphs: spoken([
     ["what-interest-is", "What interest is", [[4.5, "The bank pays you for your money."]]],
     [
@@ -1377,7 +1377,7 @@ const ART = {
 };
 const LIQUIDITY_VIDEOS = [
   {
-    id: "bank-funding",
+    localId: "bank-funding",
     title: "How a bank funds itself",
     seconds: 372,
     art: ART.bars,
@@ -1389,7 +1389,7 @@ const LIQUIDITY_VIDEOS = [
     ],
   },
   {
-    id: "liquidity-runs",
+    localId: "liquidity-runs",
     title: "Liquidity and bank runs",
     seconds: 520,
     art: ART.line,
@@ -1402,7 +1402,7 @@ const LIQUIDITY_VIDEOS = [
     ],
   },
   {
-    id: "solvency-capital",
+    localId: "solvency-capital",
     title: "Solvency and capital",
     seconds: 327,
     art: ART.stack,
@@ -1415,17 +1415,17 @@ const LIQUIDITY_VIDEOS = [
 ] as const;
 const liquidityVideos = (commit: string, count: number, linkOf: (video: string) => string): TabVideos => ({
   commit,
-  videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ id, title, seconds, art, chapters }) => ({
-    id,
+  videos: LIQUIDITY_VIDEOS.slice(0, count).map(({ localId, title, seconds, art, chapters }) => ({
+    localId,
     title,
-    link: linkOf(id),
+    link: linkOf(localId),
     still: chartStill(art),
     seconds,
     chapters: chapters.map(([chapter, heading, start]) => ({
       id: chapter,
       heading,
       start,
-      link: `${linkOf(id)}?at=${chapter}`,
+      link: `${linkOf(localId)}?at=${chapter}`,
     })),
   })),
 });

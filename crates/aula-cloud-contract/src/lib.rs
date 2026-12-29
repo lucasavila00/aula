@@ -239,11 +239,13 @@ pub struct CloseDraft {
 
 /// Writes an issue on a paragraph of a published video.
 #[derive(Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct WriteIssue {
     pub address: String,
     /// The commit of the version that the person watches.
     pub commit: String,
-    pub video: String,
+    /// The `localId` of the video, in that version.
+    pub local_id: String,
     /// The id of the chapter.
     pub chapter: String,
     /// The number of the paragraph in the chapter. The first is 1.

@@ -44,7 +44,7 @@ pub struct SiteFile {
     pub content: SiteContent,
 }
 
-/// A video of a project, as the shell reads it, for `site_files`: its id, title, first
+/// A video of a project, as the shell reads it, for `site_files`: its `localId`, title, first
 /// paragraph, chapters and what its theme asks the site to load.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SiteSourceVideo {

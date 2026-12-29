@@ -4,16 +4,16 @@ import { expect, test } from "vitest";
 import type { Playlist, ProjectRow } from "../src/generated/contract.ts";
 import { partsOf, type SearchResult, searchProjects } from "../src/search.ts";
 
-/** A playlist: each video is `[id, title]`. */
+/** A playlist: each video is `[localId, title]`. */
 const playlist = (title: string, ...videos: readonly (readonly [string, string])[]): Playlist => ({
   title,
-  videos: videos.map(([video, videoTitle]) => ({
-    video,
+  videos: videos.map(([localId, videoTitle]) => ({
+    localId,
     title: videoTitle,
     description: null,
     chapters: 4,
     seconds: 200,
-    link: `/acme/v/${video}`,
+    link: `/acme/v/${localId}`,
     still: "",
     lostIssues: 0,
   })),
@@ -50,7 +50,7 @@ const PROJECTS = [
 const textsOf = ({ project: { name, address, playlists } }: SearchResult["projects"][number]): readonly string[] => [
   name,
   address,
-  ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((one) => [one.title, one.video])]),
+  ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((one) => [one.title, one.localId])]),
 ];
 
 /** The projects, the playlists and the videos that show, as text. `@` is an address or an id that shows. */
@@ -60,7 +60,7 @@ const shown = ({ projects }: SearchResult): readonly string[] =>
       `${one.project.name}${one.byAddress ? ` @${one.project.address}` : ""}: ${one.playlists
         .map(
           (of) =>
-            `${of.playlist.title} (${of.videos.map(({ title, video }) => title + (one.byId.has(video) ? ` @${video}` : "")).join(", ")})`,
+            `${of.playlist.title} (${of.videos.map(({ title, localId }) => title + (one.byLocalId.has(localId) ? ` @${localId}` : "")).join(", ")})`,
         )
         .join(" / ")}${one.more ? " / more" : ""}`,
   );
@@ -91,7 +91,7 @@ test("with no word, the page has all the projects, with the first two playlists 
 const ROWS: readonly (readonly [what: string, text: string, shown: readonly string[], marked: readonly string[]])[] = [
   ["the title of a video: only this video", "solv", ["Finance course: Banks (Solvency)"], ["[Solv]ency", "[solv]ency"]],
   [
-    "the id of a video",
+    "the localId of a video",
     "bank-funding",
     ["Finance course: Banks (How a bank gets its money @bank-funding)"],
     ["[Bank]s", "How a [bank] gets its money", "[bank]-[funding]"],

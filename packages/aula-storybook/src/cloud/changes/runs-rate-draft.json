@@ -94,8 +94,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/central-bank/diego-rate-label-1221",
-        "id": "central-bank",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/central-bank/diego-rate-label-1221",
+        "localId": "central-bank",
         "parts": [],
         "seconds": 251.9,
         "state": "changed",
@@ -170,8 +170,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/bank-funding-and-solvency/diego-rate-label-1221",
-        "id": "bank-funding-and-solvency",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-funding-and-solvency/diego-rate-label-1221",
+        "localId": "bank-funding-and-solvency",
         "parts": [],
         "seconds": 468.6,
         "state": "same",
@@ -220,8 +220,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/bank-reserves/diego-rate-label-1221",
-        "id": "bank-reserves",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bank-reserves/diego-rate-label-1221",
+        "localId": "bank-reserves",
         "parts": [],
         "seconds": 162.1,
         "state": "same",
@@ -257,8 +257,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/compound-interest/diego-rate-label-1221",
-        "id": "compound-interest",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/compound-interest/diego-rate-label-1221",
+        "localId": "compound-interest",
         "parts": [],
         "seconds": 130.3,
         "state": "same",
@@ -320,8 +320,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/card-payment/diego-rate-label-1221",
-        "id": "card-payment",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/card-payment/diego-rate-label-1221",
+        "localId": "card-payment",
         "parts": [],
         "seconds": 235.9,
         "state": "same",
@@ -370,8 +370,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/mortgage/diego-rate-label-1221",
-        "id": "mortgage",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/mortgage/diego-rate-label-1221",
+        "localId": "mortgage",
         "parts": [],
         "seconds": 165.4,
         "state": "same",
@@ -394,8 +394,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/equity-in-one-line/diego-rate-label-1221",
-        "id": "equity-in-one-line",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/equity-in-one-line/diego-rate-label-1221",
+        "localId": "equity-in-one-line",
         "parts": [],
         "seconds": 46.2,
         "state": "same",
@@ -444,8 +444,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/cash-is-not-profit/diego-rate-label-1221",
-        "id": "cash-is-not-profit",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/cash-is-not-profit/diego-rate-label-1221",
+        "localId": "cash-is-not-profit",
         "parts": [],
         "seconds": 165.6,
         "state": "same",
@@ -494,8 +494,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/three-statements/diego-rate-label-1221",
-        "id": "three-statements",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/three-statements/diego-rate-label-1221",
+        "localId": "three-statements",
         "parts": [],
         "seconds": 162.9,
         "state": "same",
@@ -531,8 +531,8 @@
           }
         ],
         "href": "/acme/projects/explainer-videos/changes/bond-prices/diego-rate-label-1221",
-        "id": "bond-prices",
         "link": "http://app.test/acme/projects/explainer-videos/revisions/7/videos/bond-prices/diego-rate-label-1221",
+        "localId": "bond-prices",
         "parts": [],
         "seconds": 138.3,
         "state": "same",

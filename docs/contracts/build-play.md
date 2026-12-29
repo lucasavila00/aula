@@ -231,7 +231,7 @@ The host puts a `Start` in `<script id="aula-start" type="application/json">` of
 {
   "app": "https://videos.example.com",
   "files": "https://videos.example.com/acme/s/5d1c…/first-week/",
-  "player": { "id": "first-week", "title": "The first week", "…": "…" }
+  "player": { "localId": "first-week", "title": "The first week", "…": "…" }
 }
 ```
 

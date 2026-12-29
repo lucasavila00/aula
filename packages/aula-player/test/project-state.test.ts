@@ -191,7 +191,7 @@ describe("the title of the page", () => {
     expect(title(run(startProject(null, "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);
     expect(title(run(startProject("t", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe("The t playlist");
     expect(title(run(startProject(null, "video"), listed(TWO, SITE)), EN_LABELS)).toBe(SITE);
-    // The page of a host has no other page: its playlist has the id of its video.
+    // The page of a host has no other page: its playlist has the `localId` of its video.
     expect(title(run(startProject("a", "video"), listed(ONE, SITE)), EN_LABELS)).toBe("The a");
     // A URL of no video in the list: the site's title.
     expect(title(run(startProject("c", "video"), listed(LIBRARY, SITE)), EN_LABELS)).toBe(SITE);

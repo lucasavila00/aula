@@ -456,8 +456,8 @@
       }
     ],
     "href": "/acme/projects/one-video-changed/changes/compound-interest/feature/add-docs",
-    "id": "compound-interest",
     "link": "http://app.test/acme/projects/one-video-changed/revisions/1/videos/compound-interest/feature/add-docs",
+    "localId": "compound-interest",
     "parts": [],
     "seconds": 50.1,
     "state": "changed",

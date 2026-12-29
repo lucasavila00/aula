@@ -1896,7 +1896,7 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let page = install.props("/acme/projects/finance/drafts/third").await;
     assert_eq!(page["changes"]["line"], "1 video added, 1 removed.");
     assert_eq!(publish(&install, third).await, (true, json!(null)));
-    assert_eq!(install.props(&format!("/acme/v/{new}")).await["video"], "two");
+    assert_eq!(install.props(&format!("/acme/v/{new}")).await["localId"], "two");
     let old = install.get(&format!("{app}{LINK}"), &[SESSION]).await;
     assert_eq!(old.0, StatusCode::NOT_FOUND);
 

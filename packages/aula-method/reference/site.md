@@ -19,7 +19,7 @@ The web app plays the videos of a project in the browser. For the viewer, refer 
 
 - The order of `playlists` and `videos` is the order of the site. Folder and file names do not change it.
 - To add a video to the site, add it to the `videos` of a playlist. To keep a video out of the site, remove it from there.
-- The `id` of a video or a playlist is its URL. The ids of a project are one namespace: two with one id are an error. Titles can repeat.
+- The `id` of a playlist and the `localId` of a video are their URLs in the site. They are one namespace: two equal ones are an error. Titles can repeat.
 - The number of a video is its place in its playlist. Do not write a number in a title.
 - The page of a video has a link up to the page of its playlist, and that page has a link up to the page of the project.
 
@@ -54,7 +54,7 @@ The page and the bars around the picture have the same colours for each video.
 - Deploy the whole output folder. Do not depend on a file name inside it.
 - The root is always the page of the project: its title, its description and one row for each playlist.
 - A playlist is at `<site>/<playlist>/`, where `<playlist>` is its id.
-- A video is at `<site>/<video>/`, where `<video>` is its id. aula never changes or redirects an id: keep ids stable.
+- A video is at `<site>/<video>/`, where `<video>` is its `localId`. aula never changes or redirects an id: keep ids stable.
 - Each video also has two views:
 
 | View     | URL                |

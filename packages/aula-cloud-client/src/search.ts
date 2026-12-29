@@ -28,8 +28,8 @@ export interface ShownProject {
   readonly more: boolean;
   /** Its address has a word of the search that its name does not have. */
   readonly byAddress: boolean;
-  /** The ids of its videos that have a word of the search that the title does not have. */
-  readonly byId: ReadonlySet<string>;
+  /** The `localId`s of its videos that have a word of the search that the title does not have. */
+  readonly byLocalId: ReadonlySet<string>;
 }
 
 export interface SearchResult {
@@ -101,14 +101,14 @@ function formsOf(word: string, texts: readonly string[]): readonly string[] {
 }
 
 /** What the home page shows of `projects` for the text `search`. Each word of it must be in the name or the address of a
- * project, in the title of a playlist of it, or in the title or the id of a video of that playlist. */
+ * project, in the title of a playlist of it, or in the title or the `localId` of a video of that playlist. */
 export function searchProjects(projects: readonly ProjectRow[], search: string): SearchResult {
   const words = wordsOf(search);
   const texts = new Set(
     projects.flatMap(({ name, address, playlists }) => [
       name,
       address,
-      ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((video) => [video.title, video.video])]),
+      ...playlists.flatMap(({ title, videos }) => [title, ...videos.flatMap((video) => [video.title, video.localId])]),
     ]),
   );
   const forms = words.map((word) => formsOf(word, [...texts]));
@@ -135,19 +135,19 @@ export function searchProjects(projects: readonly ProjectRow[], search: string):
       if ((whole && at < FIRST_PLAYLISTS) || hasAll(ofPlaylist, ...ofProject))
         return [{ playlist, videos: playlist.videos }];
       const videos = playlist.videos.filter((video) =>
-        hasAll(wordsIn(video.title, video.video), ...ofPlaylist, ...ofProject),
+        hasAll(wordsIn(video.title, video.localId), ...ofPlaylist, ...ofProject),
       );
       return videos.length === 0 ? [] : [{ playlist, videos }];
     });
     if (!whole && playlists.length === 0) return [];
-    const byId = playlists.flatMap(({ videos }) => videos.filter((one) => tellsMore(one.video, one.title)));
+    const byLocalId = playlists.flatMap(({ videos }) => videos.filter((one) => tellsMore(one.localId, one.title)));
     return [
       {
         project,
         playlists,
         more: whole && playlists.length < project.playlists.length,
         byAddress: tellsMore(project.address, project.name),
-        byId: new Set(byId.map((one) => one.video)),
+        byLocalId: new Set(byLocalId.map((one) => one.localId)),
       },
     ];
   });

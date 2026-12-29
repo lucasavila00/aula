@@ -1829,9 +1829,43 @@ exit 1
 `;
 
 exports[`the videos after a video whose theme fails keep their own thumbnail and music 1`] = `
-"[check, build]
-theme.ts
-  7:20 error[TS2339]: Property 'id' does not exist on type 'VideoFacts'.
+"[check]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+draft: 0 errors, 2 warnings, 0 notes
+later/thumbnail.ts
+  1:7 error[thrown]: not ready
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 1 error, 1 warning, 0 notes
+ready/theme.ts
+  1:7 error[thrown]: not ready
+aula.json
+  26:20 warning[music]: draft: none
+  34:20 warning[music]: later: warm-field, major-107: pulse-0 piano-0 pad-0 bass-3
+project: 3 videos, 2 errors, 5 warnings, 0 notes
+next: fix the first error of each file, then run aula check --video later
+exit 1
+
+[build]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+draft: 0 errors, 2 warnings, 0 notes
+later/thumbnail.ts
+  1:7 error[thrown]: not ready
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 1 error, 1 warning, 0 notes
+ready/theme.ts
+  1:7 error[thrown]: not ready
+aula.json
+  26:20 warning[music]: draft: none
+  34:20 warning[music]: later: warm-field, major-107: pulse-0 piano-0 pad-0 bass-3
+project: 3 videos, 2 errors, 5 warnings, 0 notes
 exit 1
 "
 `;

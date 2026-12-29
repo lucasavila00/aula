@@ -86,6 +86,11 @@ fn with_issues<'a>(site: Option<&'a SiteFile>, rows: &[impl Borrow<Row>]) -> Vec
     videos.filter(|video| rows.iter().any(|row| row.borrow().link_id == video.link_id)).collect()
 }
 
+/// The link id of the video of each of the issues `rows`.
+fn link_ids_of<'a>(rows: impl IntoIterator<Item = &'a Row>) -> BTreeSet<String> {
+    rows.into_iter().map(|row| row.link_id.clone()).collect()
+}
+
 /// The id and the title of a video.
 struct Name {
     id: String,
@@ -100,7 +105,7 @@ impl Name {
     }
 }
 
-/// The name of each video that has an issue, by its link id.
+/// The names of some videos that have an issue, by their link ids.
 #[derive(Default)]
 struct Names(BTreeMap<String, Name>);
 
@@ -127,7 +132,7 @@ macro_rules! issues {
 
 /// The issues that a list shows: those of some projects, or of one video, that have the words of the search.
 struct Listed<'a> {
-    /// Each project with the names of the videos of its issues.
+    /// Each project with the names of the videos of its issues. Only the search reads them.
     projects: &'a [(&'a ProjectId, Names)],
     /// The link id. `None`: each video. A row then has the title of its video and the names of the drafts too.
     video: Option<&'a str>,
@@ -420,7 +425,7 @@ impl Server {
     ) -> Result<Vec<OpenIssue>, Failure> {
         let rows = self.open_rows(project).await?;
         let said = self.said_of(&with_issues(site, &rows)).await?;
-        let names = self.names(project, &[site]).await?;
+        let names = self.names(project, &[site], link_ids_of(&rows)).await?;
         let placed = rows.into_iter().map(|row| {
             let (link_id, said) = (row.link_id.clone(), said.get(&row.link_id));
             row.placed(names.of(&link_id).0, said, narrator)
@@ -573,7 +578,13 @@ impl Server {
     ) -> Result<Result<IssueList, String>, Failure> {
         let mut named_videos = Vec::new();
         for (project, site) in projects {
-            named_videos.push((&project.id, self.names(&project.id, &[*site]).await?));
+            // Only the search needs the titles of the videos whose issues are not on the page.
+            let link_ids = if words.is_empty() {
+                BTreeSet::new()
+            } else {
+                self.videos_with_issues(&project.id).await?
+            };
+            named_videos.push((&project.id, self.names(&project.id, &[*site], link_ids).await?));
         }
         let of = Listed { projects: &named_videos, video: None, named, words };
         let (open, closed) = self.issue_counts(&of).await?;
@@ -587,23 +598,23 @@ impl Server {
         };
         let rows = self.listed_rows(&of, view, &page).await?;
         // Two projects can have issues on the same link id: one had it after the other.
-        let mut said = HashMap::new();
+        let mut of_projects = HashMap::new();
         for (project, site) in projects {
             let of_project = rows.iter().filter(|one| one.project == project.id);
             let of_project: Vec<_> = of_project.map(|one| &one.row).collect();
-            said.insert(&project.id, self.said_of(&with_issues(*site, &of_project)).await?);
+            let link_ids = link_ids_of(of_project.iter().copied());
+            let names = self.names(&project.id, &[*site], link_ids).await?;
+            let said = self.said_of(&with_issues(*site, &of_project)).await?;
+            of_projects.insert(&project.id, (project, site, names, said));
         }
         let mut listed = Vec::new();
         for ListedRow { project: id, row, state } in rows {
-            let mut of = projects.iter().zip(&named_videos);
-            let of = of.find(|((project, _), _)| project.id == id);
-            let ((project, site), (_, names)) =
-                of.ok_or("an issue of the list is of another project")?;
+            let (project, site, names, said) =
+                of_projects.get(&id).ok_or("an issue of the list is of another project")?;
             let link_id = row.link_id.clone();
             let video = site.and_then(|site| site.linked(&link_id));
             let (of_video, title) = names.of(&link_id);
-            let said = said.get(&id).and_then(|said| said.get(&link_id));
-            let OpenIssue { issue, place } = row.placed(of_video, said, None);
+            let OpenIssue { issue, place } = row.placed(of_video, said.get(&link_id), None);
             let at = match (video, place) {
                 (None, _) => IssueAt::NoVideo,
                 (Some(_), None) => IssueAt::NoSentence,
@@ -619,29 +630,47 @@ impl Server {
         Ok(Ok(IssueList { open, closed, page: page.map(|_| listed) }))
     }
 
-    /// The names of the videos of the issues of a project: those of the first of `sites` that has the video. When none has it, the
-    /// video is gone: its name is that of the build that the person of its newest issue watched.
+    /// The link id of each video of a project that has an issue in a list.
+    async fn videos_with_issues(&self, project: &ProjectId) -> Result<BTreeSet<String>> {
+        let link_ids = sqlx::query_scalar!(
+            "SELECT DISTINCT link_id FROM issues WHERE project = $1 AND archived_at IS NULL",
+            project.key(),
+        );
+        Ok(link_ids.fetch_all(&self.store.database).await?.into_iter().collect())
+    }
+
+    /// The names of the videos `link_ids`, which have an issue: those of the first of `sites` that has the video. When none has
+    /// it, the video is gone: its name is that of the build that the person of its newest issue watched. A video that is not in
+    /// that build either has no name.
     async fn names(
         &self,
         project: &ProjectId,
         sites: &[Option<&SiteFile>],
+        link_ids: BTreeSet<String>,
     ) -> Result<Names, Failure> {
-        let videos = sqlx::query!(
-            r#"SELECT DISTINCT ON (link_id) link_id, "commit" FROM issues
-               WHERE project = $1 ORDER BY link_id, created_at DESC"#,
-            project.key(),
-        );
         let mut names = Names::default();
-        for row in videos.fetch_all(&self.store.database).await? {
-            let mut name = None;
-            for site in sites.iter().flatten() {
-                name = name.or_else(|| Name::of(site, &row.link_id));
+        let mut gone = Vec::new();
+        for link_id in link_ids {
+            match sites.iter().flatten().find_map(|site| Name::of(site, &link_id)) {
+                Some(name) => {
+                    names.0.insert(link_id, name);
+                }
+                None => gone.push(link_id),
             }
-            if name.is_none() {
-                let watched = self.site_of(project, &row.commit).await?;
-                name = watched.and_then(|site| Name::of(&site, &row.link_id));
-            }
-            if let Some(name) = name {
+        }
+        if gone.is_empty() {
+            return Ok(names);
+        }
+        let watched = sqlx::query!(
+            r#"SELECT DISTINCT ON (link_id) link_id, "commit" FROM issues
+               WHERE project = $1 AND link_id = ANY($2) AND archived_at IS NULL
+               ORDER BY link_id, created_at DESC"#,
+            project.key(),
+            &gone,
+        );
+        for row in watched.fetch_all(&self.store.database).await? {
+            let site = self.old_site_of(project, &row.commit).await?;
+            if let Some(name) = site.and_then(|site| Name::of(&site, &row.link_id)) {
                 names.0.insert(row.link_id, name);
             }
         }
@@ -788,7 +817,8 @@ impl Server {
             instead.or_else(|| had.then_some(DraftSays::Gone))
         };
         // A video that the draft removes is only in the base.
-        let names = self.names(&project.id, &[site, before.base()]).await?;
+        let link_ids = link_ids_of(fixed.iter().chain(&others));
+        let names = self.names(&project.id, &[site, before.base()], link_ids).await?;
         let videos: Vec<_> =
             [site, before.base()].into_iter().flatten().flat_map(|one| &one.videos).collect();
         let part = |rows: Vec<Row>, closes: bool| {
