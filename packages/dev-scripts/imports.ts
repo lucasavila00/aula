@@ -127,12 +127,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula", "packages/aula-engine", "packages/aula-project"],
   },
   "packages/aula-engine": {
-    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it. It also has the colours of the pages, with the mark in the same colours: the default background of a video is one of these colours, and this is the one package that both the API and the pages can use.",
+    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
     imports: [],
   },
   "packages/aula-homepage": {
-    why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: the stylesheet comes from aula-ui, and the colours and the mark come from aula-engine. The colours are not in aula-ui, because @beff/aula takes the default background of a video from them, and a chapter must not need the parts of a web page.",
-    imports: ["packages/aula-engine", "packages/aula-ui"],
+    why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
+    imports: ["packages/aula-ui"],
   },
   "packages/aula-method": {
     why: "It is one way to make a video, as rules and paragraphs that a project can choose. It uses only @beff/aula, the API that each user has, so any person can write another method in the same way. Its tests need aula-engine, because a rule reads facts that only a chapter on the real engine gives.",
@@ -140,7 +140,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["packages/aula-engine"],
   },
   "packages/aula-player": {
-    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
+    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
     imports: ["packages/aula-engine", "packages/aula-ui"],
     tests: ["packages/aula", "packages/aula-project"],
   },
@@ -153,7 +153,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: "all",
   },
   "packages/aula-ui": {
-    why: "It has the React parts and the stylesheet that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine.",
+    why: "It is the look of aula's web pages: the stylesheet, the page colours and the mark, and the React parts that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine.",
     imports: [],
   },
   "packages/dev-scripts": {

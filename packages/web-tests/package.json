@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "aula-engine": "workspace:*"
+    "aula-engine": "workspace:*",
+    "aula-ui": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/conformance": "0.2.0",

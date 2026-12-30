@@ -1,9 +1,8 @@
 // The colours of the page in each mode (#1214, #1270): the one copy. The player's build puts
 // `PAGE_STYLE` inline in the head before the splash's style (aula-player's vite.ts, from
 // splash/markup.ts), so the splash paints with them before the app's stylesheet loads, and
-// the one stylesheet does not declare them again. Each page of a site is the same app page (#1281). In
-// this lowest package (all their users import it), so `m.theme`
-// (its `picture.background`) and the splash read the same values.
+// the one stylesheet does not declare them again. Each page of a site is the same app page (#1281).
+// This file imports no React, so a build script can use it alone.
 //
 // The page tokens (`--aula-page-*`), the accent and error, the player box (`--aula-stage`),
 // and the splash's own mark colour (`--splash-mark`, the ring's rest). The text of the page and of the splash is `--aula-page-fg` and
@@ -14,8 +13,7 @@
 // `--aula-page-canvas`: in each mode the canvas is darker than the panels. `--aula-page-elevated` is the
 // frame of a dialog around its white box.
 
-/** The player box: the default `theme.picture.background` (`m.theme` of `@beff/aula` reads it), the
- * same in each mode and for each video, so the bars around the picture are always dark. */
+/** The player box: the same in each mode and for each video, so the bars around the picture are always dark. */
 const STAGE = "#0F1318";
 
 export const PAGE_TOKENS = {

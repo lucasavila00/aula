@@ -7,7 +7,7 @@ import { join } from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
-import { PAGE_STYLE } from "aula-engine/page-tokens";
+import { PAGE_STYLE } from "aula-ui/page-tokens";
 
 import { MODE_SCRIPT } from "../aula-cloud-client/src/appearance.ts";
 import type { Has } from "./hosted-media.ts";

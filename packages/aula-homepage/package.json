@@ -1,17 +1,16 @@
 {
   "name": "aula-homepage",
   "private": true,
-  "description": "The homepage and the docs pages of the public website: static pages at the site root, for the person who asks for a video. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`aula-engine/mark.svg`).",
+  "description": "The homepage and the docs pages of the public website: static pages at the site root, for the person who asks for a video. No player, no engine, no wasm. Its build derives the favicon and the header's mark from aula's mark (`aula-ui/mark.svg`).",
   "type": "module",
   "scripts": {
     "build": "node build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "aula-engine": "workspace:*"
+    "aula-ui": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
-    "aula-ui": "workspace:*"
+    "@types/node": "^24.19.5"
   }
 }

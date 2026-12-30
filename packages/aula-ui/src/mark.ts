@@ -1,6 +1,6 @@
 // The mark of aula (#1532): "Play a", a lowercase "a" whose solid bowl has a play triangle cut
 // out and whose stem ends in a foot. Its one source is mark.svg beside this file
-// (`aula-engine/mark.svg`): one colour, through `currentColor`, with a `<style>` that colours
+// (`aula-ui/mark.svg`): one colour, through `currentColor`, with a `<style>` that colours
 // it with the page text token of each mode (`--aula-page-fg` of page-tokens.ts) when it stands
 // alone (the favicon, README.md). Each user reads that file and derives its form here, at build
 // time: the app's control bar and splash, the favicon of the app's page and of the homepage, and

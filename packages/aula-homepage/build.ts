@@ -11,9 +11,9 @@
 //
 // The mark and the styles are not committed copies (#1533). Each form is derived here from its one
 // source, and shell.html holds a comment in the place of each:
-// - the favicon and the mark of the header and the footer, from aula's mark (`aula-engine/mark.svg`, #1532);
+// - the favicon and the mark of the header and the footer, from aula's mark (`aula-ui/mark.svg`, #1532);
 // - the styles, from the one Tailwind build of the repository (generated/app.css of aula-ui,
-//   #2156) with the page tokens of the app (`aula-engine`, #1969).
+//   #2156) with the page tokens of the app (`aula-ui/page-tokens`, #1969).
 //
 // The build makes no media: the pictures are the files of pictures/, frames of the videos and
 // screenshots of the player and of aula-cloud. The name of each in the site has the hash of its
@@ -23,7 +23,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, parse, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink, inlineMark, PAGE_STYLE_MEDIA } from "aula-engine";
+import { faviconLink, inlineMark } from "aula-ui/mark";
+import { PAGE_STYLE_MEDIA } from "aula-ui/page-tokens";
 
 /** The homepage: its fragment and its title. */
 const HOME = {
@@ -54,7 +55,7 @@ if (out == null) {
 const folder = resolve(process.env.INIT_CWD ?? process.cwd(), out);
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
-const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
+const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
 const css = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)), "utf8");
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
