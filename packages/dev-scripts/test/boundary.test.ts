@@ -1,10 +1,9 @@
-// The structural rules of the JS monorepo (AGENTS.md, "Code"):
-// - each workspace package has one layer: shell, core, userspace or tooling;
-// - imports go down only. A package may import only the layers that `MAY_IMPORT` gives, from the
-//   `@beff/*` and other workspace dependencies of its package.json and from the import lines of
-//   its sources. A relative import that leaves its package counts as an import of the package
-//   where it lands. Tooling may import any package, and no other package imports tooling;
-// - only tooling reaches into another package by a relative path: the others import its entry;
+// The structural rules of the crates and the packages (AGENTS.md, "Code"):
+// - each crate and each workspace package has one line in `IMPORTS` (../imports.ts), with the exact names that it uses:
+//   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
+//   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
+//   import any package, and no line names a tool;
+// - only a tool reaches into another package by a relative path: the others import its entry;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
@@ -23,10 +22,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { parse, type TomlTable, type TomlValue } from "smol-toml";
 import { expect, test } from "vitest";
 
 import { KUMO_BODY } from "../../aula-ui/src/kumo.ts";
 
+import { IMPORTS } from "../imports.ts";
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -35,38 +36,66 @@ const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 /** The imports of the workspace, read once for every test of the file. */
 const EDGES = edges();
 
-type Layer = "shell" | "core" | "userspace" | "tooling";
+const LIST = "IMPORTS (packages/dev-scripts/imports.ts)";
 
-/** The layer of each workspace package, by its folder. A new package needs a row here. */
-const LAYERS: Readonly<Record<string, Layer>> = {
-  "packages/aula-cli": "shell",
-  "packages/aula-player": "shell",
-  "packages/aula-cloud-client": "shell",
-  "packages/aula-homepage": "shell",
-  "packages/aula": "core",
-  "packages/aula-engine": "core",
-  "packages/aula-project": "core",
-  "packages/aula-ui": "core",
-  "packages/aula-inertia": "core",
-  "packages/aula-method": "userspace",
-  examples: "userspace",
-  "projects/en": "userspace",
-  "projects/pt-br": "userspace",
-  "projects/es": "userspace",
-  fixtures: "userspace",
-  "packages/dev-scripts": "tooling",
-  "packages/web-tests": "tooling",
-  "packages/tts-tests": "tooling",
-  "packages/aula-storybook": "tooling",
-};
+/** Whether the package `folder` is a tool: it can use each package. */
+const isTool = (folder: string): boolean => IMPORTS[folder] === "all";
 
-/** The layers that each layer may import, besides its own package. */
-const MAY_IMPORT: Readonly<Record<Layer, readonly Layer[]>> = {
-  shell: ["core"],
-  core: ["core"],
-  userspace: ["core", "userspace"],
-  tooling: ["shell", "core", "userspace", "tooling"],
-};
+/** One use of a crate or a package by another: by its code (`imports`), or only by its tests (`tests`). */
+type Use = { from: string; to: string; part: "imports" | "tests"; where: string };
+
+/** The Cargo.toml of each crate, by its folder. */
+const CRATES = new Map<string, TomlTable>(
+  execFileSync("git", ["ls-files", "--", ":(glob)crates/*/Cargo.toml"], { cwd: ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file !== "")
+    .map((file) => [path.dirname(file), parse(readFileSync(path.join(ROOT, file), "utf8"))]),
+);
+
+/** The table `value` of a Cargo.toml, empty when the file does not have it. */
+function table(value: TomlValue | null | undefined): TomlTable {
+  return value != null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date) ? value : {};
+}
+
+/** Each use of one crate of `crates/` by another. A crate that the code uses is not a use of the tests too. */
+function crateUses(): Use[] {
+  const folders = new Map([...CRATES].map(([folder, cargo]) => [table(cargo["package"])["name"], folder]));
+  return [...CRATES].flatMap(([from, cargo]) => {
+    const tables = [cargo, ...Object.values(table(cargo["target"])).map(table)];
+    const named = (...kinds: string[]): Set<string> =>
+      new Set(
+        tables
+          .flatMap((one) => kinds.flatMap((kind) => Object.keys(table(one[kind]))))
+          .flatMap((name) => folders.get(name) ?? []),
+      );
+    const code = named("dependencies", "build-dependencies");
+    const tests = [...named("dev-dependencies")].filter((to) => !code.has(to));
+    const where = `${from}/Cargo.toml`;
+    return [
+      ...[...code].map((to): Use => ({ from, to, part: "imports", where })),
+      ...tests.map((to): Use => ({ from, to, part: "tests", where })),
+    ];
+  });
+}
+
+/** Each use of one package by another that is not a tool, at its first import line. A package that only the
+ * package.json names is a use of the code. */
+function packageUses(): Use[] {
+  const uses = new Map<string, Use>();
+  const add = (use: Use): void => {
+    const key = `${use.from} ${use.to}`;
+    if (!uses.has(key)) uses.set(key, use);
+  };
+  const all = EDGES.filter(({ from, to }) => !isTool(from) && to !== OUTSIDE);
+  const lines = all.filter(({ where }) => specOf(where) != null);
+  for (const edge of lines.filter(({ from, where }) => !where.startsWith(`${from}/test/`)))
+    add({ ...edge, part: "imports" });
+  for (const edge of lines) add({ ...edge, part: "tests" });
+  for (const edge of all) add({ ...edge, part: "imports" });
+  return [...uses.values()];
+}
+
+const USES = [...crateUses(), ...packageUses()];
 
 /** The top-level folders that may hold JS and TS code: aula's code, the examples for users, the
  * test fixture videos and the real videos. The root keeps only the config files of its tools. */
@@ -87,37 +116,92 @@ test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/
   expect(stray).toEqual([]);
 });
 
-test("each workspace package has a layer", () => {
-  expect(FOLDERS.filter((folder) => LAYERS[folder] == null)).toEqual([]);
+test("each crate and each package has a line in IMPORTS, and each line names folders that exist", () => {
+  const folders = [...CRATES.keys(), ...FOLDERS];
+  const kind = (folder: string): string => (CRATES.has(folder) ? "crates" : "packages");
+  const noLine = folders
+    .filter((folder) => IMPORTS[folder] == null)
+    .map((folder) => `${folder}: it has no line in ${LIST}. Add "${folder}" with the ${kind(folder)} that it uses.`);
+  const noFolder = Object.entries(IMPORTS).flatMap(([from, line]) => {
+    const names = line === "all" ? [] : [...line.imports, ...(line.tests ?? []), ...(line.undecided ?? [])];
+    return [
+      ...(folders.includes(from) ? [] : [`${LIST}: ${from} has a line, but no such folder exists. Delete the line.`]),
+      ...names
+        .filter((to) => !folders.includes(to))
+        .map(
+          (to) => `${LIST}: the line of ${from} names ${to}, but no such folder exists. Correct or delete the name.`,
+        ),
+      ...names
+        .filter(isTool)
+        .map((to) => `${LIST}: the line of ${from} names ${to}, but this is a tool: no line can name it.`),
+    ];
+  });
+  expect([...noLine, ...noFolder]).toEqual([]);
 });
 
-test("imports go down only: shells import core, core imports only core, nothing imports tooling", () => {
-  const bad = EDGES.flatMap(({ from, to, where }) => {
-    const a = LAYERS[from];
-    const b = LAYERS[to];
-    if (a == null) return [];
-    if (to === OUTSIDE) return a === "tooling" ? [] : [`${where} (a ${a} package imports a file in no package)`];
-    if (b == null) return [];
-    return MAY_IMPORT[a].includes(b) ? [] : [`${where} (${a} imports ${b} ${to})`];
+test("each crate and each package uses only the names of its line in IMPORTS", () => {
+  const bad = USES.flatMap(({ from, to, part, where }) => {
+    const line = IMPORTS[from];
+    // The test above reports a missing line.
+    if (line == null || line === "all") return [];
+    if ([...line.imports, ...(line.undecided ?? [])].includes(to)) return [];
+    const kind = CRATES.has(from) ? "crate" : "package";
+    if (line.tests?.includes(to) !== true) {
+      return [
+        `${where}: ${from} uses ${to}, but its line in ${LIST} does not name it. Remove the dependency, or move the shared code to a ${kind} that the line names. Add the name only if this use belongs to the job of ${from}, and say why in the pull request.`,
+      ];
+    }
+    return part === "tests"
+      ? []
+      : [
+          `${where}: ${from} uses ${to} outside its tests, but its line in ${LIST} names it only in "tests". Remove the use, or move the name to "imports" if this use belongs to the job of ${from}, and say why in the pull request.`,
+        ];
   });
   expect(bad).toEqual([]);
 });
 
-/** Whether the package `folder` is of aula-cloud. */
-const ofCloud = (folder: string): boolean => folder.startsWith("packages/aula-cloud");
+test("each name of a line in IMPORTS is used, in the part that names it", () => {
+  const bad = Object.entries(IMPORTS).flatMap(([from, line]) => {
+    if (line === "all") return [];
+    const used = USES.filter((use) => use.from === from);
+    const code = used.filter(({ part }) => part === "imports").map(({ to }) => to);
+    const all = used.map(({ to }) => to);
+    const tests = line.tests ?? [];
+    const undecided = line.undecided ?? [];
+    const names = [...line.imports, ...tests, ...undecided];
+    const unused = (part: string, of: readonly string[], uses: readonly string[], move: string): string[] =>
+      of
+        .filter((name) => !uses.includes(name))
+        .map(
+          (name) =>
+            `${LIST}: the line of ${from} names ${name} in "${part}", but nothing there uses it. Delete the name.${move}`,
+        );
+    return [
+      ...unused("imports", line.imports, code, ' If only the tests use it, move it to "tests".'),
+      ...unused("tests", tests, all, ""),
+      ...unused("undecided", undecided, all, ""),
+      ...names
+        .filter((name, i) => names.indexOf(name) !== i)
+        .map((name) => `${LIST}: the line of ${from} names ${name} two times. Keep one.`),
+    ];
+  });
+  expect(bad).toEqual([]);
+});
 
-test("aula-cloud builds on aula: only its packages and the tooling import a package of aula-cloud", () => {
-  const bad = EDGES.filter(({ from, to }) => ofCloud(to) && !ofCloud(from) && LAYERS[from] !== "tooling");
+test("only a tool imports a file that is in no package", () => {
+  const bad = EDGES.filter(({ from, to }) => to === OUTSIDE && !isTool(from));
   expect(bad.map(({ where }) => where)).toEqual([]);
 });
 
-test("the check sees the imports of the packages", () => {
+test("the check sees the uses of the crates and the packages", () => {
   // A guard against a check that passes because it reads nothing.
-  const all = EDGES.map(({ from, to }) => `${from} -> ${to}`);
-  expect(all).toContain("packages/aula-cli -> packages/aula-project");
-  expect(all).toContain("packages/aula-player -> packages/aula-project");
-  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine");
-  expect(all).toContain("fixtures -> examples");
+  const all = USES.map(({ from, to, part }) => `${from} -> ${to} (${part})`);
+  expect(all).toContain("crates/aula-cli -> crates/aula-runtime (imports)");
+  expect(all).toContain("crates/aula-daemon -> crates/aula-scene (tests)");
+  expect(all).toContain("packages/aula-cli -> packages/aula-project (imports)");
+  expect(all).toContain("packages/aula-player -> packages/aula-project (tests)");
+  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine (imports)");
+  expect(all).toContain("fixtures -> examples (imports)");
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */
@@ -126,9 +210,9 @@ function specOf(where: string): string | null | undefined {
   return at < 0 ? null : where.slice(at + 2);
 }
 
-test("only tooling reaches into another package by a relative path", () => {
+test("only a tool reaches into another package by a relative path", () => {
   const bad = EDGES.filter(
-    ({ from, to, where }) => LAYERS[from] !== "tooling" && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
+    ({ from, to, where }) => !isTool(from) && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
   );
   expect(bad.map(({ where }) => where)).toEqual([]);
 });
@@ -354,7 +438,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
   // use instead.
-  const core = Object.keys(LAYERS).filter((folder) => LAYERS[folder] === "core");
+  const core = ["aula", "aula-engine", "aula-project", "aula-ui", "aula-inertia"].map((name) => `packages/${name}`);
   const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula-project/src/index.ts");
