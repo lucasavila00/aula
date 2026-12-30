@@ -44,15 +44,15 @@ export const homeOfBen: VideosProps = {
 
 const [first] = drafts.branches;
 type State = BranchesProps["branches"][number]["state"];
-const draftRows: readonly (readonly [name: string, branch: string, author: string, updated: string, state: State])[] = [
-  ["Say who pays when a bank closes", "clara-who-pays-1218", CLARA, "4 h ago", "open"],
-  ["Shorter pauses in How a Mortgage Is Paid Off", "ben-mortgage-pauses-1218", BEN, "1 d ago", "open"],
-  ["Add the equity video", "ben-equity-video-1217", BEN, "2 d ago", "published"],
-  ["Larger numbers in the three statements", "diego-large-numbers-1216", DIEGO, "3 d ago", "published"],
-  ["Try a second narrator", "ana-second-narrator-1215", ANA, "4 d ago", "closed"],
-  ["Correct the date of the rate decision", "clara-rate-date-1214", CLARA, "5 d ago", "published"],
-  ["Explain what a central bank buys", "ana-central-bank-1213", ANA, "6 d ago", "published"],
-  ["The first videos", "ana-first-videos-1212", ANA, "7 d ago", "published"],
+const draftRows: readonly (readonly [name: string, branch: string, author: string, time: string, state: State])[] = [
+  ["Say who pays when a bank closes", "clara-who-pays-1218", CLARA, "2026-12-22T13:00:00Z", "open"],
+  ["Shorter pauses in How a Mortgage Is Paid Off", "ben-mortgage-pauses-1218", BEN, "2026-12-21T15:30:00Z", "open"],
+  ["Add the equity video", "ben-equity-video-1217", BEN, "2026-12-20T18:10:00Z", "published"],
+  ["Larger numbers in the three statements", "diego-large-numbers-1216", DIEGO, "2026-12-19T13:20:00Z", "published"],
+  ["Try a second narrator", "ana-second-narrator-1215", ANA, "2026-12-18T17:45:00Z", "closed"],
+  ["Correct the date of the rate decision", "clara-rate-date-1214", CLARA, "2026-12-17T12:05:00Z", "published"],
+  ["Explain what a central bank buys", "ana-central-bank-1213", ANA, "2026-12-16T19:30:00Z", "published"],
+  ["The first videos", "ana-first-videos-1212", ANA, "2026-12-15T14:00:00Z", "published"],
 ];
 
 /** The three states, with more than one draft in each of two. */
@@ -64,12 +64,12 @@ export const manyDrafts: BranchesProps = {
       ? []
       : [
           first,
-          ...draftRows.map(([name, branch, author, updated, state], at) => ({
+          ...draftRows.map(([name, branch, author, time, state], at) => ({
             ...first,
             name,
             branch,
             author,
-            updated,
+            time,
             state,
             revision: (at % 4) + 1,
           })),
@@ -78,8 +78,8 @@ export const manyDrafts: BranchesProps = {
 
 const ofOrg = { ...homePage, org: "acme", orgName: "Acme", openItems };
 const launchRows = [
-  ["The questions of the first customers", "diego-questions-1218", "1 d ago"],
-  ["The launch in one minute", "diego-one-minute-1218", "1 d ago"],
+  ["The questions of the first customers", "diego-questions-1218", "2026-12-21T15:30:00Z"],
+  ["The launch in one minute", "diego-one-minute-1218", "2026-12-21T15:30:00Z"],
 ] as const;
 /** The open drafts of all the projects. */
 export const orgDrafts: OrgDraftsProps = {
@@ -89,14 +89,14 @@ export const orgDrafts: OrgDraftsProps = {
       ? []
       : [
           first,
-          ...launchRows.map(([name, branch, updated], at) => ({
+          ...launchRows.map(([name, branch, time], at) => ({
             ...first,
             address: "product-launch",
             projectName: "Product launch",
             name,
             branch,
             author: DIEGO,
-            updated,
+            time,
             revision: at + 1,
           })),
         ],

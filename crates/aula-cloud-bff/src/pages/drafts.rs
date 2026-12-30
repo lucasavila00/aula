@@ -26,7 +26,7 @@ use super::history::history_href;
 use super::runs::rows_of;
 use super::view::{
     Passed, View, drafts_href, info, iso_time, missing, page_head, path_of, project_href,
-    relative_time, tab_videos,
+    tab_videos,
 };
 use crate::answer::Failure;
 use crate::builds::errors;
@@ -123,7 +123,6 @@ async fn branch_rows(
             state: draft.state(),
             revision: newest.number,
             check: view.check(&builds),
-            updated: relative_time(newest.pushed_at),
             time: iso(newest.pushed_at),
             author: draft.newest.pushed_by.unwrap_or_default(),
             name: draft.name,

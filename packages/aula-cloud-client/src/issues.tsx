@@ -6,7 +6,12 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useState } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
+import type {
+  CalendarCapability,
+  ClipboardCapability,
+  CloudInertiaCapability,
+  TextsCapability,
+} from "./capabilities.ts";
 import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "./feedback-list.tsx";
@@ -35,7 +40,7 @@ export const feedbackOf = (
 
 /** The dialog that closes an issue on a published video, and the function that opens it. */
 export function useClosing(
-  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability | CalendarCapability>,
   { org }: Pick<VideoProps, "org">,
 ) {
   const { url } = usePage();
@@ -95,7 +100,9 @@ export function VideoIssues({
   closed,
   video,
 }: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
+  readonly capabilities: Capabilities<
+    CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
+  >;
   readonly codeMode: boolean;
   /** The project is archived: nobody writes an issue. */
   readonly archived: boolean;
@@ -225,7 +232,7 @@ export function DraftIssues({
   codeMode,
   draft: { org, address, state, issues },
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "state" | "issues">;
 }) {
@@ -262,7 +269,7 @@ export function DraftVideoIssues({
   issues,
   video,
 }: Pick<VideoProps, "org" | "address"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly issues: VideoProps["draftIssues"];
   readonly video: BelowVideo;

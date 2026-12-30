@@ -7,14 +7,14 @@ import { ArrowCounterClockwiseIcon, CheckCircleIcon, GitBranchIcon, RocketLaunch
 import { InertiaLink } from "./inertia/react.tsx";
 import { type ReactNode, useRef } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { DraftLink } from "./draft-link.tsx";
 import { Face } from "./face.tsx";
 import { type FeedbackPlace, PlaceBox, WholeDraft } from "./feedback-place.tsx";
 import type { ClosingDraft, CommentAnswer } from "./generated/contract.ts";
+import { LocalDay } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
-import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
 
 /** The words of a person or of their agent. */
@@ -92,10 +92,10 @@ function Name({ said: { person, platform }, words }: Marking & { readonly said: 
   );
 }
 
-const Day = ({ time }: { readonly time: string }) => (
-  <time dateTime={time} title={shortTime(time)} className="flex-none text-kumo-subtle">
-    {day(time)}
-  </time>
+const Day = (props: Parameters<typeof LocalDay>[0]) => (
+  <span className="flex-none text-kumo-subtle">
+    <LocalDay {...props} />
+  </span>
 );
 
 /** One step below the row, on the line that goes from step to step. `close`: the next step belongs to it. */
@@ -157,7 +157,7 @@ function Answer({
   answer,
 }: Marking &
   Pick<Feedback, "org" | "address"> & {
-    readonly capabilities: Capabilities<CloudInertiaCapability>;
+    readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
     readonly answer: FeedbackAnswer;
   }) {
   if (answer.kind === "text") {
@@ -168,7 +168,7 @@ function Answer({
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex min-h-6 min-w-0 items-center gap-2">
               <Name said={answer} words={words} />
-              <Day time={time} />
+              <Day capabilities={capabilities} time={time} />
             </div>
             <p className="m-0 whitespace-pre-wrap text-kumo-default">
               <Marked text={text} words={words} />
@@ -199,7 +199,7 @@ function Answer({
         <Marked text={`Version ${String(version)}`} words={words} />
       </Link>
       {draft != null && <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />}
-      <Day time={time} />
+      <Day capabilities={capabilities} time={time} />
     </EventStep>
   );
 }
@@ -227,7 +227,7 @@ export function FeedbackItem({
   words,
   item: { id, org, address, revision, place, drafts, answers, menu, ...said },
 }: Marking & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   /** The row has its id. */
   readonly codeMode: boolean;
   /** The heading of the list says that the video does not have the sentence. */
@@ -243,7 +243,7 @@ export function FeedbackItem({
         <div className="flex min-w-0 flex-1 items-center gap-x-2 upto640:flex-col upto640:items-start upto640:gap-y-1">
           <Name said={said} words={words} />
           <span className="flex flex-none items-center gap-2">
-            <Day time={said.time} />
+            <Day capabilities={capabilities} time={said.time} />
             {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
             {codeMode && (
               <span className="text-kumo-subtle">

@@ -9,11 +9,12 @@ import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } 
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
 import { EmptyList } from "./list-head.tsx";
+import { LocalDay, LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
-import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
+import { actorOf, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
@@ -68,9 +69,9 @@ function DownloadStateCell({
           >
             Download
           </LinkButton>
-          <time className="text-kumo-subtle" dateTime={state.until} title={shortTime(state.until)}>
-            until {day(capabilities.calendar.local(state.until))}
-          </time>
+          <span className="text-kumo-subtle">
+            until <LocalDay capabilities={capabilities} time={state.until} />
+          </span>
         </span>
       )}
       {!isWaiting(row) && state.kind !== "ready" && rights.includes("export") && (
@@ -110,11 +111,7 @@ function DownloadItem({
   readonly words: ListSearch["words"];
   readonly row: DownloadRow;
 }) {
-  const time = (
-    <time dateTime={row.askedAt} title={shortTime(row.askedAt)}>
-      {row.time}
-    </time>
-  );
+  const time = <LocalTime capabilities={capabilities} time={row.askedAt} />;
   const version = <Marked text={row.version} words={words} />;
   const options = <Marked text={row.options} words={words} />;
   const person = <Marked text={actorOf(row)} words={words} />;
@@ -138,8 +135,10 @@ function DownloadItem({
       </Table.Cell>
       <Table.Cell className="wrap-anywhere upto640:hidden">{version}</Table.Cell>
       <Table.Cell className="upto640:hidden">{options}</Table.Cell>
-      <Table.Cell className="wrap-anywhere upto640:hidden">{person}</Table.Cell>
-      <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
+      <Table.Cell className="wrap-anywhere upto640:hidden">
+        <span className="block">{person}</span>
+        <span className="text-kumo-subtle">{time}</span>
+      </Table.Cell>
       <Table.Cell>
         <DownloadStateCell
           capabilities={capabilities}
@@ -212,7 +211,6 @@ export function DownloadsList({
               <col className="w-[120px] upto640:hidden" />
               <col className="w-[170px] upto640:hidden" />
               <col className="w-[200px] upto640:hidden" />
-              <col className="w-[110px] upto640:hidden" />
               <col className="w-[240px] upto640:w-[176px]" />
             </colgroup>
             <Table.Header>
@@ -221,7 +219,6 @@ export function DownloadsList({
                 <Table.Head className="upto640:hidden">Version</Table.Head>
                 <Table.Head className="upto640:hidden">Options</Table.Head>
                 <Table.Head className="upto640:hidden">Asked by</Table.Head>
-                <Table.Head className="upto640:hidden">When</Table.Head>
                 <Table.Head>State</Table.Head>
               </Table.Row>
             </Table.Header>

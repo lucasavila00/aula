@@ -2,7 +2,7 @@
 // the URL, so Back from a video shows the same projects.
 import type { Capabilities } from "@beff/diy";
 
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { ProjectRow, Right } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { ProjectPanel } from "./project.tsx";
@@ -15,7 +15,7 @@ export function ProjectSearch({
   rights,
   projects,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
   readonly projects: readonly ProjectRow[];

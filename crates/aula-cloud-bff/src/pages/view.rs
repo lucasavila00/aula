@@ -17,7 +17,6 @@ use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::{iso, time_of};
 use aula_contract::SiteVideo;
 use axum::http::StatusCode;
-use chrono::{DateTime, Utc};
 
 use super::Stranger;
 use super::drafts::draft_href;
@@ -82,17 +81,6 @@ pub fn drafts_href(project: &Project) -> String {
 /// A time of git as the web app reads it.
 pub fn iso_time(seconds: i64) -> String {
     iso(time_of(seconds))
-}
-
-/// A time as "just now", "3 min ago", "2 h ago" or "4 d ago".
-pub fn relative_time(at: DateTime<Utc>) -> String {
-    let minutes = Utc::now().signed_duration_since(at).num_minutes();
-    match minutes {
-        ..1 => "just now".to_owned(),
-        1..60 => format!("{minutes} min ago"),
-        60..1440 => format!("{} h ago", minutes / 60),
-        _ => format!("{} d ago", minutes / 1440),
-    }
 }
 
 /// The version of the pages.

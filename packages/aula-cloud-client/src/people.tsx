@@ -6,7 +6,7 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { type FormEvent, useId, useRef, useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { Face } from "./face.tsx";
 import { inviteErrorsParser, type PersonRow, type Role } from "./generated/contract.ts";
@@ -152,7 +152,7 @@ function PersonItem({
   person: { id, email, role, roleSet, removable },
   search: { words, shown },
 }: OrgProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly person: PersonRow;
   readonly search: ListSearch;
@@ -204,7 +204,7 @@ function PersonItem({
       </div>
       {roleSet != null && (
         <div className="mt-1 max-w-80 text-kumo-subtle">
-          <DoneByLine what={id == null ? "Invited" : "Set"} by={roleSet} />
+          <DoneByLine capabilities={capabilities} what={id == null ? "Invited" : "Set"} by={roleSet} />
         </div>
       )}
     </>
@@ -247,7 +247,7 @@ export function MembersTable({
   people,
   search,
 }: OrgProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly people: readonly PersonRow[];
   readonly search: ListSearch;

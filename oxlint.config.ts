@@ -206,6 +206,14 @@ const CLICKS = {
 const PAGE_LINK_MESSAGE =
   "A move to a page is a link: an InertiaLink, a PageButton (packages/aula-cloud-client/src/page-button.tsx) or a RowLink (link-row.tsx), or the LinkButton of Kumo for an address that is no page of the app (ADR 37).";
 
+/** The elements that no file of the web app of aula-cloud draws itself (ADR 37). */
+const PAGE_LINK = { element: "a", message: PAGE_LINK_MESSAGE };
+const LOCAL_TIME = {
+  element: "time",
+  message:
+    "A time is in the time zone of the person: use LocalTime, LocalDay or LocalHour (packages/aula-cloud-client/src/local-time.tsx, ADR 37).",
+};
+
 /** The properties that no file of the web app of aula-cloud uses: those of `REACT`, and the ways to open an address with no
  * link. */
 const WEB_APP_PROPERTIES = [
@@ -672,7 +680,7 @@ export default defineConfig({
       files: ["packages/aula-cloud-client/src/*.{ts,tsx}"],
       excludeFiles: ["packages/aula-cloud-client/src/card-view.ts"],
       rules: {
-        "react-js/forbid-elements": ["error", { forbid: [{ element: "a", message: PAGE_LINK_MESSAGE }] }],
+        "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK, LOCAL_TIME] }],
         "no-restricted-imports": [
           "error",
           {
@@ -690,6 +698,11 @@ export default defineConfig({
           ...["location", "fetch"].map((property) => ({ object: "window", property, message: PAGE_LINK_MESSAGE })),
         ],
       },
+    },
+    // The one place that draws a time.
+    {
+      files: ["packages/aula-cloud-client/src/local-time.tsx"],
+      rules: { "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK] }] },
     },
     // The visits from code: the look of a button for a link, the code browser, whose links are those of
     // Kumo, and the `onPlay` of a card that is a link.

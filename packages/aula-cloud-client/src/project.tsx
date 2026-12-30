@@ -13,7 +13,7 @@ import type { CloudDecl } from "./app.ts";
 import type { ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
-import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { LostIssues } from "./issues.tsx";
 import { PageButton } from "./page-button.tsx";
 import { PromptMenu } from "./prompt-menu.tsx";
@@ -47,10 +47,12 @@ export const videoOfList = (
 
 /** The lines under the name of a project: a text of its videos and its address, then who archived it. None of them: nothing. */
 function ProjectLines({
+  capabilities,
   text,
   address,
   archived,
 }: {
+  readonly capabilities: Capabilities<CalendarCapability>;
   readonly text: string | null | undefined;
   readonly address: ReactNode;
   readonly archived: ProjectRow["archived"] | null | undefined;
@@ -64,7 +66,7 @@ function ProjectLines({
           {address != null && <CodeId>{address}</CodeId>}
         </p>
       )}
-      {archived != null && <DoneByLine what="Archived" by={archived} />}
+      {archived != null && <DoneByLine capabilities={capabilities} what="Archived" by={archived} />}
     </div>
   );
 }
@@ -74,12 +76,14 @@ const NOTHING_PUBLISHED = "Nothing is published yet.";
 /** What the page of a project says under its name: its counts, or that nothing is published, and who archived it. Code
  * mode adds the address. */
 export function ProjectCountsLine({
+  capabilities,
   codeMode,
   org,
   address,
   counts,
   archived,
 }: {
+  readonly capabilities: Capabilities<CalendarCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;
@@ -88,6 +92,7 @@ export function ProjectCountsLine({
 }) {
   return (
     <ProjectLines
+      capabilities={capabilities}
       text={counts.videos === 0 ? NOTHING_PUBLISHED : countLine(counts.playlists, counts.videos)}
       address={codeMode ? `${org}/${address}` : null}
       archived={archived}
@@ -218,7 +223,7 @@ export function ProjectBox({
   actions,
   children,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly showAddress: boolean;
   /** The project, with all its playlists. */
   readonly project: Pick<ProjectRow, "org" | "address" | "name"> & {
@@ -255,6 +260,7 @@ export function ProjectBox({
             {visibility != null && archived == null && <VisibilityBadge visibility={visibility} />}
           </div>
           <ProjectLines
+            capabilities={capabilities}
             text={empty ? NOTHING_PUBLISHED : null}
             address={
               showAddress ? (
@@ -289,7 +295,7 @@ export function ProjectPanel({
   shown: { project, playlists, more, byAddress, byLocalId },
   words,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
   readonly shown: ShownProject;

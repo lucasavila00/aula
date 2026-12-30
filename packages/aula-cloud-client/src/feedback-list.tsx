@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Text } from "@cloudflare/kumo";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { GoTo } from "./feedback-place.tsx";
 import type { VideoParagraph } from "./generated/contract.ts";
@@ -25,7 +25,10 @@ export function FeedbackList({
   capabilities,
   items,
   ...row
-}: ListProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly items: readonly Feedback[] }) {
+}: ListProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly items: readonly Feedback[];
+}) {
   return (
     <ul className={LIST}>
       {items.map((item) => (
@@ -71,7 +74,7 @@ function Sentences({
   video,
   ...row
 }: ListProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly sentences: readonly OfSentence[];
   readonly video: BelowVideo;
   /** The heading of the list says that the video does not have the sentences. */
@@ -108,7 +111,7 @@ export function FeedbackInOrder({
   rows,
   ...list
 }: ListProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly rows: readonly FeedbackAt[];
   readonly video: BelowVideo;
 }) {
@@ -124,7 +127,7 @@ export function FeedbackByChapter({
   lost: heading,
   ...list
 }: ListProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly rows: readonly FeedbackAt[];
   readonly video: BelowVideo;
   readonly lost: string;

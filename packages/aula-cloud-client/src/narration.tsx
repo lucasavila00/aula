@@ -142,7 +142,7 @@ export function CallsTable({
       {/* Fixed columns: they stay while a person types. */}
       <Table layout="fixed">
         <colgroup>
-          <col className="w-[140px] upto640:hidden" />
+          <col className="w-[150px] upto640:hidden" />
           {hasPerson && <col className="w-[190px] upto640:hidden" />}
           <col className="w-[160px] upto640:hidden" />
           <col />

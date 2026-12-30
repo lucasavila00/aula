@@ -117,7 +117,6 @@ const branchRow = (
   branch: string,
   author: string,
   time: string,
-  updated: string,
   check: Check | null | undefined,
   state: DraftState,
   revision: number,
@@ -131,7 +130,6 @@ const branchRow = (
   check,
   author,
   time,
-  updated,
 });
 
 const typicalBranches: BranchRow[] = [
@@ -140,73 +138,34 @@ const typicalBranches: BranchRow[] = [
     "maya-add-docs-1218",
     OTHER_AUTHOR,
     "2026-12-18T14:05:00Z",
-    "2 d ago",
     passed,
     "open",
     12,
   ),
 ];
 const everyState: BranchRow[] = [
-  branchRow(
-    "Retitle the first video",
-    "alice-retitle-1217",
-    AUTHOR,
-    "2026-12-17T09:30:00Z",
-    "just now",
-    running,
-    "open",
-    6,
-  ),
+  branchRow("Retitle the first video", "alice-retitle-1217", AUTHOR, "2026-12-17T09:30:00Z", running, "open", 6),
   branchRow(
     "Add the docs page and its screenshots",
     "maya-add-docs-1218",
     OTHER_AUTHOR,
     "2026-12-18T14:05:00Z",
-    "12 min ago",
     passed,
     "open",
     11,
   ),
-  branchRow(
-    "Wait for the first build",
-    "maya-wait-build-1216",
-    OTHER_AUTHOR,
-    "2026-12-16T18:00:00Z",
-    "2 h ago",
-    null,
-    "open",
-    3,
-  ),
-  branchRow(
-    "Try an older chapter cut",
-    "maya-old-cut-1216",
-    OTHER_AUTHOR,
-    "2026-12-16T11:20:00Z",
-    "3 h ago",
-    failed,
-    "open",
-    8,
-  ),
+  branchRow("Wait for the first build", "maya-wait-build-1216", OTHER_AUTHOR, "2026-12-16T18:00:00Z", null, "open", 3),
+  branchRow("Try an older chapter cut", "maya-old-cut-1216", OTHER_AUTHOR, "2026-12-16T11:20:00Z", failed, "open", 8),
   branchRow(
     "Fix the voice of the intro",
     "alice-intro-voice-1212",
     AUTHOR,
     "2026-12-12T10:00:00Z",
-    "2 d ago",
     passed,
     "published",
     13,
   ),
-  branchRow(
-    "Try another music",
-    "maya-try-music-1210",
-    OTHER_AUTHOR,
-    "2026-12-10T10:00:00Z",
-    "5 d ago",
-    passed,
-    "closed",
-    5,
-  ),
+  branchRow("Try another music", "maya-try-music-1210", OTHER_AUTHOR, "2026-12-10T10:00:00Z", passed, "closed", 5),
 ];
 
 export const LONG_BRANCH = "feature/add-a-very-long-branch-name-that-describes-the-whole-change";
@@ -553,7 +512,6 @@ export const branchesLongNames: BranchesProps = {
       LONG_BRANCH,
       LONG_AUTHOR,
       "2026-12-18T14:05:00Z",
-      "4 h ago",
       passed,
       "open",
       124,
@@ -1000,7 +958,6 @@ const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRo
   person: "ana@acme.test",
   platform: "mcp",
   askedAt: "2026-12-22T16:55:00.000Z",
-  time: "5 min ago",
   state,
   ...other,
 });
@@ -1027,7 +984,7 @@ const readyFile = file(
     until: "2027-01-03T10:00:00.000Z",
     href: "/acme/projects/demo-videos/downloads/124/file",
   },
-  { askedAt: "2026-12-22T14:00:00.000Z", time: "3 h ago" },
+  { askedAt: "2026-12-22T14:00:00.000Z" },
 );
 export const downloadsEmpty: DownloadsProps = downloadsOf([], {});
 export const downloadsAllStates: DownloadsProps = downloadsOf(
@@ -1041,7 +998,7 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
     file(
       129,
       { kind: "run", state: "running", place: null, percent: 40 },
-      { person: "ben@acme.test", time: "9 min ago" },
+      { person: "ben@acme.test", askedAt: "2026-12-22T16:51:00.000Z" },
     ),
     readyFile,
     file(
@@ -1052,10 +1009,10 @@ export const downloadsAllStates: DownloadsProps = downloadsOf(
         place: null,
         percent: null,
       },
-      { time: "yesterday" },
+      { askedAt: "2026-12-21T18:20:00.000Z" },
     ),
-    file(121, { kind: "run", state: "stopped", place: null, percent: null }, { time: "yesterday" }),
-    file(109, { kind: "expired" }, { version: "v11", time: "9 days ago" }),
+    file(121, { kind: "run", state: "stopped", place: null, percent: null }, { askedAt: "2026-12-21T18:20:00.000Z" }),
+    file(109, { kind: "expired" }, { version: "v11", askedAt: "2026-12-13T13:05:00.000Z" }),
   ],
   {},
 );

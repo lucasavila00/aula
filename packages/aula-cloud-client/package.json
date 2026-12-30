@@ -20,6 +20,7 @@
     "./feedback-list": "./src/feedback-list.tsx",
     "./git-parts": "./src/git-parts.tsx",
     "./artifacts-actions": "./src/kumo/artifacts/artifacts-actions.tsx",
+    "./local-time": "./src/local-time.tsx",
     "./link-row": "./src/link-row.tsx",
     "./more-menu": "./src/more-menu.tsx",
     "./share": "./src/share.tsx",

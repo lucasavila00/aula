@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
@@ -2832,7 +2833,7 @@ async fn a_push_gives_the_draft_its_own_time_and_person() {
     assert_eq!(follow(By::Git).await, pushed);
     let (_, props) = install.page("/acme/projects/finance/drafts").await;
     let row = &props["branches"][0];
-    assert_eq!((&row["author"], &row["updated"]), (&json!("bruno@new.test"), &json!("just now")));
+    assert_eq!((&row["author"], &row["time"]), (&json!("bruno@new.test"), &json!(iso(pushed.1))));
 }
 
 /// What a person with code mode off can know: which revision a page shows, and if a newer one is ready.
