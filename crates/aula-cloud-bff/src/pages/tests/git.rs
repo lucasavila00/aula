@@ -1,7 +1,7 @@
 //! Git through the app, and the app with no git + build server, or with one that has other calls.
 
-use aula_cloud_contract::Right;
 use aula_cloud_s2s_contract::Log;
+use aula_cloud_values::Right;
 
 use super::*;
 

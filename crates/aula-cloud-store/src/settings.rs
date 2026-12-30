@@ -7,7 +7,7 @@ use std::num::NonZeroU32;
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
-use aula_cloud_contract::AgentSetup;
+use aula_cloud_values::AgentSetup;
 use aula_contract::Dollars;
 use aula_diagnostic::causes;
 use sqlx::{PgConnection, PgExecutor, PgPool};

@@ -29,6 +29,10 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_git_values::{CodeChanges, CodeEntryKind, Squashed};
+use aula_cloud_values::{
+    AgentSetup, Captions, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState,
+    SpeechResult, Visibility,
+};
 use aula_contract::{ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
@@ -106,13 +110,6 @@ impl Base {
             Self::Version { commit, .. } => Some(commit),
             Self::First | Self::None => None,
         }
-    }
-}
-
-impl RunState {
-    /// Whether the run is queued or running.
-    pub const fn is_active(self) -> bool {
-        matches!(self, Self::Queued | Self::Running)
     }
 }
 
@@ -197,18 +194,6 @@ pub struct SetVisibility {
     pub visibility: Visibility,
     /// The page to show again.
     pub back: String,
-}
-
-/// Who can watch the published videos of a project.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum Visibility {
-    /// Only a member of the organization.
-    Private,
-    /// Anyone with the link of a video, with no sign-in. Nothing lists the videos for them.
-    PublicUnlisted,
-    /// Anyone, with no sign-in. The page of the project lists the videos for them.
-    PublicListed,
 }
 
 /// Gives the draft `branch` the name `name`.
@@ -351,18 +336,6 @@ pub enum PlanPeriod {
     Week,
 }
 
-/// How a sentence got its sound.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum SpeechResult {
-    /// The speech server spoke it.
-    New,
-    /// The install had its sound.
-    Cached,
-    /// It got none: the answer was an error.
-    Failed,
-}
-
 /// Gives a person a role, and shows the page of the people that has the person, or the home page to an organization admin who
 /// takes their own role away.
 #[derive(Deserialize, TS)]
@@ -407,77 +380,6 @@ pub struct RemoveMember {
 #[derive(Deserialize, TS)]
 #[ts(type = "Record<string, never>")]
 pub struct LeaveOrg {}
-
-/// A way to connect an agent to the app. The settings of the install say which ones the web app shows.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum AgentSetup {
-    /// Each person adds the connector to their Claude.
-    Claude,
-    /// The owner of a team of Claude added the connector, and each member signs in.
-    ClaudeTeam,
-}
-
-/// The name of a setting of the install: a field of [`InstallSettingsForm`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum InstallSetting {
-    BuildsPerPersonPerHour,
-    GitTokensPerPersonPerHour,
-    McpToolCallsPerPersonPerHour,
-    SpeechCallsPerPersonPerHour,
-    SpeechDollarsPerPersonPerHour,
-    SpeechDollarsPerPersonPerDay,
-    SpeechDollarsPerPersonPerWeek,
-    MaxFileMegabytes,
-    MaxProjectMediaMegabytes,
-    CanCreateOrgs,
-    CanAutoJoin,
-    AgentSetups,
-}
-
-impl InstallSetting {
-    /// Each setting, in the order of the page.
-    pub const ALL: [Self; 12] = [
-        Self::SpeechDollarsPerPersonPerHour,
-        Self::SpeechDollarsPerPersonPerDay,
-        Self::SpeechDollarsPerPersonPerWeek,
-        Self::SpeechCallsPerPersonPerHour,
-        Self::BuildsPerPersonPerHour,
-        Self::GitTokensPerPersonPerHour,
-        Self::McpToolCallsPerPersonPerHour,
-        Self::MaxFileMegabytes,
-        Self::MaxProjectMediaMegabytes,
-        Self::CanCreateOrgs,
-        Self::CanAutoJoin,
-        Self::AgentSetups,
-    ];
-
-    /// The name that people read: on the page, in the activity and in the error of a limit.
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::SpeechDollarsPerPersonPerHour => "Speech per hour",
-            Self::SpeechDollarsPerPersonPerDay => "Speech per day",
-            Self::SpeechDollarsPerPersonPerWeek => "Speech per week",
-            Self::SpeechCallsPerPersonPerHour => "Sentences per hour",
-            Self::BuildsPerPersonPerHour => "Builds per hour",
-            Self::GitTokensPerPersonPerHour => "Git tokens per hour",
-            Self::McpToolCallsPerPersonPerHour => "Tool calls per hour",
-            Self::MaxFileMegabytes => "Largest file in a push",
-            Self::MaxProjectMediaMegabytes => "Media of a project",
-            Self::CanCreateOrgs => "People can make organizations",
-            Self::CanAutoJoin => "Organizations can add everyone who signs in",
-            Self::AgentSetups => "Ways to connect",
-        }
-    }
-
-    /// The end of the error of a limit: where an install admin changes it.
-    #[must_use]
-    pub fn place(self) -> String {
-        format!("The page Settings of the Install Admin Panel has this limit: {}.", self.label())
-    }
-}
 
 /// Stops a run that waits or runs, or puts a run that waits at the top of the queue. Each other run stays as it is.
 #[derive(Deserialize, TS)]
@@ -892,16 +794,6 @@ data! {
         pub next_cursor: Option<String>,
     }
 
-    // Who did something.
-    /// Who did something, and when. The page says what.
-    #[derive(PartialEq, Eq, JsonSchema)]
-    pub struct DoneBy {
-        /// The email of the person.
-        pub person: String,
-        /// ISO 8601.
-        pub time: String,
-    }
-
     // The top bar.
     /// What the top bar of a page shows.
     pub struct TopBarData {
@@ -1055,10 +947,6 @@ data! {
         /// Its published playlists, in the order of its site.
         pub playlists: Vec<Playlist>,
     }
-    /// The state of a run (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
-    /// `passed`, `failed`, `refused` and `stopped` are ended.
-    #[derive(Copy, Debug, Deserialize, PartialEq)]
-    pub enum RunState { Queued, Running, Passed, Failed, Stopped }
     /// A line of the log of a run.
     pub struct LogLine {
         /// Its time, in milliseconds since 1970-01-01 UTC.
@@ -1126,9 +1014,6 @@ data! {
         /// The file is not there any more.
         Expired,
     }
-    /// Where the captions of an MP4 file are: in a track that the viewer turns on and off, in the picture, or not in the file.
-    #[derive(Copy, Debug, Deserialize, JsonSchema, PartialEq, Eq)]
-    pub enum Captions { Track, Picture, Off }
     /// What a run makes.
     #[derive(Copy, PartialEq)]
     pub enum TaskKind { Build, Download }
@@ -1236,10 +1121,6 @@ data! {
         pub step: Option<String>,
         pub errors: Page<Finding>,
     }
-    /// The state of a draft: open, or ended by a Publish or a Close. A push of new commits opens
-    /// a closed draft again. A published draft takes no more commits.
-    #[derive(Copy, Debug, Deserialize, PartialEq, Eq)]
-    pub enum DraftState { Open, Published, Closed }
 
     // Why the server refuses a form. A field that is there is an error of that field.
     /// Why the server refused the name or the address of a project or of an organization.
@@ -1729,9 +1610,6 @@ data! {
         /// it, or it did not close.
         pub revision: Option<i64>,
     }
-    /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
-    #[derive(Copy, Deserialize, JsonSchema)]
-    pub enum Platform { Web, Mcp }
     /// What an answer does to its comment.
     #[derive(Copy, Deserialize, JsonSchema)]
     pub enum CommentChange { Close, Open }

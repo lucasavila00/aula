@@ -8,11 +8,11 @@
 //!
 //! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one organization.
 
-use aula_cloud_contract::Visibility;
 use aula_cloud_s2s_contract::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
+use aula_cloud_values::Visibility;
 use sqlx::Result;
 
 use crate::answer::Failure;

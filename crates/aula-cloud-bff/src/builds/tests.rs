@@ -16,8 +16,6 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
-use aula_cloud_contract::AgentSetup;
-use aula_cloud_contract::Right;
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_git_values::CommitId;
@@ -30,6 +28,8 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
+use aula_cloud_values::AgentSetup;
+use aula_cloud_values::Right;
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
 use aula_results::{BUILT_IN, CloudLimits};

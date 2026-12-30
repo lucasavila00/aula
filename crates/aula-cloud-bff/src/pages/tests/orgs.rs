@@ -3,7 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use aula_cloud_contract::{Name, ROUTES, Role};
+use aula_cloud_contract::{Name, ROUTES};
+use aula_cloud_values::Role;
 use axum::http::Method;
 
 use super::downloads::Film;

@@ -291,6 +291,7 @@ dependencies = [
  "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
+ "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
@@ -354,6 +355,7 @@ name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-git-values",
+ "aula-cloud-values",
  "aula-contract",
  "aula-inertia",
  "aula-typescript",
@@ -372,6 +374,7 @@ dependencies = [
  "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
+ "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
@@ -419,8 +422,8 @@ dependencies = [
 name = "aula-cloud-store"
 version = "0.1.0"
 dependencies = [
- "aula-cloud-contract",
  "aula-cloud-git-values",
+ "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-voices",
@@ -435,6 +438,15 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "aula-cloud-values"
+version = "0.1.0"
+dependencies = [
+ "schemars 1.2.3",
+ "serde",
+ "ts-rs",
 ]
 
 [[package]]

@@ -706,7 +706,7 @@ The column `step` of `runs` has the step that ended the run. The errors of the c
 
 ## The states of a run
 
-The column `state` of `runs` is a [`RunState`](../../crates/aula-cloud-contract/src/lib.rs).
+The column `state` of `runs` is a [`RunState`](../../crates/aula-cloud-values/src/runs.rs).
 
 | State | Ended | What it means | What a person does |
 | --- | --- | --- | --- |
