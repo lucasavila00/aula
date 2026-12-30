@@ -45,12 +45,19 @@ test("a start that is not of the type is refused with one line", () => {
 
 test("both hosts give a start of one form: the page of a host has one video, a static page has those of the site", () => {
   const hosted = hostedPage(START);
-  expect(hosted).toEqual({ language: "pt-BR", files: START.files, videos: { "first-week": VIDEO }, live: null });
+  expect(hosted).toEqual({
+    language: "pt-BR",
+    files: START.files,
+    root: null,
+    videos: { "first-week": VIDEO },
+    live: null,
+  });
   const data = { list: "site-ab.json", language: "pt-BR" as const, version: "ab", files: "aula-mix/" };
   const page = { baseURI: "https://videos.example/site/index.html" };
   expect(staticPage({ ...data, videos: hosted.videos }, page)).toEqual({
     ...hosted,
     files: "https://videos.example/site/aula-mix/",
+    root: "https://videos.example/site/",
     live: undefined,
   });
   expect(videoOf(hosted, "first-week")).toBe(VIDEO);

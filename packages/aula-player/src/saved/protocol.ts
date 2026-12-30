@@ -2,7 +2,7 @@
 // The page has the DOM, the settings and Web Audio. Both sides are aula's code, in the same run: the messages are read as
 // their types.
 
-import type { ParagraphTimes } from "aula-contract";
+import type { ParagraphTimes, SavedScene } from "aula-contract";
 import type { BedMix } from "aula-engine";
 
 import type { HeardPiece, Place, VideoState } from "./state.ts";
@@ -27,7 +27,16 @@ export type ToVideos =
    * slides page (#1262): they come back with `slided` and this `id`. `key` names this chapter's
    * scene in the render task (`slideChapterKey`), which gets the scene and the scene of the texts
    * under it (#1324): the page carries no bytes of a chapter. */
-  | { kind: "slides"; id: number; name: string; chapter: number; key: string };
+  | { kind: "slides"; id: number; name: string; chapter: number; key: string }
+  /** The thumbnail `thumbnail` of the next video, whose files are in the folder `files`, `width` pixels wide: it comes back
+   * with `pictured` and this `id`. */
+  | { kind: "picture"; id: number; files: string; thumbnail: SavedScene; width: number };
+
+/** The thumbnail of the next video: its picture, which the page gets, and its background, with parts from 0 to 1. */
+export interface NextPicture {
+  picture: ImageBitmap;
+  background: readonly number[];
+}
 
 /** The still of a paragraph for the article: a PNG, and its alt text (the notes of its `show` items, or empty). */
 export interface ParagraphStill {
@@ -66,4 +75,6 @@ export type FromVideos =
   /** The still of the request `id`. */
   | { kind: "stilled"; id: number; still: ParagraphStill }
   /** The slides of the request `id`: only what the page shows (`ChapterSlidesMeta`). */
-  | { kind: "slided"; id: number; slides: ChapterSlidesMeta };
+  | { kind: "slided"; id: number; slides: ChapterSlidesMeta }
+  /** The picture of the request `id`, transferred. */
+  | { kind: "pictured"; id: number; next: NextPicture };

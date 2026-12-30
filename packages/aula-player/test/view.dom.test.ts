@@ -112,7 +112,7 @@ test("the play button, the time, the seek bar and the playback state follow the 
   showSync(() => {
     page.render(moment({ playback: "ended", now: 40, readyEnd: 40 }));
   });
-  expect(page.playButton.getAttribute("aria-label")).toBe("Play");
+  expect(page.playButton.getAttribute("aria-label")).toBe("Watch again");
 });
 
 test("the label of the seek bar names the place under the pointer: its chapter, and ready, the step of the part that is made, or not made", () => {

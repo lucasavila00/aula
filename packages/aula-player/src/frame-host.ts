@@ -7,10 +7,12 @@
 // pressed it and where the video paused. In each card, the aula button asks the card to open the page of the full video.
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
-// app, it shows the write button when a person can write on the video, it says where a person pressed it and which view shows,
-// and it moves to a paragraph when the web app asks for it.
+// app, it shows the write button when a person can write on the video, it says where a person pressed it and which view shows, it
+// shows what comes after the video, and it moves to a paragraph when the web app asks for it.
 
 import {
+  type AfterVideo,
+  type NextVideo,
   type PageMode,
   type PlayerMessage,
   readPageMessage,
@@ -80,6 +82,8 @@ export interface WebApp {
   readonly pressed: (at: Paragraph) => void;
   /** Calls `take` when a person can write on the video, with what they write. */
   onTakes(take: (what: Writing) => void): void;
+  /** Calls `take` with what comes after the video. */
+  onAfter(take: (after: AfterVideo<NextVideo>) => void): void;
   /** Tells the web app the voice of the viewer (`shownVoice` of ui/state.ts). */
   narrated(narrator: string): void;
   /** Tells the web app the view that shows. */
@@ -87,6 +91,10 @@ export interface WebApp {
   /** Calls `go` with each paragraph that the web app moves to. */
   onGo(go: (at: Paragraph) => void): void;
 }
+
+/** `after` with the full URL of its link: the frame has another origin than the web app at `origin`. */
+const atApp = (after: AfterVideo<NextVideo>, origin: string): AfterVideo<NextVideo> =>
+  after.type === "end" ? after : { ...after, next: { ...after.next, link: new URL(after.next.link, origin).href } };
 
 /** The web app that shows the window `page` in its frame, from the origin `origin`: only a message of the parent window from
  * that origin counts. It also reads the first mode at once: the first draw of the player writes the root. */
@@ -96,6 +104,8 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
   let go: ((at: Paragraph) => void) | null | undefined = null;
   let takes: Writing | null | undefined = null;
   let take: ((what: Writing) => void) | null | undefined = null;
+  let after: AfterVideo<NextVideo> | null | undefined = null;
+  let takeAfter: ((after: AfterVideo<NextVideo>) => void) | null | undefined = null;
   page.addEventListener("message", (event) => {
     if (event.source !== page.parent || event.origin !== origin) return;
     const message = readPageMessage(event.data);
@@ -107,6 +117,10 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
     if (message?.type === "aula-takes") {
       takes = message.what;
       take?.(takes);
+    }
+    if (message?.type === "aula-after") {
+      after = atApp(message.after, origin);
+      takeAfter?.(after);
     }
   });
   const send = (message: PlayerMessage): void => page.parent.postMessage(message, origin);
@@ -122,6 +136,10 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
     onTakes: (taken) => {
       take = taken;
       if (takes != null) taken(takes);
+    },
+    onAfter: (taken) => {
+      takeAfter = taken;
+      if (after != null) taken(after);
     },
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
     viewed: (view) => send({ type: "aula-view", view }),

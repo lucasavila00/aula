@@ -35,6 +35,7 @@ export const Overview: Story = {
         Article,
         Slides,
         End,
+        EndOfPlaylist,
       }}
       mode={modeOf(globals)}
     />
@@ -55,3 +56,4 @@ export const Info = at("Info", "info");
 export const Article = at("Article", "article");
 export const Slides = at("Slides", "slides");
 export const End = at("End", "end");
+export const EndOfPlaylist = at("End of the only playlist", "endOfPlaylist");

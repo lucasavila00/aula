@@ -7,7 +7,7 @@ import { ShareButton } from "aula-cloud-client/share";
 import { TopBar } from "aula-cloud-client/top-bar";
 
 import { commitLongNames, commitPassed, runPassed } from "./runs.ts";
-import { videoLongNames, videoTypical, watchLongNames } from "./fixtures.ts";
+import { videoLongNames, videoTypical } from "./fixtures.ts";
 import { storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -18,7 +18,7 @@ const meta = {
     capabilities: storyCapabilities,
     data: videoLongNames.bar,
     full: true,
-    next: watchLongNames.next,
+    next: { title: videoLongNames.title, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
     onCopy: async () => {},
     children: videoTypical.share != null && <ShareButton title={videoTypical.title} share={videoTypical.share} />,
   },

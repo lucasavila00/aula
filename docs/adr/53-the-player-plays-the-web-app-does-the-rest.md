@@ -14,6 +14,8 @@ When a feature of the web app needs the player, the two send [messages](../contr
 
 A button is in the player only when a person needs it on the video, also in full screen, such as the button **New issue**. It sends an event, and the web app has the rest.
 
+The next video at the end is in the player for the same reason. The web app says which one it is, and the player only shows it.
+
 ## Why
 
 - **The player ships with the videos.** A change of the web app reaches each video at once. A change of the player reaches a video only when its project updates aula and builds again.

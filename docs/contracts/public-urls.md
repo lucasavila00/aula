@@ -167,7 +167,7 @@ A project is private, unlisted or public ([ADR 25](../adr/25-cloud-visibility.md
 
 | Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, public |
 | --- | --- | --- | --- | --- |
-| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and the next video. A search engine can find it. |
+| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and [what comes after the video](build-play.md#what-comes-after-a-video). A search engine can find it. |
 | `<org>/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
 | `P` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |

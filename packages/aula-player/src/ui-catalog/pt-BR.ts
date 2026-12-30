@@ -12,6 +12,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     forward10: "Avançar 10 segundos",
     play: "Reproduzir",
     pause: "Pausar",
+    watchAgain: "Assistir novamente",
     seek: "Buscar",
     mute: "Silenciar",
     volume: "Volume",
@@ -121,6 +122,11 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     chapters: "Capítulos",
     transcript: "Transcrição",
     playFrom: "Reproduzir de {clock}",
+  },
+  end: {
+    next: "Próximo",
+    congratulations: "Parabéns!",
+    lastOf: "Esse foi o último vídeo de",
   },
   slides: {
     previous: "Slide anterior",

@@ -319,10 +319,10 @@ test("the slides of a video: the slide of a paragraph has its text as the name o
     0,
   );
   // One dot for each slide, grouped by chapter; each dot is named for its slide. This is the
-  // last slide, so the dots before it are "before" and its own dot is "current".
+  // last paragraph, so the dots before it are "before", its own dot is "current", and only the dot of the next video is after it.
   const dots = slides(page).locator(".slide-dot");
-  await expect(dots).toHaveCount(3);
-  await expect(slides(page).locator(".slide-dots-group")).toHaveCount(2);
+  await expect(dots).toHaveCount(4);
+  await expect(slides(page).locator(".slide-dots-group")).toHaveCount(3);
   await expect(slides(page).locator(".slide-dots-group").nth(0)).toHaveAttribute("data-chapter", "0");
   await expect(slides(page).locator(".slide-dots-group").nth(1)).toHaveAttribute("data-chapter", "1");
   await expect(dots.nth(0)).toHaveAttribute("data-slide", "c0");
@@ -433,19 +433,15 @@ test("the slides: Previous, the keys, Home and the progress dots move between sl
   await page.keyboard.press("Home");
   await settled(page, "c0");
   await page.keyboard.press("End");
-  await settled(page, "c1p1");
-  // A click on a dot goes to its slide, like the keys and Next. On this last
-  // slide the round next control stays the Next button, disabled (#1348): the slides never
-  // go on to the next video (start-here is not the last video: next-steps follows it), and
-  // the slides section has no link to the next video's slides. (The playlist box of the side
-  // column still links there, as in the article: that is how the viewer chooses another video.)
+  await settled(page, "end");
+  // A click on a dot goes to its slide, like the keys and Next. On this last slide, the next video, the round
+  // next control stays the Next button, disabled (#1348): only the link of the slide opens the next video.
   await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeVisible();
   await expect(slides(page).getByRole("button", { name: "Next slide" })).toBeDisabled();
-  await expect(slides(page).locator(".next-video")).toHaveCount(0);
-  await expect(slides(page).locator(`a[href$="${BASE_PATH}next-steps/slides/"]`)).toHaveCount(0);
+  await expect(slides(page).getByRole("link", { name: "Next 2. Next Steps", exact: true })).toBeVisible();
   // Right here does nothing either: the slide stays the last one.
   await page.keyboard.press("ArrowRight");
-  await expect(slides(page)).toHaveAttribute("data-slide", "c1p1");
+  await expect(slides(page)).toHaveAttribute("data-slide", "end");
   await expect(page).toHaveURL(atPath("start-here/slides/"));
   await slides(page).getByRole("button", { name: "A dot appears", exact: true }).click();
   await settled(page, "c1");
@@ -472,7 +468,7 @@ test("the slides: the keys move them at once after a click or Enter on the tab, 
   for (const [key, slide] of [
     ["ArrowRight", "c1"],
     ["ArrowLeft", "c0"],
-    ["End", "c1p1"],
+    ["End", "end"],
     ["Home", "c0"],
   ] as const) {
     await page.keyboard.press(key);
@@ -503,7 +499,7 @@ test("the slides: the keys move them at once after a click or Enter on the tab, 
   await settled(page, "c0");
   await expect(next).toBeFocused();
   await page.keyboard.press("End");
-  await settled(page, "c1p1");
+  await settled(page, "end");
 });
 
 test("the slides on a phone: a swipe moves between slides, the buttons are 44 px, and at 360 px the canvas fits", async ({
@@ -836,6 +832,8 @@ test("walking across a chapter boundary moves no chapter bytes over the page's t
   await page.keyboard.press("Home");
   await settled(page, "c0");
   await page.keyboard.press("End");
+  await settled(page, "end");
+  await page.keyboard.press("ArrowLeft");
   await settled(page, "c1p1");
   const moved = await page.evaluate(() => {
     const tally: { counting: boolean; bytes: number; messages: string[] } = Reflect.get(window, "aulaBytes");

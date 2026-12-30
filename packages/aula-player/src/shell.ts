@@ -10,8 +10,10 @@
 
 import type { Readable } from "@tanstack/store";
 
+import type { ShownAfter } from "./after-video.ts";
 import type { BuildFacts } from "./build-facts.ts";
 import type { Listing } from "aula-engine";
+import type { Videos } from "./saved/client.ts";
 import type { TimelineChapter } from "./saved/state.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
@@ -27,6 +29,8 @@ export interface SideState {
   listing: Listing | null | undefined;
   /** The chosen video: the player plays it, and the title block names it. */
   chosen: string | null | undefined;
+  /** What comes after the chosen video: the end screen shows it. Null: nothing. */
+  after: ShownAfter | null | undefined;
   /** The error of a clip that shows under the title block. */
   error: string | null | undefined;
   /** The chapters of the chosen video and its length. */
@@ -53,6 +57,7 @@ export interface SideState {
 export const SIDE_START: SideState = {
   listing: null,
   chosen: null,
+  after: null,
   error: null,
   chapters: [],
   duration: 0,
@@ -86,6 +91,8 @@ export interface Shell {
   stills: () => Stills;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
+  /** Paints the picture of the next video (`picture` of saved/client.ts). */
+  picture: Videos["picture"];
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** What made the player, in the Info dialog. */

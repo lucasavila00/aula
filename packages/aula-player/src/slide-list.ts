@@ -1,5 +1,10 @@
 // The list of the slides of a video, and the move between two of them. A slide is the title card (`c0`), a chapter card
-// (`c<n>`) or a paragraph (`c<n>p<m>`).
+// (`c<n>`) or a paragraph (`c<n>p<m>`). The last one is the end screen (`end`), when something comes after the video.
+
+import type { SideState } from "./shell.ts";
+
+/** The id of the slide of the end screen (pages/end-screen.tsx). */
+export const END_SLIDE = "end";
 
 /** One slide of a video: its id, its timeline chapter (0 is the title card), and
  * its paragraph in the chapter (null: the title or chapter card). */
@@ -12,7 +17,7 @@ export interface SlideRef {
 /** The slides of a video, in order: the title slide, then for each chapter its card slide
  * and one slide for each paragraph. `paragraphs` counts the paragraphs of each timeline
  * chapter (the title card first, with none). */
-export function slideRefs(paragraphs: readonly number[]): SlideRef[] {
+function slideRefs(paragraphs: readonly number[]): SlideRef[] {
   const slides: SlideRef[] = [{ id: "c0", chapter: 0, paragraph: null }];
   paragraphs.forEach((count, chapter) => {
     if (chapter === 0) return;
@@ -22,6 +27,12 @@ export function slideRefs(paragraphs: readonly number[]): SlideRef[] {
     }
   });
   return slides;
+}
+
+/** The slides of the video of the side column, in order. The end screen is with the last chapter. */
+export function slidesOf({ paragraphs, after }: Pick<SideState, "paragraphs" | "after">): SlideRef[] {
+  const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
+  return after == null ? slides : [...slides, { id: END_SLIDE, chapter: paragraphs.length - 1, paragraph: null }];
 }
 
 /** The time of a move between two paragraph slides, in seconds (#1350): the move ends, and the

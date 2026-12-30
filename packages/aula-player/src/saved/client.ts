@@ -3,9 +3,10 @@
 // The worker posts the state of the watched video after each change, with only the pieces of the sound that changed: the
 // page keeps the rest, so a piece that did not change has the same samples (the player loads only what changed).
 
+import type { SavedScene } from "aula-contract";
 import type { BedMix } from "aula-engine";
 
-import type { ChapterSlidesMeta, FromVideos, ParagraphStill, ToVideos } from "./protocol.ts";
+import type { ChapterSlidesMeta, FromVideos, NextPicture, ParagraphStill, ToVideos } from "./protocol.ts";
 import type { HeardPiece, Place, VideoState } from "./state.ts";
 
 /** The page's port to the videos. */
@@ -38,6 +39,8 @@ export interface Videos {
   /** What the page shows of the slides of timeline chapter `chapter` (0: the title card) of
    * the video `name`, for its slides page (#1262), under `key` in the render task. */
   slides(name: string, chapter: number, key: string): Promise<ChapterSlidesMeta>;
+  /** The thumbnail `thumbnail` of the next video, whose files are in the folder `files`, `width` pixels wide. */
+  picture(files: string, thumbnail: SavedScene, width: number): Promise<NextPicture>;
   /** Stops for good: an error stopped the app. */
   stop(): void;
 }
@@ -71,6 +74,7 @@ export function videosClient(port: VideosPort): Videos {
   let pieces = new Map<number, HeardPiece>();
   const stills = questions<ParagraphStill>();
   const slides = questions<ChapterSlidesMeta>();
+  const pictures = questions<NextPicture>();
 
   /** Takes a state, then gives it to the player. A state of a watch before the
    * current one is dropped: a click on another video does not wait for the video before it. */
@@ -95,6 +99,9 @@ export function videosClient(port: VideosPort): Videos {
         return;
       case "slided":
         slides.answer(data.id, data.slides);
+        return;
+      case "pictured":
+        pictures.answer(data.id, data.next);
         return;
     }
   });
@@ -129,6 +136,10 @@ export function videosClient(port: VideosPort): Videos {
     slides: (name, chapter, key) =>
       slides.ask((id) => {
         port.postMessage({ kind: "slides", id, name, chapter, key });
+      }),
+    picture: (files, thumbnail, width) =>
+      pictures.ask((id) => {
+        port.postMessage({ kind: "picture", id, files, thumbnail, width });
       }),
     stop: () => {
       changed = null;

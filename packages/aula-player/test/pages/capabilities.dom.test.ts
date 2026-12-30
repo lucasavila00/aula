@@ -69,25 +69,30 @@ test("the side column renders with only side, slides, ui, strings and playback",
   expect(document.querySelector(".side .video-title")?.textContent).toBe("Intro");
 });
 
-test("the article renders with only side, stills, splash and ui", async () => {
+test("the article renders with only side, stills, splash, ui, and what its end screen uses", async () => {
   const { shell, settled } = loadedPage();
   const only: Pick<Shell, ArticleShell> = {
     side: shell.side,
     stills: shell.stills,
     splash: shell.splash,
     ui: shell.ui,
+    strings: shell.strings,
+    playback: shell.playback,
+    picture: shell.picture,
   };
   using _ = await renderAt("/intro/article/", "article", () => createElement(Article, { shell: only }));
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");
   expect(settled()).toBe(1);
 });
 
-test("the slides render with only side, slides and strings", async () => {
+test("the slides render with only side, slides, strings, and what their end screen uses", async () => {
   const { shell } = loadedPage();
   const only: Pick<Shell, SlidesViewShell> = {
     side: shell.side,
     slides: shell.slides,
     strings: shell.strings,
+    playback: shell.playback,
+    picture: shell.picture,
   };
   using _ = await renderAt("/intro/slides/", "slides", () => createElement(Slides, { shell: only }));
   expect(document.querySelector("section.slides")?.getAttribute("aria-label")).toBe("Slides");

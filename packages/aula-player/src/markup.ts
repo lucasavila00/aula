@@ -42,6 +42,9 @@ const START_SCRIM =
   "group-data-[center=start]/player:bg-[linear-gradient(transparent_calc(100%_-_6.5rem),var(--aula-scrim)_calc(100%_-_5rem))]";
 const START_CONTROLS =
   "group-data-[center=start]/player:pointer-events-none group-data-[center=start]/player:bg-none group-data-[center=start]/player:*:pointer-events-auto";
+/** At the end, the bar is black: the background of the next video can be light. */
+const END_CONTROLS =
+  "group-data-[playback=ended]/main:bg-[linear-gradient(transparent,var(--aula-bar)_var(--aula-space-6))]";
 /** The classes of the aula button: a narrow bar has no place for it. */
 const AULA_BUTTON =
   "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden";
@@ -69,19 +72,19 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             <p class="toast ${BUSY}" role="alert"></p>
           </div>
         </div>
-        <div class="center absolute inset-0 z-4 m-auto hidden size-fit items-center justify-center gap-aula-6 [transition:opacity_150ms] group-data-[center=start]/player:flex group-data-[center=start]/player:size-full ${START_SCRIM} group-data-[center=start]/player:animate-late group-data-[center=controls]/player:group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 motion-reduce:[transition:none]">
+        <div class="center absolute inset-0 z-4 m-auto hidden size-fit items-center justify-center gap-aula-6 [transition:opacity_150ms] group-data-[center=start]/player:flex group-data-[center=start]/player:size-full ${START_SCRIM} group-data-[center=start]/player:animate-late group-data-[center=controls]/player:group-data-[input=touch]/player:flex group-data-[loading]/player:invisible group-data-[controls=hidden]/player:pointer-events-none group-data-[controls=hidden]/player:opacity-0 group-data-[playback=ended]/main:hidden! motion-reduce:[transition:none]">
           <button class="back10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.back10}" disabled>
             ${iconHtml("back10", "size-7 fill-current")}
           </button>
           <button class="center-play ${CENTER_BUTTON} size-16 medium:group-data-[center=start]/player:size-20 group-data-[center=start]/player:bg-accent-fill group-data-[center=start]/player:hover:enabled:bg-[color-mix(in_srgb,var(--aula-accent-fill),black_15%)] group-data-[center=start]/player:after:absolute group-data-[center=start]/player:after:inset-0 group-data-[center=start]/player:after:content-['']" aria-label="${controls.play}" disabled>
-            ${iconHtml("play", "icon-play size-9 fill-current medium:group-data-[center=start]/player:size-12 group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
+            ${iconHtml("play", "icon-play size-9 fill-current medium:group-data-[center=start]/player:size-12 group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden group-data-[playback=ended]/main:hidden")}
             ${iconHtml("pause", "icon-pause hidden size-9 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
           </button>
           <button class="forward10 ${CENTER_BUTTON} group-data-[center=start]/player:hidden" aria-label="${controls.forward10}" disabled>
             ${iconHtml("forward10", "size-7 fill-current")}
           </button>
         </div>
-        <div class="controls ${CONTROLS} ${START_CONTROLS}">
+        <div class="controls ${CONTROLS} ${START_CONTROLS} ${END_CONTROLS}">
           <span class="track ${TRACK}">
             <input class="seek m-0 h-full w-full cursor-pointer touch-none appearance-none bg-transparent accent-fg [&::-webkit-slider-thumb]:h-(--aula-seek-head) [&::-webkit-slider-thumb]:w-(--aula-seek-head) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-transparent [&::-moz-range-thumb]:h-(--aula-seek-head) [&::-moz-range-thumb]:w-(--aula-seek-head) [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-transparent [&::-moz-range-track]:bg-transparent" type="range" aria-label="${controls.seek}" min="0" max="0" step="any" value="0" disabled />
             <span class="bar ${TRACK_BAR}" aria-hidden="true"><span class="ready absolute inset-0"></span><span class="making absolute inset-0 bg-[repeating-linear-gradient(-45deg,var(--aula-ready)_0_4px,transparent_4px_8px)] bg-[length:11.32px_100%] animate-making motion-reduce:animate-none [&:not([data-span])]:invisible [&:not([data-span])]:animate-none"></span><span class="played absolute inset-0 origin-left bg-fg [transform:scaleX(0)] will-change-transform"></span><span class="ticks absolute inset-0"></span></span>
@@ -89,9 +92,10 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             <span class="tip pointer-events-none absolute bottom-[calc(100%_+_var(--aula-space-1))] z-5 -translate-x-1/2 whitespace-nowrap rounded-(--aula-radius-s) bg-menu px-aula-2 py-0.5 text-[12px] text-fg" aria-hidden="true" hidden></span>
           </span>
           <div class="buttons ${BUTTONS}">
-            <button class="play ${CONTROL_BUTTON} group-data-[input=touch]/player:hidden" aria-label="${controls.play}" disabled>
-              ${iconHtml("play", "icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden")}
+            <button class="play ${CONTROL_BUTTON} group-data-[input=touch]/player:not-group-data-[playback=ended]/main:hidden" aria-label="${controls.play}" disabled>
+              ${iconHtml("play", "icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden group-data-[playback=ended]/main:hidden")}
               ${iconHtml("pause", "icon-pause hidden size-6 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
+              ${iconHtml("watch-again", "icon-watch-again hidden size-6 fill-current group-data-[playback=ended]/main:block")}
             </button>
             <button class="mute ${CONTROL_BUTTON} group/mute max-medium:hidden" aria-label="${controls.mute}" aria-pressed="false">
               ${iconHtml("speaker", "size-6 fill-current group-aria-pressed/mute:hidden")}

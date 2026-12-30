@@ -20,6 +20,7 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
+import { afterVideo } from "./after-video.ts";
 import { type PageStart, videoOf } from "./page-start.ts";
 import { BUILD_FACTS } from "./build-facts.ts";
 import type { PageIo } from "./capabilities.ts";
@@ -208,6 +209,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         videos.voice(setting(page.ui.state, "narrator"), player.place());
         if (site.live != null) void getVoiceStartedMemoized(capabilities, site.live);
         page.pick(effect.name);
+        if (state.kind === "open" && state.list.kind === "listed" && site.root != null)
+          page.after(afterVideo(site, state.list.listing, site.root, effect.name));
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
         return;
@@ -270,6 +273,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     void checkVideo();
   };
   const { webApp, card } = capabilities.page;
+  webApp?.onAfter((after) => {
+    page.after(after);
+  });
   const around = webApp ?? card;
   if (around != null) {
     const takes = (what: Writing): void =>
@@ -385,6 +391,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
+    picture: (files, thumbnail, width) => videos.picture(files, thumbnail, width),
     splash: {
       settled: () => {
         splash.end();

@@ -1,10 +1,12 @@
 // The messages between the web app and the player in the frame of a video page
-// (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, and the
-// paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do four things: ask the
+// (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, what comes
+// after the video, and the paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do four things: ask the
 // server if it has a new version of the web app, open the dialog of an issue or of a comment on a paragraph that the page
 // knows, choose the voice whose times the page shows, and hide the lists below the frame.
 
 import {
+  type AfterVideo,
+  type NextVideo,
   type PageMessage,
   type PageMode,
   type PlayerMessage,
@@ -32,6 +34,10 @@ export const sendMode = (frame: HTMLIFrameElement, mode: PageMode): void => send
 
 /** Tells the player in `frame` what a person can write on its video. */
 export const sendTakes = (frame: HTMLIFrameElement, what: Writing): void => send(frame, { type: "aula-takes", what });
+
+/** Tells the player in `frame` what comes after its video. */
+export const sendAfter = (frame: HTMLIFrameElement, after: AfterVideo<NextVideo>): void =>
+  send(frame, { type: "aula-after", after });
 
 /** Moves the player of `document` to the paragraph `at`. */
 export function goTo(document: Document, at: Paragraph): void {

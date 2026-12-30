@@ -10,6 +10,7 @@
 // page gives it the scene of each chapter and, on each animation frame, the frame to show. The
 // worker samples and paints it off the page's thread.
 
+import type { ShownAfter } from "./after-video.ts";
 import type { Store } from "@tanstack/store";
 
 import { type Behind, fault, FRAME_HEIGHT, type Listing, type NarrationLanguage, NOTICE_BAND } from "aula-engine";
@@ -321,6 +322,11 @@ export class Page implements View {
     this.side.setState((side) => ({ ...side, ...change }));
   }
 
+  /** Shows `after` at the end of the video. */
+  after(after: ShownAfter | null | undefined): void {
+    this.publish({ after });
+  }
+
   /** Shows the view `view` of the URL: the player shows in its own view only. While it is hidden,
    * the paint worker gets no frame and no size (`show`, `startRenderer`); when it shows again, it
    * draws the frame of the clock at once, at the size of the stage. */
@@ -337,7 +343,7 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app`. */
-  shell(app: Pick<Shell, "slides" | "splash" | "stills" | "build">): Shell {
+  shell(app: Pick<Shell, "slides" | "splash" | "stills" | "picture" | "build">): Shell {
     return {
       mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
@@ -358,6 +364,7 @@ export class Page implements View {
       },
       stills: app.stills,
       slides: app.slides,
+      picture: app.picture,
       splash: app.splash,
       build: app.build,
     };
@@ -1047,8 +1054,8 @@ export class Page implements View {
     this.writes.attribute(this.main, "data-playback", playback);
     this.writes.attribute(this.box, "data-center", moment.center);
     // The name of the play button says what a press does, as its icon shows.
-    const press =
-      playback === "playing" || playback === "starting" ? this.strings.controls.pause : this.strings.controls.play;
+    const { pause, play, watchAgain } = this.strings.controls;
+    const press = playback === "playing" || playback === "starting" ? pause : playback === "ended" ? watchAgain : play;
     this.writes.attribute(this.playButton, "aria-label", press);
     this.writes.attribute(this.centerPlay, "aria-label", press);
     // The controls can hide while the video plays: the UI state changes only when that changes.

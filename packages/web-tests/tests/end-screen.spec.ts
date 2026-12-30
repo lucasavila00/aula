@@ -1,0 +1,81 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { press } from "../controls.ts";
+import { fakeVoice, quietVoice } from "../fake-voice.ts";
+import { SPANISH_PORT } from "../sites.ts";
+
+// The screen at the end of a video, of its article and of its slides, on the site of the fixtures, which has some playlists, and
+// on the site of the Spanish fixture, which has one playlist with one video. video-page.spec.ts has the same screen in aula-cloud.
+
+const SPANISH = `http://127.0.0.1:${SPANISH_PORT}/language-es/`;
+const end = (page: Page) => page.locator(".end-screen").filter({ visible: true });
+
+/** Opens the video at `path` and plays its end. */
+async function playEnd(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await press(page.locator("main .play"));
+  await page.locator("main .seek").press("End");
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "ended");
+}
+
+test.beforeEach(async ({ page }) => {
+  await fakeVoice(page, quietVoice, 0);
+});
+
+test("at the end of a video, the next one of its playlist is one link; a seek hides it, and a click opens the video", async ({
+  page,
+}) => {
+  await playEnd(page, "first-video/");
+  const next = page.getByRole("link", { name: "Next 4. A light theme", exact: true });
+  await expect(next).toBeVisible();
+  await expect(next).toHaveAttribute("href", /\/light-theme\/$/);
+  await expect(page.locator("main .play")).toHaveAccessibleName("Watch again");
+  // The picture has the pixels of its box, and its background is the one of the screen.
+  const [drawn, shown] = await next
+    .locator("canvas")
+    .evaluate((canvas: HTMLCanvasElement) => [canvas.width, Math.round(canvas.clientWidth * devicePixelRatio)]);
+  expect(drawn).toBe(shown);
+  await expect(end(page)).toHaveCSS("background-color", "rgb(246, 241, 231)");
+
+  await page.locator("main .seek").press("ArrowLeft");
+  await expect(next).toBeHidden();
+  await press(page.locator("main .play"));
+  await page.locator("main .seek").press("End");
+  await next.click();
+  await expect(page).toHaveURL(/\/light-theme\/$/);
+  await expect(end(page)).toHaveCount(0);
+});
+
+test("after the last video of a playlist comes the first one of the next playlist, at the end of the slides and of the article too", async ({
+  page,
+}) => {
+  const next = page.getByRole("link", { name: "Short Short Dot", exact: true });
+  await playEnd(page, "light-theme/");
+  await expect(next).toBeVisible();
+
+  await page.getByRole("tab", { name: "Slides", exact: true }).click();
+  await expect(next).toBeHidden();
+  await page.keyboard.press("End");
+  await expect(next).toBeVisible();
+  await expect(page.locator(".slide-dots-group").last().locator("[aria-current]")).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(next).toBeHidden();
+
+  await page.getByRole("tab", { name: "Article", exact: true }).click();
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(page).toHaveURL(/\/short-dot\/$/);
+});
+
+test("after the last video of the only playlist, there is a message with no link", async ({ page }) => {
+  const message = "¡Felicidades!Ese fue el último video de Español latinoamericano.";
+  await playEnd(page, SPANISH);
+  await expect(end(page)).toBeVisible();
+  await expect(end(page)).toHaveText(message);
+  await expect(end(page).getByRole("link")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Artículo", exact: true }).click();
+  await expect(end(page)).toBeVisible();
+  await expect(end(page)).toHaveText(message);
+});

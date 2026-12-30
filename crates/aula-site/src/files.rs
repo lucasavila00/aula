@@ -9,7 +9,7 @@
 use crate::markdown;
 use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
-use aula_contract::{MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
+use aula_contract::{AfterVideo, MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
 use aula_diagnostic::Diagnostic;
 use aula_voices::voice_files;
 use serde::{Deserialize, Serialize};
@@ -398,6 +398,12 @@ fn listed_playlists(
     projects: &[SiteSourceVideo],
     saved: &SavedVideos,
 ) -> Result<Vec<SiteListPlaylist>, Diagnostic> {
+    let order = || {
+        source.playlists.iter().map(|playlist| {
+            let ids = videos_of(playlist, projects).map(|video| video.local_id.clone());
+            (playlist.title.as_str(), ids.collect())
+        })
+    };
     let video = |project: &SiteSourceVideo| {
         let local_id = &project.local_id;
         let saved = saved.videos.get(local_id).ok_or_else(|| {
@@ -409,6 +415,7 @@ fn listed_playlists(
             description: project.description.clone(),
             chapters: project.chapters,
             thumbnail: format!("{MIX_FOLDER}{}", saved.thumbnail),
+            after: AfterVideo::of(order(), |id| id == local_id),
         })
     };
     let playlist = |playlist: &DeclaredPlaylist| {

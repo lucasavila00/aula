@@ -14,7 +14,8 @@
 // screen and in a print (a print leaves the side column out). In the Markdown view (the last tab of
 // the view switch, `UiState.article`), the article shows the text of the video as Markdown in place
 // of its sections: `aula build` made it (`VideoState.markdown`), from the
-// same chapter texts. The player is hidden and paused here, and `main` has
+// same chapter texts. After the last section comes what comes after the video
+// (end-screen.tsx). The player is hidden and paused here, and `main` has
 // `data-view="article"`.
 
 import { Banner, LayerCard } from "@cloudflare/kumo";
@@ -27,6 +28,7 @@ import { ARTICLE, ARTICLE_PLACE, ARTICLE_TEXT } from "../layout.ts";
 import type { Shell } from "../shell.ts";
 import { stillKey } from "../stills.ts";
 import { showsMarkdown } from "../ui/state.ts";
+import { EndScreen, type EndScreenShell } from "./end-screen.tsx";
 
 /** The picture of the still of paragraph `paragraph` of chapter `chapter`, once it is painted. */
 function Still({
@@ -49,7 +51,7 @@ function Still({
 }
 
 /** What the article uses. */
-export type ArticleShell = "side" | "stills" | "splash" | "ui";
+export type ArticleShell = "side" | "stills" | "splash" | "ui" | EndScreenShell;
 
 export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
   const video = useParams({ strict: false }).video;
@@ -128,6 +130,7 @@ export function Article({ shell }: { shell: Pick<Shell, ArticleShell> }) {
             })}
           </div>
         )}
+        {asMarkdown ? null : <EndScreen shell={shell} place="article" />}
       </LayerCard>
     </div>
   );
