@@ -12,7 +12,9 @@ const VIDEO = {
   title: "The first week",
   language: "pt-BR" as const,
   narrator: "aula/dora-pt",
-  voices: [{ id: "aula/dora-pt", name: "Dora", locale: "pt-BR", gender: "female" as const, description: "" }],
+  voices: [
+    { id: "aula/dora-pt", name: "Dora", locale: "pt-BR", gender: "female" as const, description: "", version: "1" },
+  ],
   thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] },
   times: { "aula/dora-pt": "a1" },
 };

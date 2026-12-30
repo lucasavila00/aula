@@ -112,7 +112,7 @@ test(
           title: "One Frame Streak",
           language: "en",
           narrator: "aula/george",
-          voices: [{ id: "aula/george", name: "George", locale: "en-GB", gender: "male" }],
+          voices: [{ id: "aula/george", name: "George", locale: "en-GB", gender: "male", provider: "aula" }],
           thumbnail: first.mix.thumbnail,
           times: { "aula/george": expect.any(String) },
         },

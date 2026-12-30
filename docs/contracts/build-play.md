@@ -89,7 +89,7 @@ With a result that is not `built`, `<out>` has only `build.json`.
 | Field of a `PlayFile` | What the host does with it |
 | --- | --- |
 | `starts` | It shows the start of each chapter and of each paragraph by each prebuilt voice. |
-| `player` | It gives it to the player in [the start](#the-start-of-the-player), and to [`aula export-cloud`](#the-mp4-file-of-a-video). It changes and reads nothing of it. |
+| `player` | It gives it to the player in [the start](#the-start-of-the-player), and to [`aula export-cloud`](#the-mp4-file-of-a-video). It changes and reads nothing of it. It has the facts of each voice that made the sounds, with [its version](voices.md#terms). |
 | `files` | It keeps each file by its name, and serves it with its type. The video has no other file. |
 
 The host refuses a build with one of these:

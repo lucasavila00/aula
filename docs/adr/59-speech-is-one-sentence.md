@@ -18,7 +18,14 @@ A build makes only the sentences that are missing. A build that fails keeps thos
 
 ## The version of a voice
 
-Each voice has a version. That of a voice of aula is in [the registry of the voices](../../crates/aula-site/src/voices.rs), and [the speech server](../contracts/speech-server.md#the-voices) gives that of each other voice. A person changes it when all the speech of the voice must be made again. Nothing changes it automatically, also when a new aula reads a word in another way.
+Each voice has a version. With another version, all the speech of the voice is made again. Nothing else makes it again, also when a new aula reads a word in another way.
+
+| Voice | Its version |
+| --- | --- |
+| A voice of aula | The release of [aula-voice](https://github.com/lucasavila00/aula-voice) that its model comes from. It is in [the registry of the voices](../../crates/aula-site/src/voices.rs). |
+| Each other voice | The text that [its speech server](../contracts/speech-server.md#the-voices) gives |
+
+A build keeps the version with the sounds that it made. So **Info** of the player shows the version that a person hears, and not the one that the server has now.
 
 ## The two clocks
 

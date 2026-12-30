@@ -3,6 +3,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
+import type { PlayerVideo } from "aula-engine/contract";
 import { PAGE_TOKENS } from "aula-engine/page-tokens";
 
 import type {
@@ -48,7 +49,7 @@ import { clockOf } from "../../aula-ui/src/clock.ts";
 import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
-import { holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
+import { expectNarrator, holdClose, pickSetting, press, twiceSpeed } from "../controls.ts";
 import {
   ALL_SOUNDS,
   mediaServer,
@@ -4506,7 +4507,25 @@ async function infoOf(player: FrameLocator): Promise<string> {
   return text;
 }
 
-test("Info has the same facts in a card and on the page of a video, before and after the first play", async ({
+/** `player` with a second voice, which has the sounds of the first one. */
+const withMaeve = (player: PlayerVideo): PlayerVideo => ({
+  ...player,
+  voices: [
+    ...player.voices,
+    {
+      id: "acme/maeve",
+      name: "Maeve",
+      locale: "en-US",
+      gender: "female",
+      description: "A clear voice.",
+      version: "2",
+      provider: "acme-server",
+    },
+  ],
+  times: { ...player.times, "acme/maeve": player.times[PREBUILT] ?? "" },
+});
+
+test("Info has the facts of the selected voice in a card and on the page of a video, before and after the first play and a change of the narrator", async ({
   page,
 }) => {
   let appUrl = "http://127.0.0.1/";
@@ -4514,12 +4533,20 @@ test("Info has the same facts in a card and on the page of a video, before and a
     () => appUrl,
     () => true,
     ALL_SOUNDS,
+    withMaeve,
   );
-  const { card } = await openChat(page, media.url, () => watched(media.url));
+  const start = videoStart(media.url);
+  const { card } = await openChat(page, media.url, () => ({
+    ...watched(media.url),
+    start: { ...start, player: withMaeve(start.player) },
+  }));
   const lite = card.frameLocator("iframe");
   await expect(lite.locator("main")).toHaveAttribute("data-working", "false", { timeout: 60_000 });
   const facts = await infoOf(lite);
-  expect(facts).toMatch(/^aula \d+\.\d+\.\d+ aula-voice \d+\.\d+\.\d+-george Commit [\da-f]{9}$/);
+  const george = "Narrator George Voice aula/george Voice version 0.0.21-george Provider aula Language en-GB";
+  const ofPage = facts.replace(george, "");
+  expect(facts).toBe(`${george}${ofPage}`);
+  expect(ofPage).toMatch(/^ aula \d+\.\d+\.\d+ Commit [\da-f]{9}$/);
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     { [VIDEO_PAGE]: { component: "Video", props: videoProps(media.url, videoTypical) } },
@@ -4534,6 +4561,12 @@ test("Info has the same facts in a card and on the page of a video, before and a
   await press(main.locator(".play"), player);
   await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
   expect(await infoOf(player)).toBe(facts);
+  await press(main.locator(".settings-button"), player);
+  await player.locator("#settings-menu [data-item=narrator]").click();
+  await player.locator('[data-voice="acme/maeve"]').click();
+  await expectNarrator(page, "Maeve", player);
+  const maeve = "Narrator Maeve Voice acme/maeve Voice version 2 Provider acme-server Language en-US";
+  expect(await infoOf(player)).toBe(`${maeve}${ofPage}`);
   await test.step("a dialog of the page that opens while Info closes keeps the focus, and Escape closes it", async () => {
     const info = player.locator(".build-facts");
     await expect(info).toHaveCount(0);

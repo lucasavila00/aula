@@ -7,7 +7,7 @@ import type { NarrationLanguage } from "@beff/aula";
 import { uiStrings } from "../ui-catalog/index.ts";
 
 import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
-import type { PageMode } from "aula-engine/contract";
+import type { PageMode, PlayerVoice } from "aula-engine/contract";
 import type { PlayerPage } from "../capabilities.ts";
 import type { Offered } from "../page-start.ts";
 import type { KeptCaptions } from "../parsers.ts";
@@ -115,7 +115,7 @@ export interface UiState {
   page: PlayerPage;
   /** The dialog of the voices shows. */
   dialog: boolean;
-  /** The Info dialog shows: the versions of aula and aula-voice, and the commit (#1203). */
+  /** The Info dialog shows: the facts of the voice, the version of aula and the commit (#1203). */
   info: boolean;
   /** The player's own context menu (a right-click or a long press on the player), at its point
    * in the player, in CSS pixels; null when it is closed. */
@@ -509,6 +509,12 @@ export const pageMode = (state: UiState): PageMode =>
  * video. */
 export const shownVoice = (state: UiState): string | null | undefined =>
   state.offered == null ? null : setting(state, "narrator");
+
+/** The facts of the voice of the viewer in `state`. Null before the page has the voices of the video. */
+export const voiceFacts = (state: UiState): PlayerVoice | null | undefined => {
+  const id = shownVoice(state);
+  return state.offered?.voices.find((voice) => voice.id === id);
+};
 
 /** True when the row `item` of the menu shows: the Narrator row when the video has two or
  * more voices, the Music row when the browser speaks (on another page the music is in the files of the sound), the

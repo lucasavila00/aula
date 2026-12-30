@@ -55,11 +55,10 @@ pub struct Voice {
     pub description: &'static str,
     /// The files with which the engine speaks it, in a browser and in the `aula` program: its weight file.
     pub files: &'static [Pin],
-    /// Its version, a part of the name of each speech of the voice in each store. Add 1 by hand when
-    /// the voice speaks better than its stored speech (a new model, or a better reading of words): all
-    /// speech of this voice, and only of this voice, is then made again. The version of the default voice
-    /// of a language is also that of the predicted times of that language: add 1 when its duration
-    /// model changes. Nothing else makes stored speech again.
+    /// Its version: the release of aula-voice that its weight file comes from, with no `v`. It is a part of the name of each
+    /// speech of the voice in each store, so a new release makes all speech of this voice, and only of this voice, again.
+    /// Nothing else does. The version of the default voice of a language is also that of the predicted times of that
+    /// language.
     pub version: &'static str,
 }
 
@@ -121,11 +120,9 @@ pub fn voices_of_others(json: &[u8]) -> Result<Vec<ServerVoice>, String> {
 
 /// The voices of aula, as a speech server lists them.
 pub fn own_voices() -> impl Iterator<Item = ServerVoice> {
-    voices().iter().map(|voice| ServerVoice {
-        voice: voice.for_player(),
-        version: voice.version.to_owned(),
-        dollars_per_minute: Dollars::ZERO,
-    })
+    voices()
+        .iter()
+        .map(|voice| ServerVoice { voice: voice.for_player(), dollars_per_minute: Dollars::ZERO })
 }
 
 /// The voices of `voices` that speak `language`.
@@ -193,10 +190,15 @@ pub fn voice(id: &str) -> Option<&'static Voice> {
 impl Voice {
     /// What the player knows of the voice.
     pub fn for_player(&self) -> PlayerVoice {
-        let Voice { id, name, locale, gender, description, .. } = *self;
-        let (id, name) = (id.to_owned(), name.to_owned());
-        let (locale, description) = (locale.to_owned(), description.to_owned());
-        PlayerVoice { id, name, locale, gender, description }
+        PlayerVoice {
+            id: self.id.to_owned(),
+            name: self.name.to_owned(),
+            locale: self.locale.to_owned(),
+            gender: self.gender,
+            description: self.description.to_owned(),
+            version: self.version.to_owned(),
+            provider: Some("aula".to_owned()),
+        }
     }
 
     /// The files of the voice.
@@ -302,6 +304,18 @@ mod tests {
             unnamed.is_empty(),
             "hosted.tsv has files of the role engine that no registry names: {unnamed:?}"
         );
+    }
+
+    #[test]
+    fn the_version_of_a_voice_is_the_release_of_its_weight_file() {
+        for voice in voices() {
+            let [file] = voice.files else { panic!("{} has one weight file", voice.id) };
+            let hosted = include_str!("../../aula-cdn/hosted.tsv").lines();
+            let row = hosted.map(|row| row.split('\t').collect::<Vec<_>>());
+            let source = row.filter(|row| row[1] == file.sha256).map(|row| row[5]).next().unwrap();
+            let releases = "https://github.com/lucasavila00/aula-voice/releases/download";
+            assert_eq!(source, format!("{releases}/v{}/aula-voice.avw", voice.version));
+        }
     }
 
     #[test]
