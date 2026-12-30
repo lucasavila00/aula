@@ -202,10 +202,11 @@ The people keep their passwords, and each link of a video works. `restore.sh` do
    ```
 
 4. Compare your two config files and your `.env` with those of the release. A new version can have a new value, and does not start without it.
-5. Start it, and delete the old images:
+5. Stop the old servers, start the new ones, and delete the old images. The app does not answer for a few minutes:
 
    ```bash
-   docker compose up --detach --force-recreate
+   docker compose down
+   docker compose up --detach
    docker image prune --all
    ```
 
