@@ -2,22 +2,27 @@
 // (test/boundary.test.ts) fails on every other use, and on a name here that nothing uses. A crate or a package with no
 // line is not checked: correct its imports, then add its line. A name is a folder: `aula-cli`, `aula-engine` and
 // `aula-inertia` are each a crate and a package. Add a name to a line only when the use belongs to the job of that
-// crate or package.
+// crate or package. Each line needs its reason (`why`), and a line whose reason nobody can write does not go in.
 
 /** What one crate or package uses. */
 type Line = {
-  /** A crate: `[dependencies]` and `[build-dependencies]`. A package: the import lines outside its `test/` folder. */
-  imports: readonly string[];
+  /** Why these imports are right: the job of the crate or package, and why the job needs each name, or no name. */
+  why: string;
+  /** A crate: `[dependencies]` and `[build-dependencies]`. A package: the import lines outside its `test/` folder.
+   * `"all"` is a tool: it can use each package, and no line names it. */
+  imports: readonly string[] | "all";
   /** What only the tests use. A crate: `[dev-dependencies]`. A package: the import lines in its `test/` folder. */
   tests?: readonly string[] | null | undefined;
 };
 
-/** The lines of the crates and the packages. `"all"` is a tool: it can use each package, and no line names it. */
-export const IMPORTS: Readonly<Record<string, Line | "all">> = {
+/** The lines of the crates and the packages. */
+export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-alloc": {
+    why: "It counts the allocations of the program that installs it. It needs nothing: a benchmark or a test of any crate can then use it, and the count has no work of aula's own in it.",
     imports: [],
   },
   "crates/aula-bench": {
+    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter on its clock (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It counts the memory of these steps with aula-alloc. No crate uses it, and aula does not ship it.",
     imports: [
       "crates/aula-alloc",
       "crates/aula-mobject",
@@ -27,184 +32,138 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
     ],
   },
   "crates/aula-caption": {
+    why: "It draws the captions over the video. The viewer chooses their size and colours in the player, and aula-contract has these types. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks.",
     imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
   },
   "crates/aula-cdn": {
+    why: "It is the list of the files on aula's host, with the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them.",
     imports: [],
   },
-  "crates/aula-cloud-build": {
-    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/cached-dag"],
-  },
   "crates/aula-cloud-contract": {
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes.",
     imports: ["crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
   },
-  "crates/aula-cloud-s2s-contract": {
-    imports: ["crates/aula-cloud-contract", "crates/aula-contract"],
-  },
   "crates/aula-command": {
+    why: "It turns the arguments of `aula` into a command, and does no I/O. A wrong argument is a problem that a person or an agent must correct, so it is a report of aula-diagnostic, as each other problem that aula finds. It must not use the crates that run a command: a client can then read a command line without the runtime.",
     imports: ["crates/aula-diagnostic"],
   },
   "crates/aula-contract": {
+    why: "It has the records that aula and a host of its videos exchange, and the form of `aula.json`. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it writes its types with aula-typescript.",
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
-  "crates/aula-daemon": {
-    imports: [
-      "crates/aula-cdn",
-      "crates/aula-command",
-      "crates/aula-contract",
-      "crates/aula-daemon-contract",
-      "crates/aula-machine",
-      "crates/aula-results",
-      "crates/aula-runtime",
-      "crates/cached-dag",
-    ],
-    tests: ["crates/aula-mobject", "crates/aula-scene"],
-  },
   "crates/aula-daemon-contract": {
+    why: "It has the messages between the `aula` command and its background process. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and the background process does not read it again. It must not use the runtime, because the client only sends and prints.",
     imports: ["crates/aula-command"],
   },
   "crates/aula-diagnostic": {
+    why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
     imports: [],
   },
-  "crates/aula-engine": {
-    imports: [
-      "crates/aula-caption",
-      "crates/aula-cdn",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-media",
-      "crates/aula-mobject",
-      "crates/aula-narration",
-      "crates/aula-scene",
-      "crates/aula-script",
-      "crates/aula-site",
-      "crates/aula-stage",
-    ],
-  },
   "crates/aula-highlight": {
+    why: "It gives the colours of source code: text goes in, and coloured lines come out. How the lines become a picture is the job of `m.Code` and of the engine, so it knows no object of aula.",
     imports: [],
   },
   "crates/aula-inertia": {
+    why: "It is the server half of the Inertia protocol, for any web app. The pages, the actions and the rights come from the app that uses it, so it must know nothing of aula-cloud.",
     imports: [],
   },
   "crates/aula-kernels": {
+    why: "It has the number loops that the voice model, the text-to-phonemes model and the music share. It works on slices of numbers. If it knew one of its users, the others would load that user too.",
     imports: [],
   },
   "crates/aula-machine": {
+    why: "It asks the operating system for the cores and the memory of the computer or of the container. How to divide them is a decision of the program that asks, so it knows no work of aula.",
     imports: [],
   },
   "crates/aula-media": {
+    why: "It says what a file is from its first bytes, and reads and writes WAV. The engine asks for pictures, and the `aula` program asks for clips. It gives a problem as plain text, because only the caller knows the path and the line of the chapter.",
     imports: [],
   },
   "crates/aula-mobject": {
+    why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them.",
     imports: [],
   },
-  "crates/aula-render": {
-    imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-stage", "crates/aula-texture"],
-  },
-  "crates/aula-results": {
-    imports: ["crates/aula-contract", "crates/cached-dag"],
-  },
-  "crates/aula-runtime": {
-    imports: [
-      "crates/aula-cdn",
-      "crates/aula-check",
-      "crates/aula-command",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-highlight",
-      "crates/aula-media",
-      "crates/aula-narration",
-      "crates/aula-render",
-      "crates/aula-scene",
-      "crates/aula-script",
-      "crates/aula-site",
-      "crates/aula-speech",
-      "crates/aula-stage",
-      "crates/cached-dag",
-    ],
-    tests: ["crates/aula-mobject", "crates/aula-results"],
-  },
-  "crates/aula-sampler": {
-    imports: [
-      "crates/aula-caption",
-      "crates/aula-contract",
-      "crates/aula-media",
-      "crates/aula-scene",
-      "crates/aula-stage",
-      "crates/aula-texture",
-    ],
-    tests: ["crates/aula-mobject"],
-  },
   "crates/aula-scene": {
+    why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file.",
     imports: ["crates/aula-mobject", "crates/aula-stage"],
   },
   "crates/aula-spoken": {
+    why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
     imports: [],
   },
-  "crates/aula-texture": {
-    imports: ["crates/aula-mobject", "crates/aula-scene"],
-  },
   "crates/aula-typescript": {
+    why: "It writes Rust types as a TypeScript file. Each crate with such types gives them to it in a small program of its own. If it named these crates, no crate could write its types without all the others.",
     imports: [],
   },
   "crates/aula-voice-g2p": {
+    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
     imports: ["crates/aula-kernels", "crates/aula-spoken"],
     tests: ["crates/aula-alloc"],
   },
   "crates/aula-voice-tts": {
+    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
     imports: ["crates/aula-kernels"],
     tests: ["crates/aula-alloc"],
   },
   "crates/cached-dag": {
+    why: "It runs a graph of work on the free cores and keeps the results in folders. The program gives it the nodes, the paths and the limits. It would be the same for a program that makes no videos, so it knows nothing of aula.",
     imports: [],
   },
   "packages/aula": {
+    why: "It is the API that a chapter calls: the names, the defaults and the options of Manim. The objects, the clock and the scene are in Rust, and aula-engine is the one TypeScript door to them. So it needs aula-engine, and no command, player or project.",
     imports: ["packages/aula-engine"],
   },
   "packages/aula-cli": {
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. It has no page and no player: the program copies their finished files.",
     imports: ["packages/aula", "packages/aula-engine", "packages/aula-project"],
   },
-  "packages/aula-cloud-client": {
-    imports: ["packages/aula-engine", "packages/aula-inertia", "packages/aula-ui"],
-  },
   "packages/aula-engine": {
+    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
     imports: [],
   },
-  "packages/aula-homepage": {
-    imports: ["packages/aula-engine", "packages/aula-ui"],
-  },
   "packages/aula-method": {
+    why: "It is one way to make a video, as rules and paragraphs that a project can choose. It uses only @beff/aula, the API that each user has, so any person can write another method in the same way. Its tests need aula-engine, because a rule reads facts that only a chapter on the real engine gives.",
     imports: ["packages/aula"],
     tests: ["packages/aula-engine"],
   },
-  "packages/aula-player": {
-    imports: ["packages/aula", "packages/aula-engine", "packages/aula-ui"],
-    tests: ["packages/aula-project"],
-  },
   "packages/aula-project": {
+    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns.",
     imports: ["packages/aula", "packages/aula-engine"],
   },
-  "packages/aula-storybook": "all",
+  "packages/aula-storybook": {
+    why: "It is a tool that aula does not ship. It shows the screens of the player and of the aula-cloud web app in fixed states, with real videos in them. A screen can be a part that its package does not export, so it can open the files of each package.",
+    imports: "all",
+  },
   "packages/aula-ui": {
+    why: "It has the React parts and the stylesheet that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine.",
     imports: [],
   },
-  "packages/dev-scripts": "all",
-  "packages/tts-tests": "all",
-  "packages/web-tests": "all",
+  "packages/dev-scripts": {
+    why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check of all the packages must be able to read all of them.",
+    imports: "all",
+  },
+  "packages/tts-tests": {
+    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program with the test helper of dev-scripts. Only a tool can use another tool.",
+    imports: "all",
+  },
+  "packages/web-tests": {
+    why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the test helpers of aula-cli, and compares the pages with texts and values that the player and the web app do not export.",
+    imports: "all",
+  },
   examples: {
+    why: "It has the example of a design kit: colours, a theme and components. It must be a kit that a user can copy, so it uses only @beff/aula, the public API.",
     imports: ["packages/aula"],
   },
-  fixtures: {
-    imports: ["examples", "packages/aula", "packages/aula-engine", "packages/aula-method"],
-  },
   "projects/en": {
+    why: "It has the real videos in English, made as a user makes them. A chapter calls @beff/aula, its rules and paragraphs come from @beff/aula-method, and its look comes from the example kit. A user can have the first two from npm and a kit of their own, so a private package of aula is wrong here.",
     imports: ["examples", "packages/aula", "packages/aula-method"],
   },
   "projects/es": {
+    why: "It has the real videos in Spanish, as a project of its own because a project has one language. It is made with what a user has: the API (@beff/aula), the method (@beff/aula-method) and a kit. The kit is the same as that of the other languages, so that the videos look the same.",
     imports: ["examples", "packages/aula", "packages/aula-method"],
   },
   "projects/pt-br": {
+    why: "It has the real videos in Portuguese, as a project of its own because a project has one language. It is made with what a user has: the API (@beff/aula), the method (@beff/aula-method) and a kit. The kit is the same as that of the other languages, so that the videos look the same.",
     imports: ["examples", "packages/aula", "packages/aula-method"],
   },
 };

@@ -39,7 +39,7 @@ pnpm install
 ## Code
 
 - A project is a folder with an `aula.json`. `aula.json` lists the videos, each with its title, its music and the paths of its chapters, its thumbnail and its theme: only these are code. `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
-- `IMPORTS` (`packages/dev-scripts/imports.ts`) says what a crate or a package can use. CI fails on all other uses. A new crate or package needs a line. Add a name to a line only when the use belongs to the job of that crate or package. Put new logic in the engine (Rust).
+- `IMPORTS` (`packages/dev-scripts/imports.ts`) says what a crate or a package can use. CI fails on all other uses. Each line says in `why` for what reason its imports are correct. A new crate or package gets a line when its imports are correct. Add a name to a line only when the use belongs to the job of that crate or package. Put new logic in the engine (Rust).
 - Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`crates/aula-typescript`](crates/aula-typescript)).
 - Import a package only by an entry of its `exports`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
