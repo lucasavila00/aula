@@ -141,7 +141,10 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let url = install.narration_url().await;
     let voices = install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!(voices.status, StatusCode::OK);
-    assert_eq!(voices.body, listed(support::voices().voices));
+    // aula-cloud gives the name of the server in its config, and not the text of the server.
+    let mut acme = support::voices().voices;
+    acme[0].voice.provider = Some("acme".to_owned());
+    assert_eq!(voices.body, listed(acme));
 
     let two = [install.asks(&url, VOICE, SENTENCE), install.asks(&url, VOICE, SENTENCE)];
     let two = futures_util::future::join_all(two).await;
@@ -243,7 +246,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
 
     // Another version of the voice is another sound.
     let shared = &install.fakes.shared;
-    shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
+    shared.voices.lock().unwrap().as_mut().unwrap().voices[0].voice.version = "2".to_owned();
     install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
@@ -301,7 +304,7 @@ async fn a_sentence_that_waits_for_its_turn_does_not_get_the_sound_of_another_ve
     shared.unspoken.send_replace(Some((SENTENCE, None)));
     let changes = async {
         sleep(Duration::from_millis(500)).await;
-        shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
+        shared.voices.lock().unwrap().as_mut().unwrap().voices[0].voice.version = "2".to_owned();
         install.says(install.http.get(format!("{url}/voices"))).await;
         shared.unspoken.send_replace(None);
     };
@@ -606,7 +609,7 @@ async fn a_speech_server_that_stops_keeps_its_last_list() {
         let mut voices = support::voices();
         voices.voices[0].voice.id = MAX.to_owned();
         *of_beta.voices.lock().unwrap() = version.map(|version| {
-            voices.voices[0].version = version.to_owned();
+            voices.voices[0].voice.version = version.to_owned();
             voices
         });
     };

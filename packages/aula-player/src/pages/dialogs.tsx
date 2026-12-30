@@ -13,10 +13,11 @@ import { CheckIcon } from "@phosphor-icons/react";
 import { focusAfterDialog } from "aula-ui/dialog-focus";
 import { type ReactNode, type Ref, useRef } from "react";
 
+import { factsOf } from "../build-facts.ts";
 import type { Offered } from "../page-start.ts";
 import type { Shell } from "../shell.ts";
 import { fill, type UiStrings } from "../ui-catalog/index.ts";
-import { shownName, type UiEvent, type UiState } from "../ui/state.ts";
+import { shownName, type UiEvent, type UiState, voiceFacts } from "../ui/state.ts";
 
 /** The heading of each group of voices in the dialog of the voices, in order, by the locale of its voices
  * (`PlayerVoice.locale`), in the language of the page (#1459). A speech server can have a voice with another locale:
@@ -145,11 +146,12 @@ function Voices({
 }
 
 /** The fields of the UI state that the dialogs show. */
-const shownOf = ({ dialog, info, settings, offered }: UiState) => ({
-  dialog,
-  info,
-  settings,
-  offered,
+const shownOf = (state: UiState) => ({
+  dialog: state.dialog,
+  info: state.info,
+  settings: state.settings,
+  offered: state.offered,
+  voice: voiceFacts(state),
 });
 
 type DialogState = ReturnType<typeof shownOf>;
@@ -167,8 +169,8 @@ function Fact({ name, value }: { name: string; value: string }) {
   );
 }
 
-/** The dialog of the voices, which the Narrator row opens, and the Info dialog (#1203): the versions and the commit that
- * made the player. They are the same for each video, voice and place. */
+/** The dialog of the voices, which the Narrator row opens, and the Info dialog (#1203): the facts of the
+ * selected voice and of the player (`factsOf`). */
 export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
   const state = useSelector(shell.ui.state, shownOf, { compare: shallow });
   const row = useRef<HTMLButtonElement>(null);
@@ -208,9 +210,9 @@ export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
           <LayerDialog.Title>{strings.menu.info}</LayerDialog.Title>
           <LayerDialog.Body>
             <dl className="build-facts m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 wrap-anywhere">
-              <Fact name="aula" value={build.aula} />
-              <Fact name="aula-voice" value={build.voice} />
-              <Fact name={strings.menu.commit} value={build.commit.slice(0, 9)} />
+              {factsOf(strings, state.voice, { ...build, commit: build.commit.slice(0, 9) }).map(([name, value]) => (
+                <Fact key={name} name={name} value={value} />
+              ))}
             </dl>
           </LayerDialog.Body>
         </LayerDialog.Content>

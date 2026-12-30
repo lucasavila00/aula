@@ -1,12 +1,13 @@
 import { expect, test } from "vitest";
 
 import { playerBugReport } from "../src/report.ts";
+import { VOICES } from "./fixtures/voices.ts";
 
 test("the report of a crash with a cause has the build, the page, the voice, the browser and each error", () => {
   const report = playerBugReport({
-    build: { aula: "0.15.2", voice: "1.0.0", commit: "1fb234c0d1" },
+    build: { aula: "0.15.2", commit: "1fb234c0d1" },
     url: "https://example.test/aula/bank/?chapterNumber=2",
-    voice: "acme/zoey (setting: acme/zoey)",
+    voice: VOICES.find(({ id }) => id === "acme/zoey"),
     browser: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
     crash: {
       message: "acme/zoey: runtime load failed: thread pool start failed\ncaused by: called `Result::unwrap_throw()`",
@@ -22,11 +23,14 @@ test("the report of a crash with a cause has the build, the page, the voice, the
     [
       "## aula bug report",
       "",
+      "- narrator: Zoey",
+      "- voice: acme/zoey",
+      "- voice version: 1",
+      "- provider: acme",
+      "- language: en-US",
       "- aula: 0.15.2",
-      "- aula-voice: 1.0.0",
       "- commit: 1fb234c0d1",
       "- page: https://example.test/aula/bank/?chapterNumber=2",
-      "- voice: acme/zoey (setting: acme/zoey)",
       "- browser: Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
       "",
       "### Error",
@@ -48,16 +52,16 @@ test("the report of a crash with a cause has the build, the page, the voice, the
   );
 });
 
-test("a report with one error has no list of later errors", () => {
+test("a report before the page has a video has no voice, and one with one error has no list of later errors", () => {
   const report = playerBugReport({
-    build: { aula: "0.15.2", voice: "1.0.0", commit: "abc" },
+    build: { aula: "0.15.2", commit: "abc" },
     url: "http://localhost:8765/",
-    voice: "aula-voice (setting: initial)",
+    voice: null,
     browser: "a browser",
     crash: { message: "boom", place: null, stack: [] },
     later: [],
   });
-  expect(report).toContain("- aula: 0.15.2\n- aula-voice: 1.0.0\n- commit: abc\n");
+  expect(report).toContain("## aula bug report\n\n- aula: 0.15.2\n- commit: abc\n");
   expect(report).toContain("```text\nboom\n```\n");
   expect(report).not.toContain("Errors after the first one");
 });

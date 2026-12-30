@@ -278,7 +278,7 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `cache.sound` | The git + build server | The same for the sounds of the MP4 files. |
 | `cache.packages` | The git + build server | The same for the npm packages of the projects. |
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
-| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "kokoro": "http://kokoro-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
+| `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "kokoro": "http://kokoro-native-en:8080" }`. You select the name. The errors use it, and people who watch a video see it as **Provider** in **Info** of the player. With no `speechServers`, the install has only the voices of aula. |
 
 Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 

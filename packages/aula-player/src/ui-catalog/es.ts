@@ -110,6 +110,10 @@ export const SPANISH_CATALOG: UiCatalog = {
     female: "femenina",
     male: "masculina",
     voiceLabel: "{name} ({gender})",
+    voice: "Voz",
+    voiceVersion: "Versión de la voz",
+    provider: "Proveedor",
+    language: "Idioma",
     commit: "Commit",
   },
   side: {

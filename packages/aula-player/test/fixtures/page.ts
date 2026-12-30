@@ -32,7 +32,7 @@ import type { BuildFacts } from "../../src/build-facts.ts";
 import { fakePageBag, paragraphTimes } from "./page-bag.ts";
 
 /** What made the player of a test. */
-export const BUILD: BuildFacts = { aula: "0.56.2", voice: "0.0.21-george", commit: "53220c158".padEnd(40, "0") };
+export const BUILD: BuildFacts = { aula: "0.56.2", commit: "53220c158".padEnd(40, "0") };
 
 /** A store that keeps nothing. */
 const store: SettingStore = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };

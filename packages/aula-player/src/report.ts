@@ -1,12 +1,15 @@
-// The player's facts in the bug report of the error screen (#991): what made the page (the
-// versions and the commit), the page (its URL and the voice) and the browser. The report is the
+// The player's facts in the bug report of the error screen (#991): those of Info (build-facts.ts), the URL of the page and
+// the browser. The report is the
 // one of aula-ui, as in the aula-cloud web app. The app (app.ts) gives it the values of the page
 // and of the browser.
 
 import type { Crash } from "aula-ui/crash";
 import { bugReport } from "aula-ui/report";
 
-import type { BuildFacts } from "./build-facts.ts";
+import type { PlayerVoice } from "aula-engine/contract";
+
+import { type BuildFacts, factsOf } from "./build-facts.ts";
+import { uiStrings } from "./ui-catalog/index.ts";
 
 /** What the report says. */
 export interface PlayerReportFacts {
@@ -14,8 +17,8 @@ export interface PlayerReportFacts {
   build: BuildFacts;
   /** The URL of the page: the project and the chapter. */
   url: string;
-  /** The voice that plays. */
-  voice: string;
+  /** The voice that is selected. Null before the page has a video. */
+  voice: PlayerVoice | null | undefined;
   /** `navigator.userAgent`. */
   browser: string;
   /** The error that stopped the app. */
@@ -28,11 +31,10 @@ export interface PlayerReportFacts {
 export function playerBugReport(facts: PlayerReportFacts): string {
   return bugReport({
     facts: [
-      ["aula", facts.build.aula],
-      ["aula-voice", facts.build.voice],
-      ["commit", facts.build.commit],
+      ...factsOf(uiStrings("en"), facts.voice, facts.build).map(
+        ([name, value]) => [name.toLowerCase(), value] as const,
+      ),
       ["page", facts.url],
-      ["voice", facts.voice],
       ["browser", facts.browser],
     ],
     crash: facts.crash,

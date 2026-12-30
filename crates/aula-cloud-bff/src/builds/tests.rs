@@ -793,7 +793,8 @@ async fn only_a_new_sentence_is_spoken() {
     assert_eq!(install.spoken().await, [""; 0]);
 
     // Another version of the voice: each sentence is spoken again, one time.
-    install.fakes.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".into();
+    install.fakes.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].voice.version =
+        "2".into();
     install.fakes.files.insert("more.txt".to_owned(), String::new());
     let all = [
         "A circle.",

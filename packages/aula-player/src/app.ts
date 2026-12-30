@@ -44,7 +44,7 @@ import { getVideosMemoized } from "./saved/page-videos.ts";
 import { getVoiceStartedMemoized } from "./voice/start.ts";
 import { stopWorkers } from "./workers/page-workers.ts";
 import { readSettings } from "./settings.ts";
-import { opensPart, setting, showsMarkdown, shownVoice, type UiState } from "./ui/state.ts";
+import { opensPart, setting, showsMarkdown, shownVoice, type UiState, voiceFacts } from "./ui/state.ts";
 import { Page } from "./view.ts";
 import {
   type ProjectEffect,
@@ -182,7 +182,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
           playerBugReport({
             build: BUILD_FACTS,
             url: capabilities.document.URL,
-            voice: page.voiceInUse ?? "none yet",
+            voice: voiceFacts(page.ui.state),
             browser: capabilities.page.userAgent,
             crash: first,
             later,

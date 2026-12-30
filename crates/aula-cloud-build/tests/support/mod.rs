@@ -71,7 +71,8 @@ pub fn aula() -> PathBuf {
 /// The voices of the speech server: one.
 pub fn voices() -> ServerVoices {
     let voice = json!({ "id": "acme/zoey", "name": "Zoey", "gender": "female", "locale": "en-US",
-        "description": "A clear voice.", "version": "1", "dollarsPerMinute": 0.072 });
+        "description": "A clear voice.", "version": "1", "provider": "Acme Voices",
+        "dollarsPerMinute": 0.072 });
     serde_json::from_value(json!({ "voices": [voice] })).unwrap()
 }
 

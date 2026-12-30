@@ -210,8 +210,6 @@ export class Page implements View {
   /** The UI state of the controls (src/ui/, #1049): the settings menu, the captions, the sound,
    * the voice setting and its dialog, the toast, and the tab of the side column. Its store is the one copy of the state. */
   readonly ui: Ui;
-  /** The voice that speaks the video, for the bug report: null before its times came. */
-  voiceInUse: string | null | undefined = null;
   /** The chapters of the transcript, with their caption blocks. */
   private transcribed: readonly Transcribed[] = [];
   /** The paragraphs that the side column shows now (#1283): a call with the same ones shows
@@ -395,9 +393,8 @@ export class Page implements View {
     if (key !== "Tab") event.preventDefault();
   }
 
-  /** Keeps the voice of the video `name`, and shows its theme and its notice. */
+  /** Shows the theme and the notice of the video `name`. */
   watched(name: string, state: VideoState): void {
-    this.voiceInUse = state.voice;
     this.send({ type: "video", name, theme: state.theme });
     this.notice(state.theme?.notice);
   }

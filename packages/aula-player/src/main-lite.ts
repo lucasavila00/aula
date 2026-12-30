@@ -59,7 +59,7 @@ const crashed = async (error: unknown, place: string | null | undefined): Promis
         playerBugReport({
           build: BUILD_FACTS,
           url: document.URL,
-          voice: "the voice of the build of aula-cloud",
+          voice: null,
           browser: navigator.userAgent,
           crash,
           later: [],

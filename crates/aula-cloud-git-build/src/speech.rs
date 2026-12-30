@@ -249,7 +249,8 @@ impl Speech {
                     (last, None)
                 }
             };
-            for voice in list {
+            for mut voice in list {
+                voice.voice.provider = Some(server.name.clone());
                 let id = &voice.voice.id;
                 if let Some(Known { server: other, .. }) =
                     known.iter().find(|one| one.voice.voice.id == *id)
@@ -314,7 +315,7 @@ impl Speech {
     async fn server_of(&self, voice: &str, version: &str) -> Result<RealServer, SpeechRefusal> {
         // Not the voice from before the wait for the turn: another list can be there now.
         let Known { server, voice: now, checked } = self.known(voice).await?;
-        let is_same = |one: &ServerVoice| one.voice.id == voice && one.version == version;
+        let is_same = |one: &ServerVoice| one.voice.id == voice && one.voice.version == version;
         let changed = || {
             format!(
                 "the speech server \"{}\" now has another version of the voice {voice}, or does not have it: build again",
@@ -438,7 +439,7 @@ async fn sentence(
         return of_aula(&server, language, &request).await;
     }
     let version = match server.speech.known(voice).await {
-        Ok(known) => known.voice.version,
+        Ok(known) => known.voice.voice.version,
         Err(refusal) => {
             record(&server, &asker, &request, Outcome::Failed, Dollars::ZERO).await?;
             return Ok(Err(refusal));

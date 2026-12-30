@@ -865,7 +865,7 @@ pub struct PlayerVideo {
     pub times: BTreeMap<String, String>,
 }
 
-/// A voice of a video, as the dialog of the voices shows it.
+/// The facts of a voice. A speech server gives them, a build keeps them, and a player shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PlayerVoice {
     /// Its id: `<family>/<speaker>`.
@@ -878,6 +878,14 @@ pub struct PlayerVoice {
     pub gender: Gender,
     /// One line about it.
     pub description: String,
+    /// Its version, any text. With another text, all the speech of the voice is made again. In a build, it is that of the
+    /// voice that made the sounds.
+    pub version: String,
+    /// Who speaks it, for a person: `aula`, or the name of its speech server in the settings of aula-cloud. None: its speech
+    /// server gives no name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub provider: Option<String>,
 }
 
 /// The answer of a speech server to `GET /voices` ([the contract]).
@@ -893,11 +901,9 @@ pub struct ServerVoices {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerVoice {
-    /// What a player shows of it.
+    /// What a build keeps of it.
     #[serde(flatten)]
     pub voice: PlayerVoice,
-    /// Its version, any text. With another text, all the speech of the voice is made again.
-    pub version: String,
     /// The estimated price of one minute of its sound. The server calculates it.
     pub dollars_per_minute: Dollars,
 }

@@ -12,7 +12,7 @@ const start = {
     title: "The first week",
     language: "en",
     narrator: "aula/george",
-    voices: [{ id: "aula/george", name: "George", locale: "en-GB", gender: "male", description: "" }],
+    voices: [{ id: "aula/george", name: "George", locale: "en-GB", gender: "male", description: "", version: "1" }],
     thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] },
     times: { "aula/george": "a1" },
   },

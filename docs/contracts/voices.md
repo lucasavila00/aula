@@ -15,7 +15,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |
 | live voice | The one voice of a language that the engine of aula speaks, on the computer of the viewer or of the author. | `aula/george` |
 | speech server | A server that speaks voices for aula and for other programs: [the contract](speech-server.md). aula asks it only for the voices that are not of aula. | [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) |
-| version | A text of a voice. When it changes, all the speech of the voice is made again. | `1` |
+| version | A text of a voice. When it changes, all the speech of the voice is made again. For a voice of aula, it is the release of aula-voice. | `1`, `0.0.21-george` |
 
 ## The voice id
 
@@ -47,7 +47,7 @@ The cloud voices are the voices in the language of the install, from two lists:
 - An install with no speech server has only the voice of aula.
 - [The list of a narration URL](speech-server.md#the-voices-of-aula) has each voice of aula, also those of another language.
 - A build with a voice that is not of aula reads the list of the server first. A voice that is not there stops the build before the first sentence.
-- The build saves the name and the description of each voice of a video. So a video plays when its voice is no longer in the list.
+- The build saves what the list says of each voice of a video, but not its price. So a video plays when its voice is no longer in the list, and **Info** of the player shows the version that made the sounds.
 - The MCP tool `voices` gives the two lists together, with [the price of one minute](speech-server.md#the-cost) of each voice. A voice of aula has the price 0.
 - The finished audio of `aula/george` is the same as in the browser, rounded to 16 bits. For one video and one voice, a player uses one source for all the sentences.
 

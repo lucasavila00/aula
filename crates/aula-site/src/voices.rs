@@ -24,7 +24,7 @@ pub(crate) const VOICES: [Voice; 3] = [
         gender: Gender::Male,
         description: "aula's own voice.",
         files: &[hosted("37fab1d1e3cb30693607c3192925a8ae9d25dded54413c160486ac309559c700")],
-        version: "16",
+        version: "0.0.21-george",
     },
     Voice {
         id: "aula/dora-pt",
@@ -33,7 +33,7 @@ pub(crate) const VOICES: [Voice; 3] = [
         gender: Gender::Female,
         description: "aula's own voice.",
         files: &[hosted("cc929f360f6b9c4bba035b898bec6872171b1817f4262655ac2576c14170b795")],
-        version: "8",
+        version: "0.0.4-pt-br",
     },
     Voice {
         id: "aula/dora-es",
@@ -42,6 +42,6 @@ pub(crate) const VOICES: [Voice; 3] = [
         gender: Gender::Female,
         description: "aula's own voice.",
         files: &[hosted("476f560d664e09f99ed61e7922a90bb054a6f19a6362dbbb08458af7e5ce83c5")],
-        version: "8",
+        version: "0.0.5-es-419",
     },
 ];

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_check::steps::ListedVideo;
 use aula_command::Command;
-use aula_contract::{NarrationLanguage, SPEECH_FOLDER, ServerVoice, SpokenSentence};
+use aula_contract::{NarrationLanguage, PlayerVoice, SPEECH_FOLDER, ServerVoice, SpokenSentence};
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
 use aula_site::catalog::{default_voice, needs_speech_server, not_on_server, voices_of_run};
@@ -58,8 +58,8 @@ pub(super) fn key(
     language: NarrationLanguage,
     sentence: &SpokenSentence,
 ) -> SpeechKey {
-    let ServerVoice { voice, version, .. } = voice;
-    SpeechKey::new(language, sentence, version.clone(), voice.id.clone())
+    let PlayerVoice { id, version, .. } = &voice.voice;
+    SpeechKey::new(language, sentence, version.clone(), id.clone())
 }
 
 /// What makes the speech of a command.

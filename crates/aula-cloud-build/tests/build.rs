@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use aula_cloud_build::{BuildFailure, Event, client, download};
+use aula_cloud_build::{BuildFailure, Event, Site, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use cached_dag::{Disk, Folder, FolderLimit, clean};
 use serde_json::json;
@@ -110,6 +110,8 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     }
     assert!(video.picture.ends_with(".png") && files.contains_key(&video.picture));
     assert_eq!(starts.keys().collect::<Vec<_>>(), ["acme/zoey", "aula/george"]);
+    // The build keeps the version of the voice that made its sounds, and who spoke it.
+    assert_eq!(acme_of(&site), json!(["1", "Acme Voices"]));
     // The one chapter has one paragraph, after its heading.
     for starts in starts.values() {
         let [chapter] = *starts.chapters else { panic!("{starts:?}") };
@@ -140,7 +142,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
             said.push(line.to_owned());
         }
     });
-    three.await.result.unwrap();
+    let three = three.await.result.unwrap();
     // By each of the two voices.
     let last = "checked 1/1 videos, spoke 2/2 sentences, saved 4/4 chapters";
     for line in [package[1], &*program[2], last] {
@@ -149,10 +151,21 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     assert_eq!(server.spoken(), [support::asked("Vello draws one square.")]);
     // Another version of a voice makes all the speech of that voice again.
     server.shared.requests.lock().unwrap().clear();
-    server.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].version = "2".to_owned();
-    server.build(&commit, "four").await.result.unwrap();
+    server.shared.voices.lock().unwrap().as_mut().unwrap().voices[0].voice.version = "2".to_owned();
+    let four = server.build(&commit, "four").await.result.unwrap();
+    assert_eq!(acme_of(&three), json!(["1", "Acme Voices"]));
+    assert_eq!(acme_of(&four), json!(["2", "Acme Voices"]));
     assert_eq!(server.spoken().len(), 3);
     assert_eq!(server.asked_packages(), [""; 0]);
+}
+
+/// The version and the provider of the voice `acme/zoey` that the build of `site` keeps for its player.
+fn acme_of(site: &Site) -> serde_json::Value {
+    let play = fs::read(site.out.join(PLAYS).join(&site.built.videos[0].play)).unwrap();
+    let PlayFile { player, .. } = serde_json::from_slice(&play).unwrap();
+    let voices = player["voices"].as_array().unwrap();
+    let acme = voices.iter().find(|voice| voice["id"] == "acme/zoey").unwrap();
+    json!([acme["version"], acme["provider"]])
 }
 
 /// The build of the packages `names`, which ends with an error after `npm ci`: what that step said of the packages, and the

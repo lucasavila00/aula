@@ -114,6 +114,10 @@ export const ENGLISH_CATALOG = {
     female: "female",
     male: "male",
     voiceLabel: "{name} ({gender})",
+    voice: "Voice",
+    voiceVersion: "Voice version",
+    provider: "Provider",
+    language: "Language",
     commit: "Commit",
   },
   side: {

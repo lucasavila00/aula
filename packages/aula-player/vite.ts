@@ -20,9 +20,6 @@ import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 
-/** The version of aula-voice (https://github.com/lucasavila00/aula-voice) of the English voice: its release `v<version>`. */
-const AULA_VOICE_VERSION = "0.0.21-george";
-
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /** The version of `@beff/aula` from its package.json, for the bug report and Info. */
@@ -375,7 +372,6 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     // The facts of the build (src/build-facts.ts) and the names of the files of the workers.
     define: {
       "import.meta.env.AULA_VERSION": JSON.stringify(aulaPackageVersion()),
-      "import.meta.env.AULA_VOICE_VERSION": JSON.stringify(AULA_VOICE_VERSION),
       "import.meta.env.AULA_COMMIT": JSON.stringify(commitSha()),
       AULA_FILE_PAINT_WORKER: JSON.stringify(`./${fileSlot("paint-worker")}`),
       AULA_FILE_BITMAP_WORKER: JSON.stringify(`./${fileSlot("bitmap-worker")}`),

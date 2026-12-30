@@ -68,7 +68,15 @@ for (const { id, picture } of videos)
 
 /** The second voice of each video, so that the settings menu has the Narrator row. It has no
  * sound: no story picks it. */
-const SECOND: PlayerVoice = { id: "acme/zoey", name: "Zoey", locale: "en-US", gender: "female", description: "" };
+const SECOND: PlayerVoice = {
+  id: "acme/zoey",
+  name: "Zoey",
+  locale: "en-US",
+  gender: "female",
+  description: "",
+  version: "1",
+  provider: "acme",
+};
 /** The origin of `pnpm storybook`. */
 const ORIGIN = "http://localhost:6006";
 const list: { full: string } = JSON.parse(readFileSync(path.join(PLAYER, "player.json"), "utf8"));

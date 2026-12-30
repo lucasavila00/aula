@@ -30,6 +30,7 @@ The two paths are after the URL: with `http://speech:8080/v1`, aula asks `http:/
       "locale": "en-US",
       "description": "A warm voice for a lesson.",
       "version": "1",
+      "provider": "Acme Voices",
       "dollarsPerMinute": 0.072
     }
   ]
@@ -44,6 +45,7 @@ The two paths are after the URL: with `http://speech:8080/v1`, aula asks `http:/
 | `locale` | The language and the country, for example `en-US`. The voice speaks the projects in this language. |
 | `description` | One line. An agent reads it to select a voice. |
 | `version` | A text. When it is another text, aula makes all the speech of this voice again. |
+| `provider` | Optional: who makes the sound, for a person. **Info** of the player shows it, and nothing else uses it. |
 | `dollarsPerMinute` | The estimated price of one minute of sound, in [US dollars](#the-cost). A free voice has `0`. |
 
 - An `id` always names the same speaker. When the model or its settings change, the `id` stays and `version` changes.
@@ -137,6 +139,7 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 | A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<token>`. The token is the access, for one hour. The request has no cookie, but the person must still be signed in and a member of the organization. |
 
 - Its list has every voice of the install: [the voices of aula](#the-voices-of-aula) first, and then those of the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
+- The `provider` of each voice in its list is the name of its server in `speechServers`, and `aula` for a voice of aula. It does not give the text of the server.
 - When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`, or when a server has a voice of the family `aula`. The text names the servers.
 - For a new sentence of a voice from a last list, aula-cloud first asks the server for its list again. When there is no correct list, or when the `version` is another one, the answer is `502`: the sound must not get the name of the old version.
 - It gives [the sound that it has](#the-speech-that-is-kept). For a new sentence, it asks the server of the voice one time. It does not ask again after a `429`: aula does that.

@@ -642,10 +642,23 @@ test("a video with one voice has no Narrator row and plays with that voice, not 
   expect(shownVoice(ui.state)).toBe("aula/george");
 });
 
-test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the versions and the commit, for each voice; Close and Escape close it", () => {
+test("the Info row of the Advanced submenu and Info of the player's context menu open the Info dialog with the facts of the selected voice and of the page; Close and Escape close it", () => {
   const ui = open(fakeEdge(memory()), null, MAEVE);
   const facts = () => [...(dialog()?.querySelectorAll("dl > *") ?? [])].map((one) => one.textContent);
-  const build = ["aula", "0.56.2", "aula-voice", "0.0.21-george", "Commit", "53220c158"];
+  const page = ["aula", "0.56.2", "Commit", "53220c158"];
+  const of = (name: string, id: string, version: string) => [
+    "Narrator",
+    name,
+    "Voice",
+    id,
+    "Voice version",
+    version,
+    "Provider",
+    "acme",
+    "Language",
+    "en-GB",
+    ...page,
+  ];
   settingsButton().click();
   menuItem("advanced").click();
   expect(menuItem("info").textContent.trim()).toBe("Info");
@@ -653,7 +666,7 @@ test("the Info row of the Advanced submenu and Info of the player's context menu
   const info = dialog();
   if (info == null) throw new Error("no Info dialog");
   expect(settingsButton().getAttribute("aria-expanded")).toBe("false");
-  expect(facts()).toEqual(build);
+  expect(facts()).toEqual(of("Maeve", "acme/maeve", "1"));
   info.querySelector<HTMLElement>("[aria-label=Close]")?.click();
   expect(dialog()).toBeNull();
   ui.send({ type: "voice click", picked: "acme/hugh" });
@@ -673,7 +686,7 @@ test("the Info row of the Advanced submenu and Info of the player's context menu
     ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   context?.querySelector("button")?.click();
   expect(context?.hidden).toBe(true);
-  expect(facts()).toEqual(build);
+  expect(facts()).toEqual(of("Hugh", "acme/hugh", "2"));
   escape();
   expect(ui.state.info).toBe(false);
   expect(dialog()).toBeNull();
