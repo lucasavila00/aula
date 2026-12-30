@@ -32,13 +32,17 @@ export function SaveSelect<Value extends string>({
   width,
 }: SaveSelectProps<Value>) {
   const [chosen, setChosen] = useState<Value>(value);
+  const [open, setOpen] = useState(false);
   return (
     <Select<Value>
       aria-label={label}
-      className={width ?? "w-full"}
+      className={`${width ?? "w-full"} ${pending ? "cursor-not-allowed opacity-50" : ""}`}
       items={items}
       value={pending ? chosen : value}
-      disabled={pending}
+      // Not `disabled`: the select would lose the focus of the keyboard at each choice. A read-only select still opens its list.
+      readOnly={pending}
+      open={open}
+      onOpenChange={(next) => setOpen(next && !pending)}
       onValueChange={(next) => {
         if (next == null || next === value) return;
         setChosen(next);

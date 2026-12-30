@@ -2596,15 +2596,21 @@ test("the select of a role shows the choice while it saves, and the saved role w
       await expect(role).toHaveText("Writer");
       await role.click();
       await page.getByRole("option", { name: "Admin" }).click();
-      await expect(role).toBeDisabled();
+      await expect(role).toHaveAttribute("aria-readonly", "true");
       await expect(role).toHaveText("Admin");
-      // A second choice is not possible.
-      await role.click({ force: true });
+      await expect(role).toBeFocused();
+      // A second choice is not possible, with the mouse or with the keyboard.
+      await role.click();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Reader");
       await expect(page.getByRole("listbox")).toHaveCount(0);
+      await expect(role).toHaveText("Admin");
       answer();
-      await expect(role).toBeEnabled();
+      await expect(role).not.toHaveAttribute("aria-readonly", "true");
       await expect(role).toHaveText(after);
       await expect(page.getByRole("alert")).toHaveText(error == null ? [] : [error]);
+      // The row of a person who joined is a new one.
+      if (error == null) await expect(role).toBeFocused();
       expect(posts).toBe(1);
       await page.unroute(`**${action}`);
     }
