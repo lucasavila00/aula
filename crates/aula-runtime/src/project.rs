@@ -6,7 +6,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_check::targets::{preview_targets, run_targets, run_videos};
-use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
 use aula_media::Clip;
 use aula_project_rules::link_id::Random;
@@ -14,6 +13,7 @@ use aula_project_rules::paths::{relative, resolve};
 use aula_project_rules::project::{DeclaredProject, RunProject, RunVideo, declared, no_aula_json};
 
 use crate::chapters::Failed;
+use crate::command::{Command, CommandName};
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, read, settled, text};
 use crate::load::{FileId, Graph, Package, Reach, TREE};
 use crate::modules;

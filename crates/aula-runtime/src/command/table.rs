@@ -1,6 +1,6 @@
 //! The table of the commands: for each command its arguments, its options and its texts.
 
-use crate::CommandName;
+use super::CommandName;
 
 /// An argument of a command, in its place on the command line.
 pub struct Argument {

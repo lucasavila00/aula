@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_results::PACKAGES_FOLDER;
+use cached_dag::results::PACKAGES_FOLDER;
 use cached_dag::{Claim, Disk, LockFiles, claim_as, kept_file, mark_used};
 use flate2::read::MultiGzDecoder;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};

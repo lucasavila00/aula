@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use aula_cloud_store::Failure;
 use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Secrets, wrong};
 use aula_contract::MaxMemoryGigabytes;
-use aula_results::CloudLimits;
+use cached_dag::results::CloudLimits;
 use serde::Deserialize;
 use url::Url;
 

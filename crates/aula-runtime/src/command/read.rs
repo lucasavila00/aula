@@ -2,9 +2,9 @@
 
 use aula_diagnostic::Diagnostic;
 
-use crate::help::{command_help, command_list};
-use crate::table::{COMMANDS, CommandRow, Count, OPTIONS, OptionRow, PROJECT};
-use crate::{Captions, Command, CommandName};
+use super::help::{command_help, command_list};
+use super::table::{COMMANDS, CommandRow, Count, OPTIONS, OptionRow, PROJECT};
+use super::{Captions, Command, CommandName};
 
 /// What a command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -19,13 +19,11 @@
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-speech (the voices of aula in native code: the speech of a sentence, and its file),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
-# aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
+# aula-engine (the engine component), aula-runtime (the aula commands: their command line, V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-alloc (an allocator that counts the allocations of a benchmark or a test),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
-# and the cores and the memory of the computer),
-# aula-results (where the kept results of aula are, and how large their folders can be),
-# aula-command (the command line: the commands, their options and the help),
+# the folders of aula's results with their limits, and the cores and the memory of the computer),
 # aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
 # command),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
@@ -59,7 +57,6 @@ aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
 aula-cloud-s2s-contract = { path = "crates/aula-cloud-s2s-contract" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
 aula-cloud-values = { path = "crates/aula-cloud-values" }
-aula-command = { path = "crates/aula-command" }
 aula-contract = { path = "crates/aula-contract" }
 aula-daemon = { path = "crates/aula-daemon" }
 aula-mobject = { path = "crates/aula-mobject" }
@@ -79,7 +76,6 @@ aula-narration = { path = "crates/aula-narration" }
 aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
-aula-results = { path = "crates/aula-results" }
 aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }

@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use aula_command::Command;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_project_rules::paths::resolve;
@@ -13,6 +12,7 @@ use serde::de::DeserializeOwned;
 
 use crate::chapters::Failed;
 use crate::checking::problems;
+use crate::command::Command;
 use crate::draw::Scene;
 use crate::export::saved::saved_video;
 use crate::files::lock_files;

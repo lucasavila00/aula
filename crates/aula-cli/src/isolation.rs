@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use aula_command::CommandName;
+use aula_runtime::command::CommandName;
 use url::Url;
 
 /// The commands that run the code of a video.

@@ -7,12 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use aula_command::CommandName;
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Files;
+use crate::command::CommandName;
 use crate::host::{Scope, is_there, write_whole};
 use crate::network::Request;
 use crate::outside;

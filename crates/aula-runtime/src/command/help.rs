@@ -2,8 +2,8 @@
 
 use std::iter;
 
-use crate::CommandName;
-use crate::table::{
+use super::CommandName;
+use super::table::{
     Argument, CLOUD, COMMANDS, CommandRow, Count, ISOLATION, OPTIONS, OptionRow, PROJECT,
 };
 

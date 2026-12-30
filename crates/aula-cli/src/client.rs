@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use std::process::Child;
 use std::{env, fs, process};
 
-use aula_command::{Command, CommandName};
 use aula_daemon::Config;
 use aula_daemon::contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
+use aula_runtime::command::{Command, CommandName};
 use rustix::fs::Mode;
 use rustix::process::umask;
 

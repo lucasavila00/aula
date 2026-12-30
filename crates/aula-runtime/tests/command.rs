@@ -1,7 +1,9 @@
 //! Each command of the table: its help, its arguments, and each argument error in its one form.
 
-use aula_command::{Captions, Command, CommandName, Line, command_help, command_list, read};
 use aula_diagnostic::Diagnostic;
+use aula_runtime::command::{
+    Captions, Command, CommandName, Line, command_help, command_list, read,
+};
 
 /// Each command with values for its required arguments.
 const COMMANDS: [(CommandName, &[&str]); 12] = [

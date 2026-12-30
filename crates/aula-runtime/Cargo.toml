@@ -15,7 +15,6 @@ name = "all"
 [dependencies]
 aula-caption.workspace = true
 aula-check.workspace = true
-aula-command.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
@@ -25,7 +24,6 @@ aula-music-library.workspace = true
 aula-narration.workspace = true
 aula-project-rules.workspace = true
 aula-render.workspace = true
-aula-results.workspace = true
 aula-scene.workspace = true
 aula-site.workspace = true
 aula-speech.workspace = true

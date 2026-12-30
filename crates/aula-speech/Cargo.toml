@@ -12,7 +12,6 @@ aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-narration.workspace = true
-aula-results.workspace = true
 aula-script.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true

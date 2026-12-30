@@ -32,7 +32,7 @@ mod place;
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use aula_command::Command;
+use aula_runtime::command::Command;
 use serde::{Deserialize, Serialize};
 
 pub use build::build_id;

@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::{env, io};
 
-use aula_command::CommandName;
+use aula_runtime::command::CommandName;
 use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg, hosted_origin};
 use cached_dag::machine;
 use rustix::fs::{Access, access};

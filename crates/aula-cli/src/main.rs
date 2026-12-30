@@ -20,7 +20,7 @@
 //!
 //! ## The arguments that this crate reads
 //!
-//! [`aula-command`](../aula-command) reads all the other ones.
+//! `command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
 //!
 //! | Arguments | What they do |
 //! | --- | --- |
@@ -135,10 +135,10 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{env, process, thread};
 
-use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_project_rules::paths::resolve;
+use aula_runtime::command::{Command, CommandName, Line};
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
     write_player,
@@ -347,8 +347,8 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         return daemon::command(&args[1..]);
     }
     let Options { runs_in, cloud } = isolation::take(&mut args)?;
-    let line =
-        aula_command::read(&args).map_err(|error| report::text(&[error]).trim_end().to_owned())?;
+    let line = aula_runtime::command::read(&args)
+        .map_err(|error| report::text(&[error]).trim_end().to_owned())?;
     let command = match line {
         Line::Help(text) => {
             print(io::stdout().lock(), &format!("{text}\n"))?;

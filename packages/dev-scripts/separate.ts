@@ -96,7 +96,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "aula-cli contains the finished JavaScript of a release, and compiles again after each change of it and after each commit. In aula-cli, this crate would do the same, and its Rust tests would need a finished release. In a crate that it uses, the servers of aula-cloud would get V8.",
     whyThisBoundary:
-      "It has V8 and all that a command does with files, the network and other programs. The calculations that a server, the page or the engine also needs are in other crates, because none of these three can have V8.",
+      "It has the command line, V8 and all that a command does with files, the network and other programs. The calculations that a server, the page or the engine also needs are in other crates, because none of these three can have V8.",
   },
   "crates/aula-sampler": {
     whySeparate:
