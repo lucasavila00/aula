@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use aula_caption::{Block, captioned};
 use aula_check::steps::{SceneDrawn, SceneTimeline, SlideTextsStep};
 use aula_check::types::SnapshotMusic;
 use aula_contract::{
@@ -20,10 +21,8 @@ use aula_contract::{
 };
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
-use aula_narration::captions::{Block, captioned};
 use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
 use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
-use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored;
@@ -537,7 +536,7 @@ impl Checking {
         }
         let timed: Vec<_> =
             made.iter().map(|(one, ..)| Timed::Drawn(one.chapter.clone())).collect();
-        let timed = captioned(&timed, FPS, FrontEnd::of(language));
+        let timed = captioned(&timed, FPS, language);
         let of_video = timed.video.chapters.iter().zip(timed.captions);
         let mut chapters = Vec::new();
         let made = made.into_iter().zip(of_video).enumerate();

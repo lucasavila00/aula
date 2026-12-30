@@ -11,7 +11,6 @@
 //! | `unclear` | The words of a cue whose reading is not clear |
 //! | `chapters` | The steps of the work on a chapter: what each one takes and gives |
 //! | `cue` | The sentences of a cue one after the other, with their pauses |
-//! | `captions` | The captions of a video: their blocks, their lines and the SRT file |
 //! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
 //! | `sentences` | The longest sentence for each voice |
 //!
@@ -24,8 +23,6 @@
 //!
 //! `src/bin/narration-types.rs` gives the types of the calls and of their answers to TypeScript.
 
-mod caption_words;
-pub mod captions;
 pub mod chapters;
 pub mod cue;
 pub mod lexicon;

@@ -564,8 +564,7 @@ impl Guest for Component {
         language: crate::bindings::aula::engine::types::NarrationLanguage,
     ) -> bindings::exports::aula::engine::engine::TimedVideo {
         let chapters: Vec<_> = chapters.into_iter().map(convert::timed).collect();
-        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
-        convert::video_record(aula_narration::captions::captioned(&chapters, fps, front_end))
+        convert::video_record(aula_caption::captioned(&chapters, fps, language.into()))
     }
     fn slide_layout(
         paragraphs: Vec<String>,
