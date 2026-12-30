@@ -5,8 +5,9 @@ use aula_sound::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
-use aula_cdn::HostedFile;
 use aula_contract::AfterVideo;
+
+use crate::files::PageFile;
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -54,7 +55,7 @@ pub struct SiteList {
     /// Its playlists, in order.
     pub playlists: Vec<SiteListPlaylist>,
     /// Each hosted file that the page can load, where it loads it from.
-    pub hosted: Vec<HostedFile>,
+    pub hosted: Vec<PageFile>,
     /// The mix of the music, for a page whose browser speaks.
     pub mix: BedMix,
     /// The path of each other file of the site, from its root.

@@ -112,7 +112,7 @@ impl Video {
         let music = self.music.as_ref().ok_or("the video has no music")?;
         let stem = music.stems.get(index).ok_or("the music has no such stem")?;
         let samples = track(&music.track).map(|track| track.loop_samples);
-        let samples = aula_media::stem_samples(wav, &stem.name, STEM_RATE, samples)?;
+        let samples = aula_media::stem_samples(wav, &stem.key, STEM_RATE, samples)?;
         self.stems[index] = Some(Take::of_stem(&samples)?);
         Ok(())
     }

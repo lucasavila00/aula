@@ -141,8 +141,8 @@ export type {
 } from "./generated/check.ts";
 export type {
   BedMix,
-  HostedFile,
   NarrationLanguage,
+  PageFile,
   SiteList,
   SiteListPlaylist,
   SiteListVideo,

@@ -12,7 +12,7 @@ import { Capabilities } from "@beff/diy";
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { Problems } from "../src/errors.ts";
 import type { Either } from "aula-contract/either";
-import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
+import type { NarrationLanguage } from "../src/generated/site.ts";
 import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
 import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";
 import { getEngineMemoized } from "../src/load.ts";
@@ -42,7 +42,7 @@ export {
 declare const WebAssembly: { compile(bytes: Uint8Array): Promise<object> };
 
 /** The `wasm` of `assets`, from the disk. */
-export const diskFiles: Pick<Assets, "wasm"> = {
+export const diskFiles: Assets = {
   wasm: async (url) => WebAssembly.compile(await readFile(new URL(url.href))),
 };
 
@@ -70,24 +70,31 @@ export const diskClips: ClipSource = {
   clipImage: (...args) => hostCall("clipImage", args),
 };
 
-/** The paths of the hosted files, by their SHA-256. */
+/** A file of aula's host, as the program names it (`voice.files`). */
+interface HostedFile {
+  readonly key: string;
+  readonly bytes: number;
+  readonly sha256: string;
+}
+
+/** The paths of the hosted files, by their keys. */
 const paths = new Map<string, string>();
 
 /** The bytes of the hosted file `file`, from the asset cache: the program downloads a missing one into it. */
-export async function hostedFile({ sha256 }: Pick<PinnedFile, "sha256">): Promise<Uint8Array> {
-  let at = paths.get(sha256);
+export async function hostedFile({ key }: Pick<HostedFile, "key">): Promise<Uint8Array> {
+  let at = paths.get(key);
   if (at == null) {
-    const answer: Either<Diagnostic, string> = hostCall("hosted", [{ sha256 }]);
+    const answer: Either<Diagnostic, string> = hostCall("hosted", [{ key }]);
     if (answer._tag === "Left") throw new Problems([answer.left]);
     at = answer.right;
-    paths.set(sha256, at);
+    paths.set(key, at);
   }
   return readFile(at);
 }
 
 /** The hosted files that the narrator of `language` needs: the weight file of its live voice, and the model of its G2P. */
-export function voiceFiles(language: NarrationLanguage): { weights: PinnedFile; model: PinnedFile } {
-  const [[weights], [model]]: readonly [PinnedFile[], PinnedFile[]] = hostCall("voice.files", [language]);
+export function voiceFiles(language: NarrationLanguage): { weights: HostedFile; model: HostedFile } {
+  const [[weights], [model]]: readonly [HostedFile[], HostedFile[]] = hostCall("voice.files", [language]);
   if (weights == null || model == null) throw new Error(`the narrator of ${language} has no file`);
   return { weights, model };
 }
@@ -164,10 +171,7 @@ type PageBag = Capabilities<PageCapability>;
 
 const bag: PageBag = Capabilities.create<PageCapability>({
   runStorage: memoryStorage(),
-  assets: {
-    ...diskFiles,
-    hosted: async (file) => ({ _tag: "Right" as const, right: await hostedFile(file) }),
-  },
+  assets: diskFiles,
   tex: (capabilities) => texClientOf(capabilities, texClient()),
   highlight,
 });

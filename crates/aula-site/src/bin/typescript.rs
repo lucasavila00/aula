@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 
 use aula_cdn::HOSTED_ORIGIN;
+use aula_contract::NarrationLanguage;
 use aula_contract::typescript::File;
-use aula_contract::{NarrationLanguage, PinnedFile};
 use aula_media::FileUse;
 use aula_site::{PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
 use aula_sound::library::TRACKS;
@@ -17,7 +17,6 @@ fn main() {
     let mut file = File::default();
     file.add::<PageData>();
     file.add::<SiteList>();
-    file.add::<PinnedFile>();
     file.add::<ViewName>();
     file.constant(
         "VIDEO_PAGE_MARK",

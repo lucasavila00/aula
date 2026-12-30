@@ -8,14 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-# The text of the manifest (`MANIFEST`): the tests of aula-voices turn this on.
+# The source of each file that a registry names (`ENGINE_FILES`): the tests of aula-voices and aula-sound turn this on.
 test-support = []
 
 [dependencies]
-aula-contract.workspace = true
-serde = { version = "1", features = ["derive"] }
 sha2.workspace = true
-ts-rs = "12"
 
 [lints]
 workspace = true

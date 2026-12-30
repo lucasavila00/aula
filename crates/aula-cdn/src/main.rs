@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use aula_cdn::{HOSTED_ORIGIN, IMMUTABLE, has_hash};
+use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, IMMUTABLE, has_hash};
 use sha2::{Digest, Sha256};
 
 const BUCKET: &str = "r2-assets:aula-assets";
@@ -76,7 +76,7 @@ fn cache() -> PathBuf {
 }
 
 fn cached(row: &Row) -> PathBuf {
-    cache().join("cdn").join(&row.sha256).join(row.name())
+    cache().join(CDN_FOLDER).join(&row.sha256).join(row.name())
 }
 
 /// The bytes at `url`, its status and its headers (names in lower case), with curl.
@@ -217,7 +217,7 @@ fn upload(rows: &[Row]) -> Vec<String> {
             failures.push(format!("{}: the file of the asset cache has {wrong}", row.key));
             continue;
         }
-        let kept = if has_hash(&row.key) { IMMUTABLE } else { "no-cache" };
+        let kept = if row.immutable() { IMMUTABLE } else { "no-cache" };
         let sent = Command::new("rclone")
             .args(["copyto", "--immutable", "--header-upload"])
             .arg(format!("Content-Type: {}", row.kind))

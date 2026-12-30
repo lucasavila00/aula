@@ -192,15 +192,11 @@ pub struct VideoMusic {
     pub stems: Vec<PinnedFile>,
 }
 
-/// A file that aula loads from a host, as it is pinned.
+/// A file of aula's host. It has no origin: a page gets the URL of each file from the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct PinnedFile {
-    /// The base URL of its folder on the host. It ends with `/`.
-    pub host: String,
-    /// Its name on the host, with the hash of its content.
-    pub name: String,
-    /// The number of its bytes.
-    pub bytes: u32,
+    /// Its key on the host.
+    pub key: String,
     /// Its SHA-256, in lowercase hex.
     pub sha256: String,
 }

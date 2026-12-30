@@ -33,7 +33,11 @@ const TAKES = ["pulse-1", "piano-1", "pad-1", "bass-1"];
 const library: Library = JSON.parse(execFileSync(AULA, ["music", "--json"], { encoding: "utf8" }));
 // The files come here, where a download is not in the time of a test.
 const files = library.tracks.flatMap(({ instruments }) => instruments.flatMap(({ takes }) => takes));
-await Promise.all(files.filter(({ name }) => TAKES.includes(name)).map(hostedFile));
+await Promise.all(
+  files
+    .filter(({ name }) => TAKES.includes(name))
+    .map(({ url }) => hostedFile({ key: new URL(url).pathname.slice("/aula-cdn/".length) })),
+);
 
 /** Runs `aula music <args>` in an empty folder. */
 async function music(...args: string[]) {

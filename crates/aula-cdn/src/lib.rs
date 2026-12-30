@@ -1,20 +1,32 @@
-//! aula's host of files ([ADR 38](../../docs/adr/38-asset-host.md)): its origin, and the files of
-//! its manifest `hosted.tsv`. A file has one URL shape on its origin: `<origin>/aula-cdn/<key>`. The
-//! key is `<prefix><name>-<hash>.<ext>`, where the hash is the first 8 hex digits of the SHA-256 of
-//! the file. A registry (the voices and the G2P models in `aula-voices`, the stems in `aula-sound`) names a file by its
-//! SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
-//! does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
-//! `hosted_file` gives the URL of a pinned file, on aula's host or on an aula-cloud install, and its place in the asset cache.
-//! `has_hash` says whether a file never changes: from it comes the `Cache-Control` of aula-cloud, and of each upload.
+//! # What it does
 //!
-//! The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
+//! aula does not ship its large files in npm: the voices, the models that read a text, and the music. They are on one host, and this crate has the list of them, `hosted.tsv`. For each file, the list has its key (its path on the host), its size, its SHA-256, its license and its source.
+//!
+//! The library answers two questions about a file: from which URL does a program get it, and where does it keep it on the computer. It downloads nothing. The program of the crate, `cargo run -p aula-cdn -- <command>`, uploads new files to the host and checks them.
+//!
+//! # Why it has this API
+//!
+//! | What it exports | Who uses it | Why the user needs it |
+//! | --- | --- | --- |
+//! | `hosted` and `Pin`: a file of the list, by its SHA-256 | `aula-voices` for the voices and the text models, `aula-sound` for the music | These crates know which file a voice or an instrument has. They name the file in a constant, so a file that is not in the list is a compile error, and not a failed download on the computer of a person. |
+//! | `hosted_file` and `HostedFile`: the URL of a file, its place in the asset cache, and its path in a site | `aula-runtime` and `aula-cloud-git-build` download a file. `aula-narration` names the files that a voice needs. `aula-site` writes the URLs in a page. `aula-sound` gives the URL of the license of the music. | The same file can come from aula's host, from an aula-cloud install or from the site itself. All of them must make the same URL and the same path, or a file is not found or is downloaded two times. The download is in the programs, because a page also gets this crate, and it cannot have their network code. |
+//! | `hosted_key`: a file of the list, by its key | `aula-cloud-bff`, which is a mirror of the host. `aula --host hosted`, which the tests in Node use. | The key comes from a request, so the compiler cannot check it. The server must send no request for a key that is not in the list. It also needs the full SHA-256 to check the download, and the key can have only the first 8 digits. |
+//! | `HOSTED_ORIGIN` | `aula-runtime`, `aula-site` for its TypeScript constants, and tests | A command in the sandbox may reach only one origin, and with no install it is this one. No other code has the address of the host. |
+//! | `CDN_FOLDER` | `aula-runtime` | The code of a project may read this folder of the asset cache, and no other one. |
+//! | `has_hash` and `IMMUTABLE` | `aula-cloud-bff`, and the program of this crate | A file with a hash in its name never changes, so a browser can keep it. The host and the mirror must decide this in the same way. |
+//!
+//! The feature `test-support` adds `ENGINE_FILES`: the SHA-256 and the source of each file that aula must name. A test of `aula-sound` checks that the voices, the text models and the music name each of them. A test of `aula-voices` checks that the version of a voice is the release that its file comes from.
+//!
+//! The library does not say what a file is for. `aula-voices` and `aula-sound` know this.
+//!
+//! # The program
 //!
 //! | Command  | What it does |
 //! | -------- | ------------ |
 //! | `fetch`  | Gets each row into the asset cache (`cdn/<sha256>/<name>`), and checks its size and SHA-256. |
 //! | `public` | Gets each row from the public host at its key, and checks its status, its size, its SHA-256, its `Content-Type`, and the `Cache-Control` of a row whose key has a hash of the file. It uses no key. `hosted.yml` runs it. |
 //! | `check`  | Lists the bucket read-only with the rclone remote `r2-assets:aula-assets`, and fails on an object with no row, a row with no object, or another size. |
-//! | `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
+//! | `upload` | Uploads each row that the bucket does not have, from the asset cache, after a check of its size and SHA-256, with its `type` and an immutable `Cache-Control`. A key with no hash of the file gets `no-cache`. The old files `<sha256>/LICENSE` get it too. rclone's `--immutable` refuses to change an object. Then it checks the bucket again. |
 //!
 //! No command prints a key or a token, and none deletes or overwrites an object. The tool runs
 //! `curl` and `rclone` as child processes.
@@ -48,31 +60,18 @@
 //! - **Phonon** (`aula-models/phonon/`): the weights, the tokenizer and the config of Phonon 31M (English, Apache-2.0) and of Phonon 40M (Portuguese and Spanish, CC BY-NC 4.0), the file of each voice, and `voices.jsonl`, the catalogue of the voices. No registry names them. Each row has a URL that is pinned by commit.
 //! - **The G2P models** (`aula-models/g2p/`): `g2p_<language>-<hash>.safetensors` of `en`, `pt` and `es`. Each is an asset of its G2P release of [aula-voice](https://github.com/lucasavila00/aula-voice), with the same bytes. Its `NOTICE` is `crates/aula-voice-g2p/NOTICE-g2p_<language>`.
 //! - **The taggers** (`aula-models/spacy/<model>-3.8.0/`): the weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0). No registry names them, except the license text of CC BY-SA 4.0, which the G2P models use. Each row has a URL of this repository that is pinned by commit.
-//! - **aula-voice** (`aula-voice/models/<family>/`): the weight file `aula-voice-<hash>.avw` of each aula voice. Each is an asset of the model release of aula-voice, with the same bytes. The releases are in the table below. To make it again, give `model.safetensors` and `config.json` of the release to `weight_file` of `crates/aula-voice-tts`. Then run `uv run --frozen python -m aula_voice.avw2 IN OUT` in aula-voice.
+//! - **aula-voice** (`aula-voice/models/<family>/`): the weight file `aula-voice-<hash>.avw` of each aula voice. Each is an asset of the model release of aula-voice, with the same bytes. To make it again, give `model.safetensors` and `config.json` of the release to `weight_file` of `crates/aula-voice-tts`. Then run `uv run --frozen python -m aula_voice.avw2 IN OUT` in aula-voice.
 //! - **The music stems** (`aula-ost/stems/`): the 48 stems of the 3 tracks. Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. The name of a stem on the host starts with its track; the release has the stems of `major-107` with no track in the name (`pad-0.wav`). `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
-//!
-//! | Voice | Language | Family | Release |
-//! | --- | --- | --- | --- |
-//! | `aula/george` | en | `aula-voice-george` | `v0.0.21-george` |
-//! | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.4-pt-br` |
-//! | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.5-es-419` |
-
-use aula_contract::PinnedFile;
-use serde::Serialize;
-use ts_rs::TS;
 
 /// The origin of aula's host. Every URL of a hosted file is `<origin>/aula-cdn/<key>`, where the
 /// origin is this one or the `cloud` of `aula.json`.
 pub const HOSTED_ORIGIN: &str = "https://aula.lucasavila.com";
 
-/// A pinned file of a registry: its key on aula's host is `<prefix><name>`, which is the row
-/// key of the manifest without `aula-cdn/`.
-#[derive(Clone, Copy, Debug)]
+/// A file of the manifest that aula names: a row of the role `engine`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pin {
-    /// The prefix of its key (`aula-ost/stems/`).
-    pub prefix: &'static str,
-    /// Its name on the host, with the hash of its content (`major-125-pad-0-<hash>.wav`).
-    pub name: &'static str,
+    /// Its key: its path on the host, below `aula-cdn/` (`aula-ost/stems/major-125-pad-0-<hash>.wav`).
+    pub key: &'static str,
     /// Its size in bytes.
     pub bytes: u32,
     /// Its SHA-256, in hex.
@@ -80,10 +79,6 @@ pub struct Pin {
 }
 
 include!(concat!(env!("OUT_DIR"), "/hosted.rs"));
-
-/// The text of the manifest.
-#[cfg(feature = "test-support")]
-pub const MANIFEST: &str = include_str!("../hosted.tsv");
 
 /// The file of the manifest whose SHA-256 is `sha256` and whose role is `engine`. It panics when
 /// the manifest has no such file: in a constant, that is a compile error.
@@ -98,84 +93,57 @@ pub const fn hosted(sha256: &str) -> Pin {
     panic!("hosted.tsv has no file of this SHA-256");
 }
 
-/// The folder of the hosted files on their host, and of their copies in a site (`aula build --copy-cdn`): a file is at
-/// `aula-cdn/<key>`.
-pub const SITE_CDN: &str = "aula-cdn/";
+/// The folder of the hosted files on their host, and of their copies in a site.
+const SITE_CDN: &str = "aula-cdn/";
 
 /// The folder of the hosted files in the asset cache.
 pub const CDN_FOLDER: &str = "cdn/";
 
-/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host, the CDN
-/// folder and the prefix.
-pub fn pinned_file(pin: &Pin) -> PinnedFile {
-    PinnedFile {
-        host: format!("{HOSTED_ORIGIN}/{SITE_CDN}{}", pin.prefix),
-        name: pin.name.to_string(),
-        bytes: pin.bytes,
-        sha256: pin.sha256.to_string(),
-    }
-}
-
-/// A hosted file where it is loaded from: `path` is `cdn/<sha256>/<name>` (its place in the asset
-/// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
-/// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
-/// it at `aula-cdn/<key>`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+/// A hosted file at the origin that a program or a page loads it from.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostedFile {
-    /// `cdn/<sha256>/<name>`.
-    pub path: String,
-    /// `<origin>/aula-cdn/<key>`.
-    pub url: String,
-    /// Its key on aula's host (ADR 38): `<prefix><name>`.
+    /// The origin of aula's host or of an aula-cloud install, with no `/` at the end.
+    pub origin: String,
+    /// Its key: its path on the origin, below `aula-cdn/`.
     pub key: String,
-    /// Its size in bytes.
-    pub bytes: u32,
     /// Its SHA-256, in hex.
     pub sha256: String,
 }
 
-/// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file: `origin` is the `cloud`
-/// (the `cloud` field of `aula.json`) when one is given, else the origin of `file.host`; `key` is
-/// `<prefix><name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
-/// aula-cloud install gets a file that it does not have from the same path on aula's host.
-pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
-    let host_path = host_path(&file.host);
-    let in_origin = host_path.strip_prefix('/').unwrap_or(host_path);
-    let prefix = in_origin.strip_prefix(SITE_CDN).unwrap_or(in_origin);
-    let key = format!("{prefix}{}", file.name);
-    let origin = cloud.unwrap_or_else(|| host_origin(&file.host));
+impl HostedFile {
+    /// Its URL: `<origin>/aula-cdn/<key>` (ADR 38).
+    pub fn url(&self) -> String {
+        format!("{}/{}", self.origin, self.site_path())
+    }
+
+    /// The path of its copy in a site (`aula build --copy-cdn`): `aula-cdn/<key>`.
+    pub fn site_path(&self) -> String {
+        format!("{SITE_CDN}{}", self.key)
+    }
+
+    /// Its place in the asset cache: `cdn/<sha256>/<name>`.
+    pub fn cache_path(&self) -> String {
+        let name = self.key.rsplit('/').next().unwrap_or(&self.key);
+        format!("{CDN_FOLDER}{}/{name}", self.sha256)
+    }
+}
+
+/// `file` at the aula-cloud install `cloud` (the `cloud` field of `aula.json`), or at aula's host. The install gets a
+/// file that it does not have from the same path on aula's host.
+pub fn hosted_file(file: &Pin, cloud: Option<&str>) -> HostedFile {
     HostedFile {
-        url: format!("{origin}/{SITE_CDN}{key}"),
-        key,
-        path: format!("{CDN_FOLDER}{}/{}", file.sha256, file.name),
-        bytes: file.bytes,
-        sha256: file.sha256.clone(),
+        origin: cloud.unwrap_or(HOSTED_ORIGIN).to_owned(),
+        key: file.key.to_owned(),
+        sha256: file.sha256.to_owned(),
     }
 }
 
-/// The origin of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
-/// `https://assets.example`).
-fn host_origin(host: &str) -> &str {
-    match host.split_once("://") {
-        Some((scheme, rest)) => {
-            let end = rest.find('/').unwrap_or(rest.len());
-            &host[..scheme.len() + "://".len() + end]
-        }
-        None => host.find('/').map_or(host, |at| &host[..at]),
-    }
-}
-
-/// The path of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
-/// `/aula-cdn/aula-ost/stems/`).
-fn host_path(host: &str) -> &str {
-    let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
-    rest.find('/').map_or("/", |at| &rest[at..])
-}
-
-/// The SHA-256 of the file at `aula-cdn/<key>`, if the manifest has it: the key has only the first
-/// digits of it.
-pub fn hosted_sha256(key: &str) -> Option<&'static str> {
-    KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok().map(|at| KEYS[at].1)
+/// The file at `<origin>/aula-cdn/<key>`, or `None` when the manifest has no such key. It finds each row below `aula-cdn/`,
+/// also one of the role `notice`: a mirror also serves the license texts, and the files that only older releases load.
+pub fn hosted_key(key: &str, origin: &str) -> Option<HostedFile> {
+    let at = KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok()?;
+    let sha256 = KEYS[at].1.to_owned();
+    Some(HostedFile { origin: origin.to_owned(), key: key.to_owned(), sha256 })
 }
 
 /// The `Cache-Control` of a file whose name has a hash of its content, for anyone.
@@ -211,6 +179,21 @@ const fn same(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_finds_each_row_of_the_cdn_folder_of_each_role() {
+        let mut roles = std::collections::BTreeSet::new();
+        for row in include_str!("../hosted.tsv").lines().skip(1) {
+            let columns: Vec<_> = row.split('\t').collect();
+            let Some(key) = columns[0].strip_prefix(SITE_CDN) else { continue };
+            let file = hosted_key(key, "https://a.example").unwrap();
+            assert_eq!(file.url(), format!("https://a.example/{}", columns[0]));
+            assert_eq!(file.sha256, columns[1]);
+            roles.insert(columns[6]);
+        }
+        assert_eq!(roles.into_iter().collect::<Vec<_>>(), ["engine", "notice"]);
+        assert_eq!(hosted_key("not/in/the-manifest.bin", HOSTED_ORIGIN), None);
+    }
 
     #[test]
     fn a_name_has_a_hash_only_at_its_end() {

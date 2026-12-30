@@ -11,7 +11,7 @@ import { voiceFiles } from "aula-engine/test";
 export const ENGLISH_WEIGHTS = voiceFiles("en").weights;
 
 /** The path of aula-voice's weight file on a site, from the site root. */
-export const SITE_WEIGHTS = `${ENGLISH_WEIGHTS.host}${ENGLISH_WEIGHTS.name}`.slice(HOSTED_ORIGIN.length + 1);
+export const SITE_WEIGHTS = `aula-cdn/${ENGLISH_WEIGHTS.key}`;
 
 /** The stems of the music of a video: pulse, piano, pad and bass. */
 export const STEMS = 4;

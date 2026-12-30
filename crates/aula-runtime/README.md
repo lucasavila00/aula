@@ -162,7 +162,7 @@ than `Program::version`, the last line that the run writes to stderr says so, af
 #### The hosted files
 
 The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
-(`aula_cdn::HOSTED`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
+(the list of `aula-cdn`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 with the client of the requests. The file gets its place only when its SHA-256 is right.
 
 A run asks for each file one time. The end of the run ends the downloads.

@@ -18,7 +18,6 @@ export type VoiceFunctions = typeof FUNCTIONS;
 const capabilities = Capabilities.create<AssetsCapability>({
   assets: {
     wasm: (url) => compileWasm(url.href, workerHttp),
-    hosted: (file) => Promise.resolve({ _tag: "Left", left: `the page gives the weight file, not ${file.name}` }),
   },
 });
 

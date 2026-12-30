@@ -239,9 +239,10 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);
         }
 
-        let [pinned] = &voice_files(release.language)[..] else { panic!("one file of a voice") };
-        let url = format!("{}{}", pinned.host, pinned.name);
-        let mut hosted = Engine::new(&cached(&url, &pinned.name, &pinned.sha256)).unwrap();
+        let [pinned] = voice_files(release.language) else { panic!("one file of a voice") };
+        let url = aula_cdn::hosted_file(pinned, None).url();
+        let (_, name) = pinned.key.rsplit_once('/').unwrap();
+        let mut hosted = Engine::new(&cached(&url, name, pinned.sha256)).unwrap();
         for &(phonemes, text) in release.calls {
             let words = words(phonemes);
             let options = Options { text, words: &words, ..Options::default() };

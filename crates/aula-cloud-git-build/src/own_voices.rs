@@ -212,15 +212,16 @@ impl OwnVoices {
 
     /// Puts the model file `file` in the asset cache when it is not there.
     async fn get(&self, file: HostedFile) -> Result<(), Failed> {
-        let path = self.cache.join(&file.path);
+        let path = self.cache.join(file.cache_path());
         let files: Arc<dyn LockFiles> = Arc::new(Disk);
         let free = async || Ok::<_, Failed>(());
         let making = match claim_as(&files, &path, || File::open(&path), free).await? {
             Claim::Here(_) => return Ok(()),
             Claim::Own(making, ()) => making,
         };
-        let lost = |why: String| Failed::NoModel(format!("no file {}: {why}", file.url));
-        let answer = self.http.get(&file.url).send().await;
+        let url = file.url();
+        let lost = |why: String| Failed::NoModel(format!("no file {url}: {why}"));
+        let answer = self.http.get(&url).send().await;
         let mut answer = answer
             .and_then(reqwest::Response::error_for_status)
             .map_err(|error| lost(causes(&error.without_url())))?;

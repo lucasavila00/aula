@@ -45,8 +45,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cdn": {
-    why: "It is the list of the files on aula's host, with the URL of each file and the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them. The record of a video names its music files for the player, so aula-contract has the form of a file on the host, and this crate makes the URL from that form.",
-    imports: ["crates/aula-contract"],
+    why: "It is the list of the files on aula's host, with the URL of each file and the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them. It needs no name: it gives the URL and the place of a file as text, and each user writes them in its own form.",
+    imports: [],
   },
   "crates/aula-check": {
     why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters and finds the words with an unclear reading. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command. So it also has the paths of a project, with the other rules of one: the modules that its `aula.json` declares, and the files that its code can import. aula-contract has the form of `aula.json`, because a host reads it too, and aula-media knows a picture, a clip or a font by its name. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter: aula-scene reads the saved scene, and aula-mobject has the length of the table of a rate function in it. The rules and the steps in JavaScript get and give parts of the model, so it writes their types with the TypeScript writer of aula-contract.",
@@ -222,15 +222,9 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-sound": {
-    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run. It also has the list of the tracks, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form, and aula-media reads the WAV file of an instrument. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
-    imports: [
-      "crates/aula-cdn",
-      "crates/aula-contract",
-      "crates/aula-kernels",
-      "crates/aula-media",
-      "crates/aula-timing",
-    ],
-    tests: ["crates/aula-voices"],
+    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run. It also has the list of the tracks, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. aula-media reads the WAV file of an instrument. A test checks that each model and each instrument on aula's host has a user: aula-voices names the models of each language of aula-contract.",
+    imports: ["crates/aula-cdn", "crates/aula-kernels", "crates/aula-media", "crates/aula-timing"],
+    tests: ["crates/aula-contract", "crates/aula-voices"],
   },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",

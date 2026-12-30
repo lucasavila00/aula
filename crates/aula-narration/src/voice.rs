@@ -17,8 +17,8 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use aula_cdn::{HostedFile, hosted_file};
-use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
+use aula_cdn::{HostedFile, Pin, hosted_file};
+use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::speech_by_level;
 use aula_voice_g2p::neural::NeuralG2p;
@@ -37,8 +37,8 @@ use crate::text::{Reader, check_symbols};
 pub const SENTENCE_MEMORY: u64 = 120 << 20;
 
 /// The first one of `files`, which each language has. `cloud` is the origin of the aula-cloud install that has it.
-fn first(mut files: Vec<PinnedFile>, cloud: Option<&str>) -> HostedFile {
-    hosted_file(&files.swap_remove(0), cloud)
+fn first(files: &[Pin], cloud: Option<&str>) -> HostedFile {
+    hosted_file(&files[0], cloud)
 }
 
 /// The model file of the G2P of `language`. The other files of a text model are its licenses.
@@ -191,8 +191,8 @@ impl Voice {
         models: Arc<Models>,
         files: Arc<dyn LockFiles>,
     ) -> Self {
-        let g2p = g2p_file(language, None).path;
-        let weights = weight_file(language, None).path;
+        let g2p = g2p_file(language, None).cache_path();
+        let weights = weight_file(language, None).cache_path();
         Self { language, g2p, weights, cache, models, files }
     }
 

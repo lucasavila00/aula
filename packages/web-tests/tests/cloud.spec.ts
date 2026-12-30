@@ -18,7 +18,7 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { type HostedFile, VIEWS } from "aula-engine";
+import { VIEWS } from "aula-engine";
 import type { Start, VideoTimes } from "aula-contract";
 import { faviconHref } from "aula-ui/mark";
 
@@ -54,8 +54,8 @@ import { AULA } from "@beff/aula-cli/test/program";
 import { expectNarrator, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 import { plays } from "../host-page.ts";
+import { ENGLISH_WEIGHTS } from "../hosts.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
-import { FIXTURES_SITE } from "../sites.ts";
 
 // aula-cloud end to end, as a company runs it (../cloud-setup.ts): the Docker images of the servers, with the
 // voices of the image kokoro-native-en and a local fake aula host that serves the hosted files of the asset cache.
@@ -310,25 +310,6 @@ const warningTheme = (count: number) => `const pace = {
 export default { narration: { narrator: "${VOICE.id}" }, rules: { "test-pace": pace } };
 `;
 
-/** The key of a CDN file at its URL `<origin>/aula-cdn/<key>`. */
-function keyOfHostedUrl(url: string): string {
-  const pathname = new URL(url).pathname;
-  const prefix = `/${CDN_FOLDER}`;
-  if (!pathname.startsWith(prefix)) throw new Error(`${url} is not a CDN file`);
-  return pathname.slice(prefix.length);
-}
-
-/** aula-voice's weight file of the site of the fixtures (its page data). */
-function weightsOfFixtures(): HostedFile {
-  const html = readFileSync(join(FIXTURES_SITE, "index.html"), "utf8");
-  const data: unknown = JSON.parse(
-    /<script id="aula-page" type="application\/json">(.*?)<\/script>/.exec(html)?.[1] ?? "{}",
-  );
-  const live: HostedFile | null | undefined = Reflect.get(Object(data), "live");
-  if (live == null) throw new Error("the page of the site of the fixtures names no weight file");
-  return live;
-}
-
 /** The aula version of the URL of `watch`'s lite page (`/aula-npm/<version>/lite-<hash>.html`). */
 const playerAulaOf = (player: string): string =>
   new RegExp(`^${APP}/aula-npm/(\\d+\\.\\d+\\.\\d+)/lite-[0-9a-f]{8}\\.html$`).exec(player)?.[1] ?? "";
@@ -509,7 +490,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   const app = join(temp.path, "videos-app");
   const installed = await cloud.install(app, HIGH_LIMITS);
   const local = installed.state;
-  const weights = weightsOfFixtures();
+  const weights = ENGLISH_WEIGHTS;
   const weightsName = basename(weights.key);
   await step("the install starts with no hosted file", async () => {
     expect(local.hasObject(`cdn/${weights.key}`)).toBe(false);
@@ -1213,7 +1194,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         expect(done.status, done.stdout + done.stderr).toBe(0);
       };
       aula("check");
-      expect(existsSync(join(cache, weights.path))).toBe(true);
+      expect(existsSync(join(cache, "cdn", weights.sha256, weightsName))).toBe(true);
       // `aula check` of the commit "warned" on a computer gives the warnings of its build.
       const warned = join(temp.path, "warned-root");
       gitOk(work, "worktree", "add", "--detach", warned, commits["warned"] ?? "");
@@ -1538,8 +1519,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const missing = `${APP}/aula-cdn/aula-voice/models/aula-voice/aula-voice-${"0".repeat(8)}.avw`;
       expect((await fetch(missing)).status, missing).toBe(404);
       // The install does not keep a CDN file with other bytes.
-      const spanish = voiceFiles("es").weights;
-      const wrong = keyOfHostedUrl(`${spanish.host}${spanish.name}`);
+      const wrong = voiceFiles("es").weights.key;
       cloud.host.corrupt.add(`/${CDN_FOLDER}${wrong}`);
       const changedFile = await fetch(`${APP}/${CDN_FOLDER}${wrong}`);
       expect([changedFile.status, await changedFile.text()]).toEqual([

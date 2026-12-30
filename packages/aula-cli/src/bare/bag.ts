@@ -18,14 +18,11 @@ import { mathjax } from "./mathjax.ts";
 /** What the code of aula uses in an isolate. */
 type Own = AssetsCapability | HighlightCapability | ProjectCapability | RunStorageCapability | TexCapability;
 
-/** The bag of an isolate on `host`. The native code gets the hosted files of aula, so the bag has none. */
+/** The bag of an isolate on `host`. */
 export function bagOf(host: IsolateHost, runStorage: RunStorage): Capabilities<Own> {
   const capabilities: Capabilities<Own> = Capabilities.create<Own>({
     runStorage,
-    assets: {
-      wasm: async ({ href }) => host.wasm(href),
-      hosted: async ({ name }) => ({ _tag: "Left", left: `the code of a project does not use ${name}` }),
-    },
+    assets: { wasm: async ({ href }) => host.wasm(href) },
     highlight: host.highlight,
     project: host.project,
     tex: () => texClientOf(capabilities, mathjax()),

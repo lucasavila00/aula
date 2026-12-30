@@ -3,6 +3,7 @@
 use std::error::Error;
 use std::path::Path;
 
+use aula_cdn::Pin;
 use aula_media::probe_clip;
 use aula_narration::cue;
 use aula_narration::script::{Cue, narration};
@@ -11,7 +12,7 @@ use aula_timing::narration::Spoken;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use cached_dag::kept_file;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::host::Either;
 use crate::{Host, clips, highlight, hosted, voice};
@@ -59,7 +60,12 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
         }
         "voice.files" => {
             let (language,) = serde_json::from_value(args)?;
-            serde_json::to_string(&(voice_files(language), text_model(language)))
+            let facts = |file: &Pin| {
+                let Pin { key, bytes, sha256 } = file;
+                json!({ "key": key, "bytes": bytes, "sha256": sha256 })
+            };
+            let files = [voice_files(language), text_model(language)];
+            serde_json::to_string(&files.map(|files| files.iter().map(facts).collect::<Vec<_>>()))
         }
         "voice.script" => {
             let (call, text) = serde_json::from_value(args)?;

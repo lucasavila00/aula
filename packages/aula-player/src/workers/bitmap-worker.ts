@@ -21,7 +21,6 @@ const capabilities = Capabilities.create<AssetsCapability | RunStorageCapability
   runStorage: memoryStorage(),
   assets: {
     wasm: () => sampler.promise,
-    hosted: (file) => Promise.resolve({ _tag: "Left", left: `the bitmap worker reads no hosted file (${file.name})` }),
   },
 });
 

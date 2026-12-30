@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use aula_cdn::{hosted_file, pinned_file};
+use aula_cdn::{Pin, hosted_file};
 use aula_check::project_rules::paths::resolve;
-use aula_contract::{PinnedFile, SoundFile, SoundList};
+use aula_contract::{SoundFile, SoundList};
 use aula_diagnostic::Diagnostic;
 use aula_sound::library::{CREDIT, LICENSE, Track, pick, tracks};
 use aula_sound::music::MAJOR_107;
@@ -64,7 +64,7 @@ struct TakeFacts {
     name: String,
     url: String,
     bytes: u32,
-    sha256: String,
+    sha256: &'static str,
 }
 
 /// A file of `aula music <out>`.
@@ -76,20 +76,15 @@ struct MixFile {
     takes: Vec<String>,
 }
 
-/// The URL of `file`.
-fn url_of(file: &PinnedFile) -> String {
-    hosted_file(file, None).url
-}
-
 fn facts(track: &Track) -> TrackFacts {
-    let take = |name: &str, at: usize, file: PinnedFile| TakeFacts {
+    let take = |name: &str, at: usize, file: &Pin| TakeFacts {
         name: format!("{name}-{at}"),
-        url: url_of(&file),
+        url: hosted_file(file, None).url(),
         bytes: file.bytes,
         sha256: file.sha256,
     };
     let instruments = track.instruments.iter().map(|one| {
-        let takes = one.takes.iter().map(pinned_file).enumerate();
+        let takes = one.takes.iter().enumerate();
         InstrumentFacts {
             name: one.name,
             takes: takes.map(|(at, file)| take(one.name, at, file)).collect(),
@@ -201,7 +196,7 @@ fn write_mixes(
     let takes: BTreeMap<_, _> = mixes
         .iter()
         .flat_map(|(_, _, pick)| &pick.files)
-        .map(|file| (file.sha256.clone(), hosted_file(file, None)))
+        .map(|file| (file.sha256, hosted_file(file, None)))
         .collect();
     let (hashes, takes): (Vec<_>, Vec<_>) = takes.into_iter().unzip();
     let paths: BTreeMap<_, _> = hashes.into_iter().zip(get_all_alone(host, takes)?).collect();
@@ -217,10 +212,7 @@ fn write_mixes(
         if let Some(sound) = sounds.iter_mut().find(|sound| sound.file == file) {
             sound.from = sound.from.take().map(|other| format!("{other}, {from}"));
         } else {
-            let path_of = |file: PinnedFile| {
-                let path = paths[&file.sha256].clone();
-                (file, path)
-            };
+            let path_of = |file: Pin| (file, paths[file.sha256].clone());
             let stems: Vec<_> = pick.files.into_iter().map(path_of).collect();
             let bed = bed_of(files, track.id, &stems)?;
             let samples = bed.alone(GAIN_DB).into_iter();
