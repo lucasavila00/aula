@@ -2044,7 +2044,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(warnings).toContainText("a broken chapter");
     // The Drafts page starts with the open drafts: each has its name and its state, and no id and no button.
     await page.goto(`${ORG}/projects/finance/drafts`);
-    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Author", "Updated"]);
+    await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Updated by"]);
     await expect(page.getByRole("table")).not.toContainText("maria/two-columns");
     await expect(page.getByRole("heading", { name: /Drafts of/ })).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Draft states" })).toHaveCount(0);
@@ -2180,7 +2180,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // The Drafts page lists every draft, in code mode with its branch. The published draft is there, and the
       // archive keeps its head.
       await page.goto(`${ORG}/projects/finance/drafts`);
-      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Author", "Updated"]);
+      await expect(page.getByRole("columnheader")).toHaveText(["Draft", "Branch", "Updated by"]);
       await page.getByRole("tab", { name: /^Published/ }).click();
       await expect(page.getByRole("row").filter({ hasText: "maria/two-columns" })).toBeVisible();
       expect(refOf(work, "refs/heads/maria/two-columns")).toBe(base);

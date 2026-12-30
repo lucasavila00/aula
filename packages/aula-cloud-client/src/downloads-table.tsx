@@ -135,8 +135,10 @@ function DownloadItem({
       </Table.Cell>
       <Table.Cell className="wrap-anywhere upto640:hidden">{version}</Table.Cell>
       <Table.Cell className="upto640:hidden">{options}</Table.Cell>
-      <Table.Cell className="wrap-anywhere upto640:hidden">{person}</Table.Cell>
-      <Table.Cell className="whitespace-nowrap upto640:hidden">{time}</Table.Cell>
+      <Table.Cell className="wrap-anywhere upto640:hidden">
+        <span className="block">{person}</span>
+        <span className="text-kumo-subtle">{time}</span>
+      </Table.Cell>
       <Table.Cell>
         <DownloadStateCell
           capabilities={capabilities}
@@ -209,7 +211,6 @@ export function DownloadsList({
               <col className="w-[120px] upto640:hidden" />
               <col className="w-[170px] upto640:hidden" />
               <col className="w-[200px] upto640:hidden" />
-              <col className="w-[110px] upto640:hidden" />
               <col className="w-[240px] upto640:w-[176px]" />
             </colgroup>
             <Table.Header>
@@ -218,7 +219,6 @@ export function DownloadsList({
                 <Table.Head className="upto640:hidden">Version</Table.Head>
                 <Table.Head className="upto640:hidden">Options</Table.Head>
                 <Table.Head className="upto640:hidden">Asked by</Table.Head>
-                <Table.Head className="upto640:hidden">When</Table.Head>
                 <Table.Head>State</Table.Head>
               </Table.Row>
             </Table.Header>

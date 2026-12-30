@@ -741,15 +741,13 @@ function DraftsList({
               {all && <col className="w-[22%] upto640:hidden" />}
               {bar.codeMode && <col className="w-[26%] upto640:hidden" />}
               <col className="w-[22%] upto640:hidden" />
-              <col className="w-[110px] upto640:w-[96px]" />
             </colgroup>
             <Table.Header>
               <Table.Row>
                 <Table.Head>Draft</Table.Head>
                 {all && <Table.Head className="upto640:hidden">Project</Table.Head>}
                 {bar.codeMode && <Table.Head className="upto640:hidden">Branch</Table.Head>}
-                <Table.Head className="upto640:hidden">Author</Table.Head>
-                <Table.Head>Updated</Table.Head>
+                <Table.Head className="upto640:hidden">Updated by</Table.Head>
               </Table.Row>
             </Table.Header>
             <Table.Body>
@@ -784,6 +782,9 @@ function DraftsList({
                         <span className="hidden text-kumo-subtle upto640:flex upto640:w-0 upto640:min-w-full">
                           <Person email={draft.author} words={words} />
                         </span>
+                        <span className="hidden text-kumo-subtle upto640:block">
+                          <LocalTime capabilities={capabilities} time={draft.time} />
+                        </span>
                         {bar.codeMode && (
                           <span className="mt-1 hidden upto640:flex upto640:w-0 upto640:min-w-full">
                             <BranchRef
@@ -817,9 +818,9 @@ function DraftsList({
                       <span className="flex max-w-60">
                         <Person email={draft.author} words={words} />
                       </span>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <LocalTime capabilities={capabilities} time={draft.time} />
+                      <span className="text-kumo-subtle">
+                        <LocalTime capabilities={capabilities} time={draft.time} />
+                      </span>
                     </Table.Cell>
                   </LinkRow>
                 );
