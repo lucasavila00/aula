@@ -16,6 +16,23 @@ pub struct Word {
     pub start_frame: i64,
 }
 
+/// The speech of one cue: its length and the start of each word, in samples from the start of the speech. The narration of a
+/// chapter ([`Narration`]) puts it at its place in the chapter.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Spoken {
+    /// Audio samples of the speech. A voice has a margin before its first sound and one after its last sound.
+    pub samples: i64,
+    /// The start of each word of the cue ([`crate::words`]), in order. None in an estimate: it has
+    /// no word times.
+    pub words: Option<Vec<i64>>,
+    /// The start of the samples of each sentence of the cue, in order: before the first sound of the sentence, with its
+    /// margin. None in an estimate: its first sentence starts with its speech, and it has no margins.
+    pub sentences: Option<Vec<i64>>,
+    /// The number of words that the narrator spoke, after its text normalization (a number is
+    /// its words: "1,024" is four). None when the narrator did not count them (an estimate).
+    pub spoken: Option<usize>,
+}
+
 /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
 /// sample where the samples of the sentence start. A voice keeps some of its audio before the
 /// first sound of a sentence (a soft onset), so this is before the start of its first word.

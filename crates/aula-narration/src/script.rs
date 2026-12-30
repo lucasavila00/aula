@@ -9,11 +9,12 @@
 use std::ops::Range;
 use std::sync::OnceLock;
 
-use aula_contract::{SpokenSentence, WordSounds};
+use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_script::narration::{self, Kind, Line, Pauses, Spoken, Text, Texts};
+use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
-use aula_timing::{Narration, SayPart};
+use aula_timing::SayPart;
+use aula_timing::narration::{Narration, Spoken};
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -450,7 +451,7 @@ impl VideoText {
     /// # Errors
     ///
     /// The narration is longer than 1 hour.
-    pub fn check_length(&self, front_end: FrontEnd) -> Result<(), Diagnostic> {
+    pub fn check_length(&self, language: NarrationLanguage) -> Result<(), Diagnostic> {
         let paragraph =
             |one: &SpokenParagraph| Text { pause: one.pause, ..Text::written(&one.text()) };
         let loaded = self.chapters.iter().filter(|chapter| !chapter.heading_parts.is_empty());
@@ -460,7 +461,7 @@ impl VideoText {
         });
         let title = Text::written(&written(&self.title.parts));
         let lines = narration::script(title, chapters.collect(), self.pauses());
-        let seconds = narration::estimate_seconds(&lines, front_end.chars_per_second());
+        let seconds = narration::estimate_seconds(&lines, language);
         if seconds <= MOST_SECONDS {
             return Ok(());
         }

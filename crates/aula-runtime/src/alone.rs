@@ -7,7 +7,7 @@ use aula_media::probe_clip;
 use aula_narration::cue;
 use aula_narration::script::{Cue, narration};
 use aula_narration::stored::SpeechKey;
-use aula_script::narration::Spoken;
+use aula_timing::narration::Spoken;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use cached_dag::kept_file;
