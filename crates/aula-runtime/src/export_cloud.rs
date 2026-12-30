@@ -10,7 +10,7 @@ use aula_check::types::SnapshotLook;
 use aula_command::Command;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_site::paths::resolve;
+use aula_project_rules::paths::resolve;
 use aula_sound::opus::decode;
 use serde::de::DeserializeOwned;
 

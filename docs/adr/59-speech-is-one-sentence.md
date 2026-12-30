@@ -22,7 +22,7 @@ Each voice has a version. With another version, all the speech of the voice is m
 
 | Voice | Its version |
 | --- | --- |
-| A voice of aula | The release of [aula-voice](https://github.com/lucasavila00/aula-voice) that its model comes from. It is in [the registry of the voices](../../crates/aula-site/src/voices.rs). |
+| A voice of aula | The release of [aula-voice](https://github.com/lucasavila00/aula-voice) that its model comes from. It is in [the registry of the voices](../../crates/aula-voices/src/voices.rs). |
 | Each other voice | The text that [its speech server](../contracts/speech-server.md#the-voices) gives |
 
 A build keeps the version with the sounds that it made. So **Info** of the player shows the version that a person hears, and not the one that the server has now.

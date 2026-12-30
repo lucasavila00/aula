@@ -9,7 +9,7 @@ use crate::{Engine, Options, Rate};
 
 const IDS: [u32; 9] = [1, 20, 31, 44, 52, 60, 3, 18, 2];
 /// The hashes of the optimized build: durations, then audio. When a change of the engine is meant to change them, first
-/// check the audio against ONNX Runtime (crates/aula-site/tests/voice_releases.rs).
+/// check the audio against ONNX Runtime (crates/aula-voices/tests/voice_releases.rs).
 const GOLDEN: (&str, &str) = (
     "53f8cd5b50011bedb4a756b2d01cd886a16d8a0abf55dc57b0ba8dfd5c3b872c",
     "ecb3a58b15879d09a2ae060dd4e2e7e753d8882e2abbb0b3970ef5a31dbf2bd4",

@@ -4,11 +4,13 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use aula_cdn::{hosted_file, pinned_file};
 use aula_command::Command;
 use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
-use aula_site::stems::{self, CREDIT, LICENSE, Track, pick, tracks};
-use aula_site::{SoundFile, SoundList, catalog::pinned_file, hosted_file, paths::resolve};
+use aula_music_library::{CREDIT, LICENSE, Track, pick, tracks};
+use aula_project_rules::paths::resolve;
+use aula_site::{SoundFile, SoundList};
 use aula_sound::music::{MAJOR_107, RATE};
 use serde::Serialize;
 
@@ -130,7 +132,7 @@ A video chooses its music with two fields. The default track is {MAJOR_107}.
 /// The tracks that `command` names: all of them, or the one of `--track`.
 fn wanted(command: &Command) -> Result<Vec<&'static Track>, Diagnostic> {
     let Some(id) = &command.track else { return Ok(tracks().iter().collect()) };
-    let track = stems::track(id).ok_or_else(|| {
+    let track = aula_music_library::track(id).ok_or_else(|| {
         let ids: Vec<_> = tracks().iter().map(|track| track.id).collect();
         Diagnostic::error(format!("--track: the music of aula has no track \"{id}\""))
             .code("track-unknown")
@@ -158,8 +160,8 @@ pub fn music(
 fn made(host: &mut dyn Host, page: &Path, command: &Command) -> Result<String, Failed> {
     let mut library = Library {
         license: LICENSE,
-        license_url: stems::license_url(),
-        notice_url: stems::notice_url(),
+        license_url: aula_music_library::license_url(),
+        notice_url: aula_music_library::notice_url(),
         credit: CREDIT,
         tracks: tracks().iter().map(facts).collect(),
         files: None,

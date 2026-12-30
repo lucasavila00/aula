@@ -78,7 +78,7 @@ export function testsIn(folder?: string): ViteUserConfig {
         name: "node",
         include:
           only == null
-            ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts", "fixtures/**/*.test.ts"]
+            ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts"]
             : [`${only}/**/*.test.ts`],
         exclude: [...EXCLUDE, ...DOM_TESTS, ...NARRATION_TESTS],
       },

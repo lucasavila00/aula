@@ -322,7 +322,6 @@ pub fn constants() -> serde_json::Value {
     };
     use aula_scene::binary::{FIXED_IN_FRAME, LOOP, PICTURE as LAYER_PICTURE, kind};
     use aula_scene::sample::op;
-    use aula_site::View;
     use serde_json::json;
     json!({
         "origin": point(ORIGIN),
@@ -379,7 +378,6 @@ pub fn constants() -> serde_json::Value {
             "picture": LAYER_PICTURE,
             "loop": LOOP,
         },
-        "videoPageMark": aula_site::VIDEO_PAGE_MARK,
         "named": {
             "DEFAULT_FONT_SIZE": DEFAULT_FONT_SIZE,
             "DEFAULT_STROKE_WIDTH": defaults::DEFAULT_STROKE_WIDTH,
@@ -390,14 +388,9 @@ pub fn constants() -> serde_json::Value {
             "MED_LARGE_BUFF": defaults::MED_LARGE_BUFF,
             "LARGE_BUFF": defaults::LARGE_BUFF,
             "PURE_YELLOW": hex(PURE_YELLOW),
-            "TRACKS": aula_site::stems::TRACKS.map(|track| track.id),
             "FILE_USES": FileUse::ALL.map(|used| {
                 json!({ "use": used.name(), "extensions": used.extensions() })
             }),
-            "CLIP_TYPES": FileUse::Embed.extensions().iter().map(|extension| {
-                ((*extension).to_owned(), json!(aula_site::content_type(&format!("clip.{extension}"))))
-            }).collect::<serde_json::Map<_, _>>(),
-            "VIEWS": View::ALL.map(|view| json!({ "name": view, "path": view.folder() })),
         },
     })
 }

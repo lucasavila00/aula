@@ -38,10 +38,8 @@ use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
-use aula_site::catalog;
-use aula_site::paths::{relative, resolve};
-use aula_site::project::RunVideo;
-use aula_site::stems;
+use aula_project_rules::paths::{relative, resolve};
+use aula_project_rules::project::RunVideo;
 use aula_timing::timeline::Clip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};
@@ -121,7 +119,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name(track)))
+    Ok(Some(aula_music_library::pick(track, seed).map_err(mixing::no_music)?.name(track)))
 }
 
 /// The scene of a thumbnail, or its findings.
@@ -317,7 +315,7 @@ impl Checking {
             let ListedVideo { local_id, narrator, prebuilt_voices } = listed;
             let place = &self.project.video(local_id).map_err(problems)?.place;
             let voices =
-                catalog::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
+                aula_voices::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
             loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
             Ok(loaded)
         };

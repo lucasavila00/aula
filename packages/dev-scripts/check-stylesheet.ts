@@ -11,10 +11,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PACKAGES = fileURLToPath(new URL("..", import.meta.url));
-const PLAYER = dirname(fileURLToPath(import.meta.resolve("@beff/aula-player/site/index.html")));
-const CLOUD = join(PACKAGES, "aula-cloud-client/dist");
-const STORYBOOK = join(PACKAGES, "aula-storybook/storybook-static");
+const folderOf = (file: string): string => dirname(fileURLToPath(file));
+const PLAYER = folderOf(import.meta.resolve("@beff/aula-player/site/index.html"));
+const CLOUD = folderOf(import.meta.resolve("aula-cloud-client/card.html"));
+const STORYBOOK = folderOf(import.meta.resolve("aula-storybook/index.html"));
 
 for (const [folder, command] of [
   [PLAYER, "pnpm install"],
@@ -24,7 +24,7 @@ for (const [folder, command] of [
   if (!existsSync(folder)) throw new Error(`${folder} does not exist: run ${command}`);
 }
 
-const css = readFileSync(join(PACKAGES, "aula-ui/generated/app.css"));
+const css = readFileSync(new URL(import.meta.resolve("aula-ui/app.css")));
 const hash = createHash("sha256").update(css).digest("hex");
 
 /** The text of each `<style>` of an HTML file. */
@@ -39,7 +39,9 @@ if (href?.endsWith(`/app-${hash.slice(0, 8)}.css`) !== true) {
 }
 
 await using temp = await mkdtempDisposable(join(tmpdir(), "aula-homepage-"));
-execFileSync(process.execPath, [join(PACKAGES, "aula-homepage/build.ts"), temp.path], { stdio: "inherit" });
+execFileSync(process.execPath, [fileURLToPath(import.meta.resolve("aula-homepage/build")), temp.path], {
+  stdio: "inherit",
+});
 
 /** The stylesheets of each app: one of them is the Tailwind build. */
 const apps: Record<string, Buffer[]> = {

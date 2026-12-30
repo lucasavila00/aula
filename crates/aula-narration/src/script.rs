@@ -22,10 +22,11 @@ use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts};
 use crate::say::{SayTexts, SpokenPart, say_texts};
-use crate::sentences::{LongSentence, SENTENCE_WORDS};
+use crate::sentences::LongSentence;
 use crate::speech;
 use crate::text::{Reader, sentence_too_long, too_many_phonemes};
 use crate::unclear::{UnclearWord, unclear};
+use aula_voices::SENTENCE_WORDS;
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;

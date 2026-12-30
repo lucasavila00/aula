@@ -133,6 +133,9 @@ mod tests {
         assert_eq!(split("Wait… Now."), [0, 1]);
         // A sentence that starts with a small letter.
         assert_eq!(split("It ends. aula starts."), [0, 2]);
+        // In Spanish, an opening mark is the first character of the first word.
+        assert_eq!(split("Espera. ¿Por qué tarda? ¡La lluvia cae! ¿y tú?"), [0, 1, 4, 7]);
+        assert_eq!(split("Vive en EE.UU. ¿Por qué?"), [0, 3]);
         assert_eq!(split(""), Vec::<usize>::new());
     }
 

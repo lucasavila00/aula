@@ -6,6 +6,7 @@
 // (crates/aula-cloud-bff/src/web_app.rs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,15 +29,17 @@ function run(command: string, args: readonly string[]): void {
   if (status !== 0) process.exit(status ?? 1);
 }
 
-/** The text at `keys` of a JSON file of this checkout. */
+/** The text at `keys` of the JSON file `file`. */
 function textOf(file: string, ...keys: readonly string[]): string {
-  let value: unknown = JSON.parse(readFileSync(path.join(root, file), "utf8"));
+  let value: unknown = JSON.parse(readFileSync(file, "utf8"));
   for (const key of keys) value = Reflect.get(Object(value), key);
   if (typeof value !== "string") throw new Error(`${file} has no ${keys.join(" ")}`);
   return value;
 }
 
-const manifest = "packages/aula-cloud-client/dist/app/.vite/manifest.json";
+/** The folder of the built web app and card. */
+const client = path.dirname(fileURLToPath(import.meta.resolve("aula-cloud-client/card.html")));
+const manifest = path.join(client, "app/.vite/manifest.json");
 
 /** The HTML document with `body`. The mode of the page is there before the first paint. `title` and `scripts` are in the
  * head. */
@@ -82,7 +85,7 @@ for (const image of [BFF, GIT_BUILD]) {
   mkdirSync(path.join(contexts, image), { recursive: true });
   copyFileSync(path.join(root, "target", SERVER_TARGET, "release", image), path.join(contexts, image, image));
 }
-cpSync(path.join(root, "packages/aula-cloud-client/dist/app"), path.join(context, "app"), {
+cpSync(path.join(client, "app"), path.join(context, "app"), {
   recursive: true,
   // The manifest of Vite is not a file of the web app.
   filter: (file) => path.basename(file) !== ".vite",
@@ -92,15 +95,15 @@ for (const file of readdirSync(path.join(context, "app"), { recursive: true, wit
   if (file.isFile() && !/-[0-9a-f]{8}\.\w+$/.test(file.name))
     throw new Error(`the web app file ${file.name} has no hash in its name`);
 // The license texts of the packages that the web app inlines.
-cpSync(path.join(root, "packages/aula-cloud-client/dist/licenses"), path.join(context, "licenses"), {
+cpSync(path.join(client, "licenses"), path.join(context, "licenses"), {
   recursive: true,
 });
 const about = {
-  version: textOf("packages/aula/package.json", "version"),
+  version: textOf(findPackageJSON("@beff/aula", import.meta.url) ?? "", "version"),
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
   document: pageDocument(),
   message: messageDocument(),
-  card: readFileSync(path.join(root, "packages/aula-cloud-client/dist/card.html"), "utf8"),
+  card: readFileSync(path.join(client, "card.html"), "utf8"),
 };
 writeFileSync(path.join(context, "app.json"), JSON.stringify(about));
 for (const image of [BFF, GIT_BUILD])

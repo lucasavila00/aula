@@ -39,7 +39,7 @@ interface types {
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script), and `parts` are its parts, which the narrator reads (`aula-narration`).
   record say { place: location, text: string, parts: list<say-part> }
-  /// A narration language (the registry of crates/aula-site): `en` (British and American
+  /// A narration language (the table of crates/aula-voices): `en` (British and American
   /// English), `pt-BR` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
   enum narration-language { en, pt-BR, es }
@@ -1475,40 +1475,7 @@ interface engine {
   matches-glob: func(pattern: string, path: string) -> bool;
 }
 
-/// The narrator aula-voice: its inference engine (crates/aula-voice-tts) and the speech of a sentence,
-/// 24,000 samples a second. One thread; the same bytes on every run and on every machine. The
-/// language of a sentence is the `language` of each call.
-/// The files of a site of `aula build` (crates/aula-site): every file and every path
-/// of a site, and the HTML of each page, are made here. The CLI reads the built page, writes
-/// the files, and writes the paths into the site list; the page reads them and never
-/// calls this interface.
-interface site {
-  use types.{diagnostic, narration-language};
-  /// A view of a video: the player, the article or the slides.
-  enum view-name { video, article, slides }
-  /// The origin of aula's host (`https://` and a host name, with no `/` at the end): every URL of
-  /// a hosted file is this origin, or the `cloud` of `aula.json`, and a key of its manifest.
-  hosted-origin: func() -> string;
-  /// The content of a file of a bundler: its text, which can name other files, or the SHA-256 of a
-  /// file that names no file, in hex.
-  variant bundled-content { text(string), sha256(string) }
-  /// A file that a bundler wrote: its path, `<name>-<hash>.<ext>` with a hash of the bundler.
-  record bundled-file { path: string, content: bundled-content }
-  /// A file of a bundler with its last name, and its text with the last names of the files that it
-  /// names (none: a file with no text).
-  record named-file { path: string, text: option<string> }
-  /// `files` with the hash of their content in place of the hash of the bundler, in the same order:
-  /// 8 hex digits of the SHA-256 of the file. A file that names itself, or files that name each
-  /// other in a circle, have the hash of all their texts together. Files with their last names keep
-  /// them. An error (`site-page`) when a path has no hash of a bundler. The Vite builds of the web apps call it.
-  named-files: func(files: list<bundled-file>) -> result<list<named-file>, diagnostic>;
-
-  /// The default voice of `language`: its live voice.
-  default-voice: func(language: narration-language) -> string;
-}
-
 world aula {
   import host;
   export engine;
-  export site;
 }

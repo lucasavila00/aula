@@ -29,7 +29,7 @@ use aula_contract::{
     Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };
 use aula_diagnostic::causes;
-use aula_site::catalog::{language_of, own_voices, voices_of_others};
+use aula_voices::{language_of, own_voices, voices_of_others};
 use axum::body::Body;
 use axum::extract::{self, State};
 use axum::http::StatusCode;

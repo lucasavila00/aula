@@ -2,7 +2,7 @@
 //! table.
 
 use aula_cloud_contract::Captions;
-use aula_site::catalog::voice;
+use aula_voices::voice;
 use sqlx::PgExecutor;
 
 use crate::Failure;

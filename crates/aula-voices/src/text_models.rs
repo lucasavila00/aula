@@ -2,9 +2,8 @@
 //! host (`aula-cdn`). No package has them, and the engine loads them on its first text of the
 //! language. Each language has one: the neural G2P of aula-voice (CC BY-SA 4.0).
 
-use crate::catalog::{NarrationLanguage, Pin};
-use aula_cdn::hosted;
-use aula_contract::PinnedFile;
+use aula_cdn::{Pin, hosted, pinned_file};
+use aula_contract::{NarrationLanguage, PinnedFile};
 
 /// English: the model, its license and its notice.
 const EN: &[Pin] = &[
@@ -34,5 +33,5 @@ pub fn text_model(language: NarrationLanguage) -> Vec<PinnedFile> {
         NarrationLanguage::PtBr => PT,
         NarrationLanguage::Es => ES,
     };
-    pins.iter().map(crate::catalog::pinned_file).collect()
+    pins.iter().map(pinned_file).collect()
 }

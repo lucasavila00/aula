@@ -138,11 +138,11 @@ use std::{env, process, thread};
 use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
+use aula_project_rules::paths::resolve;
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
     write_player,
 };
-use aula_site::paths::resolve;
 use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};

@@ -7,22 +7,21 @@
 //! word to the start of the word after its last (the end of the cue for the last). An estimate
 //! has no word times: the speech of a cue is shared by its words.
 //!
-//! The words of the blocks are shaped here ([`aula_caption::shape`]), and [`aula_caption::picture`]
-//! draws a block from that.
+//! The words of the blocks are shaped here ([`shape`]), and [`crate::picture`] draws a block from that.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
-use aula_caption::{Outlines, Span, Word, longest, shape, unclosed, width};
+use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::house_normal;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{Time, Timed, Video, VideoChapter, video};
 
-use crate::caption_words::{Grammar, grammar};
-use crate::lexicon::FrontEnd;
+use crate::grammar::{Grammar, grammar};
+use crate::words::{Outlines, Span, Word, longest, shape, unclosed, width};
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 const LINE_EMS: f64 = 21.0;
@@ -59,14 +58,14 @@ pub struct CaptionedVideo {
     pub outlines: Vec<i32>,
 }
 
-/// The timeline of a video of `chapters` at `fps` video frames a second, with its captions. `front_end` is the front end of
-/// the language of the narration.
+/// The timeline of a video of `chapters` at `fps` video frames a second, with its captions. `language` is the language
+/// of the narration.
 #[must_use]
-pub fn captioned(chapters: &[Timed], fps: f64, front_end: FrontEnd) -> CaptionedVideo {
+pub fn captioned(chapters: &[Timed], fps: f64, language: NarrationLanguage) -> CaptionedVideo {
     let video = video(chapters, fps);
     let mut outlines = Outlines::default();
     let of = |(chapter, place): (&Timed, &VideoChapter)| {
-        blocks(chapter.narration(), place, &video.clock, front_end, &mut outlines)
+        blocks(chapter.narration(), place, &video.clock, language, &mut outlines)
     };
     let captions = chapters.iter().zip(&video.chapters).map(of).collect();
     CaptionedVideo { video, captions, outlines: outlines.into_numbers() }
@@ -183,19 +182,20 @@ type Layout = Rc<(Vec<Word>, Vec<Vec<Range<usize>>>)>;
 thread_local! {
     /// The layout of each cue text in each language: the video timeline is made again on each
     /// change of the build, and the text of most cues has not changed.
-    static LAYOUTS: RefCell<HashMap<(FrontEnd, String), Layout>> = RefCell::new(HashMap::new());
+    static LAYOUTS: RefCell<HashMap<(NarrationLanguage, String), Layout>> =
+        RefCell::new(HashMap::new());
 }
 
 /// The blocks of the words of the cue text `text` and their lines (`group`, `first_line`), laid
 /// out once for each text and language.
-fn layout(text: &str, words: &[&str], front_end: FrontEnd) -> Layout {
-    let key = (front_end, text.to_string());
+fn layout(text: &str, words: &[&str], language: NarrationLanguage) -> Layout {
+    let key = (language, text.to_string());
     if let Some(found) = LAYOUTS.with(|cache| cache.borrow().get(&key).cloned()) {
         return found;
     }
     let shaped = shape(words, house_normal());
     let spans: Vec<Span> = shaped.iter().map(|word| word.span).collect();
-    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
+    let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
     let lines = |block: Range<usize>| {
         let one = first_line(&words[block.clone()], &spans[block.clone()], &grammar[block.clone()]);
         let at = block.start + one;
@@ -210,13 +210,13 @@ fn layout(text: &str, words: &[&str], front_end: FrontEnd) -> Layout {
 
 /// The caption blocks of one chapter of the video timeline: `narration` is its narration on the
 /// clock of its picture (or its estimate), later by the start of the chapter on `clock`, the
-/// clock of the video. `front_end` is the front end of the language of the narration. The outlines
-/// of the glyphs go in `outlines`.
+/// clock of the video. `language` is the language of the narration. The outlines of the glyphs go in
+/// `outlines`.
 fn blocks(
     narration: &Narration,
     chapter: &VideoChapter,
     clock: &Clock,
-    front_end: FrontEnd,
+    language: NarrationLanguage,
     outlines: &mut Outlines,
 ) -> Vec<Block> {
     let own = Clock { rate: narration.sample_rate, fps: clock.fps };
@@ -236,7 +236,7 @@ fn blocks(
             _ if k as i64 >= n => cue.end_frame,
             _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
         };
-        let laid = layout(&cue.text, &words, front_end);
+        let laid = layout(&cue.text, &words, language);
         let (shaped, blocks) = &*laid;
         for lines in blocks {
             let range = lines[0].start..lines[lines.len() - 1].end;
@@ -292,7 +292,8 @@ pub fn srt<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::caption_words::Class;
+    use crate::grammar::Class;
+    use NarrationLanguage::{En, Es, PtBr};
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
@@ -338,7 +339,7 @@ mod tests {
         // "e.g." before a small letter does not end a sentence; "…" does.
         let n = narration(&[("Some, e.g. the ones. Wait… Now.", &[0, 10, 20, 30, 40, 50], 70)]);
         let (c, clock) = chapter(100, 70);
-        let blocks = blocks(&n, &c, &clock, FrontEnd::British, &mut Outlines::default());
+        let blocks = blocks(&n, &c, &clock, En, &mut Outlines::default());
         let texts: Vec<Vec<String>> = blocks.iter().map(|b| b.lines.clone()).collect();
         assert_eq!(texts, [vec!["Some, e.g. the ones."], vec!["Wait…"], vec!["Now."]]);
         // On the video timeline, later by the start of the chapter; the frames of the chapter.
@@ -349,8 +350,7 @@ mod tests {
         assert_eq!(blocks[1].words[0].1.map(|t| t.sample), Some(140));
         // An estimate has no word times: the same lines, the speech shared by the words.
         let estimate = narration(&[("Some, e.g. the ones. Wait… Now.", &[], 60)]);
-        let alone =
-            super::blocks(&estimate, &c, &clock, FrontEnd::British, &mut Outlines::default());
+        let alone = super::blocks(&estimate, &c, &clock, En, &mut Outlines::default());
         assert_eq!(alone.iter().map(|b| b.lines.clone()).collect::<Vec<_>>(), texts);
         assert_eq!((alone[1].start.sample, alone[1].end.sample), (140, 150));
         assert_eq!(alone[1].words[0].1, None);
@@ -361,10 +361,10 @@ mod tests {
         shape(words, house_normal()).iter().map(|word| word.span).collect()
     }
 
-    /// The lines of `text` in the language of `front_end`, as one block.
-    fn broken(front_end: FrontEnd, text: &str) -> Vec<String> {
+    /// The lines of `text` in `language`, as one block.
+    fn broken(language: NarrationLanguage, text: &str) -> Vec<String> {
         let words = aula_timing::words(text);
-        let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
+        let grammar: Vec<Grammar> = words.iter().map(|word| grammar(language, word)).collect();
         let spans = spans(&words);
         let (one, two) = words.split_at(first_line(&words, &spans, &grammar));
         vec![one.join(" "), two.join(" ")]
@@ -372,38 +372,38 @@ mod tests {
 
     #[test]
     fn the_lines_break_at_the_best_grammatical_boundary() {
-        for (front_end, one, two) in [
+        for (language, one, two) in [
             // Before a verb, before a negation, before a link and after a comma.
-            (FrontEnd::British, "A square with sides of one unit", "has an area of one."),
-            (FrontEnd::British, "The area of the square", "never grows with its colour."),
-            (FrontEnd::British, "The square has sides of one unit", "and an area of exactly one."),
-            (FrontEnd::British, "When the angle grows,", "the opposite side grows with it."),
-            (FrontEnd::Portuguese, "Um quadrado com lados de uma unidade", "tem área igual a um."),
-            (FrontEnd::Portuguese, "O valor da área do quadrado", "não pode ser negativo."),
-            (FrontEnd::Portuguese, "O gráfico sobe sempre devagar", "e depois desce muito rápido."),
-            (FrontEnd::Portuguese, "Quando o ângulo cresce,", "o lado oposto cresce com ele."),
-            (FrontEnd::Spanish, "La suma de los ángulos", "es siempre ciento ochenta grados."),
-            (FrontEnd::Spanish, "El valor del área del cuadrado", "no puede ser negativo."),
-            (FrontEnd::Spanish, "La derivada mide la rapidez", "con la que cambia una función."),
-            (FrontEnd::Spanish, "Cuando el ángulo crece,", "el lado opuesto crece con él."),
+            (En, "A square with sides of one unit", "has an area of one."),
+            (En, "The area of the square", "never grows with its colour."),
+            (En, "The square has sides of one unit", "and an area of exactly one."),
+            (En, "When the angle grows,", "the opposite side grows with it."),
+            (PtBr, "Um quadrado com lados de uma unidade", "tem área igual a um."),
+            (PtBr, "O valor da área do quadrado", "não pode ser negativo."),
+            (PtBr, "O gráfico sobe sempre devagar", "e depois desce muito rápido."),
+            (PtBr, "Quando o ângulo cresce,", "o lado oposto cresce com ele."),
+            (Es, "La suma de los ángulos", "es siempre ciento ochenta grados."),
+            (Es, "El valor del área del cuadrado", "no puede ser negativo."),
+            (Es, "La derivada mide la rapidez", "con la que cambia una función."),
+            (Es, "Cuando el ángulo crece,", "el lado opuesto crece con él."),
             // A mark ends the phrase of a word that holds the next.
-            (FrontEnd::British, "When a square gets to it,", "the circle turns red slowly."),
+            (En, "When a square gets to it,", "the circle turns red slowly."),
             // A first name and a last name stay on one line.
-            (FrontEnd::British, "This whole program was written", "one winter by Ada Lovelace"),
+            (En, "This whole program was written", "one winter by Ada Lovelace"),
         ] {
-            assert_eq!(broken(front_end, &format!("{one} {two}")), [one, two]);
+            assert_eq!(broken(language, &format!("{one} {two}")), [one, two]);
         }
     }
 
     #[test]
     fn no_line_ends_after_a_word_that_holds_the_next() {
-        for front_end in [FrontEnd::British, FrontEnd::Portuguese, FrontEnd::Spanish] {
+        for language in [En, PtBr, Es] {
             let mut seen = std::collections::HashSet::new();
-            for (class, word) in crate::caption_words::listed(front_end) {
+            for (class, word) in crate::grammar::listed(language) {
                 assert!(seen.insert(word), "{word} is in two groups");
                 // The most even break is after the word.
                 let half = "xxxxxxxx ".repeat(3);
-                let lines = broken(front_end, &format!("{half}{word} {half}"));
+                let lines = broken(language, &format!("{half}{word} {half}"));
                 let ends = lines[0].ends_with(&format!(" {word}"));
                 assert!(!ends || class == Class::Verb, "{lines:?}");
             }
@@ -412,7 +412,7 @@ mod tests {
 
     #[test]
     fn the_case_and_the_marks_of_a_word_do_not_count() {
-        let of = |word| grammar(FrontEnd::British, word);
+        let of = |word| grammar(En, word);
         assert_eq!(of("“The"), of("the"));
         assert_eq!(of("don’t,"), of("don't"));
         assert!(of("don't").starts_verb() && of("don't").holds(false));
@@ -426,13 +426,8 @@ mod tests {
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
         let starts: Vec<i64> = (0..aula_timing::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);
-        let blocks = blocks(
-            &narration(&[(text, &starts, 40)]),
-            &c,
-            &clock,
-            FrontEnd::British,
-            &mut Outlines::default(),
-        );
+        let blocks =
+            blocks(&narration(&[(text, &starts, 40)]), &c, &clock, En, &mut Outlines::default());
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
@@ -449,7 +444,7 @@ mod tests {
             &narration(&[("One, two.", &[0, 5], 20)]),
             &c,
             &clock,
-            FrontEnd::British,
+            En,
             &mut Outlines::default(),
         );
         assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");

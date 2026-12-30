@@ -7,7 +7,6 @@ import {
   type AssetsCapability,
   type EngineClient,
   type HighlightCapability,
-  type NarrationLanguage,
   fault,
   getEngine,
   getEngineMemoized,
@@ -93,9 +92,6 @@ export const engine = (): EngineClient["engine"] => currentEngine().engine;
 
 /** Keeps `f`, a callback, for the engine of the open run: its id. */
 export const register = (f: (...args: never[]) => unknown): number => currentEngine().register(f);
-
-/** The default voice of `language`. */
-export const runDefaultVoice = (language: NarrationLanguage): string => currentEngine().site.defaultVoice(language);
 
 /** The MathJax client of the open run: the first formula loads it. */
 export const runTex = (): TexClient => getTexMemoized(currentRun().capabilities);

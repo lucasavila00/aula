@@ -29,7 +29,9 @@
     "./ui-catalog": "./src/ui-catalog/index.ts",
     "./site/index.html": "./dist/site/index.html",
     "./site/.player.json": "./dist/site/.player.json",
-    "./sounds.html": "./dist/sounds/sounds.html"
+    "./sounds.html": "./dist/sounds/sounds.html",
+    "./index.html": "./index.html",
+    "./lite.html": "./lite.html"
   },
   "scripts": {
     "prepare": "beff -p beff.json && pnpm build",

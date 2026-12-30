@@ -35,7 +35,6 @@ export { OP, SamplerModule, SceneSampler, getSamplerMemoized } from "./sampler.t
 export { readScene } from "./scene.ts";
 export {
   BLACK,
-  CLIP_TYPES,
   DEFAULT_ARROW_TIP_LENGTH,
   DEFAULT_DOT_RADIUS,
   DEFAULT_FONT_SIZE,
@@ -58,14 +57,12 @@ export {
   PURE_YELLOW,
   RIGHT,
   SMALL_BUFF,
-  TRACKS,
   UL,
   UP,
   UR,
-  VIDEO_PAGE_MARK,
-  VIEWS,
   WHITE,
 } from "./generated/constants.ts";
+export { CLIP_TYPES, DEFAULT_VOICES, TRACKS, VIDEO_PAGE_MARK, VIEWS } from "./generated/site.ts";
 export { getTexMemoized, texClientOf } from "./tex.ts";
 export { estimateNarration, videoText } from "./text.ts";
 export { importUserModule, runUserCode } from "./user-code.ts";
@@ -122,7 +119,6 @@ export type {
   TimedVideo,
   TrackerHandle,
   VideoChapter,
-  ViewName,
 } from "./generated/component-types.ts";
 export type { Lexicon, Reading } from "./lexicon.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
@@ -150,6 +146,7 @@ export type {
   SiteList,
   SiteListPlaylist,
   SiteListVideo,
+  ViewName,
 } from "./generated/site.ts";
 export type { ChapterResult, ClipSource, Host, MediaSource, StackFrame } from "./run.ts";
 export type { VideoPiece } from "./saved-video.ts";

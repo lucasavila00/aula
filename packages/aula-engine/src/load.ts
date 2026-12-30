@@ -9,7 +9,6 @@ import type { Capabilities } from "@beff/diy";
 
 import { instantiate } from "./generated/aula.js";
 import type * as EngineExports from "./generated/interfaces/aula-engine-engine.js";
-import type * as SiteExports from "./generated/interfaces/aula-engine-site.js";
 import { type EngineHost, engineHost } from "./host.ts";
 import { CORE } from "./core-files.ts";
 import { diagnosticErrors, EngineStop } from "./engine-errors.ts";
@@ -41,7 +40,7 @@ interface CoreMemory {
   readonly buffer: ArrayBuffer;
 }
 
-/** The engine component: its functions (`engine`) and the paths of a site (`site`, the crate of the site paths). Each client is a new instance: two clients share no state. */
+/** The engine component: its functions (`engine`). Each client is a new instance: two clients share no state. */
 export interface EngineClient {
   readonly engine: Omit<typeof EngineExports, keyof EngineClient["report"]>;
   /** Keeps `f`, a callback, for the engine: the id that a call of the engine takes. */
@@ -58,7 +57,6 @@ export interface EngineClient {
     ends(thrown: unknown): boolean;
     at(placed: Diagnostic): Error;
   };
-  readonly site: typeof SiteExports;
   /** True when `value` is the error of the `diagnostic` that a WIT `result` of this engine
    * returned: each call of the engine throws that diagnostic as an AulaError. */
   isEngineError(value: unknown): value is Error & { readonly diagnostic: Diagnostic };
@@ -122,7 +120,6 @@ export async function engineClient(modules: EngineModules): Promise<EngineClient
     register: (f) => host.register(f),
     report: reporter.engine,
     stop,
-    site: surface(root.site),
     isEngineError: (value): value is AulaError => value instanceof AulaError && thrown.has(value),
     memoryBytes: bytes,
   };

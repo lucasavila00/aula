@@ -7,20 +7,20 @@
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
 use crate::markdown;
+use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
-use aula_contract::{MIX_FOLDER, PinnedFile, PlayerVideo};
+use aula_contract::{MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
 use aula_diagnostic::Diagnostic;
+use aula_voices::voice_files;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
-use crate::catalog::{self, NarrationLanguage};
 use crate::code::sha256;
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, bed_mix};
-use crate::stems;
-use crate::{HostedFile, SiteOptions, hosted_file, site_paths};
+use crate::{SiteOptions, site_paths};
 
 /// Where the bytes of a file of a site come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -253,13 +253,13 @@ fn hosted_files(
     projects: &[SiteSourceVideo],
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
-    let mut files = catalog::voice_files(language);
+    let mut files = voice_files(language);
     let weights = files.first().cloned().ok_or_else(|| {
         Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
             .code("site-page")
     })?;
     for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
-        let picked = stems::pick(track, seed)
+        let picked = aula_music_library::pick(track, seed)
             .map_err(|message| Diagnostic::error(message).code("music-error"))?;
         files.extend(picked.files);
     }
@@ -312,9 +312,9 @@ fn without(template: &str, start: &str) -> Result<String, Diagnostic> {
 fn loading_screen(page: &HtmlPage<'_>) -> &'static str {
     match &page.video {
         None => "list",
-        Some((_, View::Video)) => "video",
-        Some((_, View::Article)) => "article",
-        Some((_, View::Slides)) => "slides",
+        Some((_, ViewName::Video)) => "video",
+        Some((_, ViewName::Article)) => "article",
+        Some((_, ViewName::Slides)) => "slides",
     }
 }
 
@@ -323,7 +323,7 @@ fn loading_screen(page: &HtmlPage<'_>) -> &'static str {
 struct HtmlPage<'a> {
     path: &'a str,
     title: &'a str,
-    video: Option<(&'a str, View)>,
+    video: Option<(&'a str, ViewName)>,
     base: Option<&'a str>,
     description: Option<&'a str>,
 }
@@ -359,7 +359,7 @@ fn file(path: impl Into<String>, content: SiteContent) -> SiteFile {
 /// A view of a video: a page of the site that shows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
-pub enum View {
+pub enum ViewName {
     /// The player.
     Video,
     /// The article.
@@ -368,16 +368,16 @@ pub enum View {
     Slides,
 }
 
-impl View {
+impl ViewName {
     /// Each view, in the order of the switch of the page.
-    pub const ALL: [View; 3] = [View::Video, View::Article, View::Slides];
+    pub const ALL: [ViewName; 3] = [ViewName::Video, ViewName::Article, ViewName::Slides];
 
     /// The folder of its page below the folder of the video: empty for the player.
     pub fn folder(self) -> &'static str {
         match self {
-            View::Video => "",
-            View::Article => "article/",
-            View::Slides => "slides/",
+            ViewName::Video => "",
+            ViewName::Article => "article/",
+            ViewName::Slides => "slides/",
         }
     }
 }
@@ -507,7 +507,7 @@ pub fn site_files(
         });
     }
     for (video, views) in projects.iter().zip(&paths.videos) {
-        for (view_page, view) in views.iter().zip(View::ALL) {
+        for (view_page, view) in views.iter().zip(ViewName::ALL) {
             pages.push(HtmlPage {
                 path: &view_page.file,
                 title: &video.title,
@@ -554,7 +554,7 @@ fn llms_sections(source: &AulaJson, projects: &[SiteSourceVideo]) -> Vec<markdow
         heading: playlist.title.clone(),
         videos: videos_of(playlist, projects)
             .map(|project| markdown::LlmsVideo {
-                href: crate::page(&project.local_id, View::Article.folder()).href,
+                href: crate::page(&project.local_id, ViewName::Article.folder()).href,
                 title: project.title.clone(),
                 notice: project.notice.clone(),
             })
