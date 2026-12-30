@@ -15,7 +15,7 @@ import {
   type SceneFile,
   type DrawingAnswer,
 } from "aula-engine";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {

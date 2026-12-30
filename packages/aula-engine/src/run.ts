@@ -10,7 +10,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import { AulaError, isDiagnostic } from "./errors.ts";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";

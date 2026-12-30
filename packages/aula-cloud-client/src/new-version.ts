@@ -3,7 +3,7 @@
 // (missing-chunks.ts) and a message of the player (player-messages.ts) both use it.
 
 import type { http } from "@inertiajs/react";
-import { parseJson } from "aula-either";
+import { parseJson } from "aula-contract/either";
 import type { VisitOptions } from "aula-inertia/react";
 
 /** The part of Inertia's HTTP client that hears each answer: `onError` those with a status of 400 or more. */

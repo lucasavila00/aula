@@ -5,7 +5,7 @@
 
 import type { Capability } from "@beff/diy";
 
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 import type { HighlightedCode } from "./generated/interfaces/aula-engine-engine.js";
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 import type { PinnedFile } from "./generated/site.ts";

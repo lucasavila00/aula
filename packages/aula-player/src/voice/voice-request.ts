@@ -4,7 +4,7 @@
 // script stays small: the build gives it the names it needs of
 // other packages.
 
-import { parseJson, settled } from "aula-either";
+import { parseJson, settled } from "aula-contract/either";
 import { Lazy } from "aula-engine/lazy";
 
 /** What the build gives the head script: the names of the page's data element (`PAGE_DATA_ID` of

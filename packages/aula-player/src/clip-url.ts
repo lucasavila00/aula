@@ -3,7 +3,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { CLIP_TYPES, once, type RunStorageCapability } from "aula-engine";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 
 /** The media type of a clip file, from its extension: the type of the blob that the page plays. */
 const mime = (name: string): string =>

@@ -13,7 +13,7 @@
 import type { Store } from "@tanstack/store";
 
 import { type Behind, fault, FRAME_HEIGHT, type Listing, type NarrationLanguage, NOTICE_BAND } from "aula-engine";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 import type { Writing } from "aula-contract";
 import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";

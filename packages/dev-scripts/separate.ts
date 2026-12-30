@@ -171,9 +171,9 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
   },
   "packages/aula-contract": {
     whySeparate:
-      "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message.",
+      "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message. In aula-engine, the web app would depend on the engine, but it draws no video.",
     whyThisBoundary:
-      "It has the types that two Rust crates write at `pnpm install`, and the readers that refuse a wrong record. The types of the engine are not here: aula-engine has them, because the web app of aula-cloud must not depend on the engine.",
+      "It has the types that two Rust crates write at `pnpm install`, and the readers that refuse a wrong record. It also has `Either`, the type of a failure as a value, as an entry of its own: the web app and the packages of the engine all need it. The types of the engine are not here: aula-engine has them, because the web app of aula-cloud must not depend on the engine.",
   },
   "packages/aula-engine": {
     whySeparate:

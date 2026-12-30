@@ -13,7 +13,7 @@ import {
   START_ID,
   type VideoTimes,
 } from "./generated/contract.ts";
-import { parseJson } from "aula-either";
+import { parseJson } from "./either.ts";
 import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";

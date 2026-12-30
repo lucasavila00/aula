@@ -8,7 +8,7 @@
 
 import { printErrors } from "@beff/client";
 import { fault, Lazy } from "aula-engine";
-import { parseJson, settled } from "aula-either";
+import { parseJson, settled } from "aula-contract/either";
 import type { Listing, SiteList } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";

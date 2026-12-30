@@ -27,7 +27,7 @@ import { createStore, type Readable } from "@tanstack/store";
 import type { DocumentCapability } from "./capabilities.ts";
 import type { Capabilities } from "@beff/diy";
 import { once } from "aula-engine";
-import { settled, type Either } from "aula-either";
+import { settled, type Either } from "aula-contract/either";
 import type { ParagraphTimes } from "aula-contract";
 
 import { SLIDE_MOVE_SECONDS, slideMoveTime, slideRefs, type SlideRef } from "./slide-list.ts";

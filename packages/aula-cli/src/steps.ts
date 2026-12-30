@@ -34,7 +34,7 @@ import {
   type DrawingAnswer,
   videoText,
 } from "aula-engine";
-import { type Either, settled } from "aula-either";
+import { type Either, settled } from "aula-contract/either";
 import type { RunProject } from "aula-engine/project";
 import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 

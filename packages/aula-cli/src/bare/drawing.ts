@@ -3,7 +3,7 @@
 
 import { videoRun } from "@beff/aula";
 import { diagnosticsOf, memoryStorage } from "aula-engine";
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 import { type DrawInput, drawnCode } from "aula-project";
 
 import { drawingAnswer, type DrawingMade } from "../chapter-work.ts";

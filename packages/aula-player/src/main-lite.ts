@@ -31,7 +31,7 @@
 import "virtual:polyfills";
 
 import { fault } from "aula-engine";
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { BUILD_FACTS } from "./build-facts.ts";

@@ -12,7 +12,7 @@
 // finds its value. An error of the storage goes up: nothing here catches it.
 
 import type { BedMix, CaptionColors, CaptionSize, NarrationLanguage } from "aula-engine";
-import { parseJson } from "aula-either";
+import { parseJson } from "aula-contract/either";
 import type { PageMode, ThemeCaptions } from "aula-contract";
 import { type KeptCaptions, type KeptVolume, Parsers } from "./parsers.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
