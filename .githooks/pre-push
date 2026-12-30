@@ -8,6 +8,9 @@
 # Git runs the hook at the top of the work tree, also in a worktree. `cd` makes it the same when
 # you run the hook yourself from a subfolder.
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# In a worktree, Git gives GIT_DIR to its hooks. With it, a `git` command in a subfolder takes this folder for the top of
+# the work tree, and the boundary test then reads wrong paths.
+unset $(git rev-parse --local-env-vars)
 if ! pnpm --silent check:static; then
   echo "pre-push: the push stopped. Fix the failed checks above, then push again." >&2
   exit 1
