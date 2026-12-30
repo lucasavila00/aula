@@ -5,9 +5,11 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
+// All the pages of the web app load here, and not in the time of the first test: on a slow computer this took 10 s.
+await import("aula-cloud-client");
+
 const SRC = join(import.meta.dirname, "../src");
 
-// The first file loads all the pages of the web app.
 test.each(globSync("**/*.stories.tsx", { cwd: SRC }).toSorted())("%s loads", { timeout: 10_000 }, async (file) => {
   const { default: meta }: { default: { title: string } } = await import(join(SRC, file));
   expect(meta.title).not.toBe("");
