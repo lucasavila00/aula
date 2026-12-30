@@ -1458,10 +1458,12 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     if (last == null || paragraphs.length < 2) throw new Error("the video has no second paragraph");
     await local.run(`INSERT INTO issues (id, project, link_id, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
        VALUES ('voices', '${financeId}', '${linkIdOf("finance", localId)}', '${last.chapter}', ${String(last.number)}, '${last.text.replaceAll("'", "''")}', '${base}', 'Voices', (SELECT id FROM people WHERE email = 'alice@example.com'), 'web', '2026-01-01T00:00:00Z')`);
+    // The page of a draft has only the issues that the draft closes.
+    await local.run(`INSERT INTO fixes (project, branch, issue) VALUES ('${financeId}', 'two-voices', 'voices')`);
     await page.reload();
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-    const issues = page.getByRole("region", { name: "Issues", exact: true });
-    await expect(issues).toContainText("On the published video · the draft keeps this part");
+    const issues = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
+    await expect(issues).toContainText("Voices");
     const go = issues.getByRole("button", { name: /^Go to / });
     for (const voice of [VOICE, GEORGE]) {
       await openVoices(full);
@@ -1472,7 +1474,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(player.locator(".time")).toContainText("0:00 /");
       await expect(go).toHaveAccessibleName(/^Go to \d+:\d\d$/);
       await go.click();
-      const shown = secondsOf((await go.innerText()).replace("Go to ", ""));
+      const shown = secondsOf(await go.innerText());
       // Each clock shows whole seconds: the two can differ by one.
       await expect
         .poll(async () => Math.abs(secondsOf(await player.locator(".time").innerText()) - shown))
@@ -1481,6 +1483,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await openVoices(full);
     await pick("");
     await expectNarrator(page, VOICE.name, full);
+    await local.run("DELETE FROM fixes WHERE issue = 'voices'");
     await local.run("DELETE FROM issues WHERE id = 'voices'");
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view } = await showInHost(chat.page, bearer, [link]);

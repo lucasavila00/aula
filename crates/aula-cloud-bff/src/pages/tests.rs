@@ -946,43 +946,65 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     let issues = async || {
         let (_, page) = install.page("/acme/projects/finance/drafts/ana/fix").await;
         let issues = page["issues"].as_array().unwrap().iter();
-        let facts =
-            issues.map(|one| json!([one["text"], one["title"], one["closes"], one["says"]]));
+        let facts = issues.map(|one| json!([one["text"], one["title"], one["says"]]));
         facts.collect::<Vec<_>>()
     };
     let open = install.tool("issues", json!({ "address": "acme/finance" })).await;
-    let same = &open["structuredContent"]["issues"]["items"][0]["id"];
-    let list = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [same] });
-    install.tool("fixes", list).await;
+    let open = open["structuredContent"]["issues"]["items"].as_array().unwrap().iter();
+    let ids: Vec<_> = open.map(|one| one["id"].clone()).collect();
+    let fixes = async |ids: &[Value]| {
+        let list = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": ids });
+        install.tool("fixes", list).await["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    fixes(&ids).await;
     // No build of the draft passed: nobody knows what it says.
-    assert_eq!(issues().await, [json!(["Same", "Bonds", true, null])]);
+    assert_eq!(
+        issues().await,
+        ["Same", "Changed", "Gone"].map(|text| json!([text, "Bonds", null]))
+    );
     let chapters = json!([chapter("one", "Hello."), chapter("two", "It is 110.")]);
     install.passed("ana/fix", &fix, day, chapters).await;
     let link = |at: &str| {
         format!("http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/fix?at={at}")
     };
+    // The time is that of the first narrator.
+    let mut all = issues().await;
+    all.sort_by_key(|one| one[0].as_str().unwrap().to_owned());
     assert_eq!(
-        issues().await,
+        all,
         [
-            json!(["Same", "Bonds", true, { "kind": "same", "chapter": "one", "number": 1, "link": link("one.1") }]),
-            json!(["Changed", "Bonds", false, { "kind": "changed", "text": "It is 110.",
-                "chapter": "two", "number": 1, "link": link("two.1") }]),
-            json!(["Gone", "Bonds", false, { "kind": "gone" }]),
+            json!(["Changed", "Bonds", { "kind": "changed", "text": "It is 110.",
+                "chapter": "two", "number": 1, "seconds": 7.5, "link": link("two.1") }]),
+            json!(["Gone", "Bonds", { "kind": "gone" }]),
+            json!(["Same", "Bonds", { "kind": "same", "chapter": "one", "number": 1, "seconds": 3.0, "link": link("one.1") }]),
         ]
     );
 
-    // The draft closes none now. The page of its video has them all: the first one is not on the page of the draft.
-    let none = json!({ "address": "acme/finance", "branch": "ana/fix", "issues": [] });
-    install.tool("fixes", none).await;
+    // The draft closes one of the three. The pages of the draft have only this one, and the tools warn about the two whose
+    // sentence the draft removes.
+    let said = fixes(&ids[..1]).await;
+    assert_eq!(said.matches("\n  fixes ").count(), 1, "{said}");
+    assert_eq!(said.matches("\n  warning: ").count(), 2, "{said}");
+    let of = json!({ "address": "acme/finance", "branch": "ana/fix" });
+    let draft = install.tool("draft", of).await;
+    let draft = draft["content"][0]["text"].as_str().unwrap();
+    for text in [&*said, draft] {
+        assert!(text.contains(&format!("the sentence was: {:?}", "It is 100.")), "{text}");
+        assert!(text.contains(&format!("the sentence was: {:?}", "Goodbye.")), "{text}");
+    }
+    assert_eq!(issues().await.len(), 1);
     let (_, page) = install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/fix").await;
     let of_video = page["draftIssues"].as_array().unwrap().iter();
-    let of_video: Vec<_> =
-        of_video.map(|one| json!([one["text"], one["closes"], one["says"]["kind"]])).collect();
-    let gone = json!(["Gone", false, "gone"]);
-    let kept = [json!(["Same", false, "same"]), json!(["Changed", false, "changed"])];
-    assert_eq!(of_video.len(), 3);
-    assert!(kept.iter().chain([&gone]).all(|one| of_video.contains(one)), "{of_video:?}");
-    assert_eq!(issues().await.len(), 2);
+    let of_video: Vec<_> = of_video.map(|one| json!([one["text"], one["says"]["kind"]])).collect();
+    assert_eq!(of_video, [json!(["Same", "same"])]);
+    assert_eq!(json!([page["issues"], page["closed"]["count"]]), json!([[], 0]));
+
+    // The publish closes it. The pages of the published draft keep it.
+    let publish = json!({ "address": "finance", "branch": "ana/fix", "commit": fix });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(issues().await.len(), 1);
+    let (_, page) = install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/fix").await;
+    assert_eq!(page["draftIssues"][0]["text"], "Same");
 }
 
 /// A person writes issues on two paragraphs. A draft fixes the first issue and removes the paragraph of the
@@ -1100,14 +1122,9 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     };
     let lists = async || {
         let (_, page) = install.page(DRAFT).await;
-        let part = |closes: bool| -> Vec<Value> {
-            let mut part = page["issues"].as_array().unwrap().clone();
-            part.retain(|one| one["closes"] == closes);
-            ids(&json!(part))
-        };
-        (part(true), part(false))
+        ids(&page["issues"])
     };
-    assert_eq!(lists().await, (vec![ana.clone()], vec![bruno.clone()]));
+    assert_eq!(&lists().await, std::slice::from_ref(&ana));
     // The video of the draft has no chapter one: its time is of the base, and it has no link.
     let (_, page) = install.page(DRAFT).await;
     let gone = &page["changes"]["videos"][0]["chapters"][2];
@@ -1121,11 +1138,10 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
             install.page("/acme/projects/finance/revisions/1/videos/bonds/ana/fix").await;
         assert_eq!(page["issues"], json!([]));
         let issues = page["draftIssues"].as_array().unwrap().iter();
-        let facts = issues.map(|one| json!([one["id"], one["closes"], one["says"]["kind"]]));
+        let facts = issues.map(|one| json!([one["id"], one["says"]["kind"]]));
         facts.collect::<Vec<_>>()
     };
-    let both = [json!([ana, true, "changed"]), json!([bruno, false, "changed"])];
-    assert_eq!(of_video().await, both);
+    assert_eq!(of_video().await, [json!([ana, "changed"])]);
     let lost = async || {
         let (_, page) = install.page("/acme/projects/finance").await;
         page["playlists"][0]["videos"][0]["lostIssues"].clone()
@@ -1197,9 +1213,9 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!((ids(&shown), &shown[0]["place"]), (vec![bruno.clone()], &Value::Null));
     assert_eq!(shown[0]["paragraph"], FAST);
     assert_eq!(lost().await, 1);
-    assert_eq!(lists().await, (vec![ana.clone()], vec![]));
-    // The page of a video has the closed one in the list of the closed issues.
-    assert_eq!(of_video().await, both[1..]);
+    // The pages of the published draft keep the issue that it closed.
+    assert_eq!(&lists().await, std::slice::from_ref(&ana));
+    assert_eq!(of_video().await, [json!([ana, "changed"])]);
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
     // A server that stops after git moved main: the next start gives main its version, and closes
@@ -1259,22 +1275,19 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     };
     let of_person = json!({ "kind": "person", "person": ANA, "text": why });
     let of_draft = json!({ "kind": "draft", "branch": "ana/fix", "name": "fix", "version": 2 });
-    let draft_link = "/acme/projects/finance/revisions/1/videos/bonds/ana/fix".to_owned();
     // The page at `cursor` of the closed issues of the video of `link`.
     let show = async |link: &str, cursor: &Value| {
         let page = at(&format!("{link}?view=closed"), cursor);
         install.page(&page).await.1["closed"].take()
     };
-    for link in [&published, &draft_link] {
-        let (_, page) = install.page(link).await;
-        assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
-        let closed = show(link, &Value::Null).await;
-        assert_eq!(closed["count"], 2);
-        // The video does not say the old paragraphs any more.
-        let both = [json!([bruno, true, of_person]), json!([ana, true, of_draft])];
-        assert_eq!(facts(&closed), both);
-        assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
-    }
+    let (_, page) = install.page(&published).await;
+    assert_eq!(page["closed"], json!({ "count": 2, "page": null }));
+    let closed = show(&published, &Value::Null).await;
+    assert_eq!(closed["count"], 2);
+    // The video does not say the old paragraphs any more.
+    let both = [json!([bruno, true, of_person]), json!([ana, true, of_draft])];
+    assert_eq!(facts(&closed), both);
+    assert!(closed["page"]["items"][0]["closed"].as_str().unwrap().ends_with('Z'));
 
     // The tab Issues has them too, with that of a deleted video.
     let state = |answer: &Value, one: &Value| json!({ "kind": "closed", "answer": answer, "time": one["state"]["time"] });

@@ -129,8 +129,14 @@ async fn an_issue_follows_the_link_id_of_its_video() {
 
     // Another link id, with the same id, title and text.
     let new = install.draft_with("ana/new", &[["papers", "Papers", LOANS]]).await;
-    let gone = vec![json!(["Papers", "gone"])];
-    assert_eq!(of_draft("ana/new").await, (json!("1 video added, 1 removed."), gone));
+    let line = json!("1 video added, 1 removed.");
+    assert_eq!(of_draft("ana/new").await, (line.clone(), vec![]));
+    // The draft closes the issue on the video that it removes.
+    let fixes =
+        "INSERT INTO fixes (project, branch, issue) SELECT project, 'ana/new', id FROM issues";
+    install.sql(fixes).await;
+    assert_eq!(of_draft("ana/new").await, (line, vec![json!(["Papers", "gone"])]));
+    install.sql("DELETE FROM fixes").await;
     assert_eq!(install.publish_draft("ana/new", &new).await, Value::Null);
     let (_, page) = install.page(&format!("/acme/v/{LOANS}")).await;
     assert_eq!(json!([page["issues"], page["closed"]["count"]]), json!([[], 0]));
@@ -278,7 +284,10 @@ async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
         }
         let (_, page) = install.page("/acme/projects/finance/drafts/ana/open").await;
         let issue = &page["issues"][0];
-        assert_eq!(json!([issue["title"], issue["closes"]]), json!(["bonds", true]));
+        assert_eq!(
+            json!([page["issues"].as_array().unwrap().len(), issue["title"]]),
+            json!([1, "bonds"])
+        );
         let answer = install.tool("issues", json!({ "address": "acme/finance" })).await;
         let issue = &answer["structuredContent"]["issues"]["items"][0];
         assert_eq!(json!([issue["linkId"], issue["place"]]), json!(["bonds", null]));

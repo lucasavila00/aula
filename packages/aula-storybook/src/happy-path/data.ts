@@ -44,7 +44,6 @@ import {
   lostIssue,
   manyClosed,
   closedOfVideo,
-  issuesBelowDraft,
   issuesOfPage,
   tenOfDraft,
 } from "./issues.ts";
@@ -452,7 +451,6 @@ export const published: BranchProps = {
   waits: null,
   notPublishable: "the draft is published as version 3",
   takesComment: false,
-  issues: draft.issues.filter(({ closes }) => closes),
 };
 export const draftNoComment: BranchProps = { ...draft, issues: [], threads: [] };
 export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };
@@ -563,7 +561,8 @@ export const videoOfDraft = (frame: string): VideoProps => {
     share: null,
     next: nextWith(draftLink),
     issues: [],
-    draftIssues: issuesBelowDraft(draftLink(VIDEO)),
+    draftIssues: issuesOfPage(draftLink(VIDEO)),
+    closed: NO_CLOSED,
     threads: review,
     takes: "comment",
   };

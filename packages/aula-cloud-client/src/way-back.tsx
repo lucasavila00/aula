@@ -48,24 +48,15 @@ export interface BelowVideo extends Pick<VideoProps, "paragraphs"> {
   readonly way: ReturnType<typeof useWayBack>;
 }
 
-/** The button of an issue that moves the video to the paragraph at `place`. None when the video does not have it. */
-export function GoTo({
-  place,
-  video: { paragraphs, narrator, way },
-}: {
-  readonly place: Pick<VideoParagraph, "chapter" | "number"> | null | undefined;
-  readonly video: BelowVideo;
-}) {
+/** The button of a row that moves the video to the sentence at `place`. Null: the video does not have it. */
+export function goToOf(
+  place: Pick<VideoParagraph, "chapter" | "number"> | null | undefined,
+  { paragraphs, narrator, way }: BelowVideo,
+) {
   const paragraph = paragraphs.find((one) => one.chapter === place?.chapter && one.number === place.number);
   if (paragraph == null) return null;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="-ml-2 self-start pointer-coarse:h-10"
-      onClick={(event) => way.go(event, paragraph)}
-    >
-      Go to {placeOf(paragraph, narrator)}
-    </Button>
-  );
+  return {
+    time: placeOf(paragraph, narrator),
+    onClick: (event: MouseEvent<HTMLElement>): void => way.go(event, paragraph),
+  };
 }

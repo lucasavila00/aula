@@ -106,7 +106,8 @@ The query says which items of the page show ([ADR 48](../adr/48-each-state-has-o
 | `P/history/<version>` | `tab` | `changes`, `videos`, `commits`, `runs` |
 | `<org>/issues` | `q`, `cursor` | |
 | `P/issues` | `q`, `view`, `cursor` | `open`, `closed` |
-| A video | `q`, `view`, `cursor`, for its issues. On a draft also `commentsQ` and `commentsView`. | `open`, `closed` |
+| A published video, or a video of a version | `q`, `view`, `cursor`, for its issues | `open`, `closed` |
+| A video of a draft | `commentsQ`, `commentsView` | `open`, `closed` |
 | `<org>/activity` | `q`, `view`, `cursor` | `mine`, `all` |
 | `<org>/narration` | `q`, `person`, `cursor` | `person`: all the people, or the [id](stored-data.md#people) of one |
 | `<org>/people`, `<org>/runs`, `P/runs` | `q`, `cursor` | |
