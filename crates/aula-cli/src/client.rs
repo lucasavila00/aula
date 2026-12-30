@@ -220,7 +220,7 @@ impl Runner for SharedDaemon {
     fn error(&self, why: Failed) -> String {
         match why {
             Failed::NotStarted => self.ended(
-                "the aula daemon ended two times at its start",
+                "two times, the aula daemon was at its end and did not run this command",
                 OWN_PROCESS,
             ),
             Failed::Ended => self.ended(
