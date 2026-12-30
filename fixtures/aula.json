@@ -314,24 +314,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "rules",
-      "title": "Rules",
-      "description": "A video that turns off a rule of the project theme.",
-      "videos": [
-        {
-          "localId": "rule-off",
-          "linkId": "YqQG-RXZO1yOHG2GwfNqLA",
-          "title": "Rule off",
-          "music": false,
-          "theme": "rule-off/theme.ts",
-          "thumbnail": "rule-off/thumbnail.ts",
-          "chapters": [
-            "rule-off/one.ts"
-          ]
-        }
-      ]
     }
   ]
 }
