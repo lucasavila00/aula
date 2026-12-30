@@ -38,8 +38,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-voice-tts"],
   },
   "crates/aula-caption": {
-    why: "It draws the captions over the video. The viewer chooses their size and colours in the player, and aula-contract has these types. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks.",
-    imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
+    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
+    imports: [
+      "crates/aula-contract",
+      "crates/aula-mobject",
+      "crates/aula-scene",
+      "crates/aula-script",
+      "crates/aula-spoken",
+      "crates/aula-timing",
+    ],
   },
   "crates/aula-cdn": {
     why: "It is the list of the files on aula's host, with the URL of each file and the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them. The record of a video names its music files for the player, so aula-contract has the form of a file on the host, and this crate makes the URL from that form.",
@@ -293,6 +300,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   examples: {
     why: "It has the example of a design kit: colours, a theme and components. It must be a kit that a user can copy, so it uses only @beff/aula, the public API.",
     imports: ["packages/aula"],
+  },
+  fixtures: {
+    why: "It has small videos with known content, for the tests, the docs and the benchmarks of aula. A test then runs aula on what a user gives it, so a fixture is made with only what a user has: the API (@beff/aula), the method (@beff/aula-method) and a kit, here the example kit. The tests are in the packages that they test. A fixture that used a private package of aula would be a video that no user can write.",
+    imports: ["examples", "packages/aula", "packages/aula-method"],
   },
   "projects/en": {
     why: "It has the real videos in English, made as a user makes them. A chapter calls @beff/aula, its rules and paragraphs come from @beff/aula-method, and its look comes from the example kit. A user can have the first two from npm and a kit of their own, so a private package of aula is wrong here.",

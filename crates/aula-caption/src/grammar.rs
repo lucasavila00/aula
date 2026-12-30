@@ -3,7 +3,7 @@
 //! start with. Each language has one list, with the same groups. A noun, an adjective and a verb
 //! that is not in the list are [`Class::Other`].
 
-use crate::lexicon::FrontEnd;
+use aula_contract::NarrationLanguage;
 
 /// The group of a word for a line break.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,25 +200,25 @@ const SPANISH: List = &[
     ]),
 ];
 
-/// The list of the language of `front_end`.
-fn list(front_end: FrontEnd) -> List {
-    match front_end {
-        FrontEnd::British => ENGLISH,
-        FrontEnd::Portuguese => PORTUGUESE,
-        FrontEnd::Spanish => SPANISH,
+/// The list of `language`.
+fn list(language: NarrationLanguage) -> List {
+    match language {
+        NarrationLanguage::En => ENGLISH,
+        NarrationLanguage::PtBr => PORTUGUESE,
+        NarrationLanguage::Es => SPANISH,
     }
 }
 
-/// Each word of the list of `front_end` with its group.
+/// Each word of the list of `language` with its group.
 #[cfg(test)]
-pub(crate) fn listed(front_end: FrontEnd) -> impl Iterator<Item = (Class, &'static str)> {
-    list(front_end).iter().flat_map(|(class, words)| words.iter().map(|word| (*class, *word)))
+pub(crate) fn listed(language: NarrationLanguage) -> impl Iterator<Item = (Class, &'static str)> {
+    list(language).iter().flat_map(|(class, words)| words.iter().map(|word| (*class, *word)))
 }
 
-/// The grammar of `word` in the language of `front_end`. The case and the marks around the word do
+/// The grammar of `word` in `language`. The case and the marks around the word do
 /// not count. A number in digits is a determiner.
-pub(crate) fn grammar(front_end: FrontEnd, word: &str) -> Grammar {
-    let list = list(front_end);
+pub(crate) fn grammar(language: NarrationLanguage, word: &str) -> Grammar {
+    let list = list(language);
     let word = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().replace('’', "'");
     let of = |part: &str| {
         let number = part.starts_with(|c: char| c.is_ascii_digit());

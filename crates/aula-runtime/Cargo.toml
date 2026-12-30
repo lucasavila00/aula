@@ -13,6 +13,7 @@ autotests = false
 name = "all"
 
 [dependencies]
+aula-caption.workspace = true
 aula-check.workspace = true
 aula-command.workspace = true
 aula-cdn.workspace = true

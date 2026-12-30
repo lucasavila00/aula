@@ -13,10 +13,14 @@
     "@beff/diy": "^0.0.39",
     "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
+    "aula-homepage": "workspace:*",
     "aula-project": "workspace:*",
+    "aula-storybook": "workspace:*",
     "aula-ui": "workspace:*",
     "checkout-program": "workspace:*",
     "es-check": "^9.9.1",
+    "example-kit": "workspace:*",
+    "fixture-videos": "workspace:*",
     "web-tests": "workspace:*"
   },
   "devDependencies": {

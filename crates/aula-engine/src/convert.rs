@@ -1,8 +1,8 @@
 //! Conversions between the engine's Rust types and the WIT records.
 
+use aula_caption::{Block, CaptionedVideo};
 use aula_diagnostic as d;
 use aula_mobject::camera_effect::{CameraEffect, Change};
-use aula_narration::captions::{Block, CaptionedVideo};
 use aula_timing::narration as n;
 use aula_timing::text as t;
 use aula_timing::timeline as tl;

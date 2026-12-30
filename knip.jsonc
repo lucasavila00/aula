@@ -29,14 +29,14 @@
     },
     "packages/dev-scripts": {
       // pack-check.sh and pack-program.sh run these files by their paths, and a person runs
-      // cloud-fixtures.ts and cloud-sample.ts. Knip finds the files that the root package.json and oxlint.config.ts run.
+      // cloud-sample.ts, which copies the video of sample/. Knip finds the files that the root package.json and oxlint.config.ts run.
       "entry": [
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
         "mac-program-check.ts",
-        "cloud-fixtures.ts",
         "cloud-sample.ts",
+        "sample/*.ts",
       ],
     },
     "packages/aula-cloud-client": {
@@ -48,8 +48,13 @@
       "ignoreDependencies": ["@beff/client"],
     },
     "packages/aula-storybook": {
-      // `aula build` loads the videos of the stories by their folder path (build-player-site.ts).
-      "entry": ["videos/**/*.ts"],
+      // `aula build` loads the videos of the stories by their folder path (build-player-site.ts). A person runs
+      // cloud-fixtures.ts.
+      "entry": ["videos/**/*.ts", "cloud-fixtures.ts"],
+    },
+    "packages/web-tests": {
+      // The site of offline.spec.ts: `aula build` makes it by its folder path.
+      "entry": ["offline-site/*.ts"],
     },
     "packages/tts-tests": {
       // Scripts that a person runs by their paths, on the model files.
@@ -84,8 +89,6 @@
         "scripts/program-licenses.ts",
         // The projects that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/**/*.ts",
-        // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
-        "test/fixtures/offline-site/*.ts",
       ],
       // scripts/typescript.ts copies the files of the package of a system.
       "ignoreDependencies": ["@typescript/typescript-*"],
