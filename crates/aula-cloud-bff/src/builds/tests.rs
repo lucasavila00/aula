@@ -573,7 +573,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     install.sign_in().await;
     // The chapter plays a clip, and a sound with a picture.
     let clips = ["clips/demo.mp4", "samples/tone.mp3", "samples/tone.jpg"].map(|path| {
-        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip").join(path))
+        fs::read(Path::new(env!("AULA_FIXTURES")).join("embed-clip").join(path))
             .unwrap()
     });
     let source = install.fakes.at("source");

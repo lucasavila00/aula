@@ -609,14 +609,14 @@ pub(crate) mod tests {
     use super::*;
 
     pub(crate) static SERIF: &[u8] =
-        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Regular.ttf");
+        include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Regular.ttf"));
     /// Noto Serif Bold at 2048 units per em (the other faces have 1000).
     pub(crate) static SERIF_BOLD: &[u8] =
-        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Bold.ttf");
+        include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Bold.ttf"));
     pub(crate) static SERIF_ITALIC: &[u8] =
-        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSerif-Italic.ttf");
+        include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Italic.ttf"));
     pub(crate) static SANS_MONO: &[u8] =
-        include_bytes!("../../../fixtures/video-fonts/fonts/NotoSansMono-Regular.ttf");
+        include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSansMono-Regular.ttf"));
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 

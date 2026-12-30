@@ -20,7 +20,7 @@ async fn the_two_servers_use_a_change_with_no_restart() {
     install.git_build.follow_settings(Duration::from_millis(20));
 
     // A picture of 1.2 MB: an end that no program reads.
-    let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip/samples");
+    let samples = Path::new(env!("AULA_FIXTURES")).join("embed-clip/samples");
     let mut picture = fs::read(samples.join("tone.jpg")).unwrap();
     picture.resize(1_200_000, 0);
     let source = install.fakes.at("source");
