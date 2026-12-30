@@ -1,5 +1,6 @@
 //! The versions of a project: the list, the page of a version, and the diff of a video of it.
 
+use aula_cloud_contract::inertia::{Reply, Request};
 use aula_cloud_contract::{
     DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionChangesPath,
     VersionPath, VersionProps, VersionQuery, VideoDiffProps,
@@ -7,7 +8,6 @@ use aula_cloud_contract::{
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{VersionRow, current, newest};
 use aula_cloud_values::s2s::VersionCommits;
-use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::base_of_version;

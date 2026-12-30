@@ -286,7 +286,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
- "aula-inertia",
  "aula-site",
  "aula-voices",
  "aws-lc-rs",
@@ -348,10 +347,16 @@ version = "0.1.0"
 dependencies = [
  "aula-cloud-values",
  "aula-contract",
- "aula-inertia",
+ "axum",
+ "percent-encoding",
+ "reqwest",
  "schemars 1.2.3",
  "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
  "ts-rs",
+ "url",
 ]
 
 [[package]]
@@ -484,20 +489,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
- "url",
-]
-
-[[package]]
-name = "aula-inertia"
-version = "0.1.0"
-dependencies = [
- "axum",
- "percent-encoding",
- "reqwest",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "tokio",
  "url",
 ]
 

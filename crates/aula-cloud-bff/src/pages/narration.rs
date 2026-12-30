@@ -1,7 +1,7 @@
 //! The page Narration: what a person used of their plan, the cost of each day and of each voice, and the sentences.
 
+use aula_cloud_contract::inertia::{Reply, Request, failure};
 use aula_cloud_contract::{NarrationProps, NarrationQuery, OrgPath, Speakers};
-use aula_inertia::{Reply, Request, failure};
 use axum::http::StatusCode;
 
 use super::WebApp;

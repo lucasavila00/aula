@@ -11,7 +11,7 @@ pub trait Props: Serialize {
     const COMPONENT: &'static str;
 
     /// The prop that the client keeps while its key stays the same. An answer to a client that has the key leaves the
-    /// prop out, and the handler asks [`Request::keeps`](crate::Request::keeps) before it makes the value.
+    /// prop out, and the handler asks [`Request::keeps`](crate::inertia::Request::keeps) before it makes the value.
     fn once(&self) -> Option<Once> {
         None
     }

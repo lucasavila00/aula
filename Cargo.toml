@@ -22,8 +22,7 @@
 # command),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
-# aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
-# aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
+# aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript, and the server half of Inertia),
 # aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings, the
 # values of git: ids, commits, versions, changed files, and the calls between its two servers),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
@@ -58,7 +57,6 @@ aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
-aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }

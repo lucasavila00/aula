@@ -9,8 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::form_urlencoded;
 
-use crate::page::fields;
-use crate::texts::{fields_of, read_texts};
+use crate::inertia::page::fields;
+use crate::inertia::texts::{fields_of, read_texts};
 
 /// The methods of a page.
 pub(crate) const READ: &[Method] = &[Method::GET, Method::HEAD];

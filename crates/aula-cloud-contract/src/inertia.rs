@@ -21,7 +21,7 @@
 //! # A web app
 //!
 //! ```
-//! use aula_inertia::{
+//! use aula_cloud_contract::inertia::{
 //!     Action, App, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request, action_handler, failure,
 //!     page_handler, redirect,
 //! };

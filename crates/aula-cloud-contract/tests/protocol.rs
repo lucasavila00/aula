@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_inertia::{
+use aula_cloud_contract::inertia::{
     App, Cache, Fault, Inertia, Let, Lets, Method, Page, Params, Props, Reply, Request,
     action_handler, away, endpoint_handler, failure, page_again, page_handler, page_here, redirect,
 };
@@ -164,7 +164,7 @@ fn name_of<T>() -> &'static str {
     std::any::type_name::<T>().rsplit("::").next().unwrap()
 }
 
-aula_inertia::routes! {
+aula_cloud_contract::routes! {
     scope who: Person, cache: Nobody {
         page "/" => HOME() -> HomeProps;
         page "/projects/{project}/drafts/{...branch}" => BRANCH(path: Branch) -> Branch;
