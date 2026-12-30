@@ -345,7 +345,7 @@ function thirdPartyNotices(): Plugin {
 
 /** The name of a file with the code that entries share. Rolldown names it after its last module `last`, and after the folder of
  * an `index.ts`: for `<package>/src/index.ts`, the name is that of the package. */
-const sharedName = (name: string, last: string | undefined): string =>
+const sharedName = (name: string, last: string | null | undefined): string =>
   name === "src" && last != null ? basename(dirname(dirname(last))) : name;
 
 /** A build of the app from the package in `root` (its index.html and entry file) into
