@@ -225,7 +225,8 @@ async function showsCurrent(page: Page, press: (target: Locator) => Promise<void
 }
 
 /** Checks that the centre button of the player, which shows with touch only, has one icon: play while
- * the video is paused, pause while it plays, and play at its end. */
+ * the video is paused, and pause while it plays. At the end, the next video is over the picture: the button leaves, and the bar has
+ * "Watch again". video-page.spec.ts has the end with no next video. */
 async function centerIcon(page: Page): Promise<void> {
   const main = page.locator("main");
   const button = page.locator(".center-play");
@@ -243,7 +244,11 @@ async function centerIcon(page: Page): Promise<void> {
   const seek = page.locator(".seek");
   await seek.fill(String(Math.floor(Number(await seek.getAttribute("max"))) - 1));
   await expect(main).toHaveAttribute("data-playback", "ended", { timeout: 15_000 });
-  await only(/icon-play/);
+  await expect(page.getByRole("link", { name: "Next 2. Equity Formula", exact: true })).toBeVisible();
+  await expect(button).toBeHidden();
+  const again = page.getByRole("button", { name: "Watch again", exact: true });
+  await expect(again).toHaveCount(1);
+  await expect(again.locator("svg:visible")).toHaveClass(/icon-watch-again/);
 }
 
 /** Checks that `control` shows over the picture, that the element at its center is the control,
@@ -455,7 +460,7 @@ test.describe("on a phone, 390 × 844, with touch", () => {
       await showsCurrent(page, tap);
     });
 
-    await test.step("the centre button has one icon: play while paused, pause while the video plays, play at the end", async () => {
+    await test.step("the centre button has one icon: play while paused, pause while the video plays; at the end, the next video takes its place", async () => {
       await centerIcon(page);
     });
   });

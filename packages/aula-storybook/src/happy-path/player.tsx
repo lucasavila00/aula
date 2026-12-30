@@ -7,7 +7,6 @@ import { type AfterVideo, MODE_FRAME, type NextVideo, type PlayerMessage, readSt
 
 import { sendAfter, sendTakes } from "aula-cloud-client/player-messages";
 import { SETTINGS } from "@beff/aula-player/settings";
-import nextPage from "../../player-site/site/bank-reserves/index.html?raw";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 import { NARRATOR } from "./paragraphs.ts";
@@ -79,12 +78,22 @@ async function openRows(page: Document, rows: readonly string[]): Promise<void> 
 }
 
 /** The second video of the playlist as the next one: its page has what the player reads of it. */
-function nextVideo(): NextVideo {
-  const page = new DOMParser().parseFromString(nextPage, "text/html");
-  const start = readStart(page.getElementById(START_ID)?.textContent ?? "");
+async function nextVideo(): Promise<NextVideo> {
+  const link = new URL("bank-reserves/index.html", SITE).href;
+  // A frame that runs no script: it only gives the document of the page.
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.hidden = true;
+  const { promise: loaded, resolve } = Promise.withResolvers<void>();
+  frame.addEventListener("load", () => resolve(), { once: true });
+  frame.src = link;
+  document.body.append(frame);
+  await loaded;
+  const start = readStart(frame.contentDocument?.getElementById(START_ID)?.textContent ?? "");
+  frame.remove();
   if ("refused" in start) throw new Error(start.refused);
   const { files, player } = start.value;
-  return { title: player.title, link: new URL(`${player.localId}/index.html`, SITE).href, files, player };
+  return { title: player.title, link, files, player };
 }
 
 /** Seeks to the end and plays it. */
@@ -98,7 +107,7 @@ interface MomentPage {
   readonly folder: string;
   readonly site?: string | null | undefined;
   /** What comes after the video: the web app sends it when the frame loads. */
-  readonly after?: (() => AfterVideo<NextVideo>) | null | undefined;
+  readonly after?: (() => Promise<AfterVideo<NextVideo>>) | null | undefined;
   readonly show?: ((page: Document) => Promise<void>) | null | undefined;
 }
 
@@ -132,11 +141,11 @@ const MOMENTS = {
   slides: { folder: `${VIDEO}slides/` },
   end: {
     ...inVideo(playEnd),
-    after: () => ({ type: "video", number: 2, next: nextVideo() }),
+    after: async () => ({ type: "video", number: 2, next: await nextVideo() }),
   },
   endOfPlaylist: {
     ...inVideo(playEnd),
-    after: () => ({ type: "end", playlist: "How banks work" }),
+    after: () => Promise.resolve({ type: "end", playlist: "How banks work" }),
   },
 } satisfies Record<string, MomentPage>;
 
@@ -155,7 +164,7 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
       parent.postMessage(voice, "*");
       // As the web app does for a published video: the player shows the button **New issue**.
       sendTakes(frame, "issue");
-      if (after != null) sendAfter(frame, after());
+      if (after != null) sendAfter(frame, await after());
       const page = frame.contentDocument;
       if (page != null) await show?.(page);
     };

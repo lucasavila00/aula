@@ -134,3 +134,41 @@ for (const [name, after, text] of [
     await expect(page).toHaveURL(new URL("/acme/v/the-next-one", server.url).href);
   });
 }
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  for (const [name, after, place] of [
+    ["with nothing after the video, the button in the middle is Watch again", null, ".center"],
+    ["with the message, Watch again is in the bar", { type: "end", playlist: "Loans" }, ".controls"],
+  ] satisfies [string, AfterVideo<NextVideo> | null | undefined, string][]) {
+    test(`at the end of a video of aula-cloud: ${name} @chromium`, async ({ page }) => {
+      let appUrl = "";
+      await using media = await mediaServer(
+        () => appUrl,
+        () => true,
+        ALL_SOUNDS,
+      );
+      const props = (): WatchProps => ({ ...watchListed, after, frame: `${media.url}${VIDEO}/` });
+      await using server = await appServer(
+        { version: "1.0.0", visits: [] },
+        { [PAGE]: { component: "Watch", props } },
+        () => true,
+      );
+      appUrl = server.url;
+      await page.goto(new URL(PAGE, server.url).href);
+      const player = page.frameLocator("main iframe");
+      const main = player.locator("main");
+      await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+      await player.locator(".center-play").tap();
+      await player.locator("main .seek").press("End");
+      await expect(main).toHaveAttribute("data-playback", "ended");
+      const again = player.getByRole("button", { name: "Watch again", exact: true });
+      await expect(again).toHaveCount(1);
+      await expect(player.locator(place).getByRole("button", { name: "Watch again", exact: true })).toBeVisible();
+      await expect(again.locator("svg:visible")).toHaveClass(/icon-watch-again/);
+      await again.tap();
+      await expect(main).toHaveAttribute("data-playback", "playing");
+    });
+  }
+});
