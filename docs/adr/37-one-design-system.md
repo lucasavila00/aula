@@ -2,7 +2,7 @@
 
 The player and the aula-cloud web app look and behave as one product.
 
-- **`aula-ui` is the one component library**, and its `app.css` is the one stylesheet. A component that both apps show is there.
+- **`aula-ui` is the one component library**, and its `app.css` is the one stylesheet. A component that both apps show is there. The build of each app compiles `app.css` for the classes of its own files and of `aula-ui`: no app has a CSS file.
 - **Kumo of Cloudflare is the design system** of the aula-cloud web app and of the pages of the player around the video. A component uses Kumo when Kumo has it.
 
 | Place | Kumo |

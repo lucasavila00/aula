@@ -14,8 +14,7 @@
     "./happy-path/org-settings": "./src/happy-path/org-settings.ts",
     "./happy-path/roles": "./src/happy-path/roles.ts",
     "./happy-path/lists": "./src/happy-path/lists.ts",
-    "./happy-path/cards": "./src/happy-path/cards.ts",
-    "./index.html": "./storybook-static/index.html"
+    "./happy-path/cards": "./src/happy-path/cards.ts"
   },
   "scripts": {
     "storybook": "node build-player-site.ts && storybook dev --port 6006",

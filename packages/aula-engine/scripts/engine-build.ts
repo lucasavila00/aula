@@ -245,7 +245,6 @@ interface GeneratedConstants {
     along: number;
   };
   layers: { fixedInFrame: number; picture: number; loop: number };
-  videoPageMark: string;
   /** The constants that the file has with these names and values. */
   named: Record<string, unknown>;
 }
@@ -329,7 +328,6 @@ function constantsSource(c: GeneratedConstants): string {
       ["PICTURE", c.layers.picture],
       ["LOOP", c.layers.loop],
     ]),
-    `export const VIDEO_PAGE_MARK = ${JSON.stringify(c.videoPageMark)};`,
     ...Object.entries(c.named).map(([name, value]) => `export const ${name} = ${constantText(value)};`),
     "",
   ].join("\n");

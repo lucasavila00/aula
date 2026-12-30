@@ -716,7 +716,7 @@ pub enum NarrationLanguage {
 
 impl NarrationLanguage {
     /// Each language.
-    pub(crate) const ALL: [Self; 3] = [Self::En, Self::PtBr, Self::Es];
+    pub const ALL: [Self; 3] = [Self::En, Self::PtBr, Self::Es];
 
     /// Its tag, as the JSON has it: `en`, `pt-BR` or `es`.
     pub const fn tag(self) -> &'static str {

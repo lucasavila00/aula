@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     "./web": "./src/web.ts",
+    "./bundled-names": "./src/bundled-names.ts",
     "./npm-licenses": "./src/npm-licenses.ts"
   },
   "scripts": {
@@ -15,7 +16,6 @@
   "dependencies": {
     "@babel/core": "^8.1.5",
     "@rolldown/plugin-babel": "^0.3.2",
-    "aula-engine": "workspace:*",
     "babel-plugin-react-compiler": "^1.0.0"
   },
   "devDependencies": {

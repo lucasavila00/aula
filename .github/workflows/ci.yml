@@ -324,8 +324,8 @@ jobs:
         timeout-minutes: 7
 
   # The formatting, the lint, `aula check` and the npm packages. The benchmark
-  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook, pack
-  # and stylesheet checks when the change reaches a package of packages/.
+  # is bench.yml. `aula check` runs on the affected roots only, and the bundle, Storybook and pack
+  # checks when the change reaches a package of packages/.
   lint:
     needs: [changes, program]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.lint == 'true' }}
@@ -394,12 +394,6 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.pack == 'true' }}
         run: bash packages/dev-scripts/pack-check.sh "$RUNNER_TEMP/pack" "$RUNNER_TEMP/program/aula-cli-linux-x64.tgz"
         timeout-minutes: 6
-      # Every app ships the one Tailwind stylesheet (packages/dev-scripts/check-stylesheet.ts). It reads
-      # the builds of the setup, of the Storybook step and of the pack step.
-      - name: Stylesheet check
-        if: needs.changes.outputs.pack == 'true'
-        run: pnpm check:stylesheet
-        timeout-minutes: 1
 
   # The web player in Chromium, Firefox and WebKit (the engine of Safari). Chromium runs every
   # spec file; Firefox and WebKit run only the files where the browser engine changes the result

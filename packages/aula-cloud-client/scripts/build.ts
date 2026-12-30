@@ -2,17 +2,19 @@
 // chunks, `app-<hash>.css`, the manifest with the two names, and the licenses of the packages that
 // it inlines in dist/licenses/), then bundles the view of the tool show (src/card.html with
 // src/card.ts inside) into dist/card.html, which the server gives
-// the chat, and adds the licenses of its packages. Both carry the one Tailwind build of the repository (#2156):
-// dist/app/app-<hash>.css is a copy of it, and card.html inlines its exact text.
+// the chat, and adds the licenses of its packages. Both have the same stylesheet: dist/app/app-<hash>.css,
+// and the `<style>` of card.html.
 // `pnpm build:cloud-images` puts this output in the image of the frontend server.
 import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { faviconLink } from "aula-ui/mark";
+import { stylesheet } from "aula-ui/stylesheet";
 import * as rolldown from "rolldown";
 import { build } from "vite";
 
+import { CLASSES } from "../classes.ts";
 import { writeLicenses } from "./licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -34,7 +36,7 @@ const {
 });
 writeLicenses("/", card.moduleIds);
 const script = card.code.replaceAll("</script", "<\\/script");
-const style = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")), "utf8");
+const style = await stylesheet(CLASSES);
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
 for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);

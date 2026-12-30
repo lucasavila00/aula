@@ -31,7 +31,7 @@ import { type BrowserContext, expect, test as base } from "@playwright/test";
 import { HOSTED_LIST } from "aula-engine/built-files";
 import { ASSET_CACHE } from "aula-engine/test";
 import { AULA } from "checkout-program/program";
-import { HOSTED_ORIGIN } from "./hosts.ts";
+import { HOSTED_ORIGIN } from "aula-engine/site";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

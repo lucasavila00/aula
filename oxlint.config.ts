@@ -266,6 +266,7 @@ const STAY_IN_PACKAGE = {
     "packages/aula-player/**",
     "packages/aula-project/**",
     "packages/aula-storybook/**",
+    "packages/aula-ui/**",
     "packages/bundle-tools/**",
     "packages/checkout-program/**",
     "packages/dev-scripts/**",

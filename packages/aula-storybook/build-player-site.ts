@@ -24,8 +24,8 @@ import {
   type Start,
   START_ID,
 } from "aula-contract";
-import { getEngine, VIEWS } from "aula-engine";
-import { pageEngine } from "aula-engine/test";
+import { VIEWS } from "aula-engine";
+import { HOSTED_ORIGIN } from "aula-engine/site";
 
 import { installedProject } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
@@ -53,9 +53,8 @@ rmSync(SITE, { recursive: true, force: true });
 rmSync(CLOUD, { recursive: true, force: true });
 rmSync(PROJECT, { recursive: true, force: true });
 await installedProject(VIDEOS, PROJECT);
-const host = getEngine(await pageEngine()).site.hostedOrigin();
 // The voice of the videos is of aula: the command needs no speech server.
-aula("build-cloud", CLOUD, "--language", "en", "--cloud", host);
+aula("build-cloud", CLOUD, "--language", "en", "--cloud", HOSTED_ORIGIN);
 aula("player", PLAYER);
 aula("build", path.join(OUT, "lists"));
 const built: BuildJson = JSON.parse(readFileSync(path.join(CLOUD, BUILD_JSON), "utf8"));

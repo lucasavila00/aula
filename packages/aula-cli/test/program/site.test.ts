@@ -128,7 +128,7 @@ test(
     expect(page("last/index.html")).toContain('<base href="/videos/" />');
     expect(page("one/index.html")).toContain('<meta property="og:title" content="The video one" />');
     const hashed = new Map([...library.files].filter(([file]) => library.own.includes(file) && HASHED.test(file)));
-    expect(await wrongHashes(hashed)).toEqual([]);
+    expect(wrongHashes(hashed)).toEqual([]);
 
     // A second build gives the same files. A new picture changes the chapter that shows it.
     await written.write({ "kit/brand/logo.svg": LOGO.replace('width="1"', 'width="2"') });

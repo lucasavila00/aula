@@ -1,6 +1,6 @@
 // The Vite configuration of the web app of aula-cloud (ADR 35): the app bundle with the same
-// React Compiler plugin as the player (bundle-tools/web), the one Tailwind build of the repository
-// (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
+// React Compiler plugin as the player (bundle-tools/web), its stylesheet (`stylesheet` of
+// aula-ui), and the license texts of the
 // packages that the app inlines. The build writes app-<hash>.js and app-<hash>.css at the root of
 // dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
 // is not compiled. It writes in the version of aula as AULA_CLOUD_VERSION, for the bug
@@ -11,8 +11,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { nameFiles, reactCompiler } from "bundle-tools/web";
+import { stylesheet } from "aula-ui/stylesheet";
 import { defineConfig, type Plugin } from "vite";
 
+import { CLASSES } from "./classes.ts";
 import { writeLicenses } from "./scripts/licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
@@ -33,14 +35,14 @@ function licenses(): Plugin {
   };
 }
 
-/** Copies the one Tailwind build of the repository (aula-ui) as app-<hash>.css. The manifest names it by its
+/** Makes the stylesheet of the web app, app-<hash>.css. The manifest names it by its
  * `originalFileName`. */
-function stylesheet(): Plugin {
+function appStyles(): Plugin {
   return {
     name: "aula-cloud-client-stylesheet",
     apply: "build",
-    generateBundle() {
-      const source = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")));
+    async generateBundle() {
+      const source = await stylesheet(CLASSES);
       this.emitFile({ type: "asset", name: "app.css", originalFileName: "app.css", source });
     },
   };
@@ -61,7 +63,7 @@ function names(): Plugin {
 export default defineConfig({
   root: PACKAGE,
   base: "./",
-  plugins: [reactCompiler(), stylesheet(), licenses(), names()],
+  plugins: [reactCompiler(), appStyles(), licenses(), names()],
   define: { AULA_CLOUD_VERSION: JSON.stringify(version) },
   oxc: { jsx: { runtime: "automatic", importSource: "react" } },
   build: {

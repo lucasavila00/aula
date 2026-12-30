@@ -12,6 +12,7 @@ import compat from "core-js-compat";
 import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
 import { BROWSER_TARGETS, BROWSERS } from "./browsers.ts";
+import { CLASSES } from "./classes.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
@@ -22,6 +23,7 @@ import { nameFiles, reactCompiler } from "bundle-tools/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { faviconHref } from "aula-ui/mark";
 import { PAGE_STYLE } from "aula-ui/page-tokens";
+import { earlyStyles, stylesheet } from "aula-ui/stylesheet";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -49,30 +51,27 @@ const fileSlot = (name: string): string => `{{aula-file:${name}}}`;
 /** The source of aula's mark (#1532): the favicon derives its form from it. */
 const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-ui/mark.svg"), "utf8");
 
-/** The one Tailwind build of the repository (#2156), from aula-ui. The build copies it byte for
- * byte as an asset of its own, named by the hash of its content; no app runs Tailwind itself. */
-const STYLESHEET = fileURLToPath(import.meta.resolve("aula-ui/app.css"));
-const stylesheetBytes = (): Buffer => readFileSync(STYLESHEET);
-const stylesheetName = (): string => `assets/app-${contentHash(stylesheetBytes())}.css`;
-
-/** The CSS of the layout of the skeletons, from the same Tailwind entry: it goes into the page. */
-const skeletonCss = (): string => readFileSync(fileURLToPath(import.meta.resolve("aula-ui/skeleton.css")), "utf8");
-
-/** Copies the one stylesheet of the repository into the site and links it from the page. The link is at the end of the
- * body: a stylesheet in the head holds the first paint, and one in the body holds only what comes after it. So the
- * loading screen paints first, and the script of the page still waits for the stylesheet. */
-function stylesheet(): Plugin {
+/** Makes the stylesheet of the page (ADR 37), an asset named by the hash of its content, and links it from the page. The
+ * link is at the end of the body: a stylesheet in the head holds the first paint, and one in the body holds only what comes
+ * after it. So the loading screen paints first, and the script of the page still waits for the stylesheet. */
+function pageStyles(): Plugin {
+  let css = "";
+  const name = (): string => `assets/app-${contentHash(Buffer.from(css))}.css`;
   return {
     name: "aula-stylesheet",
     apply: "build",
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: stylesheetName(), source: stylesheetBytes() });
+    async buildStart() {
+      css = await stylesheet(CLASSES);
     },
-    transformIndexHtml: () => [
-      { tag: "link", attrs: { rel: "stylesheet", href: `./${stylesheetName()}` }, injectTo: "body" },
-    ],
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: name(), source: css });
+    },
+    transformIndexHtml: () => [{ tag: "link", attrs: { rel: "stylesheet", href: `./${name()}` }, injectTo: "body" }],
   };
 }
+
+/** The files with the classes of the skeletons: their CSS goes into the page. */
+const SKELETON_CLASSES = { folder: import.meta.dirname, files: ["src/layout.ts", "src/splash/skeleton.ts"] };
 
 /** The loading screen `name`, with its HTML `children`. */
 const screen = (name: string, children: string): HtmlTagDescriptor => ({
@@ -132,7 +131,7 @@ function splash(): Plugin {
         // the loading screens (and, later, the one stylesheet, which maps them to Tailwind theme values)
         // use them.
         { tag: "style", children: PAGE_STYLE, injectTo: "head-prepend" },
-        { tag: "style", children: skeletonStyle(skeletonCss()), injectTo: "head-prepend" },
+        { tag: "style", children: skeletonStyle(await earlyStyles(SKELETON_CLASSES)), injectTo: "head-prepend" },
         { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
         ...(lite ? (["box"] as const) : SKELETONS).map((name) => screen(name, skeletonMarkup(name))),
       ];
@@ -351,7 +350,7 @@ function thirdPartyNotices(): Plugin {
  *
  * Each chunk and asset is in `assets/`, with a hash of its content in its name (`nameFiles`). The
  * code gets the names of the entry chunks that it loads by URL as constants (`AULA_FILE_*`). The page of a host, the player lite and the licenses have one too (`npmFolder`). Thus a browser that has an old copy of a file in its cache
- * never mixes it with the files of a new build (#504). The build copies the one Tailwind CSS file of the repository (#2156). The React
+ * never mixes it with the files of a new build (#504). The React
  * part of the page (src/pages/, #1281) goes through the React Compiler (Babel, before Oxc strips
  * the types and makes the JSX calls of the automatic runtime). The base is `./`: each page of a site
  * has a `<base href>` at the site root, so the build works at each path. The site has a page for
@@ -372,7 +371,7 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
     },
     plugins: [
       reactCompiler(),
-      stylesheet(),
+      pageStyles(),
       splash(),
       samplerRequest(),
       kumoBody,
@@ -427,10 +426,10 @@ function onePage(): Plugin {
     name: "aula-one-page",
     apply: "build",
     enforce: "post",
-    transformIndexHtml: () => [
+    transformIndexHtml: async () => [
       { tag: "script", children: splashScript(false), injectTo: "head" },
       { tag: "style", children: PAGE_STYLE, injectTo: "head" },
-      { tag: "style", children: stylesheetBytes().toString("utf8"), injectTo: "head" },
+      { tag: "style", children: await stylesheet(CLASSES), injectTo: "head" },
       { tag: "link", attrs: { rel: "icon", type: "image/svg+xml", href: faviconHref(MARK) }, injectTo: "head" },
     ],
     generateBundle(_, bundle) {
