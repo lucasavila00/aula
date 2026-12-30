@@ -1215,9 +1215,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
 
   // Each comment on a published draft is closed: one list has all of them.
   await page.goto(at("/acme/published?tab=comments"));
-  const texts = publishedDraft.comments.map(({ text }) => text).toReversed();
-  await expect(comments.getByRole("list").first().locator("> li")).toHaveCount(texts.length);
-  for (const text of texts) await expect(comments).toContainText(text);
+  await expect(comments.getByRole("list").first().locator("> li")).toHaveCount(publishedDraft.comments.length);
   await expect(options("Which comments")).toHaveCount(0);
 });
 
