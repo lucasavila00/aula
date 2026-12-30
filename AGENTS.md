@@ -9,6 +9,7 @@ Ideas that agents proposed again after the owner rejected them. Do not design, b
 | The bad idea | What we do |
 | --- | --- |
 | A paid voice waits until `aula check` has no errors, so that no speech is wasted. | Speech never waits for the checks, with any voice. Each sentence is stored, and the next build uses it ([ADR 79](docs/adr/79-speech-never-waits-for-the-checks.md)). |
+| The code breaks a rule of a check, so the check gets a list of exceptions (`undecided` of `packages/dev-scripts/imports.ts`), or other work on the check that makes room for the code. | A rule has no exceptions. Correct the code, not the check. If we cannot keep a rule, delete it. |
 
 ## Setup
 
