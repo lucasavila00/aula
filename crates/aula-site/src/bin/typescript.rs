@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use aula_cdn::HOSTED_ORIGIN;
 use aula_contract::{NarrationLanguage, PinnedFile};
 use aula_media::FileUse;
-use aula_site::project::RunProject;
-use aula_site::stems::TRACKS;
+use aula_music_library::TRACKS;
 use aula_site::{
     PageData, SOUNDS_ID, SiteList, SoundList, VIDEO_PAGE_MARK, ViewName, content_type,
 };
@@ -19,7 +18,6 @@ use serde_json::json;
 fn main() {
     let mut file = File::default();
     file.add::<PageData>();
-    file.add::<RunProject>();
     file.add::<SiteList>();
     file.add::<PinnedFile>();
     file.add::<SoundList>();
@@ -66,6 +64,5 @@ fn main() {
         "The origin of aula's host: `https://` and a host name, with no `/` at the end.",
         &HOSTED_ORIGIN,
     );
-    let imports = "import type { Location } from \"./interfaces/aula-engine-types.js\";\n";
-    print!("{}", file.text("aula-site", imports));
+    print!("{}", file.text("aula-site", ""));
 }

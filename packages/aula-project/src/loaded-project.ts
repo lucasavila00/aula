@@ -17,7 +17,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { RunProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/project";
 
 /** Imports the module `file` of a project, as `RunProject` names it: its exports. */
 export type LoadModule = (file: string) => Promise<unknown>;

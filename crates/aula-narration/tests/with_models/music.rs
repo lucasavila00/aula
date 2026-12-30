@@ -11,7 +11,6 @@ use aula_narration::script::{Cue, narration};
 use aula_narration::speech::{Call, Frames, Said, speak};
 use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
-use aula_site::stems;
 use aula_sound::loudness::levels;
 use aula_sound::mix::{ChapterMix, Sound};
 use aula_sound::music::{
@@ -171,8 +170,9 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 
 /// The bed of the track `track`.
 fn bed(track: &str) -> Bed {
-    let files = stems::pick(track, SEED).unwrap().files;
-    let samples = files.iter().map(|file| stems::samples(&cached(file), &file.name).unwrap());
+    let files = aula_music_library::pick(track, SEED).unwrap().files;
+    let samples =
+        files.iter().map(|file| aula_music_library::samples(&cached(file), &file.name).unwrap());
     Bed::of(
         track,
         samples.map(|one| Take::of_stem(&one).unwrap()).collect(),
@@ -229,7 +229,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     let drawn = timeline(cues, &speeches);
     let mut silent = drawn.clone();
     silent.cues.iter_mut().for_each(|cue| cue.pieces.clear());
-    let beds = stems::TRACKS.map(|track| (track.id, bed(track.id)));
+    let beds = aula_music_library::TRACKS.map(|track| (track.id, bed(track.id)));
     // The sound of each paragraph, with no margin: the bed is low under the margins too, but they are not voice.
     let (lead, trail) = ((LEAD_MARGIN * RATE) as usize, (TRAIL_MARGIN * RATE) as usize);
     let spans: Vec<_> =
@@ -351,7 +351,7 @@ fn darker(samples: &[f32], db: f64) -> Vec<f32> {
 /// It is less than 10 dB in a track with most of its highs at the edge of the band.
 #[test]
 fn no_band_of_the_music_is_near_the_voice() {
-    let beds = stems::TRACKS.map(|track| (track.id, bed(track.id)));
+    let beds = aula_music_library::TRACKS.map(|track| (track.id, bed(track.id)));
     let texts: [(NarrationLanguage, &[&str]); 3] = [
         (EN, &["The scene that leaves the box has shapes and movements, but no picture yet."]),
         (PT, &["Uma imagem começa a se mover quando as suas palavras começam."]),

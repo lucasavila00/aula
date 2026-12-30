@@ -21,7 +21,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_diagnostic::{Diagnostic, Location, Severity};
-use aula_site::modules::is_code_file;
+use aula_project_rules::modules::is_code_file;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

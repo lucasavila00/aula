@@ -12,7 +12,7 @@ import {
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
-import type { RunProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/project";
 
 import { type LoadModule, partOf, themesOf } from "./loaded-project.ts";
 

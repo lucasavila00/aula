@@ -38,9 +38,8 @@ use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
-use aula_site::paths::{relative, resolve};
-use aula_site::project::RunVideo;
-use aula_site::stems;
+use aula_project_rules::paths::{relative, resolve};
+use aula_project_rules::project::RunVideo;
 use aula_timing::timeline::Clip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};
@@ -120,7 +119,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(stems::pick(track, seed).map_err(mixing::no_music)?.name(track)))
+    Ok(Some(aula_music_library::pick(track, seed).map_err(mixing::no_music)?.name(track)))
 }
 
 /// The scene of a thumbnail, or its findings.

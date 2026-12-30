@@ -20,7 +20,6 @@ use ts_rs::TS;
 use crate::code::sha256;
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, bed_mix};
-use crate::stems;
 use crate::{SiteOptions, site_paths};
 
 /// Where the bytes of a file of a site come from.
@@ -260,7 +259,7 @@ fn hosted_files(
             .code("site-page")
     })?;
     for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
-        let picked = stems::pick(track, seed)
+        let picked = aula_music_library::pick(track, seed)
             .map_err(|message| Diagnostic::error(message).code("music-error"))?;
         files.extend(picked.files);
     }

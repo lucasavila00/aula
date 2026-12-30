@@ -1,6 +1,5 @@
-//! The one path arithmetic for the paths of a project (`project::declared`, and `part-findings` of
-//! the engine): absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The shell reads and writes
-//! the files; the rules that name them stay here.
+//! The one path arithmetic for the paths of a project: absolute POSIX paths as `/a/b/c`, with `.` and `..` resolved. The
+//! caller reads and writes the files.
 
 /// The path `path` from `cwd`: absolute, with
 /// `.` and `..` resolved and no trailing `/`.
