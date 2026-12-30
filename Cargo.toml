@@ -164,6 +164,9 @@ opt-level = 3
 # The clock and the pieces of the speech, which the loops of the sound call.
 [profile.dev.package.aula-timing]
 opt-level = 3
+# The sound of a saved video: with level 1, its tests took 60 seconds, not 11.
+[profile.dev.package.aula-sampler]
+opt-level = 3
 # Level 1 for the crates below: their tests run as fast as with 3, and they compile faster.
 # The G2P parity tests tag and read about 500 texts.
 [profile.dev.package.aula-voice-g2p]
