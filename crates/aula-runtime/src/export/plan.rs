@@ -1,7 +1,8 @@
 //! The plan of an export: its files, and the arguments of each ffmpeg.
 
+use super::srt::{for_ffmpeg, srt};
 use crate::command::Captions;
-use aula_caption::{CaptionedVideo, srt};
+use aula_caption::CaptionedVideo;
 use aula_contract::{NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::Diagnostic;
 use aula_timing::timeline::{Video, VideoChapter};
@@ -132,12 +133,12 @@ pub struct ExportPlan {
     pub audio: String,
     /// The list of the videos: its file and its text.
     pub concat: (String, String),
-    /// The captions as SRT: their file and their text.
+    /// The captions that ffmpeg reads, as SRT: their file and their text.
     pub captions: (String, String),
     /// The arguments of the ffmpeg that writes the MP4 file.
     pub ffmpeg: Vec<String>,
-    /// The SRT file next to the MP4 file.
-    pub srt: Option<String>,
+    /// The SRT file next to the MP4 file, and its text.
+    pub srt: Option<(String, String)>,
 }
 
 /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
@@ -309,8 +310,6 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
     let captions_mode = options.captions.unwrap_or(Captions::Track);
     let burn = captions_mode == Captions::Picture;
     let track = captions_mode == Captions::Track;
-    let srt_file = (captions_mode == Captions::Srt)
-        .then(|| format!("{}.srt", options.out.strip_suffix(".mp4").unwrap_or(options.out)));
     let work = |file: &str| format!("{}/{file}", options.work);
     let chapters: Vec<(String, ExportChapter)> = options
         .chapters
@@ -322,7 +321,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
                 blocks
                     .iter()
                     .map(|block| {
-                        let height = aula_caption::EXPORT_HEIGHT;
+                        let height = aula_caption::REFERENCE_HEIGHT;
                         let drawn = aula_caption::picture(
                             outlines,
                             &block.shape,
@@ -356,7 +355,11 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
         work("concat.txt"),
         chapters.iter().map(|(file, _)| format!("file '{file}'\n")).collect::<String>(),
     );
-    let captions = (work("captions.srt"), srt(blocks.iter().flatten()));
+    let text = srt(blocks.iter().flatten());
+    let captions = (work("captions.srt"), for_ffmpeg(&text));
+    let own_file = (captions_mode == Captions::Srt).then(|| {
+        (format!("{}.srt", options.out.strip_suffix(".mp4").unwrap_or(options.out)), text)
+    });
 
     let inputs = ["-f", "concat", "-safe", "0", "-i", &concat.0, "-i", &audio, "-i", &captions.0];
     let maps = ["-map", "0:v:0", "-map", "1:a:0"];
@@ -383,7 +386,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
         ]);
     }
     args.push(options.out.to_owned());
-    ExportPlan { chapters, audio, concat, captions, ffmpeg: args, srt: srt_file }
+    ExportPlan { chapters, audio, concat, captions, ffmpeg: args, srt: own_file }
 }
 
 /// Checks that the video `out` is as long as the narration, within one frame.

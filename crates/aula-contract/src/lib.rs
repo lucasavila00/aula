@@ -172,7 +172,7 @@ pub struct VideoTimes {
     pub captions: ThemeCaptions,
     /// The text of the video as Markdown.
     pub markdown: String,
-    /// The outlines of the glyphs of the captions, each one time (`Outlines` of `aula-caption`).
+    /// The outlines of the glyphs of the captions, each one time: the numbers that `aula-caption` writes and reads.
     pub outlines: Vec<i32>,
     /// The music under the sentences that the browser speaks. A video with no music has none, and a prebuilt voice has the
     /// music in the files of its sound.
@@ -415,7 +415,7 @@ pub struct CaptionTimes {
     pub lines: Vec<String>,
     /// Its words.
     pub words: Vec<CaptionWordTimes>,
-    /// What the player draws it from (`Outlines` of `aula-caption`).
+    /// What the player draws it from: the numbers that `aula-caption` writes and reads.
     pub shape: Vec<i32>,
 }
 

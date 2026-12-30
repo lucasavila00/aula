@@ -1262,7 +1262,7 @@ interface engine {
   /// (`from` to `to`, indices of `video-chapter.frames`), its one or two lines that fit the
   /// caption box in the house font, and its words. A block ends at the end of a sentence or
   /// before a word that would not fit. `shape` is what a player draws it from: the places of the
-  /// glyphs of its lines (`Outlines` of crates/aula-caption).
+  /// glyphs of its lines, in the numbers that crates/aula-caption writes and reads.
   record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word>, shape: list<s32> }
   /// One chapter of the video: where it starts and ends, the frame of its scene for each video
   /// frame (empty for an estimate), its cues, its clips and its caption blocks.
@@ -1275,7 +1275,7 @@ interface engine {
     captions: list<caption-block>,
   }
   /// The timeline of a video: the rate of its samples, its end, its chapters, and the outlines of
-  /// the glyphs of its captions, each one time (`Outlines` of crates/aula-caption).
+  /// the glyphs of its captions, each one time, in the numbers that crates/aula-caption writes and reads.
   record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
 
   /// One narration chapter being built: the items of the chapter format.

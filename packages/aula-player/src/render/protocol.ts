@@ -7,7 +7,7 @@ import type { Behind, CaptionColors, CaptionSize, SceneFile } from "aula-engine"
 
 import type { Resolution } from "../settings.ts";
 
-/** The captions of a chapter, shaped (`Outlines` of crates/aula-caption). */
+/** The captions of a chapter, shaped: the numbers that crates/aula-caption writes and reads. */
 export interface ShapedCaptions {
   /** The outlines of the glyphs of the captions of its video. */
   outlines: Int32Array;
