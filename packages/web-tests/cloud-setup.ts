@@ -331,7 +331,7 @@ export async function installImages(
   const servers = async (): Promise<Running> => {
     if (!hasSettings) {
       {
-        await using _first = await startBff();
+        await using _stopped = await startBff();
       }
       psql(DATABASE, settings);
       hasSettings = true;

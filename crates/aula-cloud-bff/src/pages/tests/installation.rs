@@ -217,7 +217,7 @@ async fn only_an_admin_of_the_installation_opens_its_pages_and_adds_or_removes_a
         props["admins"].as_array().unwrap().iter().map(row).collect()
     };
     let maria = (MARIA.to_owned(), true);
-    assert_eq!(admins("maria").await, [maria.clone()]);
+    assert_eq!(admins("maria").await, std::slice::from_ref(&maria));
     let errors = async |body: Value| {
         let (status, mut page) = install.installation_act("maria", "admins/add", &body).await;
         assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(ADMINS)));
@@ -253,7 +253,10 @@ async fn only_an_admin_of_the_installation_opens_its_pages_and_adds_or_removes_a
     assert_eq!(
         install.log_rows().await,
         [
-            row("bruno@example.com", "removed bruno@example.com from the admins of the installation"),
+            row(
+                "bruno@example.com",
+                "removed bruno@example.com from the admins of the installation"
+            ),
             row(MARIA, "made bruno@example.com an admin of the installation"),
         ]
     );
