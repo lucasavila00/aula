@@ -17,7 +17,6 @@ aula-mobject.workspace = true
 aula-diagnostic.workspace = true
 aula-timing.workspace = true
 kodecs-opus.workspace = true
-serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

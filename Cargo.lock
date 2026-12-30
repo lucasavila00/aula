@@ -749,7 +749,6 @@ dependencies = [
  "aula-mobject",
  "aula-timing",
  "kodecs-opus",
- "serde",
 ]
 
 [[package]]
