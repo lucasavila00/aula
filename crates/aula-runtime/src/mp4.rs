@@ -1,6 +1,7 @@
 //! The MP4 file of a video, from its scenes and its sound: `aula-render` draws the frames, and ffmpeg encodes them.
 //! `aula export` saves the scenes and the sound in its run, and `aula export-cloud` has those that a build saved.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -77,11 +78,19 @@ pub struct Ffmpeg {
     build: OnceLock<String>,
 }
 
+fn missing() -> Failed {
+    Diagnostic::error("ffmpeg is not on the PATH").code("api-error").hint("install ffmpeg").into()
+}
+
 /// The end of an ffmpeg that is on the PATH.
 fn started(ran: Option<Ran>) -> Result<Ran, Failed> {
-    let missing =
-        || Diagnostic::error("ffmpeg is not on the PATH").code("api-error").hint("install ffmpeg");
-    ran.ok_or_else(|| missing().into())
+    ran.ok_or_else(missing)
+}
+
+/// Makes the file `out`, with no bytes. Call it before the ffmpeg that writes the file: `files` gives a new file the rights that
+/// the person wants, and ffmpeg keeps them. A file that ffmpeg itself makes has the rights of the umask of this process.
+fn new_file(files: &dyn Files, out: &str) -> Result<(), Failure> {
+    write(files, Path::new(out), &[]).map(drop)
 }
 
 impl Ffmpeg {
@@ -90,7 +99,10 @@ impl Ffmpeg {
     }
 
     fn with(&self, args: &[&str]) -> Result<process::Command, Failed> {
-        let mut command = (self.command)().map_err(|error| cannot_run(&error))?;
+        let mut command = (self.command)().map_err(|error| match error.kind() {
+            ErrorKind::NotFound => missing(),
+            _ => cannot_run(&error).into(),
+        })?;
         command.args(args);
         Ok(command)
     }
@@ -192,6 +204,7 @@ impl ChapterToRender {
         let encoder = Encoder { ffmpeg: &mut command, stop: &ffmpeg.stop };
         let size = (format.width as u16, format.height as u16);
         let drew = |drawn| progress.drew(*at, Some(drawn));
+        new_file(&*folder.files, out)?;
         started(clip(scene, chapter, size, encoder, &drew)?)?.passed()?;
         Ok(read(&*folder.files, out)?)
     }
@@ -239,6 +252,7 @@ impl SoundToEncode {
                 with_sound.push(clip.clone());
             }
         }
+        new_file(&*folder.files, out)?;
         ffmpeg.run(&sound_args(wav, &with_sound, &path, out))?;
         Ok(read(&*folder.files, out)?)
     }
@@ -346,6 +360,7 @@ impl Mp4 {
         make_folder(files, Path::new(out).parent().unwrap_or(Path::new("/")))?;
         write(files, Path::new(&plan.concat.0), plan.concat.1.as_bytes())?;
         write(files, Path::new(&plan.captions.0), plan.captions.1.as_bytes())?;
+        new_file(files, out)?;
         ffmpeg.run(&plan.ffmpeg)?;
         let written = started(ffmpeg.stop.run(&mut ffmpeg.with(&["-i", out])?, None)?)?;
         let seconds = written.seconds(out)?;

@@ -60,8 +60,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// The models of a process.
 #[derive(Default)]
 pub struct Models {
-    /// By the path of the file.
-    voices: ByKey<PathBuf, Engine>,
+    /// By the path of the file in its asset cache, which has the SHA-256 of the content: two asset caches use one model.
+    voices: ByKey<String, Engine>,
     g2ps: ByKey<NarrationLanguage, NeuralG2p>,
 }
 
@@ -171,9 +171,9 @@ pub fn new_g2p(
 pub struct Voice {
     /// The language.
     pub language: NarrationLanguage,
-    /// The paths of the model files of the G2P and of the voice.
-    g2p: PathBuf,
-    weights: PathBuf,
+    /// The paths of the model files of the G2P and of the voice in the asset cache.
+    g2p: String,
+    weights: String,
     /// The asset cache.
     cache: PathBuf,
     models: Arc<Models>,
@@ -190,8 +190,8 @@ impl Voice {
         models: Arc<Models>,
         files: Arc<dyn LockFiles>,
     ) -> Self {
-        let g2p = cache.join(g2p_file(language, None).path);
-        let weights = cache.join(weight_file(language, None).path);
+        let g2p = g2p_file(language, None).path;
+        let weights = weight_file(language, None).path;
         Self { language, g2p, weights, cache, models, files }
     }
 
@@ -210,7 +210,7 @@ impl Voice {
         &self,
         work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
-        let load = || new_g2p(&*self.files, self.language, &self.g2p);
+        let load = || new_g2p(&*self.files, self.language, &self.cache.join(&self.g2p));
         with(&self.models.g2ps, self.language, load, |g2p| {
             work(&mut Reader { front_end: FrontEnd::of(self.language), g2p })
         })
@@ -222,8 +222,8 @@ impl Voice {
         work: impl FnOnce(&mut Engine) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
         let load = || {
-            let engine =
-                Engine::new(&read(&*self.files, &self.weights)?).map_err(|error| failed(&error))?;
+            let weights = read(&*self.files, &self.cache.join(&self.weights))?;
+            let engine = Engine::new(&weights).map_err(|error| failed(&error))?;
             engine.check_g2p(g2p_name(self.language)).map_err(|error| failed(&error))?;
             Ok(engine)
         };
@@ -267,5 +267,33 @@ impl Voice {
             })
         };
         self.reads(|reader| speech::predict(reader, sentence, model))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+
+    use super::*;
+
+    #[test]
+    fn two_asset_caches_use_one_model() {
+        let own = env::var_os("AULA_CACHE").map_or_else(
+            || {
+                PathBuf::from(env::var_os("HOME").expect("a home folder"))
+                    .join(".cache/aula/assets")
+            },
+            PathBuf::from,
+        );
+        let models = Arc::<Models>::default();
+        let time = |cache: PathBuf| {
+            let files = Arc::new(cached_dag::Disk);
+            let voice = Voice::new(NarrationLanguage::En, cache, Arc::clone(&models), files);
+            let words = vec!["Go.".to_owned()];
+            let sentence = SpokenSentence { ipa: vec![], plain: "Go.".to_owned(), words };
+            voice.time(&sentence).map(|time| format!("{time:?}")).expect("the model is there")
+        };
+        // The second cache has no file: a voice that reads a model again gives an error.
+        assert_eq!(time(own), time("/nonexistent".into()));
     }
 }
