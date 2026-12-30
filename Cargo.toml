@@ -10,6 +10,8 @@
 # aula-check (the model of a check of a video, and what the commands print of it),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words),
 # aula-voices (the table of the narration languages and of the voices, and the files of each),
+# aula-music-library (the tracks of the music, and the files of their instruments),
+# aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
@@ -75,7 +77,9 @@ aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-machine = { path = "crates/aula-machine" }
 aula-media = { path = "crates/aula-media" }
+aula-music-library = { path = "crates/aula-music-library" }
 aula-narration = { path = "crates/aula-narration" }
+aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
 aula-results = { path = "crates/aula-results" }

@@ -1,10 +1,10 @@
 // The golden frames of the export (#925): a few frames of the fixtures, drawn by the renderer of
 // `aula export` (crates/aula-render, vello_cpu), compared pixel by pixel with the committed PNG
-// files of fixtures/golden-frames/. The export is the same on every run, so each pixel must be
+// files of packages/web-tests/golden-frames/. The export is the same on every run, so each pixel must be
 // the same: a change that moves a shape, drops a glyph, changes a colour or breaks the ambient motion
 // fails here.
 //
-// fixtures/golden-frames/frames.json lists the frames: the example, the chapter (0 is the title
+// frames.json there lists the frames: the example, the chapter (0 is the title
 // card) and the frame (60 a second). Each chapter is drawn on the clock of the golden site of
 // the web tests (packages/web-tests/hosted-site.ts): word i of a sentence starts at 0.3·i seconds
 // of the sentence, and the engine joins the sentences with the pauses of the theme.
@@ -30,7 +30,7 @@ import {
   videoText,
 } from "aula-engine";
 import { texts } from "aula-project/test/texts";
-import { loadFixture } from "aula-project/test/loaded-fixture";
+import { FIXTURES, loadFixture } from "aula-project/test/loaded-fixture";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
@@ -58,8 +58,8 @@ const capabilities = Capabilities.create<AssetsCapability | HighlightCapability 
   },
 );
 
-/** `AULA_GOLDEN=update` writes the files again instead of comparing. */
-const UPDATE = process.env["AULA_GOLDEN"] === "update";
+/** With the folder `AULA_GOLDEN`, the test writes the files there and compares nothing. */
+const UPDATE = process.env["AULA_GOLDEN"];
 
 /** The size of a golden frame: half of the 854×480 frame of the scene. */
 const WIDTH = 427;
@@ -74,7 +74,7 @@ const speak = ({ words }: Sentence): Promise<SentenceSpeech> =>
 
 /** The scene of chapter `chapter` of the example `example`, on that clock. */
 async function sceneOf(example: string, chapter: number): Promise<SceneFile> {
-  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), example);
+  const loaded = await loadFixture(capabilities, FIXTURES, example);
   const video = loaded.video;
   const disk = loaded.host;
   const cues = narrationScript(video.language, videoText(video, texts(video, disk), disk))[chapter] ?? [];
@@ -90,7 +90,7 @@ async function draw(golden: Golden): Promise<Bitmap> {
   return drawFrame(await sceneOf(golden.example, golden.chapter), golden.frame, WIDTH, HEIGHT);
 }
 
-test.skipIf(UPDATE)("frames.json lists each golden file, and each golden file is listed", async () => {
+test.skipIf(UPDATE != null)("frames.json lists each golden file, and each golden file is listed", async () => {
   await using _run = await videoRun(await pageEngine());
   const files = (await fs.readdir(FOLDER)).filter((f) => f.endsWith(".png")).toSorted();
   expect(files).toEqual(FRAMES.map((g) => `${g.name}.png`).toSorted());
@@ -101,13 +101,12 @@ test.each(FRAMES)(
   { tags: ["rust"], timeout: 10_000 },
   async (golden) => {
     await using _run = await videoRun(await pageEngine());
-    const file = path.join(FOLDER, `${golden.name}.png`);
     const actual = await draw(golden);
-    if (UPDATE) {
-      await fs.writeFile(file, encodePng(actual));
+    if (UPDATE != null) {
+      await fs.writeFile(path.join(UPDATE, `${golden.name}.png`), encodePng(actual));
       return;
     }
-    const expected = decodePng(await fs.readFile(file));
+    const expected = decodePng(await fs.readFile(path.join(FOLDER, `${golden.name}.png`)));
     expect([expected.width, expected.height]).toEqual([WIDTH, HEIGHT]);
     // The export is the same on every run: no pixel may change.
     const { image, count } = diff(actual, expected, 0);

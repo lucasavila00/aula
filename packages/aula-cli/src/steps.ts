@@ -35,7 +35,7 @@ import {
   videoText,
 } from "aula-engine";
 import { type Either, settled } from "aula-either";
-import type { RunProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/project";
 import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";

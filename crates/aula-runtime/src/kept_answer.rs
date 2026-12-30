@@ -5,8 +5,8 @@ use std::fmt::Display;
 
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Location;
-use aula_site::paths::relative;
-use aula_site::project::RunVideo;
+use aula_project_rules::paths::relative;
+use aula_project_rules::project::RunVideo;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

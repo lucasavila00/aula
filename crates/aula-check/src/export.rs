@@ -1,9 +1,9 @@
 //! `aula export`: its files, the arguments of its ffmpeg and its lines.
 
+use aula_caption::{CaptionedVideo, srt};
 use aula_command::Captions;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
-use aula_narration::captions::{CaptionedVideo, srt};
 use aula_timing::timeline::{Video, VideoChapter};
 use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
@@ -291,7 +291,7 @@ fn shown_clips(clock: &Clock, chapter: &VideoChapter) -> Vec<ShownClip> {
 ///
 /// It is not the path of an MP4 file.
 pub fn mp4_file(cwd: &str, out: &str) -> Result<String, Diagnostic> {
-    let file = aula_site::paths::resolve(cwd, out);
+    let file = aula_project_rules::paths::resolve(cwd, out);
     if file.ends_with(".mp4") {
         return Ok(file);
     }
@@ -422,8 +422,8 @@ pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -
 
 #[cfg(test)]
 mod tests {
+    use aula_caption::Block;
     use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
-    use aula_narration::captions::Block;
     use aula_timing::timeline::{Time, VideoClip};
 
     use super::*;

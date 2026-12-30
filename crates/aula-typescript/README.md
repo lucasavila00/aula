@@ -10,6 +10,7 @@ does not keep the files:
 | Crate | File |
 | --- | --- |
 | `aula-contract` | `packages/aula-contract/src/generated/contract.ts` |
+| `aula-project-rules` | `packages/aula-engine/src/generated/project.ts` |
 | `aula-site` | `packages/aula-engine/src/generated/site.ts` |
 | `aula-narration` | `packages/aula-engine/src/generated/narration.ts` |
 | `aula-check` | `packages/aula-engine/src/generated/check.ts` |

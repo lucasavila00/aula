@@ -3,7 +3,7 @@
 // build-sites.ts builds the web app.
 import { readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
@@ -13,7 +13,8 @@ import { MODE_SCRIPT } from "aula-cloud-client/appearance";
 import type { Has } from "./hosted-media.ts";
 import { fileHeaders, sendFile, siteServer } from "./site-server.ts";
 
-export const CLIENT = fileURLToPath(new URL("../aula-cloud-client/", import.meta.url));
+/** The folder of the built web app and card. */
+export const CLIENT = dirname(fileURLToPath(import.meta.resolve("aula-cloud-client/card.html")));
 
 /** The message of a player whose file did not load. */
 export const FILE_MISSING = { type: "aula-file-missing", file: "a.js" };
@@ -49,11 +50,11 @@ export async function appServer(
   log?: ((after: string, response: ServerResponse) => void) | null | undefined,
 ) {
   const manifest: Record<string, { file: string; isEntry?: boolean | null | undefined }> = JSON.parse(
-    readFileSync(join(CLIENT, "dist/app/.vite/manifest.json"), "utf8"),
+    readFileSync(join(CLIENT, "app/.vite/manifest.json"), "utf8"),
   );
   const script = Object.values(manifest).find((one) => one.isEntry === true)?.file ?? "";
   // With no style, the backdrop of a dialog is over the dialog.
-  const style = readdirSync(join(CLIENT, "dist/app")).find((file) => file.endsWith(".css")) ?? "";
+  const style = readdirSync(join(CLIENT, "app")).find((file) => file.endsWith(".css")) ?? "";
   const answer = (path: string, response: ServerResponse, request: IncomingMessage): boolean => {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? ""}`);
     if (log != null && path.endsWith("/log")) {
@@ -61,7 +62,7 @@ export async function appServer(
       return true;
     }
     if (path.startsWith("/app/")) {
-      sendFile(response, join(CLIENT, has(path) ? `dist${path}` : "none"));
+      sendFile(response, join(CLIENT, has(path) ? path : "none"));
       return true;
     }
     const html = (content: string): true => {
@@ -127,5 +128,5 @@ export async function appServer(
     });
     return true;
   };
-  return siteServer(join(CLIENT, "dist"), answer);
+  return siteServer(CLIENT, answer);
 }

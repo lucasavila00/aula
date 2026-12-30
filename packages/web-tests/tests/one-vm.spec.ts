@@ -17,7 +17,19 @@ import { promisify } from "node:util";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import { aulaJson, videoIn } from "checkout-program/aula-json";
-import { fakeHost, fakeNpm, findVoice, gitOk, listening, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
+import { FIXTURES } from "checkout-program/copied-fixture";
+import {
+  fakeHost,
+  fakeNpm,
+  findVoice,
+  gitOk,
+  listening,
+  packPackages,
+  ROOT,
+  signIn,
+  tool,
+  VERSION,
+} from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 
 const HOST = "aula.localhost";
@@ -218,8 +230,7 @@ async function act(context: BrowserContext, path: string, data: object): Promise
 
 /** Writes the project of the fixture first-video in `project`, with its lock file from the npm registry `npm`. */
 async function writeProject(project: string, npm: string): Promise<void> {
-  const { version }: { version: string } = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
-  await cp(join(ROOT, "fixtures/first-video"), join(project, "first-video"), { recursive: true });
+  await cp(join(FIXTURES, "first-video"), join(project, "first-video"), { recursive: true });
   const write = (file: string, text: string) => writeFile(join(project, file), text);
   await write("theme.ts", "export default {};\n");
   await write(
@@ -229,7 +240,7 @@ async function writeProject(project: string, npm: string): Promise<void> {
       { cloud: APP },
     ),
   );
-  const dependencies = { "@beff/aula": version, "@beff/aula-cli": version };
+  const dependencies = { "@beff/aula": VERSION, "@beff/aula-cli": VERSION };
   await write("package.json", JSON.stringify({ private: true, type: "module", dependencies }));
   const lock = ["install", "--package-lock-only", "--no-audit", "--no-fund", "--registry", npm];
   // Not `execFileSync`: the registry answers from this process.

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use aula_caption::CaptionedVideo;
 use aula_check::export::{
     ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
     export_sync, heard_clips, mp4_file, sound_args,
@@ -14,7 +15,6 @@ use aula_check::types::SnapshotLook;
 use aula_command::{Captions, Command};
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_narration::captions::CaptionedVideo;
 use aula_sound::mix::{Part, join};
 use aula_sound::music;
 use cached_dag::{both, in_order};

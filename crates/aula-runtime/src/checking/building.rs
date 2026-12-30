@@ -12,8 +12,8 @@ use std::sync::Arc;
 use aula_check::types::{CheckEnd, SnapshotMusic};
 use aula_command::Command;
 use aula_narration::script::VideoText;
+use aula_project_rules::paths::resolve;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
-use aula_site::paths::resolve;
 use aula_site::{
     PageVideo, SavedVideos, SiteContent, SiteFilesOptions, SiteSourceVideo, site_files,
 };

@@ -77,9 +77,6 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../packages/aula-method
-      aula-engine:
-        specifier: workspace:*
-        version: link:../packages/aula-engine
       example-kit:
         specifier: workspace:*
         version: link:../examples
@@ -549,9 +546,15 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      aula-homepage:
+        specifier: workspace:*
+        version: link:../aula-homepage
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
+      aula-storybook:
+        specifier: workspace:*
+        version: link:../aula-storybook
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -561,6 +564,12 @@ importers:
       es-check:
         specifier: ^9.9.1
         version: 9.9.1
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
       web-tests:
         specifier: workspace:*
         version: link:../web-tests
@@ -584,6 +593,12 @@ importers:
 
   packages/web-tests:
     dependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
+      '@beff/aula-cli':
+        specifier: workspace:*
+        version: link:../aula-cli
       '@beff/aula-player':
         specifier: workspace:*
         version: link:../aula-player
