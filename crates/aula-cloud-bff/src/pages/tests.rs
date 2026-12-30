@@ -33,14 +33,14 @@ use tokio::task::JoinHandle;
 use tower::ServiceExt as _;
 use url::Url;
 
-use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{ended, git_config, git_limits, limits, origin, run_of, secrets};
 use crate::config::Config;
 use crate::orgs::tests::{CARL, MARIA};
 use crate::server::{Server, router};
-use crate::stores::bucket::{TestBucket, place};
-use crate::stores::database::Databases;
 use crate::web_app::WebApp;
+use aula_cloud_git_build::test_support::{SOON, until};
+use aula_cloud_store::test_support::bucket::{TestBucket, place};
+use aula_cloud_store::test_support::database::Databases;
 
 /// The URL `page` with `cursor`, or with none for null.
 fn at(page: &str, cursor: &Value) -> String {

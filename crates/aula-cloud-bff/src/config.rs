@@ -186,9 +186,10 @@ mod tests {
 
     #[test]
     fn a_value_at_another_place_is_refused_with_that_place() {
-        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let bff = crates.join("aula-cloud-bff/example/aula-cloud-bff.jsonc");
-        let git_build = crates.join("aula-cloud-git-build/example/aula-cloud-git-build.jsonc");
+        let folder = tempfile::tempdir().unwrap();
+        let bff = Path::new(env!("CARGO_MANIFEST_DIR")).join("example/aula-cloud-bff.jsonc");
+        let git_build = folder.path().join("aula-cloud-git-build.jsonc");
+        fs::write(&git_build, git_build::EXAMPLE).unwrap();
         let read = |path| {
             let text = fs::read_to_string(path).unwrap();
             aula_contract::settings_file::read::<Value>(&text).unwrap()

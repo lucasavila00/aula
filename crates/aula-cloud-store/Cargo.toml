@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The database and the bucket of a test (`test_support`): the tests of aula-cloud-bff turn this on.
+test-support = []
+
 [dependencies]
 aula-cloud-values.workspace = true
 aula-contract.workspace = true

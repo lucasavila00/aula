@@ -615,8 +615,10 @@ pub(crate) mod tests {
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Bold.ttf"));
     pub(crate) static SERIF_ITALIC: &[u8] =
         include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSerif-Italic.ttf"));
-    pub(crate) static SANS_MONO: &[u8] =
-        include_bytes!(concat!(env!("AULA_FIXTURES"), "/video-fonts/fonts/NotoSansMono-Regular.ttf"));
+    pub(crate) static SANS_MONO: &[u8] = include_bytes!(concat!(
+        env!("AULA_FIXTURES"),
+        "/video-fonts/fonts/NotoSansMono-Regular.ttf"
+    ));
     /// JetBrains Mono, the variable file (a `wght` axis from 100 to 800), printable ASCII.
     static VARIABLE: &[u8] = include_bytes!("../fonts/test/JetBrainsMono-Variable-subset.ttf");
 

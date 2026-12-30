@@ -45,7 +45,7 @@
 //! # Tests
 //!
 //! The tests use the Postgres and the S3 server of `compose.yaml`. Each test has a database and a bucket of its own:
-//! `tests/support/mod.rs` makes them, also for the tests of the servers.
+//! `src/test_support.rs` makes them, also for the tests of `aula-cloud-bff` (the feature `test-support`).
 
 // The macros of `records` name the types of this crate by its name: sqlx takes no `$crate` in a query.
 extern crate self as aula_cloud_store;
@@ -77,6 +77,10 @@ pub mod shared_config;
 mod start;
 pub mod stored;
 pub mod tasks;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+#[cfg(test)]
+mod tests;
 mod time;
 
 use crate::bucket::{Bucket, Key, Place};

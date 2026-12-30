@@ -124,7 +124,8 @@ fn a_file_of_no_known_format() {
     assert!(
         problem(b"hello").starts_with("has an unknown format: aula draws PNG, JPEG, WebP, GIF")
     );
-    let clip = std::fs::read(concat!(env!("AULA_FIXTURES"), "/embed-clip/clips/demo.mp4")).expect("demo.mp4");
+    let clip = std::fs::read(concat!(env!("AULA_FIXTURES"), "/embed-clip/clips/demo.mp4"))
+        .expect("demo.mp4");
     assert!(problem(&clip).contains("unknown format"));
 }
 

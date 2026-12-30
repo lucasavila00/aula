@@ -45,7 +45,8 @@
 //! # Tests
 //!
 //! The tests of a server are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an
-//! agent do. `tests/build.rs` tests a build with no server. It starts `target/aula`: run `pnpm build:aula` first.
+//! agent do. `src/runner/tests.rs` tests a build with no server. The feature `test-support` gives
+//! those of the frontend server the fake servers of `src/test_support.rs`. It starts `target/aula`: run `pnpm build:aula` first.
 
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -84,6 +85,8 @@ mod sites;
 mod speech;
 mod steps;
 mod tasks;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 mod turns;
 mod versions;
 

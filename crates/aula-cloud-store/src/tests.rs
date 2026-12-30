@@ -3,15 +3,15 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use aula_cloud_store::activity::Action;
-use aula_cloud_store::bucket::{Bucket, Key, Place};
-use aula_cloud_store::config::Secrets;
-use aula_cloud_store::database::open;
-use aula_cloud_store::install_activity::InstallAction;
-use aula_cloud_store::settings::Settings;
-use aula_cloud_store::shared_config::SharedConfig;
-use aula_cloud_store::stored::SITES;
-use aula_cloud_store::{Failure, LONGEST, Refused, Store, open_database};
+use crate::activity::Action;
+use crate::bucket::{Bucket, Key, Place};
+use crate::config::Secrets;
+use crate::database::open;
+use crate::install_activity::InstallAction;
+use crate::settings::Settings;
+use crate::shared_config::SharedConfig;
+use crate::stored::SITES;
+use crate::{Failure, LONGEST, Refused, Store, open_database};
 use aula_cloud_values::AgentSetup;
 use aula_contract::NarrationLanguage;
 use serde_json::json;
@@ -20,10 +20,8 @@ use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
 use tokio::time::{sleep, timeout};
 use url::Url;
 
-mod support;
-
-use support::bucket::{TestBucket, key, place};
-use support::database::{Databases, password, postgres};
+use crate::test_support::bucket::{TestBucket, key, place};
+use crate::test_support::database::{Databases, password, postgres};
 
 #[tokio::test]
 async fn a_database_with_the_tables_of_another_version_says_to_write_new_names() {

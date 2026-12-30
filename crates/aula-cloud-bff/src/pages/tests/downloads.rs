@@ -461,7 +461,7 @@ async fn the_page_moves_and_stops_the_run_of_a_download() {
     let edit = |site: &mut SiteFile| site.videos[0].play.clone_from(&play);
     install.edits_site(&finance.main, edit).await;
     let queue = aula_cloud_git_build::queue::start(&install.git_build);
-    crate::builds::tests::support::until(
+    aula_cloud_git_build::test_support::until(
         std::time::Duration::from_secs(10),
         "the end of the work",
         async || {

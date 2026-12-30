@@ -97,6 +97,8 @@ mod result;
 mod run;
 mod source;
 mod steps;
+#[cfg(test)]
+mod tests;
 mod work;
 
 use std::num::NonZeroU32;

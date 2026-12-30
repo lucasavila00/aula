@@ -29,6 +29,7 @@ pub fn password() -> String {
 pub struct Databases(String);
 
 impl Databases {
+    /// The names of the databases. It connects one time, to see that there is a Postgres.
     pub async fn new() -> Self {
         let connected = PgConnection::connect(postgres().as_str()).await;
         let connected = connected.unwrap_or_else(|error| {

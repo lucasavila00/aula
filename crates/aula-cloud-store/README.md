@@ -49,6 +49,6 @@ cargo sqlx prepare
 ## Tests
 
 The tests use the Postgres and the S3 server of `compose.yaml`. Each test has a database and a bucket of its own:
-`tests/support/mod.rs` makes them, also for the tests of the servers.
+`src/test_support.rs` makes them, also for the tests of `aula-cloud-bff` (the feature `test-support`).
 
 <!-- cargo-rdme end -->
