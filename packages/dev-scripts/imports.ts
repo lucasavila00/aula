@@ -55,6 +55,18 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the records that aula and a host of its videos exchange, and the form of `aula.json`. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it writes its types with aula-typescript.",
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
+  "crates/aula-daemon": {
+    why: "It is the process that stays open, and runs each command for its client. aula-daemon-contract has their messages, and aula-command the command in them. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it asks aula-machine for the cores and the memory. It lives longer than a command, so it also cleans the kept results: aula-results knows their folders, and cached-dag removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
+    imports: [
+      "crates/aula-command",
+      "crates/aula-contract",
+      "crates/aula-daemon-contract",
+      "crates/aula-machine",
+      "crates/aula-results",
+      "crates/aula-runtime",
+      "crates/cached-dag",
+    ],
+  },
   "crates/aula-daemon-contract": {
     why: "It has the messages between the `aula` command and its background process. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and the background process does not read it again. It must not use the runtime, because the client only sends and prints.",
     imports: ["crates/aula-command"],

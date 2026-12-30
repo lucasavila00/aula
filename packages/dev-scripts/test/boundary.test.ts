@@ -190,7 +190,7 @@ test("the check sees the uses of the crates and the packages", () => {
   // A guard against a check that passes because it reads nothing.
   const all = USES.map(({ from, to, part }) => `${from} -> ${to} (${part})`);
   expect(all).toContain("crates/aula-cli -> crates/aula-runtime (imports)");
-  expect(all).toContain("crates/aula-daemon -> crates/aula-scene (tests)");
+  expect(all).toContain("crates/aula-render -> crates/aula-stage (tests)");
   expect(all).toContain("packages/aula-cli -> packages/aula-project (imports)");
   expect(all).toContain("packages/aula-player -> packages/aula-project (tests)");
   expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine (imports)");

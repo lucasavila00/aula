@@ -444,15 +444,12 @@ dependencies = [
 name = "aula-daemon"
 version = "0.1.0"
 dependencies = [
- "aula-cdn",
  "aula-command",
  "aula-contract",
  "aula-daemon-contract",
  "aula-machine",
- "aula-mobject",
  "aula-results",
  "aula-runtime",
- "aula-scene",
  "cached-dag",
  "nix",
  "rustix 1.1.6",

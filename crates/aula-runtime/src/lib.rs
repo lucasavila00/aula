@@ -423,7 +423,7 @@ pub use alone::host_call;
 pub use export_cloud::{ExportCloud, export_cloud};
 pub use files::{Disk, Files, Folders, Kind, ReadSeek};
 pub use host::Either;
-pub use hosted::{asset_cache, cdn_files};
+pub use hosted::{asset_cache, cdn_files, hosted_origin};
 pub use kept::{Kept, RunStop};
 pub use music::music;
 pub use player::write_player;
