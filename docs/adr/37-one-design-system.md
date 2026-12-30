@@ -5,6 +5,7 @@ The player and the aula-cloud web app look and behave as one product.
 - **`aula-ui` is the one component library**, and its `app.css` is the one stylesheet. A component that both apps show is there. The build of each app compiles `app.css` for the classes of its own files and of `aula-ui`: no app has a CSS file.
 - **Kumo of Cloudflare is the design system** of the aula-cloud web app and of the pages of the player around the video. A component uses Kumo when Kumo has it.
 - **A behaviour that two places need is a component of the design system, with a story in the Storybook.** A place gives only its data. A component that only the web app shows is in `aula-cloud-client`.
+- **A select that saves at once is `SaveSelect`.** It shows the choice and takes no other until the answer comes. After a refusal it shows the saved value and the error. A select of a form or of a filter is Kumo's `Select`.
 
 | Place | Kumo |
 | --- | --- |

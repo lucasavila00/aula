@@ -12,6 +12,7 @@ import { Face } from "./face.tsx";
 import { inviteErrorsParser, type PersonRow, type Role } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
+import { SaveSelect } from "./save-select.tsx";
 import type { ListSearch } from "./use-list-search.ts";
 
 type OrgProps = {
@@ -151,37 +152,50 @@ function PersonItem({
   orgName,
   person: { id, email, role, roleSet, removable },
   search: { words, shown },
+  refused,
+  onRefused,
 }: OrgProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly person: PersonRow;
   readonly search: ListSearch;
+  /** Why the server refused the last role. */
+  readonly refused: string | null | undefined;
+  readonly onRefused: (why: string | null | undefined) => void;
 }) {
   const { url } = usePage();
   const [asks, setAsks] = useState(false);
   const cancel = useAction(capabilities, "/{org}/actions/people/cancel-invitation", { org });
+  const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
+  const change = useAction(capabilities, "/{org}/actions/people/role", { org });
   const stay = { preserveScroll: true, preserveState: true };
   const give = (next: Role): void => {
     const q = shown === "" ? null : shown;
+    onRefused(null);
     void (id == null
-      ? capabilities.inertia.post("/{org}/actions/people/invite", { org }, { email, role: next, q }, stay)
-      : capabilities.inertia.post("/{org}/actions/people/role", { org }, { person: id, role: next, q }, stay));
+      ? invite.submit(
+          { email, role: next, q },
+          { ...stay, onError: (errors) => onRefused(inviteErrorsParser.parse(errors).email) },
+        )
+      : change.submit({ person: id, role: next, q }, stay));
   };
   const controls = (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-start gap-2">
         {role === "owner" ? (
           <span className="font-medium">Owner</span>
         ) : (
-          <Select
-            aria-label={`Role of ${email}`}
-            className="w-28"
-            items={GIVEN}
-            value={role}
-            onValueChange={(next) => {
-              if (next != null && next !== role) give(next);
-            }}
-          />
+          <div className="min-w-0 flex-1">
+            <SaveSelect
+              label={`Role of ${email}`}
+              width="w-28"
+              items={GIVEN}
+              value={role}
+              pending={invite.pending || change.pending}
+              onSave={give}
+              error={refused}
+            />
+          </div>
         )}
         {(id == null || removable) && (
           <span className="ml-auto flex-none">
@@ -252,6 +266,8 @@ export function MembersTable({
   readonly people: readonly PersonRow[];
   readonly search: ListSearch;
 }) {
+  // It is here and not in the row: a person who joined after the invitation gets a new row, with the id of the member.
+  const [refused, setRefused] = useState<{ email: string; why: string } | null | undefined>(null);
   return (
     <LayerCard>
       {/* Fixed columns: they stay while a person types. */}
@@ -275,6 +291,8 @@ export function MembersTable({
               orgName={orgName}
               person={person}
               search={search}
+              refused={refused?.email === person.email ? refused.why : null}
+              onRefused={(why) => setRefused(why == null ? null : { email: person.email, why })}
             />
           ))}
         </Table.Body>

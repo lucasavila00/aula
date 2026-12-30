@@ -36,9 +36,10 @@ export function RetryButton({
         variant="secondary"
         size="sm"
         icon={<ArrowClockwiseIcon size={14} aria-hidden="true" />}
-        onClick={() =>
-          void retry.submit({ run, back }, { onError: (refused) => setError(textErrorsParser.parse(refused).text) })
-        }
+        onClick={() => {
+          setError(null);
+          void retry.submit({ run, back }, { onError: (refused) => setError(textErrorsParser.parse(refused).text) });
+        }}
         loading={retry.pending}
         {...(label == null ? {} : { "aria-label": label })}
       >
