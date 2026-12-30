@@ -146,7 +146,7 @@ export function CallsTable({
           {hasPerson && <col className="w-[190px] upto640:hidden" />}
           <col className="w-[160px] upto640:hidden" />
           <col />
-          <col className="w-[150px] upto640:hidden" />
+          <col className="w-[140px] upto640:hidden" />
           <col className="w-[96px] upto640:hidden" />
           <col className="w-[90px] upto640:hidden" />
         </colgroup>
