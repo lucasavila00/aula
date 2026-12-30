@@ -3,6 +3,7 @@
 //   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
 //   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
 //   import any package, and no line names a tool;
+// - each line of `SEPARATE` (../separate.ts), which says why a crate or a package is separate, names one that exists;
 // - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
 //   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
@@ -29,6 +30,7 @@ import { expect, test } from "vitest";
 import { ENGINE_WIT } from "aula-engine/built-files";
 
 import { IMPORTS } from "../imports.ts";
+import { SEPARATE } from "../separate.ts";
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -132,6 +134,17 @@ test("each line of IMPORTS names folders that exist", () => {
         .map((to) => `${LIST}: the line of ${from} names ${to}, but this is a tool: no line can name it.`),
     ];
   });
+  expect(bad).toEqual([]);
+});
+
+test("each line of SEPARATE names a crate or a package that exists", () => {
+  const folders = [...CRATES.keys(), ...FOLDERS.filter((folder) => folder.startsWith("packages/"))];
+  const bad = Object.keys(SEPARATE)
+    .filter((name) => !folders.includes(name))
+    .map(
+      (name) =>
+        `SEPARATE (packages/dev-scripts/separate.ts): ${name} has a line, but no such crate or package exists. Delete the line.`,
+    );
   expect(bad).toEqual([]);
 });
 
