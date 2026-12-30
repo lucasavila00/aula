@@ -78,7 +78,7 @@ test("the article renders with only side, stills, splash, ui, and what its end s
     ui: shell.ui,
     strings: shell.strings,
     playback: shell.playback,
-    nextPicture: shell.nextPicture,
+    picture: shell.picture,
   };
   using _ = await renderAt("/intro/article/", "article", () => createElement(Article, { shell: only }));
   expect(document.querySelector("article h1")?.textContent).toBe("Intro");
@@ -92,7 +92,7 @@ test("the slides render with only side, slides, strings, and what their end scre
     slides: shell.slides,
     strings: shell.strings,
     playback: shell.playback,
-    nextPicture: shell.nextPicture,
+    picture: shell.picture,
   };
   using _ = await renderAt("/intro/slides/", "slides", () => createElement(Slides, { shell: only }));
   expect(document.querySelector("section.slides")?.getAttribute("aria-label")).toBe("Slides");

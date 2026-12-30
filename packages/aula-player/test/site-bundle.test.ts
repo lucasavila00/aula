@@ -97,6 +97,7 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
 const START: PageStart = {
   language: "en",
   files: "https://example.org/site/aula-mix/",
+  root: "https://example.org/site/",
   videos: {
     a: {
       localId: "a",

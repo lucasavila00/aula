@@ -343,7 +343,7 @@ export class Page implements View {
   }
 
   /** The shell of the page: this island, and what the app gives in `app`. */
-  shell(app: Pick<Shell, "slides" | "splash" | "stills" | "nextPicture" | "build">): Shell {
+  shell(app: Pick<Shell, "slides" | "splash" | "stills" | "picture" | "build">): Shell {
     return {
       mounts: { main: this.main, player: this.box, dialogs: find(this.box, ".dialogs", HTMLElement) },
       strings: this.strings,
@@ -364,7 +364,7 @@ export class Page implements View {
       },
       stills: app.stills,
       slides: app.slides,
-      nextPicture: app.nextPicture,
+      picture: app.picture,
       splash: app.splash,
       build: app.build,
     };

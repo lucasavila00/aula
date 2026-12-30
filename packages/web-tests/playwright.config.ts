@@ -13,7 +13,8 @@ const offline = 8769;
 //   media files in a page; first-screen.spec.ts: the thumbnail and the large play button;
 //   first-play.spec.ts: a page that speaks with the real voice worker;
 //   settings-menu.spec.ts; responsive.spec.ts: the layout of the
-//   page on a phone, a tablet and a desktop. spanish.spec.ts plays the site of the Spanish fixture.
+//   page on a phone, a tablet and a desktop. spanish.spec.ts plays the site of the Spanish fixture;
+//   end-screen.spec.ts: the next video at the end of a video, of its article and of its slides.
 // - "pages": the site of fixtures/pages/. Its tests put a fake voice in
 //   place of the voice worker (fake-voice.ts), so CI downloads no model.
 // - "site": the site of the fixtures, made by `aula build` in fixtures.

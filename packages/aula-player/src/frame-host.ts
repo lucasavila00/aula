@@ -92,6 +92,10 @@ export interface WebApp {
   onGo(go: (at: Paragraph) => void): void;
 }
 
+/** `after` with the full URL of its link: the frame has another origin than the web app at `origin`. */
+const atApp = (after: AfterVideo<NextVideo>, origin: string): AfterVideo<NextVideo> =>
+  after.type === "end" ? after : { ...after, next: { ...after.next, link: new URL(after.next.link, origin).href } };
+
 /** The web app that shows the window `page` in its frame, from the origin `origin`: only a message of the parent window from
  * that origin counts. It also reads the first mode at once: the first draw of the player writes the root. */
 export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventListener">, origin: string): WebApp {
@@ -115,7 +119,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
       take?.(takes);
     }
     if (message?.type === "aula-after") {
-      after = message.after;
+      after = atApp(message.after, origin);
       takeAfter?.(after);
     }
   });

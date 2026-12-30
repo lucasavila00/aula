@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
 import type { Listing, NarrationLanguage } from "aula-engine";
-import { paintNextPicture } from "../../src/after-video.ts";
+import { getVideosMemoized } from "../../src/saved/page-videos.ts";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
@@ -208,7 +208,7 @@ export function pageShell(
   const shell = page.shell({
     stills: () => stills,
     slides: () => slides,
-    nextPicture: (canvas, next, done) => paintNextPicture(capabilities, canvas, next, done),
+    picture: getVideosMemoized(capabilities).picture,
     splash: {
       settled: () => {
         settled.count += 1;

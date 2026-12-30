@@ -14,6 +14,8 @@ export interface PageStart {
   readonly language: NarrationLanguage;
   /** The absolute URL of the folder of the files of the videos: the name of a file comes after it. */
   readonly files: string;
+  /** The absolute URL of the root of a static site. Null: the page of a host, which has one video. */
+  readonly root: string | null | undefined;
   /** Each video of the page, by its `localId`. */
   readonly videos: Readonly<Record<string, PlayerVideo>>;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
@@ -38,6 +40,7 @@ export function hostStart(document: StartDocument): Start | null | undefined {
 export const hostedPage = ({ files, player }: Start): PageStart => ({
   language: player.language,
   files,
+  root: null,
   videos: { [player.localId]: player },
   live: null,
 });
@@ -47,6 +50,7 @@ export const hostedPage = ({ files, player }: Start): PageStart => ({
 export const staticPage = ({ language, files, videos, live }: PageData, document: { baseURI: string }): PageStart => ({
   language,
   files: new URL(files, siteRoot(document)).href,
+  root: siteRoot(document).href,
   videos,
   live,
 });

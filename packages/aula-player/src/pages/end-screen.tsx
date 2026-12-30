@@ -17,9 +17,10 @@ import { plainClick } from "aula-ui/plain-click";
 import { useState } from "react";
 
 import type { Shell } from "../shell.ts";
+import { paintNextPicture } from "./next-picture.ts";
 
 /** What the end screen uses. */
-export type EndScreenShell = "side" | "strings" | "playback" | "nextPicture";
+export type EndScreenShell = "side" | "strings" | "playback" | "picture";
 
 /** The box of the screen in each place. `--bar` is the height of the control bar, which stays free. `--limit` is the largest
  * width of the picture: its height fits in the box above the bar. The box of the article has the height of its content. */
@@ -97,11 +98,11 @@ function Next({
   const here = useSelector(shell.side, (side) => side.listing?.pages === true);
   const [color, setColor] = useState<string | null | undefined>(null);
   const [pale, setPale] = useState(false);
-  const { nextPicture } = shell;
+  const { picture } = shell;
   const paints = (canvas: HTMLCanvasElement | null | undefined): (() => void) =>
     canvas == null
       ? () => undefined
-      : nextPicture(canvas, next, (field) => {
+      : paintNextPicture(picture, canvas, next, (field) => {
           setColor(field.color);
           setPale(field.pale);
         });

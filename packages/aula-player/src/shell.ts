@@ -10,11 +10,10 @@
 
 import type { Readable } from "@tanstack/store";
 
-import type { NextVideo } from "aula-contract";
-
-import type { Field, ShownAfter } from "./after-video.ts";
+import type { ShownAfter } from "./after-video.ts";
 import type { BuildFacts } from "./build-facts.ts";
 import type { Listing } from "aula-engine";
+import type { Videos } from "./saved/client.ts";
 import type { TimelineChapter } from "./saved/state.ts";
 import type { UiStrings } from "./ui-catalog/index.ts";
 
@@ -92,8 +91,8 @@ export interface Shell {
   stills: () => Stills;
   /** The slides of the videos (slides.ts): their chapters and the live painting of the slide. */
   slides: () => Slides;
-  /** Paints the picture of the next video on a canvas (`paintNextPicture` of after-video.ts). */
-  nextPicture: (canvas: HTMLCanvasElement, next: NextVideo, painted: (field: Field) => void) => () => void;
+  /** Paints the picture of the next video (`picture` of saved/client.ts). */
+  picture: Videos["picture"];
   /** The view of the URL shows its content: the loading splash goes. */
   splash: { settled(): void };
   /** What made the player, in the Info dialog. */
