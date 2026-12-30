@@ -244,8 +244,6 @@ dependencies = [
 name = "aula-check"
 version = "0.1.0"
 dependencies = [
- "aula-caption",
- "aula-command",
  "aula-contract",
  "aula-diagnostic",
  "aula-mobject",
@@ -253,10 +251,8 @@ dependencies = [
  "aula-project-rules",
  "aula-scene",
  "aula-script",
- "aula-sound",
  "aula-timing",
  "aula-typescript",
- "aula-voices",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -519,6 +515,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-export"
+version = "0.1.0"
+dependencies = [
+ "aula-caption",
+ "aula-command",
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-mobject",
+ "aula-project-rules",
+ "aula-sound",
+ "aula-timing",
+ "aula-voices",
+ "serde",
+]
+
+[[package]]
 name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
@@ -672,6 +684,7 @@ dependencies = [
  "aula-command",
  "aula-contract",
  "aula-diagnostic",
+ "aula-export",
  "aula-highlight",
  "aula-media",
  "aula-mobject",

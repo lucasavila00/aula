@@ -8,6 +8,7 @@
 # aula-caption (the picture of a caption, which aula-engine and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
+# aula-export (the plan of an MP4 file: the arguments of its ffmpeg, its captions and its clips),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words),
 # aula-voices (the table of the narration languages and of the voices, and the files of each),
 # aula-music-library (the tracks of the music, and the files of their instruments),
@@ -66,6 +67,7 @@ aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-speech = { path = "crates/aula-speech" }
+aula-export = { path = "crates/aula-export" }
 aula-spoken = { path = "crates/aula-spoken" }
 aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }

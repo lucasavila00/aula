@@ -12,9 +12,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
 
-use aula_check::export::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use aula_check::sheets::{Sheet, Tile};
 use aula_contract::NarrationLanguage;
+use aula_export::plan::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use aula_mobject::shapes::square;
 use aula_narration::script::{Lexicon, VideoText};
 use aula_scene::Recording;
