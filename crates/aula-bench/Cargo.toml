@@ -21,6 +21,7 @@ path = "tests/alloc_peak.rs"
 harness = false
 
 [dependencies]
+aula-alloc.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
 aula-render.workspace = true
