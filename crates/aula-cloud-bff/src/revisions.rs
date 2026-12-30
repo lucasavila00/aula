@@ -1,7 +1,7 @@
 //! The revisions of a draft: which one a page shows, and if a newer one is ready.
 
 use aula_cloud_contract::{ReadyRevision, ShownRevision};
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_git_values::CommitId;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{Build, DraftRow, Revision, current, newest};
 use aula_cloud_store::stored::SiteFile;

@@ -1,19 +1,20 @@
 //! The answers to the frontend server: the calls of `crates/aula-cloud-s2s-contract`, and git.
 
 use std::io;
-use std::num::NonZeroU32;
 use std::sync::Arc;
 
+use aula_cloud_contract::InstallSetting;
+use aula_cloud_git_values::RepositoryId;
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
-    CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
-    SquashedBy, Tree, VersionCommits, answered,
+    CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy,
+    Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
 use aula_diagnostic::causes;
-use aula_git_server::{Head, Host, Push};
+use aula_git_server::{FileLimit, Head, Host, Push};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -181,7 +182,10 @@ impl Host for Git {
         })
     }
 
-    fn max_file_megabytes(&self) -> NonZeroU32 {
-        self.0.store.settings.now().max_file_megabytes
+    fn file_limit(&self) -> FileLimit {
+        FileLimit {
+            megabytes: self.0.store.settings.now().max_file_megabytes,
+            place: InstallSetting::MaxFileMegabytes.place(),
+        }
     }
 }

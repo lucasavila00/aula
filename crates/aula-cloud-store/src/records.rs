@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fmt::{self, Display, Formatter};
 
 use aula_cloud_contract::{DoneBy, DraftState, RunState};
-use aula_cloud_s2s_contract::{CommitId, not_in_draft};
+use aula_cloud_git_values::{CommitId, not_in_draft};
 use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;

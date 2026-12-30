@@ -50,8 +50,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-results", "crates/cached-dag"],
   },
   "crates/aula-cloud-contract": {
-    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes.",
-    imports: ["crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-git-values has the types of these.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
+  },
+  "crates/aula-cloud-git-values": {
+    why: "It has the values of git that the parts of aula-cloud give to each other: the ids, the commits, the versions, and the files with their changes. The git server, the store, the two servers and the web pages all use them, so it must know none of these, and it does not run git.",
+    imports: [],
+  },
+  "crates/aula-cloud-s2s-contract": {
+    why: "It has the calls of the frontend server of aula-cloud to its git + build server. Most calls ask what a repository has, so their data are the values of aula-cloud-git-values. The other call asks for speech: the git + build server gives the request to a speech server, and gives its answer back with the cost. aula-contract has the contract of a speech server, so the words, the cost and its header come from there.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-contract"],
   },
   "crates/aula-command": {
     why: "It turns the arguments of `aula` into a command, and does no I/O. A wrong argument is a problem that a person or an agent must correct, so it is a report of aula-diagnostic, as each other problem that aula finds. It must not use the crates that run a command: a client can then read a command line without the runtime.",
@@ -80,6 +88,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-diagnostic": {
     why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
     imports: [],
+  },
+  "crates/aula-git-server": {
+    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of aula-cloud-git-values. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the settings: the server that uses it gives it the limit of a file and the drafts.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-cloud-s2s-contract"],
   },
   "crates/aula-highlight": {
     why: "It gives the colours of source code: text goes in, and coloured lines come out. How the lines become a picture is the job of `m.Code` and of the engine, so it knows no object of aula.",
