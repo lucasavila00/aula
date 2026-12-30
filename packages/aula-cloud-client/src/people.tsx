@@ -14,8 +14,7 @@ import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import type { ListSearch } from "./use-list-search.ts";
 
-type PeopleOf = {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+type OrgProps = {
   /** The address of the organization. */
   readonly org: string;
 };
@@ -27,7 +26,10 @@ const GIVEN = { reader: "Reader", writer: "Writer", admin: "Admin" } as const sa
 const BESIDE = "upto640:hidden";
 const BELOW = "mt-1 hidden upto640:block";
 
-export function InvitePerson({ capabilities, org }: PeopleOf) {
+export function InvitePerson({
+  capabilities,
+  org,
+}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const form = useId();
   const field = useRef<HTMLInputElement>(null);
   const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
@@ -112,7 +114,8 @@ function RemoveDialog({
   person: { id, email },
   open,
   onOpenChange,
-}: PeopleOf & {
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly orgName: string;
   readonly person: { readonly id: string; readonly email: string };
   readonly open: boolean;
@@ -148,7 +151,12 @@ function PersonItem({
   orgName,
   person: { id, email, role, roleSet, removable },
   search: { words, shown },
-}: PeopleOf & { readonly orgName: string; readonly person: PersonRow; readonly search: ListSearch }) {
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly orgName: string;
+  readonly person: PersonRow;
+  readonly search: ListSearch;
+}) {
   const { url } = usePage();
   const [asks, setAsks] = useState(false);
   const cancel = useAction(capabilities, "/{org}/actions/people/cancel-invitation", { org });
@@ -238,7 +246,8 @@ export function MembersTable({
   orgName,
   people,
   search,
-}: PeopleOf & {
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly orgName: string;
   readonly people: readonly PersonRow[];
   readonly search: ListSearch;
