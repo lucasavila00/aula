@@ -1,5 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["scripts/*.ts", "vite.config.ts"],
+  "compilerOptions": {
+    // scripts/documents.ts takes the script of the mode from the code of the page.
+    "lib": ["es2024", "dom", "esnext.disposable"]
+  },
+  "include": ["scripts/*.ts", "classes.ts", "vite.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -322,7 +322,7 @@ test("the player imports Kumo only in its pages around the video, not in the box
 });
 
 test("the body of each page has the Kumo tokens of `KUMO_BODY` (ADR 37)", () => {
-  expect(readFileSync(path.join(ROOT, "packages/dev-scripts/build-cloud-images.ts"), "utf8")).toMatch(
+  expect(readFileSync(new URL(import.meta.resolve("aula-cloud-client/documents")), "utf8")).toMatch(
     /<body class="[^"]*\$\{KUMO_BODY\}"/,
   );
   for (const page of [
