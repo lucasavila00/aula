@@ -1,11 +1,11 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use aula_cloud_values::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId, Squashed};
+use crate::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId, Squashed};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::contract::Contract;
+use crate::s2s::contract::Contract;
 
 /// A call: a `POST` with the JSON of this type. The answer is the JSON of `Answer`.
 pub trait Call: Serialize + DeserializeOwned + Send + 'static {

@@ -7,8 +7,8 @@ use aula_contract::SPEECH_COST;
 use sha2::{Digest as _, Sha256};
 use ts_rs::{Config, TS, TypeVisitor};
 
-use crate::calls::{READ_FILE, ReadFile, add_calls};
-use crate::{ASK_SPEECH, AskSpeech, EMAIL, PERSON, SpeechRefusal};
+use crate::s2s::calls::{READ_FILE, ReadFile, add_calls};
+use crate::s2s::{ASK_SPEECH, AskSpeech, EMAIL, PERSON, SpeechRefusal};
 
 /// A hash of the calls, of their types and of the names of the headers: 16 hexadecimal characters. Two servers with the
 /// same one can call each other. A comment does not change it.

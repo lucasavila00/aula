@@ -22,10 +22,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
 use aula_cloud_values::SpeechResult;
+use aula_cloud_values::s2s::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_contract::{
     Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };

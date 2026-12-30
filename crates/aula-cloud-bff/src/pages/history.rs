@@ -4,9 +4,9 @@ use aula_cloud_contract::{
     DiffFrom, DiffFromKind, HistoryProps, ProjectPath, TopBarLevel, VersionChangesPath,
     VersionPath, VersionProps, VersionQuery, VideoDiffProps,
 };
-use aula_cloud_s2s_contract::VersionCommits;
 use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{VersionRow, current, newest};
+use aula_cloud_values::s2s::VersionCommits;
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;

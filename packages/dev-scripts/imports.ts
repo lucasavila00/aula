@@ -72,11 +72,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cloud-bff": {
-    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and aula-inertia sends them to the browser. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-values, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-s2s-contract has the calls to it. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows the folder of each page of a video and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did. They push as git does (aula-git-server), compare an error with the text of the build (aula-cloud-build), and give the builds the limits of their folders (cached-dag).",
+    why: "It is the one server of aula-cloud that a browser, git and an agent reach: it checks who asks, and answers. aula-cloud-contract has its pages, its actions and their paths, and aula-inertia sends them to the browser. The rows and the files are those of aula-cloud-store, which the other server uses too. A right, a role or a state is a value of aula-cloud-values, and a commit is one too. Only the other server has the repositories and makes speech, and aula-cloud-values has the calls to it too. A video starts with the record that its build wrote, and a request for speech has the form of any speech server: aula-contract has these forms. The server also serves the files of a built site, and aula-site knows the folder of each page of a video and the media type of each file. It is a mirror of aula's host: aula-cdn says which files the host has, and that a file with a hash in its name never changes. An agent asks which voices it can use, and a voice of aula costs nothing: aula-voices knows these voices. A failed request goes to the log with its causes, as aula-diagnostic writes them. The tests start the real other server (aula-cloud-git-build), because most pages show what it did. They push as git does (aula-git-server), compare an error with the text of the build (aula-cloud-build), and give the builds the limits of their folders (cached-dag).",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-contract",
-      "crates/aula-cloud-s2s-contract",
       "crates/aula-cloud-store",
       "crates/aula-cloud-values",
       "crates/aula-contract",
@@ -96,12 +95,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-inertia"],
   },
   "crates/aula-cloud-git-build": {
-    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request and speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and cached-dag has their form too. An error in the log has its causes, which aula-diagnostic writes.",
+    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-values has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request and speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and cached-dag has their form too. An error in the log has its causes, which aula-diagnostic writes.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-build",
       "crates/aula-cloud-contract",
-      "crates/aula-cloud-s2s-contract",
       "crates/aula-cloud-store",
       "crates/aula-cloud-values",
       "crates/aula-contract",
@@ -113,17 +111,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/cached-dag",
     ],
   },
-  "crates/aula-cloud-s2s-contract": {
-    why: "It has the calls of the frontend server of aula-cloud to its git + build server. Most calls ask what a repository has, so their data are the values of git in aula-cloud-values. The other call asks for speech: the git + build server gives the request to a speech server, and gives its answer back with the cost. aula-contract has the contract of a speech server, so the words, the cost and its header come from there.",
-    imports: ["crates/aula-cloud-values", "crates/aula-contract"],
-  },
   "crates/aula-cloud-store": {
     why: "It has the tables and the bucket of aula-cloud, for its two servers. A row has a state, a role or a visibility, and aula-cloud-values has these closed lists. A row also names a commit, and the same crate has the ids that are valid. The files in the bucket are what a build wrote, so their forms are those of aula-contract. The two config files have comments, which the reader of aula-contract permits. A download has a title for a person, with the name of its voice, and the activity keeps this title: aula-voices has the names. A server waits for the database and writes in its log why, and aula-diagnostic writes an error with its causes. It must not know the web pages or their paths: a page can then change, and the database does not.",
     imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-diagnostic", "crates/aula-voices"],
   },
   "crates/aula-cloud-values": {
-    why: "It has the closed lists of aula-cloud: the states, the roles with their rights, and the names of the settings. It also has the values of git: the ids, the commits, the versions, and the files with their changes. The store writes these values, the two servers decide with them, the git server reads and writes the commits, and the web pages show them. So it is below all of these and can use none of them, and a role or a commit has one meaning in the database, in a check and on a page. It does not run git.",
-    imports: [],
+    why: "It has the closed lists of aula-cloud: the states, the roles with their rights, and the names of the settings. It also has the values of git: the ids, the commits, the versions, and the files with their changes. The store writes these values, the two servers decide with them, the git server reads and writes the commits, and the web pages show them. So it is below all of these and can use none of them, and a role or a commit has one meaning in the database, in a check and on a page. It does not run git. It also has the calls between the two servers. Most calls ask what a repository has, so their data are these values. The other call asks for speech, and aula-contract has the contract of a speech server: the words, the cost and its header come from there.",
+    imports: ["crates/aula-contract"],
   },
   "crates/aula-contract": {
     why: "It has the data that aula gives to a program that it does not call: the records for a host of its videos, and the sounds in the page that a person opens after `aula speak`. It also has the form of `aula.json`, which a host reads too. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it also writes Rust types as a TypeScript file, and each crate that has such types uses it for this.",
@@ -152,8 +146,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-git-server": {
-    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-values: the store and the pages use the same ones. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the limit of a file and the drafts.",
-    imports: ["crates/aula-cloud-s2s-contract", "crates/aula-cloud-values"],
+    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-values: the store and the pages use the same ones. The requests of the git clients come through the frontend server, and aula-cloud-values also says which paths these have and which headers name the person. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the limit of a file and the drafts.",
+    imports: ["crates/aula-cloud-values"],
   },
   "crates/aula-inertia": {
     why: "It is the server half of the Inertia protocol, for any web app. The pages, the actions and the rights come from the app that uses it, so it must know nothing of aula-cloud.",

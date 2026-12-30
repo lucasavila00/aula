@@ -281,7 +281,6 @@ dependencies = [
  "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-git-build",
- "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
  "aula-contract",
@@ -362,7 +361,6 @@ dependencies = [
  "aula-cdn",
  "aula-cloud-build",
  "aula-cloud-contract",
- "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
  "aula-contract",
@@ -383,18 +381,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
-]
-
-[[package]]
-name = "aula-cloud-s2s-contract"
-version = "0.1.0"
-dependencies = [
- "aula-cloud-values",
- "aula-contract",
- "http",
- "serde",
- "sha2 0.10.9",
- "ts-rs",
 ]
 
 [[package]]
@@ -422,8 +408,11 @@ dependencies = [
 name = "aula-cloud-values"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
+ "http",
  "schemars 1.2.3",
  "serde",
+ "sha2 0.10.9",
  "ts-rs",
 ]
 
@@ -486,7 +475,6 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
- "aula-cloud-s2s-contract",
  "aula-cloud-values",
  "axum",
  "futures-util",
