@@ -19,7 +19,7 @@ import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-contract";
 import { NOTICE_FILES } from "aula-engine/built-files";
-import { nameFiles, reactCompiler } from "bundle-tools/web";
+import { nameFiles, reactCompiler } from "aula-ui/web-build";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { faviconHref } from "aula-ui/mark";
 import { PAGE_STYLE } from "aula-ui/page-tokens";

@@ -47,7 +47,7 @@
     "aula-contract": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
-    "bundle-tools": "workspace:*",
+    "aula-ui": "workspace:*",
     "checkout-program": "workspace:*",
     "fixture-videos": "workspace:*",
     "rolldown": "~1.3.2"

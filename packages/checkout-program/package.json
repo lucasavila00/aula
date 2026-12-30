@@ -24,7 +24,7 @@
     "@beff/aula-method": "workspace:*",
     "aula-contract": "workspace:*",
     "aula-engine": "workspace:*",
-    "bundle-tools": "workspace:*",
+    "aula-ui": "workspace:*",
     "example-kit": "workspace:*",
     "fixture-videos": "workspace:*"
   }

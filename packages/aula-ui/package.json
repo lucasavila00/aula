@@ -22,16 +22,22 @@
     "./mark": "./src/mark.ts",
     "./mark.svg": "./src/mark.svg",
     "./tailwind.css": "./src/app.css",
-    "./stylesheet": "./scripts/stylesheet.ts"
+    "./stylesheet": "./scripts/stylesheet.ts",
+    "./web-build": "./scripts/web-build.ts",
+    "./bundled-names": "./scripts/bundled-names.ts",
+    "./npm-licenses": "./scripts/npm-licenses.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
+    "@babel/core": "^8.1.5",
     "@cloudflare/kumo": "2.22.0",
     "@phosphor-icons/react": "2.1.10",
+    "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
+    "babel-plugin-react-compiler": "^1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5"
