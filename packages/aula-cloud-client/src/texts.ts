@@ -23,7 +23,7 @@ export type TextBox =
       readonly org: string;
       readonly address: string;
       readonly branch: string;
-      readonly thread: string;
+      readonly comment: string;
     };
 
 /** The value of a key, as JSON. */
@@ -63,7 +63,7 @@ function placeIn(box: TextBox): readonly string[] {
   if (box.kind === "issue") return [box.linkId];
   if (box.kind === "closeIssue") return [box.issue];
   if (box.kind === "comment") return box.linkId == null ? [box.branch] : [box.branch, box.linkId];
-  return [box.branch, box.thread];
+  return [box.branch, box.comment];
 }
 
 /** The thing that the text of `box` is about, in its project. A new address of the project does not change it. */

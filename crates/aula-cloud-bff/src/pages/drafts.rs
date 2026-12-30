@@ -3,9 +3,9 @@
 
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
-    CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps, CommitsQuery,
-    DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftState, DraftsQuery, OrgDraftsProps,
-    OrgPath, ProjectPath, Revision, RunRow, SearchQuery, Squashed, Thread, TopBarLevel,
+    Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
+    CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftState, DraftsQuery,
+    OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow, SearchQuery, Squashed, TopBarLevel,
     VideoDiffProps,
 };
 use aula_cloud_s2s_contract::{
@@ -158,7 +158,8 @@ pub struct DraftNow {
     /// `None` when the build of the newest revision or of the base did not pass.
     pub changes: Option<Changes>,
     pub issues: Vec<DraftIssue>,
-    pub threads: Vec<Thread>,
+    /// What `ready` says in the place of each sentence.
+    pub comments: Vec<Comment>,
     pub not_publishable: Option<NotPublishable>,
     /// Why the server does not start the build of the newest revision now.
     pub waits: Option<&'static str>,
@@ -168,6 +169,13 @@ impl DraftNow {
     /// The newest revision, and the runs of its build.
     pub fn newest(&self) -> Result<&(records::Revision, Vec<Build>), Failure> {
         self.revisions.first().ok_or_else(|| "a draft has no revision".into())
+    }
+
+    /// The revision whose videos the page shows, or the newest one when no revision is ready.
+    fn watched(&self) -> Result<&records::Revision, Failure> {
+        let ready = self.ready.as_ref().map(|(number, _)| *number);
+        let shown = self.revisions.iter().find(|(revision, _)| Some(revision.number) == ready);
+        Ok(shown.map_or(&self.newest()?.0, |(revision, _)| revision))
     }
 
     /// The site of the newest revision, when its build passed.
@@ -211,11 +219,12 @@ impl Server {
             before: &before,
         };
         let issues = self.draft_issues(project, &of, None).await?;
-        let threads = self.threads(id, branch).await?;
-        let open_threads = threads.iter().filter(|thread| thread.open).count();
+        let shown = ready.as_ref().map(|(number, passed)| (*number, &passed.site));
+        let comments = self.comments(project, branch, shown, None).await?;
+        let open_comments = comments.iter().filter(|comment| comment.open).count();
         let missing_version = missing_version(versions.first(), base.commit());
         let not_publishable =
-            not_publishable(draft, missing_version, ShownBuild::of(builds), open_threads);
+            not_publishable(draft, missing_version, ShownBuild::of(builds), open_comments);
         let waits = builds.is_empty()
             && draft.is_open()
             && project.archived.is_none()
@@ -225,7 +234,7 @@ impl Server {
             ready,
             changes,
             issues,
-            threads,
+            comments,
             not_publishable,
             versions,
             base,
@@ -288,6 +297,7 @@ pub async fn draft_page(
         org: project.org.to_string(),
         address: project.address.to_string(),
         commit: commit.to_owned(),
+        comment_commit: now.watched()?.commit.to_string(),
         shown: now.ready.as_ref().map(|(number, _)| *number),
         newest: rows.remove(0),
         older: rows,
@@ -306,7 +316,7 @@ pub async fn draft_page(
         base: now.base,
         code_changes,
         issues: now.issues,
-        threads: now.threads,
+        comments: now.comments,
         takes_comment,
         not_publishable: now.not_publishable.map(|why| why.to_string()),
         refused,

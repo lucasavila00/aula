@@ -107,7 +107,7 @@ function usePhotoLoaded(src: string | undefined) {
   return Boolean(src && (loaded === src || shownPhotos.has(src)));
 }
 
-function AvatarView({
+export function AvatarView({
   person,
   author,
   size,

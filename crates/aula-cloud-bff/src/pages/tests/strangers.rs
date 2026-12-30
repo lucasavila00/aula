@@ -178,9 +178,9 @@ impl Finance {
         let issue = json!({ "address": "finance", "localId": "bonds", "commit": main, "back": "/acme/projects/finance",
             "chapter": "one", "number": 1, "text": "Too fast." });
         assert_eq!(install.act("issue/write", issue).await.0, StatusCode::SEE_OTHER);
-        let thread = json!({ "address": "finance", "branch": "ana/more-bonds", "text": "Say who speaks.",
+        let comment = json!({ "address": "finance", "branch": "ana/more-bonds", "commit": draft, "place": null, "text": "Say who speaks.",
             "back": "/acme/projects/finance/drafts/ana/more-bonds" });
-        assert_eq!(install.act("thread/start", thread).await.0, StatusCode::SEE_OTHER);
+        assert_eq!(install.act("comment/write", comment).await.0, StatusCode::SEE_OTHER);
         let run = install.run("finance", &main).await;
         Self { install, project, main, draft, run, of_draft, site, draft_site }
     }

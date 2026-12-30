@@ -16,11 +16,22 @@ The player and the aula-cloud web app look and behave as one product.
 
 - Kumo takes the colours of aula: its tokens have the values of the page tokens. A new colour is a page token, or a `kumo-*` token with the value of one.
 - **White text is only on `--aula-accent-fill`**, which is the light accent in both modes.
+- **The contrast of what a person reads is 7:1 or more**: the words of a person, a sentence of a video, a part of it that changed or that a search found. Each other text and each icon with a meaning has 4.5:1 or more. Both hold in light and in dark. Letters on a colour, such as the letter in the picture of a person, are of the second kind: a colour of Kumo that has less gets a darker step in `app.css`.
 - A video cannot change the colours or the mode of the page. Its theme changes only its picture and its captions.
 
 ## What a person wrote about a video
 
-**An issue and a comment are drawn by one component, `FeedbackItem`**, on each page of the web app. It has one look for the text, the person, the sentence, the answers and the menu. A page gives it the data, and has no row of its own.
+**An issue and a comment are drawn by one component, `FeedbackItem`**, on each page of the web app. A page gives it the data, and has no row of its own. Each one is a card. From the top:
+
+| Part | Look |
+| --- | --- |
+| Who | A round picture with a letter for a person. A square with a robot, and the label "Agent", for an agent. The day and the revision are quiet. |
+| The words of the person | The largest text. Nothing else is in their line. |
+| The place in the video | A box of its own. One link plays the video: a play mark, the time and the title. The sentence is below it. A changed or a removed sentence looks as on the tab **Changes**. "Removed" is only for two versions that aula compared. A published video that does not have the words of an issue can have new ones in their place: the box then has the words with the label "Old sentence". A list below a video has only the time, as a button. |
+| The answers | One below the other on a line. What an answer or a publish did is a step with an icon and a word. |
+
+- A label says only what the list does not say already.
+- A long sentence is cut, with "…" where words are missing and the button **Show all**. A change and the words beside it always show, and the old and the new text show the same part. When a search finds a word in the part that is cut, all of the sentence shows.
 
 `SentencePicker` is the one part that chooses the sentence for a new one.
 

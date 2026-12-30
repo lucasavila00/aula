@@ -1,15 +1,17 @@
-// The lists of issues and of comments: a flat one, whose rows open a page, and the ones below a video, in the order of the
+// The lists of issues and of comments: a flat one, and the ones below a video, in the order of the
 // video. feedback-item.tsx draws each row.
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Text } from "@cloudflare/kumo";
-import { PlayIcon } from "@phosphor-icons/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { placeOf, startOf } from "./clock.ts";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
+import { GoTo } from "./feedback-place.tsx";
 import type { VideoParagraph } from "./generated/contract.ts";
-import { LinkRow } from "./link-row.tsx";
-import type { BelowVideo } from "./way-back.tsx";
+import { type BelowVideo, goToOf } from "./way-back.tsx";
+
+/** The space between two rows is more than between the parts of one. */
+const LIST = "m-0 flex list-none flex-col gap-4 p-0";
+const CARD = "p-6 upto640:p-4 upto640:py-5";
 
 interface ListProps {
   /** The rows have their ids. */
@@ -25,13 +27,13 @@ export function FeedbackList({
   ...row
 }: ListProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly items: readonly Feedback[] }) {
   return (
-    <LayerCard render={<ul />}>
+    <ul className={LIST}>
       {items.map((item) => (
-        <LinkRow key={item.id} as="li">
+        <LayerCard key={item.id} render={<li />} className={CARD}>
           <FeedbackItem capabilities={capabilities} {...row} item={item} />
-        </LinkRow>
+        </LayerCard>
       ))}
-    </LayerCard>
+    </ul>
   );
 }
 
@@ -61,44 +63,42 @@ function inOrder({ paragraphs }: BelowVideo, rows: readonly FeedbackAt[]) {
   return { said, lost: itemsOf(lost).map((item): OfSentence => ({ paragraph: null, items: [item] })) };
 }
 
-/** The rows of some sentences. The time of a sentence is at the left, and a click on it moves the video there. */
+/** The rows of some sentences: a card for each sentence. The time of a sentence is at the left, or above its rows on a phone,
+ * and a click on it moves the video there. */
 function Sentences({
   capabilities,
   sentences,
-  video: { narrator, way },
+  video,
   ...row
 }: ListProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly sentences: readonly OfSentence[];
   readonly video: BelowVideo;
+  /** The heading of the list says that the video does not have the sentences. */
+  readonly underLost: boolean;
 }) {
   return (
-    <LayerCard render={<ul />}>
-      {sentences.map(({ paragraph, items }) => (
-        <li
-          key={items[0]?.id}
-          className={`flex border-b border-kumo-hairline py-3 pr-4 last:border-b-0 ${paragraph == null ? "pl-15 upto640:pl-4" : ""}`}
-        >
-          {paragraph != null && (
-            <button
-              type="button"
-              aria-label={`Go to ${placeOf(paragraph, narrator)}`}
-              className="-my-3 flex w-15 flex-none cursor-pointer items-start border-0 bg-transparent py-3 pl-4 text-left text-accent tabular-nums hover:underline focus-visible:-outline-offset-4"
-              onClick={(event) => way.go(event, paragraph)}
-            >
-              {startOf(paragraph, narrator) ?? <PlayIcon aria-hidden="true" size={16} className="my-0.5" />}
-            </button>
-          )}
-          <ul className="m-0 flex min-w-0 flex-1 list-none flex-col gap-4 p-0">
-            {items.map((item) => (
-              <li key={item.id}>
-                <FeedbackItem capabilities={capabilities} {...row} item={item} />
-              </li>
-            ))}
-          </ul>
-        </li>
-      ))}
-    </LayerCard>
+    <ul className={LIST}>
+      {sentences.map(({ paragraph, items }) => {
+        const goTo = goToOf(paragraph, video);
+        return (
+          <LayerCard key={items[0]?.id} render={<li />} className={`flex gap-4 upto640:flex-col ${CARD}`}>
+            {goTo != null && (
+              <div className="w-18 flex-none pt-0.5">
+                <GoTo to={goTo} />
+              </div>
+            )}
+            <ul className="m-0 min-w-0 flex-1 list-none p-0">
+              {items.map((item) => (
+                <li key={item.id} className="border-t border-kumo-line py-6 first:border-t-0 first:pt-0 last:pb-0">
+                  <FeedbackItem capabilities={capabilities} {...row} item={item} />
+                </li>
+              ))}
+            </ul>
+          </LayerCard>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -113,7 +113,7 @@ export function FeedbackInOrder({
   readonly video: BelowVideo;
 }) {
   const { said, lost } = inOrder(list.video, rows);
-  return <Sentences capabilities={capabilities} {...list} sentences={[...lost, ...said]} />;
+  return <Sentences capabilities={capabilities} {...list} sentences={[...lost, ...said]} underLost={false} />;
 }
 
 /** The lists below a video, one for each chapter. The rows whose sentence is not in the video are first, below the heading
@@ -134,19 +134,19 @@ export function FeedbackByChapter({
   return (
     <>
       {lost.length > 0 && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <Text variant="secondary" size="sm" bold as="h3">
             <span className="text-kumo-warning">{heading}</span>
           </Text>
-          <Sentences capabilities={capabilities} {...list} sentences={lost} />
+          <Sentences capabilities={capabilities} {...list} sentences={lost} underLost />
         </div>
       )}
       {chapters.map(([number, sentences]) => (
-        <div key={number} className="flex flex-col gap-2 wrap-anywhere">
+        <div key={number} className="flex flex-col gap-3 wrap-anywhere">
           <Text variant="secondary" size="sm" bold as="h3">
             {`Chapter ${String(number)} · ${String(sentences[0]?.paragraph.title)}`}
           </Text>
-          <Sentences capabilities={capabilities} {...list} sentences={sentences} />
+          <Sentences capabilities={capabilities} {...list} sentences={sentences} underLost={false} />
         </div>
       ))}
     </>

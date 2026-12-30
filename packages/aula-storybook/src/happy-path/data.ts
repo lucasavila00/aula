@@ -1,7 +1,7 @@
 // The one data set of the aula-cloud happy path: three projects, and in "Explainer videos" one draft
 // that changes one video, and its publish as version 3. The videos are those of `videos/`, with the
 // thumbnails that `aula build` draws (build-player-site.ts), so each page shows the video that the
-// player plays. The people (team.ts) and the rest are made up. The comments, the threads, the cards and the
+// player plays. The people (team.ts) and the rest are made up. The issues, the comments, the cards and the
 // activity of the same story are in the files with these names.
 
 import changesOfDraft from "../cloud/changes/happy-path-draft.json" with { type: "json" };
@@ -66,7 +66,7 @@ import {
   videoLinkOf,
   linkIdOf,
 } from "./team.ts";
-import { finishedReview, review } from "./threads.ts";
+import { finishedReview, review } from "./comments.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. The browser tests read this data in Node, with no
@@ -419,6 +419,7 @@ export const draft = draftWith(changesOfDraft, {
   name: DRAFT,
   branch: BRANCH,
   commit: HEAD,
+  commentCommit: HEAD,
   newest: revisionOf(3, { ...pushed(2), time: TIME }, PASSED, draftLink(VIDEO)),
   older: [
     revisionOf(2, { ...pushed(1), time: "2026-12-19T13:41:00Z" }, PASSED, revisionLinkOf(2, VIDEO)),
@@ -437,7 +438,7 @@ export const draft = draftWith(changesOfDraft, {
   base: VERSION_2,
   codeChanges: CODE,
   issues: issuesOfPage(draftLink(VIDEO)),
-  threads: finishedReview,
+  comments: finishedReview(draftLink(VIDEO)),
   takesComment: true,
   waits: null,
   notPublishable: null,
@@ -452,12 +453,12 @@ export const published: BranchProps = {
   notPublishable: "the draft is published as version 3",
   takesComment: false,
 };
-export const draftNoComment: BranchProps = { ...draft, issues: [], threads: [] };
+export const draftNoComment: BranchProps = { ...draft, issues: [], comments: [] };
 export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };
 /** The draft in the review: an open comment stops the publish. */
 export const draftInReview: BranchProps = {
   ...draft,
-  threads: review,
+  comments: review(draftLink(VIDEO)),
   waits: null,
   notPublishable: "the draft has 2 open comments: close each one, then publish",
 };
@@ -527,7 +528,8 @@ export const video = (frame: string): VideoProps => ({
   issues,
   draftIssues: [],
   closed: { ...closedOfVideo, page: null },
-  threads: [],
+  comments: [],
+  otherOpenComments: 0,
   takes: "issue",
 });
 export const videoNoIssue = (frame: string): VideoProps => ({ ...video(frame), issues: [], closed: NO_CLOSED });
@@ -563,8 +565,22 @@ export const videoOfDraft = (frame: string): VideoProps => {
     issues: [],
     draftIssues: issuesOfPage(draftLink(VIDEO)),
     closed: NO_CLOSED,
-    threads: review,
+    comments: review(draftLink(VIDEO)).filter(({ place }) => place?.linkId === VIDEO),
     takes: "comment",
+  };
+};
+
+/** Three open comments are not on this video. */
+export const videoWithOtherComments = (frame: string): VideoProps => ({ ...videoOfDraft(frame), otherOpenComments: 3 });
+/** The same page after the publish: each comment is closed. */
+export const videoOfPublished = (frame: string): VideoProps => {
+  const open = videoOfDraft(frame);
+  const ofDraft = open.bar.draft;
+  return {
+    ...open,
+    bar: { ...open.bar, draft: ofDraft && { ...ofDraft, state: "published" } },
+    comments: finishedReview(draftLink(VIDEO)).filter(({ place }) => place?.linkId === VIDEO),
+    takes: null,
   };
 };
 

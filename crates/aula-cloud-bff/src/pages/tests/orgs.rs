@@ -33,7 +33,7 @@ struct Two {
     /// The run of the build of the draft.
     build: i64,
     issue: String,
-    thread: String,
+    comment: String,
 }
 
 impl Two {
@@ -55,7 +55,7 @@ impl Two {
             sqlx::query_scalar::<_, String>(query).fetch_one(database).await.unwrap()
         };
         let issue = one("SELECT id FROM issues").await;
-        let thread = one("SELECT id FROM draft_threads").await;
+        let comment = one("SELECT id FROM draft_comments").await;
 
         let server = &install.server;
         let carl = PersonId::of("carl".to_owned());
@@ -68,7 +68,7 @@ impl Two {
         let beta = server.org("beta").await.id;
         let address = Address::parse("finance").unwrap();
         assert!(server.create_project(&beta, &address, "Empty", Actor::web(&carl)).await.unwrap());
-        Self { finance, link_id, film, build, issue, thread }
+        Self { finance, link_id, film, build, issue, comment }
     }
 
     /// Each id of a thing of `acme`, and an id of the same form that nothing has.
@@ -81,7 +81,7 @@ impl Two {
             &finance.draft_site,
             &self.link_id,
             &self.issue,
-            &self.thread,
+            &self.comment,
         ];
         let none = |id: &String| {
             let first = if id.starts_with('0') { "1" } else { "0" };
@@ -131,7 +131,7 @@ impl Two {
             let of_table = sqlx::query_scalar(sqlx::AssertSqlSafe(of_table));
             let of_table: Vec<String> = of_table.fetch_all(database).await.unwrap();
             let of_acme = of_table.into_iter().filter(|row| {
-                let ids = [acme.key(), self.finance.project.as_str(), &self.issue, &self.thread];
+                let ids = [acme.key(), self.finance.project.as_str(), &self.issue, &self.comment];
                 ids.iter().any(|id| row.contains(id)) || row.contains(r#":"ana""#)
             });
             rows.extend(of_acme.map(|row| format!("{table} {row}")));
@@ -340,10 +340,15 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             "issue/close",
             json!({ "address": "finance", "issue": two.issue, "text": "No.", "back": back }),
         ),
-        ("thread/start", of_draft(json!({ "text": "Again.", "back": back }))),
         (
-            "thread/write",
-            of_draft(json!({ "thread": two.thread, "text": "Done.", "does": null, "back": back })),
+            "comment/write",
+            of_draft(json!({ "commit": draft, "place": null, "text": "Again.", "back": back })),
+        ),
+        (
+            "comment/answer",
+            of_draft(
+                json!({ "comment": two.comment, "text": "Done.", "does": null, "back": back }),
+            ),
         ),
         ("people/level", json!({ "person": "ana", "level": "write" })),
         ("run/retry", of_run.clone()),
@@ -411,9 +416,9 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
         ("download", json!({ "id": two.film.id })),
         ("issues", of_project),
         ("fixes", of_draft(json!({ "issues": [two.issue] }))),
-        ("threads", of_draft(json!({}))),
-        ("answer", of_draft(json!({ "thread": two.thread, "text": "Done." }))),
-        ("start_thread", of_draft(json!({ "text": "Say it again." }))),
+        ("comments", of_draft(json!({}))),
+        ("answer", of_draft(json!({ "comment": two.comment, "text": "Done." }))),
+        ("write_comment", of_draft(json!({ "text": "Say it again." }))),
         ("write_issue", json!({ "link": link, "text": "Slow.", "seconds": 3 })),
         ("archive", json!({ "address": "acme/finance", "id": two.issue })),
         ("make_narration_url", json!({ "org": "acme" })),

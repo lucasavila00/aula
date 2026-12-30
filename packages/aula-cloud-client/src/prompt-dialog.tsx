@@ -1,4 +1,4 @@
-// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of an issue, and of a thread of a
+// The dialog with a prompt to copy (prompts.ts): of an item of a "…" menu, of an issue, and of a comment on a
 // draft.
 import type { Capabilities } from "@beff/diy";
 import { Button, LayerDialog, Table, Text } from "@cloudflare/kumo";

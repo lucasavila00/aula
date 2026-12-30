@@ -10,6 +10,7 @@ import type {
   ActivityView,
   BranchesProps,
   BranchProps,
+  Comment,
   Card,
   CodeProps,
   CommitProps,
@@ -148,9 +149,10 @@ const {
   history: happyHistory,
   projectIssues,
   projectIssuesClosed,
+  published: publishedDraft,
   videoManyIssues,
   videoOfDraft,
-}: Record<"draft" | "draftInReview", BranchProps> & {
+}: Record<"draft" | "draftInReview" | "published", BranchProps> & {
   history: HistoryProps;
 } & Record<"videoManyIssues" | "videoOfDraft", (frame: string) => VideoProps> &
   Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
@@ -1011,14 +1013,15 @@ test("the home page has a tab for the open drafts and for the open issues of all
 
   await page.getByRole("tab", { name: "Issues, 11 open" }).click();
   await expect(page).toHaveURL(at(ISSUES));
-  const issues = page.getByRole("region", { name: "Issues", exact: true }).getByRole("listitem");
+  // The rows. A row can have a list of its own: the drafts that close it.
+  const issues = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
   await expect(issues).toHaveCount(11);
   await expect(page.getByRole("tablist", { name: "Which issues" })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search issues" }).fill("onboarding");
   await expect(issues).toHaveCount(2);
   await expect(issues.first().locator("mark")).toHaveText("onboarding");
   expect(app.visits.at(-1)).toBe(`${ISSUES}?q=onboarding`);
-  await expect(issues.first().getByRole("link", { name: /^Your First Day/ })).toHaveAttribute(
+  await expect(issues.first().getByRole("link", { name: "Play 0:41 Your First Day", exact: true })).toHaveAttribute(
     "href",
     /^\/acme\/v\/.+\?at=your-accounts\.1$/,
   );
@@ -1032,6 +1035,127 @@ test("the home page has a tab for the open drafts and for the open issues of all
   await page.getByRole("dialog").getByRole("textbox").fill("The next video says it.");
   await page.getByRole("dialog").getByRole("button", { name: "Close issue" }).click();
   expect((await closed).postDataJSON()).toMatchObject({ address: "team-onboarding", back: `${ISSUES}?q=onboarding` });
+});
+
+test("a person uses an issue with the keyboard, and a search shows the part of a sentence that is cut", async ({
+  page,
+}) => {
+  const ISSUES = "/acme/projects/finance/issues";
+  const issue = projectIssues.issues.items.find(({ at }) => at.kind === "sentence");
+  if (issue == null) throw new Error("no issue on a sentence");
+  const sentence = `${"The money goes from one bank to the next one. ".repeat(12)}The last bank keeps the reserves.`;
+  const items = [{ ...issue, paragraph: sentence }];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [ISSUES]: {
+        component: "Issues",
+        props: () => ({ ...projectIssues, issues: { ...projectIssues.issues, items } }),
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(ISSUES, server.url).href);
+  const row = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(/bank to the next one\. The …\s+Show all$/, { useInnerText: true });
+  await expect(row).not.toContainText("reserves");
+  // The order of the focus is the order of the row.
+  const all = row.getByRole("button", { name: "Show all" });
+  await row.getByRole("button", { name: `More about the issue of ${issue.person}` }).focus();
+  await page.keyboard.press("Tab");
+  await expect(row.getByRole("link", { name: /^Play \d+:\d\d / })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(all).toBeFocused();
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Enter");
+  await expect(row).toContainText("reserves");
+  const less = row.getByRole("button", { name: "Show less" });
+  await expect(less).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row).not.toContainText("reserves");
+
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  await field.fill("reserves");
+  await expect(row.locator("mark")).toHaveText("reserves");
+  await expect(row.getByRole("button", { name: /^Show/ })).toHaveCount(0);
+
+  // Each width cuts at its own place: a computer has this word already, and a phone does not.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const early = `${"The money goes from one bank to the next one. ".repeat(4)}Nobody counts it. ${sentence}`;
+  items[0] = { ...issue, paragraph: early };
+  await page.goto(new URL(ISSUES, server.url).href);
+  await expect(row).toHaveText(/The money goes …\s+Show all$/, { useInnerText: true });
+  await field.fill("counts");
+  await expect(row).toHaveText(/The last bank keeps the reserves\.$/, { useInnerText: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(row).toHaveText(/Nobody counts it\. .*…\s+Show all$/, { useInnerText: true });
+});
+
+test("a published video that has other words for an issue shows the old sentence, and does not say that it is removed", async ({
+  page,
+}) => {
+  const ISSUES = "/acme/projects/finance/issues";
+  const issue = projectIssues.issues.items.find(({ at }) => at.kind === "sentence");
+  if (issue == null) throw new Error("no issue on a sentence");
+  const items: IssuesProps["issues"]["items"] = [{ ...issue, at: { kind: "noSentence" } }];
+  const old: IssuesProps["issues"] = { ...projectIssues.issues, items };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [ISSUES]: { component: "Issues", props: () => ({ ...projectIssues, issues: old }) } },
+    () => true,
+  );
+  await page.goto(new URL(ISSUES, server.url).href);
+  const row = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
+  await expect(row).toContainText("Old sentence");
+  await expect(row).toContainText(issue.paragraph);
+  await expect(row).not.toContainText("Removed");
+  await expect(row).not.toContainText("Before: ");
+  await expect(row.getByRole("link", { name: /^Play/ })).toHaveCount(0);
+});
+
+test("a cut sentence shows each change, and the old and the new text show the same part", async ({ page }) => {
+  const [issue] = happyDraft.issues;
+  if (issue?.says == null) throw new Error("no issue with a sentence");
+  const { chapter, number, seconds } =
+    issue.says.kind === "gone" ? { chapter: "a", number: 1, seconds: 1 } : issue.says;
+  const link = "/acme/v/x";
+  const DRAFT = "/acme/projects/finance/drafts/a";
+  const far = "the money goes from one bank to the next one, and ".repeat(8);
+  const before = [
+    { text: "Red", changed: true },
+    { text: ` banks: ${far}`, changed: false },
+    { text: "nobody", changed: true },
+    { text: ` knows it: ${far}the end.`, changed: false },
+  ];
+  const after = [
+    { text: "Blue", changed: true },
+    { text: ` banks: ${far}`, changed: false },
+    { text: "everybody", changed: true },
+    { text: ` knows it: ${far}the end.`, changed: false },
+    { text: " Then it stops.", changed: true },
+  ];
+  const says = { kind: "changed", before, after, chapter, number, seconds, link } as const;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [DRAFT]: { component: "Branch", props: () => ({ ...plain(happyDraft), issues: [{ ...issue, says }] }) } },
+    () => true,
+  );
+  await page.goto(new URL(DRAFT, server.url).href);
+  await page.getByRole("tab", { name: /^Issues/ }).click();
+  const sides = page.getByRole("region", { name: "Issues", exact: true }).getByRole("paragraph");
+  const [old, now] = [sides.filter({ hasText: "Before: " }), sides.filter({ hasText: "Now: " })];
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(old.locator("mark")).toHaveText(["Red", "nobody"]);
+    await expect(now.locator("mark")).toHaveText(["Blue", "everybody", " Then it stops."]);
+    const same = [/ banks: the money .+ … .+ /, / knows it: the money .+ … .+ the end\.$/];
+    for (const side of [old, now]) await expect(side.locator("span > span", { hasText: " … " })).toHaveText(same);
+    const [first, second] = await Promise.all(
+      [old, now].map((side) => side.locator("span > span", { hasText: " … " }).allTextContents()),
+    );
+    expect(first).toEqual(second);
+  }
 });
 
 test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({
@@ -1148,6 +1272,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
       [drafts]: { component: "Branches", props: () => manyDrafts },
       [history]: { component: "History", props: () => happyHistory },
       "/acme/review": { component: "Branch", props: () => draftInReview },
+      "/acme/published": { component: "Branch", props: () => publishedDraft },
       [VIDEO_PAGE]: { component: "Video", props: () => plain(videoTypical) },
     },
     () => true,
@@ -1209,6 +1334,11 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await page.goBack();
   await expect(search).toHaveValue("nothing has this");
   await expect(options("Which comments").last()).toHaveAttribute("aria-selected", "true");
+
+  // Each comment on a published draft is closed: one list has all of them.
+  await page.goto(at("/acme/published?tab=comments"));
+  await expect(comments.getByRole("list").first().locator("> li")).toHaveCount(publishedDraft.comments.length);
+  await expect(options("Which comments")).toHaveCount(0);
 });
 
 const RUN_PAGE = "/acme/projects/demo-videos/runs/456";
@@ -2976,7 +3106,7 @@ test("the menu of an issue and of a comment has each action in words, with the k
   const issues = page.getByRole("button", { name: /^More about the issue of / });
   await eachItem(issues.first(), { "Ask agent": "Ask your agent about this issue", Close: "Close this issue" });
   // The agent can do nothing for an issue whose video is deleted.
-  await eachItem(page.getByRole("listitem").filter({ hasText: "This video is deleted" }).getByRole("button"), {
+  await eachItem(page.getByRole("listitem").filter({ hasText: "Video deleted" }).getByRole("button"), {
     Close: "Close this issue",
   });
 });
@@ -2992,7 +3122,7 @@ test("the player has the write button for the published video and an open draft,
   );
   const cases = [
     { path: VIDEO_PAGE, props: videoTypical, name: "New issue" },
-    { path: "/open", props: videoOfOpenDraft, name: "Comment" },
+    { path: "/open", props: videoOfOpenDraft, name: "Comment on the draft" },
     { path: "/published", props: videoOfPublishedDraft, name: null },
     { path: "/closed", props: videoOfClosedDraft, name: null },
   ];
@@ -3047,7 +3177,7 @@ test("no action on the page of a video loads the player again", async ({ page })
       [draft]: { component: "Video", props: ofDraft },
       "/acme/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
       "/acme/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
-      "/acme/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
+      "/acme/actions/comment/write": { component: "Video", props: answer(ofDraft), url: draft },
     },
     () => true,
   );
@@ -3171,8 +3301,158 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
 
   await open(draft);
-  await write("New comment", "Comment", "Save");
+  await write("Comment on the draft", "Comment", "Save");
+  // A comment on the next sentence: the action has the place and the revision of the page, and only the words of the person.
+  await says({ type: "aula-write", at });
+  const comment = page.getByRole("dialog", { name: "Comment on the draft" });
+  await comment.getByRole("button", { name: "The next sentence" }).click();
+  await comment.getByRole("textbox", { name: "Comment" }).fill("Say it slowly.");
+  const sent = page.waitForRequest("**/actions/comment/write");
+  await comment.getByRole("button", { name: "Save" }).click();
+  const { commit, localId, paragraphs } = videoOfOpenDraft;
+  const next = { localId, chapter: paragraphs[1]?.chapter, number: paragraphs[1]?.number };
+  expect((await sent).postDataJSON()).toMatchObject({ commit, place: next, text: "Say it slowly." });
+  await expect(comment).toHaveCount(0);
   await same(2);
+});
+
+test("a comment from the player is below its chapter, and its time is that of the voice and moves the video", async ({
+  page,
+}) => {
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    NO_SOUND,
+  );
+  if (WITH_ISSUE == null) throw new Error("the video has no second chapter");
+  const { chapter, chapterNumber, number, text: paragraph, title } = WITH_ISSUE;
+  const place = { localId: videoOfOpenDraft.localId, chapter, number };
+  const path = "/acme/projects/demo-videos/revisions/2/videos/one/a";
+  const written: Comment = {
+    ...firstOf(draftInReview.comments),
+    id: "c_1",
+    open: true,
+    text: "Say it slowly.",
+    answers: [],
+    place: {
+      linkId: videoOfOpenDraft.linkId,
+      title: videoOfOpenDraft.title,
+      chapter,
+      number,
+      paragraph,
+      // The time of another voice: the page shows the one of the voice that plays.
+      says: { revision: 2, kind: "same", chapter, number, seconds: 1, link: path },
+    },
+  };
+  const draftIssues: VideoProps["draftIssues"] = [
+    {
+      ...firstOf(videoOfDraft("").draftIssues),
+      paragraph,
+      says: { kind: "same", chapter, number, seconds: 1, link: path },
+    },
+  ];
+  let comments: Comment[] = [];
+  const props = (query: URLSearchParams): VideoProps =>
+    videoProps(media.url, { ...videoOfOpenDraft, comments, otherOpenComments: 3, draftIssues })(query);
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [path]: { component: "Video", props },
+      "/acme/actions/comment/write": {
+        component: "Video",
+        props: (query) => {
+          comments = [written];
+          return props(query);
+        },
+        url: path,
+      },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.goto(new URL(path, server.url).href);
+  const player = page.frameLocator("main iframe");
+  await expect(player.getByRole("alert")).toBeVisible();
+  const root = player.locator("html");
+  await root.evaluate((html) => {
+    window.addEventListener("message", ({ data }) => {
+      html.dataset["last"] = JSON.stringify(data);
+    });
+  });
+  const says = (message: object) =>
+    root.evaluate((_, sent) => {
+      parent.postMessage(sent, "*");
+    }, message);
+  const list = page.getByRole("region", { name: "Comments on the draft", exact: true });
+  await expect(list.getByRole("status")).toContainText("No open comment");
+  await expect(
+    list.getByRole("link", { name: "3 open comments on other parts of the draft", exact: true }),
+  ).toHaveAttribute("href", /^\/acme\/projects\/[^?]+\?tab=comments$/);
+
+  await says({ type: "aula-write", at: { chapterNumber, number } });
+  const dialog = page.getByRole("dialog", { name: "Comment on the draft" });
+  await dialog.getByRole("textbox").fill(written.text);
+  const sent = page.waitForRequest("**/actions/comment/write");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ place, text: written.text });
+  await expect(list.getByRole("heading", { name: `Chapter ${String(chapterNumber)} · ${title}` })).toBeVisible();
+  const row = list.getByRole("listitem").filter({ hasText: written.text }).first();
+  // The time at the left says the place: the row has no sentence.
+  await expect(row).not.toContainText(paragraph);
+
+  const go = list.getByRole("button", { name: /^Go to / });
+  const hears = async (): Promise<void> => {
+    expect(timeWith("aula/george")).not.toBe(timeWith("acme/zoey"));
+    for (const narrator of ["acme/zoey", "aula/george"]) {
+      await says({ type: "aula-narrator", narrator });
+      await expect(go).toHaveAccessibleName(`Go to ${timeWith(narrator)}`);
+    }
+    await root.evaluate((html) => delete html.dataset["last"]);
+    await go.click();
+    await expect(root).toHaveAttribute(
+      "data-last",
+      new RegExp(`"aula-go".*"chapterNumber":${String(chapterNumber)},"number":${String(number)}`),
+    );
+  };
+  // In a low window, a time also moves the page to the video. A button below the video goes back to the row.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 400 });
+  const issues = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
+  for (const [time, name] of [
+    [go, "Back to the comment"],
+    [issues.getByRole("button", { name: /^Go to / }), "Back to the issue"],
+  ] as const) {
+    await time.evaluate((button) => button.scrollIntoView());
+    const top = await page.evaluate(() => window.scrollY);
+    await time.click();
+    await expect.poll(async () => (await page.locator("main iframe").boundingBox())?.y).toBe(0);
+    const back = page.getByRole("button", { name, exact: true });
+    await expect(back).toBeFocused();
+    await expect(back).toBeInViewport();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
+    await expect(time).toBeFocused();
+    await expect(time).toBeInViewport();
+    await expect(back).toHaveCount(0);
+  }
+  if (size != null) await page.setViewportSize(size);
+
+  await hears();
+
+  // The closed ones are one list, where a row has its sentence.
+  comments = [{ ...written, open: false }];
+  await page.reload();
+  await expect(player.getByRole("alert")).toBeVisible();
+  await root.evaluate((html) => {
+    window.addEventListener("message", ({ data }) => {
+      html.dataset["last"] = JSON.stringify(data);
+    });
+  });
+  await tabOf(list, /^Closed/).click();
+  await expect(list).toContainText(paragraph);
+  await expect(list.getByRole("heading", { name: /^Chapter / })).toHaveCount(0);
+  await hears();
 });
 
 /** A dialog with a text box, on a page of the web app. */
@@ -3192,13 +3472,13 @@ interface TextDialog {
   otherPage?: boolean | null | undefined;
 }
 
-const threadOf = (id: string, open: boolean) => ({ ...firstOf(draftInReview.threads), id, open, archived: false });
+const commentOf = (id: string, open: boolean) => ({ ...firstOf(draftInReview.comments), id, open });
 /** A draft with two open comments and two closed ones. */
-const fourThreads: BranchProps = {
+const fourComments: BranchProps = {
   ...draftInReview,
   // An error of the build is no error of a form.
   buildErrors: [{ message: "The build failed." }],
-  threads: [threadOf("t_1", true), threadOf("t_2", true), threadOf("t_3", false), threadOf("t_4", false)],
+  comments: [commentOf("c_1", true), commentOf("c_2", true), commentOf("c_3", false), commentOf("c_4", false)],
 };
 /** Presses the item `item` of the menu "…" of an issue or of a comment. */
 const fromMenu = (item: string) => async (page: Page, at: number) => {
@@ -3225,11 +3505,11 @@ const ofVideo =
   (media, other) =>
     videoProps(media, other ? { ...props, linkId: "YW5vdGhlci12aWRlby1pZA" } : props);
 const TEXT_DRAFT = "/acme/projects/demo-videos/drafts/a?tab=comments";
-const IN_THREAD = {
+const ON_COMMENT = {
   component: "Branch",
   path: TEXT_DRAFT,
-  props: () => () => fourThreads,
-  action: "/acme/actions/thread/write",
+  props: () => () => fourComments,
+  action: "/acme/actions/comment/answer",
 } as const;
 const TEXT_DIALOGS: Record<string, TextDialog> = {
   "a new issue": {
@@ -3254,10 +3534,10 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
   "a comment on a draft": {
     component: "Branch",
     path: TEXT_DRAFT,
-    props: (_, other) => () => (other ? { ...fourThreads, branch: "another" } : fourThreads),
-    title: "New comment",
+    props: (_, other) => () => (other ? { ...fourComments, branch: "another" } : fourComments),
+    title: "Comment on the draft",
     button: "Save",
-    action: "/acme/actions/thread/start",
+    action: "/acme/actions/comment/write",
     open: async (page) => {
       const tab = page.getByRole("tab", { name: /^Comments/ });
       await expect(tab).toBeVisible();
@@ -3270,21 +3550,21 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     component: "Video",
     path: "/acme/projects/demo-videos/revisions/2/videos/one/a",
     props: ofVideo(videoOfOpenDraft),
-    title: "New comment",
+    title: "Comment on the draft",
     button: "Save",
-    action: "/acme/actions/thread/start",
+    action: "/acme/actions/comment/write",
     open: fromPlayer,
     otherPage: true,
   },
-  "an answer": { ...IN_THREAD, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
+  "an answer": { ...ON_COMMENT, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
   "the close of a comment": {
-    ...IN_THREAD,
+    ...ON_COMMENT,
     title: "Close this comment",
     button: "Close comment",
     open: fromMenu("Close"),
   },
   "a comment that opens again": {
-    ...IN_THREAD,
+    ...ON_COMMENT,
     path: `${TEXT_DRAFT}&commentsView=closed`,
     title: "Open this comment again",
     button: "Open again",
@@ -3373,7 +3653,7 @@ test("a text that the server did not take stays: the network fails, an error pag
   const { path, component, title, button, action, open } =
     TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
   const app: App = { version: "1.0.0", visits: [] };
-  const draft: Shown = { component, props: () => fourThreads };
+  const draft: Shown = { component, props: () => fourComments };
   const pages: Record<string, Shown> = { [new URL(path, "http://app.test").pathname]: draft };
   await using server = await appServer(app, pages, () => true);
   const documents = countLoads(page, () => server.url);
@@ -3409,7 +3689,7 @@ test("a text that the server did not take stays: the network fails, an error pag
 
   // The first answer that the tab gets after a deploy: the page loads in full. The page of a refusal is the answer of
   // the action. After an action that the server ran, the browser asks for the page, and gets a 409 with its URL.
-  const refusal = { ...fourThreads, errors: { text: "Not now." } };
+  const refusal = { ...fourComments, errors: { text: "Not now." } };
   for (const [version, result, text] of [
     ["1.0.1", { component, props: () => refusal, url: path, status: 200 }, "Say it slowly."],
     ["1.0.2", { ...draft, sends: { status: 303, url: path } }, ""],
@@ -3463,8 +3743,8 @@ test("the text of an open dialog stays when the page loads again with a new addr
 }) => {
   const { path, component, title, button, action, open } =
     TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
-  let address = fourThreads.address;
-  const props = () => ({ ...fourThreads, address, head: { title: address, description: null } });
+  let address = fourComments.address;
+  const props = () => ({ ...fourComments, address, head: { title: address, description: null } });
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
@@ -3493,6 +3773,43 @@ test("the text of an open dialog stays when the page loads again with a new addr
   expect((await sent).postDataJSON()).toMatchObject({ address, text: "Say it slowly." });
   await expect(dialog).toHaveCount(0);
   expect(await textKeys(page)).toEqual([]);
+});
+
+test("a comment on a draft is about the revision of the page where its dialog opened, also after a new revision", async ({
+  page,
+}) => {
+  const { path, component, title, button, action, open } =
+    TEXT_DIALOGS["a comment on a draft"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  const comment = { ...firstOf(fourComments.comments), id: "c_1", open: true };
+  const says = { revision: 4, kind: "gone" };
+  let draft: object = { ...fourComments, comments: [], commentCommit: "a".repeat(40) };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [new URL(path, "http://app.test").pathname]: { component, props: () => draft },
+      [action]: { component, props: () => draft, sends: { status: 303, url: path } },
+    },
+    () => true,
+  );
+  const dialog = page.getByRole("dialog", { name: title });
+  await page.clock.install();
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await dialog.getByRole("textbox").fill("Too fast.");
+  draft = { ...draft, commentCommit: "b".repeat(40), head: { title: "A new revision", description: null } };
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveTitle("A new revision");
+  // The answer of the save has only the comments: revision 4 came, and the other data of the page is old.
+  draft = { ...draft, comments: [{ ...comment, place: { ...comment.place, says } }] };
+  const sent = page.waitForRequest(`**${action}`);
+  await dialog.getByRole("button", { name: button }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ commit: "a".repeat(40), text: "Too fast." });
+  await expect(dialog).toHaveCount(0);
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  await expect(comments).toContainText("RemovedRevision 4");
+  await page.getByRole("button", { name: /^More about the comment of / }).click();
+  await page.getByRole("menuitem", { name: "Ask agent" }).click();
+  await expect(page.getByRole("dialog")).toContainText(", which revision 4 does not say any more.");
 });
 
 test("Sign out while a text is on its way removes the text", async ({ page }) => {
@@ -3537,7 +3854,7 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [pathname]: { component, props: () => ({ ...fourThreads, bar: { ...fourThreads.bar, user } }) },
+      [pathname]: { component, props: () => ({ ...fourComments, bar: { ...fourComments.bar, user } }) },
       "/actions/sign-out": { component: "People", props: () => people, url: "/acme/people" },
     },
     () => true,
@@ -3551,12 +3868,12 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   };
   await as("ana@example.com", "");
   await box.fill("Say it slowly.");
-  const { org, address, branch } = fourThreads;
-  const threads = fourThreads.threads.filter((thread) => thread.open).map(({ id }) => id);
-  const key = (person: string, thread: string | null | undefined): string =>
-    `aula-cloud.text/${[person, org, address, "answer", branch, thread ?? ""].map(encodeURIComponent).join("/")}`;
+  const { org, address, branch } = fourComments;
+  const comments = fourComments.comments.filter((comment) => comment.open).map(({ id }) => id);
+  const key = (person: string, comment: string | null | undefined): string =>
+    `aula-cloud.text/${[person, org, address, "answer", branch, comment ?? ""].map(encodeURIComponent).join("/")}`;
   // The newest comment is the first of the list.
-  const newest = threads.at(-1);
+  const newest = comments.at(-1);
   expect(await textKeys(page)).toEqual([key("ana@example.com", newest)]);
   await as("ben@example.com", "");
   await box.fill("Say it fast.");
@@ -3574,9 +3891,9 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   const now = await page.evaluate(() => window.performance.timeOrigin);
   const text = "Say it slowly.";
   const entries = {
-    [key("ben@example.com", "t_7")]: JSON.stringify({ text, changedAt: now - 31 * 86_400_000 }),
-    [key("ben@example.com", "t_8")]: JSON.stringify({ text }),
-    [key("ben@example.com", "t_9")]: "{",
+    [key("ben@example.com", "c_7")]: JSON.stringify({ text, changedAt: now - 31 * 86_400_000 }),
+    [key("ben@example.com", "c_8")]: JSON.stringify({ text }),
+    [key("ben@example.com", "c_9")]: "{",
     "aula-cloud.other": "{",
   };
   await page.evaluate((kept) => {
@@ -3621,9 +3938,13 @@ test("the pages of a draft have only the issues that it closes, and each has a w
   const tab = page.getByRole("region", { name: "Issues", exact: true });
   const rows = tab.getByRole("listitem");
   await expect(rows).toHaveCount(2);
-  await expect(tab.getByRole("button")).toHaveCount(0);
-  await expect(rows.last()).toContainText("Published“");
-  await expect(rows.last()).toContainText("Draft“");
+  await expect(tab.getByRole("button", { name: /^More about/ })).toHaveCount(0);
+  await expect(rows.last()).toContainText("Before: Published");
+  await expect(rows.last()).toContainText("Now: Draft");
+  await expect(rows.last().locator("mark").filter({ visible: true })).toHaveText([
+    "the limit stays the same.",
+    "no bank's limit rises.",
+  ]);
   for (const [index, { says }] of happyDraft.issues.entries()) {
     if (says == null || says.kind === "gone") throw new Error("the draft does not have the sentence");
     const link = rows.nth(index).getByRole("link", { name: clockOf(says.seconds ?? Number.NaN) });
@@ -3639,16 +3960,16 @@ test("the pages of a draft have only the issues that it closes, and each has a w
     });
   });
   const below = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
-  const times = below.getByRole("button");
+  const times = below.getByRole("button", { name: /^Go to / });
   await expect(below.getByRole("searchbox")).toHaveCount(0);
   await expect(below.getByRole("tab")).toHaveCount(0);
-  // The only buttons are the times, in the order of the video.
+  // The times are in the order of the video.
   await expect(times).toHaveCount(2);
   await times.last().click();
   await expect(player).toHaveAttribute("data-last", /"aula-go".*"number":4/);
 
   await page.goto(at(closesNone));
-  await expect(page.getByRole("region", { name: "Comments", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Comments on the draft", exact: true })).toBeVisible();
   await expect(below).toHaveCount(0);
 });
 
@@ -3673,7 +3994,7 @@ test("the list below a video changes with no load of the video, also with Back",
       },
       [draft]: {
         component: "Video",
-        props: videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads }),
+        props: videoProps(media.url, { ...videoOfOpenDraft, comments: draftInReview.comments }),
       },
       "/acme": { component: "Videos", props: () => videosManyProjects },
     },
@@ -3683,7 +4004,7 @@ test("the list below a video changes with no load of the video, also with Back",
   const players = countLoads(page, () => media.url);
   const player = page.frameLocator("main iframe");
   const issues = page.getByRole("region", { name: "Issues", exact: true });
-  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  const comments = page.getByRole("region", { name: "Comments on the draft", exact: true });
   let loads = 0;
   /** A video that loaded: marks its document. */
   const loaded = async (): Promise<void> => {

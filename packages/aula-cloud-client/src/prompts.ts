@@ -1,8 +1,9 @@
 // What a person can ask the agent about a playlist and about a video: the items of their "…" menus, and
-// the prompt of each. Then what they ask about the voices and the music, about an issue, about a thread of a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
+// the prompt of each. Then what they ask about the voices and the music, about an issue, about a comment on a draft, and about a draft, a version, a download or a run that failed. The app does none of this itself: the agent works in a clone of the project.
 
-import type { BranchProps, DownloadRow, Finding, ProjectPath, RunRow, Thread } from "./generated/contract.ts";
+import type { BranchProps, Comment, DownloadRow, Finding, ProjectPath, RunRow } from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
+import { textOfSpans } from "./sentence-cut.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -227,15 +228,25 @@ export const issuePrompt = (
   };
 };
 
-/** The prompt about an open thread of a draft. */
-export const threadPrompt = (
+/** What the comment of the prompt is on. */
+function onWhat(place: Comment["place"]): string {
+  if (place == null) return "on the whole draft";
+  const sentence = `on the sentence ${quoted(place.paragraph)} of the video ${quoted(place.title)}`;
+  if (place.says == null || place.says.kind === "same") return sentence;
+  const now = place.says.kind === "gone" ? "does not say any more" : `says as ${quoted(textOfSpans(place.says.after))}`;
+  return `${sentence}, which revision ${String(place.says.revision)} ${now}`;
+}
+
+/** The prompt about an open comment on a draft. */
+export const commentPrompt = (
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
-  { id }: Thread,
+  { id, text, place }: Comment,
 ): PromptText => ({
   title: "Ask your agent about this comment",
   text: [
-    `In the aula-cloud project with the address ${org}/${address}, read the comment ${id} on the draft ${branch} with the tool threads.`,
-    "Do what it asks in the draft and push.",
+    `In the aula-cloud project with the address ${org}/${address}, do what the comment ${id} on the draft ${branch} asks.`,
+    `The comment is ${quoted(text)}, ${onWhat(place)}.`,
+    "Read its answers with the tool comments. Correct the draft and push.",
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",
   ].join(" "),

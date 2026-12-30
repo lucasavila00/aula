@@ -4,7 +4,6 @@ import type {
   BranchesProps,
   CommitsProps,
   HistoryProps,
-  IssuesProps,
   RunRow,
   RunsProps,
 } from "../../aula-cloud-client/src/generated/contract.ts";
@@ -25,7 +24,6 @@ const {
   commitsFrom: (start: number) => CommitsProps;
   historyCodeMode: HistoryProps;
 } = await storybook("cloud/fixtures");
-const { projectIssues }: { projectIssues: IssuesProps } = await storybook("happy-path/data");
 
 const PROJECT = "/acme/projects/demo-videos";
 const RUN: RunRow = {
@@ -62,8 +60,7 @@ const runs: RunsProps = {
 const draft = branchesTypicalWriter.branches[0];
 const commit = commitsFrom(0).commits.items[0];
 const version = historyCodeMode.versions[0];
-const issue = projectIssues.issues.items.find(({ at }) => at.kind === "sentence");
-if (draft == null || commit == null || version == null || issue?.at.kind !== "sentence") throw new Error("no row");
+if (draft == null || commit == null || version == null) throw new Error("no row");
 
 /** Each list: its page, the page that its first row opens, and another link of the row. */
 const LISTS: Record<string, { component: string; props: object; opens: string; other?: string | null | undefined }> = {
@@ -79,11 +76,6 @@ const LISTS: Record<string, { component: string; props: object; opens: string; o
     props: historyCodeMode,
     opens: `${PROJECT}/history/${String(version.number)}`,
     other: `${PROJECT}/commit/${version.commit}`,
-  },
-  Issues: {
-    component: "Issues",
-    props: { ...projectIssues, issues: { ...projectIssues.issues, items: [issue] } },
-    opens: issue.at.link,
   },
 };
 
@@ -141,7 +133,7 @@ for (const [name, { component, props, opens, other }] of Object.entries(LISTS)) 
       await expect(page).toHaveURL(at(other));
       await page.goBack();
     }
-    if (name === "Runs" || name === "Issues") {
+    if (name === "Runs") {
       await row.getByRole("button", { name: /^More about/ }).click();
       await expect(page.getByRole("menu")).toBeVisible();
       await page.keyboard.press("Escape");

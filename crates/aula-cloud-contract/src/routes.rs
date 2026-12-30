@@ -124,13 +124,13 @@ aula_inertia::routes! {
             => DOWNLOADS(path: ProjectPath, query: DownloadsQuery) -> DownloadsProps;
         get "/{org}/projects/{address}/downloads/{download}" => DOWNLOAD(path: DownloadPath);
 
-        // The issues of the published videos, and the threads of the drafts.
+        // The issues of the published videos, and the comments on the drafts.
         page "/{org}/issues" => ORG_ISSUES(path: OrgPath, query: ListQuery) -> OrgIssuesProps;
         page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: IssuesQuery) -> IssuesProps;
         action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
         action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue);
-        action "/{org}/actions/thread/start" => START_THREAD(path: OrgPath, body: StartThread);
-        action "/{org}/actions/thread/write" => WRITE_MESSAGE(path: OrgPath, body: WriteMessage);
+        action "/{org}/actions/comment/write" => WRITE_COMMENT(path: OrgPath, body: WriteComment);
+        action "/{org}/actions/comment/answer" => ANSWER_COMMENT(path: OrgPath, body: AnswerComment);
 
         // The activity.
         page "/{org}/activity" => ACTIVITY(path: OrgPath, query: ActivityQuery) -> ActivityProps;

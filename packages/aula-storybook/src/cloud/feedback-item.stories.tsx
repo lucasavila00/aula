@@ -5,6 +5,7 @@ import type { Feedback } from "../../../aula-cloud-client/src/feedback-item.tsx"
 import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "../../../aula-cloud-client/src/feedback-list.tsx";
 import { type BelowVideo, useWayBack } from "../../../aula-cloud-client/src/way-back.tsx";
 import { NARRATOR, PARAGRAPHS } from "../happy-path/paragraphs.ts";
+import { spansOf } from "../happy-path/spans.ts";
 import { ADDRESS, ANA, BEN, CLARA, VIDEO_TITLE } from "../happy-path/team.ts";
 
 import { storyCapabilities } from "./inertia.tsx";
@@ -28,6 +29,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const SENTENCE = "Above that line, money was uninsured.";
+/** A long sentence with a change at its end: a row has only the words beside the change. */
+const LONG =
+  "These deposit networks split one large balance into pieces at many banks, each under that bank's own limit. The money spreads out, and ";
+const change = spansOf(`${LONG}the limit stays the same.`, `${LONG}no bank's limit rises.`);
 const row = (id: string, text: string, more?: Partial<Feedback> | null | undefined): Feedback => ({
   id: `${id}-6b1d-4e8a-a3f7-2c90d5e41b86`,
   org: "acme",
@@ -60,9 +65,13 @@ const issues: readonly Feedback[] = [
   }),
   row("00000003", "The video does not say this sentence any more.", {
     place: {
-      video: { title: VIDEO_TITLE, lost: "The video does not have the sentence any more" },
+      video: { title: VIDEO_TITLE },
       sentence: { kind: "said", text: SENTENCE },
     },
+    menu: issueMenu,
+  }),
+  row("00000008", "The project does not have the video any more.", {
+    place: { video: { title: VIDEO_TITLE, deleted: true }, sentence: { kind: "says", text: SENTENCE } },
     menu: issueMenu,
   }),
   row("00000004", "A person closed this one.", {
@@ -74,7 +83,8 @@ const issues: readonly Feedback[] = [
         person: ANA,
         platform: "web",
         time: "2026-12-20T09:00:00.000Z",
-        did: "closed it",
+        did: "close",
+        revision: null,
       },
     ],
   }),
@@ -87,13 +97,13 @@ const issues: readonly Feedback[] = [
       video,
       sentence: {
         kind: "changed",
-        before: { name: "Published", text: "The money spreads out, and the limit stays the same." },
-        after: { name: "Draft", text: "The money spreads out, and no bank's limit rises." },
+        before: { name: "Published", spans: change.before },
+        after: { name: "Draft", spans: change.after },
       },
     },
   }),
   row("00000007", "The draft that closes this one removes its sentence.", {
-    place: { video: { title: VIDEO_TITLE }, sentence: { kind: "gone", text: SENTENCE, by: "The draft" } },
+    place: { video: { title: VIDEO_TITLE }, sentence: { kind: "gone", text: SENTENCE, by: "Draft" } },
   }),
 ];
 
@@ -109,7 +119,8 @@ const comments: readonly Feedback[] = [
         person: ANA,
         platform: "mcp",
         time: "2026-12-19T15:00:00.000Z",
-        did: "closed it in revision 3",
+        did: "close",
+        revision: 3,
       },
       {
         kind: "text",
@@ -117,7 +128,8 @@ const comments: readonly Feedback[] = [
         person: CLARA,
         platform: "web",
         time: "2026-12-19T15:10:00.000Z",
-        did: "opened it again",
+        did: "open",
+        revision: null,
       },
     ],
   }),
@@ -127,8 +139,8 @@ const comments: readonly Feedback[] = [
       video,
       sentence: {
         kind: "changed",
-        before: { name: "Revision 1", text: SENTENCE },
-        after: { name: "Revision 3", text: "Above that line, people could lose their money." },
+        before: { name: "Revision 1", spans: change.before },
+        after: { name: "Revision 3", spans: change.after },
       },
     },
     menu: commentMenu,
@@ -139,13 +151,21 @@ const comments: readonly Feedback[] = [
     place: { video: { title: VIDEO_TITLE }, sentence: { kind: "gone", text: SENTENCE, by: "Revision 3" } },
     menu: commentMenu,
   }),
+  row("00000015", "I could not read all of this.", {
+    revision: 3,
+    place: { video, sentence: { kind: "says", text: `${LONG}no bank's limit rises. ${LONG}no bank pays more.` } },
+    menu: commentMenu,
+  }),
   row("00000014", "The music is too loud in all the videos.\n\nCan we have it at half the level?", {
+    person: "maximiliana.featherstonehaugh-cholmondeley@international-training.acme.test",
+    platform: "mcp",
+    place: "whole draft",
     revision: 2,
     menu: commentMenu,
   }),
 ];
 
-/** The rows of a list that is not below a video: a row with the sentence is a link. */
+/** The rows of a list that is not below a video: the time and the title are a link. */
 export const Issues: Story = {
   render: () => <FeedbackList capabilities={storyCapabilities} codeMode={false} items={issues} />,
 };
@@ -153,7 +173,9 @@ export const IssuesDark: Story = { ...Issues, globals: { ...WIDE, mode: "dark" }
 export const IssuesPhone: Story = { ...Issues, globals: { viewport: { value: "phone375", isRotated: false } } };
 /** With code mode on, and a text in the search. */
 export const IssuesSearch: Story = {
-  render: () => <FeedbackList capabilities={storyCapabilities} codeMode words={["sentence"]} items={issues} />,
+  render: () => (
+    <FeedbackList capabilities={storyCapabilities} codeMode words={["limit", "rises", "networks"]} items={issues} />
+  ),
 };
 
 /** The comments on a draft: the last one is on the whole draft. */
@@ -164,12 +186,14 @@ export const CommentsDark: Story = { ...Comments, globals: { ...WIDE, mode: "dar
 export const CommentsPhone: Story = { ...Comments, globals: { viewport: { value: "phone375", isRotated: false } } };
 
 const [first, , , fourth] = PARAGRAPHS.filter(({ chapterNumber }) => chapterNumber === 3);
-const [changed, gone] = [issues[5], issues[6]];
+const [changed, gone] = [issues[6], issues[7]];
+const below = ({ place }: Feedback): Feedback["place"] =>
+  place == null || place === "whole draft" ? null : { sentence: place.sentence };
 const rows = [
   { item: row("00000021", "Too fast.", { menu: issueMenu }), at: first },
   { item: row("00000022", "Say who insures it.", { person: BEN, menu: issueMenu }), at: first },
-  ...(changed == null ? [] : [{ item: { ...changed, place: { sentence: changed.place?.sentence } }, at: fourth }]),
-  ...(gone == null ? [] : [{ item: { ...gone, place: { sentence: gone.place?.sentence } }, at: null }]),
+  ...(changed == null ? [] : [{ item: { ...changed, place: below(changed) }, at: fourth }]),
+  ...(gone == null ? [] : [{ item: { ...gone, place: below(gone) }, at: null }]),
 ];
 
 function BelowTheVideo({ chapters }: { readonly chapters: boolean }) {
@@ -177,7 +201,7 @@ function BelowTheVideo({ chapters }: { readonly chapters: boolean }) {
   const list = {
     codeMode: false,
     rows,
-    video: { paragraphs: PARAGRAPHS, narrator: NARRATOR, way } satisfies BelowVideo,
+    video: { paragraphs: PARAGRAPHS, narrator: NARRATOR, way, row: "issue" } satisfies BelowVideo,
   };
   return chapters ? (
     <FeedbackByChapter capabilities={storyCapabilities} {...list} lost="Lost its sentence" />

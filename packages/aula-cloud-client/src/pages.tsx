@@ -142,7 +142,7 @@ import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
-import { NewThreadDialog } from "./new-thread-dialog.tsx";
+import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
@@ -1303,6 +1303,7 @@ export function Branch({
   newest,
   older,
   shown,
+  commentCommit,
   state,
   closed,
   version,
@@ -1319,7 +1320,7 @@ export function Branch({
   notPublishable,
   refused,
   issues,
-  threads,
+  comments,
   takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
@@ -1327,7 +1328,7 @@ export function Branch({
   const ended = bar.archived || state === "closed";
   const { author, time, check } = newest;
   const build = buildState(check, ended);
-  const openComments = threads.filter((thread) => thread.open).length;
+  const openComments = comments.filter((comment) => comment.open).length;
   const tabs = viewTabs(url, bar.codeMode, commitCount, [
     { id: "revisions", label: "Revisions" },
     {
@@ -1471,8 +1472,7 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch, threads, takesComment }}
-              belowVideo={false}
+              draft={{ org, address, branch, commentCommit, state, comments, takesComment }}
             />
           ) : view === "issues" ? (
             <DraftIssues capabilities={capabilities} codeMode={bar.codeMode} draft={{ org, address, state, issues }} />
@@ -2307,8 +2307,8 @@ function DraftLine({
 }
 
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
- * video in a frame, then its issues and, on a draft, first its comments. Each video gets a new frame. The address
- * bar keeps the app's URL. */
+ * video in a frame, then its issues or, on a draft, the comments on it and the issues that the draft closes. Each
+ * video gets a new frame. The address bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
@@ -2318,7 +2318,8 @@ export function Video({
   issues,
   draftIssues,
   closed,
-  threads,
+  comments,
+  otherOpenComments,
   takes,
   share,
   ...video
@@ -2333,7 +2334,7 @@ export function Video({
   const way = useWayBack();
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
-  const paragraph = paragraphs[at];
+  const above = { paragraphs, narrator, way };
   const project = quoted(bar.up?.project ?? address);
   // The link to share is that of the published video. A video of a draft or of a version is at a commit.
   const names = {
@@ -2392,7 +2393,7 @@ export function Video({
       }}
       below={
         <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
-          {draft == null ? (
+          {draft == null || bar.draft == null ? (
             <VideoIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
@@ -2401,15 +2402,23 @@ export function Video({
               archived={bar.archived}
               issues={issues}
               closed={closed}
-              video={{ paragraphs, narrator, way }}
+              video={{ ...above, row: "issue" }}
             />
           ) : (
             <div className="flex flex-col gap-8">
               <DraftComments
                 capabilities={capabilities}
                 codeMode={bar.codeMode}
-                draft={{ org, address, branch: draft, threads, takesComment: takes != null }}
-                belowVideo
+                draft={{
+                  org,
+                  address,
+                  branch: draft,
+                  commentCommit: video.commit,
+                  state: bar.draft.state,
+                  comments,
+                  takesComment: takes != null,
+                }}
+                below={{ video: { ...above, row: "comment" }, otherOpen: otherOpenComments }}
               />
               <DraftVideoIssues
                 capabilities={capabilities}
@@ -2417,7 +2426,7 @@ export function Video({
                 org={org}
                 address={address}
                 issues={draftIssues}
-                video={{ paragraphs, narrator, way }}
+                video={{ ...above, row: "issue" }}
               />
             </div>
           )}
@@ -2436,14 +2445,11 @@ export function Video({
           onOpenChange={setWriting}
         />
       ) : (
-        <NewThreadDialog
+        // The URL has the revision: its commit is always the same.
+        <NewCommentDialog
           capabilities={capabilities}
-          org={org}
-          address={address}
-          branch={draft}
-          linkId={video.linkId}
-          place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
-          field={field}
+          draft={{ org, address, branch: draft, commit: video.commit }}
+          on={{ video, narrator, at, onAt: setAt, field }}
           open={writing}
           onOpenChange={setWriting}
         />

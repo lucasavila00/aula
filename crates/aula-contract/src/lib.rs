@@ -835,6 +835,7 @@ pub enum ChapterPart {
 
 /// Some words of the old or of the new text of a paragraph.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 pub struct ChangeSpan {
     /// The words, with their spaces.
     pub text: String,

@@ -225,7 +225,7 @@ impl From<VisibilityColumn> for Visibility {
 }
 
 /// Locks the row of the project `id` until the end of the transaction, and gives the project, when it is not archived
-/// now. A publish, a close, a message of a thread and an undo take it, so each one sees what the others wrote.
+/// now. A publish, a close, a comment, its answer and an undo take it, so each one sees what the others wrote.
 pub async fn lock(
     change: &mut PgConnection,
     id: &ProjectId,

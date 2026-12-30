@@ -13,7 +13,7 @@
 //!
 //! The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
 //! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`RunErrors`), `warnings`
-//! (`RunWarnings`), `issues` (`ProjectIssues`) and `threads` (`DraftThreads`).
+//! (`RunWarnings`), `issues` (`ProjectIssues`) and `comments` (`DraftComments`).
 //!
 //! # Change a page or an action
 //!
@@ -273,27 +273,43 @@ pub struct CloseIssue {
     pub back: String,
 }
 
-/// Starts a thread of a draft.
+/// A sentence of a video of one build, which an action names with the commit of the build.
 #[derive(Deserialize, TS)]
-pub struct StartThread {
+#[serde(rename_all = "camelCase")]
+pub struct SentenceOf {
+    /// The `localId` of the video, in that build.
+    pub local_id: String,
+    /// The id of the chapter.
+    pub chapter: String,
+    /// The number of the paragraph in the chapter. The first is 1.
+    pub number: usize,
+}
+
+/// Writes a comment on a draft.
+#[derive(Deserialize, TS)]
+pub struct WriteComment {
     pub address: String,
     pub branch: String,
+    /// The commit of the revision that the person watches.
+    pub commit: String,
+    /// The sentence that the comment is on, in that revision. Null: the comment is on the whole draft.
+    pub place: Option<SentenceOf>,
     pub text: String,
     /// The page to show again, with each refusal: that of the draft or that of a video of the draft.
     pub back: String,
 }
 
-/// Writes a message in a thread of a draft.
+/// Answers a comment on a draft, closes it or opens it again.
 #[derive(Deserialize, TS)]
-pub struct WriteMessage {
+pub struct AnswerComment {
     pub address: String,
     pub branch: String,
-    /// The id of the thread.
-    pub thread: String,
+    /// The id of the comment.
+    pub comment: String,
     pub text: String,
-    /// What the message does to the thread. Null: it is an answer.
-    pub does: Option<ThreadChange>,
-    /// The page to show again, as in `StartThread`.
+    /// What the answer does to the comment. Null: it is only an answer.
+    pub does: Option<CommentChange>,
+    /// The page to show again, as in `WriteComment`.
     pub back: String,
 }
 
@@ -1176,7 +1192,7 @@ data! {
         #[ts(optional = nullable)]
         pub address: Option<String>,
     }
-    /// Why the server refused the text of an issue, of its close or of a thread.
+    /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
         pub text: String,
     }
@@ -1550,14 +1566,24 @@ data! {
         /// Null: the draft has no build that passed, or the paragraph is of another version of the video.
         pub says: Option<DraftSays>,
     }
-    /// What a draft says in the place of the paragraph of an issue. `chapter` and `number` are the place of the
-    /// paragraph in the draft, `seconds` is its time with the first narrator of the video, and `link` plays the draft from there.
+    /// What a revision of a draft says in the place of the paragraph of an issue or of a comment. `chapter` and `number` are the
+    /// place of the paragraph in the revision, and `link` plays the revision from there. `seconds` is its time with the voice
+    /// `narrator` of the call, or with the first narrator of the video. It is null when the build has no times for this voice.
+    #[derive(JsonSchema)]
     #[serde(tag = "kind")]
     pub enum DraftSays {
         /// The same paragraph.
         Same { chapter: String, number: usize, seconds: Option<f64>, link: String },
-        /// This paragraph.
-        Changed { text: String, chapter: String, number: usize, seconds: Option<f64>, link: String },
+        /// Another paragraph. `before` is the paragraph of the issue or of the comment, and `after` is the one that is there now:
+        /// each has its text in parts, and the words that the other one does not have are `changed`.
+        Changed {
+            before: Vec<ChangeSpan>,
+            after: Vec<ChangeSpan>,
+            chapter: String,
+            number: usize,
+            seconds: Option<f64>,
+            link: String,
+        },
         /// Nothing.
         Gone,
     }
@@ -1582,46 +1608,79 @@ data! {
         pub issues: Page<OpenIssue>,
     }
 
-    // The threads of the drafts.
-    /// A thread of a draft, with its messages in the order of time. The first one starts it.
+    // The comments on the drafts.
+    /// A comment on a draft, with its answers.
     #[derive(JsonSchema)]
-    pub struct Thread {
+    pub struct Comment {
         /// The id: a UUID. Code mode shows its first 8 characters.
         pub id: String,
-        /// An open thread stops the publish. An archived one is not open.
+        /// An open comment stops the publish of the draft.
         pub open: bool,
-        /// The agent that wrote it took it back.
-        pub archived: bool,
-        pub messages: Vec<Message>,
+        /// What the person wrote.
+        pub text: String,
+        /// The person who wrote it, or the person whose agent wrote it.
+        pub person: String,
+        pub platform: Platform,
+        /// The time of the comment (ISO 8601).
+        pub time: String,
+        /// The number of the revision that the person watched.
+        pub revision: i64,
+        /// The sentence that the comment is on. Null: the comment is on the whole draft.
+        pub place: Option<CommentPlace>,
+        /// The answers, the oldest first.
+        pub answers: Vec<CommentAnswer>,
     }
-    /// A message of a thread.
+    /// The sentence of a comment.
     #[derive(JsonSchema)]
-    pub struct Message {
+    pub struct CommentPlace {
+        /// The linkId of the video in aula.json: the same video in each revision, also with a new localId.
+        pub link_id: String,
+        /// The title of the video in `revision`.
+        pub title: String,
+        /// The id of the chapter of the sentence in `revision`.
+        pub chapter: String,
+        /// The number of the sentence in the chapter, in `revision`. The first is 1.
+        pub number: usize,
+        /// The sentence that the narrator said in `revision`.
+        pub paragraph: String,
+        /// What the newest revision that is ready says there. On the page of a video: what the revision of the page says. Null: no
+        /// revision is ready.
+        pub says: Option<RevisionSays>,
+    }
+    /// What a revision says in the place of the sentence of a comment.
+    #[derive(JsonSchema)]
+    pub struct RevisionSays {
+        /// The number of the revision.
+        pub revision: i64,
+        #[serde(flatten)]
+        pub says: DraftSays,
+    }
+    /// An answer to a comment, or why a person or an agent closed it or opened it again.
+    #[derive(JsonSchema)]
+    pub struct CommentAnswer {
         /// The person, or the person whose agent wrote it.
         pub person: String,
         pub platform: Platform,
         /// ISO 8601.
         pub time: String,
         pub text: String,
-        /// The number of the newest revision of the draft at that time.
-        pub revision: i64,
-        /// The commit of that revision.
-        pub commit: String,
-        /// What it did to the thread: `open` for the message that started it or opened it again. Null: an
-        /// answer.
-        pub did: Option<ThreadChange>,
+        /// What it did to the comment. Null: it is only an answer.
+        pub did: Option<CommentChange>,
+        /// The number of the revision that did what the comment asks: an agent closed it with its commit. Null: a person closed
+        /// it, or it did not close.
+        pub revision: Option<i64>,
     }
     /// Where a person did something: on a page (`web`), or through their agent with a tool (`mcp`).
     #[derive(Copy, Deserialize, JsonSchema)]
     pub enum Platform { Web, Mcp }
-    /// What a message does to its thread.
-    #[derive(Deserialize, JsonSchema)]
-    pub enum ThreadChange { Close, Open }
-    /// The `structuredContent` of the tool `threads`.
+    /// What an answer does to its comment.
+    #[derive(Copy, Deserialize, JsonSchema)]
+    pub enum CommentChange { Close, Open }
+    /// The `structuredContent` of the tool `comments`.
     #[derive(JsonSchema)]
-    pub struct DraftThreads {
-        /// The open threads of the draft, the oldest first.
-        pub threads: Page<Thread>,
+    pub struct DraftComments {
+        /// The open comments on the draft, the oldest first.
+        pub comments: Page<Comment>,
     }
 
     // The cards of the videos in a chat.
@@ -1807,6 +1866,9 @@ data! {
         pub older: Vec<Revision>,
         /// The number of the revision of `current`.
         pub shown: Option<i64>,
+        /// The commit of the revision that a new comment on the page is about: `shown`, or the newest one when no revision is
+        /// ready.
+        pub comment_commit: String,
         pub state: DraftState,
         /// Who closed the draft. Null: it is not closed.
         pub closed: Option<DoneBy>,
@@ -1833,8 +1895,8 @@ data! {
         pub code_changes: Option<CodeChanges>,
         /// The issues that the publish of the draft closes or closed, in the order of the videos of the project.
         pub issues: Vec<DraftIssue>,
-        /// All the threads of the draft, the oldest first. An open one stops Publish.
-        pub threads: Vec<Thread>,
+        /// All the comments on the draft, the oldest first. An open one stops Publish.
+        pub comments: Vec<Comment>,
         /// Whether a person can write on the draft: it is open, and its project is not archived.
         pub takes_comment: bool,
         /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
@@ -2229,8 +2291,10 @@ data! {
         pub draft_issues: Vec<DraftIssue>,
         /// The closed issues of the video. None on the page of a draft.
         pub closed: ClosedIssues,
-        /// The threads of the draft of the page, the oldest first. None without a draft.
-        pub threads: Vec<Thread>,
+        /// On the page of a draft: the comments on this video, the oldest first.
+        pub comments: Vec<Comment>,
+        /// On the page of a draft: the number of the open comments on its other videos and on the whole draft.
+        pub other_open_comments: usize,
         /// What a person can write on the video: an issue on a published video, or a comment on an open draft. Null:
         /// nothing.
         pub takes: Option<Writing>,

@@ -12,7 +12,7 @@ export function Marked({
   if (words == null || words.length === 0) return text;
   return partsOf(text, words).map((part, at) =>
     part.found ? (
-      <mark key={at} className="rounded-xs bg-kumo-warning/35 text-kumo-default">
+      <mark key={at} className="rounded-xs bg-kumo-warning/18 text-kumo-default">
         {part.text}
       </mark>
     ) : (

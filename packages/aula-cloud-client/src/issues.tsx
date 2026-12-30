@@ -8,8 +8,9 @@ import { useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
-import { type Feedback, FeedbackItem, type FeedbackSentence } from "./feedback-item.tsx";
+import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "./feedback-list.tsx";
+import type { FeedbackSentence } from "./feedback-place.tsx";
 import type { BranchProps, DraftIssue, OpenIssue, VideoProps } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageButton } from "./page-button.tsx";
@@ -69,7 +70,7 @@ export function useClosing(
           );
         }}
       >
-        <div className="max-h-32 overflow-y-auto">
+        <div className="max-h-48 overflow-y-auto">
           <FeedbackItem
             capabilities={capabilities}
             codeMode={false}
@@ -206,11 +207,11 @@ function draftSentence({ paragraph, says }: DraftIssue): FeedbackSentence {
   if (says?.kind === "changed") {
     return {
       kind: "changed",
-      before: { name: "Published", text: paragraph },
-      after: { name: "Draft", text: says.text },
+      before: { name: "Published", spans: says.before },
+      after: { name: "Draft", spans: says.after },
     };
   }
-  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: "The draft" } : { kind: "says", text: paragraph };
+  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: "Draft" } : { kind: "says", text: paragraph };
 }
 
 /** The place of the sentence in the draft. Null: the draft does not have it, or it is not known. */
@@ -268,7 +269,7 @@ export function DraftVideoIssues({
   const heading = "Issues that the draft closes";
   return (
     <section aria-label={heading} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-      <ListHead heading={heading}>{video.way.button}</ListHead>
+      <ListHead heading={heading} />
       <FeedbackInOrder
         capabilities={capabilities}
         codeMode={codeMode}

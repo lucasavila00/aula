@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT \"commit\" FROM draft_messages WHERE thread = $1 AND did = 'open'\n           ORDER BY id DESC LIMIT 1",
+  "query": "SELECT \"commit\" FROM draft_comment_messages WHERE comment = $1 AND did = 'open'\n           ORDER BY id DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "draft_messages",
+            "table": "draft_comment_messages",
             "name": "commit"
           }
         }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "87e2c2f48d406b570a93ae56b128fea5d7efd4de7984377c37c6233a1466f7c1"
+  "hash": "9ceb610eb394b7da2fa0dc899be82b1d31625f7aee072e693b772cda890abe3e"
 }

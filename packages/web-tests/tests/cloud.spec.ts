@@ -1601,7 +1601,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });
     await player.locator(".play").click();
     await expect(player).toHaveAttribute("data-playback", "playing");
-    await press(frame.getByRole("button", { name: "Comment", exact: true }), frame);
+    await press(frame.getByRole("button", { name: "Comment on the draft", exact: true }), frame);
     await expect(player).toHaveAttribute("data-playback", "paused");
     // The text box is in the place of the row.
     const row = card.getByRole("link", { name: "Review and publish", exact: true });
@@ -1618,7 +1618,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await send.click();
     await expect(row).toBeVisible();
     await expect(player).toHaveAttribute("data-playback", "paused");
-    const start = `Start a thread on the draft "two columns" with this comment on "Two Columns", chapter "A bank in two columns" ("${sentence}"):`;
+    const start = `Write this comment on the draft "two columns" on "Two Columns", at ${time} with the voice ${VOICE.id} ("${sentence}"):`;
     expect(log.messages).toEqual([{ role: "user", text: `${start}\n\nSay what equity is.\n\n${link}` }]);
     expect(log.context).toHaveLength(1);
     expect(log.context[0]?.replace(/^\d\d:\d\d:\d\d /, "")).toBe(
@@ -1755,7 +1755,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A published draft takes no comment.
     const player = draft.frameLocator("iframe");
-    await expect(player.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
+    await expect(player.getByRole("button", { name: "Comment on the draft", exact: true })).toHaveCount(0);
   });
 
   await step("a card plays the video in the chat, from the app only; the code of the video calls no tool", async () => {
@@ -3389,7 +3389,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(publish).toBeEnabled();
         await page.getByRole("tab", { name: "Comments", exact: true }).click();
         await expect(page.getByText("No open comment", { exact: true })).toBeVisible();
-        const started = page.getByRole("dialog", { name: "New comment" });
+        const started = page.getByRole("dialog", { name: "Comment on the draft" });
         await page.getByRole("button", { name: "New comment" }).click();
         await started.getByRole("textbox", { name: "Comment" }).fill("Is the title right?");
         await started.getByRole("button", { name: "Save" }).click();
@@ -3424,13 +3424,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await page.goto(video);
         const player = page.frameLocator("iframe");
         await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
-        await press(player.getByRole("button", { name: "Comment", exact: true }), player);
+        await press(player.getByRole("button", { name: "Comment on the draft", exact: true }), player);
         const text = started.getByRole("textbox", { name: "Comment" });
         await expect(text).toBeFocused();
-        // The dialog has the chapter of the paragraph and no time: each reader can hear another voice.
-        await expect(started).toContainText(
-          /Video "Two Columns by Bob", chapter "A bank in two columns": "A bank owns loans\..*"/,
-        );
+        const sentence = started.getByRole("group", { name: "Sentence" });
+        await expect(sentence).toContainText(/\d+:\d\d.*A bank in two columns.*“A bank owns loans\..*”/);
         await page.keyboard.type("Say what a loan is.");
         // The dialog leaves the video free.
         await expect(player.locator(".play")).toBeInViewport();
@@ -3439,14 +3437,19 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await started.getByRole("button", { name: "Save" }).click();
         await expect(started).toHaveCount(0);
         await expect(page).toHaveURL(video);
-        await expect(comments).toContainText(
-          /Video "Two Columns by Bob", chapter "A bank in two columns": .*\n?Say what a loan is\./,
-        );
+        // The text has only the words of the person. The row has the revision, the time and the sentence as data.
+        const below = page.getByRole("region", { name: "Comments on the draft", exact: true });
+        await expect(below.getByText("Say what a loan is.", { exact: true })).toBeVisible();
+        await expect(below).toContainText("Revision 2");
+        await expect(below.getByRole("button", { name: /^Go to \d+:\d\d$/ })).toBeVisible();
         await expect(player.locator("main")).toHaveAttribute("data-working", "false");
         await page.goto(`${ORG}/projects/finance/drafts/bob/columns`);
         await expect(publish).toBeDisabled();
         await page.getByRole("link", { name: "1 open comment", exact: true }).click();
         await expect(comments).toContainText("Say what a loan is.");
+        await expect(comments).toContainText(
+          /Revision 2.*Say what a loan is\..*\d+:\d\d\s*Two Columns by Bob.*A bank owns loans\./,
+        );
         await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
         await page.getByRole("menuitem", { name: "Close" }).click();
         await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");

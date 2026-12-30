@@ -1,6 +1,5 @@
-// The dialog with a text box: a person writes an issue on a video or starts a thread of a draft from the
-// player, or says why they close an issue, or close a thread or open it again. The server refuses an empty
-// text, and the reason shows at the field. The browser keeps a text that is not sent (texts.ts).
+// The dialog with a text box: a person writes an issue on a video or a comment on a draft, answers a comment, or
+// says why they close an issue, or close a comment or open it again. The server refuses an empty text, and the reason shows at the field. The browser keeps a text that is not sent (texts.ts).
 import type { Capabilities } from "@beff/diy";
 import { InputArea, LayerDialog } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
@@ -32,9 +31,9 @@ export interface Sent {
 /** The options of a post from the page of a video. It reads only the issues again: a new `frame` starts the
  * video again. */
 export const ONLY_ISSUES = { only: ["issues"], preserveScroll: true, preserveState: true };
-/** The options of a post about a thread of a draft, from the page of the draft or of its video. An open thread
- * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video does not have it. */
-export const ONLY_THREADS = { ...ONLY_ISSUES, only: ["threads", "notPublishable"] };
+/** The options of a post about a comment on a draft, from the page of the draft or of its video. An open comment
+ * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video has `otherOpenComments`. */
+export const ONLY_COMMENTS = { ...ONLY_ISSUES, only: ["comments", "otherOpenComments", "notPublishable"] };
 
 /** The form with the text box. It starts with the text that the browser keeps for `textKey`, and then it has its own text.
  * The key in the storage stays the same while the dialog is open: the page can load again with a new address of the

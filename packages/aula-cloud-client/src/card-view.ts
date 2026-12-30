@@ -92,17 +92,11 @@ function timeOf({ paragraph, narrator }: Heard): string {
 const writingOf = (card: Card): "issue" | "comment" =>
   card.kind === "commit" && card.draft != null ? "comment" : "issue";
 
-/** The message of the person that asks the agent to write `text`: an issue, or a comment on a draft. A thread stores its
- * line, so its place has no time. */
+/** The message of the person that asks the agent to write `text`: an issue, or a comment on a draft. */
 function writingMessage(card: Card, heard: Heard, text: string): string {
-  const { paragraph } = heard;
-  const thread = card.kind === "commit" && card.draft != null ? card.draft.name : null;
-  const place = `"${card.title}", ${thread == null ? timeOf(heard) : `chapter "${paragraph.title}"`} ("${paragraph.text}"):`;
-  const start =
-    thread == null
-      ? `Write this issue on ${place}`
-      : `Start a thread on the draft "${thread}" with this comment on ${place}`;
-  return `${start}\n\n${text}\n\n${card.link}`;
+  const what = card.kind === "commit" && card.draft != null ? `comment on the draft "${card.draft.name}"` : "issue";
+  const place = `"${card.title}", ${timeOf(heard)} ("${heard.paragraph.text}")`;
+  return `Write this ${what} on ${place}:\n\n${text}\n\n${card.link}`;
 }
 
 /** The line that tells the agent where the video of `card` paused. */

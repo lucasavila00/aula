@@ -135,7 +135,8 @@ fn push_span(spans: &mut Vec<ChangeSpan>, text: &str, changed: bool) {
 }
 
 /// The spans of `before` and those of `after`: the words out of their longest common subsequence are changed.
-fn word_spans(before: &str, after: &str) -> (Vec<ChangeSpan>, Vec<ChangeSpan>) {
+#[must_use]
+pub fn word_spans(before: &str, after: &str) -> (Vec<ChangeSpan>, Vec<ChangeSpan>) {
     let old = words_of(before);
     let new = words_of(after);
     let diff = similar::TextDiff::from_slices(&old, &new);

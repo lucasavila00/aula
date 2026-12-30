@@ -13,10 +13,11 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import type { Issue } from "../../../aula-cloud-client/src/page-texts.ts";
 import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
+import { spansOf } from "./spans.ts";
 import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 /** The paragraph `number` of the chapter `chapterNumber`. */
-function paragraphOf(chapterNumber: number, number: number) {
+export function paragraphOf(chapterNumber: number, number: number) {
   const found = PARAGRAPHS.find((one) => one.chapterNumber === chapterNumber && one.number === number);
   if (found == null)
     throw new Error(`the video has no paragraph ${String(number)} in chapter ${String(chapterNumber)}`);
@@ -119,7 +120,7 @@ export const issuesOfPage = (link: string): readonly DraftIssue[] => {
       title: VIDEO_TITLE,
       says: {
         kind: "changed",
-        text: changed.text,
+        ...spansOf(noLimitRises.paragraph, changed.text),
         chapter: changed.chapter,
         number: 4,
         seconds: changed.starts[NARRATOR],
@@ -265,7 +266,7 @@ export const tenOfDraft = (link: string): readonly DraftIssue[] =>
       index % 3 === 2
         ? { kind: "gone" }
         : index % 3 === 1
-          ? { kind: "changed", text: `Now, slowly: ${issue.paragraph}`, ...place }
+          ? { kind: "changed", ...spansOf(issue.paragraph, `Now, slowly: ${issue.paragraph}`), ...place }
           : { kind: "same", ...place };
     return { ...issue, linkId: `video-${String(video)}`, title, says };
   });

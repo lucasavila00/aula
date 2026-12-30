@@ -21,7 +21,7 @@ export const ENGLISH_CATALOG = {
     mute: "Mute",
     volume: "Volume",
     captions: "Captions",
-    comment: "Comment",
+    comment: "Comment on the draft",
     issue: "New issue",
     settings: "Settings",
     fullscreen: "Full screen",

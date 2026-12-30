@@ -154,9 +154,8 @@ export const Issues: Story = { args: draft, play: showTab(/^Issues/) };
 export const TenIssues: Story = { args: draftTenIssues, play: showTab(/^Issues/) };
 export const IssuesOfPublished: Story = { args: published, play: showTab(/^Issues/) };
 export const NoIssue: Story = { args: draftNoComment, play: showTab(/^Issues/) };
-/** Nobody writes on a published draft. The agent took one comment back. */
+/** Nobody writes on a published draft. All its comments are closed, in one list. */
 export const CommentsOfPublished: Story = { args: published, play: showComments };
-export const CommentsOfPublishedWithClosed: Story = { args: published, play: showClosed };
 export const NoComment: Story = { args: draftNoComment, play: showComments };
 /** The menu of an open comment. */
 export const CommentMenuOpen: Story = {

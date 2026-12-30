@@ -102,12 +102,12 @@ The query says which items of the page show ([ADR 48](../adr/48-each-state-has-o
 | `<org>`, with no sign-in | `cursor` | |
 | `<org>/drafts`, `P/history` | `q` | |
 | `P/drafts` | `q`, `view` | `open`, `published`, `closed` |
-| `P/drafts/<branch>` | `tab`, `commentsQ`, `commentsView` | `tab`: `changes`, `videos`, `revisions`, `comments`, `issues`, `commits`, `runs`. `commentsView`: `open`, `closed`. |
+| `P/drafts/<branch>` | `tab`, `commentsQ`, `commentsView` | `tab`: `changes`, `videos`, `revisions`, `comments`, `issues`, `commits`, `runs`. `commentsView`: `open`, `closed`. A published draft has one list of comments, and does not use it. |
 | `P/history/<version>` | `tab` | `changes`, `videos`, `commits`, `runs` |
 | `<org>/issues` | `q`, `cursor` | |
 | `P/issues` | `q`, `view`, `cursor` | `open`, `closed` |
 | A published video, or a video of a version | `q`, `view`, `cursor`, for its issues | `open`, `closed` |
-| A video of a draft | `commentsQ`, `commentsView` | `open`, `closed` |
+| A video of a draft | `commentsQ`, `commentsView`, for the comments on this video | `open`, `closed`. A published draft does not use it. |
 | `<org>/activity` | `q`, `view`, `cursor` | `mine`, `all` |
 | `<org>/narration` | `q`, `person`, `cursor` | `person`: all the people, or the [id](stored-data.md#people) of one |
 | `<org>/people`, `<org>/runs`, `P/runs` | `q`, `cursor` | |

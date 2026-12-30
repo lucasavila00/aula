@@ -168,7 +168,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
 | `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a narration URL that was made or expired. Only old rows have these actions. |
 
-A kind and its fields never change and are never removed, because rows have them: an action that needs other data gets a new kind, such as `projectRenamedV2`.
+A kind and its fields are never removed, because rows have them, and a new name of one needs a migration of the rows. An action that needs other data gets a new kind, such as `projectRenamedV2`.
 
 ### `tasks`
 
@@ -387,38 +387,47 @@ One row for each issue in the list of a draft. Only the MCP tool `fixes` changes
 
 The primary key is (`project`, `branch`, `issue`).
 
-### `draft_threads`
+### `draft_comments`
 
-One row for each thread of a draft: what a person wrote about the draft, and the answers. A draft with an open thread cannot be published. A row is never deleted.
+One row for each comment on a draft: on a sentence of one of its videos, or on the whole draft. A draft with an open comment cannot be published. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. Code mode shows its first 8 characters: `#3f2a91c4`. |
 | `project` | `TEXT` | No | `<project>` |
 | `branch` | `TEXT`, foreign key of `drafts` with `project` | No | `<draft>` |
-| `open` | `BOOLEAN` | No | `true`: the thread is open. `false`: it is closed. It is what the last message of the thread with a `did` says. |
-| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the thread that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). The thread then stops no publish and takes no message. It is null for each other thread. |
+| `open` | `BOOLEAN` | No | `true`: the comment is open. `false`: it is closed. It is what the last message of the comment with a `did` says. |
+| `archived_at` | `TIMESTAMPTZ` | Yes | The time when an agent took back the comment that it wrote ([ADR 55](../adr/55-an-agent-can-undo-only-its-own-action.md)). The comment then stops no publish and takes no answer, and no page and no tool shows it. It is null for each other comment. |
+| `"commit"` | `TEXT` | No | The `<commit>` of the revision that the person watched. In a comment from before this column, it is the newest commit of the draft at the time of the comment. |
+| `link_id` | `TEXT` | Yes | `<link id>` of the video of the sentence. |
+| `chapter` | `TEXT` | Yes | The id of the chapter of the sentence in that revision. |
+| `number` | `BIGINT` | Yes | The number of the sentence in its chapter. The first is 1. |
+| `paragraph` | `TEXT` | Yes | The sentence that the narrator said, with its text in the text file. |
 
-Index `draft_threads_draft` on `project`, `branch`.
+The last four are all there, or all null: the comment is then on the whole draft. A comment from before these columns is on the whole draft, and its text can start with a line that says the sentence.
 
-### `draft_messages`
+Index `draft_comments_draft` on `project`, `branch`.
 
-One row for each message of a thread. The first message of a thread starts it. A row never changes and is never deleted: the messages are the history of the thread.
+The database does not have what a later revision says there. aula-cloud finds the sentence each time in the revision that it shows ([ADR 54](../adr/54-a-comment-closes-only-when-someone-says-so.md)). When the sentence is not there, it compares the two revisions of the video: they say what is in its place.
+
+### `draft_comment_messages`
+
+One row for each text of a comment: the comment itself, then its answers. A row never changes and is never deleted: the messages are the history of the comment.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `id` | `BIGINT`, primary key | No | The order of the messages. A higher id is a newer message. |
-| `thread` | `TEXT`, foreign key of `draft_threads` | No | The id of the thread. |
+| `id` | `BIGINT`, primary key | No | The order of the messages. A higher id is a newer message. The first one of a comment is what the person wrote. |
+| `comment` | `TEXT`, foreign key of `draft_comments` | No | The id of the comment. |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person wrote it on a page. `mcp`: their agent wrote it with a tool. |
 | `at` | `TIMESTAMPTZ` | No | The time of the message. |
-| `text` | `TEXT` | No | The text. It is not empty, and has 10,000 characters or less. |
-| `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. |
-| `did` | `TEXT` | Yes | `open`: the message started the thread, or opened it again. `close`: it closed the thread. It is null for an answer. |
+| `text` | `TEXT` | No | The text. It is not empty, and has 10,000 characters or less. It does not have the sentence. |
+| `"commit"` | `TEXT` | No | The `<commit>` that was the newest one of the draft at that time. An agent closes a comment only with a newer one than that of the last `open`. |
+| `did` | `TEXT` | Yes | `open`: the message started the comment, or opened it again. `close`: it closed the comment. It is null for an answer. |
 
-Index `draft_messages_thread` on `thread`.
+Index `draft_comment_messages_comment` on `comment`.
 
-A message is written only while the draft is open. A new thread and a publish at the same time cannot both succeed.
+A message is written only while the draft is open. A new comment and a publish at the same time cannot both succeed.
 
 ### `s2s`
 

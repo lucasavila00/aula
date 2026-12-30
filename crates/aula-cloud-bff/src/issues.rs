@@ -20,7 +20,9 @@ use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
+use aula_site::snapshot::{
+    Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs, word_spans,
+};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
@@ -32,6 +34,65 @@ use crate::pages::view::video_at;
 use crate::paging::page;
 use crate::server::Server;
 use crate::sites::Said;
+
+/// The sentence of an issue or of a comment, in the build that the person watched.
+pub struct Sentence {
+    /// The `linkId` of its video.
+    pub link_id: String,
+    /// The id of its chapter.
+    pub chapter: String,
+    /// Its number in the chapter. The first is 1.
+    pub number: i64,
+    pub paragraph: String,
+}
+
+impl Sentence {
+    /// The sentence `number` of the chapter `chapter` of the video that says `said`. `None`: the video has no such sentence.
+    pub fn of(said: &Said, chapter: &str, number: usize) -> Option<Self> {
+        let paragraph = paragraph_at(&said.video, chapter, number)?;
+        let (link_id, number) = (said.link_id.clone(), i64::try_from(number).ok()?);
+        Some(Self { link_id, chapter: chapter.to_owned(), number, paragraph })
+    }
+
+    /// Its place in `video`, which is its video.
+    fn find(&self, video: &SnapshotVideo) -> Option<Place> {
+        let number = usize::try_from(self.number).unwrap_or_default();
+        find_paragraph(video, &self.chapter, number, &self.paragraph)
+    }
+
+    /// The place in `video` that has the sentence now, and what it says. `before` is the same video in a build that says the
+    /// sentence. The sentence is where its text is, also after a move. With no such text, it is the one that the diff of the
+    /// two builds has in its place. When `before` says the text two or more times, the diff is first: the text alone does not
+    /// say which one it is. `None`: the sentence is gone.
+    fn now(
+        &self,
+        before: Option<&SnapshotVideo>,
+        video: &SnapshotVideo,
+    ) -> Option<(Place, String)> {
+        let instead =
+            || before.and_then(|before| paragraph_instead(before, self.find(before)?, video));
+        let same = || Some((self.find(video)?, self.paragraph.clone()));
+        let times = before.map_or(0, |before| {
+            paragraphs(before).iter().filter(|(_, text)| *text == self.paragraph).count()
+        });
+        if times > 1 { instead().or_else(same) } else { same().or_else(instead) }
+    }
+}
+
+/// The revision of a draft that a page shows, for what it says in the place of a sentence.
+pub struct InRevision<'a> {
+    pub project: &'a Project,
+    pub branch: &'a str,
+    pub revision: i64,
+    /// The voice of the times. `None`: the first narrator of each video.
+    pub narrator: Option<&'a str>,
+}
+
+/// The time of the paragraph at `place` with the voice `narrator`. `None`: the build has no times for this voice.
+fn seconds_at(said: &Said, narrator: Option<&str>, place: Place) -> Option<f64> {
+    let (_, starts) = voice_of(said, narrator).ok()?;
+    Some(starts.paragraphs[place.chapter][place.number - 1])
+}
 
 /// A row of `issues`.
 struct Row {
@@ -49,10 +110,18 @@ struct Row {
 }
 
 impl Row {
+    fn sentence(&self) -> Sentence {
+        Sentence {
+            link_id: self.link_id.clone(),
+            chapter: self.chapter.clone(),
+            number: self.number,
+            paragraph: self.paragraph.clone(),
+        }
+    }
+
     /// The place of its paragraph in `video`, which is its video.
     fn find(&self, video: &SnapshotVideo) -> Option<Place> {
-        let number = usize::try_from(self.number).unwrap_or_default();
-        find_paragraph(video, &self.chapter, number, &self.paragraph)
+        self.sentence().find(video)
     }
 
     /// The issue, with its place in `said`, which is its video, and its time with the voice `narrator`. No name: the first
@@ -61,12 +130,10 @@ impl Row {
         let place = || {
             let said = said?;
             let place = self.find(&said.video)?;
-            let times = voice_of(said, narrator).ok();
             Some(IssuePlace {
                 chapter: said.video.chapters[place.chapter].id.clone(),
                 number: place.number,
-                seconds: times
-                    .map(|(_, starts)| starts.paragraphs[place.chapter][place.number - 1]),
+                seconds: seconds_at(said, narrator, place),
             })
         };
         OpenIssue { place: place(), issue: self.issue() }
@@ -198,8 +265,8 @@ macro_rules! listed_issues {
 pub enum Takes {
     /// An issue: it is the published video.
     Issue,
-    /// A thread: it is a video of an open draft.
-    Thread,
+    /// A comment: it is a video of an open draft.
+    Comment,
     /// Nothing, and why.
     Nothing(&'static str),
 }
@@ -209,7 +276,7 @@ impl Takes {
     pub const fn writing(&self) -> Option<Writing> {
         match self {
             Self::Issue => Some(Writing::Issue),
-            Self::Thread => Some(Writing::Comment),
+            Self::Comment => Some(Writing::Comment),
             Self::Nothing(_) => None,
         }
     }
@@ -222,7 +289,7 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
     }
     match draft.map(DraftRow::state) {
         None => Takes::Issue,
-        Some(DraftState::Open) => Takes::Thread,
+        Some(DraftState::Open) => Takes::Comment,
         Some(DraftState::Published) => {
             Takes::Nothing("the draft is published: nobody writes on it")
         }
@@ -232,7 +299,7 @@ pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
     }
 }
 
-/// The text of an issue, of a message on a draft, or of the close of an issue: not empty, and 10,000 characters or
+/// The text of an issue, of its close, of a comment on a draft or of an answer: not empty, and 10,000 characters or
 /// less.
 pub struct WrittenText(String);
 
@@ -256,9 +323,11 @@ impl WrittenText {
 
 /// An issue to write.
 pub struct NewIssue<'a> {
+    /// The commit of the version that the person watched.
     pub commit: &'a CommitId,
-    pub chapter: &'a str,
-    pub number: usize,
+    /// A sentence of that version.
+    pub sentence: Sentence,
+    pub video_title: String,
     pub text: &'a WrittenText,
     pub by: Actor<'a>,
 }
@@ -746,30 +815,12 @@ impl Server {
         let replaced = self.texts_of(&with_issues(replaced, &rows)).await?;
         let says = |row: &Row| {
             site?;
-            let said = draft.get(&row.link_id);
-            let at = |said: &Said, Place { chapter: index, number, .. }: Place| {
-                let page = self.revision_link(project, branch, revision, &said.video.id);
-                let chapter = said.video.chapters[index].id.clone();
-                let link = video_at(&page, &chapter, Some(number));
-                let times = voice_of(said, None).ok();
-                let seconds = times.map(|(_, starts)| starts.paragraphs[index][number - 1]);
-                (chapter, number, seconds, link)
-            };
-            if let Some((said, place)) = said.and_then(|said| Some((said, row.find(&said.video)?)))
-            {
-                let (chapter, number, seconds, link) = at(said, place);
-                return Some(DraftSays::Same { chapter, number, seconds, link });
-            }
             let before = base.get(&row.link_id);
-            let before = before.and_then(|before| Some((before, row.find(before)?)));
-            let instead = before.zip(said).and_then(|((before, place), said)| {
-                let (place, text) = paragraph_instead(before, place, &said.video)?;
-                let (chapter, number, seconds, link) = at(said, place);
-                Some(DraftSays::Changed { text, chapter, number, seconds, link })
-            });
+            let revision = InRevision { project, branch, revision, narrator: None };
+            let says = self.says(&revision, &row.sentence(), draft.get(&row.link_id), before);
             let main = replaced.get(&row.link_id);
-            let had = before.is_some() || main.and_then(|main| row.find(main)).is_some();
-            instead.or_else(|| had.then_some(DraftSays::Gone))
+            let had = [before, main].into_iter().flatten().any(|video| row.find(video).is_some());
+            Some(says).filter(|says| had || !matches!(says, DraftSays::Gone))
         };
         // A video that the draft removes is only in the base.
         let titles = self.titles(&project.id, &[site, before.base()], link_ids_of(&rows)).await?;
@@ -779,7 +830,11 @@ impl Server {
             .into_iter()
             .map(|row| {
                 let at = videos.iter().position(|video| video.link_id == row.link_id);
-                let place = draft.get(&row.link_id).and_then(|said| row.find(&said.video));
+                let before = base.get(&row.link_id);
+                let now = draft
+                    .get(&row.link_id)
+                    .and_then(|said| row.sentence().now(before, &said.video));
+                let place = now.map(|(place, _)| place);
                 let place = place.map(|Place { chapter, number, .. }| (chapter, number));
                 let (title, says) = (titles.of(&row.link_id), says(&row));
                 ((at.unwrap_or(usize::MAX), place), DraftIssue { title, says, issue: row.issue() })
@@ -789,20 +844,40 @@ impl Server {
         Ok(issues.into_iter().map(|(_, issue)| issue).collect())
     }
 
-    /// Writes an issue on a paragraph of the video that says `said`, of the build of a commit, and gives its id. `None` when
-    /// the video has no such paragraph.
+    /// What the revision `of` says in the place of `sentence`. `said` is its video in the revision, and `before` the same video in a
+    /// build that says the sentence.
+    pub fn says(
+        &self,
+        of: &InRevision<'_>,
+        sentence: &Sentence,
+        said: Option<&Said>,
+        before: Option<&SnapshotVideo>,
+    ) -> DraftSays {
+        let Some(said) = said else { return DraftSays::Gone };
+        let video = &said.video;
+        let Some((place, text)) = sentence.now(before, video) else { return DraftSays::Gone };
+        let page = self.revision_link(of.project, of.branch, of.revision, &video.id);
+        let (chapter, number) = (video.chapters[place.chapter].id.clone(), place.number);
+        let link = video_at(&page, &chapter, Some(number));
+        let seconds = seconds_at(said, of.narrator, place);
+        if text == sentence.paragraph {
+            DraftSays::Same { chapter, number, seconds, link }
+        } else {
+            let (before, after) = word_spans(&sentence.paragraph, &text);
+            DraftSays::Changed { before, after, chapter, number, seconds, link }
+        }
+    }
+
+    /// Writes an issue on a sentence of a published video, and gives its id.
     pub async fn write_issue(
         &self,
         project: &Unarchived<Project>,
-        said: &Said,
         issue: NewIssue<'_>,
-    ) -> Result<Option<String>, Failure> {
-        let NewIssue { commit, chapter, number, text, by } = issue;
+    ) -> Result<String, Failure> {
+        let NewIssue { commit, sentence, video_title, text, by } = issue;
         let commit = commit.as_str();
-        let Some(paragraph) = paragraph_at(&said.video, chapter, number) else { return Ok(None) };
-        let video_title = said.video.title.clone();
         let platform = by.column();
-        let (id, number) = (Uuid::new_v4().to_string(), i64::try_from(number)?);
+        let id = Uuid::new_v4().to_string();
         let mut change = self.store.database.begin().await?;
         sqlx::query!(
             r#"INSERT INTO issues
@@ -810,10 +885,10 @@ impl Server {
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())"#,
             id,
             project.id.key(),
-            said.link_id,
-            chapter,
-            number,
-            paragraph,
+            sentence.link_id,
+            sentence.chapter,
+            sentence.number,
+            sentence.paragraph,
             commit,
             text.as_str(),
             by.person.key(),
@@ -824,7 +899,7 @@ impl Server {
         let created = Action::IssueCreated(on_video(project, video_title, &id));
         record(&mut change, by, &created).await?;
         change.commit().await?;
-        Ok(Some(id))
+        Ok(id)
     }
 
     /// Closes an issue of a project. `text` is why `person` closes it. An issue that is closed does not change.

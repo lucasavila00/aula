@@ -2,12 +2,14 @@
 
 use std::time::Duration;
 
+use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::database::open;
 use aula_cloud_store::settings::Secrets;
 use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Refused, Store};
 use serde_json::json;
+use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
 use tokio::time::sleep;
 use url::Url;
@@ -69,9 +71,9 @@ async fn a_database_of_the_first_file_keeps_its_rows() {
     sqlx::raw_sql(OLD_ROWS).execute(&mut old).await.unwrap();
     let rows = "SELECT concat_ws(' ', (SELECT count(*) FROM people), (SELECT count(*) FROM projects),
         (SELECT count(*) FROM drafts), (SELECT count(*) FROM versions), (SELECT count(*) FROM builds),
-        (SELECT count(*) FROM runs), (SELECT count(*) FROM draft_messages))";
+        (SELECT count(*) FROM runs))";
     let before: String = sqlx::query_scalar(rows).fetch_one(&mut old).await.unwrap();
-    assert_eq!(before, "1 1 3 1 3 4 1");
+    assert_eq!(before, "1 1 3 1 3 4");
     old.close().await.unwrap();
 
     let database = open(&url, &password).await.unwrap();
@@ -89,6 +91,80 @@ async fn a_database_of_the_first_file_keeps_its_rows() {
             "published 1 b1 ana 01 Add bonds"
         ]
     );
+}
+
+/// Comments of the form before the file `0011_comments.sql`: one with an answer and a push after it, one that is closed and open
+/// again, and one that its agent took back.
+const OLD_COMMENTS: &str = "
+    INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+    INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+    INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance');
+    INSERT INTO drafts (project, branch, name) VALUES ('p', 'loans', 'Loans');
+    INSERT INTO revisions (project, branch, number, commit, subject, pushed_at) VALUES
+      ('p', 'loans', 1, 'o1', 'Add loans', '2026-12-01'), ('p', 'loans', 2, 'o2', 'Fix loans', '2026-12-03');
+    INSERT INTO draft_threads (id, project, branch, open, archived_at) VALUES
+      ('answered', 'p', 'loans', TRUE, NULL), ('closed', 'p', 'loans', FALSE, NULL),
+      ('taken back', 'p', 'loans', TRUE, '2026-12-05');
+    INSERT INTO draft_messages (thread, person, platform, at, text, commit, did) VALUES
+      ('answered', 'ana', 'web', '2026-12-02', E'Video \"Loans\", chapter \"One\": \"Hello.\"\nSlower.', 'o1', 'open'),
+      ('closed', 'ana', 'web', '2026-12-02', 'Louder.', 'o1', 'open'),
+      ('taken back', 'ana', 'mcp', '2026-12-04', 'Hello.', 'o2', 'open'),
+      ('answered', 'ana', 'mcp', '2026-12-04', 'How slow?', 'o2', NULL),
+      ('closed', 'ana', 'mcp', '2026-12-04', 'Done.', 'o2', 'close'),
+      ('closed', 'ana', 'web', '2026-12-04', 'Not yet.', 'o2', 'open'),
+      ('closed', 'ana', 'web', '2026-12-04', 'Yes.', 'o2', 'close');
+    INSERT INTO activity (org, at, person, platform, action)
+      SELECT 'acme', '2026-12-04', 'ana', 'web', jsonb_build_object('kind', kind, 'project', 'p',
+        'projectName', 'Finance', 'branch', 'loans', 'draftName', 'Fix the thread', 'thread', 'closed')
+      FROM (VALUES ('threadStarted'), ('threadClosed'), ('threadReopened'), ('threadArchived')) AS new (kind);
+    INSERT INTO activity (org, at, person, platform, action) VALUES ('acme', '2026-12-04', 'ana', 'web',
+      '{\"kind\":\"draftPushed\",\"project\":\"p\",\"projectName\":\"Finance\",\"branch\":\"loans\",\"draftName\":\"Loans\"}');
+";
+
+#[tokio::test]
+async fn each_old_comment_keeps_its_texts_and_gets_its_revision() {
+    let databases = Databases::new().await;
+    let url = databases.url("057");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(10, &mut old).await.unwrap();
+    sqlx::raw_sql(OLD_COMMENTS).execute(&mut old).await.unwrap();
+    let messages = async |database: &mut PgConnection, query: &'static str| -> Vec<String> {
+        sqlx::query_scalar(query).fetch_all(database).await.unwrap()
+    };
+    let before = "SELECT ROW (id, thread, person, platform, at, text, commit, did)::TEXT FROM draft_messages ORDER BY id";
+    let before = messages(&mut old, before).await;
+    assert_eq!(before.len(), 7);
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let mut now = database.acquire().await.unwrap();
+    let after = "SELECT ROW (id, comment, person, platform, at, text, commit, did)::TEXT FROM draft_comment_messages ORDER BY id";
+    assert_eq!(messages(&mut now, after).await, before);
+    let comments = "SELECT concat_ws(' ', id, open, commit, archived_at IS NOT NULL,
+        num_nulls(link_id, chapter, number, paragraph)) FROM draft_comments ORDER BY id";
+    assert_eq!(
+        messages(&mut now, comments).await,
+        ["answered t o1 f 4", "closed f o1 f 4", "taken back t o2 t 4"]
+    );
+    // No table, index, sequence or constraint has an old name.
+    let names = "SELECT name FROM (SELECT relname::TEXT AS name FROM pg_class UNION ALL SELECT conname::TEXT FROM pg_constraint)
+        WHERE name LIKE '%thread%' OR name LIKE '%draft_messages%'";
+    assert_eq!(messages(&mut now, names).await, Vec::<String>::new());
+    // The server reads each action.
+    let actions: Vec<Json<Action>> = sqlx::query_scalar("SELECT action FROM activity ORDER BY id")
+        .fetch_all(&mut *now)
+        .await
+        .unwrap();
+    let on = |action: &Action| match action {
+        Action::CommentStarted(on)
+        | Action::CommentClosed(on)
+        | Action::CommentReopened(on)
+        | Action::CommentArchived(on) => format!("{} {}", on.draft.draft_name, on.comment),
+        _ => "another".to_owned(),
+    };
+    let on: Vec<_> = actions.iter().map(|action| on(&action.0)).collect();
+    let comment = "Fix the thread closed";
+    assert_eq!(on, [comment, comment, comment, comment, "another"]);
 }
 
 /// Issues with the id of their video, on the commit of `main` of version 1, or on a commit with another build.

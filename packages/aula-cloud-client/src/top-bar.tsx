@@ -11,7 +11,7 @@
 // (automatic, light or dark), Code mode, About
 // (about-dialog.tsx) and sign out.
 
-import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
+import { Button, DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
@@ -22,6 +22,7 @@ import type { AppearanceCapability, CloudInertiaCapability } from "./capabilitie
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
+import { Face } from "./face.tsx";
 import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
 import { InertiaLink } from "aula-inertia/react";
@@ -235,11 +236,16 @@ function Profile({
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger
-        className="inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-accent-fill p-0 text-[12px] leading-none font-semibold text-white uppercase"
-        aria-label={data.user}
-      >
-        {data.user.slice(0, 1)}
-      </DropdownMenu.Trigger>
+        render={
+          <Button
+            variant="ghost"
+            shape="circle"
+            size="sm"
+            aria-label={data.user}
+            icon={<Face email={data.user} agent={false} size={28} />}
+          />
+        }
+      />
       {/* Portal, Positioner and Popup, not Content: the name of the menu goes on the popup. */}
       <DropdownMenu.Portal>
         <DropdownMenu.Positioner align="end" sideOffset={6}>
