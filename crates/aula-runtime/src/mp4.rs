@@ -374,10 +374,10 @@ impl Mp4 {
         let written = started(ffmpeg.stop.run(&mut ffmpeg.with(&["-i", out])?, None)?)?;
         let seconds = written.seconds(out)?;
         export_sync(out, seconds, film.times.video.end.seconds, format.fps)?;
-        if let Some(srt) = &plan.srt {
-            write(files, Path::new(srt), plan.captions.1.as_bytes())?;
+        if let Some((file, text)) = &plan.srt {
+            write(files, Path::new(file), text.as_bytes())?;
         }
-        Ok(Made { seconds, srt: plan.srt })
+        Ok(Made { seconds, srt: plan.srt.map(|(file, _)| file) })
     }
 }
 

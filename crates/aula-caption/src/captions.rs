@@ -1,4 +1,4 @@
-//! The captions of a video, laid out once here for the player, the export and the SRT file.
+//! The captions of a video, laid out once here.
 //!
 //! The blocks: the written words of each cue of a chapter, in blocks that end at the end of a
 //! sentence (the sentence rule of `aula_script::sentences`: "e.g." does not end one, "…" does),
@@ -41,7 +41,7 @@ pub struct Block {
     pub to: u32,
     /// Its one or two lines.
     pub lines: Vec<String>,
-    /// The shape of its lines ([`Outlines::block`]).
+    /// The shape of its lines: numbers that only [`crate::picture`] reads.
     pub shape: Vec<i32>,
     /// Each written word, and the start of its speech.
     pub words: Vec<(String, Option<Time>)>,
@@ -54,7 +54,8 @@ pub struct CaptionedVideo {
     pub video: Video,
     /// The caption blocks of each chapter.
     pub captions: Vec<Vec<Block>>,
-    /// The outlines of the glyphs of the captions, each one time.
+    /// The outlines of the glyphs of the captions, each one time: numbers that only
+    /// [`crate::picture`] reads.
     pub outlines: Vec<i32>,
 }
 
@@ -265,30 +266,6 @@ fn blocks(
     out
 }
 
-/// `HH:MM:SS,mmm`, down to the millisecond.
-fn srt_time(seconds: f64) -> String {
-    let ms = (seconds * 1000.0).floor().max(0.0) as u64;
-    let (h, m, s) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60);
-    format!("{h:02}:{m:02}:{s:02},{:03}", ms % 1000)
-}
-
-/// The SRT file of `blocks` (UTF-8, with no BOM): empty for no blocks.
-#[must_use]
-pub fn srt<'a>(blocks: impl IntoIterator<Item = &'a Block>) -> String {
-    let mut out = String::new();
-    for (i, block) in blocks.into_iter().enumerate() {
-        if i > 0 {
-            out.push('\n');
-        }
-        let (from, to) = (srt_time(block.start.seconds), srt_time(block.end.seconds));
-        out.push_str(&format!("{}\n{from} --> {to}\n{}\n", i + 1, block.lines.join("\n")));
-    }
-    if !out.is_empty() {
-        out.push('\n');
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -435,20 +412,5 @@ mod tests {
             }
         }
         assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);
-    }
-
-    #[test]
-    fn the_srt_file() {
-        let (c, clock) = chapter(10, 20);
-        let blocks = blocks(
-            &narration(&[("One, two.", &[0, 5], 20)]),
-            &c,
-            &clock,
-            En,
-            &mut Outlines::default(),
-        );
-        assert_eq!(srt(&blocks), "1\n00:00:01,000 --> 00:00:03,000\nOne, two.\n\n");
-        assert_eq!(srt(&[]), "");
-        assert_eq!(srt_time(3725.5), "01:02:05,500");
     }
 }

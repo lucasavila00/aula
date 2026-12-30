@@ -1,9 +1,9 @@
 //! The layout of the paragraph slides of a video: one size for all its paragraph slides, the
 //! largest at which every paragraph fits the inner box of the slide band, the lines broken by
-//! measure with the line break of the captions ([`fill_lines`]). A short paragraph is shorter
+//! measure with the line break of the captions ([`WordWidths`]). A short paragraph is shorter
 //! text, not larger text.
 
-use aula_caption::{Span, fill_lines, shape};
+use aula_caption::WordWidths;
 use aula_mobject::FRAME_HEIGHT;
 use aula_mobject::color::BLACK;
 use aula_mobject::text::{EM_PER_SIZE, FaceStyle, FontError, TextStyle, text_styled};
@@ -45,16 +45,15 @@ pub(crate) fn slide_layout(
 fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontError> {
     let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_timing::words(p)).collect();
     let chosen = face.choose()?;
-    let spans: Vec<Vec<Span>> =
-        words.iter().map(|w| shape(w, chosen).iter().map(|word| word.span).collect()).collect();
+    let widths: Vec<WordWidths> = words.iter().map(|w| WordWidths::of(w, chosen)).collect();
     let style = TextStyle::of(face.clone());
     let height = text_height();
     let mut size = MAX_SIZE;
     loop {
         let mut lines = Vec::new();
         let (mut widest, mut tallest) = (0.0f64, 0.0f64);
-        for (words, spans) in words.iter().zip(&spans) {
-            let lines_of = fill_lines(spans, TEXT_WIDTH / (EM_PER_SIZE * size));
+        for (words, widths) in words.iter().zip(&widths) {
+            let lines_of = widths.lines(TEXT_WIDTH / (EM_PER_SIZE * size));
             let paragraph: Vec<String> = lines_of.into_iter().map(|l| words[l].join(" ")).collect();
             let text = text_styled(&paragraph.join("\n"), size, BLACK, &style)?;
             widest = widest.max(text.width());

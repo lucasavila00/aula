@@ -1,6 +1,6 @@
 [package]
 name = "aula-caption"
-description = "The captions of a video: the text and the times of each caption, the SRT file, and the picture of a caption as draw commands, for the player (through aula-sampler) and the export."
+description = "The captions of a video: the text and the times of each caption, and the picture of a caption as draw commands, for the player (through aula-sampler) and the export."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

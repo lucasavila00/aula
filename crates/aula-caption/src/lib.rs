@@ -6,8 +6,7 @@
 //! 1. `captioned` makes the blocks when a video is built. It splits the text of each chapter into
 //!    blocks and lines, gives each block its times, and shapes the words: each outline of a glyph
 //!    one time, and for each word its width, the gap to the next word and the places of its glyphs.
-//!    The times of a saved video have this data. `Outlines` has its form. `srt` writes the blocks
-//!    as an SRT file.
+//!    The times of a saved video have this data. The module `words` has its form.
 //! 2. `picture` draws a block from this data: the box, the size, the colours, the word that is
 //!    spoken, and new lines on a small player. It uses no font and no text shaper, so the sampler
 //!    has neither.
@@ -15,6 +14,8 @@
 //! The picture is the draw commands of a frame, in the pixels of the scene (854×480). The player
 //! gets them from the sampler (`crates/aula-sampler`) and paints them with Canvas 2D after the
 //! frame; the export draws them with vello_cpu.
+//!
+//! `WordWidths` breaks the text of a slide into lines, as a caption on a small player.
 //!
 //! It is a separate crate because the build of a video and the sampler of the player both use it,
 //! and the sampler must stay small.
@@ -29,7 +30,7 @@
 //! line breaks in another place.
 //!
 //! The size on a screen: a player of any height shows the caption at the size of a player
-//! `EXPORT_HEIGHT` (1080) CSS pixels high, which is the export's picture. So small is about
+//! `REFERENCE_HEIGHT` (1080) CSS pixels high, which is the export's picture. So small is about
 //! 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When
 //! a line is wider than 90 % of a small player, the words of the block break into more lines.
 
@@ -43,10 +44,10 @@ mod captions;
 mod grammar;
 mod words;
 
-pub use captions::{Block, CaptionedVideo, captioned, srt};
-pub use words::{EM, Outlines, Span, Word, fill_lines, shape};
+pub use captions::{Block, CaptionedVideo, captioned};
+pub use words::WordWidths;
 
-use words::width;
+use words::{EM, Span, fill_lines, width};
 
 /// The draw commands of a caption, and the outlines that they name (path id 0), as the
 /// sampler's: `u32` words, a number as the bits of an `f32`.
@@ -70,10 +71,10 @@ const RADIUS: f64 = 6.0;
 const BOX_OPACITY: f64 = 0xc7 as f64 / 255.0;
 /// The pixels of the player in one unit of the frame.
 const PIXELS: f64 = SCALE * PLAYER_HEIGHT / PIXEL_HEIGHT as f64;
-/// The height in CSS pixels of the player that shows the caption as the export draws it (the
-/// sizes of `PLAYER_HEIGHT` in the frame). A player of another height shows it at the same CSS
-/// size.
-pub const EXPORT_HEIGHT: f64 = 1080.0;
+/// The height of a player, in CSS pixels, at which a caption has the size of an export (the sizes
+/// of `PLAYER_HEIGHT` in the frame), whatever the resolution of the export. A player of another
+/// height shows it at the same CSS size.
+pub const REFERENCE_HEIGHT: f64 = 1080.0;
 /// The widest box on a small player, as a share of the width of the frame.
 const WIDEST: f64 = 0.9;
 
@@ -145,9 +146,10 @@ fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
     })
 }
 
-/// The caption block of the shape `shape` ([`Outlines::block`]) with the outlines `outlines` of its
-/// video, over the frame, in `size` and `colors`, for a picture `height` CSS pixels high on the
-/// screen ([`EXPORT_HEIGHT`] for the export). With `mark`, the word of that index (in the order of
+/// The caption block of the shape `shape` ([`Block::shape`]) with the outlines `outlines` of its
+/// video ([`CaptionedVideo::outlines`]), over the frame, in `size` and `colors`, for a picture
+/// `height` CSS pixels high on the screen ([`REFERENCE_HEIGHT`] for the export). The commands are in
+/// the pixels of the scene (854×480). With `mark`, the word of that index (in the order of
 /// the words of the lines) is bold and in the colour of the spoken word. The other words and the
 /// place of each word are as with no mark.
 pub fn picture(
@@ -167,7 +169,7 @@ pub fn picture(
     };
     // The pixels of the 860 picture per CSS pixel of the screen, as a factor of the sizes: 1 at
     // the export's height.
-    let zoom = EXPORT_HEIGHT / height.max(1.0);
+    let zoom = REFERENCE_HEIGHT / height.max(1.0);
     // In units of the frame, y up.
     let em = px / PIXELS * zoom;
     let padding = (PADDING.0 / PIXELS * zoom, PADDING.1 / PIXELS * zoom);
@@ -255,6 +257,7 @@ pub fn picture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::words::{Outlines, shape};
     use aula_mobject::fonts::house_normal;
 
     /// The widest line of a caption block of the engine, in ems.
@@ -357,7 +360,7 @@ mod tests {
             CaptionSize::Medium,
             CaptionColors::WhiteOnDark,
             None,
-            EXPORT_HEIGHT,
+            REFERENCE_HEIGHT,
         );
         let f = fills(&c);
         // The box, then a fill for each glyph.
@@ -381,7 +384,8 @@ mod tests {
     #[test]
     fn the_size_of_the_box() {
         let height = |size| {
-            let c = picture(&["One line."], size, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT);
+            let c =
+                picture(&["One line."], size, CaptionColors::WhiteOnDark, None, REFERENCE_HEIGHT);
             let [_, top, _, bottom] = bounds(&c, &fills(&c)[0]);
             bottom - top
         };
@@ -389,7 +393,7 @@ mod tests {
         assert!(near(height(CaptionSize::Large), player(1.35 * 24.0 + 8.0)));
         // No text, no commands.
         assert_eq!(
-            picture(&[], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, EXPORT_HEIGHT),
+            picture(&[], CaptionSize::Medium, CaptionColors::WhiteOnDark, None, REFERENCE_HEIGHT),
             Commands::default()
         );
     }
@@ -405,7 +409,7 @@ mod tests {
             (CaptionColors::YellowOnDark, "#ffe14d", "#ffffff"),
         ] {
             let of = |mark| {
-                picture(&["One two three."], CaptionSize::Medium, colors, mark, EXPORT_HEIGHT)
+                picture(&["One two three."], CaptionSize::Medium, colors, mark, REFERENCE_HEIGHT)
             };
             let (plain, marked) = (of(None), of(Some(1)));
             // The same outlines at the same places, the box included.
@@ -460,7 +464,7 @@ mod tests {
             CaptionSize::Large,
             CaptionColors::WhiteOnDark,
             None,
-            EXPORT_HEIGHT,
+            REFERENCE_HEIGHT,
         );
         let f = fills(&c);
         let [left, top, right, bottom] = bounds(&c, &f[0]);

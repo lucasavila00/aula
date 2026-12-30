@@ -34,6 +34,19 @@ function streamsOf(file: string): Record<string, unknown> {
   return Object.fromEntries(probed.streams.map((stream) => [stream.codec_type, stream]));
 }
 
+/** The texts of the subtitle track of `file`, as a player gets them: each one has its length in bytes before it, and the
+ * time between two of them is a text with no bytes. */
+function subtitlesOf(file: string): string[] {
+  const { stdout } = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-map", "0:s", "-c", "copy", "-f", "data", "-"]);
+  const texts = [];
+  for (let at = 0; at < stdout.length;) {
+    const from = at + 2;
+    at = from + stdout.readUInt16BE(at);
+    if (at > from) texts.push(stdout.toString("utf8", from, at));
+  }
+  return texts;
+}
+
 /** The largest loudness of the sound of `file`, in dB. */
 function loudest(file: string): number {
   const { stderr } = spawnSync("ffmpeg", ["-i", file, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], {
@@ -155,6 +168,32 @@ test(
     expect(await fs.readdir(folder)).toEqual(kept);
   },
 );
+
+test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, async () => {
+  await using made = await exporting();
+  const chapter = made.at("project/a-cup-shrinks.ts");
+  const text = await fs.readFile(chapter, "utf8");
+  const said = [
+    "42",
+    "A Vec<T> holds it.",
+    "So a < b and c > d.",
+    "The set {1, 2} is R&D text.",
+    String.raw`The mark {\1} is a number.`,
+  ];
+  const [number, ...sentences] = said;
+  const spoken = `${number}\`, paragraph(), say\`${sentences.join(" ").replaceAll("\\", String.raw`\\`)}`;
+  await fs.writeFile(chapter, text.replace("A cup appears and waits. Then it shrinks to the upper right.", spoken));
+  const args = ["--resolution", "720"];
+  const done = await made.export(...args);
+  expect(done).toMatchObject({ code: 0, stderr: "" });
+  // The first one is the title, and the second one is the heading.
+  const shown = subtitlesOf(await made.video(done)).slice(2);
+  // An invisible character (U+2060) keeps `<` and `{\` from ffmpeg.
+  expect(shown.map((one) => one.replaceAll("\u2060", ""))).toEqual(said);
+  // Only the subtitles in the MP4 file have it.
+  const srt = (await made.export(...args, "--captions", "srt")).files.get("a.srt")?.toString("utf8") ?? "";
+  expect(srt.split("\n").filter((line) => said.includes(line))).toEqual(said);
+});
 
 test("a new video has the rights of the umask of the person, and an old file keeps its own", LIMITS, async () => {
   await using made = await exporting();
