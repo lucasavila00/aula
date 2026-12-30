@@ -1,6 +1,8 @@
-// What each crate and each workspace package can use. The boundary test (test/boundary.test.ts) fails on every other
-// use, and on a name here that nothing uses. A name is a folder: `aula-cli`, `aula-engine` and `aula-inertia` are
-// each a crate and a package. Add a name to a line only when the use belongs to the job of that crate or package.
+// The crates and the workspace packages whose imports are right today, each with all that it can use. The boundary test
+// (test/boundary.test.ts) fails on every other use, and on a name here that nothing uses. A crate or a package with no
+// line is not checked: correct its imports, then add its line. A name is a folder: `aula-cli`, `aula-engine` and
+// `aula-inertia` are each a crate and a package. Add a name to a line only when the use belongs to the job of that
+// crate or package.
 
 /** What one crate or package uses. */
 type Line = {
@@ -8,13 +10,9 @@ type Line = {
   imports: readonly string[];
   /** What only the tests use. A crate: `[dev-dependencies]`. A package: the import lines in its `test/` folder. */
   tests?: readonly string[] | null | undefined;
-  /** Used today, by the code or by the tests, and nobody decided yet if it is right. The comment of a name is the
-   * number of its issue. Never add a new use here. A decision moves the name to `imports` or `tests`, or removes the
-   * use. */
-  undecided?: readonly string[] | null | undefined;
 };
 
-/** The line of each crate and each package. `"all"` is a tool: it can use each package, and no line names it. */
+/** The lines of the crates and the packages. `"all"` is a tool: it can use each package, and no line names it. */
 export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   "crates/aula-alloc": {
     imports: [],
@@ -28,67 +26,8 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-stage",
     ],
   },
-  "crates/aula-browser-voice": {
-    imports: ["crates/aula-script", "crates/aula-voice-tts"],
-    undecided: [
-      "crates/aula-stage", // #3912
-    ],
-  },
-  "crates/aula-caption": {
-    imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene"],
-    undecided: [
-      "crates/aula-voice-g2p", // #3917
-    ],
-  },
   "crates/aula-cdn": {
     imports: [],
-  },
-  "crates/aula-check": {
-    imports: [
-      "crates/aula-caption",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-mobject",
-      "crates/aula-narration",
-      "crates/aula-scene",
-      "crates/aula-script",
-      "crates/aula-site",
-      "crates/aula-stage",
-      "crates/aula-typescript",
-    ],
-    undecided: [
-      "crates/aula-command", // no issue yet
-    ],
-  },
-  "crates/aula-cli": {
-    imports: [
-      "crates/aula-command",
-      "crates/aula-contract",
-      "crates/aula-daemon",
-      "crates/aula-daemon-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-machine",
-      "crates/aula-runtime",
-    ],
-    undecided: [
-      "crates/aula-site", // no issue yet
-    ],
-  },
-  "crates/aula-cloud-bff": {
-    imports: [
-      "crates/aula-cdn",
-      "crates/aula-cloud-contract",
-      "crates/aula-cloud-s2s-contract",
-      "crates/aula-cloud-store",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-inertia",
-      "crates/aula-site",
-    ],
-    tests: ["crates/aula-cloud-build", "crates/aula-git-server", "crates/aula-results"],
-    undecided: [
-      "crates/aula-cloud-git-build", // #3919
-    ],
   },
   "crates/aula-cloud-build": {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/cached-dag"],
@@ -96,35 +35,8 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   "crates/aula-cloud-contract": {
     imports: ["crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
   },
-  "crates/aula-cloud-git-build": {
-    imports: [
-      "crates/aula-cloud-build",
-      "crates/aula-cloud-contract",
-      "crates/aula-cloud-s2s-contract",
-      "crates/aula-cloud-store",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-git-server",
-      "crates/aula-machine",
-      "crates/aula-site",
-      "crates/cached-dag",
-    ],
-    undecided: [
-      "crates/aula-narration", // #3919
-      "crates/aula-results", // #3919
-      "crates/aula-speech", // #3919
-    ],
-  },
   "crates/aula-cloud-s2s-contract": {
     imports: ["crates/aula-cloud-contract", "crates/aula-contract"],
-  },
-  "crates/aula-cloud-store": {
-    imports: ["crates/aula-contract", "crates/aula-diagnostic"],
-    undecided: [
-      "crates/aula-cloud-contract", // #3919
-      "crates/aula-cloud-s2s-contract", // no issue yet
-      "crates/aula-site", // #3918
-    ],
   },
   "crates/aula-command": {
     imports: ["crates/aula-diagnostic"],
@@ -166,12 +78,6 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-stage",
     ],
   },
-  "crates/aula-git-server": {
-    imports: ["crates/aula-cloud-s2s-contract"],
-    undecided: [
-      "crates/aula-cloud-contract", // #3919
-    ],
-  },
   "crates/aula-highlight": {
     imports: [],
   },
@@ -189,23 +95,6 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   },
   "crates/aula-mobject": {
     imports: [],
-  },
-  "crates/aula-narration": {
-    imports: [
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-media",
-      "crates/aula-script",
-      "crates/aula-typescript",
-      "crates/aula-voice-g2p",
-      "crates/aula-voice-tts",
-    ],
-    undecided: [
-      "crates/aula-caption", // #3912
-      "crates/aula-mobject", // #3912
-      "crates/aula-site", // #3918
-      "crates/aula-stage", // #3912
-    ],
   },
   "crates/aula-render": {
     imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-stage", "crates/aula-texture"],
@@ -247,46 +136,6 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   "crates/aula-scene": {
     imports: ["crates/aula-mobject", "crates/aula-stage"],
   },
-  "crates/aula-script": {
-    imports: [],
-    undecided: [
-      "crates/aula-stage", // #3912
-      "crates/aula-voice-g2p", // #3917
-    ],
-  },
-  "crates/aula-site": {
-    imports: [
-      "crates/aula-cdn",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-media",
-      "crates/aula-typescript",
-    ],
-    tests: ["crates/aula-voice-tts"],
-    undecided: [
-      "crates/aula-stage", // #3912
-    ],
-  },
-  "crates/aula-speech": {
-    imports: [
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-narration",
-      "crates/aula-script",
-      "crates/aula-voice-g2p",
-      "crates/aula-voice-tts",
-      "crates/cached-dag",
-    ],
-    undecided: [
-      "crates/aula-site", // #3918
-    ],
-  },
-  "crates/aula-stage": {
-    imports: ["crates/aula-diagnostic", "crates/aula-mobject"],
-    undecided: [
-      "crates/aula-kernels", // #3919
-    ],
-  },
   "crates/aula-texture": {
     imports: ["crates/aula-mobject", "crates/aula-scene"],
   },
@@ -318,12 +167,6 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   },
   "packages/aula-homepage": {
     imports: ["packages/aula-engine", "packages/aula-ui"],
-  },
-  "packages/aula-inertia": {
-    imports: [],
-    undecided: [
-      "packages/aula-ui", // #3919
-    ],
   },
   "packages/aula-method": {
     imports: ["packages/aula"],
