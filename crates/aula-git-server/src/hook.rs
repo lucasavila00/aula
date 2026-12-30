@@ -7,10 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
+use aula_cloud_git_values::{CommitId, Version};
+
 use crate::git::{BRANCH, Git, MAIN};
+use crate::http::FileLimit;
 use crate::read::{Refs, Repository};
-use aula_cloud_contract::InstallSetting;
-use aula_cloud_s2s_contract::{CommitId, Version};
 
 /// The name of the hook: git starts the program with it.
 pub(crate) const HOOK: &str = "pre-receive";
@@ -22,6 +23,8 @@ pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
 pub(crate) const HEADS: &str = "AULA_GIT_HEADS";
 /// The variable with the most megabytes that a file can have.
 pub(crate) const FILE_LIMIT: &str = "AULA_GIT_MAX_FILE_MEGABYTES";
+/// The variable with the sentence that says where a person changes this limit.
+pub(crate) const FILE_LIMIT_PLACE: &str = "AULA_GIT_FILE_LIMIT_PLACE";
 
 /// A commit that was the newest one of a push, and its draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,21 +119,22 @@ fn check() -> io::Result<bool> {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let heads = fs::read_to_string(variable(HEADS)?)?;
-    let most = variable(FILE_LIMIT)?.parse().map_err(io::Error::other)?;
+    let megabytes = variable(FILE_LIMIT)?.parse().map_err(io::Error::other)?;
+    let limit = FileLimit { megabytes, place: variable(FILE_LIMIT_PLACE)? };
     let folder = PathBuf::from(variable("GIT_DIR")?);
-    let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &heads, most)?;
+    let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &heads, &limit)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted(_)))
 }
 
-/// The rules of a push (`docs/contracts/git.md`) to the repository `folder`. `input` has one line for each ref. A file can
-/// have `most` megabytes.
+/// The rules of a push (`docs/contracts/git.md`) to the repository `folder`. `input` has one line for each ref. `limit` is
+/// that of a file.
 fn verdict(
     input: &str,
     folder: PathBuf,
     email: &str,
     heads: &str,
-    most: u32,
+    limit: &FileLimit,
 ) -> io::Result<Verdict> {
     let refused = |reason: &str| Ok(Verdict::Refused(reason.to_owned()));
     let mut lines = input.lines();
@@ -204,10 +208,10 @@ fn verdict(
             "This commit is already {owner}.\nMake a commit first, then push the new draft."
         )));
     }
-    if let Some(path) = large_file(&git, new, most)? {
+    let FileLimit { megabytes, place } = limit;
+    if let Some(path) = large_file(&git, new, megabytes.get())? {
         return Ok(Verdict::Refused(format!(
-            "`{path}` has more than {most} MB: make it smaller, and take it out of each commit of this push. {}",
-            InstallSetting::MaxFileMegabytes.place()
+            "`{path}` has more than {megabytes} MB: make it smaller, and take it out of each commit of this push. {place}"
         )));
     }
     Ok(Verdict::Accepted(moved))

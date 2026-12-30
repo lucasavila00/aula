@@ -5,10 +5,10 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fmt, fs, io};
 
+use aula_cloud_git_values::RepositoryId;
 use url::Url;
 
 use crate::git::{command, command_in, failure};
-use aula_cloud_s2s_contract::RepositoryId;
 
 /// Why a repository did not change.
 #[derive(Debug)]

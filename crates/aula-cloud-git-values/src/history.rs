@@ -1,10 +1,11 @@
-//! What git has: the values of the answers.
+//! The commits, and the versions that they publish.
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{CodeEntryKind, CommitId, Squashed};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::CommitId;
 
 /// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -29,6 +30,14 @@ pub struct Version {
     pub aula: String,
     /// The commits of the draft that it has, oldest first.
     pub squashed: Vec<Squashed>,
+}
+
+/// A commit of a draft: its id and the first line of its message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Squashed {
+    pub commit: CommitId,
+    pub subject: String,
 }
 
 /// A person of a commit.
@@ -74,26 +83,6 @@ impl Commit {
         let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
         (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
     }
-}
-
-/// An entry of a folder.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct Entry {
-    /// Its name.
-    pub name: String,
-    /// The id of its object.
-    pub id: String,
-    /// What it is.
-    pub kind: CodeEntryKind,
-}
-
-/// The text of a file, or `None` when it is binary: as git does, a zero byte in the first 8000 bytes says so, and also
-/// too many control characters.
-pub fn text_of(bytes: &[u8]) -> Option<String> {
-    let start = &bytes[..bytes.len().min(8000)];
-    let controls = start.iter().filter(|byte| matches!(byte, 1..=6 | 15..=31)).count();
-    let binary = start.contains(&0) || controls * 10 > start.len() * 3;
-    (!binary).then(|| String::from_utf8_lossy(bytes).into_owned())
 }
 
 /// Why nobody can publish a draft whose history does not have the newest version of the project, `version`. The page of the

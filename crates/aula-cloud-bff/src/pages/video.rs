@@ -21,7 +21,7 @@ use aula_cloud_contract::{
     TopBarData, TopBarDraft, TopBarUp, VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath,
     VideoProps, VideoQuery, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_git_values::CommitId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
 use aula_cloud_store::stored::SiteFile;
