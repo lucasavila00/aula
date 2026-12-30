@@ -33,15 +33,15 @@ esac
 
 pnpm build:aula "$target"
 
-version=$(node -p 'require("./packages/aula-cli/package.json").version')
+version=$(pnpm --filter @beff/aula-cli exec node -p 'require("./package.json").version')
 name="aula-cli-$system"
 archive="$out/$name.tgz"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/pack" "$work/unpacked"
 install -m 755 "target/$target/release/aula" "$work/pack/aula"
-node packages/aula-cli/scripts/program-licenses.ts "$target" "$system" "$work/pack/licenses"
-node packages/aula-cli/scripts/typescript.ts "$system" "$work/pack"
+pnpm --filter @beff/aula-cli program-licenses "$target" "$system" "$work/pack/licenses"
+pnpm --filter @beff/aula-cli typescript "$system" "$work/pack"
 cp LICENSE "$work/pack/LICENSE"
 cat > "$work/pack/package.json" << EOF
 {

@@ -39,7 +39,7 @@ pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
 packages="aula aula-cli aula-method"
 for package in $packages; do
-  pnpm --dir "packages/$package" pack --out "$out/$package.tgz"
+  pnpm --silent --filter @beff/aula-cli pack-published "@beff/$package" "$out/$package.tgz"
 done
 ls -l "$out"/*.tgz
 
@@ -83,9 +83,12 @@ done
 # The CLI from its tarball, in an empty folder: an example with its kit, and the
 # theme of @beff/aula-method. The kit is a linked package out of the project of the video.
 install=$(mktemp -d)
+fixtures=$(pnpm --filter fixture-videos exec pwd)
+examples=$(pnpm --filter example-kit exec pwd)
+player=$(pnpm --filter @beff/aula-player exec pwd)
 mkdir "$install/fixtures" "$install/kit"
-cp -r fixtures/first-video "$install/fixtures/"
-cp -r examples/package.json examples/example-kit "$install/kit/"
+cp -r "$fixtures/first-video" "$install/fixtures/"
+cp -r "$examples/package.json" "$examples/example-kit" "$install/kit/"
 (
   cd "$install"
   echo '{ "private": true, "type": "module" }' > package.json
@@ -102,7 +105,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   # The site has the player of the build of this commit. It has each file of the times and the scenes that its page names,
   # the picture of each video that its list names, and no code of the video.
   npx aula build ../../site
-  diff -r "$root/packages/aula-player/dist/site/aula-npm" ../../site/aula-npm
+  diff -r "$player/dist/site/aula-npm" ../../site/aula-npm
   node -e '
     const assert = require("assert");
     const { readdirSync, readFileSync } = require("fs");

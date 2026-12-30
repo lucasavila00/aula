@@ -23,7 +23,7 @@ function isPackJson(value: unknown): value is { files: { path: string }[] }[] {
 
 /** The files that `npm pack` puts in the package of the folder `cwd`. */
 function packList(cwd: string): Set<string> {
-  // No scripts: prepack replaces package.json, and the files list of the two is the same.
+  // The published manifest (package.publish.json) names the same files as package.json.
   const out = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd,
     encoding: "utf8",

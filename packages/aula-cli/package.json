@@ -27,6 +27,7 @@
   ],
   "type": "module",
   "exports": {
+    "./pack-published": "./scripts/pack-published.ts",
     "./program-file": "./scripts/program-file.ts",
     "./test/aula-json": "./test/support/aula-json.ts",
     "./test/copied-fixture": "./test/support/copied-fixture.ts",
@@ -45,9 +46,10 @@
   "scripts": {
     "build": "node scripts/bundle.ts",
     "build:bare": "node scripts/build-bare.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
-    "prepack": "node ../dev-scripts/prepack.ts",
-    "postpack": "node ../dev-scripts/postpack.ts"
+    "pack-published": "node scripts/pack-published.ts",
+    "program-licenses": "node scripts/program-licenses.ts",
+    "typescript": "node scripts/typescript.ts",
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",

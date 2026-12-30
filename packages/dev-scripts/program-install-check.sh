@@ -15,12 +15,13 @@ cd "$root"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-node packages/aula-cli/scripts/bundle.ts
-pnpm --dir packages/aula-cli pack --out "$work/aula-cli.tgz" > /dev/null
+pnpm --filter @beff/aula-cli build
+pnpm --silent --filter @beff/aula-cli pack-published @beff/aula-cli "$work/aula-cli.tgz"
+version=$(pnpm --filter @beff/aula-cli exec node -p 'require("./package.json").version')
 mkdir "$work/empty"
 cd "$work/empty"
 echo '{ "private": true }' > package.json
 npm install --no-audit --no-fund "$work/aula-cli.tgz" "$program"
-[ "$(npx aula --version)" = "$(node -p 'require(process.argv[1]).version' "$root/packages/aula-cli/package.json")" ]
+[ "$(npx aula --version)" = "$version" ]
 [ "$(npx aula --commit)" = "$(git -C "$root" rev-parse HEAD)" ]
 echo "$(basename "$program") starts"
