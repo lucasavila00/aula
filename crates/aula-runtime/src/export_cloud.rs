@@ -4,12 +4,10 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use aula_check::export::result_line;
-use aula_check::saved::saved_video;
-use aula_check::types::SnapshotLook;
 use aula_command::Command;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
+use aula_export::saved::saved_video;
 use aula_project_rules::paths::resolve;
 use aula_sound::opus::decode;
 use serde::de::DeserializeOwned;
@@ -20,7 +18,7 @@ use crate::draw::Scene;
 use crate::files::lock_files;
 use crate::host::read;
 use crate::kept::Kept;
-use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder};
+use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder, result_line};
 use crate::nodes::{Context, Runner, guarded};
 use crate::outside::new_runtime;
 use crate::progress::{ProgressLine, Reader};
@@ -107,13 +105,6 @@ impl Folder {
         let frames = scenes.iter().map(|scene| scene.frames()).collect::<Result<Vec<_>, _>>()?;
 
         let all = saved_video(&times, &frames, file.format.fps);
-        let look = SnapshotLook {
-            narrator: voice.to_owned(),
-            notice: times.notice.clone(),
-            captions: times.captions,
-            // It is in the sound.
-            music: None,
-        };
         let names: Vec<_> = (0..chapters.len()).map(|at| format!("{at:02}")).collect();
         let film = Film {
             folder: self,
@@ -121,7 +112,6 @@ impl Folder {
             scenes: &scenes,
             saved: &times,
             times: &all,
-            look: &look,
             background: chapters.first().map_or("", |one| &one.background),
             language: times.language,
         };

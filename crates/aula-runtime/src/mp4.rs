@@ -7,14 +7,14 @@ use std::process;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_caption::CaptionedVideo;
-use aula_check::export::{
-    ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
-    export_sync, heard_clips, mp4_file, sound_args,
-};
-use aula_check::types::SnapshotLook;
+use aula_check::numbers::duration_text;
 use aula_command::{Captions, Command};
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
+use aula_export::plan::{
+    ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
+    export_sync, heard_clips, mp4_file, sound_args,
+};
 use aula_sound::mix::{Part, join};
 use aula_sound::music;
 use cached_dag::{both, in_order};
@@ -269,9 +269,19 @@ pub struct Film<'a> {
     pub saved: &'a Arc<VideoTimes>,
     /// The times, at the frame rate of the file.
     pub times: &'a CaptionedVideo,
-    pub look: &'a SnapshotLook,
     pub background: &'a str,
     pub language: NarrationLanguage,
+}
+
+/// The line of an export of the video `local_id` that stops after its check.
+pub fn stopped_line(local_id: &str) -> String {
+    format!("export {local_id}: stopped at check: fix the errors above")
+}
+
+/// The result of an export: the MP4 file, its length in seconds, its voice and the track of its music.
+pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
+    let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
+    format!("{file}: {}, voice {voice}{music}", duration_text(seconds))
 }
 
 /// The file to write.
@@ -321,7 +331,8 @@ impl Mp4 {
                 chapters: film.names,
                 format,
                 captions,
-                look: film.look,
+                theme: film.saved.captions,
+                notice: film.saved.notice.as_deref(),
                 background: film.background,
                 language: film.language,
             },
@@ -368,5 +379,24 @@ impl Mp4 {
             write(files, Path::new(srt), plan.captions.1.as_bytes())?;
         }
         Ok(Made { seconds, srt: plan.srt })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lines_of_an_export() {
+        assert_eq!(stopped_line("demo"), "export demo: stopped at check: fix the errors above");
+        let voice = "aula/george";
+        assert_eq!(
+            result_line("out.mp4", 252.0, voice, Some("major-125")),
+            "out.mp4: 4 min 12 s, voice aula/george, music major-125"
+        );
+        assert_eq!(
+            result_line("out.mp4", 12.44, voice, None),
+            "out.mp4: 12.4 s, voice aula/george"
+        );
     }
 }

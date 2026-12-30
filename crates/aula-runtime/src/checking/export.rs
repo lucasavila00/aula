@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use aula_cdn::HostedFile;
-use aula_check::export::{result_line, stopped_line};
 use aula_check::types::CheckEnd;
 use aula_command::Command;
 use aula_diagnostic::Diagnostic;
@@ -17,7 +16,7 @@ use crate::chapters::Failed;
 use crate::export_cloud::Folder as SavedFolder;
 use crate::host::{Failure, read};
 use crate::hosted;
-use crate::mp4::{Made, Mp4, WorkFolder};
+use crate::mp4::{Made, Mp4, WorkFolder, result_line, stopped_line};
 use crate::run::State;
 
 /// The least memory of an export with more than 1440 lines, in GB. With less, only one or two chapters are made at a time.

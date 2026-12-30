@@ -52,6 +52,20 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is the list of the files on aula's host, with the URL of each file and the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them. The record of a video names its music files for the player, so aula-contract has the form of a file on the host, and this crate makes the URL from that form.",
     imports: ["crates/aula-contract"],
   },
+  "crates/aula-check": {
+    why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters and finds the words with an unclear reading. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command: aula-project-rules makes this path. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter: aula-scene reads the saved scene, and aula-mobject has the length of the table of a rate function in it. The rules and the steps in JavaScript get and give parts of the model, so it writes their types with aula-typescript.",
+    imports: [
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-mobject",
+      "crates/aula-narration",
+      "crates/aula-project-rules",
+      "crates/aula-scene",
+      "crates/aula-script",
+      "crates/aula-timing",
+      "crates/aula-typescript",
+    ],
+  },
   "crates/aula-cloud-build": {
     why: "It makes the site of a commit: it installs the packages of the project, runs the `aula` program of the version that the project pins, and reads what the program wrote. That result has its form in aula-contract. It keeps the packages in a folder that the build server also cleans, so the two take its name from aula-results. Two builds can need the same package at the same moment, and cached-dag makes a kept file one time for the two. The runner itself downloads from npm. When a connection fails, the build has this problem as its error, and a person must see the cause (for example a refused connection), so aula-diagnostic writes the error with its causes, as in each other part of aula.",
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-results", "crates/cached-dag"],
@@ -95,6 +109,20 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-diagnostic": {
     why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
     imports: [],
+  },
+  "crates/aula-export": {
+    why: "It plans the MP4 file of a video: what each frame shows, and the arguments of each ffmpeg. It starts from the times that a build saved, in the form of aula-contract, and makes the timeline of aula-timing from them. These times are in samples, and aula-sound has their rate. A person chooses with an option if the captions are a track, a file or a part of the picture, and aula-command has this option. aula-caption makes the text of the captions and draws them. A track of captions has a code for its language, which is in the table of the languages of aula-voices. A clip must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. The output path starts at the folder of the command: aula-project-rules makes it absolute, and a path that is not of an MP4 file is a problem of aula-diagnostic. It draws no scene and runs no chapter.",
+    imports: [
+      "crates/aula-caption",
+      "crates/aula-command",
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-mobject",
+      "crates/aula-project-rules",
+      "crates/aula-sound",
+      "crates/aula-timing",
+      "crates/aula-voices",
+    ],
   },
   "crates/aula-git-server": {
     why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of aula-cloud-git-values. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the settings: the server that uses it gives it the limit of a file and the drafts.",

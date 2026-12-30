@@ -1,14 +1,12 @@
-//! `aula export`: its files, the arguments of its ffmpeg and its lines.
+//! The plan of an export: its files, and the arguments of each ffmpeg.
 
 use aula_caption::{CaptionedVideo, srt};
 use aula_command::Captions;
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::Diagnostic;
 use aula_timing::timeline::{Video, VideoChapter};
 use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
-
-use crate::types::SnapshotLook;
 
 /// The resample of the sound of a clip to 48 kHz, the rate of the sound of a video, with a long filter (swresample, in every ffmpeg). A
 /// filter of 64 taps with the cutoff at 0.97 makes a tone at 11 kHz 0.12 dB weaker; 256 taps with
@@ -91,8 +89,10 @@ pub struct ExportOptions<'a> {
     pub format: VideoFormat,
     /// `--captions`: a track when none.
     pub captions: Option<Captions>,
-    /// The theme of the video.
-    pub look: &'a SnapshotLook,
+    /// The size and the colours of the captions.
+    pub theme: ThemeCaptions,
+    /// The notice of the video.
+    pub notice: Option<&'a str>,
     /// The background of its pictures (`#RRGGBB`).
     pub background: &'a str,
     /// The language of its narration.
@@ -306,7 +306,7 @@ pub fn mp4_file(cwd: &str, out: &str) -> Result<String, Diagnostic> {
 #[must_use]
 pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportPlan {
     let CaptionedVideo { video, captions: blocks, outlines } = all;
-    let theme = &options.look.captions;
+    let theme = options.theme;
     let language = subtitle_language(options.language);
     let captions_mode = options.captions.unwrap_or(Captions::Track);
     let burn = captions_mode == Captions::Picture;
@@ -376,7 +376,7 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
         );
     }
     args.extend(["-c:v", "copy", "-c:a", "copy", "-movflags", "+faststart"].map(str::to_owned));
-    if let Some(notice) = &options.look.notice {
+    if let Some(notice) = options.notice {
         args.extend([
             "-metadata".into(),
             format!("comment={notice}"),
@@ -407,40 +407,13 @@ pub fn export_sync(out: &str, video: f64, narration: f64, fps: u32) -> Result<()
     Ok(())
 }
 
-/// The line of an export of the video `local_id` that stops after its check.
-#[must_use]
-pub fn stopped_line(local_id: &str) -> String {
-    format!("export {local_id}: stopped at check: fix the errors above")
-}
-
-/// The result of an export: the MP4 file, its length in seconds, its voice and the track of its music.
-#[must_use]
-pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
-    let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}, voice {voice}{music}", crate::numbers::duration_text(seconds))
-}
-
 #[cfg(test)]
 mod tests {
     use aula_caption::Block;
-    use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
+    use aula_contract::{CaptionColors, CaptionSize};
     use aula_timing::timeline::{Time, VideoClip};
 
     use super::*;
-
-    #[test]
-    fn the_lines_of_an_export() {
-        assert_eq!(stopped_line("demo"), "export demo: stopped at check: fix the errors above");
-        let voice = "aula/george";
-        assert_eq!(
-            result_line("out.mp4", 252.0, voice, Some("major-125")),
-            "out.mp4: 4 min 12 s, voice aula/george, music major-125"
-        );
-        assert_eq!(
-            result_line("out.mp4", 12.44, voice, None),
-            "out.mp4: 12.4 s, voice aula/george"
-        );
-    }
 
     /// The arguments of the video of the last chapter of `video`.
     fn args(video: &CaptionedVideo) -> String {
@@ -522,19 +495,14 @@ mod tests {
     /// The plan of `video` with `--captions <captions>`. The captions are off in the theme.
     fn plan(video: &CaptionedVideo, captions: Option<Captions>) -> ExportPlan {
         let (size, colors) = (CaptionSize::Medium, CaptionColors::WhiteOnDark);
-        let look = SnapshotLook {
-            narrator: "aula/george".into(),
-            notice: Some("CC BY".into()),
-            captions: ThemeCaptions { on: false, size, colors },
-            music: None,
-        };
         let options = ExportOptions {
             work: "/w",
             out: "/o/v.mp4",
             chapters: &["00-title".into(), "01-one".into()],
             format: VideoFormat::new(Some(720), None),
             captions,
-            look: &look,
+            theme: ThemeCaptions { on: false, size, colors },
+            notice: Some("CC BY"),
             background: "#112233",
             language: NarrationLanguage::En,
         };
