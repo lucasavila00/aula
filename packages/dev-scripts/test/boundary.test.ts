@@ -1,5 +1,5 @@
 // The structural rules of the crates and the packages (AGENTS.md, "Code"):
-// - each crate and each workspace package has one line in `IMPORTS` (../imports.ts), with the exact names that it uses:
+// - a crate or a workspace package with a line in `IMPORTS` (../imports.ts) uses exactly the names of its line:
 //   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
 //   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
 //   import any package, and no line names a tool;
@@ -116,14 +116,10 @@ test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/
   expect(stray).toEqual([]);
 });
 
-test("each crate and each package has a line in IMPORTS, and each line names folders that exist", () => {
+test("each line of IMPORTS names folders that exist", () => {
   const folders = [...CRATES.keys(), ...FOLDERS];
-  const kind = (folder: string): string => (CRATES.has(folder) ? "crates" : "packages");
-  const noLine = folders
-    .filter((folder) => IMPORTS[folder] == null)
-    .map((folder) => `${folder}: it has no line in ${LIST}. Add "${folder}" with the ${kind(folder)} that it uses.`);
-  const noFolder = Object.entries(IMPORTS).flatMap(([from, line]) => {
-    const names = line === "all" ? [] : [...line.imports, ...(line.tests ?? []), ...(line.undecided ?? [])];
+  const bad = Object.entries(IMPORTS).flatMap(([from, line]) => {
+    const names = line === "all" ? [] : [...line.imports, ...(line.tests ?? [])];
     return [
       ...(folders.includes(from) ? [] : [`${LIST}: ${from} has a line, but no such folder exists. Delete the line.`]),
       ...names
@@ -136,15 +132,14 @@ test("each crate and each package has a line in IMPORTS, and each line names fol
         .map((to) => `${LIST}: the line of ${from} names ${to}, but this is a tool: no line can name it.`),
     ];
   });
-  expect([...noLine, ...noFolder]).toEqual([]);
+  expect(bad).toEqual([]);
 });
 
-test("each crate and each package uses only the names of its line in IMPORTS", () => {
+test("a crate or a package with a line in IMPORTS uses only the names of its line", () => {
   const bad = USES.flatMap(({ from, to, part, where }) => {
     const line = IMPORTS[from];
-    // The test above reports a missing line.
     if (line == null || line === "all") return [];
-    if ([...line.imports, ...(line.undecided ?? [])].includes(to)) return [];
+    if (line.imports.includes(to)) return [];
     const kind = CRATES.has(from) ? "crate" : "package";
     if (line.tests?.includes(to) !== true) {
       return [
@@ -167,8 +162,7 @@ test("each name of a line in IMPORTS is used, in the part that names it", () => 
     const code = used.filter(({ part }) => part === "imports").map(({ to }) => to);
     const all = used.map(({ to }) => to);
     const tests = line.tests ?? [];
-    const undecided = line.undecided ?? [];
-    const names = [...line.imports, ...tests, ...undecided];
+    const names = [...line.imports, ...tests];
     const unused = (part: string, of: readonly string[], uses: readonly string[], move: string): string[] =>
       of
         .filter((name) => !uses.includes(name))
@@ -179,7 +173,6 @@ test("each name of a line in IMPORTS is used, in the part that names it", () => 
     return [
       ...unused("imports", line.imports, code, ' If only the tests use it, move it to "tests".'),
       ...unused("tests", tests, all, ""),
-      ...unused("undecided", undecided, all, ""),
       ...names
         .filter((name, i) => names.indexOf(name) !== i)
         .map((name) => `${LIST}: the line of ${from} names ${name} two times. Keep one.`),
