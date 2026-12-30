@@ -63,7 +63,7 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     let expected = [
         "-- git checkout",
         &format!("commit {} a commit", commit.1),
-        "7 files",
+        "Files: 7",
         "-- npm ci",
         "installed 1/1 node_modules/@beff/aula-cli",
         "-- aula program",
@@ -80,8 +80,8 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     // On a slow computer, a long step says each part that ended. The other build can get the program first, and speak some of
     // the 6 sentences, or all of them: the lines of the two are then different, or not there. It can get the package first too.
     let package = [
-        "package-lock.json has 1 package: 0 are here, 1 comes from npm",
-        "package-lock.json has 1 package: 1 is here, 0 come from npm",
+        "Packages: 1 (on the server: 0, from npm: 1)",
+        "Packages: 1 (on the server: 1, from npm: 0)",
     ];
     let program = [
         format!("aula {version}: the program comes from npm"),
@@ -176,7 +176,7 @@ async fn packages(server: &mut Server, names: &[&str]) -> (String, Vec<String>) 
     let commit = server.commit(|_| ());
     let built = server.build_with(&commit, "work", |event| {
         if let Event::Line(line) = event
-            && line.starts_with("package-lock.json has")
+            && line.starts_with("Packages: ")
         {
             said = line.to_owned();
         }
@@ -190,10 +190,10 @@ async fn packages(server: &mut Server, names: &[&str]) -> (String, Vec<String>) 
 async fn a_build_downloads_only_the_packages_that_no_build_used() {
     let mut server = Server::start().await;
     let (said, asked) = packages(&mut server, &["a", "b"]).await;
-    assert_eq!(said, "package-lock.json has 2 packages: 0 are here, 2 come from npm");
+    assert_eq!(said, "Packages: 2 (on the server: 0, from npm: 2)");
     assert_eq!(asked, ["a", "b"]);
     let (said, asked) = packages(&mut server, &["a", "b", "c"]).await;
-    assert_eq!(said, "package-lock.json has 3 packages: 2 are here, 1 comes from npm");
+    assert_eq!(said, "Packages: 3 (on the server: 2, from npm: 1)");
     assert_eq!(asked, ["c"]);
 
     // The cleaning removes the packages that no build used for a long time, and not the one that the last build used.
@@ -258,9 +258,7 @@ async fn a_package_whose_download_does_not_end_well_is_not_kept() {
     until(SOON, "the first download", async || requests().await == 1).await;
     let (second, mut said) = start("two");
     let waits = async {
-        while said.recv().await.unwrap()
-            != "package-lock.json has 1 package: 0 are here, 1 comes from npm"
-        {}
+        while said.recv().await.unwrap() != "Packages: 1 (on the server: 0, from npm: 1)" {}
     };
     timeout(SOON, waits).await.expect("the second build waits for the package");
     tokio::time::sleep(Duration::from_millis(100)).await;

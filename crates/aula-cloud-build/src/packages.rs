@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_contract::PACKAGES_FOLDER;
-use aula_diagnostic::plural;
 use cached_dag::{Claim, Disk, LockFiles, claim_as, kept_file, mark_used};
 use flate2::read::MultiGzDecoder;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
@@ -107,12 +106,7 @@ pub async fn install(
     });
     let (tarballs, here) = tarballs.await?;
     let count = tarballs.len();
-    say(&format!(
-        "package-lock.json has {}: {}, {} from npm",
-        plural(count, "package", "packages"),
-        plural(here, "is here", "are here"),
-        plural(count - here, "comes", "come"),
-    ));
+    say(&format!("Packages: {count} (on the server: {here}, from npm: {})", count - here));
     let disk: Arc<dyn LockFiles> = Arc::new(Disk);
     let all = stream::iter(tarballs).map(|tarball| one(install, work, &disk, tarball, project));
     let mut all = all.buffer_unordered(AT_ONCE);

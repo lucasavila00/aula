@@ -4,7 +4,6 @@ use std::io::{self, ErrorKind, Read as _};
 use std::path::Path;
 use std::time::Duration;
 
-use aula_diagnostic::plural;
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
 use semver::Version;
@@ -43,7 +42,7 @@ pub async fn checkout(
     if status.success() {
         let folder = project.to_owned();
         let count = work.blocking(move || Ok(files(&folder)?)).await?;
-        say(&plural(count, "file", "files"));
+        say(&format!("Files: {count}"));
         return Ok(());
     }
     Err(BuildFailure::stopped(format!("git checkout of {} failed: {error}", commit.id)))

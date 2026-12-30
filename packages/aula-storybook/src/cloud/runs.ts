@@ -1104,7 +1104,7 @@ const logOf = (commit: string, run: Run): RunLog => {
       return text === "commit"
         ? [
             { ...line, text: commit },
-            { ...line, text: "38 files" },
+            { ...line, text: "Files: 38" },
           ]
         : [line];
     }),
