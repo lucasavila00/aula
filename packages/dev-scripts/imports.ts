@@ -145,8 +145,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-script": {
-    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each sentence. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. A line keeps its place in the chapter (aula-diagnostic), so that a wrong reading is reported there. It works on text and on samples, so it needs no voice and no picture.",
-    imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
+    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each sentence. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. A line keeps its place in the chapter (aula-diagnostic), so that a wrong reading is reported there. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture.",
+    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
     why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract, and a mistake in the project is a problem of aula-diagnostic. A site names files of aula's host: aula-cdn has their list. It offers the music with its instruments and levels, and aula-sound has their names and their default levels. aula-media says from the name of a file what a project can import, and reads an instrument. The page reads its types, so it writes them with aula-typescript. Its test loads each voice that it lists with aula-voice-tts.",

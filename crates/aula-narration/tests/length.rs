@@ -1,6 +1,6 @@
 //! The limit of the length of a narration.
 
-use aula_narration::lexicon::FrontEnd;
+use aula_contract::NarrationLanguage;
 use aula_narration::script::VideoText;
 use serde_json::{Value, json};
 
@@ -30,7 +30,7 @@ fn video(text: &str, count: usize, apart: bool) -> VideoText {
 fn a_narration_is_at_most_1_hour() {
     for apart in [true, false] {
         // A short sentence is 1 second, and the pause after it is 1 second.
-        let check = |count| video("It is.", count, apart).check_length(FrontEnd::British);
+        let check = |count| video("It is.", count, apart).check_length(NarrationLanguage::En);
         assert_eq!(check(870), Ok(()));
         let error = check(880).expect_err("it is too long");
         assert_eq!(error.code.as_deref(), Some("narration-too-long"));

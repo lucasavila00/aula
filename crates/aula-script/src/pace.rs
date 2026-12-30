@@ -8,9 +8,8 @@
 //! last sound of a sentence to the first sound of the next. [`pace_cue`] gives the same places with no
 //! audio: the predicted clock of `aula check`.
 
+use aula_timing::narration::Spoken;
 use aula_timing::{Clock, FPS};
-
-use crate::narration::Spoken;
 
 /// Seconds of the voice's audio that each sentence keeps before its first sound, so that a soft
 /// onset (/h/, /f/, /s/, a breath) is not cut (#1075). Where the audio is shorter, silence fills

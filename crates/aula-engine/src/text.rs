@@ -1,6 +1,6 @@
 //! The text rules: the estimated narration of a chapter.
 
-use aula_narration::lexicon::FrontEnd;
+use aula_contract::NarrationLanguage;
 use aula_script::narration;
 
 use crate::bindings::aula::engine::types::ChapterText;
@@ -16,12 +16,11 @@ pub(crate) fn estimate_narration(
     title: &str,
     t: Vec<ChapterText>,
     pauses: narration::Pauses,
-    front_end: FrontEnd,
+    language: NarrationLanguage,
 ) -> Vec<Narration> {
     let chapters = texts(t).iter().map(narration::Texts::written).collect();
-    let rate = front_end.chars_per_second();
     narration::script(narration::Text::written(title), chapters, pauses)
         .iter()
-        .map(|lines| narration_record(narration::estimate_with(lines, rate)))
+        .map(|lines| narration_record(narration::estimate(lines, language)))
         .collect()
 }

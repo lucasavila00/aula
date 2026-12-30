@@ -2,7 +2,8 @@
 //! and paragraphs), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
-use aula_timing::narration::{Cue, Narration, Sentence, Word};
+use aula_contract::NarrationLanguage;
+use aula_timing::narration::{Cue, Narration, Sentence, Spoken, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_diagnostic::Location;
@@ -203,25 +204,6 @@ fn set_pauses(lines: &mut [Line], pauses: Pauses) {
     }
 }
 
-/// What the narrator spoke for one cue: the length of the speech and the start of each word, in
-/// samples from the start of the speech.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-pub struct Spoken {
-    /// Audio samples of the speech: [`LEAD_MARGIN`] before its first sound and [`TRAIL_MARGIN`]
-    /// after its last sound.
-    pub samples: i64,
-    /// The start of each word of the cue ([`Line::words`]), in order. None in an estimate: it has
-    /// no word times.
-    pub words: Option<Vec<i64>>,
-    /// The start of the samples of each sentence of the cue ([`Line::sentences`]), in order:
-    /// before the first sound of the sentence, with its [`LEAD_MARGIN`]. None in an estimate: its
-    /// first sentence starts with its speech.
-    pub sentences: Option<Vec<i64>>,
-    /// The number of words that the narrator spoke, after its text normalization (a number is
-    /// its words: "1,024" is four). None when the narrator did not count them (an estimate).
-    pub spoken: Option<usize>,
-}
-
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
 /// speaks the words of `lines[i]`; the caller gives as many). Start i is the start of written
 /// word i ([`aula_timing::words`] of the text). Each cue is its speech and its pause, one
@@ -311,34 +293,37 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
 
 /// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
 /// paragraphs of `projects/`, with no pause between sentences.
-pub const CHARS_PER_SECOND: f64 = 17.6;
+const CHARS_PER_SECOND: f64 = 17.6;
 
 /// Characters a second of the pt-BR aula-voice on the paragraphs of `fixtures/language-pt-br/`
 /// (#1429): 637 characters over 41.9 s of sound (48.0 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured with the pinned narrator's clock on those
 /// paragraphs, with no pause between sentences and no margins (the same measure as the English
 /// rate).
-pub const PT_CHARS_PER_SECOND: f64 = 15.2;
+const PT_CHARS_PER_SECOND: f64 = 15.2;
 
 /// Characters a second of the Spanish aula-voice on the paragraphs of `fixtures/language-es/`
 /// (#1418): 670 characters over 42.4 s of sound (48.5 s measured, less 4 s of pauses between
 /// sentences and 2.1 s of margins), measured the same way as `PT_CHARS_PER_SECOND`.
-pub const ES_CHARS_PER_SECOND: f64 = 15.8;
+const ES_CHARS_PER_SECOND: f64 = 15.8;
 
 /// Audio samples per second of the estimate.
 pub(crate) const ESTIMATE_RATE: f64 = 100.0;
 
-/// The narration of a chapter estimated from its script `lines`, without running the narrator:
-/// each cue speaks `CHARS_PER_SECOND`, with its pause between two sentences, and no word times
-/// and no margins: so a chapter has the length of its narration. The
-/// tests use it as a fixed clock.
-pub fn estimate(lines: &[Line]) -> Narration {
-    estimate_with(lines, CHARS_PER_SECOND)
+/// The characters a second of the voice of aula that speaks `language`.
+fn chars_per_second(language: NarrationLanguage) -> f64 {
+    match language {
+        NarrationLanguage::En => CHARS_PER_SECOND,
+        NarrationLanguage::PtBr => PT_CHARS_PER_SECOND,
+        NarrationLanguage::Es => ES_CHARS_PER_SECOND,
+    }
 }
 
-/// [`estimate`] at `chars_per_second`: the estimate of a narrator of another language, whose
-/// characters a second `aula-engine` measures on its paragraphs (#1429).
-pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
+/// The narration of a chapter in `language` estimated from its script `lines`, without running the narrator:
+/// each cue has the speed of the voice of the language, with its pause between two sentences, and no word times
+/// and no margins: so a chapter has the length of its narration.
+pub fn estimate(lines: &[Line], language: NarrationLanguage) -> Narration {
+    let chars_per_second = chars_per_second(language);
     let spoken: Vec<Spoken> = lines
         .iter()
         .map(|line| {
@@ -355,9 +340,10 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
     narration(lines, &spoken, ESTIMATE_RATE).expect("an estimate has no word starts")
 }
 
-/// The seconds of the narration of a video, from the script `chapters`: the [`estimate_with`] of each chapter, with 1 second or
+/// The seconds of the narration of a video, from the script `chapters`: the [`estimate`] of each chapter, with 1 second or
 /// more for each sentence.
-pub fn estimate_seconds(chapters: &[Vec<Line>], chars_per_second: f64) -> f64 {
+pub fn estimate_seconds(chapters: &[Vec<Line>], language: NarrationLanguage) -> f64 {
+    let chars_per_second = chars_per_second(language);
     let missing = |line: &Line| -> f64 {
         let words = aula_timing::words(&line.text);
         let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
@@ -368,7 +354,7 @@ pub fn estimate_seconds(chapters: &[Vec<Line>], chars_per_second: f64) -> f64 {
         line.sentences.iter().zip(ends).map(sentence).sum()
     };
     let chapter = |lines: &Vec<Line>| {
-        let estimate = estimate_with(lines, chars_per_second);
+        let estimate = estimate(lines, language);
         estimate.end_frame as f64 / ESTIMATE_RATE + lines.iter().map(missing).sum::<f64>()
     };
     chapters.iter().map(chapter).sum()
@@ -493,7 +479,10 @@ mod tests {
 
     #[test]
     fn the_estimate_starts_at_once_and_has_one_speed() {
-        let n = estimate(&[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)]);
+        let n = estimate(
+            &[line("Next.", Kind::Heading), line("A line.", Kind::Paragraph)],
+            NarrationLanguage::En,
+        );
         // The heading at once: 5 characters at CHARS_PER_SECOND (a heading has the speed of a
         // paragraph), then the pause after a heading (1.5 s). An estimate has no margins.
         assert_eq!(n.cues[0].start_frame, 0);
@@ -512,7 +501,7 @@ mod tests {
         let mut one = line("It runs. Then it stops. Done.", Kind::Paragraph);
         assert_eq!(one.sentences, [0, 2, 5]);
         one.sentence_pause = 0.75;
-        let n = estimate(&[one]);
+        let n = estimate(&[one], NarrationLanguage::En);
         // 29 characters, and two pauses of 0.75 s.
         let seconds = 29.0 / CHARS_PER_SECOND + 1.5;
         assert_eq!(n.cues[0].end_frame, (seconds * 100.0f64).round() as i64);

@@ -648,7 +648,6 @@ dependencies = [
  "aula-render",
  "aula-results",
  "aula-scene",
- "aula-script",
  "aula-site",
  "aula-sound",
  "aula-speech",
@@ -706,6 +705,7 @@ dependencies = [
 name = "aula-script"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
  "aula-diagnostic",
  "aula-spoken",
  "aula-timing",

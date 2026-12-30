@@ -9,7 +9,6 @@ use aula_contract::NarrationLanguage;
 use aula_narration::cue::{CueSpeech, joined};
 use aula_narration::script::{Cue, narration};
 use aula_narration::speech::{Call, Frames, Said, speak};
-use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_site::catalog::voice_files;
 use aula_site::stems;
@@ -19,6 +18,7 @@ use aula_sound::music::{
     BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, RATE, Span, SpanKind, Take, Voice,
 };
 use aula_sound::resample::resampled;
+use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_timing::{Clock, FPS};
 use aula_voice_tts::Engine;

@@ -2493,8 +2493,7 @@ impl Guest for Component {
             paragraphs: paragraph_pause,
             sentences: sentence_pause,
         };
-        let front_end = aula_narration::lexicon::FrontEnd::of(language.into());
-        text::estimate_narration(&title, texts, pauses, front_end)
+        text::estimate_narration(&title, texts, pauses, language.into())
     }
     fn thrown_diagnostic(
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
