@@ -11,14 +11,14 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
-use aula_runtime::{Kept, RunStop, asset_cache};
+use crate::{Kept, RunStop, asset_cache};
 use cached_dag::results::folders;
 use cached_dag::{CLEAN_EVERY, Disk, clean, machine};
 
-use crate::commands::{Commands, Writer, answer};
-use crate::contract::{Answer, Place, Request, Run, Running, Status, read};
-use crate::log::Log;
-use crate::{Config, system};
+use crate::daemon::commands::{Commands, Writer, answer};
+use crate::daemon::contract::{Answer, Place, Request, Run, Running, Status, read};
+use crate::daemon::log::Log;
+use crate::daemon::{Config, system};
 
 /// The stack of the thread of a command: more than V8 uses of it (1 MB).
 const STACK: usize = 4 << 20;

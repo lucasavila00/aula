@@ -2,7 +2,7 @@
 //! command does not start V8, the engine and the voice models again.
 //!
 //! `contract` has the messages between the `aula` command and the daemon, and the place of the socket.
-//! [`aula-runtime`](../aula-runtime) runs the JavaScript of a command. This crate is between the two: it accepts the
+//! The other modules of this crate run a command. This one accepts the
 //! connections, and gives each command its environment, its output and its end.
 //!
 //! | Case | What the daemon does |
@@ -72,6 +72,5 @@ mod watch;
 
 pub use commands::Commands;
 pub use config::Config;
-pub use permissions::Permissions;
 pub use serve::Daemon;
 pub use watch::{Limits, until_over, watch};

@@ -4,7 +4,7 @@ use std::io::Write;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::serve::lock;
+use crate::daemon::serve::lock;
 
 /// The lines of the daemon.
 pub struct Log(Mutex<Box<dyn Write + Send>>);

@@ -5,7 +5,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use aula_daemon::{Limits, watch};
+use aula_runtime::daemon::{Limits, watch};
 
 /// JavaScript has no part here: a shell holds 200 MB of text for some seconds. It does not become the program `sleep`,
 /// because it has one more command.

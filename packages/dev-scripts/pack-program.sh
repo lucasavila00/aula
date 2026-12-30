@@ -81,7 +81,7 @@ for inlined in mathjax-full; do
 done
 if [[ "$system" = linux-* ]]; then
   [ -f "$licenses/musl-COPYRIGHT.txt" ]
-  # The commands of one build share a process by the build id of their program (crates/aula-daemon).
+  # The commands of one build share a process by the build id of their program (crates/aula-runtime/src/daemon.rs).
   readelf --notes "$package/aula" | grep "Build ID: "
   # A static program names no loader of the system.
   if readelf --program-headers "$package/aula" | grep INTERP; then exit 1; fi

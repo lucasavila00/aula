@@ -12,6 +12,10 @@ autotests = false
 [[test]]
 name = "all"
 
+[[test]]
+name = "daemon"
+path = "tests/daemon/main.rs"
+
 [dependencies]
 aula-caption.workspace = true
 aula-check.workspace = true
@@ -34,8 +38,10 @@ getrandom = "0.4"
 oxc = { version = "=0.164.0", features = ["ast_visit", "codegen", "semantic", "transformer"] }
 oxc_resolver = "=11.25.1"
 html-escape.workspace = true
-nix = { version = "0.32", default-features = false, features = ["signal"] }
+nix = { version = "0.32", default-features = false, features = ["signal", "socket"] }
+object = { version = "0.40", default-features = false, features = ["elf", "macho", "read_core", "std"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustix = { version = "1", features = ["fs", "process"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
@@ -43,6 +49,7 @@ sha2.workspace = true
 # bat's syntaxes and themes for syntect, with Oniguruma, the regex engine of bat. It is a C library that the build compiles.
 # An engine in pure Rust (regex-fancy) takes about 17 times longer to compile a grammar.
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig", "dump-load"] }
+sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 url = "2"

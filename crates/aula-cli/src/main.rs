@@ -28,13 +28,13 @@
 //! | `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`: the tests that run in Node use them. |
 //! | `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
 //! | `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
-//! | `aula daemon run <socket>` | It is the daemon ([`aula-daemon`](../aula-daemon)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
+//! | `aula daemon run <socket>` | It is the daemon ([`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 //! | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 //! | `aula daemon status` | It shows the daemon of this build of the program. |
 //! | `aula daemon stop` | It ends that daemon. |
 //!
 //! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
-//! [`aula-daemon`](../aula-daemon)). When this file is wrong, the command stops.
+//! [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
 //!
 //! ## Where a command runs
 //!
@@ -45,7 +45,7 @@
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
-//! daemon. Each runner gets the same bytes (`contract` of [`aula-daemon`](../aula-daemon)), and the same code of that
+//! daemon. Each runner gets the same bytes (`contract` of [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)), and the same code of that
 //! crate runs the command:
 //!
 //! | Runner | When | The connection |
@@ -58,7 +58,7 @@
 //! writes, and the speech server.
 //!
 //! With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
-//! (`aula-daemon`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
+//! (`daemon` of `aula-runtime`), and no program but `tsc`, which gets its files from aula. The process of the command ends the daemon
 //! when it goes over its memory or its time (`src/sandbox.rs`). aula-cloud runs its builds in this way.
 //!
 //! ## The time zone and the language
@@ -136,9 +136,9 @@ use std::time::Duration;
 use std::{env, process, thread};
 
 use aula_check::project_rules::paths::resolve;
-use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_runtime::command::{Command, CommandName, Line};
+use aula_runtime::daemon::{Config, Limits, until_over};
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
     write_player,
@@ -318,7 +318,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
     let cache = asset_cache(&home, &variables);
-    let build_id = aula_daemon::contract::build_id(&daemon::program()?)?;
+    let build_id = aula_runtime::daemon::contract::build_id(&daemon::program()?)?;
     let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
     let made = export_cloud(command, &with);
     match made {

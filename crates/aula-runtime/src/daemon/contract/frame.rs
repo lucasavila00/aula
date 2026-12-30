@@ -56,10 +56,10 @@ pub fn read<T: DeserializeOwned>(from: &mut impl Read) -> io::Result<Option<T>> 
 mod tests {
     use std::num::NonZeroU32;
 
-    use aula_runtime::command::{Command, CommandName};
+    use crate::command::{Command, CommandName};
 
     use super::*;
-    use crate::contract::{Answer, Request, Run, Stream};
+    use crate::daemon::contract::{Answer, Request, Run, Stream};
 
     fn run() -> Request {
         Request::Run(Box::new(Run {

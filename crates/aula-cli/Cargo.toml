@@ -12,7 +12,6 @@ name = "aula"
 path = "src/main.rs"
 
 [dependencies]
-aula-daemon.workspace = true
 aula-diagnostic.workspace = true
 aula-check.workspace = true
 aula-runtime.workspace = true
