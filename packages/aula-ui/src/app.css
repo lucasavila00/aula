@@ -30,7 +30,7 @@
  * token is emitted, also the one that only an arbitrary value or the page script reads. */
 @theme inline static {
   /* The colours of the page and of aula (#1969): `PAGE_TOKENS` and `PAGE_STYLE` of page-tokens.ts
-   * of aula-engine put the values inline in the page before this stylesheet, the player box
+   * put the values inline in the page before this stylesheet, the player box
    * (`--aula-stage`) too. */
   --color-page-canvas: var(--aula-page-canvas);
   --color-page-bg: var(--aula-page-bg);

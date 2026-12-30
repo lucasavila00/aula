@@ -17,8 +17,9 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import { faviconHref, type HostedFile, VIEWS } from "aula-engine";
+import { type HostedFile, VIEWS } from "aula-engine";
 import type { Start, VideoTimes } from "aula-engine/contract";
+import { faviconHref } from "aula-ui/mark";
 
 import {
   APP,
@@ -82,7 +83,7 @@ import { FIXTURES_SITE } from "../sites.ts";
 // player-package.spec.ts.
 
 /** The source of aula's mark: the favicon of the app. */
-const MARK = readFileSync(join(ROOT, "packages/aula-engine/src/mark.svg"), "utf8");
+const MARK = readFileSync(join(ROOT, "packages/aula-ui/src/mark.svg"), "utf8");
 
 /** The folder of the files of aula's CDN on aula's host. */
 const CDN_FOLDER = "aula-cdn/";

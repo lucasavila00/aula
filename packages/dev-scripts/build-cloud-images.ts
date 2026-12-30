@@ -9,8 +9,8 @@ import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, wri
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink } from "aula-engine/mark";
-import { PAGE_STYLE } from "aula-engine/page-tokens";
+import { faviconLink } from "aula-ui/mark";
+import { PAGE_STYLE } from "aula-ui/page-tokens";
 import { MODE_SCRIPT } from "aula-cloud-client/appearance";
 import { KUMO_BODY } from "aula-ui/kumo";
 
@@ -47,7 +47,7 @@ function htmlDocument(title: string, scripts: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${title}
-${faviconLink(readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8"))}
+${faviconLink(readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8"))}
 <style id="aula-page-style">${PAGE_STYLE}</style>
 <script>${MODE_SCRIPT}</script>
 <link rel="stylesheet" href="/app/${textOf(manifest, "app.css", "file")}">

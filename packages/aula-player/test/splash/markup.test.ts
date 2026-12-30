@@ -6,7 +6,7 @@ import { memory } from "../fixtures/settings.ts";
 import { keepChoice, type SettingStore, viewer } from "../../src/settings.ts";
 import { SCREEN_STYLE, splashScript } from "../../src/splash/markup.ts";
 import { skeletonStyle } from "../../src/splash/skeleton.ts";
-import { PAGE_STYLE, PAGE_TOKENS } from "aula-engine";
+import { PAGE_STYLE, PAGE_TOKENS } from "aula-ui/page-tokens";
 
 /** The channels of a colour "#rrggbb", from 0 to 255. */
 const channels = (hex: string): number[] => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));

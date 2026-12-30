@@ -2,7 +2,8 @@
 
 The shared React UI of aula's web apps and the one Tailwind entry of the repository (#2156). It is
 a private core package for the player and the web app of aula-cloud. It has the playlists of videos of a
-project (#2155), the one `Icon` of aula (#2285), and the error screen with its bug report (#2266).
+project (#2155), the one `Icon` of aula (#2285), the error screen with its bug report (#2266), the page
+colours, and aula's mark.
 
 | File                                                    | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -13,6 +14,18 @@ project (#2155), the one `Icon` of aula (#2285), and the error screen with its b
 | `src/crash.ts`, `src/crash-screen.tsx`, `src/report.ts` | The entries `./crash`, `./crash-screen` and `./report`: the error screen of the player and of the aula-cloud web app (#2266). `crashOf` gives the `Crash` of an error that no code handled (its message with one `caused by:` line for each cause, its place and its stack). `CrashScreen` shows it with **Reload**, **Copy a bug report** and the report in a closed block. `bugReport` writes the report in Markdown from the facts that the host gives. Each host passes its text, its facts and its actions.                                                                                                                                                                                                               |
 | `src/app.css`                                           | The one Tailwind entry of the repository: `@import "tailwindcss"`, the Kumo binding, one `@source` line for each package with classes, the one `@theme` with the tokens of every app, and the `@custom-variant` rules. It has no selector rules.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `scripts/css.ts`                                        | The one Tailwind build. It compiles `src/app.css` into `generated/app.css` (ignored by Git). It also makes `generated/skeleton.css`: only the classes that the skeletons of the player use, which its build puts into the page. `pnpm install` runs it in `prepare`; `pnpm --filter aula-ui build:css` runs it alone. Each app copies `generated/app.css`; no app runs Tailwind itself.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+## The page colours and the mark
+
+These entries import no React, so a build script can use them alone.
+
+| Entry | File | Has |
+| --- | --- | --- |
+| `./page-tokens` | `src/page-tokens.ts` | The colours of the pages in light and in dark (`PAGE_TOKENS`), and the same colours as CSS: `PAGE_STYLE` for a page with a mode switch, `PAGE_STYLE_MEDIA` for a page in the mode of the system. |
+| `./mark.svg` | `src/mark.svg` | aula's mark. |
+| `./mark` | `src/mark.ts` | The forms of the mark: the favicon and the inline SVG. |
+
+`src/mark.svg` is the source of the favicon and of the homepage's mark. To replace the logo, replace `mark.svg` and the shapes of `aula` in `src/icon-html.ts`, which are the same.
 
 ## Work on it
 

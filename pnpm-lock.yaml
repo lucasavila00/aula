@@ -206,16 +206,13 @@ importers:
 
   packages/aula-homepage:
     dependencies:
-      aula-engine:
+      aula-ui:
         specifier: workspace:*
-        version: link:../aula-engine
+        version: link:../aula-ui
     devDependencies:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
-      aula-ui:
-        specifier: workspace:*
-        version: link:../aula-ui
 
   packages/aula-inertia:
     dependencies:
@@ -462,6 +459,9 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      aula-ui:
+        specifier: workspace:*
+        version: link:../aula-ui
     devDependencies:
       '@modelcontextprotocol/conformance':
         specifier: 0.2.0

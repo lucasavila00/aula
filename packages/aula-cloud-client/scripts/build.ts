@@ -9,7 +9,7 @@ import { readFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { faviconLink } from "aula-engine/mark";
+import { faviconLink } from "aula-ui/mark";
 import * as rolldown from "rolldown";
 import { build } from "vite";
 
@@ -39,7 +39,7 @@ const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
 for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);
 }
-const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-engine/mark.svg")), "utf8");
+const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
 writeFileSync(
   join(DIST, "card.html"),
   page

@@ -17,7 +17,7 @@ export const ICONS = {
   "arrow-up-right": phosphor(
     "M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z",
   ),
-  // aula's mark: the bowl with a play triangle, and the stem with a foot. One copy of `mark.svg` of aula-engine, which
+  // aula's mark: the bowl with a play triangle, and the stem with a foot. One copy of mark.svg beside this file, which
   // stays the source of the favicon.
   aula: {
     box: 32,
