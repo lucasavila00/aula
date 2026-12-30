@@ -14,7 +14,7 @@ import { usePromptDialog } from "./prompt-dialog.tsx";
 import { issuePrompt } from "./prompts.ts";
 import { useServerList } from "./use-list-search.ts";
 
-/** The video and the sentence of an issue. When the published version has the sentence, the video is the link of the row. */
+/** The video and the sentence of an issue. When the published version has the sentence, the video is a link. */
 function placeOf({ projectName, title, at, paragraph }: ListedIssue, ofProject: boolean): Feedback["place"] {
   const project = ofProject ? null : projectName;
   if (at.kind === "sentence") {
@@ -23,8 +23,8 @@ function placeOf({ projectName, title, at, paragraph }: ListedIssue, ofProject: 
       sentence: { kind: "says", text: paragraph },
     };
   }
-  const lost = at.kind === "noVideo" ? "This video is deleted" : "The video does not have the sentence any more";
-  return { video: { project, title, lost }, sentence: { kind: "said", text: paragraph } };
+  const deleted = at.kind === "noVideo";
+  return { video: { project, title, deleted }, sentence: { kind: deleted ? "says" : "gone", text: paragraph } };
 }
 
 export function ProjectIssues({

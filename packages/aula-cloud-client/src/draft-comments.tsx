@@ -9,8 +9,9 @@ import { useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { ISSUE_VIEWS } from "./closed-issues.tsx";
-import { type Feedback, FeedbackItem, type FeedbackSentence } from "./feedback-item.tsx";
+import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackList } from "./feedback-list.tsx";
+import type { FeedbackSentence } from "./feedback-place.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace } from "./generated/contract.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
@@ -81,7 +82,7 @@ function useWriting(
         }}
       >
         {last != null && (
-          <div className="max-h-32 overflow-y-auto">
+          <div className="max-h-48 overflow-y-auto">
             <FeedbackItem
               capabilities={capabilities}
               codeMode={false}
@@ -107,20 +108,13 @@ const textOf = ({
   time,
 });
 
-/** What the answer did to its comment. An agent closes a comment with a revision. */
-function didOf({ did, revision }: CommentAnswer): string | null | undefined {
-  if (did == null) return null;
-  if (did === "open") return "opened it again";
-  return revision == null ? "closed it" : `closed it in revision ${String(revision)}`;
-}
-
 /** What the video says at the place of a comment of the revision `watched`. */
 function sentenceOf({ paragraph, says }: CommentPlace, watched: number): FeedbackSentence {
   if (says?.kind === "changed") {
     return {
       kind: "changed",
-      before: { name: `Revision ${String(watched)}`, text: paragraph },
-      after: { name: `Revision ${String(says.revision)}`, text: says.text },
+      before: { name: `Revision ${String(watched)}`, spans: says.before },
+      after: { name: `Revision ${String(says.revision)}`, spans: says.after },
     };
   }
   return says?.kind === "gone"
@@ -131,10 +125,10 @@ function sentenceOf({ paragraph, says }: CommentPlace, watched: number): Feedbac
 /** The sentence in the revision that the page shows. Null: the revision does not have it. */
 const inRevision = ({ place }: Comment) => (place?.says == null || place.says.kind === "gone" ? null : place.says);
 
-/** The video and the sentence of a comment. The row plays the revision of `says` at the sentence. */
+/** The video and the sentence of a comment. Its link plays the revision of `says` at the sentence. */
 function placeOf(comment: Comment): Feedback["place"] {
   const { place, revision } = comment;
-  if (place == null) return null;
+  if (place == null) return "whole draft";
   const at = inRevision(comment);
   return {
     video: { title: place.title, seconds: at?.seconds, href: at?.link },
@@ -232,7 +226,8 @@ export function DraftComments({
     .filter((comment) => {
       const said = [comment, ...comment.answers].flatMap(({ text, person }) => [text, person]);
       // The search finds only what the row shows.
-      const at = placeIn(comment);
+      const place = placeIn(comment);
+      const at = place === "whole draft" ? null : place;
       return matches(words, [
         ...said,
         ...(at?.video == null ? [] : [at.video.title]),
@@ -268,7 +263,7 @@ export function DraftComments({
     address,
     revision: comment.revision,
     place: placeIn(comment),
-    answers: comment.answers.map((answer) => ({ ...textOf(answer), kind: "text", did: didOf(answer) })),
+    answers: comment.answers.map((answer) => ({ ...answer, kind: "text" })),
     menu: takesComment ? menuOf(comment) : null,
   });
   const how = below == null ? "press New comment" : "press the speech balloon in the controls of the video";

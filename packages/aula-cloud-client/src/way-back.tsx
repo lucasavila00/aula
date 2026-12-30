@@ -2,7 +2,8 @@
 import { Button } from "@cloudflare/kumo";
 import { type MouseEvent, useState } from "react";
 
-import { placeOf } from "./clock.ts";
+import { placeOf, startOf } from "./clock.ts";
+import type { GoToSentence } from "./feedback-place.tsx";
 import type { VideoProps, VideoParagraph } from "./generated/contract.ts";
 import { goTo, playerFrame } from "./player-messages.ts";
 
@@ -63,11 +64,12 @@ export interface BelowVideo extends Pick<VideoProps, "paragraphs"> {
 export function goToOf(
   place: Pick<VideoParagraph, "chapter" | "number"> | null | undefined,
   { paragraphs, narrator, way, row }: BelowVideo,
-) {
+): GoToSentence | null | undefined {
   const paragraph = paragraphs.find((one) => one.chapter === place?.chapter && one.number === place.number);
   if (paragraph == null) return null;
   return {
-    time: placeOf(paragraph, narrator),
-    onClick: (event: MouseEvent<HTMLElement>): void => way.go(event, paragraph, row),
+    time: startOf(paragraph, narrator),
+    place: placeOf(paragraph, narrator),
+    onClick: (event) => way.go(event, paragraph, row),
   };
 }

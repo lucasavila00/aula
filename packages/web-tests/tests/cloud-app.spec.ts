@@ -1013,14 +1013,15 @@ test("the home page has a tab for the open drafts and for the open issues of all
 
   await page.getByRole("tab", { name: "Issues, 11 open" }).click();
   await expect(page).toHaveURL(at(ISSUES));
-  const issues = page.getByRole("region", { name: "Issues", exact: true }).getByRole("listitem");
+  // The rows. A row can have a list of its own: the drafts that close it.
+  const issues = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
   await expect(issues).toHaveCount(11);
   await expect(page.getByRole("tablist", { name: "Which issues" })).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search issues" }).fill("onboarding");
   await expect(issues).toHaveCount(2);
   await expect(issues.first().locator("mark")).toHaveText("onboarding");
   expect(app.visits.at(-1)).toBe(`${ISSUES}?q=onboarding`);
-  await expect(issues.first().getByRole("link", { name: /^Your First Day/ })).toHaveAttribute(
+  await expect(issues.first().getByRole("link", { name: "Play 0:41 Your First Day", exact: true })).toHaveAttribute(
     "href",
     /^\/acme\/v\/.+\?at=your-accounts\.1$/,
   );
@@ -1034,6 +1035,49 @@ test("the home page has a tab for the open drafts and for the open issues of all
   await page.getByRole("dialog").getByRole("textbox").fill("The next video says it.");
   await page.getByRole("dialog").getByRole("button", { name: "Close issue" }).click();
   expect((await closed).postDataJSON()).toMatchObject({ address: "team-onboarding", back: `${ISSUES}?q=onboarding` });
+});
+
+test("a person uses an issue with the keyboard, and a search shows the part of a sentence that is cut", async ({
+  page,
+}) => {
+  const ISSUES = "/acme/projects/finance/issues";
+  const issue = projectIssues.issues.items.find(({ at }) => at.kind === "sentence");
+  if (issue == null) throw new Error("no issue on a sentence");
+  const sentence = `${"The money goes from one bank to the next one. ".repeat(12)}The last bank keeps the reserves.`;
+  const items = [{ ...issue, paragraph: sentence }];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [ISSUES]: {
+        component: "Issues",
+        props: () => ({ ...projectIssues, issues: { ...projectIssues.issues, items } }),
+      },
+    },
+    () => true,
+  );
+  await page.goto(new URL(ISSUES, server.url).href);
+  const row = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText(/bank to the next one\. The …\s+Show all$/, { useInnerText: true });
+  await expect(row).not.toContainText("reserves");
+  // The order of the focus is the order of the row.
+  const all = row.getByRole("button", { name: "Show all" });
+  await row.getByRole("button", { name: `More about the issue of ${issue.person}` }).focus();
+  await page.keyboard.press("Tab");
+  await expect(row.getByRole("link", { name: /^Play \d+:\d\d / })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(all).toBeFocused();
+  await expect(all).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Enter");
+  await expect(row).toContainText("reserves");
+  const less = row.getByRole("button", { name: "Show less" });
+  await expect(less).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(row).not.toContainText("reserves");
+
+  await page.getByRole("searchbox", { name: "Search issues" }).fill("reserves");
+  await expect(row.locator("mark")).toHaveText("reserves");
+  await expect(row.getByRole("button", { name: /^Show/ })).toHaveCount(0);
 });
 
 test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({
@@ -2984,7 +3028,7 @@ test("the menu of an issue and of a comment has each action in words, with the k
   const issues = page.getByRole("button", { name: /^More about the issue of / });
   await eachItem(issues.first(), { "Ask agent": "Ask your agent about this issue", Close: "Close this issue" });
   // The agent can do nothing for an issue whose video is deleted.
-  await eachItem(page.getByRole("listitem").filter({ hasText: "This video is deleted" }).getByRole("button"), {
+  await eachItem(page.getByRole("listitem").filter({ hasText: "Video deleted" }).getByRole("button"), {
     Close: "Close this issue",
   });
 });
@@ -3298,7 +3342,7 @@ test("a comment from the player is below its chapter, and its time is that of th
     });
   });
   await tabOf(list, /^Closed/).click();
-  await expect(list).toContainText(`“${paragraph}”`);
+  await expect(list).toContainText(paragraph);
   await expect(list.getByRole("heading", { name: /^Chapter / })).toHaveCount(0);
   await hears();
 });
@@ -3654,7 +3698,7 @@ test("a comment on a draft is about the revision of the page where its dialog op
   expect((await sent).postDataJSON()).toMatchObject({ commit: "a".repeat(40), text: "Too fast." });
   await expect(dialog).toHaveCount(0);
   const comments = page.getByRole("region", { name: "Comments", exact: true });
-  await expect(comments).toContainText("Revision 4 does not say this.");
+  await expect(comments).toContainText("RemovedRevision 4");
   await page.getByRole("button", { name: /^More about the comment of / }).click();
   await page.getByRole("menuitem", { name: "Ask agent" }).click();
   await expect(page.getByRole("dialog")).toContainText(", which revision 4 does not say any more.");
@@ -3786,9 +3830,13 @@ test("the pages of a draft have only the issues that it closes, and each has a w
   const tab = page.getByRole("region", { name: "Issues", exact: true });
   const rows = tab.getByRole("listitem");
   await expect(rows).toHaveCount(2);
-  await expect(tab.getByRole("button")).toHaveCount(0);
-  await expect(rows.last()).toContainText("Published“");
-  await expect(rows.last()).toContainText("Draft“");
+  await expect(tab.getByRole("button", { name: /^More about/ })).toHaveCount(0);
+  await expect(rows.last()).toContainText("Before: Published");
+  await expect(rows.last()).toContainText("Now: Draft");
+  await expect(rows.last().locator("mark").filter({ visible: true })).toHaveText([
+    "the limit stays the same.",
+    "no bank's limit rises.",
+  ]);
   for (const [index, { says }] of happyDraft.issues.entries()) {
     if (says == null || says.kind === "gone") throw new Error("the draft does not have the sentence");
     const link = rows.nth(index).getByRole("link", { name: clockOf(says.seconds ?? Number.NaN) });
@@ -3804,10 +3852,10 @@ test("the pages of a draft have only the issues that it closes, and each has a w
     });
   });
   const below = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
-  const times = below.getByRole("button");
+  const times = below.getByRole("button", { name: /^Go to / });
   await expect(below.getByRole("searchbox")).toHaveCount(0);
   await expect(below.getByRole("tab")).toHaveCount(0);
-  // The only buttons are the times, in the order of the video.
+  // The times are in the order of the video.
   await expect(times).toHaveCount(2);
   await times.last().click();
   await expect(player).toHaveAttribute("data-last", /"aula-go".*"number":4/);

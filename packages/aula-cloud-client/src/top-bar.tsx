@@ -22,6 +22,7 @@ import type { AppearanceCapability, CloudInertiaCapability } from "./capabilitie
 import { AboutDialog } from "./about-dialog.tsx";
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
+import { Face } from "./face.tsx";
 import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
 import { InertiaLink } from "aula-inertia/react";
@@ -235,10 +236,10 @@ function Profile({
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger
-        className="inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-accent-fill p-0 text-[12px] leading-none font-semibold text-white uppercase"
+        className="inline-flex size-7 flex-none cursor-pointer rounded-full border-0 bg-transparent p-0"
         aria-label={data.user}
       >
-        {data.user.slice(0, 1)}
+        <Face email={data.user} agent={false} size={28} />
       </DropdownMenu.Trigger>
       {/* Portal, Positioner and Popup, not Content: the name of the menu goes on the popup. */}
       <DropdownMenu.Portal>

@@ -48,7 +48,7 @@ export function answerOf(
 ): FeedbackAnswer {
   if (answer.kind === "person") {
     const { person, text } = answer;
-    return { kind: "text", text, person, platform: "web", time, did: "closed it" };
+    return { kind: "text", text, person, platform: "web", time, did: "close", revision: null };
   }
   const { version, branch, name } = answer;
   return { kind: "version", version, time, draft: ofProject ? { branch, name } : null };
@@ -88,7 +88,7 @@ export function ClosedList({
         platform,
         time,
         place: {
-          sentence: { kind: place == null ? "said" : "says", text: paragraph },
+          sentence: { kind: place == null ? "gone" : "says", text: paragraph },
           goTo: goToOf(place, video),
         },
         answers: [answerOf(answer, closedAt, false)],

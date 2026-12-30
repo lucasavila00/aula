@@ -3,6 +3,7 @@
 
 import type { BranchProps, Comment, DownloadRow, Finding, ProjectPath, RunRow } from "./generated/contract.ts";
 import { findingFile, findingPlace, type Issue } from "./page-texts.ts";
+import { textOfSpans } from "./sentence-cut.ts";
 
 /** What a prompt names. */
 export interface PromptOf {
@@ -232,7 +233,7 @@ function onWhat(place: Comment["place"]): string {
   if (place == null) return "on the whole draft";
   const sentence = `on the sentence ${quoted(place.paragraph)} of the video ${quoted(place.title)}`;
   if (place.says == null || place.says.kind === "same") return sentence;
-  const now = place.says.kind === "gone" ? "does not say any more" : `says as ${quoted(place.says.text)}`;
+  const now = place.says.kind === "gone" ? "does not say any more" : `says as ${quoted(textOfSpans(place.says.after))}`;
   return `${sentence}, which revision ${String(place.says.revision)} ${now}`;
 }
 

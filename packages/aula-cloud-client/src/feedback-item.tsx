@@ -1,75 +1,28 @@
 // The one look of what a person wrote about a video: an issue on a published video, and a comment on a draft (ADR 37). The
-// words of the person are first. Below them: the person and the day, the place in the video, and the answers. A list gives
-// data and menu items, and no markup. The lists are in feedback-list.tsx.
+// person and their words are first. Below them: the place in the video (feedback-place.tsx), then the answers, and what each
+// did, one below the other on a line. A list gives data and menu items, and no markup. The lists are in feedback-list.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Button, DropdownMenu, Link } from "@cloudflare/kumo";
+import { Badge, DropdownMenu, Link } from "@cloudflare/kumo";
+import { ArrowCounterClockwiseIcon, CheckCircleIcon, GitBranchIcon, RocketLaunchIcon } from "@phosphor-icons/react";
 import { InertiaLink } from "aula-inertia/react";
-import { clockOf } from "aula-ui/clock";
-import { type MouseEvent, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { Person } from "./done-by.tsx";
 import { DraftLink } from "./draft-link.tsx";
+import { Face } from "./face.tsx";
+import { type FeedbackPlace, PlaceBox, WholeDraft } from "./feedback-place.tsx";
 import type { ClosingDraft, CommentAnswer } from "./generated/contract.ts";
-import { RowLink, RowPart } from "./link-row.tsx";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
 import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
 
 /** The words of a person or of their agent. */
-interface FeedbackText extends Pick<CommentAnswer, "text" | "person" | "platform" | "time"> {
-  /** The number of the revision of a comment on a draft. */
-  readonly revision?: number | null | undefined;
-}
-
-/** The video of the row. */
-interface FeedbackVideo {
-  /** The name of its project, in a list of all the projects. */
-  readonly project?: string | null | undefined;
-  readonly title: string;
-  /** The time of the sentence. */
-  readonly seconds?: number | null | undefined;
-  /** Plays the video from the sentence. It is the link of the whole row, which is a `LinkRow`. */
-  readonly href?: string | null | undefined;
-  /** Why the row does not play the video. */
-  readonly lost?: string | null | undefined;
-}
-
-/** What the video says at the place of the row. */
-export type FeedbackSentence =
-  | { readonly kind: "says"; readonly text: string }
-  /** The video said it before. */
-  | { readonly kind: "said"; readonly text: string }
-  /** Another sentence is in its place. `name` is "Published", "Draft" or "Revision 3". */
-  | { readonly kind: "changed"; readonly before: NamedSentence; readonly after: NamedSentence }
-  /** `by` does not have the sentence: "The draft", or "Revision 3". */
-  | { readonly kind: "gone"; readonly text: string; readonly by: string };
-
-interface NamedSentence {
-  readonly name: string;
-  readonly text: string;
-}
-
-/** The place in a video. */
-interface FeedbackPlace {
-  /** Null: the list is below the video. */
-  readonly video?: FeedbackVideo | null | undefined;
-  /** Null: the video at the time of the row says the sentence. */
-  readonly sentence?: FeedbackSentence | null | undefined;
-  /** The button that moves the video above the list. */
-  readonly goTo?:
-    | { readonly time: string; readonly onClick: (event: MouseEvent<HTMLElement>) => void }
-    | null
-    | undefined;
-}
+type FeedbackText = Pick<CommentAnswer, "text" | "person" | "platform" | "time">;
 
 export type FeedbackAnswer =
-  | (FeedbackText & {
-      readonly kind: "text";
-      /** What the answer did: "closed it". */
-      readonly did?: string | null | undefined;
-    })
+  /** `did` is what the answer did to the comment or to the issue, and `revision` the revision that did it. */
+  | (FeedbackText & Pick<CommentAnswer, "did" | "revision"> & { readonly kind: "text" })
   | {
       readonly kind: "version";
       /** The published version that closed the issue. */
@@ -92,8 +45,10 @@ export interface Feedback extends FeedbackText {
   /** The addresses of the organization and of the project. */
   readonly org: string;
   readonly address: string;
-  /** Null: it is on a whole draft, or the row does not show its place. */
-  readonly place?: FeedbackPlace | null | undefined;
+  /** The number of the revision of a comment on a draft. */
+  readonly revision?: number | null | undefined;
+  /** `whole draft`: a comment that is not on a sentence. Null: the row does not show its place. */
+  readonly place?: FeedbackPlace | "whole draft" | null | undefined;
   /** The open drafts whose publish closes it. */
   readonly drafts?: readonly ClosingDraft[] | null | undefined;
   /** The oldest first. */
@@ -115,108 +70,82 @@ interface Marking {
   readonly words?: readonly string[] | null | undefined;
 }
 
-/** The quiet line: the person and the day, then the revision, and what the text did. A long email is cut, so the day stays
- * beside it. */
-function Byline({
-  said: { person, platform, time, revision },
-  did,
-  id,
-  words,
-}: Marking & {
-  readonly said: FeedbackText;
-  readonly did?: string | null | undefined;
-  /** The id, in code mode. */
-  readonly id?: string | null | undefined;
-}) {
+/** The email of a person: what is before the @ is strong. A long one is cut at its end. */
+function Name({ said: { person, platform }, words }: Marking & { readonly said: FeedbackText }) {
+  const at = person.lastIndexOf("@");
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[13px] leading-5 text-kumo-subtle">
-      <span className="flex max-w-full min-w-0 whitespace-pre">
-        <Person email={person} words={words} />
-        {platform === "mcp" && "'s agent"}
-        {" · "}
-        <time dateTime={time} title={shortTime(time)}>
-          {day(time)}
-        </time>
-      </span>
-      {revision != null && <span>· Revision {revision}</span>}
-      {did != null && <span>· {did}</span>}
-      {id != null && (
-        <span>
-          · <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
+    <span className="flex max-w-full min-w-0 items-center gap-2">
+      <span className="block min-w-0 truncate" title={person}>
+        <span className="font-semibold text-kumo-default">
+          <Marked text={person.slice(0, at)} words={words} />
         </span>
+        <span className="text-kumo-subtle">
+          <Marked text={person.slice(at)} words={words} />
+        </span>
+      </span>
+      {platform === "mcp" && (
+        <Badge variant="secondary" className="flex-none">
+          Agent
+        </Badge>
       )}
-    </div>
+    </span>
   );
 }
 
-function Words({ text, words }: Marking & { readonly text: string }) {
-  return (
-    <p className="m-0 whitespace-pre-wrap text-kumo-default">
-      <Marked text={text} words={words} />
-    </p>
-  );
-}
+const Day = ({ time }: { readonly time: string }) => (
+  <time dateTime={time} title={shortTime(time)} className="flex-none text-kumo-subtle">
+    {day(time)}
+  </time>
+);
 
-/** The title of the video and the time. */
-function VideoLine({
-  capabilities,
-  words,
-  video: { project, title, seconds, href, lost },
-}: Marking & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly video: FeedbackVideo;
+/** One step below the row, on the line that goes from step to step. `close`: the next step belongs to it. */
+function Step({
+  icon,
+  close,
+  children,
+}: {
+  readonly icon: ReactNode;
+  readonly close?: boolean | null | undefined;
+  readonly children: ReactNode;
 }) {
-  const name = (
-    <>
-      <Marked text={title} words={words} />
-      {seconds != null && ` · ${clockOf(seconds)}`}
-    </>
-  );
   return (
-    <p className="m-0">
-      {project != null && (
-        <>
-          <Marked text={project} words={words} /> ·{" "}
-        </>
-      )}
-      {href == null ? (
-        <span className="font-medium text-kumo-default">{name}</span>
-      ) : (
-        <RowLink capabilities={capabilities} href={href}>
-          {name}
-        </RowLink>
-      )}
-      {lost != null && (
-        <>
-          {" "}
-          · <span className="text-kumo-warning">{lost}</span>
-        </>
-      )}
-    </p>
+    <li
+      className={`relative grid grid-cols-[24px_minmax(0,1fr)] gap-x-3 before:absolute before:top-0 before:bottom-0 before:left-3 before:w-px before:bg-kumo-line first:pt-6 last:pb-0 last:before:bottom-auto last:before:h-3 first:last:before:h-9 ${close === true ? "pb-3" : "pb-6"}`}
+    >
+      <span className="relative flex size-6 items-center justify-center bg-kumo-base">{icon}</span>
+      {children}
+    </li>
   );
 }
 
-function Sentence({ sentence, words }: Marking & { readonly sentence: FeedbackSentence }) {
-  const quote = (text: string) => <Marked text={`“${text}”`} words={words} />;
-  if (sentence.kind === "changed") {
-    const { before, after } = sentence;
-    return (
-      <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1">
-        <dt>{before.name}</dt>
-        <dd className="m-0">{quote(before.text)}</dd>
-        <dt>{after.name}</dt>
-        <dd className="m-0 text-kumo-default">{quote(after.text)}</dd>
-      </dl>
-    );
-  }
+/** What an answer or a publish did, with its icon. */
+const EVENT = {
+  close: { word: "Closed", Icon: CheckCircleIcon, colour: "bg-kumo-success-tint text-kumo-success" },
+  open: { word: "Opened again", Icon: ArrowCounterClockwiseIcon, colour: "bg-kumo-info-tint text-kumo-info" },
+  publish: { word: "Closed", Icon: RocketLaunchIcon, colour: "bg-kumo-success-tint text-kumo-success" },
+} as const;
+
+function EventStep({
+  did,
+  children,
+}: {
+  readonly did: keyof typeof EVENT;
+  readonly children?: ReactNode | null | undefined;
+}) {
+  const { word, Icon, colour } = EVENT[did];
   return (
-    <>
-      <p className="m-0">
-        {sentence.kind === "said" && "The sentence was: "}
-        {quote(sentence.text)}
-      </p>
-      {sentence.kind === "gone" && <p className="m-0 text-kumo-default">{sentence.by} does not say this.</p>}
-    </>
+    <Step
+      icon={
+        <span className={`flex size-6 items-center justify-center rounded-full ring-1 ring-current/25 ${colour}`}>
+          <Icon size={16} weight="bold" aria-hidden="true" />
+        </span>
+      }
+    >
+      <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="flex-none font-medium text-kumo-default">{word}</span>
+        {children}
+      </div>
+    </Step>
   );
 }
 
@@ -232,55 +161,53 @@ function Answer({
     readonly answer: FeedbackAnswer;
   }) {
   if (answer.kind === "text") {
+    const { person, platform, time, text, did, revision } = answer;
     return (
-      <div className="flex flex-col gap-0.5">
-        <Words text={answer.text} words={words} />
-        <Byline said={answer} did={answer.did} words={words} />
-      </div>
+      <>
+        <Step icon={<Face email={person} agent={platform === "mcp"} size={24} />} close={did != null}>
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex min-h-6 min-w-0 items-center gap-2">
+              <Name said={answer} words={words} />
+              <Day time={time} />
+            </div>
+            <p className="m-0 whitespace-pre-wrap text-kumo-default">
+              <Marked text={text} words={words} />
+            </p>
+          </div>
+        </Step>
+        {did != null && (
+          <EventStep did={did}>
+            {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
+          </EventStep>
+        )}
+      </>
     );
   }
   const { version, time, draft } = answer;
   return (
-    <p className="m-0 text-kumo-default">
-      {draft == null ? (
-        "Fixed in "
-      ) : (
-        <>
-          The draft{" "}
-          <RowPart inText>
-            <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />
-          </RowPart>{" "}
-          fixed it in{" "}
-        </>
-      )}
-      <RowPart inText>
-        <Link
-          variant="plain"
-          render={
-            <InertiaLink
-              capabilities={capabilities}
-              to="/{org}/projects/{address}/history/{version}"
-              params={{ org, address, version }}
-            />
-          }
-        >
-          <Marked text={`version ${String(version)}`} words={words} />
-        </Link>
-      </RowPart>{" "}
-      <span className="text-[13px] text-kumo-subtle">
-        ·{" "}
-        <time dateTime={time} title={shortTime(time)}>
-          {day(time)}
-        </time>
-      </span>
-    </p>
+    <EventStep did="publish">
+      <Link
+        variant="plain"
+        render={
+          <InertiaLink
+            capabilities={capabilities}
+            to="/{org}/projects/{address}/history/{version}"
+            params={{ org, address, version }}
+          />
+        }
+      >
+        <Marked text={`Version ${String(version)}`} words={words} />
+      </Link>
+      {draft != null && <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />}
+      <Day time={time} />
+    </EventStep>
   );
 }
 
 function Menu({ menu: { name, items } }: { readonly menu: NonNullable<Feedback["menu"]> }) {
   const more = useRef<HTMLButtonElement>(null);
   return (
-    <RowPart>
+    <span className="-my-1 -mr-2 flex flex-none self-start">
       <MoreMenu name={name} button={more}>
         {items.map((item) => (
           <DropdownMenu.Item key={item.name} onClick={() => item.onClick(more.current)}>
@@ -288,64 +215,75 @@ function Menu({ menu: { name, items } }: { readonly menu: NonNullable<Feedback["
           </DropdownMenu.Item>
         ))}
       </MoreMenu>
-    </RowPart>
+    </span>
   );
 }
 
-/** One issue or one comment. On a phone the menu is at the end of the quiet line, so the text has all the width. */
+/** One issue or one comment. On a phone the day is below the name, and all that is below them has the full width. */
 export function FeedbackItem({
   capabilities,
   codeMode,
+  underLost,
   words,
-  item: { id, org, address, place, drafts, answers, menu, ...said },
+  item: { id, org, address, revision, place, drafts, answers, menu, ...said },
 }: Marking & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The row has its id. */
   readonly codeMode: boolean;
+  /** The heading of the list says that the video does not have the sentence. */
+  readonly underLost?: boolean | null | undefined;
   readonly item: Feedback;
 }) {
-  const of = { words, org, address };
+  const of = { capabilities, words, org, address };
+  /** Without a box above it, the line starts below the words. */
+  const steps = `m-0 list-none p-0 ${place == null ? "mt-2" : ""}`;
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 upto640:gap-x-1 wrap-anywhere">
-      <div className="upto640:col-span-2">
-        <Words text={said.text} words={words} />
-      </div>
-      <div className="col-start-1 min-w-0">
-        <Byline said={said} id={codeMode ? id : null} words={words} />
-      </div>
-      {menu != null && (
-        <div className="col-start-2 row-start-1 -my-2 -mr-2 flex self-start upto640:row-start-2">
-          <Menu menu={menu} />
+    <div className="grid min-w-0 flex-1 grid-cols-[32px_minmax(0,1fr)] gap-x-3 wrap-anywhere">
+      <Face email={said.person} agent={said.platform === "mcp"} size={32} />
+      <div className="flex min-h-8 min-w-0 items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-x-2 upto640:flex-col upto640:items-start upto640:gap-y-1">
+          <Name said={said} words={words} />
+          <span className="flex flex-none items-center gap-2">
+            <Day time={said.time} />
+            {revision != null && <Badge variant="outline">{`Revision ${String(revision)}`}</Badge>}
+            {codeMode && (
+              <span className="text-kumo-subtle">
+                <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
+              </span>
+            )}
+          </span>
         </div>
-      )}
-      <div className="col-span-2 mt-1 flex flex-col gap-1 text-[13px] leading-5 text-kumo-subtle empty:hidden">
-        {place?.video != null && <VideoLine capabilities={capabilities} video={place.video} words={words} />}
-        {place?.sentence != null && <Sentence sentence={place.sentence} words={words} />}
-        {place?.goTo != null && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2 self-start pointer-coarse:h-10"
-            onClick={place.goTo.onClick}
-          >
-            Go to {place.goTo.time}
-          </Button>
+        {menu != null && <Menu menu={menu} />}
+      </div>
+      <div className="col-start-2 flex min-w-0 flex-col upto640:col-span-2 upto640:col-start-1">
+        <p className="m-0 mt-2 max-w-[80ch] text-[16px] leading-6 whitespace-pre-wrap text-kumo-default upto640:mt-4">
+          <Marked text={said.text} words={words} />
+        </p>
+        {place != null && (
+          <div className="mt-6 flex flex-col">
+            {place === "whole draft" ? (
+              <WholeDraft />
+            ) : (
+              <PlaceBox capabilities={capabilities} place={place} words={words} underLost={underLost === true} />
+            )}
+          </div>
         )}
-        {drafts?.map((draft) => (
-          <p key={draft.branch} className="m-0">
-            The draft{" "}
-            <RowPart inText>
-              <DraftLink capabilities={capabilities} {...of} {...draft} />
-            </RowPart>{" "}
-            closes it when it is published.
-          </p>
-        ))}
+        {drafts != null && drafts.length > 0 && (
+          <ul className={steps}>
+            {drafts.map((draft) => (
+              <Step key={draft.branch} icon={<GitBranchIcon size={16} aria-hidden="true" />}>
+                <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2">
+                  <span className="flex-none text-kumo-default">Closes with</span>
+                  <DraftLink {...of} {...draft} />
+                </div>
+              </Step>
+            ))}
+          </ul>
+        )}
         {answers != null && answers.length > 0 && (
-          <ol className="mt-1 mb-0 flex list-none flex-col gap-3 border-l-2 border-kumo-hairline p-0 pl-3 text-[14px]">
+          <ol className={steps}>
             {answers.map((answer, at) => (
-              <li key={at}>
-                <Answer capabilities={capabilities} {...of} answer={answer} />
-              </li>
+              <Answer key={at} {...of} answer={answer} />
             ))}
           </ol>
         )}

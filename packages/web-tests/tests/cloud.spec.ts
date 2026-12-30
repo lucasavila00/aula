@@ -3447,7 +3447,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         await expect(publish).toBeDisabled();
         await page.getByRole("link", { name: "1 open comment", exact: true }).click();
         await expect(comments).toContainText("Say what a loan is.");
-        await expect(comments).toContainText(/Revision 2.*Two Columns by Bob · \d+:\d\d.*“A bank owns loans\..*”/);
+        await expect(comments).toContainText(
+          /Revision 2.*Say what a loan is\..*\d+:\d\d\s*Two Columns by Bob.*A bank owns loans\./,
+        );
         await comments.getByRole("button", { name: MORE_ABOUT_COMMENT }).click();
         await page.getByRole("menuitem", { name: "Close" }).click();
         await dialog.getByRole("textbox", { name: "Why do you close it?" }).fill("The next chapter says it.");

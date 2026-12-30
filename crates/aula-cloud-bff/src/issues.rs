@@ -20,7 +20,9 @@ use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
-use aula_site::snapshot::{Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs};
+use aula_site::snapshot::{
+    Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs, word_spans,
+};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
@@ -861,7 +863,8 @@ impl Server {
         if text == sentence.paragraph {
             DraftSays::Same { chapter, number, seconds, link }
         } else {
-            DraftSays::Changed { text, chapter, number, seconds, link }
+            let (before, after) = word_spans(&sentence.paragraph, &text);
+            DraftSays::Changed { before, after, chapter, number, seconds, link }
         }
     }
 

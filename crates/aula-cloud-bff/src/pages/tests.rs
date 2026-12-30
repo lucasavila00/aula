@@ -916,6 +916,11 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(shown(&props), json!([[first], [of_first]]));
 }
 
+/// A sentence whose words after `same` changed.
+fn spans(same: &str, changed: &str) -> Value {
+    json!([{ "text": same, "changed": false }, { "text": changed, "changed": true }])
+}
+
 /// The page of a draft says what the draft has in the place of the paragraph of each issue.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
@@ -973,7 +978,8 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     assert_eq!(
         all,
         [
-            json!(["Changed", "Bonds", { "kind": "changed", "text": "It is 110.",
+            json!(["Changed", "Bonds", { "kind": "changed",
+                "before": spans("It is ", "100."), "after": spans("It is ", "110."),
                 "chapter": "two", "number": 1, "seconds": 7.5, "link": link("two.1") }]),
             json!(["Gone", "Bonds", { "kind": "gone" }]),
             json!(["Same", "Bonds", { "kind": "same", "chapter": "one", "number": 1, "seconds": 3.0, "link": link("one.1") }]),
@@ -1748,8 +1754,8 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     let (kind, says) = (on_page(PAGE).await["place"]["says"].take(), of_agent(json!(null)).await);
     assert_eq!(kind, says["place"]["says"]);
     assert_eq!(
-        json!([kind["revision"], kind["kind"], kind["text"], kind["seconds"]]),
-        json!([2, "changed", "It is 110.", 7.5])
+        json!([kind["revision"], kind["kind"], kind["before"], kind["after"], kind["seconds"]]),
+        json!([2, "changed", spans("It is ", "100."), spans("It is ", "110."), 7.5])
     );
     // The page of revision 1 says what that revision says.
     assert_eq!(on_page(&video(1)).await, comment);
@@ -1787,11 +1793,14 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     let says = async || {
         let comments = install.page(PAGE).await.1["comments"].take();
         let says = &comments.as_array().unwrap().last().unwrap()["place"]["says"];
-        json!([says["revision"], says["kind"], says["chapter"], says["text"]])
+        json!([says["revision"], says["kind"], says["chapter"], says["after"]])
     };
     assert_eq!(says().await, json!([4, "same", "three", null]));
     let fifth = says_in("fifth", ["Hello.", "It is 100.", "Goodbye."]).await;
-    assert_eq!(says().await, json!([5, "changed", "three", "Goodbye."]));
+    assert_eq!(
+        says().await,
+        json!([5, "changed", "three", [{ "text": "Goodbye.", "changed": true }]])
+    );
 
     // A sentence that is there one time goes to another chapter, and a new one is in its old place.
     let second = json!({ "localId": "bonds", "chapter": "two", "number": 1 });

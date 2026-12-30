@@ -149,10 +149,10 @@ function Watch({
   );
 }
 
-/** The look of the old and of the new text of a paragraph. `mark` shows on a phone, and a screen reader says `name`. */
-const SIDE = {
-  before: { name: "Before: ", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/30" },
-  after: { name: "Now: ", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/30" },
+/** The look of the old and of the new text of a paragraph, here and in an issue or a comment (feedback-place.tsx). `mark` shows on a phone, and a screen reader says `name`. */
+export const SIDE = {
+  before: { name: "Before: ", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/20" },
+  after: { name: "Now: ", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/20" },
 } as const;
 
 /** The time of a paragraph, its link when it has one, then its words. */

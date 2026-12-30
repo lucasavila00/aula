@@ -8,6 +8,7 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { paragraphOf } from "./issues.ts";
 import { NARRATOR } from "./paragraphs.ts";
+import { spansOf } from "./spans.ts";
 import { ANA, BEN, CLARA, VIDEO, VIDEO_TITLE } from "./team.ts";
 
 /** The newest revision of the draft at `time`. */
@@ -67,7 +68,10 @@ function placeAt(
     chapter,
     number,
     paragraph: before ?? text,
-    says: { revision: 3, ...(before == null ? { kind: "same", ...at } : { kind: "changed", text, ...at }) },
+    says: {
+      revision: 3,
+      ...(before == null ? { kind: "same", ...at } : { kind: "changed", ...spansOf(before, text), ...at }),
+    },
   };
 }
 

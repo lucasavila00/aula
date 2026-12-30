@@ -1574,8 +1574,16 @@ data! {
     pub enum DraftSays {
         /// The same paragraph.
         Same { chapter: String, number: usize, seconds: Option<f64>, link: String },
-        /// This paragraph.
-        Changed { text: String, chapter: String, number: usize, seconds: Option<f64>, link: String },
+        /// Another paragraph. `before` is the paragraph of the issue or of the comment, and `after` is the one that is there now:
+        /// each has its text in parts, and the words that the other one does not have are `changed`.
+        Changed {
+            before: Vec<ChangeSpan>,
+            after: Vec<ChangeSpan>,
+            chapter: String,
+            number: usize,
+            seconds: Option<f64>,
+            link: String,
+        },
         /// Nothing.
         Gone,
     }
