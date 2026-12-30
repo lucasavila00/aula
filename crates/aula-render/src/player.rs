@@ -629,7 +629,7 @@ mod tests {
     };
     use aula_scene::{Recorder, Recording};
     use aula_stage::FrameSink;
-    use aula_stage::chapter::FPS;
+    use aula_timing::FPS;
     use vello_cpu::kurbo::{BezPath, PathEl};
 
     use super::{Behind, Player, chords};

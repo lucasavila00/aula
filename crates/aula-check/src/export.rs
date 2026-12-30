@@ -4,8 +4,8 @@ use aula_command::Captions;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{CaptionedVideo, srt};
-use aula_stage::timeline::{Video, VideoChapter};
-use aula_stage::{Clock, EmbedKind};
+use aula_timing::timeline::{Video, VideoChapter};
+use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
 
 use crate::types::SnapshotLook;
@@ -46,9 +46,10 @@ pub struct VideoFormat {
 }
 
 impl VideoFormat {
-    /// The format with `height` lines, and `--fps`: 60 by default.
+    /// The format of `--resolution`, [`aula_mobject::EXPORT_HEIGHT`] by default, and of `--fps`, 60 by default.
     #[must_use]
-    pub fn new(height: u32, fps: Option<u32>) -> Self {
+    pub fn new(height: Option<u32>, fps: Option<u32>) -> Self {
+        let height = height.unwrap_or(aula_mobject::EXPORT_HEIGHT);
         Self { width: height * 16 / 9, height, fps: fps.unwrap_or(60) }
     }
 }
@@ -416,14 +417,14 @@ pub fn stopped_line(local_id: &str) -> String {
 #[must_use]
 pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
     let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}, voice {voice}{music}", aula_stage::numbers::duration_text(seconds))
+    format!("{file}: {}, voice {voice}{music}", crate::numbers::duration_text(seconds))
 }
 
 #[cfg(test)]
 mod tests {
     use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
     use aula_narration::captions::Block;
-    use aula_stage::timeline::{Time, VideoClip};
+    use aula_timing::timeline::{Time, VideoClip};
 
     use super::*;
 
@@ -445,7 +446,7 @@ mod tests {
     fn args(video: &CaptionedVideo) -> String {
         let steps = plan(video, Some(Captions::Track));
         let (file, chapter) = steps.chapters.last().unwrap();
-        chapter_args(chapter, VideoFormat::new(720, None), "/s", file).join(" ")
+        chapter_args(chapter, VideoFormat::new(Some(720), None), "/s", file).join(" ")
     }
 
     const INPUT: &str = "-f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i -";
@@ -531,7 +532,7 @@ mod tests {
             work: "/w",
             out: "/o/v.mp4",
             chapters: &["00-title".into(), "01-one".into()],
-            format: VideoFormat::new(720, None),
+            format: VideoFormat::new(Some(720), None),
             captions,
             look: &look,
             background: "#112233",

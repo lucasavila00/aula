@@ -15,9 +15,8 @@ use aula_command::{Captions, Command};
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::CaptionedVideo;
-use aula_stage::facts::EXPORT_HEIGHT;
-use aula_stage::mix::{Part, join};
-use aula_stage::music;
+use aula_sound::mix::{Part, join};
+use aula_sound::music;
 use cached_dag::{both, in_order};
 use serde::Serialize;
 
@@ -298,7 +297,7 @@ impl Mp4 {
         kept: &Kept,
     ) -> Result<Self, Failed> {
         let out = mp4_file(cwd, out.map_or("", String::as_str))?;
-        let format = VideoFormat::new(command.resolution.unwrap_or(EXPORT_HEIGHT), command.fps);
+        let format = VideoFormat::new(command.resolution, command.fps);
         holds_clip(kept, format)?;
         Ok(Self { out, format, captions: command.captions })
     }

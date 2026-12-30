@@ -1,6 +1,6 @@
 //! The files of a site of `aula build`: every file of a site and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
-//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the paths
+//! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
 //! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
@@ -23,6 +23,7 @@ pub mod catalog;
 mod code;
 mod files;
 pub mod link_id;
+pub mod markdown;
 pub mod modules;
 pub mod out;
 pub mod paths;

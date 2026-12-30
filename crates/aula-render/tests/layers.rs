@@ -9,12 +9,13 @@ use aula_mobject::anim::fade_in;
 use aula_mobject::shapes::rectangle;
 use aula_render::{Behind, ClipPicture, Player};
 use aula_scene::{Recorder, Recording};
-use aula_stage::narration::{Cue, Word};
-use aula_stage::{Chapter, Header, Narration, Options};
+use aula_stage::{Chapter, Header, Options};
+use aula_timing::Narration;
+use aula_timing::narration::{Cue, Word};
 
 macro_rules! here {
     () => {
-        aula_stage::Location::new(file!(), line!(), column!())
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     };
 }
 
@@ -30,7 +31,7 @@ fn chapter(count: usize) -> Player {
         spoken: None,
         sentences: vec![],
     };
-    let words = aula_stage::words("A box appears.")
+    let words = aula_timing::words("A box appears.")
         .into_iter()
         .zip([52000, 62000, 82000])
         .map(|(text, start_frame)| Word { text: text.into(), start_frame })

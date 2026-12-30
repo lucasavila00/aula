@@ -7,11 +7,13 @@ mod support;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use aula_diagnostic::{Diagnostic, Severity};
 use aula_mobject::Mob;
 use aula_mobject::color::BLACK;
-use aula_stage::narration::Sentence;
-use aula_stage::text::EMBED_TAIL;
-use aula_stage::{Chapter, Diagnostic, EmbedKind, FrameSink, Header, Options, Severity};
+use aula_stage::{Chapter, FrameSink, Header, Options};
+use aula_timing::EmbedKind;
+use aula_timing::narration::Sentence;
+use aula_timing::text::EMBED_TAIL;
 use support::narration;
 
 struct Count(Rc<RefCell<usize>>);

@@ -1,6 +1,6 @@
 //! The level of the music under the narration, with the real voices and the stems of the library.
 //!
-//! The measures of this file are not those of the engine (`aula_stage::loudness`): a test of the engine by its own measure
+//! The measures of this file are not those of the engine (`aula_sound::loudness`): a test of the engine by its own measure
 //! shows nothing. The loudness is that of EBU R128, and the true peak that of ITU-R BS.1770 with 4 times the samples.
 
 use std::f64::consts::PI;
@@ -13,15 +13,14 @@ use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_site::catalog::voice_files;
 use aula_site::stems;
-use aula_stage::Clock;
-use aula_stage::chapter::FPS;
-use aula_stage::loudness::levels;
-use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{
+use aula_sound::loudness::levels;
+use aula_sound::mix::{ChapterMix, Sound};
+use aula_sound::music::{
     BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, RATE, Span, SpanKind, Take, Voice,
 };
-use aula_stage::resample::resampled;
-use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
+use aula_sound::resample::resampled;
+use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
+use aula_timing::{Clock, FPS};
 use aula_voice_tts::Engine;
 use serde_json::{Value, json};
 
@@ -154,7 +153,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     };
     let spoken: Vec<_> = speeches.iter().map(spoken).collect();
     let narration = narration(&cues, &spoken, RATE).unwrap();
-    let place = |cue: &aula_stage::narration::Cue| {
+    let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
         CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
     };

@@ -60,7 +60,7 @@ The timeline of a saved video, before it opens:
   each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
   the second of the start and of the end of each chapter, then the second of each sample.
 
-The saved video of the page (`aula_stage::saved`), one at a time:
+The saved video of the page (`saved`), one at a time:
 
 - `saved_open() -> n`: opens the video of the staged JSON of its times (`VideoTimes` of the contract), and gives the
   bytes of the names of its files at `saved_bytes_ptr()`: one name on each line, by the index of the file. A negative

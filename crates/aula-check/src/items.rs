@@ -1,8 +1,9 @@
 //! The items of a chapter on its narration: each paragraph, `say`, move and `embed`, with its line and its second.
 
 use aula_contract::ItemKind;
-use aula_stage::narration::sample_at;
-use aula_stage::{ChapterText, Location, Narration};
+use aula_diagnostic::Location;
+use aula_timing::narration::sample_at;
+use aula_timing::{ChapterText, Narration};
 
 use crate::types::ItemClip;
 
@@ -107,15 +108,14 @@ pub(crate) fn timeline(
 #[cfg(test)]
 mod tests {
     use aula_script::narration::Pauses;
-    use aula_stage::Clock;
-    use aula_stage::chapter::FPS;
+    use aula_timing::{Clock, FPS};
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
     /// The defaults of the theme of the video.
     const PAUSES: Pauses = Pauses { paragraphs: 2.0, sentences: 1.0 };
 
     use super::*;
-    use aula_stage::{Move, ParagraphText, Say};
+    use aula_timing::{Move, ParagraphText, Say};
 
     fn at() -> Location {
         Location::new("chapter.js", 7, 3)
@@ -178,13 +178,13 @@ mod tests {
     }
 
     /// A video clip of 120 frames at line 9, after say 0.
-    fn clip() -> aula_stage::Embed {
-        aula_stage::Embed {
+    fn clip() -> aula_timing::Embed {
+        aula_timing::Embed {
             place: Location::new("chapter.js", 9, 3),
             note: "the demo plays".into(),
             path: "clips/demo.mp4".into(),
             image: None,
-            kind: aula_stage::EmbedKind::Video,
+            kind: aula_timing::EmbedKind::Video,
             frames: 120,
             say: 0,
         }
@@ -281,7 +281,7 @@ mod tests {
         let expected = |word: usize| seconds_at(&n, sample_at(cue, word));
         assert_eq!(says, [expected(0), expected(2)]);
         // A split by word count would give another second: the engine uses character weight.
-        let word_count = aula_stage::words(&cue.text).len().max(1) as i64;
+        let word_count = aula_timing::words(&cue.text).len().max(1) as i64;
         let by_words = seconds_at(
             &n,
             cue.speech_start_frame + 2 * (cue.end_frame - cue.speech_start_frame) / word_count,

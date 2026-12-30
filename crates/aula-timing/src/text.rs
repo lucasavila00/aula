@@ -42,7 +42,7 @@ impl SayPart {
 }
 
 /// The text of `parts` as written.
-pub(crate) fn written(parts: &[SayPart]) -> String {
+pub fn written(parts: &[SayPart]) -> String {
     parts.iter().map(|part| part.text.as_str()).collect()
 }
 
@@ -178,7 +178,7 @@ pub struct ParagraphText {
 impl Embed {
     /// The length of the clip as the script and the timeline print it: seconds, in frames.
     pub fn length(&self) -> String {
-        format!("{:.1} s", self.frames as f64 / crate::chapter::FPS)
+        format!("{:.1} s", self.frames as f64 / crate::clock::FPS)
     }
 
     /// The frames that the clip holds: its length and the silence after it.

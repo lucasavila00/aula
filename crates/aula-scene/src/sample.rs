@@ -71,7 +71,7 @@ use aula_mobject::declare::{Window, pixel};
 use aula_mobject::geometry::{Affine, IDENTITY, apply, compose};
 use aula_mobject::path::{part_piece, part_range, point_at_share};
 use aula_mobject::rate::{Named, smooth, table_at};
-use aula_stage::chapter::FPS;
+use aula_timing::FPS;
 
 use crate::binary::{LOOP, LayerRef, NO_LOOP, PICTURE, SceneView, SegmentRef, TIME, kind, window};
 use crate::layers::{Screen, Shown, World};
@@ -2015,8 +2015,8 @@ mod tests {
         s.scene().outlines()
     }
 
-    fn here() -> aula_stage::Location {
-        aula_stage::Location::new(file!(), line!(), column!())
+    fn here() -> aula_diagnostic::Location {
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     }
 
     fn play(c: &mut aula_stage::Chapter, anim: aula_mobject::anim::Anim, seconds: f64) {

@@ -2,10 +2,11 @@
 //! and paragraphs), the narration of a chapter from what the narrator spoke, and its estimate
 //! from the script when it is not narrated.
 
-use aula_stage::narration::{Cue, Narration, Sentence, Word};
+use aula_timing::narration::{Cue, Narration, Sentence, Word};
 
 use crate::pace::{LEAD_MARGIN, TRAIL_MARGIN};
-use aula_stage::{ChapterText, Clock, Location};
+use aula_diagnostic::Location;
+use aula_timing::{ChapterText, Clock};
 use serde::{Deserialize, Serialize};
 
 /// What a cue of the narration script is: it sets the pauses.
@@ -23,7 +24,7 @@ pub enum Kind {
 /// One cue of the narration script.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
-    /// The text as written: the word times are on its words ([`aula_stage::words`]).
+    /// The text as written: the word times are on its words ([`aula_timing::words`]).
     pub text: String,
     /// The words that the narrator speaks, one for each word of `text`: each `pronounce` word
     /// and each word of the project lexicon is in the inline form (`[word](/phonemes/)`). The narrator gives the start of each.
@@ -81,14 +82,14 @@ impl Default for Pauses {
 impl Line {
     /// The cue with no pauses: [`pace`] sets them.
     fn new(text: String, words: Vec<String>, kind: Kind, place: Option<Location>) -> Line {
-        let sentences = crate::sentences::sentence_starts(&aula_stage::words(&text));
+        let sentences = crate::sentences::sentence_starts(&aula_timing::words(&text));
         Line { text, words, kind, place, pause: 0.0, sentences, sentence_pause: 0.0 }
     }
 
     /// A cue that is spoken as it is written.
     #[cfg(test)]
     fn plain(text: String, kind: Kind, place: Option<Location>) -> Line {
-        let words = aula_stage::words(&text).into_iter().map(str::to_string).collect();
+        let words = aula_timing::words(&text).into_iter().map(str::to_string).collect();
         let mut line = [Line::new(text, words, kind, place)];
         set_pauses(&mut line, Pauses::default());
         let [line] = line;
@@ -101,18 +102,18 @@ impl Line {
 pub struct Text {
     /// The text as written.
     pub text: String,
-    /// The words that the narrator speaks: one for each of the [`aula_stage::words`] of `text`.
+    /// The words that the narrator speaks: one for each of the [`aula_timing::words`] of `text`.
     pub words: Vec<String>,
     /// Where it is.
     pub place: Option<Location>,
-    /// The pause of a paragraph that has one of its own ([`aula_stage::ParagraphText::pause`]).
+    /// The pause of a paragraph that has one of its own ([`aula_timing::ParagraphText::pause`]).
     pub pause: Option<f64>,
 }
 
 impl Text {
     /// The text `text`, spoken as it is written.
     pub fn written(text: &str) -> Text {
-        let words = aula_stage::words(text).into_iter().map(str::to_string).collect();
+        let words = aula_timing::words(text).into_iter().map(str::to_string).collect();
         Text { text: text.to_string(), words, place: None, pause: None }
     }
 
@@ -146,7 +147,7 @@ pub struct Texts {
 impl Texts {
     /// The texts of `chapter`, spoken as they are written.
     pub fn written(chapter: &ChapterText) -> Texts {
-        let paragraph = |p: &aula_stage::ParagraphText| Text {
+        let paragraph = |p: &aula_timing::ParagraphText| Text {
             place: p.place.clone(),
             pause: p.pause,
             ..Text::written(&p.text())
@@ -223,7 +224,7 @@ pub struct Spoken {
 
 /// The narration of a chapter from its script `lines` and the speech of each line (`spoken[i]`
 /// speaks the words of `lines[i]`; the caller gives as many). Start i is the start of written
-/// word i ([`aula_stage::words`] of the text). Each cue is its speech and its pause, one
+/// word i ([`aula_timing::words`] of the text). Each cue is its speech and its pause, one
 /// after the other from sample 0; the audio ends after the pause of the last cue. The pause is
 /// from the last sound of a speech to the first sound of the next. A speech with sentence starts
 /// ([`Spoken::sentences`]: a voice) has its margins: [`LEAD_MARGIN`] before its
@@ -234,7 +235,7 @@ pub struct Spoken {
 /// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
-    let clock = Clock { rate: sample_rate, fps: aula_stage::chapter::FPS };
+    let clock = Clock { rate: sample_rate, fps: aula_timing::FPS };
     // The margins of a speech, in samples: none when it has no sentence starts.
     let margins = |speech: &Spoken| match speech.sentences {
         Some(_) => (clock.samples(LEAD_MARGIN), clock.samples(TRAIL_MARGIN)),
@@ -252,7 +253,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
         let end = speech_start + speech.samples;
         let mut words = Vec::new();
         if let Some(starts) = &speech.words {
-            let written = aula_stage::words(&line.text);
+            let written = aula_timing::words(&line.text);
             if starts.len() != line.words.len() || written.len() != line.words.len() {
                 return Err(format!(
                     "the narrator gave {} word starts for the {} words of {:?}",
@@ -344,8 +345,7 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
             let pauses = line.sentences.len().saturating_sub(1) as f64 * line.sentence_pause;
             let seconds = line.text.chars().count() as f64 / chars_per_second + pauses;
             Spoken {
-                samples: Clock { rate: ESTIMATE_RATE, fps: aula_stage::chapter::FPS }
-                    .samples(seconds),
+                samples: Clock { rate: ESTIMATE_RATE, fps: aula_timing::FPS }.samples(seconds),
                 words: None,
                 sentences: None,
                 spoken: None,
@@ -359,7 +359,7 @@ pub fn estimate_with(lines: &[Line], chars_per_second: f64) -> Narration {
 /// more for each sentence.
 pub fn estimate_seconds(chapters: &[Vec<Line>], chars_per_second: f64) -> f64 {
     let missing = |line: &Line| -> f64 {
-        let words = aula_stage::words(&line.text);
+        let words = aula_timing::words(&line.text);
         let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
         let sentence = |(&start, end): (&usize, usize)| {
             let chars = words[start..end].join(" ").chars().count();
@@ -384,7 +384,8 @@ mod tests {
 
     #[test]
     fn the_script_is_the_title_then_each_heading_and_paragraph() {
-        use aula_stage::{Location, ParagraphText, Say};
+        use aula_diagnostic::Location;
+        use aula_timing::{ParagraphText, Say};
         let at = Location::new("a.ts", 4, 3);
         let says =
             ["A line ends there.", "It then restarts."].map(|t| Say::plain(at.clone(), t)).to_vec();
@@ -421,7 +422,8 @@ mod tests {
     /// The pauses of each cue of a script of `chapters` (the paragraph count of each chapter),
     /// with the pauses `set`.
     fn pauses(chapters: &[usize], set: Pauses) -> Vec<Vec<f64>> {
-        use aula_stage::{Location, ParagraphText, Say};
+        use aula_diagnostic::Location;
+        use aula_timing::{ParagraphText, Say};
         let at = Location::new("a.ts", 4, 3);
         let paragraph = || ParagraphText {
             place: Some(at.clone()),
@@ -472,7 +474,7 @@ mod tests {
 
     #[test]
     fn a_paragraph_with_its_own_pause_does_not_have_the_pause_of_the_theme() {
-        use aula_stage::ParagraphText;
+        use aula_timing::ParagraphText;
         let paragraph = |&pause: &Option<f64>| ParagraphText { pause, ..Default::default() };
         let chapter = |own: &[Option<f64>]| ChapterText {
             paragraphs: own.iter().map(paragraph).collect(),

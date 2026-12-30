@@ -64,7 +64,7 @@ article, the slides, all videos and a playlist.
 | The text of the app          | One catalog per language (`src/ui-catalog/`), with the text of the loading screens. No host gives a string. To add a language, add a catalog beside `en.ts` and an entry in `ui-catalog/index.ts`.                                                                                                                                                                                                                                                                                                                 |
 
 - The paint worker (`src/workers/paint-worker.ts`) loads the saved files, mixes the sound and paints the frames. The bitmap worker (`src/workers/bitmap-worker.ts`) makes the bitmaps of the pictures for it. A chapter counts as ready only when the paint worker has them. The page keeps the DOM, the frame clock and the sound.
-- `src/saved/loader.ts` does the requests around the position, and asks the voice for the next sentence. The sampler ([`aula-stage`](../../crates/aula-stage)) decides them: [ADR 06](../../docs/adr/06-player-buffer.md) has the rules. `src/saved/host.ts` answers the messages of the page (`src/saved/protocol.ts`).
+- `src/saved/loader.ts` does the requests around the position, and asks the voice for the next sentence. The sampler ([`aula-sampler`](../../crates/aula-sampler)) decides them: [ADR 06](../../docs/adr/06-player-buffer.md) has the rules. `src/saved/host.ts` answers the messages of the page (`src/saved/protocol.ts`).
 - Playback starts when 2 s after the position are ready, and holds when fewer are ready.
 - The page loads every file from its own origin, except the model files and stems (CORS). `packages/web-tests/tests/site.spec.ts` checks it.
 

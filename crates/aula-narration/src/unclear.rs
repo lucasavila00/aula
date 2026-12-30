@@ -55,7 +55,7 @@ pub(crate) fn unclear(
     let words: Vec<&str> = given.iter().map(String::as_str).collect();
     // The words as the G2P reads their letters.
     let said: Vec<String> = words.iter().map(|w| clean(w)).collect();
-    let open = |i: usize| !aula_stage::has_inline_form(words[i]);
+    let open = |i: usize| !aula_timing::has_inline_form(words[i]);
     // A part of a reading that is an error: it has a finding of its own.
     let broken =
         |w: &str| w.contains("](") || w.contains('ˈ') || w.contains('[') != w.contains(']');

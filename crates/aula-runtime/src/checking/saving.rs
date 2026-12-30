@@ -28,9 +28,9 @@ use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored;
 use aula_site::{catalog, stems};
-use aula_stage::EmbedKind;
-use aula_stage::chapter::FPS;
-use aula_stage::timeline::{Time, Timed, VideoChapter};
+use aula_timing::EmbedKind;
+use aula_timing::FPS;
+use aula_timing::timeline::{Time, Timed, VideoChapter};
 use cached_dag::{both, in_order};
 use serde_json::{Value, to_vec};
 use sha2::{Digest, Sha256};
@@ -258,7 +258,7 @@ fn paragraph_times(timeline: &SceneTimeline, texts: &[String]) -> Vec<ParagraphT
 /// What the browser speaks in a chapter with the timeline `timeline`.
 fn spoken(timeline: &SceneTimeline, cues: &[MeasuredCue]) -> Vec<SpokenCue> {
     let places = timeline.chapter.cues.iter();
-    let cue = |(cue, place): (&MeasuredCue, &aula_stage::timeline::CuePlace)| SpokenCue {
+    let cue = |(cue, place): (&MeasuredCue, &aula_timing::timeline::CuePlace)| SpokenCue {
         pieces: place
             .pieces
             .iter()
@@ -595,8 +595,7 @@ impl Checking {
         let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
         let look = &loaded.look;
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
-        let markdown =
-            aula_stage::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
+        let markdown = aula_site::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
         let live = [catalog::default_voice(language).to_owned()];
         let (voices, narrator, music) = match (speech, &look.music) {
             (Speech::Stored { .. }, _) => (voices, &look.narrator, None),

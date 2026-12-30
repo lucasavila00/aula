@@ -38,6 +38,13 @@ pub fn cdn_files(env: &Env) -> PathBuf {
     asset_cache(&env.home, &env.variables).join(CDN_FOLDER)
 }
 
+/// The origin from which a command gets the hosted files when it trusts only its person: the server of `Env::cloud`, or
+/// aula's host. The `cloud` of `aula.json` does not count here, because the project chooses it.
+#[must_use]
+pub fn hosted_origin(env: &Env) -> &str {
+    env.cloud.as_deref().unwrap_or(HOSTED_ORIGIN)
+}
+
 /// The hosted files of a run.
 pub struct Hosted {
     /// The asset cache.

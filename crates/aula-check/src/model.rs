@@ -7,10 +7,10 @@ use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::chapters::CheckedPasses;
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
-use aula_stage::ChapterText;
-use aula_stage::chapter::FPS;
-use aula_stage::text::Move;
-use aula_stage::timeline::{self, ChapterTimeline, Timed};
+use aula_timing::ChapterText;
+use aula_timing::FPS;
+use aula_timing::text::Move;
+use aula_timing::timeline::{self, ChapterTimeline, Timed};
 
 use crate::items::{self, TimelineEntry};
 use crate::types::{
@@ -335,7 +335,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             None => video.notes.push(note),
         }
     }
-    let mut paces: Vec<aula_stage::Pace> = vec![];
+    let mut paces: Vec<aula_timing::Pace> = vec![];
     for target in &o.targets {
         let Some((chapter, _, _)) = built.get(target.chapter as usize) else { continue };
         let of = &chapters[target.chapter as usize];
@@ -352,7 +352,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             }
         }
     }
-    video.video = (!paces.is_empty()).then(|| Pace::from(&aula_stage::Pace::video(&paces)));
+    video.video = (!paces.is_empty()).then(|| Pace::from(&aula_timing::Pace::video(&paces)));
     video.errors = errors;
     video.warnings = warnings;
     if o.warnings_are_errors {

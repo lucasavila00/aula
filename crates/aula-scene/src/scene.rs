@@ -60,7 +60,7 @@ use aula_mobject::declare::Window;
 use aula_mobject::declare::{DeclaredKind, DeclaredSegment};
 use aula_mobject::rate::Rate;
 use aula_mobject::{FRAME_HEIGHT, ImageFile, Mob, PIXEL_HEIGHT, PIXEL_WIDTH, SCALE};
-use aula_stage::chapter::FPS;
+use aula_timing::FPS;
 use sha2::{Digest, Sha256};
 
 use crate::keys::{fit, r3};

@@ -1,7 +1,7 @@
 //! The work on the chapters of a video, one step at a time. A step takes data and gives data, so any isolate can do it.
 
 use aula_diagnostic::Diagnostic;
-use aula_stage::Narration;
+use aula_timing::Narration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;

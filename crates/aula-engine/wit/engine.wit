@@ -1209,7 +1209,7 @@ interface engine {
   /// A clip that plays in a chapter: its file, the sample and the frame of the chapter where it
   /// starts, and the samples, the frames (rounded up) and the seconds that it covers.
   record chapter-clip { path: string, image: option<string>, kind: embed-kind, at: u32, samples: u32, frame: u32, frames: u32, seconds: f64 }
-  /// The timeline of a drawn chapter (crates/aula-stage/src/timeline.rs): its length in samples
+  /// The timeline of a drawn chapter (crates/aula-timing/src/timeline.rs): its length in samples
   /// (the narration and every wait) and in frames, the narration on the clock of the picture, the
   /// place of each cue, the clips and the frame where each move started.
   record drawn-timeline {
@@ -1439,7 +1439,7 @@ interface engine {
 
   // text rules (pure)
   /// The timeline of a video of `chapters` at `fps` video frames a second
-  /// (crates/aula-stage/src/timeline.rs): each chapter starts at the sum of the samples before it,
+  /// (crates/aula-timing/src/timeline.rs): each chapter starts at the sum of the samples before it,
   /// at the rate of the first drawn chapter, and has the video frames from the frame of its start
   /// to the frame of the next start. The captions break their lines with the grammar of
   /// `language`, the language of the narration.

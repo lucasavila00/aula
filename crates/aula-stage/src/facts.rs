@@ -11,13 +11,12 @@
 
 use std::collections::{HashMap, HashSet};
 
-use aula_mobject::{Color, FRAME_HEIGHT, FRAME_WIDTH, Mob, P, PIXEL_HEIGHT, SCALE, Vec2Ext};
+use aula_mobject::{
+    Color, EXPORT_HEIGHT, FRAME_HEIGHT, FRAME_WIDTH, Mob, P, PIXEL_HEIGHT, SCALE, Vec2Ext,
+};
 
 use crate::chapter::Chapter;
 use aula_diagnostic::Location;
-
-/// The height in pixels of an MP4 file with no `--resolution`: the size of a picture in the export plans for it.
-pub const EXPORT_HEIGHT: u32 = 1080;
 
 /// A text narrower than this (in scene units) is an empty text: it is not a fact.
 const EMPTY_TEXT: f64 = 0.05;

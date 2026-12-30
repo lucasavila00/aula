@@ -38,7 +38,7 @@
 //! | `Light` | Music | The level | `Bed::part` adds it to the decibels of `UnderVoice`; its amount at a sample is `lit` |
 //! | `Fade` | Music | The level, down to silence | `Channel::gain`; its values at a sample come from `Fades` |
 //! | (none) | Narration | Nothing | `Channel::gain` gives 1 |
-//! | `Headroom` | The sum of the two channels | The level | [`crate::mix::GAIN_DB`], in [`crate::mix::ChapterMix::mix`] and in [`crate::saved`] |
+//! | `Headroom` | The sum of the two channels | The level | [`crate::mix::GAIN_DB`], in [`crate::mix::ChapterMix::mix`] and in `aula-sampler` |
 //!
 //! The layers of an instrument add up in decibels. The layers of the whole channel then multiply the sum of the
 //! instruments, which is the same as a sum in decibels. A fade is a factor, because silence has no decibels.
@@ -128,10 +128,9 @@ use std::sync::Arc;
 
 use aula_kernels::{Biquad, Filter, decibels};
 
-use crate::chapter::FPS;
-use crate::clock::Clock;
 use crate::loudness::{Levels, bands, levels, loudness, mean_decibels};
 use crate::resample::Resampler;
+use aula_timing::{Clock, FPS};
 
 /// Samples per second of the sound of a video: the narration, the bed, the mix, the saved sound and the MP4 file have it
 /// ([ADR 80]). Each source has its own rate, and its sound changes to this one when it comes in.
@@ -390,8 +389,8 @@ pub struct Span {
 
 /// The spans of a chapter: the places of the speech of each cue (the first one, the title or the heading, is a card), and
 /// its clips.
-pub(crate) fn spans<'a>(
-    cues: impl Iterator<Item = &'a [crate::timeline::Piece]>,
+pub fn spans<'a>(
+    cues: impl Iterator<Item = &'a [aula_timing::timeline::Piece]>,
     clips: impl Iterator<Item = (u32, u32, SpanKind)>,
 ) -> Vec<Span> {
     let speech = cues.enumerate().flat_map(|(i, pieces)| {
@@ -403,7 +402,7 @@ pub(crate) fn spans<'a>(
 }
 
 /// The spans in which the light or the focus of the camera is on, from their samples.
-pub(crate) fn lights(spans: impl Iterator<Item = (u32, u32)>) -> Vec<Span> {
+pub fn lights(spans: impl Iterator<Item = (u32, u32)>) -> Vec<Span> {
     spans.map(|(start, end)| Span { start, end, kind: SpanKind::Light }).collect()
 }
 
@@ -444,7 +443,7 @@ impl Chapter {
     /// the speech of each cue (the first cue, the title or the heading, is a card), each clip, the lights, and
     /// the levels of the speech of each cue (`speeches[i]` of cue `i`; none: not spoken).
     pub fn of(
-        timeline: &crate::timeline::ChapterTimeline,
+        timeline: &aula_timing::timeline::ChapterTimeline,
         speeches: &[Option<&[f32]>],
         index: u32,
         count: u32,
@@ -504,7 +503,7 @@ impl Chapter {
 
 /// A channel of the mixer, with the values of its layers at one sample ([the table](self#the-layers)).
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum Channel {
+pub enum Channel {
     /// The music bed.
     Music {
         /// The factor of `UnderVoice` and `Light`.
@@ -518,7 +517,7 @@ pub(crate) enum Channel {
 
 impl Channel {
     /// The layers of the whole channel, as a factor.
-    pub(crate) fn gain(self) -> f64 {
+    pub fn gain(self) -> f64 {
         match self {
             Channel::Music { under_voice, fades } => under_voice * fades[0] * fades[1],
             Channel::Narration => 1.0,
@@ -675,7 +674,7 @@ impl Bed {
     }
 
     /// The layer `Equalizer`: the gains of the mids and of the highs in `chapter`, in decibels.
-    pub(crate) fn equalizer(&self, chapter: &Chapter) -> [f64; 2] {
+    pub fn equalizer(&self, chapter: &Chapter) -> [f64; 2] {
         let samples: f64 = chapter.voices.iter().map(|voice| f64::from(voice.samples)).sum();
         if samples == 0.0 {
             return [0.0; 2];

@@ -26,8 +26,8 @@
 use std::cell::RefCell;
 
 use aula_script::pace::{SentenceSound, cut_sentence};
-use aula_stage::music::RATE;
-use aula_stage::resample::resampled;
+use aula_sound::music::RATE;
+use aula_sound::resample::resampled;
 use aula_voice_tts::{Engine, Options};
 
 /// The voice, the staged bytes, and what the last call gave.

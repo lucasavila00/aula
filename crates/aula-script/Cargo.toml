@@ -8,12 +8,13 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-stage.workspace = true
+aula-diagnostic.workspace = true
 aula-spoken.workspace = true
+aula-timing.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-aula-stage = { path = "../aula-stage", features = ["test-support"] }
+aula-timing = { path = "../aula-timing", features = ["test-support"] }
 
 [lints]
 workspace = true

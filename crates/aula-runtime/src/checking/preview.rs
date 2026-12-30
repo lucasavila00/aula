@@ -12,7 +12,7 @@ use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_site::paths::resolve;
-use aula_stage::ChapterText;
+use aula_timing::ChapterText;
 use cached_dag::in_order;
 
 use super::Checking;

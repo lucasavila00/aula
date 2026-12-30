@@ -56,7 +56,7 @@
 //!   each one, then samples of the video. Gives `n` `f64` at `saved_seconds_ptr()`: the samples in a second, the sample and
 //!   the second of the start and of the end of each chapter, then the second of each sample.
 //!
-//! The saved video of the page (`aula_stage::saved`), one at a time:
+//! The saved video of the page (`saved`), one at a time:
 //!
 //! - `saved_open() -> n`: opens the video of the staged JSON of its times (`VideoTimes` of the contract), and gives the
 //!   bytes of the names of its files at `saved_bytes_ptr()`: one name on each line, by the index of the file. A negative
@@ -87,15 +87,18 @@
 
 use std::cell::RefCell;
 
+use crate::saved::{CLOCK, Piece, SavedVideo};
+use crate::spoken::Sentence;
 use aula_caption::Commands;
 use aula_contract::{CaptionColors, CaptionSize};
 use aula_scene::{Behind, Sampler};
-use aula_stage::music::{Ducks, Mix};
-use aula_stage::saved::{CLOCK, Piece, SavedVideo};
-use aula_stage::spoken::Sentence;
-use aula_stage::timeline::spans;
+use aula_sound::music::{Ducks, Mix};
 use aula_texture::{Plan, Source, Texture};
+use aula_timing::timeline::spans;
 
+mod loader;
+mod saved;
+mod spoken;
 mod video;
 
 use video::Video;
@@ -679,7 +682,7 @@ pub extern "C" fn saved_piece_ptr() -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use aula_stage::chapter::FPS;
+    use aula_timing::FPS;
 
     use super::*;
 

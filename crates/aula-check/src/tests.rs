@@ -6,9 +6,9 @@ use aula_narration::chapters::{CheckedChapters, CheckedPasses};
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearKind;
 use aula_script::narration::Kind;
-use aula_stage::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
-use aula_stage::timeline::{ChapterTimeline, Clip};
-use aula_stage::{ChapterText, Clock, Narration};
+use aula_timing::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
+use aula_timing::timeline::{ChapterTimeline, Clip};
+use aula_timing::{ChapterText, Clock, Narration};
 
 use crate::items::TimelineEntry;
 use crate::model::*;
@@ -80,7 +80,7 @@ fn pace() -> Pace {
 }
 
 /// The pace of a chapter, as its drawing gives it.
-fn measured() -> aula_stage::Pace {
+fn measured() -> aula_timing::Pace {
     serde_json::to_value(pace()).and_then(serde_json::from_value).expect("a pace")
 }
 
@@ -663,7 +663,7 @@ fn chapter_of(
     name: &str,
     text: ChapterText,
     found: &[Diagnostic],
-    pace: Option<aula_stage::Pace>,
+    pace: Option<aula_timing::Pace>,
 ) -> CheckedChapter {
     CheckedChapter {
         name: name.into(),

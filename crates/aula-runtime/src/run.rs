@@ -96,8 +96,11 @@ impl State {
         found.ok_or_else(String::new)
     }
 
-    /// Writes `text` to the output, or to the messages with `message`.
+    /// Writes `text` to the output, or to the messages with `message`. An empty text writes nothing.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
+        if text.is_empty() {
+            return Ok(());
+        }
         if self.isolates.is_none() {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());

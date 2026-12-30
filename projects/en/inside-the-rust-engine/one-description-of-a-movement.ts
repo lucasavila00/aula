@@ -6,7 +6,7 @@ import { code, comeOut, goAround, goInto, INK, panel, time, voice } from "exampl
 import { asTimeGoes, description, film, START, TURN, wave } from "./assets.ts";
 
 const CHAPTER = "../../crates/aula-stage/src/chapter.rs";
-const CLOCK = "../../crates/aula-stage/src/clock.rs";
+const CLOCK = "../../crates/aula-timing/src/clock.rs";
 const SCENE = "../../crates/aula-scene/src/scene.rs";
 const SCENE_CRATE = "../../crates/aula-scene/src/lib.rs";
 const DECLARE = "../../crates/aula-mobject/src/declare.rs";

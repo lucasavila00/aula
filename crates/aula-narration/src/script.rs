@@ -13,7 +13,7 @@ use aula_contract::{SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Spoken, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
-use aula_stage::{Narration, SayPart};
+use aula_timing::{Narration, SayPart};
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -191,7 +191,7 @@ impl Cue {
     /// Its sentences, to speak each one alone.
     pub fn sentences(&self) -> Result<Vec<CueSentence>, Diagnostic> {
         let all = self.spoken_sentences()?;
-        let words = aula_stage::words(&self.text);
+        let words = aula_timing::words(&self.text);
         let starts = self.sentences.iter().map(|&word| word as usize);
         let ends = starts.clone().skip(1).chain([words.len()]);
         let place = |word: usize| {
@@ -296,7 +296,7 @@ impl Read {
     fn spoken(&self) -> Text {
         Text {
             text: self.said.text.clone(),
-            words: aula_stage::words(&self.said.spoken).into_iter().map(str::to_owned).collect(),
+            words: aula_timing::words(&self.said.spoken).into_iter().map(str::to_owned).collect(),
             place: self.place.clone(),
             pause: self.pause,
         }
@@ -305,7 +305,7 @@ impl Read {
     /// The error of each sentence that is longer than [`SENTENCE_WORDS`] (#934): a voice
     /// speaks one sentence in each call, and aula never cuts inside a sentence.
     fn long_sentences(&self, front_end: FrontEnd) -> Vec<Diagnostic> {
-        let words = aula_stage::words(&self.said.text);
+        let words = aula_timing::words(&self.said.text);
         let error = |LongSentence { start, count, multi }| {
             let multi = multi.iter().map(|&(i, n): &(usize, usize)| {
                 let word = words[i].trim_matches(|c: char| !c.is_alphanumeric());
@@ -321,7 +321,7 @@ impl Read {
             .at_opt(self.place_of(start))
         };
         front_end
-            .too_long(&words, &aula_stage::words(&self.said.spoken))
+            .too_long(&words, &aula_timing::words(&self.said.spoken))
             .into_iter()
             .map(error)
             .collect()
@@ -331,8 +331,8 @@ impl Read {
     /// words of the cue whose reading is not clear. A sentence with too many words has its error already
     /// ([`Read::long_sentences`]).
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
-        let words = aula_stage::words(&line.text);
-        let long = reader.front_end.too_long(&words, &aula_stage::words(&self.said.spoken));
+        let words = aula_timing::words(&line.text);
+        let long = reader.front_end.too_long(&words, &aula_timing::words(&self.said.spoken));
         let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
         let (mut problems, mut guesses) = (vec![], vec![]);
         for (start, end) in line.sentences.iter().copied().zip(ends) {
@@ -628,7 +628,7 @@ impl SpokenChapter {
             for one in says {
                 let next = say(&one.parts, Some(&one.place), project, front_end, &mut problems);
                 let said = &mut read.said;
-                read.says.push((aula_stage::words(&said.text).len(), one.place.clone()));
+                read.says.push((aula_timing::words(&said.text).len(), one.place.clone()));
                 // The says are joined with one space.
                 let space = if read.says.len() > 1 { " " } else { "" };
                 said.text.extend([space, &next.text]);

@@ -18,10 +18,9 @@
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
-use aula_stage::Clock;
-use aula_stage::chapter::FPS;
-use aula_stage::music;
-use aula_stage::resample::resampled;
+use aula_sound::music;
+use aula_sound::resample::resampled;
+use aula_timing::{Clock, FPS};
 use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{G2p, Options, Phone, Rate, WARP_RATE, align_words};
@@ -177,7 +176,7 @@ fn read(
     let (call, phonemes) = Call::of(&reader.read(&text)?);
     if let Some(count) = over_limit(&phonemes) {
         let written = crate::lexicon::written_words(&text);
-        let written = aula_stage::words(&written);
+        let written = aula_timing::words(&written);
         return Err(crate::text::too_many_phonemes(&written, count));
     }
     if phonemes.is_empty() {

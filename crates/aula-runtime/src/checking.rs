@@ -42,7 +42,7 @@ use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::RunVideo;
 use aula_site::stems;
-use aula_stage::timeline::Clip;
+use aula_timing::timeline::Clip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};
 use futures_util::stream::{FuturesOrdered, StreamExt};
@@ -780,7 +780,7 @@ fn say(state: &mut State, printed: Vec<Printed>, text: &str, message: bool) -> R
     for Printed { message, text } in printed {
         state.say(&text, message)?;
     }
-    if text.is_empty() { Ok(()) } else { state.say(text, message) }
+    state.say(text, message)
 }
 
 /// What a command made: its lines or its errors, and what the code of the chapters wrote.

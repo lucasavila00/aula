@@ -9,15 +9,15 @@
 //! - The sentences that the browser speaks at the saved places ([`crate::spoken`]). [`SavedVideo::next`] gives the
 //!   sentence to speak, and [`SavedVideo::speech`] takes its speech.
 //!
-//! The file of a sound ([`crate::sound`]) has the mix at the rate of the narration and at speed 1: the chapter, then the
+//! The file of a sound ([`aula_sound::opus`]) has the mix at the rate of the narration and at speed 1: the chapter, then the
 //! tail of its music, which goes into the next chapter. A part is 0.2 seconds of one file: [`WARM`] packets. The files are
 //! one sound on the timeline of the video: each tail is added to the start of the next chapter.
 //!
 //! The parts of a file are decoded in their order, by one decoder. After a seek, a new decoder reads the part before the
 //! first one that the player needs. So the player loads each part also for the time of the part after it.
 //!
-//! The sound of the player is the sound of the source at the rate of the device ([`crate::resample`]) and at the speed
-//! ([`crate::stretch`]). It is made in pieces of 16 blocks of the stretch. A piece reads a few milliseconds of the
+//! The sound of the player is the sound of the source at the rate of the device ([`aula_sound::resample`]) and at the speed
+//! ([`aula_sound::stretch`]). It is made in pieces of 16 blocks of the stretch. A piece reads a few milliseconds of the
 //! pieces next to it, so it needs the source there too, and it goes on from the frame where the piece before it
 //! ended. So the pieces have the same bits as the sound made at one time: no edge of a part, of a request or of a chapter is in it.
 //! After a seek to a place with no piece before it, the decoder and the stretch start there. When a later seek makes the piece before
@@ -29,16 +29,15 @@ use std::ops::Range;
 
 use aula_kernels::decibels;
 
-use crate::chapter::FPS;
-use crate::clock::Clock;
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
-use crate::mix::GAIN_DB;
-use crate::music::{Bed, RATE};
-use crate::resample::Resampler;
-use crate::sound::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
 use crate::spoken::{Script, Sentence, Spoken};
-use crate::stretch::Stretch;
-use crate::timeline::spans;
+use aula_sound::mix::GAIN_DB;
+use aula_sound::music::{Bed, RATE};
+use aula_sound::opus::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
+use aula_sound::resample::Resampler;
+use aula_sound::stretch::Stretch;
+use aula_timing::timeline::spans;
+use aula_timing::{Clock, FPS};
 
 /// The clock of the times and of the final sounds of a saved video.
 pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
@@ -519,9 +518,9 @@ fn second(sample: usize) -> f64 {
 mod tests {
     use super::*;
     use crate::loader::Request;
-    use crate::mix::{Part, join};
-    use crate::sound::encode;
-    use crate::stretch::stretch;
+    use aula_sound::mix::{Part, join};
+    use aula_sound::opus::encode;
+    use aula_sound::stretch::stretch;
 
     /// A chapter of 25 s with a tail, a short title card before it, and a chapter after it: the files, and their places.
     fn video() -> (Vec<Vec<u8>>, Vec<Chapter>) {

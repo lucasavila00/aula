@@ -8,15 +8,15 @@ mod support;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use aula_diagnostic::Diagnostic;
 use aula_mobject::anim::{fade_in, fade_out};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::graphing::{NumberLineOpts, number_line};
 use aula_mobject::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, Mob};
-use aula_stage::{
-    Chapter, ChapterText, Diagnostic, FrameSink, Header, Options, StageFacts, TextFact,
-};
+use aula_stage::{Chapter, FrameSink, Header, Options, StageFacts, TextFact};
+use aula_timing::ChapterText;
 use support::narration;
 
 fn label(content: &str, size: f64) -> Mob {
@@ -148,7 +148,7 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     let mut narration = narration();
     let paragraph = &mut narration.cues[1];
     paragraph.text = text.into();
-    for (word, text) in paragraph.words.iter_mut().zip(aula_stage::words(text)) {
+    for (word, text) in paragraph.words.iter_mut().zip(aula_timing::words(text)) {
         word.text = text.into();
     }
     let mut s = Chapter::new(&narration, 1, 2, BLACK, options, None);
@@ -317,7 +317,7 @@ fn the_move_clock_counts_manim_seconds() {
 
 #[test]
 fn a_pronounce_word_is_written_on_the_screen() {
-    use aula_stage::SayPart;
+    use aula_timing::SayPart;
     let s = &mut Chapter::text_pass(1, 2);
     s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
     s.paragraph(&here!(), vec![]).unwrap();
