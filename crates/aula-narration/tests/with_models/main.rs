@@ -181,7 +181,7 @@ fn python(data: &str, changed: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
 fn the_english_voice_gets_the_phonemes_of_python() {
     let mut en = Model::of(EN);
     let json = |text: &str| text.split(|c: char| !c.is_alphanumeric()).any(|word| word == "json");
-    let rows = python(include_str!("../../../aula-voice-g2p/tests/data/neural_en.tsv"), json);
+    let rows = python(parity::ENGLISH, json);
     assert_eq!(rows.len(), 1098);
     for (text, phonemes) in rows {
         assert_eq!(en.reader().phonemes(text).unwrap(), phonemes, "{text}");
@@ -208,14 +208,12 @@ fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usiz
 
 #[test]
 fn the_portuguese_voice_gets_the_tokens_of_python() {
-    let data = include_str!("../../../aula-voice-g2p/tests/data/neural_pt.tsv");
-    has_the_tokens_of_python(PT, data, 397);
+    has_the_tokens_of_python(PT, parity::PORTUGUESE, 397);
 }
 
 #[test]
 fn the_spanish_voice_gets_the_tokens_of_python() {
-    let data = include_str!("../../../aula-voice-g2p/tests/data/neural_es.tsv");
-    has_the_tokens_of_python(ES, data, 363);
+    has_the_tokens_of_python(ES, parity::SPANISH, 363);
 }
 
 #[test]

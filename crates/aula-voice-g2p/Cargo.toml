@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The rows of the parity tests (`parity`): the tests of aula-narration turn this on.
+test-support = []
+
 [dependencies]
 aula-kernels.workspace = true
 aula-spoken.workspace = true

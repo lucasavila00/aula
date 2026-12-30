@@ -8,3 +8,14 @@
 //! model: it has its own reference (the Python model of aula-voice) and its own parity tests.
 
 pub mod neural;
+
+/// The rows of the parity tests: a text, a tab, and the phonemes that the Python model of aula-voice gives it.
+#[cfg(feature = "test-support")]
+pub mod parity {
+    /// The rows of English.
+    pub const ENGLISH: &str = include_str!("../tests/data/neural_en.tsv");
+    /// The rows of Brazilian Portuguese.
+    pub const PORTUGUESE: &str = include_str!("../tests/data/neural_pt.tsv");
+    /// The rows of Spanish.
+    pub const SPANISH: &str = include_str!("../tests/data/neural_es.tsv");
+}

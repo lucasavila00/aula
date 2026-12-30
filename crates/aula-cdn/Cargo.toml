@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The text of the manifest (`MANIFEST`): the tests of aula-voices turn this on.
+test-support = []
+
 [dependencies]
 aula-contract.workspace = true
 serde = { version = "1", features = ["derive"] }

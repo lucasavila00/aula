@@ -4,6 +4,7 @@
 mod common;
 
 use aula_spoken::Language;
+use aula_spoken::ipa::{is_mark, symbols};
 use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean, inputs};
 
 /// A filter that knows every word.
@@ -263,4 +264,22 @@ fn portuguese_matches_python() {
 #[ignore = "needs the Spanish model of aula-voice: AULA_G2P_MODEL=<g2p.safetensors>"]
 fn spanish_matches_python() {
     matches_python(Language::Spanish, include_str!("data/neural_es.tsv"), "ɲɲ");
+}
+
+/// The rows of the parity tests: the phonemes that the model of each language writes for a few hundred texts.
+#[test]
+fn the_symbols_of_the_g2p_give_themselves() {
+    for (language, rows) in [
+        (Language::English, include_str!("data/neural_en.tsv")),
+        (Language::Portuguese, include_str!("data/neural_pt.tsv")),
+        (Language::Spanish, include_str!("data/neural_es.tsv")),
+    ] {
+        for row in rows.lines() {
+            let phonemes = row.split('\t').nth(1).unwrap();
+            let words = phonemes.split(|c| is_mark(language, c)).filter(|word| !word.is_empty());
+            for word in words {
+                assert_eq!(symbols(language, word).as_deref(), Ok(word), "{row}");
+            }
+        }
+    }
 }

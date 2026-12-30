@@ -1,7 +1,7 @@
 //! The standard IPA as the symbols of the voices.
 
 use aula_spoken::Language::{self, English, Portuguese, Spanish};
-use aula_spoken::ipa::{is_mark, symbols};
+use aula_spoken::ipa::symbols;
 
 const ALL: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -82,24 +82,6 @@ fn portuguese_has_the_symbols_of_its_voices() {
 #[test]
 fn spanish_has_the_symbols_of_its_voices() {
     gives(&[Spanish], &[("ˈpero", "pˈero"), ("ˈtɾen", "tɾˈen"), ("ˈʝubja", "ʝˈubja")]);
-}
-
-/// The rows of the parity tests: the phonemes that the model of each language writes for a few hundred texts.
-#[test]
-fn the_symbols_of_the_g2p_give_themselves() {
-    for (language, rows) in [
-        (English, include_str!("../../aula-voice-g2p/tests/data/neural_en.tsv")),
-        (Portuguese, include_str!("../../aula-voice-g2p/tests/data/neural_pt.tsv")),
-        (Spanish, include_str!("../../aula-voice-g2p/tests/data/neural_es.tsv")),
-    ] {
-        for row in rows.lines() {
-            let phonemes = row.split('\t').nth(1).unwrap();
-            let words = phonemes.split(|c| is_mark(language, c)).filter(|word| !word.is_empty());
-            for word in words {
-                assert_eq!(symbols(language, word).as_deref(), Ok(word), "{row}");
-            }
-        }
-    }
 }
 
 #[test]

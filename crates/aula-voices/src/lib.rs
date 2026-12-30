@@ -274,7 +274,7 @@ mod tests {
     fn the_version_of_a_voice_is_the_release_of_its_weight_file() {
         for voice in voices() {
             let [file] = voice.files else { panic!("{} has one weight file", voice.id) };
-            let hosted = include_str!("../../aula-cdn/hosted.tsv").lines();
+            let hosted = aula_cdn::MANIFEST.lines();
             let row = hosted.map(|row| row.split('\t').collect::<Vec<_>>());
             let source = row.filter(|row| row[1] == file.sha256).map(|row| row[5]).next().unwrap();
             let releases = "https://github.com/lucasavila00/aula-voice/releases/download";
