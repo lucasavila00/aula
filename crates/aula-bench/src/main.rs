@@ -79,7 +79,7 @@ fn main() {
     sampler.frame(0.0, 0.0, Behind::World);
     let (sample_time, sample_used, ()) = timed(runs, || {
         for k in 1..frames {
-            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World);
+            sampler.nth_frame(k, Behind::World);
         }
     });
     // The draw of every 10th frame at the size of a video.

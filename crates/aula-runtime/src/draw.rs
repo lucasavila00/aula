@@ -40,7 +40,7 @@ impl Scene {
     /// The number of its frames.
     pub fn frames(&self) -> Result<usize, Failure> {
         let scene = aula_scene::SceneView::new(&self.bytes).map_err(Failure::from)?;
-        Ok((scene.seconds() * aula_stage::chapter::FPS).round() as usize)
+        Ok(scene.frames())
     }
 
     /// The PNG file of its first frame.

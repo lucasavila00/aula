@@ -68,6 +68,27 @@ pub const NOTICE_BAND: f64 = 0.4;
 /// it (`caption-overlap`); shapes may be in it.
 pub const CAPTION_BAND: f64 = 2.0;
 
+/// The part of the frame where the content of every video stays: the frame less a margin on each side.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SafeArea {
+    /// The margin on the left and on the right (x), and at the top and at the bottom (y), in
+    /// frame units.
+    pub margin: [f64; 2],
+}
+
+impl SafeArea {
+    /// Half the width and half the height of the safe area, about the centre of the frame.
+    pub fn half(&self) -> [f64; 2] {
+        [FRAME_WIDTH / 2.0 - self.margin[0], FRAME_HEIGHT / 2.0 - self.margin[1]]
+    }
+}
+
+/// The safe area of every video. The picture of a chapter moves a little while it plays, and the margin is the smallest
+/// one with which this movement never takes the content out of the frame. A test of the ambient motions (`aula-stage`)
+/// computes it.
+pub const SAFE_AREA: SafeArea =
+    SafeArea { margin: [0.139_433_551_198_257_07, 0.078_431_372_549_019_6] };
+
 /// Directions, as in Manim.
 pub const ORIGIN: P = [0.0, 0.0];
 /// Up.

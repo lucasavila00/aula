@@ -27,14 +27,12 @@
 //! ## The safe area
 //!
 //! The checks of `aula check` do not look at the ambient motion. The content of every chapter, with each
-//! ambient motion (`off` too), must stay in the **safe area** ([`SAFE_AREA`]): the frame less a margin on
+//! ambient motion (`off` too), must stay in the **safe area** ([`aula_mobject::SAFE_AREA`]): the frame less a margin on
 //! each side. The margin is the smallest one for which no ambient motion, at any frame, moves a point of the
 //! safe area out of the frame. So the choice of an ambient motion never changes the result of `check`. The margin is a
 //! constant: after a change to [`AMBIENT_MOTIONS`] that needs another margin, a test fails and gives it.
 
 use std::f64::consts::PI;
-
-use aula_mobject::{FRAME_HEIGHT, FRAME_WIDTH};
 
 use crate::clock::Clock;
 
@@ -71,7 +69,7 @@ pub struct AmbientMotion {
 /// on average, at most 0.0058 units a second: a pan moves every point, a zoom
 /// moves the edges most. Each half of a period is one slow move of 24 s or more, so it turns back at most once in 24 s, with no speed at the turn. The periods
 /// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
-/// makes viewers sick. The amplitudes set the safe area ([`SAFE_AREA`]).
+/// makes viewers sick. The amplitudes set the safe area ([`aula_mobject::SAFE_AREA`]).
 pub const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
     // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
     // second: 1.25 px a second at the left and right edges of a 1080p frame.
@@ -285,28 +283,10 @@ pub fn view_at(keys: &[Key], frame: f64) -> View {
     keys[keys.len() - 1].view
 }
 
-/// The safe area of every chapter ([the module](self)): the frame less [`SafeArea::margin`] on
-/// each side.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SafeArea {
-    /// The margin on the left and on the right (x), and at the top and at the bottom (y), in
-    /// scene units.
-    pub margin: [f64; 2],
-}
-
-impl SafeArea {
-    /// Half the width and half the height of the safe area, about the centre of the frame.
-    pub fn half(&self) -> [f64; 2] {
-        [FRAME_WIDTH / 2.0 - self.margin[0], FRAME_HEIGHT / 2.0 - self.margin[1]]
-    }
-}
-
-/// The safe area ([`SafeArea`]): its margin is the largest one of any view of any ambient motion of [`AMBIENT_MOTIONS`]. A test computes it.
-pub const SAFE_AREA: SafeArea =
-    SafeArea { margin: [0.139_433_551_198_257_07, 0.078_431_372_549_019_6] };
-
 #[cfg(test)]
 mod tests {
+    use aula_mobject::{FRAME_HEIGHT, FRAME_WIDTH, SAFE_AREA, SafeArea};
+
     use super::*;
 
     const FPS: f64 = 60.0;

@@ -55,6 +55,7 @@ use crate::scene::{
 };
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
+use aula_stage::chapter::FPS;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 32;
@@ -743,6 +744,11 @@ impl<'a> SceneView<'a> {
     /// The length in seconds.
     pub fn seconds(&self) -> f64 {
         f64_at(self.bytes, 3 * 4)
+    }
+
+    /// The number of its frames in the export and in a still, at [`FPS`].
+    pub fn frames(&self) -> usize {
+        (self.seconds() * FPS).round() as usize
     }
 
     /// The seconds of the fade of world space at the end; 0: no fade.
