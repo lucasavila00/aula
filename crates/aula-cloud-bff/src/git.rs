@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{GIT, GitPath};
+use aula_cloud_contract::{GIT, GitPath, Right};
 use aula_cloud_s2s_contract::{Exchange, Service, Step, is_name};
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -14,10 +14,10 @@ use axum::response::{IntoResponse as _, Response};
 
 use crate::answer::Failure;
 use crate::git_build::forwarded;
-use crate::levels::Member;
 use crate::limits::no_build;
 use crate::pages::WebApp;
 use crate::projects::Closed;
+use crate::roles::{Allowed, Member};
 use crate::server::Server;
 use crate::session::id_of;
 use crate::sign_in::Renewed;
@@ -94,6 +94,10 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
     };
     // Git asks for the refs before it sends the commits, so a refused push sends nothing.
     if exchange.service == Service::ReceivePack {
+        // The role can change after the person got the token. A reader still clones with it.
+        if let Err(why) = member.allow(Right::Push) {
+            return refuse(&why);
+        }
         match no_build(server, &server.store.settings.now(), &member.person).await {
             Ok(None) => {}
             Ok(Some(why)) => return refuse(&why),
@@ -122,11 +126,11 @@ fn token(headers: &HeaderMap) -> Result<Option<&str>, TwoTokens> {
 }
 
 impl Server {
-    /// A new write token of the repository of a project: a key of a sign-in. It works for one hour.
+    /// A new write token of the repository of a project: a key of the sign-in of `by`. It works for one hour.
     pub async fn git_token(
         &self,
+        by: &Allowed,
         project: &Unarchived<Project>,
-        sign_in: i64,
     ) -> Result<String, Failure> {
         let token = random()?;
         let id = id_of(&token);
@@ -136,7 +140,7 @@ impl Server {
         sqlx::query!(
             "INSERT INTO git_tokens (id, sign_in, project, expires_at) VALUES ($1, $2, $3, now() + interval '1 hour')",
             id,
-            sign_in,
+            by.person.sign_in,
             project.id.key(),
         )
         .execute(&self.store.database)
@@ -171,7 +175,7 @@ impl Server {
             None => None,
         };
         let Some(member) = member else { return Ok(Access::NoToken) };
-        // Also for an admin, an archived project is closed: a clone is the start of a push.
+        // Also for an organization admin, an archived project is closed: a clone is the start of a push.
         Ok(match self.unarchived(address, &member.reader()).await? {
             Ok(project) if project.id == token.project => {
                 Access::Granted(Box::new((project, member)))

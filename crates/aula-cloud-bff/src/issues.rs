@@ -15,7 +15,6 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
-use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
@@ -32,6 +31,7 @@ use crate::pages::changes::Before;
 use crate::pages::video::watch_href;
 use crate::pages::view::video_at;
 use crate::paging::page;
+use crate::roles::Allowed;
 use crate::server::Server;
 use crate::sites::Said;
 
@@ -902,20 +902,20 @@ impl Server {
         Ok(id)
     }
 
-    /// Closes an issue of a project. `text` is why `person` closes it. An issue that is closed does not change.
+    /// Closes an issue of a project. `text` is why the person closes it. An issue that is closed does not change.
     pub async fn close_issue(
         &self,
         project: &Unarchived<Project>,
         id: &str,
         text: &WrittenText,
-        person: &PersonId,
+        by: &Allowed,
     ) -> Result<(), Failure> {
         let Some(on) = self.on_issue(project, id).await? else { return Ok(()) };
         let mut change = self.store.database.begin().await?;
         let closed = sqlx::query!(
             "UPDATE issues SET closed_by = $1, closed_text = $2, closed_at = now()
              WHERE id = $3 AND project = $4 AND closed_at IS NULL AND archived_at IS NULL",
-            person.key(),
+            by.person.id.key(),
             text.as_str(),
             id,
             project.id.key(),
@@ -924,7 +924,7 @@ impl Server {
         .await?;
         if closed.rows_affected() > 0 {
             let closed = Action::IssueClosed { on, closed_text: text.as_str().to_owned() };
-            record(&mut change, Actor::web(person), &closed).await?;
+            record(&mut change, by.in_web_app(), &closed).await?;
         }
         change.commit().await?;
         Ok(())
@@ -951,6 +951,7 @@ impl Server {
     /// stops it: the list then does not change.
     pub async fn set_fixes(
         &self,
+        _: &Allowed,
         project: &Unarchived<Project>,
         branch: &str,
         ids: &BTreeSet<String>,

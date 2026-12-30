@@ -28,14 +28,14 @@ function DownloadStateCell({
   capabilities,
   org,
   address,
-  archived,
+  rights,
   codeMode,
   row,
 }: {
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
-  readonly archived: boolean;
+  readonly rights: readonly Right[];
   readonly codeMode: boolean;
   readonly row: DownloadRow;
 }) {
@@ -73,8 +73,7 @@ function DownloadStateCell({
           </time>
         </span>
       )}
-      {/* Nobody exports a video of an archived project. */}
-      {!isWaiting(row) && state.kind !== "ready" && !archived && (
+      {!isWaiting(row) && state.kind !== "ready" && rights.includes("export") && (
         <span className="flex flex-wrap items-center gap-2">
           <RetryButton
             capabilities={capabilities}
@@ -97,7 +96,7 @@ function DownloadItem({
   capabilities,
   org,
   address,
-  archived,
+  rights,
   codeMode,
   words,
   row,
@@ -105,7 +104,7 @@ function DownloadItem({
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
-  readonly archived: boolean;
+  readonly rights: readonly Right[];
   readonly codeMode: boolean;
   /** The words of the search. */
   readonly words: ListSearch["words"];
@@ -147,7 +146,7 @@ function DownloadItem({
           codeMode={codeMode}
           org={org}
           address={address}
-          archived={archived}
+          rights={rights}
           row={row}
         />
       </Table.Cell>
@@ -182,7 +181,7 @@ export function DownloadsList({
   capabilities,
   org,
   address,
-  archived,
+  rights,
   codeMode,
   list: { search, onCursor },
   downloads,
@@ -190,7 +189,7 @@ export function DownloadsList({
   readonly capabilities: Capabilities<ListCapability>;
   readonly org: string;
   readonly address: string;
-  readonly archived: boolean;
+  readonly rights: readonly Right[];
   readonly codeMode: boolean;
   readonly list: Pick<ReturnType<typeof useServerList>, "search" | "onCursor">;
 }) {
@@ -233,7 +232,7 @@ export function DownloadsList({
                   capabilities={capabilities}
                   org={org}
                   address={address}
-                  archived={archived}
+                  rights={rights}
                   codeMode={codeMode}
                   words={search.words}
                   row={row}

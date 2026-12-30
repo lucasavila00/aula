@@ -15,14 +15,6 @@ use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// Waits for each other change of the roles of an organization: there is one at a time.
-pub async fn lock_roles(change: &mut PgConnection, org: &Org) -> Result<()> {
-    sqlx::query!("SELECT id FROM orgs WHERE id = $1 FOR NO KEY UPDATE", org.id.key())
-        .fetch_one(change)
-        .await?;
-    Ok(())
-}
-
 impl Server {
     /// Puts a person who signs in, in each organization that adds everyone. A member keeps their role.
     pub async fn auto_join(&self, change: &mut PgConnection, person: &PersonId) -> Result<()> {
@@ -184,8 +176,7 @@ impl Server {
     pub async fn transfer_org(&self, by: &Allowed, to: &str) -> Result<bool> {
         let (org, owner) = (by.org.id.key(), by.person.id.key());
         let mut change = self.store.database.begin().await?;
-        lock_roles(&mut change, &by.org).await?;
-        // The old owner first: the organization never has two.
+        // The old owner first: the organization never has two. Another transfer waits here, and then finds no owner to change.
         let old = sqlx::query!(
             "UPDATE members SET role = 'admin', role_by = $2, role_at = now()
              WHERE org = $1 AND person = $2 AND person <> $3 AND role = 'owner'",

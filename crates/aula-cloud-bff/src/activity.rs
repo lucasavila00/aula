@@ -1,6 +1,6 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
-use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter, Visibility};
+use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter, Right, Visibility};
 use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnRun, OnTask, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -11,11 +11,11 @@ use sqlx::types::Json;
 
 use crate::answer::Failure;
 use crate::downloads::size_text;
-use crate::levels::{Level, Member};
 use crate::pages::drafts::draft_href;
 use crate::pages::runs::task_href;
 use crate::pages::view::project_href;
 use crate::paging::{Asked, asked, page_after};
+use crate::roles::Member;
 use crate::runs::run_href;
 use crate::server::Server;
 
@@ -59,7 +59,10 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         Action::IssueCreated(on) | Action::IssueArchived(on) | Action::IssueClosed { on, .. } => {
             (&on.project, Target::Issue(&on.issue))
         }
-        Action::NarrationUrlMade(_) | Action::NarrationUrlExpired(_) => return None,
+        Action::OrgRenamed { .. }
+        | Action::OrgAddressChanged { .. }
+        | Action::NarrationUrlMade(_)
+        | Action::NarrationUrlExpired(_) => return None,
     })
 }
 
@@ -103,6 +106,12 @@ fn text(action: &Action, code_mode: bool) -> String {
         }
         Action::FileDownloaded { on, size } => {
             format!("downloaded {}: {}", file_text(on), size_text(*size))
+        }
+        Action::OrgRenamed { was, became } => {
+            format!("renamed the organization {was} to {became}")
+        }
+        Action::OrgAddressChanged { name, was, became } => {
+            format!("changed the address of the organization {name} from {was} to {became}")
         }
         Action::NarrationUrlMade(OnNarrationUrl { name, .. }) => {
             format!("made the narration URL {name}")
@@ -169,7 +178,7 @@ macro_rules! actions {
         sqlx::$query!(
             r#"WITH actions AS (
                  SELECT id, ((at AT TIME ZONE 'UTC')::DATE, platform, person, action) AS same
-                 FROM activity WHERE org = $1 AND ($2 OR project IS NOT NULL)
+                 FROM activity WHERE org = $1 AND ($2 OR action ->> 'kind' NOT IN ('narrationUrlMade', 'narrationUrlExpired'))
                    AND ($3 OR NOT (action ->> 'kind' IN ('runStopped', 'runMovedToTop')
                      OR action ->> 'kind' = 'taskRetried' AND action ->> 'title' LIKE 'build %'))
                    AND ($4::TEXT IS NULL OR person = $4)
@@ -183,8 +192,8 @@ macro_rules! actions {
                 + "), pairs AS (SELECT *, LAG(same) OVER (ORDER BY id) AS before FROM actions)"
                 + $end,
             member.org.id.key(),
-            // Only an admin sees an action of no project.
-            member.level == Level::Admin,
+            // Whether the person sees the actions on narration URLs.
+            member.role.has(Right::ReadAllNarration),
             member.person.code_mode,
             *person,
             *words,

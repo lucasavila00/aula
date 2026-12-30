@@ -1,16 +1,20 @@
-//! The page `/`: the organizations of the person. And the actions that make and rename an organization.
+//! The page `/`: the organizations of the person. The page Settings of an organization, and the actions that make
+//! and change one.
 
-use aula_cloud_contract::{CreateOrg, NameErrors, OrgLink, OrgsProps, RenameOrg};
+use aula_cloud_contract::{
+    AutoJoin, CreateOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgLink, OrgPath, OrgSettingsProps,
+    OrgsProps, PEOPLE, RenameOrg, Right, Role, SetAutoJoin, TransferOrg,
+};
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::actions::page_of;
-use super::view::{View, bar_of_no_org, home, page_head, root};
+use super::view::{View, bar_of_no_org, home, missing, page_head, root};
 use super::{WebApp, welcome};
 use crate::answer::Failure;
-use crate::levels::Allowed;
 use crate::records::clean_name;
+use crate::roles::Allowed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -39,7 +43,7 @@ pub async fn orgs(
     })
 }
 
-/// Makes an organization. The person is its admin.
+/// Makes an organization. The person is its owner. An install admin has no exception.
 pub async fn create(
     app: WebApp,
     person: Person,
@@ -57,6 +61,74 @@ pub async fn create(
         return Ok(redirect(home(address)));
     }
     Ok(page_again(root(), &errors(server, &name, &address, None).await?))
+}
+
+/// The page Settings of an organization. A part that the person cannot change is not there.
+pub async fn settings(
+    _: WebApp,
+    (view, _): (View, Allowed),
+    _: Request,
+    _: OrgPath,
+    (): (),
+) -> Result<OrgSettingsProps, Reply> {
+    let View { server, member, settings } = &view;
+    if !server.has_org_settings(member) {
+        return Err(missing("there is no setting of the organization that you can change"));
+    }
+    let org = &member.org.id;
+    let auto_join = if settings.can_auto_join {
+        let role = server.auto_join_role(org).await.map_err(Failure::from)?;
+        Some(AutoJoin { role })
+    } else {
+        None
+    };
+    let members = if member.role.has(Right::TransferOrg) {
+        Some(server.members_but_owner(org).await.map_err(Failure::from)?)
+    } else {
+        None
+    };
+    Ok(OrgSettingsProps {
+        bar: view.bar_of_home(),
+        head: page_head(&["Settings", &member.org.name]),
+        org: view.org().org,
+        org_name: member.org.name.clone(),
+        open_items: view.open_items().await?,
+        app: server.config.app_url.url.clone(),
+        auto_join,
+        members,
+    })
+}
+
+/// Sets which role each person gets who signs in. The page Settings shows the new value.
+pub async fn set_auto_join(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    SetAutoJoin { role }: SetAutoJoin,
+) -> Result<Reply, Reply> {
+    if !view.settings.can_auto_join {
+        let why =
+            "The settings of this install do not let an organization add everyone who signs in.";
+        return Err(failure(StatusCode::FORBIDDEN, why));
+    }
+    if role == Some(Role::Owner) {
+        return Err(failure(StatusCode::BAD_REQUEST, "an organization has one owner"));
+    }
+    app.server.set_auto_join(&allowed, role).await.map_err(Failure::from)?;
+    Ok(redirect(ORG_SETTINGS.href(&view.org(), &())))
+}
+
+/// Makes a member the owner. The page of the people shows the two new roles.
+pub async fn transfer(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    TransferOrg { person }: TransferOrg,
+) -> Result<Reply, Reply> {
+    if !app.server.transfer_org(&allowed, &person).await.map_err(Failure::from)? {
+        return Err(missing("there is no such person"));
+    }
+    Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q: None, cursor: None })))
 }
 
 /// Gives an organization its name and its main address. The page `back` shows why it cannot.

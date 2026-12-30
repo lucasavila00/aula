@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
-    ProjectSettingsProps, ProjectsQuery, PublishedVideo, Right, Share, VideosProps, Visibility,
+    ProjectSettingsProps, ProjectsQuery, PublishedVideo, Share, VideosProps, Visibility,
 };
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request, page_here};
@@ -12,6 +12,7 @@ use super::listed::{home_page, project_page};
 use super::view::{Passed, View, page_head, project_href};
 use super::{Visitor, WebApp, closed_home};
 use crate::answer::Failure;
+use crate::roles::Allowed;
 use crate::server::Server;
 
 pub async fn videos(
@@ -57,7 +58,6 @@ pub async fn videos(
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: open.all(),
-        can_rename: view.member.has(Right::RenameOrg),
         app,
         connector: view.connector(),
         agent_setups: view.settings.agent_setups.clone(),
@@ -97,11 +97,11 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
     })
 }
 
-/// The settings of a project. Each action checks the level of the person. Each control of the page writes, so an
+/// The settings of a project. Each control of the page writes, so an
 /// archived project has no such page.
 pub async fn settings(
     _: WebApp,
-    view: View,
+    (view, _): (View, Allowed),
     _: Request,
     path: ProjectPath,
     (): (),

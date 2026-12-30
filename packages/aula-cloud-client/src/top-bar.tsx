@@ -166,10 +166,13 @@ function Draft({
   capabilities,
   draft,
   archived,
+  publishes,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: TopBarDraft;
   readonly archived: boolean;
+  /** Whether the person can publish it. */
+  readonly publishes: boolean;
 }) {
   const text = DRAFT_STATE[draft.state].ofDraft;
   const state = (
@@ -188,7 +191,7 @@ function Draft({
       {state}
       <PageButton capabilities={capabilities} variant="primary" className={BAR_BUTTON} href={draft.href}>
         <span>
-          Review<span className="upto640:sr-only"> and publish</span>
+          Review{publishes && <span className="upto640:sr-only"> and publish</span>}
         </span>
       </PageButton>
     </div>
@@ -328,7 +331,7 @@ export function TopBar({
               </span>
             )}
           </nav>
-          {draft != null && <Draft capabilities={capabilities} draft={draft} archived={archived} />}
+          {draft != null && <Draft capabilities={capabilities} draft={draft} archived={archived} publishes={data.rights.includes("publishDraft")} />}
           {next != null && (
             <PageButton
               capabilities={capabilities}

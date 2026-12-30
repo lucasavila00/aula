@@ -5,10 +5,9 @@ use std::num::NonZeroU32;
 
 use aula_cloud_contract::{
     AgentSetup, INSTALL_SETTINGS, InstallSetting, InstallSettingsErrors, InstallSettingsForm,
-    InstallSettingsProps, OrgChoice,
+    InstallSettingsProps,
 };
 use aula_cloud_store::install_activity::{InstallAction, record};
-use aula_cloud_store::orgs::{Org, OrgId};
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
 use aula_inertia::{Reply, Request, page_again, redirect};
@@ -34,16 +33,10 @@ pub async fn page(
 ) -> Result<InstallSettingsProps, Reply> {
     let server = &app.server;
     let settings = Settings::read(&server.store.database).await.map_err(Failure::from)?;
-    let choice = |Org { id, name, address }: Org| OrgChoice {
-        id: id.key().to_owned(),
-        name,
-        address: address.to_string(),
-    };
     Ok(InstallSettingsProps {
         bar: bar_of_install_admin_panel(server, &admin),
         head: head_of_install_admin_panel("Settings"),
         settings: form_of(settings),
-        orgs: server.all_orgs().await?.into_iter().map(choice).collect(),
     })
 }
 
@@ -55,10 +48,9 @@ pub async fn save(
     form: InstallSettingsForm,
 ) -> Result<Reply, Reply> {
     let back = INSTALL_SETTINGS.href(&(), &());
-    let orgs = app.server.all_orgs().await?;
-    match settings_of(form, &orgs) {
+    match settings_of(form) {
         Ok(settings) => {
-            app.server.save_settings(&admin, settings, &orgs).await?;
+            app.server.save_settings(&admin, settings).await?;
             Ok(redirect(back))
         }
         Err(errors) => Ok(page_again(back, &errors)),
@@ -78,7 +70,7 @@ fn form_of(settings: Settings) -> InstallSettingsForm {
         max_file_megabytes: settings.max_file_megabytes.to_string(),
         max_project_media_megabytes: settings.max_project_media_megabytes.to_string(),
         can_create_orgs: settings.can_create_orgs,
-        auto_join_org: settings.auto_join_org.map(|org| org.key().to_owned()),
+        can_auto_join: settings.can_auto_join,
         agent_setups: settings.agent_setups,
     }
 }
@@ -108,16 +100,9 @@ impl Errors {
 }
 
 /// The settings of a form, or the error of each wrong field.
-fn settings_of(form: InstallSettingsForm, orgs: &[Org]) -> Result<Settings, InstallSettingsErrors> {
+fn settings_of(form: InstallSettingsForm) -> Result<Settings, InstallSettingsErrors> {
     use InstallSetting as Of;
     let mut errors = Errors::default();
-    let auto_join_org = form.auto_join_org.and_then(|id| {
-        let org = orgs.iter().find(|org| org.id.key() == id);
-        if org.is_none() {
-            errors.0.insert(Of::AutoJoinOrg, "There is no such organization.".to_owned());
-        }
-        org.map(|org| org.id.clone())
-    });
     let setups = &form.agent_setups;
     let is_twice = |setup| setups.iter().filter(|one| *one == setup).count() > 1;
     if setups.is_empty() || setups.iter().any(is_twice) {
@@ -142,7 +127,7 @@ fn settings_of(form: InstallSettingsForm, orgs: &[Org]) -> Result<Settings, Inst
         max_project_media_megabytes: errors
             .count(Of::MaxProjectMediaMegabytes, &form.max_project_media_megabytes),
         can_create_orgs: form.can_create_orgs,
-        auto_join_org,
+        can_auto_join: form.can_auto_join,
         agent_setups: form.agent_setups,
     };
     if errors.0.is_empty() { Ok(settings) } else { Err(InstallSettingsErrors(errors.0)) }
@@ -155,7 +140,6 @@ enum Value {
     Megabytes(NonZeroU32),
     Dollars(Dollars),
     Switch(bool),
-    Org(Option<OrgId>),
     Setups(Vec<AgentSetup>),
 }
 
@@ -183,24 +167,19 @@ impl Value {
             Of::MaxFileMegabytes => Self::Megabytes(settings.max_file_megabytes),
             Of::MaxProjectMediaMegabytes => Self::Megabytes(settings.max_project_media_megabytes),
             Of::CanCreateOrgs => Self::Switch(settings.can_create_orgs),
-            Of::AutoJoinOrg => Self::Org(settings.auto_join_org.clone()),
+            Of::CanAutoJoin => Self::Switch(settings.can_auto_join),
             Of::AgentSetups => Self::Setups(settings.agent_setups.clone()),
         }
     }
 
     /// The text of the activity.
-    fn text(&self, orgs: &[Org]) -> String {
+    fn text(&self) -> String {
         match self {
             Self::Count(number) => number.to_string(),
             Self::Megabytes(number) => format!("{number} MB"),
             // Not rounded to cents: each change shows.
             Self::Dollars(amount) => format!("${amount}"),
             Self::Switch(is_on) => if *is_on { "on" } else { "off" }.to_owned(),
-            Self::Org(None) => "No organization".to_owned(),
-            Self::Org(Some(id)) => orgs.iter().find(|org| org.id == *id).map_or_else(
-                || id.key().to_owned(),
-                |org| format!("{} ({})", org.name, org.address),
-            ),
             Self::Setups(setups) => {
                 let name = |setup: &AgentSetup| match setup {
                     AgentSetup::Claude => "Claude",
@@ -215,12 +194,7 @@ impl Value {
 impl Server {
     /// Saves the settings, with an action for each one that changes. This server uses them at once, and each
     /// other one in one minute.
-    async fn save_settings(
-        &self,
-        by: &InstallAdmin,
-        settings: Settings,
-        orgs: &[Org],
-    ) -> Result<(), Failure> {
+    async fn save_settings(&self, by: &InstallAdmin, settings: Settings) -> Result<(), Failure> {
         let mut change = self.store.database.begin().await?;
         let was = Settings::read(&mut *change).await?;
         settings.write(&mut change).await?;
@@ -229,8 +203,8 @@ impl Server {
             if was != became {
                 let action = InstallAction::SettingChanged {
                     setting: setting.label().to_owned(),
-                    was: was.text(orgs),
-                    became: became.text(orgs),
+                    was: was.text(),
+                    became: became.text(),
                 };
                 record(&mut change, &by.person.id, &action).await?;
             }

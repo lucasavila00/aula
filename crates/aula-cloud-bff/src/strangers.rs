@@ -15,7 +15,7 @@
 //! | `PersonOrStrangerIfListed` | The page of a project | [`Server::listed`] |
 //!
 //! All else is closed: each other page, each other action, a site by its hash, git and MCP. The guard gives their handlers
-//! a [`Member`](crate::levels::Member), which a stranger cannot make, or the handler checks its own credential.
+//! a [`Member`](crate::roles::Member), which a stranger cannot make, or the handler checks its own credential.
 //!
 //! Each closed page gives the sign-in, also for a link id or an address that does not exist: the answer does not say if there
 //! is a private video. `/<org>/embed/<link id>` and a file cannot sign in, so they give the same 404 for each reason.

@@ -1,17 +1,18 @@
 // The sections of the tab Settings of a project, one card for each: the name and the address, who can
-// watch, and the archive. The new values come from the server, with the page.
+// watch, and the archive. A section shows only to a person with its right. The new values come from the server, with the page.
 import type { Capabilities } from "@beff/diy";
 import { Button, LayerDialog, Select, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import { type FormEvent, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
-import { type ProjectHead, nameErrorsParser, type TopBarData, type Visibility } from "./generated/contract.ts";
+import type { ProjectHead, Right, Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
-import { AddressField, NameField, projectStart, typedAddress } from "./name-fields.tsx";
+import { projectStart } from "./name-fields.tsx";
+import { NameForm } from "./name-form.tsx";
 import { VISIBILITY, VISIBILITY_MEANS } from "./visibility.tsx";
 
 /** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
@@ -23,105 +24,34 @@ const ASKS: Readonly<
   "public-listed": { title: (name) => `Make ${name} public?`, button: "Make public" },
 };
 
-/** Why the control of a section is disabled. */
-const ONLY_ADMIN = "Only an organization admin changes this.";
+type SectionProps = { readonly project: ProjectHead };
 
-type SectionProps = {
-  /** The level of the signed-in person. */
-  readonly level: TopBarData["level"];
-  readonly project: ProjectHead;
-};
-
-/** The name and the address. The server checks both: each refusal shows at its field. After a change of the
- * address, the server sends the page to its new address. */
+/** The name and the address. After a change of the address, the server sends the page to its new address. */
 function General({
   capabilities,
   app,
   project: { org, address, name },
-}: Omit<SectionProps, "level"> & {
+}: SectionProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The URL of the organization: the start of the address. */
   readonly app: string;
 }) {
   const { url } = usePage();
-  const rename = useAction(capabilities, "/{org}/actions/project/rename", { org });
-  /** What the person typed, or null while a field has the value of the project. */
-  const [typedName, setTypedName] = useState<string | null | undefined>(null);
-  const [typed, setTyped] = useState<string | null | undefined>(null);
-  const [nameError, setNameError] = useState<string | null | undefined>(null);
-  const [addressError, setAddressError] = useState<string | null | undefined>(null);
-  const [saved, setSaved] = useState(false);
-  const newName = typedName ?? name;
-  const newAddress = typed ?? address;
-  const changed = newName.trim() !== name || newAddress !== address;
-
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (rename.pending || !changed) return;
-    const form = event.currentTarget;
-    void rename.submit(
-      { address, name: newName.trim(), newAddress, back: url },
-      {
-        preserveScroll: true,
-        // The page of the old address leaves the history of the browser.
-        replace: true,
-        onSuccess: () => {
-          setTypedName(null);
-          setTyped(null);
-          setSaved(true);
-        },
-        onError: (refused) => {
-          const errors = nameErrorsParser.parse(refused);
-          setNameError(errors.name);
-          setAddressError(errors.address);
-          const wrong = errors.name == null ? "address" : "name";
-          form.querySelector<HTMLInputElement>(`input[name=${wrong}]`)?.focus();
-        },
-      },
-    );
-  };
+  const { pending, submit } = useAction(capabilities, "/{org}/actions/project/rename", { org });
   return (
-    <Part title="General">
-      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <NameField
-          value={newName}
-          onChange={(value) => {
-            setTypedName(value);
-            setNameError(null);
-            setSaved(false);
-          }}
-          error={nameError}
-          readOnly={rename.pending}
-        />
-        <AddressField
-          start={projectStart(app)}
-          note="Old links and clones continue to work."
-          value={newAddress}
-          onChange={(value) => {
-            setTyped(typedAddress(value));
-            setAddressError(null);
-            setSaved(false);
-          }}
-          error={addressError}
-          readOnly={rename.pending}
-        />
-        <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={!changed} loading={rename.pending}>
-            Save
-          </Button>
-          <Text variant="secondary" as="span" role="status">
-            {saved && "Saved."}
-          </Text>
-        </div>
-      </form>
-    </Part>
+    <NameForm
+      name={name}
+      address={address}
+      start={projectStart(app)}
+      pending={pending}
+      onSave={(next, options) => submit({ address, name: next.name, newAddress: next.address, back: url }, options)}
+    />
   );
 }
 
 /** Who can watch. Before more people can, a dialog asks one time, with the name of the project. */
 function WhoCanWatch({
   capabilities,
-  level,
   project: { org, address, name, visibility, visibilitySet },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const { url } = usePage();
@@ -144,7 +74,7 @@ function WhoCanWatch({
         className="w-full"
         items={VISIBILITY}
         value={visibility}
-        disabled={level !== "admin" || change.pending}
+        disabled={change.pending}
         onValueChange={(next) => {
           if (next == null || next === visibility) return;
           // From listed to unlisted, fewer people can find the videos.
@@ -159,7 +89,6 @@ function WhoCanWatch({
       <Text variant="secondary" id={about}>
         {VISIBILITY_MEANS[visibility]}
         {visibilitySet != null && <DoneByLine what="Set" by={visibilitySet} />}
-        {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
@@ -180,7 +109,6 @@ function WhoCanWatch({
 /** The archive. Its dialog asks for the name of the project. The server then sends the person to the home page. */
 function Archive({
   capabilities,
-  level,
   project: { org, address, name },
 }: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   const [open, setOpen] = useState(false);
@@ -189,12 +117,10 @@ function Archive({
     <Part title="Archive">
       <Text variant="secondary" id={about}>
         The videos of the project stop playing, and nobody can change it.
-        {level !== "admin" && <span className="block">{ONLY_ADMIN}</span>}
       </Text>
       <div>
         <Button
           variant="secondary-destructive"
-          disabled={level !== "admin"}
           aria-describedby={about}
           onClick={() => setOpen(true)}
         >
@@ -214,14 +140,18 @@ function Archive({
 export function SettingsSections({
   capabilities,
   app,
-  level,
+  rights,
   project,
-}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly app: string }) {
+}: SectionProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly app: string;
+  readonly rights: readonly Right[];
+}) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
       <General capabilities={capabilities} app={app} project={project} />
-      <WhoCanWatch capabilities={capabilities} level={level} project={project} />
-      <Archive capabilities={capabilities} level={level} project={project} />
+      {rights.includes("changeVisibility") && <WhoCanWatch capabilities={capabilities} project={project} />}
+      {rights.includes("archiveProject") && <Archive capabilities={capabilities} project={project} />}
     </div>
   );
 }

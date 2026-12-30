@@ -10,12 +10,12 @@
 //! The cookie, a card token and a speech token are keys of a sign-in, and `Server::renew` says if one still works. The first
 //! two open a site only while the person can read a project of the organization that has it. A card token opens one site. A
 //! download token opens one MP4 file, for `DOWNLOAD`. A speech token opens the voices of the install, for `SPEECH`, while the
-//! person is a member of its organization. The three tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
+//! role of the person in its organization has the right. The three tokens are signed: a JSON payload, which names its kind, and its HMAC-SHA256 with
 //! `TOKEN_SIGNING_SECRET`, each in base64url.
 
 use std::sync::Arc;
 
-use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
+use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath, Right};
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::tasks::TaskId;
@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
 use crate::answer::Failure;
-use crate::levels::Member;
+use crate::roles::{Allowed, Member};
 use crate::server::Server;
 use crate::sign_in::Renewed;
 
@@ -51,6 +51,8 @@ enum Claims {
 /// Who asks with a speech token.
 pub enum Speaker {
     Member(Member),
+    /// The role of the person no longer has the right: why.
+    Refused(String),
     /// The hour is over, or the person signed out or left the organization.
     Ended,
     /// This server did not sign it for this organization.
@@ -129,16 +131,16 @@ pub fn download(server: &Server, token: &str) -> Result<Opens, Failure> {
     })
 }
 
-/// A narration URL of `member`. It works until `ends`.
+/// A narration URL of the person. It works until `ends`.
 pub fn narration_url(
     server: &Server,
-    member: &Member,
+    Allowed { person, org, .. }: &Allowed,
     ends: DateTime<Utc>,
 ) -> Result<String, Failure> {
-    let (org, sign_in) = (member.org.id.key().to_owned(), member.person.sign_in);
-    let token = sign(server, &Claims::Speech { org, sign_in, ends: ends.timestamp() })?;
+    let (of, sign_in) = (org.id.key().to_owned(), person.sign_in);
+    let token = sign(server, &Claims::Speech { org: of, sign_in, ends: ends.timestamp() })?;
     let app = &server.config.app_url.url;
-    Ok(format!("{app}/{}/speech/{token}", member.org.address))
+    Ok(format!("{app}/{}/speech/{token}", org.address))
 }
 
 /// Who asks with the speech token `token` at a path of `org`.
@@ -163,11 +165,15 @@ pub async fn speaker(
         Renewed::Ended => return Ok(Speaker::Ended),
         Renewed::Unavailable => return Ok(Speaker::Unavailable),
     };
-    Ok(server.member(org, &person).await?.map_or(Speaker::Ended, Speaker::Member))
+    let Some(member) = server.member(org, &person).await? else { return Ok(Speaker::Ended) };
+    Ok(match member.allow(Right::UseNarrationUrl) {
+        Ok(_) => Speaker::Member(member),
+        Err(why) => Speaker::Refused(why),
+    })
 }
 
 /// The access to `site` in `org` of the person of a key. The project can be archived, and
-/// the level of the person can change, after the person got the key: each request asks for the two.
+/// the role of the person can change, after the person got the key: each request asks for the two.
 pub async fn access(
     server: &Server,
     person: Renewed,

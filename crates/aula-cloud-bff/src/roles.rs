@@ -35,12 +35,12 @@ pub struct Allowed {
 
 impl Allowed {
     /// The person in the web app, for the activity.
-    pub const fn in_web_app(&self) -> Actor<'_> {
+    pub fn in_web_app(&self) -> Actor<'_> {
         Actor::web(&self.person.id)
     }
 
     /// The agent of the person, for the activity.
-    pub const fn through_agent(&self) -> Actor<'_> {
+    pub fn through_agent(&self) -> Actor<'_> {
         Actor::agent(&self.person.id)
     }
 }
@@ -90,6 +90,7 @@ pub const fn column(role: Role) -> &'static str {
 }
 
 /// The column `role` of `members`, and `auto_join` of `orgs`: the text of a [`Role`].
+#[derive(Debug)]
 pub struct RoleColumn(pub Role);
 
 impl Type<Postgres> for RoleColumn {

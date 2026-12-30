@@ -510,6 +510,7 @@ components! {
     "OrgIssues": OrgIssuesProps,
     "Narration": NarrationProps,
     "People": PeopleProps,
+    "OrgSettings": OrgSettingsProps,
     "InstallSettings": InstallSettingsProps,
     "InstallOrgs": InstallOrgsProps,
     "InstallPeople": InstallPeopleProps,
@@ -948,7 +949,8 @@ data! {
         pub draft: Option<TopBarDraft>,
         /// The email of the signed-in person, or null.
         pub user: Option<String>,
-        /// The rights of the signed-in person in the organization. A page shows a control only to a person with its right.
+        /// The rights of the signed-in person on the page: none on that of an archived project. A page shows a control only to a
+        /// person with its right.
         pub rights: Vec<Right>,
         /// Whether the home pages have the tab Settings: the person can change a setting of the organization.
         pub org_settings: bool,

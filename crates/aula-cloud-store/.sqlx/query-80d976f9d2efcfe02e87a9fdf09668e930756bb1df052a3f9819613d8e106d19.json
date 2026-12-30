@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT builds_per_person_per_hour, git_tokens_per_person_per_hour, mcp_tool_calls_per_person_per_hour,\n                 speech_calls_per_person_per_hour, speech_microdollars_per_person_per_hour,\n                 speech_microdollars_per_person_per_day, speech_microdollars_per_person_per_week, max_file_megabytes,\n                 max_project_media_megabytes, can_create_orgs, auto_join_org AS \"auto_join_org: OrgId\", agent_setups\n               FROM settings",
+  "query": "SELECT builds_per_person_per_hour, git_tokens_per_person_per_hour, mcp_tool_calls_per_person_per_hour,\n                 speech_calls_per_person_per_hour, speech_microdollars_per_person_per_hour,\n                 speech_microdollars_per_person_per_day, speech_microdollars_per_person_per_week, max_file_megabytes,\n                 max_project_media_megabytes, can_create_orgs, can_auto_join, agent_setups\n               FROM settings",
   "describe": {
     "columns": [
       {
@@ -115,12 +115,12 @@
       },
       {
         "ordinal": 10,
-        "name": "auto_join_org: OrgId",
-        "type_info": "Text",
+        "name": "can_auto_join",
+        "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "settings",
-            "name": "auto_join_org"
+            "name": "can_auto_join"
           }
         }
       },
@@ -150,9 +150,9 @@
       false,
       false,
       false,
-      true,
+      false,
       false
     ]
   },
-  "hash": "c6fe96494e90561304c5400f02f796bac2b643c2934ce919a008f830b5bf177c"
+  "hash": "80d976f9d2efcfe02e87a9fdf09668e930756bb1df052a3f9819613d8e106d19"
 }

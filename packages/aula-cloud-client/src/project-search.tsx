@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { ProjectRow } from "./generated/contract.ts";
+import type { ProjectRow, Right } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { ProjectPanel } from "./project.tsx";
 import { searchProjects } from "./search.ts";
@@ -12,10 +12,12 @@ import { usePageList } from "./use-list-search.ts";
 export function ProjectSearch({
   capabilities,
   codeMode,
+  rights,
   projects,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
+  readonly rights: readonly Right[];
   readonly projects: readonly ProjectRow[];
 }) {
   const {
@@ -60,7 +62,7 @@ export function ProjectSearch({
         <ul className="flex flex-col gap-6 upto640:gap-4">
           {shown.map((one) => (
             <li key={one.project.address} aria-label={`Project ${one.project.name}`}>
-              <ProjectPanel capabilities={capabilities} codeMode={codeMode} shown={one} words={words} />
+              <ProjectPanel capabilities={capabilities} codeMode={codeMode} rights={rights} shown={one} words={words} />
             </li>
           ))}
         </ul>

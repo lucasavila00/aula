@@ -127,7 +127,7 @@ function CountLink({
 }
 
 /** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
- * video has the menu of its prompts: they ask an agent for work, so an archived project has none. */
+ * video has the menu of its prompts: they ask an agent for work, so an archived project has none, and only a person who can push has them. */
 export function PlaylistRows({
   capabilities,
   codeMode,
@@ -136,11 +136,13 @@ export function PlaylistRows({
   name,
   playlists,
   archived,
+  rights,
   shown,
   words,
   byLocalId,
   headingLevel,
 }: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility"> & {
+  readonly rights: readonly Right[];
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The playlists and the videos that show. By default, all. */
@@ -182,7 +184,7 @@ export function PlaylistRows({
         </>
       )}
       renderMenu={(one, video) => {
-        if (archived != null) return null;
+        if (archived != null || !rights.includes("push")) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const all = playlists.find((_, at) => one.id === `${address}-${String(at)}`);
         const last = quoted(all?.videos.at(-1)?.title ?? "");
@@ -284,11 +286,13 @@ export function ProjectBox({
 export function ProjectPanel({
   capabilities,
   codeMode,
+  rights,
   shown: { project, playlists, more, byAddress, byLocalId },
   words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
+  readonly rights: readonly Right[];
   readonly shown: ShownProject;
   readonly words: readonly string[];
 }) {
@@ -324,6 +328,7 @@ export function ProjectPanel({
         capabilities={capabilities}
         codeMode={codeMode}
         {...rest}
+        rights={rights}
         shown={playlists}
         words={words}
         byLocalId={byLocalId}

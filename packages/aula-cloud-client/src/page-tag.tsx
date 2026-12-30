@@ -1,4 +1,4 @@
-// The tag of a page that not each person sees: only an organization admin has it, or it is a page of code mode (ADR 41 and ADR 65). It is
+// The tag of a page that not each person sees: only an organization admin and the owner have it, or it is a page of code mode (ADR 41 and ADR 65). It is
 // in the tab that opens the page, and beside the title of the page. A page of each person has no tag, and the
 // pages of the Install Admin Panel have none: they have the title of the panel.
 import { Badge } from "@cloudflare/kumo";
@@ -12,6 +12,7 @@ type Kinds = { readonly [Page in keyof CloudDecl["pages"]]?: PageKind | null | u
 /** The kind of each page that has one. The tabs and the titles read it here. */
 export const PAGE_KIND = {
   "/{org}/people": "admin",
+  "/{org}/settings": "admin",
   "/{org}/runs": "codeMode",
   "/{org}/projects/{address}/runs": "codeMode",
   "/{org}/projects/{address}/runs/{run}": "codeMode",

@@ -13,7 +13,7 @@ import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackList } from "./feedback-list.tsx";
 import type { FeedbackSentence } from "./feedback-place.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace } from "./generated/contract.ts";
+import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace, Right } from "./generated/contract.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
@@ -53,7 +53,8 @@ function useWriting(
   instead: () => HTMLElement | null | undefined,
 ) {
   const { url } = usePage();
-  const write = useAction(capabilities, "/{org}/actions/comment/answer", { org });
+  const answer = useAction(capabilities, "/{org}/actions/comment/answer", { org });
+  const change = useAction(capabilities, "/{org}/actions/comment/change", { org });
   const [open, setOpen] = useState(false);
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly comment: Comment } | null | undefined>(null);
@@ -71,14 +72,15 @@ function useWriting(
         {...words}
         capabilities={capabilities}
         textKey={{ kind, org, address, branch, comment: about.comment.id }}
-        pending={write.pending}
+        pending={answer.pending || change.pending}
         open={open}
         onOpenChange={setOpen}
         finalFocus={() => (button.current?.isConnected === true ? button.current : instead())}
         onSend={(text, sent) => {
-          const does = about.writing === "answer" ? null : about.writing;
-          const answer = { address, branch, comment: about.comment.id, text, does, back: url };
-          void write.submit(answer, { ...ONLY_COMMENTS, ...sent });
+          const { writing } = about;
+          const body = { address, branch, comment: about.comment.id, text, back: url };
+          const options = { ...ONLY_COMMENTS, ...sent };
+          void (writing === "answer" ? answer.submit(body, options) : change.submit({ ...body, does: writing }, options));
         }}
       >
         {last != null && (
@@ -182,11 +184,13 @@ function OtherComments({
 export function DraftComments({
   capabilities,
   codeMode,
+  rights,
   draft: { org, address, branch, commentCommit, state, comments, takesComment },
   below,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
+  readonly rights: readonly Right[];
   readonly draft: Pick<
     BranchProps,
     "org" | "address" | "branch" | "commentCommit" | "state" | "comments" | "takesComment"
@@ -251,10 +255,17 @@ export function DraftComments({
       name: "Ask agent",
       onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment)),
     };
-    return {
-      name: `the comment of ${comment.person}`,
-      items: comment.open ? [item("Answer", "answer"), askAgent, item("Close", "close")] : [item("Open again", "open")],
-    };
+    const changes = rights.includes("closeComment");
+    const items = comment.open
+      ? [
+          item("Answer", "answer"),
+          ...(rights.includes("push") ? [askAgent] : []),
+          ...(changes ? [item("Close", "close")] : []),
+        ]
+      : changes
+        ? [item("Open again", "open")]
+        : [];
+    return items.length === 0 ? null : { name: `the comment of ${comment.person}`, items };
   };
   const itemOf = (comment: Comment): Feedback => ({
     ...textOf(comment),

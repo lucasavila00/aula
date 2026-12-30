@@ -1,5 +1,5 @@
-// The dialogs of a name and an address: New project of the home page of an organization, Create organization of the
-// page of the organizations, and Rename organization. A new thing asks for the name only: its address
+// The dialogs of a name and an address: New project of the home page of an organization, and Create organization of the
+// page of the organizations. A dialog asks for the name only: the address
 // follows the name, and Edit opens it as a field. The server checks both: each refusal shows at its
 // field. After the creation, the page of the new thing opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
@@ -19,15 +19,12 @@ const focus = (field: HTMLInputElement | null | undefined): void => field?.focus
 
 type Open = { readonly open: boolean; readonly onOpenChange: (open: boolean) => void };
 
-/** The name and the address that a thing has. */
 type Named = { readonly name: string; readonly address: string };
 
 function NameDialog({
   title,
   button,
   start,
-  now,
-  note,
   action,
   open,
   onOpenChange,
@@ -36,9 +33,6 @@ function NameDialog({
   readonly button: string;
   /** What is before the address in the link. */
   readonly start: string;
-  /** Null for a new thing. */
-  readonly now?: Named | null | undefined;
-  readonly note?: string | null | undefined;
   readonly action: {
     readonly pending: boolean;
     readonly submit: (body: Named, options: Parameters<ReturnType<typeof useAction>["submit"]>[1]) => Promise<void>;
@@ -46,16 +40,16 @@ function NameDialog({
 }) {
   const form = useId();
   const nameField = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(now?.name ?? "");
+  const [name, setName] = useState("");
   /** The address that the person types, or null while it follows the name. */
-  const [typed, setTyped] = useState<string | null | undefined>(now?.address);
+  const [typed, setTyped] = useState<string | null | undefined>(null);
   const [nameError, setNameError] = useState<string | null | undefined>(null);
   const [addressError, setAddressError] = useState<string | null | undefined>(null);
   const address = typed ?? addressOf(name);
 
   const close = (): void => {
-    setName(now?.name ?? "");
-    setTyped(now?.address);
+    setName("");
+    setTyped(null);
     setNameError(null);
     setAddressError(null);
     onOpenChange(false);
@@ -126,9 +120,8 @@ function NameDialog({
               </p>
             ) : (
               <AddressField
-                ref={now == null ? focus : null}
+                ref={focus}
                 start={start}
-                note={note}
                 value={address}
                 onChange={(value) => {
                   setTyped(typedAddress(value));
@@ -184,37 +177,6 @@ export function CreateOrgDialog({
       button="Create organization"
       start={orgStart(app)}
       action={action}
-    />
-  );
-}
-
-export function RenameOrgDialog({
-  capabilities,
-  org,
-  name,
-  app,
-  back,
-  ...dialog
-}: Open & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly name: string;
-  /** The URL of the organization. */
-  readonly app: string;
-  /** The page to show again. */
-  readonly back: string;
-}) {
-  const { pending, submit } = useAction(capabilities, "/{org}/actions/org/rename", { org });
-  return (
-    <NameDialog
-      {...dialog}
-      title="Rename organization"
-      button="Save"
-      start={orgStart(app.slice(0, -org.length - 1))}
-      now={{ name, address: org }}
-      note="Old links and clones continue to work."
-      // The page of the old address leaves the history of the browser.
-      action={{ pending, submit: (body, options) => submit({ ...body, back }, { ...options, replace: true }) }}
     />
   );
 }

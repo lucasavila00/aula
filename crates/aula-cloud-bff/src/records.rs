@@ -2,15 +2,15 @@
 //! `aula_cloud_store::records` has the rows.
 
 use aula_cloud_contract::OpenItems;
-use aula_cloud_store::activity::{Action, Actor, Draft, record};
+use aula_cloud_store::activity::{Action, Draft, record};
 use aula_cloud_store::drafts;
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{DraftRow, VersionRow, latest};
 use sqlx::Result;
 
 use crate::answer::Failure;
+use crate::roles::Allowed;
 use crate::server::Server;
 
 /// What is open in each project of an organization.
@@ -105,7 +105,7 @@ impl Server {
         project: &Unarchived<Project>,
         branch: &str,
         name: &str,
-        person: &PersonId,
+        by: &Allowed,
     ) -> Result<bool, Failure> {
         let project = &project.id;
         let mut change = self.store.database.begin().await?;
@@ -123,7 +123,7 @@ impl Server {
             let Draft { project, project_name, branch, draft_name: became } =
                 Draft::of(&mut *change, project, branch).await?;
             let action = Action::DraftRenamed { project, project_name, branch, was, became };
-            record(&mut change, Actor::web(person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(true)

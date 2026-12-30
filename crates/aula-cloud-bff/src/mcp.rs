@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    Captions, DraftComments, MCP, ProjectIssues, RunErrors, RunState, RunWarnings,
+    Captions, DraftComments, MCP, ProjectIssues, Right, RunErrors, RunState, RunWarnings,
 };
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
@@ -45,7 +45,6 @@ use crate::downloads::size_text;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, SPEECH, download_url, narration_url};
 use crate::issues::{Named, NewIssue, Sentence, WrittenText, paragraph, voice_of};
-use crate::levels::Member;
 use crate::log::plain;
 use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::root;
@@ -53,6 +52,7 @@ use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
 use crate::revisions::ready;
+use crate::roles::{Allowed, Member};
 use crate::runs::ReadRun;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -611,7 +611,7 @@ impl Tools {
         let next = if server.store.settings.now().can_create_orgs {
             "The person makes one in the web app"
         } else {
-            "Only the person who runs this aula-cloud can add them to one. The web app shows their organizations"
+            "Nobody can make one: an install admin can turn on People can make organizations in the Install Admin Panel. The web app shows the organizations of the person"
         };
         format!("The person is in no organization. {next}: {page}")
     }
@@ -621,6 +621,23 @@ impl Tools {
         let members = self.server.memberships(person).await?;
         let readers: Vec<_> = members.iter().map(Member::reader).collect();
         self.server.run(number, &readers).await
+    }
+
+    /// The run with the number `number` and the proof that the person has `right` in its organization, or why not.
+    async fn run_with(
+        &self,
+        person: &Person,
+        number: i64,
+        right: Right,
+    ) -> Answer<(ReadRun, Allowed)> {
+        let found = match self.run_of(person, number).await? {
+            Ok(found) => found,
+            Err(why) => return Ok(Err(why)),
+        };
+        let members = self.server.memberships(person).await?;
+        let member = members.into_iter().find(|member| member.org.address == found.project.org);
+        let member = member.ok_or("a member is gone")?;
+        Ok(member.allow(right).map(|allowed| (found, allowed)))
     }
 
     /// The state of a run, and the end of its log.
@@ -671,7 +688,7 @@ impl Tools {
     async fn retry(&self, person: &Person, RunInput { run }: RunInput) -> Answer {
         let server = &self.server;
         let refused = |why: String| Ok(Err(format!("retry refused: {why}")));
-        let found = match self.run_of(person, run).await? {
+        let (found, allowed) = match self.run_with(person, run, Right::RetryRun).await? {
             Ok(found) => found,
             Err(why) => return refused(why),
         };
@@ -679,7 +696,7 @@ impl Tools {
             Ok(project) => project,
             Err(why) => return refused(why),
         };
-        let (task, by) = (&found.run.task, Actor::agent(&person.id));
+        let (task, by) = (&found.run.task, allowed.through_agent());
         if let TaskKind::Build(_) = task.kind
             && let Some(why) =
                 limits::no_build(server, &server.store.settings.now(), person).await?
@@ -697,12 +714,12 @@ impl Tools {
     /// Stops a run, when it waits or runs.
     async fn stop(&self, person: &Person, RunInput { run }: RunInput) -> Answer {
         let store = &self.server.store;
-        let found = match self.run_of(person, run).await? {
-            Ok(found) => found.run,
-            Err(why) => return Ok(Err(why)),
+        let (found, allowed) = match self.run_with(person, run, Right::StopRun).await? {
+            Ok((found, allowed)) => (found.run, allowed),
+            Err(why) => return Ok(Err(format!("stop refused: {why}"))),
         };
         let name = found.task.name();
-        if store.stop(&found, Actor::agent(&person.id)).await? {
+        if store.stop(&found, allowed.through_agent()).await? {
             return Ok(Ok(format!(
                 "stopped: run {run} ({name}). To do it again, call retry with {run}."
             )));
@@ -780,11 +797,15 @@ impl Tools {
         if ![30, 60].contains(&fps) {
             return refused(format!("fps is 30 or 60, not {fps}"));
         }
-        let (_, VideoAt { project, of, local_id, .. }) =
+        let (member, VideoAt { project, of, local_id, .. }) =
             match card::linked(&self.server, person, &link).await? {
                 Ok(found) => found,
                 Err(reason) => return refused(reason),
             };
+        let allowed = match member.allow(Right::Export) {
+            Ok(allowed) => allowed,
+            Err(why) => return refused(why),
+        };
         let path = project.path();
         let Some(project) = Owner::of(project).open() else {
             return refused(Closed::Archived.why(&path));
@@ -808,7 +829,7 @@ impl Tools {
         }
         let captions = captions.unwrap_or(Captions::Track);
         let options = Options { narrator, height, fps, captions };
-        let by = Actor::agent(&person.id);
+        let by = allowed.through_agent();
         let Asked { task, run, started } =
             self.server.export(&project, &passed, found, options, by).await?;
         let id = task.id;
@@ -899,8 +920,12 @@ impl Tools {
             Ok(member) => member,
             Err(reason) => return Ok(Err(reason)),
         };
+        let allowed = match member.allow(Right::UseNarrationUrl) {
+            Ok(allowed) => allowed,
+            Err(why) => return Ok(Err(format!("make_narration_url refused: {why}"))),
+        };
         let ends = Utc::now() + SPEECH;
-        let url = narration_url(&self.server, &member, ends)?;
+        let url = narration_url(&self.server, &allowed, ends)?;
         Ok(Ok(format!("{url}\nThis narration URL works until {}.", ends.format("%H:%M UTC"))))
     }
 
@@ -908,11 +933,11 @@ impl Tools {
     async fn fixes(&self, person: &Person, input: FixesInput) -> Answer {
         let FixesInput { address, branch, issues } = &input;
         let refused = |reason: &str| Ok(Err(format!("fixes refused: {reason}")));
-        let project = match self.unarchived(person, address).await? {
-            Ok(project) => project,
+        let (project, allowed) = match self.with(person, address, Right::SetFixes).await? {
+            Ok(found) => found,
             Err(reason) => return refused(&reason),
         };
-        let draft = match self.server.set_fixes(&project, branch, issues).await? {
+        let draft = match self.server.set_fixes(&allowed, &project, branch, issues).await? {
             Ok(draft) => draft,
             Err(why) => return refused(&why),
         };
@@ -960,7 +985,15 @@ impl Tools {
             None => Write::Answer(comment),
             Some(commit) => Write::CloseWith { comment, commit },
         };
-        let project = match self.unarchived(person, address).await? {
+        // Each role answers a comment. To close one needs a right.
+        let project = match commit {
+            None => self.unarchived(person, address).await?,
+            Some(_) => {
+                let found = self.with(person, address, Right::CloseComment).await?;
+                found.map(|(project, _)| project)
+            }
+        };
+        let project = match project {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
@@ -1126,7 +1159,27 @@ impl Tools {
         Ok(project.ok_or_else(|| Closed::Missing.why(path)))
     }
 
-    /// The project at `path`, for a tool that writes, or why `person` cannot write there. It is never archived.
+    /// The project at `path` and the proof that the person has `right` in its organization, or why not. The project is never
+    /// archived.
+    async fn with(
+        &self,
+        person: &Person,
+        path: &str,
+        right: Right,
+    ) -> Answer<(Unarchived<Project>, Allowed)> {
+        let (member, address) = match self.in_org(person, path).await? {
+            Ok(found) => found,
+            Err(reason) => return Ok(Err(reason)),
+        };
+        let allowed = match member.allow(right) {
+            Ok(allowed) => allowed,
+            Err(why) => return Ok(Err(why)),
+        };
+        let project = self.server.unarchived(address, &member.reader()).await?;
+        Ok(project.map(|project| (project, allowed)).map_err(|closed| closed.why(path)))
+    }
+
+    /// The project at `path`, for a tool that writes and that each role can call, or why there is none. It is never archived.
     async fn unarchived(&self, person: &Person, path: &str) -> Answer<Unarchived<Project>> {
         let (member, address) = match self.in_org(person, path).await? {
             Ok(found) => found,
@@ -1143,6 +1196,10 @@ impl Tools {
         let (member, address) = match self.in_org(person, &input.address).await? {
             Ok(found) => found,
             Err(reason) => return Ok(Err(reason)),
+        };
+        let allowed = match member.allow(Right::Push) {
+            Ok(allowed) => allowed,
+            Err(why) => return Ok(Err(format!("remote refused: {why}"))),
         };
         let address = match Address::parse(address) {
             Ok(address) => address,
@@ -1181,11 +1238,14 @@ impl Tools {
             return Ok(Err(reason));
         }
         if owner.is_none() {
+            let maker = match member.allow(Right::MakeProject) {
+                Ok(maker) => maker,
+                Err(why) => return Ok(Err(format!("remote refused: {why}"))),
+            };
             // Two calls can ask for the same address at the same time: one makes the project.
             let new_name = name.as_deref().unwrap_or(address.as_str());
-            let made = server
-                .create_project(&org.id, &address, new_name, Actor::agent(&person.id))
-                .await?;
+            let made =
+                server.create_project(&org.id, &address, new_name, maker.through_agent()).await?;
             if name.is_some() && !made {
                 return Ok(Err(exists()));
             }
@@ -1194,7 +1254,7 @@ impl Tools {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };
-        let token = server.git_token(&project, person.sign_in).await?;
+        let token = server.git_token(&allowed, &project).await?;
         let app = &server.config.app_url.url;
         let url = remote(app, &project);
         let empty = server.drafts(&project.id).await?.is_empty();

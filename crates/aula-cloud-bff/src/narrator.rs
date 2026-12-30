@@ -14,9 +14,9 @@ use axum::response::Response;
 
 use crate::answer::{Down, Failure, text};
 use crate::grants::{Speaker, speaker};
-use crate::levels::Member;
 use crate::limits::{count_sentence, no_speech};
 use crate::pages::WebApp;
+use crate::roles::Member;
 use crate::server::Server;
 
 /// The seconds until aula asks again when a server does not answer.
@@ -37,6 +37,8 @@ async fn member(
 ) -> Result<Result<Member, Response>, Failure> {
     let refused = match speaker(&app.server, org, token).await? {
         Speaker::Member(member) => return Ok(Ok(member)),
+        // aula shows the text of this status, and stops.
+        Speaker::Refused(why) => text(StatusCode::GONE, why),
         Speaker::Ended => text(
             StatusCode::GONE,
             "This narration URL has ended. Make a new one with make_narration_url.",

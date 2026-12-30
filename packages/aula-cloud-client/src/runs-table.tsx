@@ -283,12 +283,14 @@ const textsOf = (run: RunRow, scope: Scope): readonly string[] => [
  * page has the whole queue, so the browser searches it. */
 export function RunsList({
   capabilities,
+  rights,
   address,
   list: { search, onCursor },
   queue,
   runs,
 }: Pick<RunsProps, "queue" | "runs"> & {
   readonly capabilities: Capabilities<TableCapability>;
+  readonly rights: readonly Right[];
   /** The project of the list. Null: all the projects, and each row has its project. */
   readonly address: string | null | undefined;
   readonly list: Pick<ReturnType<typeof useServerList>, "search" | "onCursor">;
@@ -333,7 +335,13 @@ export function RunsList({
                   run={queued.run}
                   scope={scope}
                   words={words}
-                  menu={<RunMenu capabilities={capabilities} run={queued.run} back={url} />}
+                  menu={
+                    rights.includes("stopRun") ? (
+                      <RunMenu capabilities={capabilities} run={queued.run} back={url} />
+                    ) : (
+                      ""
+                    )
+                  }
                 />
               ) : (
                 <HiddenItem key={at} run={queued} />

@@ -90,14 +90,16 @@ export function VideoIssues({
   org,
   address,
   archived,
+  rights,
   issues,
   closed,
   video,
 }: Pick<VideoProps, "org" | "address" | "issues" | "closed"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
-  /** The project is archived: nobody writes or closes an issue. */
+  /** The project is archived: nobody writes an issue. */
   readonly archived: boolean;
+  readonly rights: readonly Right[];
   readonly video: BelowVideo;
 }) {
   const list = useVideoIssues(capabilities, closed);
@@ -111,7 +113,7 @@ export function VideoIssues({
   const itemOf = (issue: OpenIssue): Feedback => ({
     ...feedbackOf({ org, address }, issue),
     place: issue.place == null ? { sentence: { kind: "said", text: issue.paragraph } } : null,
-    menu: archived
+    menu: !rights.includes("closeIssue")
       ? null
       : {
           name: `the issue of ${issue.person}`,

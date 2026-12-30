@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{
     Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OpenItems, OrgPath,
-    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
-    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    PageHead, ProjectHead, ProjectPath, Right, SITE_FILE, SiteFilePath, TabChapter, TabVideo,
+    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
@@ -23,8 +23,8 @@ use super::Stranger;
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
-use crate::levels::Member;
 use crate::projects::Closed;
+use crate::roles::Member;
 use crate::server::Server;
 use crate::sign_in::Person;
 
@@ -128,7 +128,8 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         up,
         draft: None,
         user: person.map(|person| person.email.clone()),
-        level: member.map(|member| member.level),
+        rights: member.map(|member| member.role.rights()).unwrap_or_default(),
+        org_settings: member.is_some_and(|member| server.has_org_settings(member)),
         install_admin: person.is_some_and(|person| server.opens_install_admin_panel(person)),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
@@ -141,6 +142,23 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
             },
         },
         sign_in: LOGIN.href(&()),
+    }
+}
+
+/// The bar of a page of `project`. Nobody changes an archived one, so the person has no right there.
+fn of_project(mut bar: TopBarData, project: &Project) -> TopBarData {
+    bar.archived = project.archived.is_some();
+    if bar.archived {
+        bar.rights.clear();
+    }
+    bar
+}
+
+impl Server {
+    /// Whether the person can change a setting of the organization: its page then has something to show.
+    pub fn has_org_settings(&self, member: &Member) -> bool {
+        let joins = self.store.settings.now().can_auto_join;
+        member.role.has(Right::RenameOrg) || (joins && member.role.has(Right::ChangeOrgSettings))
     }
 }
 
@@ -192,7 +210,7 @@ impl View {
     /// The top bar of a tab of a project.
     pub fn bar_of_project(&self, project: &Project) -> TopBarData {
         let bar = bar_below_projects(&self.server, &self.member);
-        TopBarData { archived: project.archived.is_some(), ..bar }
+        of_project(bar, project)
     }
 
     /// The top bar of a page directly below a project. `href` is the tab of the project that has the page.
@@ -208,7 +226,7 @@ impl View {
     fn bar_up(&self, project: &Project, href: String, level: Option<TopBarLevel>) -> TopBarData {
         let up = TopBarUp { project: Some(project.name.clone()), href, level };
         let bar = bar_of(&self.server, &BarOf::Member(&self.member), Some(up));
-        TopBarData { archived: project.archived.is_some(), ..bar }
+        of_project(bar, project)
     }
 
     /// The numbers in the tabs of the home pages.

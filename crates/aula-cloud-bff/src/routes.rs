@@ -21,7 +21,6 @@ use percent_encoding::percent_decode_str;
 
 use crate::answer::{Failure, SAME_ORIGIN};
 use crate::install_admin_panel::InstallAdmin;
-use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
@@ -29,6 +28,7 @@ use crate::pages::{
     install_admin_panel, install_settings, issues, narration, orgs, people, projects, run_log,
     runs, video,
 };
+use crate::roles::Allowed;
 use crate::server::{Server, health};
 use crate::sign_in::Person;
 use crate::strangers::Opened;
@@ -69,11 +69,14 @@ impl Routes {
             ORG_ISSUES: page_handler(issues::org_issues),
             NARRATION: page_handler(narration::narration),
             PEOPLE: page_handler(people::people),
+            ORG_SETTINGS: page_handler(orgs::settings),
             DOWNLOADS: page_handler(downloads::downloads),
             WATCH: page_handler(video::watch),
 
             CREATE_ORG: action_handler(orgs::create),
             RENAME_ORG: action_handler(orgs::rename),
+            SET_AUTO_JOIN: action_handler(orgs::set_auto_join),
+            TRANSFER_ORG: action_handler(orgs::transfer),
             CREATE_PROJECT: action_handler(actions::create),
             RENAME_PROJECT: action_handler(actions::rename),
             ARCHIVE_PROJECT: action_handler(actions::archive),
@@ -85,7 +88,8 @@ impl Routes {
             CLOSE_ISSUE: action_handler(actions::close_issue),
             WRITE_COMMENT: action_handler(actions::write_comment),
             ANSWER_COMMENT: action_handler(actions::answer_comment),
-            SET_LEVEL: action_handler(actions::set_level),
+            CHANGE_COMMENT: action_handler(actions::change_comment),
+            SET_ROLE: action_handler(actions::set_role),
             INSTALL_SETTINGS: page_handler(install_settings::page),
             INSTALL_ORGS: page_handler(install_admin_panel::orgs),
             INSTALL_PEOPLE: page_handler(install_admin_panel::people),
@@ -290,18 +294,32 @@ impl Lets<who::Person> for WebApp {
     }
 }
 
-impl Lets<who::Admin> for WebApp {
+impl Lets<who::EachRole> for WebApp {
+    type Asker = View;
+
+    async fn let_in(
+        &self,
+        _: &who::EachRole,
+        request: &Request,
+        params: &Params,
+    ) -> Result<Let<View>, Reply> {
+        self.let_in(&who::Person, request, params).await
+    }
+}
+
+impl Lets<who::With> for WebApp {
     type Asker = (View, Allowed);
 
     async fn let_in(
         &self,
-        who: &who::Admin,
+        who: &who::With,
         request: &Request,
         params: &Params,
     ) -> Result<Let<(View, Allowed)>, Reply> {
         let view = self.view(request, params).await?;
-        let allowed = view.member.allow(who.0)?;
-        let main = main_org(&view.member.org, params);
+        let allowed = view.member.allow(who.0);
+        let allowed = allowed.map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
+        let main = main_address(&view, params).await?;
         Ok(Let { main, ..Let::new((view, allowed)) })
     }
 }

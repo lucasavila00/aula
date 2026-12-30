@@ -16,12 +16,11 @@ use aula_cloud_contract::Visibility;
 use aula_cloud_s2s_contract::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::levels::{Allowed, Reader};
+use crate::roles::{Allowed, Reader};
 use crate::server::Server;
 
 /// Why an address gives no project to a person.
@@ -159,7 +158,7 @@ impl Server {
         project: &Unarchived<Project>,
         name: &str,
         address: &Address,
-        person: &PersonId,
+        by: &Allowed,
     ) -> Result<bool, Failure> {
         let id = &project.id;
         let mut change = self.store.database.begin().await?;
@@ -200,7 +199,7 @@ impl Server {
         if was != name {
             let action =
                 Action::ProjectRenamed { project: project(), was, became: name.to_owned() };
-            record(&mut change, Actor::web(person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         if was_at != address.as_str() {
             let action = Action::ProjectAddressChanged {
@@ -209,7 +208,7 @@ impl Server {
                 was: was_at,
                 became: address.to_string(),
             };
-            record(&mut change, Actor::web(person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(true)
@@ -231,7 +230,7 @@ impl Server {
              WHERE id = $2 AND visibility <> $1 RETURNING name",
             became,
             id.key(),
-            by.person.key(),
+            by.person.id.key(),
         )
         .fetch_optional(&mut *change)
         .await?;
@@ -239,7 +238,7 @@ impl Server {
             let project = id.key().to_owned();
             let action =
                 Action::ProjectVisibilityChanged { project, name: changed.name, visibility };
-            record(&mut change, Actor::web(&by.person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(())
@@ -256,7 +255,7 @@ impl Server {
         let archived = sqlx::query!(
             "UPDATE projects SET archived_by = $1, archived_at = now()
              WHERE id = $2 AND archived_at IS NULL RETURNING name",
-            by.person.key(),
+            by.person.id.key(),
             id.key(),
         )
         .fetch_optional(&mut *change)
@@ -264,7 +263,7 @@ impl Server {
         if let Some(archived) = archived {
             let action =
                 Action::ProjectArchived { project: id.key().to_owned(), name: archived.name };
-            record(&mut change, Actor::web(&by.person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(())
