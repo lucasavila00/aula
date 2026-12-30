@@ -44,11 +44,6 @@ impl Row {
     }
 }
 
-/// The folder of the repository.
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
 /// The rows of the manifest (the build script has checked them).
 fn rows() -> Vec<Row> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("hosted.tsv");
@@ -116,11 +111,8 @@ fn get(url: &str) -> (u16, BTreeMap<String, String>, Vec<u8>) {
     (code, headers, body)
 }
 
-/// The bytes of the source of `row`: a URL, or a file of this repository (`repo:<path>`).
+/// The bytes of the source of `row`.
 fn source_bytes(row: &Row) -> Vec<u8> {
-    if let Some(file) = row.source.strip_prefix("repo:") {
-        return fs::read(root().join(file)).expect("read the source file");
-    }
     let (code, _, body) = get(&row.source);
     assert!(code == 200, "{} gave {code}", row.source);
     body

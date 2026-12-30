@@ -1,19 +1,19 @@
-// The pages with the changes that the server gives. Each file of `changes/` is an answer of the server: the test
-// `crates/aula-cloud-bff/src/pages/tests/changes.rs` compares it, and `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`
-// writes it. The parser of the page reads the page with its file, as the app does.
+// The pages with the changes that the server gives. They are the entries `test-data/*-changes.json` of aula-contract,
+// with each answer of the server by the name of its case. The test `src/pages/tests/changes.rs` of the crate aula-cloud-bff has
+// the cases, and README.md says how to write the answers again. The parser of the page reads the page with its answer, as the app does.
 import { type BranchProps, type CommitProps, declaration, type VersionProps } from "aula-cloud-client/contract";
 
 const { Branch, Commit, Version } = declaration.components;
 
-/** The changes of a file: the rest of the file is of another page. */
-type OfFile = { readonly changes: object };
+/** The changes of an answer: the rest of the answer is of another page. */
+type Answer = { readonly changes: object };
 
-/** The page of a draft with the changes of `file`. */
-export const draftWith = ({ changes }: OfFile, page: Omit<BranchProps, "changes">): BranchProps =>
+/** The page of a draft with the changes of an answer. */
+export const draftWith = ({ changes }: Answer, page: Omit<BranchProps, "changes">): BranchProps =>
   Branch.parse({ ...page, changes });
-/** The page of a version with the changes of `file`. */
-export const versionWith = ({ changes }: OfFile, page: Omit<VersionProps, "changes">): VersionProps =>
+/** The page of a version with the changes of an answer. */
+export const versionWith = ({ changes }: Answer, page: Omit<VersionProps, "changes">): VersionProps =>
   Version.parse({ ...page, changes });
-/** The page of a commit with the changes of `file`. */
-export const commitWith = ({ changes }: OfFile, page: Omit<CommitProps, "changes">): CommitProps =>
+/** The page of a commit with the changes of an answer. */
+export const commitWith = ({ changes }: Answer, page: Omit<CommitProps, "changes">): CommitProps =>
   Commit.parse({ ...page, changes });

@@ -80,7 +80,7 @@ chat. `src/limits.rs` counts the calls of the tools, and the sentences of the na
 ## Tests
 
 The tests use the Postgres and the S3 server of `compose.yaml`: run `docker compose up --detach --wait postgres s3`
-first. Each test has a database and a bucket of its own (`crates/aula-cloud-store/tests/support/mod.rs`).
+first. Each test has a database and a bucket of its own (`test_support` of `aula-cloud-store`).
 
 `src/pages/tests.rs` sends the requests of the web app to a project with a version and a draft.
 

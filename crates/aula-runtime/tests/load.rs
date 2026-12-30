@@ -784,7 +784,7 @@ fn only_a_file_that_an_import_loaded_is_media() {
 /// The code gets what a clip is, and no bytes. The program opens each clip one time for all the calls.
 #[test]
 fn a_clip_gives_its_kind_and_its_length() {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip");
+    let folder = Path::new(env!("AULA_FIXTURES")).join("embed-clip");
     let index = "import demo from \"./demo.mp4\";\nimport tone from \"./tone.wav\";\nimport shot from \"./tone.png\";\n\
         import cut from \"./cut.mp4\";\nexport default [demo, tone, shot, cut].map((one) => one.file);\n";
     let project = Project::new(&[("index.ts", index), ("cut.mp4", "a text")]);

@@ -17,8 +17,7 @@ fn main() {
 
 /// Writes `files.rs`: the path of each file of the release, and its bytes.
 fn files() -> Result<(), String> {
-    let release =
-        Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/release");
+    let release = release();
     println!("cargo::rerun-if-changed={}", release.display());
     // `build:bare` writes this file last.
     if !release.join("package.json").is_file() {
@@ -38,6 +37,11 @@ fn files() -> Result<(), String> {
     table.push_str("];\n");
     let out = Path::new(&variable("OUT_DIR")).join("files.rs");
     fs::write(&out, table).map_err(|error| format!("{}: {error}", out.display()))
+}
+
+/// The folder of the files of the release. `pnpm build:bare` writes it, and it is in no package.
+fn release() -> PathBuf {
+    Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../target/aula-files")
 }
 
 fn walk(folder: &Path, found: &mut Vec<PathBuf>) -> io::Result<()> {
@@ -61,11 +65,10 @@ fn commit() -> Result<(), String> {
     Ok(())
 }
 
-/// Gives the program `AULA_TYPESCRIPT`, the version of the native TypeScript that `packages/aula-cli` pins. So a program
-/// with another TypeScript has another build id.
+/// Gives the program `AULA_TYPESCRIPT`, the version of the native TypeScript that the package.json of the release pins. So a
+/// program with another TypeScript has another build id.
 fn typescript() -> Result<(), String> {
-    let manifest =
-        Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/package.json");
+    let manifest = release().join("package.json");
     println!("cargo::rerun-if-changed={}", manifest.display());
     let failed = |why: &str| format!("{}: {why}", manifest.display());
     let text = fs::read_to_string(&manifest).map_err(|error| failed(&error.to_string()))?;

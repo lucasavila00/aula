@@ -32,3 +32,6 @@ rustflags = ["-C", "link-args=-Wl,-z,stack-size=8388608 -Wl,--build-id=sha1 -lgc
 CC_aarch64_unknown_linux_musl = "musl-gcc"
 # The oldest macOS of the aula program.
 MACOSX_DEPLOYMENT_TARGET = "15.0"
+# The fixture videos, for the tests of the crates: `env!("AULA_FIXTURES")`. Only a test can use it, because a crate that
+# another repository builds does not get this file (packages/dev-scripts/test/boundary.test.ts).
+AULA_FIXTURES = { value = "fixtures", relative = true }

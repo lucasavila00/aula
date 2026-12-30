@@ -14,6 +14,7 @@ aula-diagnostic.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+aula-cdn = { workspace = true, features = ["test-support"] }
 aula-voice-tts.workspace = true
 sha2.workspace = true
 

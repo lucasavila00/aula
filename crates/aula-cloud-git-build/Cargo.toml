@@ -7,6 +7,11 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The fake servers (`test_support`) and the example of the config file (`config::EXAMPLE`): the tests of aula-cloud-bff
+# turn this on.
+test-support = []
+
 [dependencies]
 aula-cdn.workspace = true
 aula-cloud-contract.workspace = true

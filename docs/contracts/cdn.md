@@ -46,7 +46,7 @@ interface HostedRow {
   type: "application/octet-stream" | "application/json" | "audio/wav" | "text/plain; charset=utf-8";
   /** The SPDX id of the license of the file. */
   license: string;
-  /** Where the file comes from: a URL, or `repo:<path>` for a file of the aula repository. */
+  /** The URL that the file comes from. */
   source: string;
   /** "engine": a registry of aula names the file. "notice": no registry names it, for example a license text or a file that only older releases load. */
   role: "engine" | "notice";
@@ -94,7 +94,7 @@ The origin returns the following response for a file.
 
 | Rule | What it means |
 | --- | --- |
-| Append-only | A row is never removed. Only its `role` and its `source` can change. A file on the CDN is never changed or deleted. A new file gets a new row. |
+| Append-only | A row is never removed. Only its `role` can change. A file on the CDN is never changed or deleted. A new file gets a new row. |
 | Checked at compile time | aula names each file that it loads by its SHA-256. If `hosted.tsv` has no `engine` row with that SHA-256 and its `<hash>` in the name, aula does not compile. |
 | Checked in public | The command `cargo run -p aula-cdn -- public` gets each row from the CDN. It checks the status, the size, the SHA-256, the `Content-Type` and the `Cache-Control`. The workflow `hosted.yml` runs it. |
 | Checked in the bucket | The command `check` fails when the bucket has a file with no row, a row with no file, or a file of another size. |

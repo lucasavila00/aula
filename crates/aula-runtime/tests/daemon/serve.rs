@@ -40,12 +40,11 @@ const COMMANDS: &str = "
     export const provided = {};
     export const drawing = async ({ file }, host) => commands[(await host.project.load(file)).default]();";
 
-/// The folder of the native TypeScript of aula, from npm.
+/// The folder of the native TypeScript next to the aula program of this checkout.
 fn typescript() -> PathBuf {
-    let os = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
-    let cpu = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../../packages/aula-cli/node_modules/@typescript/typescript-{os}-{cpu}/lib"))
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/typescript");
+    assert!(folder.exists(), "run `pnpm build:aula`");
+    folder
 }
 
 /// Sends each line of the log to the test.

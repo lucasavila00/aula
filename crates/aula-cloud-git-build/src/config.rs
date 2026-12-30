@@ -122,6 +122,10 @@ fn builds_fit(limits: &Limits, memory: u64) -> Result<(), String> {
     ))
 }
 
+/// The example of the config file.
+#[cfg(any(test, feature = "test-support"))]
+pub const EXAMPLE: &str = include_str!("../example/aula-cloud-git-build.jsonc");
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -133,7 +137,7 @@ mod tests {
 
     #[test]
     fn a_wrong_place_of_the_data_is_refused() {
-        let example = include_str!("../example/aula-cloud-git-build.jsonc");
+        let example = EXAMPLE;
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("aula-cloud-git-build.jsonc");
         let refused = |text: &str| {
@@ -162,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_setting_that_is_missing_or_wrong_is_refused() {
-        let example = include_str!("../example/aula-cloud-git-build.jsonc");
+        let example = EXAMPLE;
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("aula-cloud-git-build.jsonc");
         let speech = "\"speech\": { \"maxGigabytes\": 10, \"unusedDays\": 90 },";
@@ -223,7 +227,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("aula-cloud-git-build.jsonc");
         let one_vm = include_str!("../../../deploy/one-vm/aula-cloud-git-build.jsonc");
-        for example in [include_str!("../example/aula-cloud-git-build.jsonc"), one_vm] {
+        for example in [EXAMPLE, one_vm] {
             let read = |builds: &str| {
                 let text = example.replace("\"buildsAtOnce\": 2", builds);
                 fs::write(&path, text).unwrap();

@@ -1,4 +1,5 @@
-//! A server with a small project, npm's registry, the CDN files and a speech server.
+//! A server with a small project, npm's registry, the CDN files and a speech server, for the tests of this crate and of
+//! `aula-cloud-bff`.
 
 use std::collections::BTreeMap;
 use std::env;
@@ -10,7 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use aula_cloud_git_build::runner::{Commit, Event, Install, Report, Work, build};
 use aula_contract::{
     MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
 };
@@ -28,12 +28,14 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use url::Url;
 
+use crate::runner::{Commit, Event, Install, Report, Work, build, client};
+
 /// The files of a server by their paths, and the requests that it got.
 #[derive(Default)]
 pub struct Shared {
+    /// The files by their paths.
     pub files: Mutex<BTreeMap<String, Vec<u8>>>,
-    /// The CDN files, in the asset cache.
-    cdn: BTreeMap<String, PathBuf>,
+    /// The method, the path and the body of each request.
     pub requests: Mutex<Vec<String>>,
     /// The voices of the speech server. With none, it gives no list.
     pub voices: Mutex<Option<ServerVoices>>,
@@ -49,23 +51,20 @@ pub struct Shared {
 /// An install, its project and its servers.
 pub struct Server {
     temp: TempDir,
+    /// The install.
     pub install: Install,
     /// The URL of the speech server.
     pub speech: Url,
+    /// What its servers give and got.
     pub shared: Arc<Shared>,
     /// The files of the commit.
     pub files: BTreeMap<String, String>,
 }
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
-}
-
 /// The aula program of this checkout.
 pub fn aula() -> PathBuf {
-    let program = root().join("target/aula");
-    assert!(program.exists(), "run `pnpm build:aula`");
-    program
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/aula");
+    program.canonicalize().expect("run `pnpm build:aula`")
 }
 
 /// The voices of the speech server: one.
@@ -94,9 +93,13 @@ pub fn keep_program(programs: &Path) {
 
 /// The version of `aula`.
 pub fn version() -> String {
-    let file = fs::read(root().join("packages/aula-cli/package.json")).unwrap();
-    let json: Value = serde_json::from_slice(&file).unwrap();
-    json["version"].as_str().unwrap().to_owned()
+    static VERSION: OnceLock<String> = OnceLock::new();
+    let said = VERSION.get_or_init(|| {
+        let ran = Command::new(aula()).arg("--version").output().unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        String::from_utf8(ran.stdout).unwrap().trim().to_owned()
+    });
+    said.clone()
 }
 
 /// The asset cache of this machine, with the voice files of the project of the tests in it.
@@ -121,6 +124,7 @@ pub fn by_hand(folder: &Path, args: &[&str], cache: &Path) {
     assert!(ran.status.success(), "{ran:?}");
 }
 
+/// Writes `files` in `folder`.
 pub fn write(folder: &Path, files: &BTreeMap<String, String>) {
     for (path, text) in files {
         let path = folder.join(path);
@@ -202,28 +206,15 @@ pub fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
 impl Server {
     /// A server with a project that builds, and with the program of its version.
     pub async fn start() -> Self {
-        let assets = tokio::task::spawn_blocking(assets).await.unwrap();
-        let table = fs::read_to_string(root().join("crates/aula-cdn/hosted.tsv")).unwrap();
-        let cdn = table.lines().map(|row| {
-            let mut cells = row.split('\t');
-            let (key, sha256) = (cells.next().unwrap(), cells.next().unwrap());
-            (
-                format!("/{key}"),
-                assets.join("cdn").join(sha256).join(Path::new(key).file_name().unwrap()),
-            )
-        });
-        let shared = Arc::new(Shared {
-            cdn: cdn.collect(),
-            voices: Mutex::new(Some(voices())),
-            ..Shared::default()
-        });
+        tokio::task::spawn_blocking(assets).await.unwrap();
+        let shared = Arc::new(Shared { voices: Mutex::new(Some(voices())), ..Shared::default() });
         let app = serve(Arc::clone(&shared)).await;
         let temp = TempDir::new().unwrap();
         let programs = temp.path().join("programs");
         fs::create_dir(&programs).unwrap();
         let url = |path: &str| format!("{app}{path}").parse().unwrap();
         let install = Install {
-            http: aula_cloud_git_build::runner::client().build().unwrap(),
+            http: client().build().unwrap(),
             registry: url("/registry/"),
             programs,
             app: url("/"),
@@ -299,6 +290,7 @@ impl Server {
         self.files.insert("package-lock.json".to_owned(), lock.to_string());
     }
 
+    /// The place of `path` in the temporary folder of the server.
     pub fn at(&self, path: &str) -> PathBuf {
         self.temp.path().join(path)
     }
@@ -456,11 +448,18 @@ async fn found(
     if uri.path().ends_with(".tgz") {
         shared.holds_tarballs.subscribe().wait_for(|holds| !holds).await.unwrap();
     }
-    let kept = shared.cdn.get(uri.path()).map(|file| fs::read(file).unwrap());
-    match kept.or_else(|| shared.files.lock().unwrap().get(uri.path()).cloned()) {
+    let kept = shared.files.lock().unwrap().get(uri.path()).cloned();
+    match kept.or_else(|| cdn_file(uri.path())) {
         Some(bytes) => (StatusCode::OK, bytes),
         None => (StatusCode::NOT_FOUND, Vec::new()),
     }
+}
+
+/// The CDN file at the path `path`, from the asset cache: `cdn/<sha256>/<name>`. Its name has a hash of its bytes.
+fn cdn_file(path: &str) -> Option<Vec<u8>> {
+    let (_, name) = path.strip_prefix("/aula-cdn/")?.rsplit_once('/')?;
+    let mut folders = fs::read_dir(assets().join("cdn")).unwrap();
+    folders.find_map(|folder| fs::read(folder.unwrap().path().join(name)).ok())
 }
 
 /// A tone of 220 Hz as a WAV file, 60 ms for each character of `text`. It rises and falls with each one.

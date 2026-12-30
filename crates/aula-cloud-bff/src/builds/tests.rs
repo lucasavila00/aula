@@ -1,9 +1,5 @@
 //! Builds of a small project with the aula program of this checkout, from the push to the player.
-//! npm, the CDN and the speech are those of the tests of `crates/aula-cloud-git-build`.
-
-#[expect(dead_code, reason = "the tests of the build runner use the rest")]
-#[path = "../../../aula-cloud-git-build/tests/support/mod.rs"]
-pub mod support;
+//! npm, the CDN and the speech are those of `test_support` of `aula-cloud-git-build`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -17,6 +13,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_git_build::config as git_build;
+use aula_cloud_git_build::test_support as support;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
@@ -26,6 +23,8 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
+use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
+use aula_cloud_store::test_support::database::{Databases, password};
 use aula_cloud_values::AgentSetup;
 use aula_cloud_values::Right;
 use aula_cloud_values::git::CommitId;
@@ -48,8 +47,6 @@ use crate::grants::card_url;
 use crate::orgs::tests::MARIA;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
-use crate::stores::bucket::{TestBucket, key, place};
-use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
 
 #[path = "tests/merging.rs"]
@@ -573,8 +570,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     install.sign_in().await;
     // The chapter plays a clip, and a sound with a picture.
     let clips = ["clips/demo.mp4", "samples/tone.mp3", "samples/tone.jpg"].map(|path| {
-        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/embed-clip").join(path))
-            .unwrap()
+        fs::read(Path::new(env!("AULA_FIXTURES")).join("embed-clip").join(path)).unwrap()
     });
     let source = install.fakes.at("source");
     fs::create_dir_all(&source).unwrap();

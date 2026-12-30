@@ -10,7 +10,10 @@
     ".": "./src/index.ts",
     "./either": "./src/either.ts",
     "./either/types": "./dist/either.d.ts",
-    "./cloud-contract.txt": "./src/generated/cloud-contract.txt"
+    "./cloud-contract.txt": "./src/generated/cloud-contract.txt",
+    "./test-data/demo-changes.json": "./src/generated/test-data/demo-changes.json",
+    "./test-data/explainer-changes.json": "./src/generated/test-data/explainer-changes.json",
+    "./test-data/explainers.json": "./src/generated/test-data/explainers.json"
   },
   "scripts": {
     "prepare": "node scripts/build.ts",

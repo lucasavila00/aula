@@ -1,4 +1,4 @@
-// The pages of changes.stories.tsx: one for each kind of change. Each file of `changes/` is what the server says for that
+// The pages of changes.stories.tsx: one for each kind of change. `demo-changes.json` has what the server says for each
 // change (with-changes.ts), in a page of the project "Demo videos". The test of cloud-app.spec.ts reads the same pages.
 import {
   type BranchProps,
@@ -8,42 +8,7 @@ import {
   type VideoDiffProps,
 } from "aula-cloud-client/contract";
 
-import allKinds from "./changes/all-kinds.json" with { type: "json" };
-import chapterAddedAndRemoved from "./changes/chapter-added-and-removed.json" with { type: "json" };
-import chapterHeading from "./changes/chapter-heading.json" with { type: "json" };
-import chapterMoveText from "./changes/chapter-move-text.json" with { type: "json" };
-import chapterOrder from "./changes/chapter-order.json" with { type: "json" };
-import chapterPicture from "./changes/chapter-picture.json" with { type: "json" };
-import chapterTiming from "./changes/chapter-timing.json" with { type: "json" };
-import codeMode from "./changes/code-mode.json" with { type: "json" };
-import firstVersion from "./changes/first-version.json" with { type: "json" };
-import longTitles from "./changes/long-titles.json" with { type: "json" };
-import manyChapters from "./changes/many-chapters.json" with { type: "json" };
-import musicAndThumbnail from "./changes/music-and-thumbnail.json" with { type: "json" };
-import noBase from "./changes/no-base.json" with { type: "json" };
-import noChange from "./changes/no-change.json" with { type: "json" };
-import notReady from "./changes/not-ready.json" with { type: "json" };
-import ofCommit from "./changes/of-commit.json" with { type: "json" };
-import ofFirstVersion from "./changes/of-first-version.json" with { type: "json" };
-import ofVersion from "./changes/of-version.json" with { type: "json" };
-import oneVideoAdded from "./changes/one-video-added.json" with { type: "json" };
-import oneVideoChanged from "./changes/one-video-changed.json" with { type: "json" };
-import oneVideoRemoved from "./changes/one-video-removed.json" with { type: "json" };
-import paragraphs from "./changes/paragraphs.json" with { type: "json" };
-import playlistAdded from "./changes/playlist-added.json" with { type: "json" };
-import playlistRemoved from "./changes/playlist-removed.json" with { type: "json" };
-import projectOrder from "./changes/project-order.json" with { type: "json" };
-import projectTexts from "./changes/project-texts.json" with { type: "json" };
-import theme from "./changes/theme.json" with { type: "json" };
-import titleAndNarrator from "./changes/title-and-narrator.json" with { type: "json" };
-import videoAdded from "./changes/video-added.json" with { type: "json" };
-import videoId from "./changes/video-id.json" with { type: "json" };
-import videoLink from "./changes/video-link.json" with { type: "json" };
-import videoMoved from "./changes/video-moved.json" with { type: "json" };
-import videoRemoved from "./changes/video-removed.json" with { type: "json" };
-import videoReplaced from "./changes/video-replaced.json" with { type: "json" };
-import videoReplacedSameTitle from "./changes/video-replaced-same-title.json" with { type: "json" };
-import voices from "./changes/voices.json" with { type: "json" };
+import changes from "aula-contract/test-data/demo-changes.json" with { type: "json" };
 import { branchTypicalWriter, versionTypicalWriter } from "./fixtures.ts";
 import { plainDraft, plainVersion } from "./plain.ts";
 
@@ -101,40 +66,40 @@ const oneVideo = (file: object): ChangesPage => {
 
 /** The page of each story, by its name. */
 export const changesPages = {
-  VideoReplaced: draft(videoReplaced),
-  VideoReplacedSameTitle: draft(videoReplacedSameTitle),
-  VideoAdded: draft(videoAdded),
-  VideoRemoved: draft(videoRemoved),
-  PlaylistAdded: draft(playlistAdded),
-  PlaylistRemoved: draft(playlistRemoved),
-  ManyChapters: draft(manyChapters),
-  AllKinds: draft(allKinds),
-  VideoId: draft(videoId),
-  VideoLink: draft(videoLink),
-  VideoMoved: draft(videoMoved),
-  ProjectOrder: draft(projectOrder),
-  ProjectTexts: draft(projectTexts),
-  TitleAndNarrator: draft(titleAndNarrator),
-  MusicAndThumbnail: draft(musicAndThumbnail),
-  Voices: draft(voices),
-  Theme: draft(theme),
-  ChapterAddedAndRemoved: draft(chapterAddedAndRemoved),
-  ChapterOrder: draft(chapterOrder),
-  ChapterHeading: draft(chapterHeading),
-  ChapterTiming: draft(chapterTiming),
-  ChapterMoveText: draft(chapterMoveText),
-  ChapterPicture: draft(chapterPicture),
-  Paragraphs: draft(paragraphs),
-  NoChange: draft(noChange),
-  FirstVersion: draft(firstVersion),
-  NoBase: draft(noBase),
-  NotReady: draftAt(NOT_READY, notReady),
-  CodeMode: draftAt(branchTypicalWriter, codeMode),
-  LongTitles: draft(longTitles),
-  OfVersion: version(ofVersion, 2),
-  OfFirstVersion: version(ofFirstVersion, 1),
-  OfCommit: commit(ofCommit),
-  OneVideoAdded: oneVideo(oneVideoAdded),
-  OneVideoRemoved: oneVideo(oneVideoRemoved),
-  OneVideoChanged: oneVideo(oneVideoChanged),
+  VideoReplaced: draft(changes["video-replaced"]),
+  VideoReplacedSameTitle: draft(changes["video-replaced-same-title"]),
+  VideoAdded: draft(changes["video-added"]),
+  VideoRemoved: draft(changes["video-removed"]),
+  PlaylistAdded: draft(changes["playlist-added"]),
+  PlaylistRemoved: draft(changes["playlist-removed"]),
+  ManyChapters: draft(changes["many-chapters"]),
+  AllKinds: draft(changes["all-kinds"]),
+  VideoId: draft(changes["video-id"]),
+  VideoLink: draft(changes["video-link"]),
+  VideoMoved: draft(changes["video-moved"]),
+  ProjectOrder: draft(changes["project-order"]),
+  ProjectTexts: draft(changes["project-texts"]),
+  TitleAndNarrator: draft(changes["title-and-narrator"]),
+  MusicAndThumbnail: draft(changes["music-and-thumbnail"]),
+  Voices: draft(changes.voices),
+  Theme: draft(changes.theme),
+  ChapterAddedAndRemoved: draft(changes["chapter-added-and-removed"]),
+  ChapterOrder: draft(changes["chapter-order"]),
+  ChapterHeading: draft(changes["chapter-heading"]),
+  ChapterTiming: draft(changes["chapter-timing"]),
+  ChapterMoveText: draft(changes["chapter-move-text"]),
+  ChapterPicture: draft(changes["chapter-picture"]),
+  Paragraphs: draft(changes.paragraphs),
+  NoChange: draft(changes["no-change"]),
+  FirstVersion: draft(changes["first-version"]),
+  NoBase: draft(changes["no-base"]),
+  NotReady: draftAt(NOT_READY, changes["not-ready"]),
+  CodeMode: draftAt(branchTypicalWriter, changes["code-mode"]),
+  LongTitles: draft(changes["long-titles"]),
+  OfVersion: version(changes["of-version"], 2),
+  OfFirstVersion: version(changes["of-first-version"], 1),
+  OfCommit: commit(changes["of-commit"]),
+  OneVideoAdded: oneVideo(changes["one-video-added"]),
+  OneVideoRemoved: oneVideo(changes["one-video-removed"]),
+  OneVideoChanged: oneVideo(changes["one-video-changed"]),
 } satisfies Record<string, ChangesPage>;

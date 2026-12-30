@@ -9,7 +9,7 @@ fn probe_bytes(b: &[u8]) -> Found {
 
 /// A file of the clips of the `embed-clip` fixture.
 fn file(name: &str) -> Vec<u8> {
-    let path = format!("{}/../../fixtures/embed-clip/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/embed-clip/{name}", env!("AULA_FIXTURES"));
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 

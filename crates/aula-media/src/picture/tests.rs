@@ -2,7 +2,7 @@ use super::*;
 
 /// A picture of the `image-scene` fixture.
 fn example(name: &str) -> Vec<u8> {
-    let path = format!("{}/../../fixtures/image-scene/pictures/{name}", env!("CARGO_MANIFEST_DIR"));
+    let path = format!("{}/image-scene/pictures/{name}", env!("AULA_FIXTURES"));
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
@@ -124,11 +124,8 @@ fn a_file_of_no_known_format() {
     assert!(
         problem(b"hello").starts_with("has an unknown format: aula draws PNG, JPEG, WebP, GIF")
     );
-    let clip = std::fs::read(format!(
-        "{}/../../fixtures/embed-clip/clips/demo.mp4",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .expect("demo.mp4");
+    let clip = std::fs::read(concat!(env!("AULA_FIXTURES"), "/embed-clip/clips/demo.mp4"))
+        .expect("demo.mp4");
     assert!(problem(&clip).contains("unknown format"));
 }
 

@@ -2,7 +2,7 @@
 // the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
 // (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
 // has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`).
-// Clippy and `cargo doc` need the files of the aula program (packages/aula-cli/release): its build.rs stops
+// Clippy and `cargo doc` need the files of the aula program (target/aula-files): its build.rs stops
 // without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
 // checks build them (`pnpm build:bare`) only when they are missing.
 // The one test here is the boundary test: it takes seconds, and each change of code must pass it. The job `vitest` runs
@@ -49,7 +49,7 @@ const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 /** `build:bare` writes this package.json last, so the files are complete when it exists. */
-const programFiles: Check[] = existsSync(path.join(root, "packages/aula-cli/release/package.json"))
+const programFiles: Check[] = existsSync(path.join(root, "target/aula-files/package.json"))
   ? []
   : [
       {

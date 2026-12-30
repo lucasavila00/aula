@@ -286,8 +286,7 @@ fn measured(kind: &str) -> u64 {
 
 /// The most memory of the process of `aula check` for all the fixtures, one step at a time in one isolate.
 fn checked() -> u64 {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let program = root.join("target/aula");
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/aula");
     let mut command = Command::new("taskset");
     // The first core that this process can use.
     let cores = fs::read_to_string("/proc/self/status").expect("Linux has the file");
@@ -300,7 +299,7 @@ fn checked() -> u64 {
     let of_all = asset_cache(&home, &env::vars().collect());
     symlink(of_all.join("cdn"), cache.path().join("cdn")).expect("a link");
     command.env("AULA_CACHE", cache.path());
-    let ran = command.current_dir(root.join("fixtures")).output().expect("pnpm build:aula made it");
+    let ran = command.current_dir(env!("AULA_FIXTURES")).output().expect("pnpm build:aula made it");
     assert!(ran.status.success(), "{}", String::from_utf8_lossy(&ran.stdout));
     (getrusage(UsageWho::RUSAGE_CHILDREN).expect("the system says it").max_rss() as u64) << 10
 }

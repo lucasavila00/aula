@@ -7,6 +7,12 @@
 //   each crate and each package of packages/ has a line there;
 // - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
 //   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
+// - no Rust file of a crate names a file of another crate or package by its path: `include_str!`, `#[path]`, a text with
+//   `..`, or a `.join` of a top folder. A crate gets a file of another one from that crate. A file in no package (`target/`,
+//   `deploy/`) is free. The check does not see a path that the code puts together from parts;
+// - `env!("AULA_FIXTURES")` (.cargo/config.toml) is a use of `fixtures`, and only a test of a crate can have it;
+// - aula's host is in one place (ADR 38): only its constant, the links to the website and the settings name it, and only
+//   the manifest and the registry files name its files;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
@@ -21,18 +27,19 @@
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
 // - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parse, type TomlTable, type TomlValue } from "smol-toml";
 import { expect, test } from "vitest";
 
-import { ENGINE_WIT } from "aula-engine/built-files";
+import { ENGINE_WIT, HOSTED_LIST } from "aula-engine/built-files";
+import { HOSTED_ORIGIN } from "aula-engine/site";
 
 import { IMPORTS } from "../imports.ts";
 import { SEPARATE } from "../separate.ts";
-import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
+import { BY_NAME, edges, folderOf, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -81,6 +88,58 @@ function crateUses(): Use[] {
   });
 }
 
+/** The Rust files of the crates, by their paths. */
+const RUST = new Map(
+  execFileSync("git", ["ls-files", "--", ":(glob)crates/**/*.rs"], { cwd: ROOT, encoding: "utf8" })
+    .split("\n")
+    .filter((file) => file !== "" && existsSync(path.join(ROOT, file)))
+    .map((file) => [file, readFileSync(path.join(ROOT, file), "utf8")]),
+);
+
+/** The attribute of an item that only a test build has. An item with `any(test, …)` is in other builds too. */
+const ONLY_TESTS = String.raw`#\[cfg\((?:test|all\(test,[^\n]*\))\)\]\n(?: *#\[[^\n]*\]\n)*`;
+
+/** The path, with no `.rs`, of each module file that `file` declares only for the tests. */
+function testModules(file: string, text: string): string[] {
+  const own = path.basename(file, ".rs");
+  const folder = ["lib", "main", "mod"].includes(own) ? path.dirname(file) : file.slice(0, -".rs".length);
+  const declared = text.matchAll(new RegExp(String.raw`^${ONLY_TESTS}(?:pub(?:\([a-z]+\))? )?mod (\w+);`, "gm"));
+  return [...declared].map(([, name = ""]) => path.join(folder, name));
+}
+
+const TEST_MODULES = [...RUST].flatMap(([file, text]) => testModules(file, text));
+
+/** The places in `text` that only a test build has: the modules `mod tests { … }`. rustfmt puts their last line at the
+ * start of a line. */
+function testParts(text: string): { start: number; end: number }[] {
+  const modules = text.matchAll(
+    new RegExp(String.raw`^${ONLY_TESTS}(?:pub(?:\([a-z]+\))? )?mod \w+ \{\n[\s\S]*?^\}`, "gm"),
+  );
+  return [...modules].map((found) => ({ start: found.index, end: found.index + found[0].length }));
+}
+
+/** Whether only the tests of its crate have the place `at` of the file `file`. */
+function isTestCode(file: string, text: string, at: number): boolean {
+  return (
+    file.split("/")[2] === "tests" ||
+    TEST_MODULES.some((module) => file === `${module}.rs` || file.startsWith(`${module}/`)) ||
+    testParts(text).some(({ start, end }) => start <= at && at < end)
+  );
+}
+
+/** Each use of the fixture videos in the Rust file `file`: the variable `AULA_FIXTURES` of .cargo/config.toml. */
+const fixtureUses = (file: string, text: string): Use[] =>
+  [...text.matchAll(/\bAULA_FIXTURES\b/g)].map(({ index }) => ({
+    from: file.split("/").slice(0, 2).join("/"),
+    to: "fixtures",
+    part: isTestCode(file, text, index) ? "tests" : "imports",
+    where: `${file}:${lineOf(text, index)}`,
+  }));
+
+const lineOf = (text: string, at: number): number => text.slice(0, at).split("\n").length;
+
+const FIXTURE_USES = [...RUST].flatMap(([file, text]) => fixtureUses(file, text));
+
 /** Each use of one package by another that is not a tool, at its first import line. A package that only the
  * package.json names is a use of the code. */
 function packageUses(): Use[] {
@@ -98,7 +157,7 @@ function packageUses(): Use[] {
   return [...uses.values()];
 }
 
-const USES = [...crateUses(), ...packageUses()];
+const USES = [...crateUses(), ...FIXTURE_USES, ...packageUses()];
 
 /** The top-level folders that may hold JS and TS code: aula's code, the examples for users, the
  * test fixture videos and the real videos. The root keeps only the config files of its tools. */
@@ -240,6 +299,156 @@ function specOf(where: string): string | null | undefined {
 test("no package imports a file of another one by a relative path", () => {
   const bad = EDGES.filter(({ to, where }) => to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false));
   expect(bad.map(({ where }) => where)).toEqual([]);
+});
+
+/** The crates and the packages, and the top folders that have them. */
+const PLACES = [...CRATES.keys(), ...FOLDERS];
+const TOP_FOLDERS = ["crates", ...CODE_FOLDERS];
+
+/** Each path in the Rust file `file` that names a file of another crate or package. */
+function otherPlaces(file: string, text: string): string[] {
+  const own = file.split("/").slice(0, 2).join("/");
+  const leaves = (from: string, to: string): boolean => {
+    const at = path.join(from, to);
+    const place = folderOf(at, PLACES);
+    return place == null ? TOP_FOLDERS.includes(at) : place !== own;
+  };
+  const found: { at: number; to: string }[] = [];
+  // From the folder of the file.
+  for (const { index, 1: to = "" } of text.matchAll(
+    /(?:\binclude(?:_str|_bytes)?!\s*\(\s*|#\[path\s*=\s*)"([^"\n]+)"/g,
+  ))
+    if (leaves(path.dirname(file), to)) found.push({ at: index, to });
+  // From the folder of the crate: a text such as "../../fixtures/a.ts", or "{}/../../fixtures/a.ts" in `format!`.
+  for (const { index, 1: to = "" } of text.matchAll(/"(?:\{\w*\})?\/?(\.\.(?:\/[^"\n]*)?)"/g)) {
+    // A text with no folder of the repository is also in code that is not about the repository.
+    const isOfCrates = path.join(own, to) !== "crates" || nearManifestDir(text, index);
+    if (isOfCrates && leaves(own, to)) found.push({ at: index, to });
+  }
+  // From the root of the repository. A crate can have a folder with the same name.
+  for (const { index, 1: to = "" } of text.matchAll(/\.join\(\s*"([^"\n]+)"/g)) {
+    const top = to.split("/")[0] ?? "";
+    if (TOP_FOLDERS.includes(top) && !existsSync(path.join(ROOT, own, top))) found.push({ at: index, to });
+  }
+  return found.map(({ at, to }) => `${file}:${lineOf(text, at)}: ${to}`);
+}
+
+/** Whether the statement at the place `at` of `text` has the folder of the crate. */
+function nearManifestDir(text: string, at: number): boolean {
+  const start = text.lastIndexOf(";", at) + 1;
+  const end = text.indexOf(";", at);
+  return text.slice(start, end < 0 ? text.length : end).includes("CARGO_MANIFEST_DIR");
+}
+
+test("no Rust file names a file of another crate or package by its path", () => {
+  const bad = [...RUST].flatMap(([file, text]) => otherPlaces(file, text));
+  expect(
+    bad,
+    'A crate gets a file of another one from that crate: a `pub const` or a module behind its feature `test-support`. A test finds the fixture videos with `env!("AULA_FIXTURES")`.',
+  ).toEqual([]);
+});
+
+test("only the tests of a crate use AULA_FIXTURES", () => {
+  const bad = FIXTURE_USES.filter(({ part }) => part === "imports");
+  expect(
+    bad.map(({ where }) => where),
+    "aula-voice builds crates of this repository with no .cargo/config.toml, so only a test can use AULA_FIXTURES.",
+  ).toEqual([]);
+});
+
+test("the check of the Rust files sees each kind of path", () => {
+  const file = "crates/aula-media/src/clip.rs";
+  const seen = (text: string): number => otherPlaces(file, text).length;
+  for (const wrong of [
+    'include_str!("../../aula-cdn/hosted.tsv")',
+    'include_bytes!(\n    "../../../fixtures/embed-clip/clips/demo.mp4"\n)',
+    '#[path = "../../aula-cdn/src/lib.rs"]\nmod cdn;',
+    'Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/package.json")',
+    'format!("{}/../../fixtures/{name}", env!("CARGO_MANIFEST_DIR"))',
+    'concat!(env!("CARGO_MANIFEST_DIR"), "/../aula-cdn/hosted.tsv")',
+    'Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(name)',
+    'const LIST: &str = "../../crates/aula-cdn/hosted.tsv";',
+    'root().join("fixtures")',
+    'root().join("crates/aula-cdn/hosted.tsv")',
+  ])
+    expect([wrong, seen(wrong)]).toEqual([wrong, 1]);
+  for (const right of [
+    'include_str!("../tests/data/a.tsv")',
+    'include_str!("../../../deploy/one-vm/compose.yaml")',
+    'Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/aula")',
+    'for other in ["", ".", "..", "../data"] {}',
+  ])
+    expect([right, seen(right)]).toEqual([right, 0]);
+  const parts = (at: string, text: string): string[] => fixtureUses(at, text).map(({ part }) => part);
+  const use = 'env!("AULA_FIXTURES")';
+  expect(parts(file, `fn a() { ${use} }\n\n#[cfg(test)]\nmod tests {\n    ${use}\n}\n\nfn b() { ${use} }\n`)).toEqual([
+    "imports",
+    "tests",
+    "imports",
+  ]);
+  expect(parts(file, `#[cfg(any(test, feature = "test-support"))]\nmod a {\n    ${use}\n}\n`)).toEqual(["imports"]);
+  expect(parts("crates/aula-media/tests/a.rs", use)).toEqual(["tests"]);
+  expect(testModules("crates/a/src/lib.rs", '#[cfg(all(test, target_os = "linux"))]\nmod peaks;\nmod b;\n')).toEqual([
+    "crates/a/src/peaks",
+  ]);
+  // A guard against a check that reads nothing.
+  expect(FIXTURE_USES.map(({ from }) => from)).toContain("crates/aula-runtime");
+});
+
+/** The files that may name aula's host: the constant, the links to the website of the videos (each one is
+ * `<origin>/en/`, `/pt-br/` or `/es/`), and the config files of the frontend server of aula-cloud, which has no built-in
+ * value for its setting `cdnUrl` (ADR 76). */
+const METHOD = "packages/aula-method/METHOD.md";
+const MAY_NAME_THE_HOST = [
+  "crates/aula-cdn/src/lib.rs",
+  METHOD,
+  "crates/aula-cloud-bff/example/aula-cloud-bff.jsonc",
+  "deploy/one-vm/aula-cloud-bff.jsonc",
+  "compose.yaml",
+];
+/** The files that may name a file of the host: the manifest and the registry files. */
+const MAY_NAME_A_FILE = [
+  "crates/aula-cdn/hosted.tsv",
+  "crates/aula-voices/src/voices.rs",
+  "crates/aula-voices/src/text_models.rs",
+  "crates/aula-sound/src/library.rs",
+];
+
+/** The text of each file in Git, with no CHANGELOG.md and no binary file. */
+function trackedTexts(): Map<string, string> {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8", maxBuffer: 2 ** 28 }).split(
+    "\0",
+  );
+  const texts = files
+    .filter((file) => file !== "" && !file.endsWith("CHANGELOG.md") && existsSync(path.join(ROOT, file)))
+    .map((file): [string, string] => [file, readFileSync(path.join(ROOT, file), "utf8")]);
+  return new Map(texts.filter(([, text]) => !text.includes("\0")));
+}
+
+test("aula's host and its files are named in one place (ADR 38)", () => {
+  const texts = trackedTexts();
+  const host = new URL(HOSTED_ORIGIN).host;
+  const naming = [...texts].filter(([, text]) => text.includes(host)).map(([file]) => file);
+  expect(naming.filter((file) => !MAY_NAME_THE_HOST.includes(file))).toEqual([]);
+  const links = (texts.get(METHOD) ?? "").split(host).slice(1);
+  expect(links.filter((rest) => !/^\/(?:en|pt-br|es)\//.test(rest))).toEqual([]);
+
+  const rows = readFileSync(HOSTED_LIST, "utf8")
+    .split("\n")
+    .slice(1)
+    .filter((row) => row !== "")
+    .map((row) => row.split("\t"));
+  const hashes = new Set(rows.map(([, sha256 = ""]) => sha256));
+  // A key with no SHA-256 in it.
+  const keys = rows.map(([key = ""]) => key).filter((key) => !/[0-9a-f]{64}/.test(key));
+  const files = [...texts].filter(
+    ([, text]) =>
+      [...text.matchAll(/(?=([0-9a-f]{64}))/g)].some(([, hash = ""]) => hashes.has(hash)) ||
+      keys.some((key) => text.includes(key)),
+  );
+  expect(files.map(([file]) => file).filter((file) => !MAY_NAME_A_FILE.includes(file))).toEqual([]);
+  // A guard against a check that reads nothing.
+  expect(files.map(([file]) => file)).toContain(MAY_NAME_A_FILE[0]);
 });
 
 /** The names that the import lines of `text` take from the module `module`. */

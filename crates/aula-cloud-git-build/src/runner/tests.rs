@@ -1,7 +1,5 @@
 //! Builds of a small project with the aula program of this checkout.
 
-mod support;
-
 use std::collections::BTreeMap;
 use std::fs::{self, File, FileTimes};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
@@ -10,18 +8,20 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use aula_cloud_git_build::runner::{Event, Site, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use cached_dag::{Disk, Folder, FolderLimit, clean};
 use serde_json::json;
-use support::{
-    BUILT, SOON, Server, Shared, processes, serve, tarball, until, version, video_theme,
-};
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 use url::Url;
+
+use super::{Event, Site, client, download};
+use crate::test_support::{
+    self as support, BUILT, SOON, Server, Shared, processes, serve, tarball, until, version,
+    video_theme,
+};
 
 /// The bytes of each file below `folder`.
 fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {

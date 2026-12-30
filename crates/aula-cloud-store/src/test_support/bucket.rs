@@ -3,7 +3,7 @@
 use std::env;
 use std::thread;
 
-use aula_cloud_store::bucket::{Key, Place, client};
+use crate::bucket::{Key, Place, client};
 use tokio::runtime::Builder;
 use url::Url;
 use uuid::Uuid;
@@ -32,6 +32,7 @@ pub fn place(bucket: &str) -> Place {
 pub struct TestBucket(pub String);
 
 impl TestBucket {
+    /// Makes the bucket.
     pub async fn new() -> Self {
         let name = format!("test-{}", Uuid::new_v4());
         let made = client(&place(&name), &key()).create_bucket().bucket(&name).send().await;
