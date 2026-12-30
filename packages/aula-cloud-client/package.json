@@ -23,6 +23,7 @@
     "./local-time": "./src/local-time.tsx",
     "./link-row": "./src/link-row.tsx",
     "./more-menu": "./src/more-menu.tsx",
+    "./save-select": "./src/save-select.tsx",
     "./share": "./src/share.tsx",
     "./top-bar": "./src/top-bar.tsx",
     "./visibility": "./src/visibility.tsx",

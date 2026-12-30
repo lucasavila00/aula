@@ -2533,6 +2533,90 @@ test("an organization admin invites a person, cancels an invitation and removes 
   }
 });
 
+/** Keeps each request to `action` until the test calls the function that this gives. */
+const holdAction = async (page: Page, action: string): Promise<() => void> => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route(`**${action}`, async (route) => {
+    await promise;
+    await route.continue();
+  });
+  return resolve;
+};
+
+test("the select of a role shows the choice while it saves, and the saved role with the error after a refusal", async ({
+  page,
+}) => {
+  const PEOPLE = "/acme/people";
+  const [CHANGE, INVITE] = [`/acme/actions/people/role`, `/acme/actions/people/invite`];
+  const [owner, ben] = people.people.items;
+  const elena = people.people.items.find((row) => row.id == null);
+  if (owner == null || ben == null || elena == null) throw new Error("no person");
+  const refusal = `${elena.email} is a member. Change the role in the list.`;
+  let rows: PeopleProps["people"]["items"] = [];
+  const listed = (): PeopleProps => ({ ...people, people: { ...people.people, items: rows, total: rows.length } });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [PEOPLE]: { component: "People", props: listed },
+      [CHANGE]: {
+        component: "People",
+        url: PEOPLE,
+        props: () => {
+          rows = [owner, { ...ben, role: "admin" }, elena];
+          return listed();
+        },
+      },
+      // The person signed in after the page loaded: they are a member now, and the invitation is gone.
+      [INVITE]: {
+        component: "People",
+        url: PEOPLE,
+        props: () => {
+          rows = [owner, ben, { ...elena, id: "elena", removable: true }];
+          return { ...listed(), errors: { email: refusal } };
+        },
+      },
+    },
+    () => true,
+  );
+  let posts = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST") posts += 1;
+  });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const { person, action, after, error } of [
+      { person: ben, action: CHANGE, after: "Admin", error: null },
+      { person: elena, action: INVITE, after: "Writer", error: refusal },
+    ]) {
+      rows = [owner, ben, elena];
+      posts = 0;
+      const answer = await holdAction(page, action);
+      await page.goto(new URL(PEOPLE, server.url).href);
+      const role = page.getByRole("combobox", { name: `Role of ${person.email}` });
+      await expect(role).toHaveText("Writer");
+      await role.click();
+      await page.getByRole("option", { name: "Admin" }).click();
+      await expect(role).toHaveAttribute("aria-readonly", "true");
+      await expect(role).toHaveText("Admin");
+      await expect(role).toBeFocused();
+      // A second choice is not possible, with the mouse or with the keyboard.
+      await role.click();
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Reader");
+      await expect(page.getByRole("listbox")).toHaveCount(0);
+      await expect(role).toHaveText("Admin");
+      answer();
+      await expect(role).not.toHaveAttribute("aria-readonly", "true");
+      await expect(role).toHaveText(after);
+      await expect(page.getByRole("alert")).toHaveText(error == null ? [] : [error]);
+      // The row of a person who joined is a new one.
+      if (error == null) await expect(role).toBeFocused();
+      expect(posts).toBe(1);
+      await page.unroute(`**${action}`);
+    }
+  }
+});
+
 /** The page Narration with the use of `person`, and the sentences that have `q`. */
 const narrationOf = (person: string | null | undefined, q: string): NarrationProps => {
   const items = narration.calls.items.filter(
@@ -2736,8 +2820,11 @@ test("a list whose choice the server answers keeps the newest choice and the new
   await expect(open).toContainText(String(projectIssues.open - 1));
 });
 
-test("a person stops a run on its page, and Retry opens the new run", async ({ page }) => {
+test("a person stops a run on its page, and Retry shows its error until the next try, which opens the new run", async ({
+  page,
+}) => {
   const newPath = "/acme/projects/demo-videos/runs/458";
+  const LIMIT = "You started too many builds in this hour.";
   const [stop, retry] = ["/acme/actions/run/stop", "/acme/actions/run/retry"];
   const waits: RunProps = { ...RUNNING, run: FILE_RUN };
   const stopped: RunProps = {
@@ -2745,13 +2832,14 @@ test("a person stops a run on its page, and Retry opens the new run", async ({ p
     run: { ...FILE_RUN, state: "stopped", place: null, stoppedBy: "ana@acme.test" },
     retryable: true,
   };
+  const pages: Record<string, Shown> = {
+    [FILE_PAGE]: { component: "Run", props: () => waits },
+    [stop]: { component: "Run", props: () => stopped, url: FILE_PAGE },
+    [retry]: { component: "Run", props: () => ({ ...stopped, errors: { text: LIMIT } }), url: FILE_PAGE },
+  };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
-    {
-      [FILE_PAGE]: { component: "Run", props: () => waits },
-      [stop]: { component: "Run", props: () => stopped, url: FILE_PAGE },
-      [retry]: { component: "Run", props: () => ({ ...waits, run: { ...FILE_RUN, run: 458 } }), url: newPath },
-    },
+    pages,
     () => true,
     (_, response) => {
       const log: RunLog = { lines: [], next: 0, until: 0 };
@@ -2767,6 +2855,12 @@ test("a person stops a run on its page, and Retry opens the new run", async ({ p
   expect(await bodyOf(stop, "Stop")).toEqual({ run: 457, back: FILE_PAGE });
   await expect(page.getByText("ana@acme.test stopped this run")).toBeVisible();
   expect(await bodyOf(retry, "Retry download 123")).toEqual({ run: 457, back: null });
+  await expect(page.getByRole("alert")).toHaveText(LIMIT);
+  pages[retry] = { component: "Run", props: () => ({ ...waits, run: { ...FILE_RUN, run: 458 } }), url: newPath };
+  const answer = await holdAction(page, retry);
+  await bodyOf(retry, "Retry download 123");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  answer();
   await expect(page.getByRole("heading", { level: 1, name: "Run 458" })).toBeVisible();
   await expect(page).toHaveURL(new URL(newPath, server.url).href);
 });

@@ -2797,6 +2797,16 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     let people = &page["people"];
     assert_eq!((&people["start"], &people["total"]), (&json!(10), &json!(11)));
     assert_eq!(people["items"][0]["role"], "admin");
+
+    // So does the answer to a refused invitation, which has its error.
+    let member = "person-8@example.com";
+    let again = json!({ "email": member, "role": "reader" });
+    let (_, page) = install.act("people/invite", again).await;
+    assert_eq!(page["url"], "/acme/people?cursor=10");
+    let row = &page["props"]["people"]["items"][0];
+    assert_eq!((&row["email"], &row["role"]), (&json!(member), &json!("admin")));
+    let why = format!("{member} is a member. Change the role in the list.");
+    assert_eq!(page["props"]["errors"], json!({ "email": why }));
 }
 
 /// `git commit --amend` and `git rebase` keep the date of the commit, and a person can get a new email.

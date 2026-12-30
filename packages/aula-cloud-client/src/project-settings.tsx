@@ -1,7 +1,7 @@
 // The sections of the tab Settings of a project, one card for each: the name and the address, who can
 // watch, and the archive. A section shows only to a person with its right. The new values come from the server, with the page.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog, Select, Text } from "@cloudflare/kumo";
+import { Button, LayerDialog, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useId, useState } from "react";
@@ -13,6 +13,7 @@ import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
 import { Part } from "./part.tsx";
 import { projectStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
+import { SaveSelect } from "./save-select.tsx";
 import { VISIBILITY, VISIBILITY_MEANS } from "./visibility.tsx";
 
 /** What the dialog asks before a project named `name` gets the value. Null: it does not ask. */
@@ -68,15 +69,13 @@ function WhoCanWatch({
   };
   return (
     <Part title="Visibility">
-      <Select
-        aria-label="Visibility"
-        aria-describedby={about}
-        className="w-full"
+      <SaveSelect
+        label="Visibility"
+        describedBy={about}
         items={VISIBILITY}
         value={visibility}
-        disabled={change.pending}
-        onValueChange={(next) => {
-          if (next == null || next === visibility) return;
+        pending={change.pending}
+        onSave={(next) => {
           // From listed to unlisted, fewer people can find the videos.
           if (ASKS[next] == null || visibility === "public-listed") {
             set(next);

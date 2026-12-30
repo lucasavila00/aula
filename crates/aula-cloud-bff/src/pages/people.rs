@@ -36,15 +36,15 @@ pub async fn people(
     })
 }
 
-/// The page of the people with the search `q` that has the person that `is` finds.
+/// The link of the page of the people with the search `q` that has the person that `is` finds. No such person: the first page.
 async fn page_with(
     view: &View,
     allowed: &Allowed,
     q: Option<String>,
     is: impl Fn(&PersonRow) -> bool,
-) -> Result<Reply, Failure> {
+) -> Result<String, Failure> {
     let cursor = view.server.page_with(allowed, &words_of(q.as_deref()), is).await?;
-    Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q, cursor })))
+    Ok(PEOPLE.href(&view.org(), &ListQuery { q, cursor }))
 }
 
 /// Gives a person a role. An organization admin who takes their own role away goes to the home page: they no longer see the people.
@@ -61,7 +61,7 @@ pub async fn set_role(
     if !member.role.has(Right::ChangeRoles) {
         return Ok(redirect(home(&member.org.address)));
     }
-    Ok(page_with(&view, &allowed, q, |row| row.id.as_ref() == Some(&person)).await?)
+    Ok(redirect(page_with(&view, &allowed, q, |row| row.id.as_ref() == Some(&person)).await?))
 }
 
 /// Whether `text` has the form of an email: a text, an `@` and a text, with no space.
@@ -89,11 +89,12 @@ pub async fn invite(
     } else {
         None
     };
-    if let Some(email) = refused {
-        let back = PEOPLE.href(&view.org(), &ListQuery { q, cursor: None });
-        return Ok(page_again(back, &InviteErrors { email }));
-    }
-    Ok(page_with(&view, &allowed, q, |row| row.email == email).await?)
+    // The error of a role is in the row of the person: the page has it.
+    let page = page_with(&view, &allowed, q, |row| row.email == email).await?;
+    Ok(match refused {
+        None => redirect(page),
+        Some(email) => page_again(page, &InviteErrors { email }),
+    })
 }
 
 /// Takes an invitation back.

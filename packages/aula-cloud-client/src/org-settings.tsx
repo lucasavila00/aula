@@ -1,6 +1,6 @@
 // The sections of the page Settings of an organization, one card for each. A person sees only those that they can use.
 import type { Capabilities } from "@beff/diy";
-import { Button, Combobox, LayerDialog, Select } from "@cloudflare/kumo";
+import { Button, Combobox, LayerDialog } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import type { OrgMember, OrgSettingsProps, Right, Role, SetAutoJoin } from "./ge
 import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
+import { SaveSelect } from "./save-select.tsx";
 
 type OrgProps = {
   /** The address of the organization. */
@@ -17,12 +18,12 @@ type OrgProps = {
 };
 
 /** The choices of the role of each person who signs in, in the order of the select. */
-const JOINS: readonly { readonly value: Role | null | undefined; readonly label: string }[] = [
-  { value: null, label: "Off" },
-  { value: "reader", label: "As Reader" },
-  { value: "writer", label: "As Writer" },
-  { value: "admin", label: "As Admin" },
-];
+const JOINS = {
+  off: "Off",
+  reader: "As Reader",
+  writer: "As Writer",
+  admin: "As Admin",
+} as const satisfies Partial<Record<Role | "off", string>>;
 
 function General({
   capabilities,
@@ -55,15 +56,14 @@ function EveryoneJoins({
   const change = useAction(capabilities, "/{org}/actions/org/auto-join", { org });
   return (
     <Part title="Everyone who signs in joins">
-      <Select
-        aria-label="Everyone who signs in joins"
-        className="w-full"
+      <SaveSelect
+        label="Everyone who signs in joins"
         items={JOINS}
-        value={role}
-        disabled={change.pending}
-        onValueChange={(next) => {
-          if (next !== role) void change.submit({ role: next }, { preserveScroll: true, preserveState: true });
-        }}
+        value={role ?? "off"}
+        pending={change.pending}
+        onSave={(next) =>
+          void change.submit({ role: next === "off" ? null : next }, { preserveScroll: true, preserveState: true })
+        }
       />
     </Part>
   );
