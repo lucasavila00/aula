@@ -50,7 +50,7 @@ export function OrgsTable({
             const title = <Marked text={name} words={words} />;
             return (
               <Table.Row key={address}>
-                <Table.Cell className="font-medium wrap-anywhere text-kumo-strong">
+                <Table.Cell className="font-semibold wrap-anywhere text-kumo-strong">
                   {href == null ? (
                     title
                   ) : (
@@ -112,7 +112,7 @@ export function PeopleTable({
                   <div className="flex items-center gap-3 upto640:items-start">
                     <Face email={email} agent={false} size={28} />
                     <div className="min-w-0 wrap-anywhere">
-                      <span className="font-medium text-kumo-strong">
+                      <span className="font-semibold text-kumo-strong">
                         <Marked text={email} words={words} />
                       </span>
                       <div className={BELOW}>

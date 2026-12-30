@@ -112,11 +112,11 @@ const people: InstallationPeopleProps = {
       signedIn(CLARA, ["Acme", "Design team", "New hires"], "2026-12-18T16:12:00.000Z"),
       signedIn(DIEGO, [], "2026-11-04T10:00:00.000Z"),
     ],
-    total: 34,
+    total: 15,
     start: 10,
     size: 10,
     previousCursor: "0",
-    nextCursor: "20",
+    nextCursor: null,
   },
 };
 const NO_ROWS = { items: [], total: 0, start: 0, size: 10, previousCursor: null, nextCursor: null };
@@ -135,8 +135,16 @@ const activity: InstallationActivityProps = {
     items: [
       did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “Speech per day” from $10 to $12"),
       did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “People can make organizations” from off to on"),
-      did(ANA, "2026-12-21T18:02:00.000Z", "changed the setting “New people join” from No organization to Acme (acme)"),
-      did(ANA, "2026-12-21T12:40:00.000Z", "changed the setting “Builds per hour” from 30 to 60"),
+      did(
+        ANA,
+        "2026-12-21T18:02:00.000Z",
+        `changed the setting “${CLARA} is an admin of the installation” from on to off`,
+      ),
+      did(
+        ANA,
+        "2026-12-21T12:40:00.000Z",
+        `changed the setting “${BEN} is an admin of the installation” from off to on`,
+      ),
     ],
     previousCursor: null,
     nextCursor: null,
