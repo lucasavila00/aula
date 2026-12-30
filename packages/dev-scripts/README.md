@@ -36,4 +36,4 @@ Each allocation check is its own Cargo test target with `harness = false`, in th
 
 ## The pre-push hook
 
-`pnpm install` sets `core.hooksPath` to `.githooks`. The hook runs `pnpm check:static` (`check-static.ts`). It skips the types, the lint and knip when the engine components are missing.
+`pnpm install` sets `core.hooksPath` to `.githooks`. The hook runs `pnpm check:static` (`check-static.ts`). It skips the types, the boundary test, the lint and knip when the engine components are missing.

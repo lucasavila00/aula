@@ -15,5 +15,7 @@
     "aula-ui": "workspace:*",
     "es-check": "^9.9.1"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "smol-toml": "^1.9.1"
+  }
 }

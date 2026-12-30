@@ -1,16 +1,17 @@
 // `pnpm check:static`: the static checks of the repository: the formatting, the lint, the types,
 // the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
 // (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
-// has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`). It runs no
-// tests.
+// has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`).
 // Clippy and `cargo doc` need the files of the aula program (crates/aula-cli/dist): its build.rs stops
 // without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
 // checks build them (`pnpm build:bare`) only when they are missing.
+// The one test here is the boundary test: it takes seconds, and each change of code must pass it. The job `vitest` runs
+// only the tests of the packages that a change affects.
 // Every check runs, also after a failure. The summary names each failed check and its fix.
 // The checks run in five groups at the same time; the checks of one group run one after the other:
 // - the Rust checks that share the `target/` folder;
 // - the READMEs of the crates;
-// - the types;
+// - the types and the boundary test;
 // - the formatting, the method rule table and the lint;
 // - DIY and knip.
 // Each group keeps the output of its checks and prints it when the group ends, so the output of two
@@ -33,6 +34,8 @@ type Check = { name: string; fix: string; commands: Command[]; components?: true
 
 const root = process.cwd();
 const hasCargo = existsSync(path.join(root, "Cargo.toml"));
+const BOUNDARY_TEST = "packages/dev-scripts/test/boundary.test.ts";
+const hasBoundaryTest = existsSync(path.join(root, BOUNDARY_TEST));
 const hasRuleTable = existsSync(path.join(root, "packages/aula-method/scripts/rule-table.ts"));
 const missing = hasCargo
   ? Object.values(COMPONENT_OUTPUTS).filter((folder) => {
@@ -125,10 +128,25 @@ const knip: Check = {
   commands: [pnpm("knip")],
   components: true,
 };
+/** What each crate and package can import (imports.ts), and the other rules of the structure. */
+const boundary: Check[] = hasBoundaryTest
+  ? [
+      {
+        name: "boundary test",
+        fix: `the errors above (pnpm exec vitest run ${BOUNDARY_TEST})`,
+        commands: [{ command: "pnpm", args: ["exec", "vitest", "run", BOUNDARY_TEST], cwd: root }],
+        components: true,
+      },
+    ]
+  : [];
 /** The order of the summary. */
-const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, lint, diy, knip];
+const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, ...boundary, lint, diy, knip];
 const rustGroups: Check[][] = [rust, readmes];
-const jsGroups: Check[][] = [[typecheck], [format, ...methodRuleTable, lint], [diy, knip]];
+const jsGroups: Check[][] = [
+  [typecheck, ...boundary],
+  [format, ...methodRuleTable, lint],
+  [diy, knip],
+];
 const part = process.argv[2] ?? "all";
 const groups = { all: [...rustGroups, ...jsGroups], rust: rustGroups, js: jsGroups }[part];
 if (groups == null) throw new Error("usage: pnpm check:static [rust | js]");
