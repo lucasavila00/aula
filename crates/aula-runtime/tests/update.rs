@@ -9,8 +9,8 @@ use std::{env, fs, process, thread};
 
 use crate::tls::tls;
 use crate::{project, support};
-use aula_command::{Command, CommandName};
 use aula_runtime::Folders;
+use aula_runtime::command::{Command, CommandName};
 use rustls::{ServerConnection, StreamOwned};
 
 /// Starts a proxy that is also the server of npm: its URL, the number of its requests, and the PEM file of its authority.

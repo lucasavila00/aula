@@ -20,7 +20,7 @@ use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_command::{Command, CommandName};
+use aula_runtime::command::{Command, CommandName};
 
 let modules = BTreeMap::from([("main.js".to_owned(), text.into())]);
 let program = aula_runtime::Program {

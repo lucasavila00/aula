@@ -24,7 +24,7 @@ It starts two other programs:
 
 ### The arguments that this crate reads
 
-[`aula-command`](../aula-command) reads all the other ones.
+`command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
 
 | Arguments | What they do |
 | --- | --- |

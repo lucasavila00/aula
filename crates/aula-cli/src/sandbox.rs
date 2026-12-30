@@ -8,9 +8,9 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{fs, io, thread};
 
-use aula_command::{Command, CommandName};
 use aula_daemon::contract::{Request, Run, write};
 use aula_daemon::{Config, Limits, watch};
+use aula_runtime::command::{Command, CommandName};
 use aula_runtime::{Env, asset_cache, cdn_files};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};

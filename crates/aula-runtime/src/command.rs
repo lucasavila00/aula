@@ -4,7 +4,7 @@
 //! no I/O. The `aula` program reads its command line one time, before it starts a command. The code of the command gets the
 //! `Command` as data.
 //!
-//! The parser, the list of the commands and the help of each command come from one table (`src/table.rs`). So each
+//! The parser, the list of the commands and the help of each command come from one table (`src/command/table.rs`). So each
 //! argument error has one form and one hint: ``run `aula <command> --help` ``. The program takes `--isolation` and
 //! `--cloud` out of the arguments before `read` gets them: only the help has them.
 

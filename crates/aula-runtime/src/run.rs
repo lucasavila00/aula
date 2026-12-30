@@ -4,11 +4,11 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use aula_command::{Command, CommandName};
 use aula_diagnostic::{Diagnostic, plain};
 use serde::{Deserialize, Serialize};
 use v8::script_compiler::CompileOptions;
 
+use crate::command::{Command, CommandName};
 use crate::ffmpeg::Programs;
 use crate::host::Failure;
 use crate::hosted::Hosted;

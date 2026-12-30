@@ -8,7 +8,6 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-command.workspace = true
 aula-contract.workspace = true
 aula-runtime.workspace = true
 cached-dag.workspace = true

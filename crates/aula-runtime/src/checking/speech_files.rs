@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::types::CheckEnd;
-use aula_command::Command;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::chapters::CheckedPasses;
@@ -32,6 +31,7 @@ use super::speaking::Speaker;
 use super::{Checking, problems, say, text_of};
 use crate::Files;
 use crate::chapters::{Failed, ScriptRead, Steps, script_of};
+use crate::command::Command;
 use crate::host::{Failure, look};
 use crate::nodes::{Place, guarded};
 use crate::outside::{First, on_thread};

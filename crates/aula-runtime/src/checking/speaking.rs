@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_check::steps::ListedVideo;
-use aula_command::Command;
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
@@ -21,6 +20,7 @@ use super::Checking;
 use super::running::Progress;
 use crate::Files;
 use crate::chapters::Failed;
+use crate::command::Command;
 use crate::files::lock_files;
 use crate::host::Failure;
 use crate::hosted::Hosted;

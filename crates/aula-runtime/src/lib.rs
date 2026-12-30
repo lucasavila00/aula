@@ -16,7 +16,7 @@
 //! use std::sync::Arc;
 //! use std::time::Duration;
 //!
-//! use aula_command::{Command, CommandName};
+//! use aula_runtime::command::{Command, CommandName};
 //!
 //! # fn example(text: String, my_host: impl aula_runtime::Host + 'static) -> Result<(), aula_runtime::RunError> {
 //! let modules = BTreeMap::from([("main.js".to_owned(), text.into())]);
@@ -371,6 +371,7 @@ mod alone;
 mod chapters;
 mod checking;
 mod clips;
+pub mod command;
 mod draw;
 mod drawing;
 mod entropy;
@@ -430,7 +431,7 @@ pub use music::music;
 pub use player::write_player;
 pub use update::INSTALL_COMMAND;
 
-use aula_command::Command;
+use crate::command::Command;
 
 /// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
 /// editor.

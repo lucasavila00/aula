@@ -264,7 +264,6 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
- "aula-command",
  "aula-daemon",
  "aula-diagnostic",
  "aula-project-rules",
@@ -436,14 +435,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-command"
-version = "0.1.0"
-dependencies = [
- "aula-diagnostic",
- "serde",
-]
-
-[[package]]
 name = "aula-contract"
 version = "0.1.0"
 dependencies = [
@@ -462,7 +453,6 @@ dependencies = [
 name = "aula-daemon"
 version = "0.1.0"
 dependencies = [
- "aula-command",
  "aula-contract",
  "aula-runtime",
  "cached-dag",
@@ -627,7 +617,6 @@ dependencies = [
  "aula-caption",
  "aula-cdn",
  "aula-check",
- "aula-command",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",

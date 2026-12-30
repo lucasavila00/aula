@@ -67,9 +67,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cli": {
-    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-daemon has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory of the computer, to limit its work, and cached-dag asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
+    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it, and aula-runtime reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-daemon has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory of the computer, to limit its work, and cached-dag asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
     imports: [
-      "crates/aula-command",
       "crates/aula-daemon",
       "crates/aula-diagnostic",
       "crates/aula-project-rules",
@@ -132,22 +131,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the closed lists of aula-cloud: the states, the roles with their rights, and the names of the settings. It also has the values of git: the ids, the commits, the versions, and the files with their changes. The store writes these values, the two servers decide with them, the git server reads and writes the commits, and the web pages show them. So it is below all of these and can use none of them, and a role or a commit has one meaning in the database, in a check and on a page. It does not run git.",
     imports: [],
   },
-  "crates/aula-command": {
-    why: "It turns the arguments of `aula` into a command, and does no I/O. A wrong argument is a problem that a person or an agent must correct, so it is a report of aula-diagnostic, as each other problem that aula finds. It must not use the crates that run a command: a client can then read a command line without the runtime.",
-    imports: ["crates/aula-diagnostic"],
-  },
   "crates/aula-contract": {
     why: "It has the data that aula gives to a program that it does not call: the records for a host of its videos, and the sounds in the page that a person opens after `aula speak`. It also has the form of `aula.json`, which a host reads too. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it writes its types with aula-typescript.",
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
   "crates/aula-daemon": {
-    why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and this process does not read it again. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it divides the cores and the memory of the computer, which cached-dag reads. It lives longer than a command, so it also cleans the kept results: cached-dag knows their folders, and removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
-    imports: [
-      "crates/aula-command",
-      "crates/aula-contract",
-      "crates/aula-runtime",
-      "crates/cached-dag",
-    ],
+    why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, in the type of aula-runtime: the client reads the command line one time, and this process does not read it again. aula-runtime also runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it divides the cores and the memory of the computer, which cached-dag reads. It lives longer than a command, so it also cleans the kept results: cached-dag knows their folders, and removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
+    imports: ["crates/aula-contract", "crates/aula-runtime", "crates/cached-dag"],
   },
   "crates/aula-diagnostic": {
     why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
@@ -220,12 +210,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["crates/aula-diagnostic", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-runtime": {
-    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter, aula-voices says which voice speaks it and has the code of its language for the captions of an MP4 file, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. This crate itself plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that it names.",
+    why: "It reads the command line of `aula` and runs each command: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints, a wrong argument too. aula-narration makes the script of each chapter, aula-voices says which voice speaks it and has the code of its language for the captions of an MP4 file, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. This crate itself plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that it names.",
     imports: [
       "crates/aula-caption",
       "crates/aula-cdn",
       "crates/aula-check",
-      "crates/aula-command",
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-media",

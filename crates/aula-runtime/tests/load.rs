@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
 use crate::{steps, support};
-use aula_command::{Command, CommandName};
+use aula_runtime::command::{Command, CommandName};
 use aula_runtime::{Folders, Program};
 use serde_json::json;
 use tempfile::TempDir;

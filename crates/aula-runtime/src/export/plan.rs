@@ -1,7 +1,7 @@
 //! The plan of an export: its files, and the arguments of each ffmpeg.
 
+use crate::command::Captions;
 use aula_caption::{CaptionedVideo, srt};
-use aula_command::Captions;
 use aula_contract::{NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::Diagnostic;
 use aula_timing::timeline::{Video, VideoChapter};

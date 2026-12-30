@@ -9,8 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use aula_command::CommandName;
-
+use crate::command::CommandName;
 use crate::speech_server::Turns;
 use crate::types::found::Found;
 use crate::{Program, RunError, RunStop, lock, platform};

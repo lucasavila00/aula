@@ -8,7 +8,6 @@ use aula_check::preview::preview_end;
 use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::CheckEnd;
-use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_project_rules::paths::resolve;
@@ -17,6 +16,7 @@ use cached_dag::in_order;
 
 use super::Checking;
 use crate::chapters::{Checked, Failed, Steps, checked, of_json};
+use crate::command::Command;
 use crate::draw::{Scene, make_folder, write};
 use crate::host::remove;
 use crate::nodes::{Place, run};
