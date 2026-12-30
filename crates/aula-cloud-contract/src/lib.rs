@@ -1637,7 +1637,15 @@ data! {
         pub paragraph: String,
         /// What the newest revision that is ready says there. On the page of a video: what the revision of the page says. Null: no
         /// revision is ready.
-        pub says: Option<DraftSays>,
+        pub says: Option<RevisionSays>,
+    }
+    /// What a revision says in the place of the sentence of a comment.
+    #[derive(JsonSchema)]
+    pub struct RevisionSays {
+        /// The number of the revision.
+        pub revision: i64,
+        #[serde(flatten)]
+        pub says: DraftSays,
     }
     /// An answer to a comment, or why a person or an agent closed it or opened it again.
     #[derive(JsonSchema)]
@@ -1850,6 +1858,9 @@ data! {
         pub older: Vec<Revision>,
         /// The number of the revision of `current`.
         pub shown: Option<i64>,
+        /// The commit of the revision that a new comment on the page is about: `shown`, or the newest one when no revision is
+        /// ready.
+        pub comment_commit: String,
         pub state: DraftState,
         /// Who closed the draft. Null: it is not closed.
         pub closed: Option<DoneBy>,

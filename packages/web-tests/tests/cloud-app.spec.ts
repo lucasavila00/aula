@@ -3506,6 +3506,43 @@ test("the text of an open dialog stays when the page loads again with a new addr
   expect(await textKeys(page)).toEqual([]);
 });
 
+test("a comment on a draft is about the revision of the page where its dialog opened, also after a new revision", async ({
+  page,
+}) => {
+  const { path, component, title, button, action, open } =
+    TEXT_DIALOGS["a comment on a draft"] ?? firstOf(Object.values(TEXT_DIALOGS));
+  const comment = { ...firstOf(fourComments.comments), id: "c_1", open: true };
+  const says = { revision: 4, kind: "gone" };
+  let draft: object = { ...fourComments, comments: [], commentCommit: "a".repeat(40) };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [new URL(path, "http://app.test").pathname]: { component, props: () => draft },
+      [action]: { component, props: () => draft, sends: { status: 303, url: path } },
+    },
+    () => true,
+  );
+  const dialog = page.getByRole("dialog", { name: title });
+  await page.clock.install();
+  await page.goto(new URL(path, server.url).href);
+  await open(page, 0);
+  await dialog.getByRole("textbox").fill("Too fast.");
+  draft = { ...draft, commentCommit: "b".repeat(40), head: { title: "A new revision", description: null } };
+  await page.clock.runFor(10_000);
+  await expect(page).toHaveTitle("A new revision");
+  // The answer of the save has only the comments: revision 4 came, and the other data of the page is old.
+  draft = { ...draft, comments: [{ ...comment, place: { ...comment.place, says } }] };
+  const sent = page.waitForRequest(`**${action}`);
+  await dialog.getByRole("button", { name: button }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ commit: "a".repeat(40), text: "Too fast." });
+  await expect(dialog).toHaveCount(0);
+  const comments = page.getByRole("region", { name: "Comments", exact: true });
+  await expect(comments).toContainText("Revision 4 does not say this.");
+  await page.getByRole("button", { name: /^More about the comment of / }).click();
+  await page.getByRole("menuitem", { name: "Ask agent" }).click();
+  await expect(page.getByRole("dialog")).toContainText(", which revision 4 does not say any more.");
+});
+
 test("Sign out while a text is on its way removes the text", async ({ page }) => {
   const { path, component, props, title, button, action, open } =
     TEXT_DIALOGS["a new issue"] ?? firstOf(Object.values(TEXT_DIALOGS));

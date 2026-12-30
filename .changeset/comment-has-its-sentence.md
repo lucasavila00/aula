@@ -12,7 +12,7 @@ The prompt of **Ask agent** has the words, the sentence and the video. A comment
 
 | MCP tool before | Now |
 | --- | --- |
-| `threads` | `comments`: each comment has `text`, `revision`, `place` and `answers`. `place.says` tells what the newest revision that is ready says there |
+| `threads` | `comments`: each comment has `text`, `revision`, `place` and `answers`. `place.says` has the number of the newest revision that is ready, and what it says there |
 | `start_thread` | `write_comment`: it takes the `link` of a video of the draft with `sentence` or `seconds`. With no `link`, the comment is on the whole draft |
 | `answer` with `thread` | `answer` with `comment` |
 

@@ -30,6 +30,7 @@
   "address": "test123",
   "branch": "lucas-aula-0-43-0-1220",
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
+  "commentCommit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
   "state": "published",
   "version": 1,
   "buildErrors": [],

@@ -30,6 +30,6 @@ A comment on a draft is the talk about a change that is not published. It keeps 
 | [Its agent took it back](55-an-agent-can-undo-only-its-own-action.md) | In no list | The same |
 
 - **The place is data.** A page or an agent names the video, the sentence and the revision. The server reads the sentence from that revision and stores it. The text has only the words of the person.
-- **The revision is the one that the person watched,** also when the draft has a newer one.
-- **Nothing is stored again for a later revision.** Each page finds the sentence in the revision that it shows: the same sentence, another sentence in its place, or none. The page of the draft and the tools use the newest revision that is ready.
+- **The revision is the one that the person watched,** also when the draft has a newer one, and also when a newer one comes while the person writes. On the page of a draft, it is the revision whose videos the page shows, or the newest one when no revision is ready.
+- **Nothing is stored again for a later revision.** Each page finds the sentence in the revision that it shows: the same sentence, another sentence in its place, or none. The diff of the two revisions says which, so a sentence that is two times in a video is not mixed up. Only when the diff says that the sentence is removed, the same text at another place counts. The page of the draft and the tools use the newest revision that is ready.
 - **Nothing closes a comment by itself:** not a revision that changes or removes its sentence, and not the close of the draft. Nobody writes on a closed draft. A push opens the draft again, with its open comments.

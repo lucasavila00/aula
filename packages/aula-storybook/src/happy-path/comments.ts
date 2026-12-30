@@ -67,7 +67,7 @@ function placeAt(
     chapter,
     number,
     paragraph: before ?? text,
-    says: before == null ? { kind: "same", ...at } : { kind: "changed", text, ...at },
+    says: { revision: 3, ...(before == null ? { kind: "same", ...at } : { kind: "changed", text, ...at }) },
   };
 }
 
@@ -112,7 +112,7 @@ const howMuch = (link: string, answers: readonly CommentAnswer[]): Comment =>
       {
         ...placeAt(link, 3, 2),
         paragraph: "At Silicon Valley Bank, most of the money was above the line.",
-        says: { kind: "gone" },
+        says: { revision: 3, kind: "gone" },
       },
       "How much money was above the line at Silicon Valley Bank? One number would help.",
     ],

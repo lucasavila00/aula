@@ -6,7 +6,9 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::{Comment, CommentAnswer, CommentChange, CommentPlace, Platform};
+use aula_cloud_contract::{
+    Comment, CommentAnswer, CommentChange, CommentPlace, Platform, RevisionSays,
+};
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use aula_cloud_store::iso;
@@ -138,9 +140,10 @@ impl Server {
             // With no such build, the link id is the title.
             let title = video.map_or(&sentence.link_id, |video| &video.title).clone();
             let says = shown.map(|(revision, _)| {
-                let revision = InRevision { project, branch, revision, narrator };
+                let of = InRevision { project, branch, revision, narrator };
                 let before = texts.get(&sentence.link_id);
-                self.says(&revision, &sentence, said.get(&sentence.link_id), before)
+                let says = self.says(&of, &sentence, said.get(&sentence.link_id), before);
+                RevisionSays { revision, says }
             });
             let number = usize::try_from(sentence.number)?;
             let Sentence { link_id, chapter, paragraph, .. } = sentence;

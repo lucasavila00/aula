@@ -171,6 +171,13 @@ impl DraftNow {
         self.revisions.first().ok_or_else(|| "a draft has no revision".into())
     }
 
+    /// The revision whose videos the page shows, or the newest one when no revision is ready.
+    fn watched(&self) -> Result<&records::Revision, Failure> {
+        let ready = self.ready.as_ref().map(|(number, _)| *number);
+        let shown = self.revisions.iter().find(|(revision, _)| Some(revision.number) == ready);
+        Ok(shown.map_or(&self.newest()?.0, |(revision, _)| revision))
+    }
+
     /// The site of the newest revision, when its build passed.
     pub fn site(&self) -> Option<&SiteFile> {
         let newest = self.revisions.first()?.0.number;
@@ -290,6 +297,7 @@ pub async fn draft_page(
         org: project.org.to_string(),
         address: project.address.to_string(),
         commit: commit.to_owned(),
+        comment_commit: now.watched()?.commit.to_string(),
         shown: now.ready.as_ref().map(|(number, _)| *number),
         newest: rows.remove(0),
         older: rows,

@@ -146,6 +146,10 @@ async fn each_old_comment_keeps_its_texts_and_gets_its_revision() {
         messages(&mut now, comments).await,
         ["answered t o1 f 4", "closed f o1 f 4", "taken back t o2 t 4"]
     );
+    // No table, index, sequence or constraint has an old name.
+    let names = "SELECT name FROM (SELECT relname::TEXT AS name FROM pg_class UNION ALL SELECT conname::TEXT FROM pg_constraint)
+        WHERE name LIKE '%thread%' OR name LIKE '%draft_messages%'";
+    assert_eq!(messages(&mut now, names).await, Vec::<String>::new());
     // The server reads each action.
     let actions: Vec<Json<Action>> = sqlx::query_scalar("SELECT action FROM activity ORDER BY id")
         .fetch_all(&mut *now)

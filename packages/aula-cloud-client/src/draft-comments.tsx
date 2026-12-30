@@ -112,30 +112,27 @@ function didOf({ did, revision }: CommentAnswer): string | null | undefined {
   return revision == null ? "closed it" : `closed it in revision ${String(revision)}`;
 }
 
-/** What the revision `revision`, which the page shows, says at the place of a comment of the revision `watched`. */
-function sentenceOf(
-  { paragraph, says }: CommentPlace,
-  watched: number,
-  revision: number | null | undefined,
-): FeedbackSentence {
-  const now = `Revision ${String(revision)}`;
+/** What the video says at the place of a comment of the revision `watched`. */
+function sentenceOf({ paragraph, says }: CommentPlace, watched: number): FeedbackSentence {
   if (says?.kind === "changed") {
     return {
       kind: "changed",
       before: { name: `Revision ${String(watched)}`, text: paragraph },
-      after: { name: now, text: says.text },
+      after: { name: `Revision ${String(says.revision)}`, text: says.text },
     };
   }
-  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: now } : { kind: "says", text: paragraph };
+  return says?.kind === "gone"
+    ? { kind: "gone", text: paragraph, by: `Revision ${String(says.revision)}` }
+    : { kind: "says", text: paragraph };
 }
 
-/** The video and the sentence of a comment. The row plays the revision of the page at the sentence. */
-function placeOf({ place, revision: watched }: Comment, revision: number | null | undefined): Feedback["place"] {
+/** The video and the sentence of a comment. The row plays the revision of `says` at the sentence. */
+function placeOf({ place, revision }: Comment): Feedback["place"] {
   if (place == null) return null;
   const at = place.says == null || place.says.kind === "gone" ? null : place.says;
   return {
     video: { title: place.title, seconds: at?.seconds, href: at?.link },
-    sentence: sentenceOf(place, watched, revision),
+    sentence: sentenceOf(place, revision),
   };
 }
 
@@ -143,19 +140,18 @@ function placeOf({ place, revision: watched }: Comment, revision: number | null 
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { org, address, branch, commit, comments, takesComment },
-  revision,
+  draft: { org, address, branch, commentCommit, comments, takesComment },
   belowVideo,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commit" | "comments" | "takesComment">;
-  /** The number of the revision that the page shows. Null: no revision is ready. */
-  readonly revision: number | null | undefined;
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commentCommit" | "comments" | "takesComment">;
   /** On the page of a video of the draft: the speech balloon of the video writes a comment. */
   readonly belowVideo: boolean;
 }) {
   const [starting, setStarting] = useState(false);
+  /** The commit of the page when the dialog opened: a new revision can come while the person writes. */
+  const [watched, setWatched] = useState(commentCommit);
   const {
     search,
     value: view,
@@ -187,7 +183,7 @@ export function DraftComments({
     });
     const askAgent = {
       name: "Ask agent",
-      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment, revision)),
+      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment)),
     };
     return {
       name: `the comment of ${comment.person}`,
@@ -200,7 +196,7 @@ export function DraftComments({
     org,
     address,
     revision: comment.revision,
-    place: placeOf(comment, revision),
+    place: placeOf(comment),
     answers: comment.answers.map((answer) => ({ ...textOf(answer), kind: "text", did: didOf(answer) })),
     menu: takesComment ? menuOf(comment) : null,
   });
@@ -221,7 +217,14 @@ export function DraftComments({
         }}
       >
         {takesComment && !belowVideo && (
-          <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
+          <Button
+            ref={start}
+            variant="secondary"
+            onClick={() => {
+              setWatched(commentCommit);
+              setStarting(true);
+            }}
+          >
             New comment
           </Button>
         )}
@@ -240,7 +243,7 @@ export function DraftComments({
       {dialog}
       <NewCommentDialog
         capabilities={capabilities}
-        draft={{ org, address, branch, commit }}
+        draft={{ org, address, branch, commit: watched }}
         open={starting}
         onOpenChange={setStarting}
       />

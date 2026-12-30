@@ -1303,6 +1303,7 @@ export function Branch({
   newest,
   older,
   shown,
+  commentCommit,
   state,
   closed,
   version,
@@ -1471,8 +1472,7 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch, commit, comments, takesComment }}
-              revision={shown}
+              draft={{ org, address, branch, commentCommit, comments, takesComment }}
               belowVideo={false}
             />
           ) : view === "issues" ? (
@@ -2408,8 +2408,14 @@ export function Video({
               <DraftComments
                 capabilities={capabilities}
                 codeMode={bar.codeMode}
-                draft={{ org, address, branch: draft, commit: video.commit, comments, takesComment: takes != null }}
-                revision={bar.draft?.revision?.number}
+                draft={{
+                  org,
+                  address,
+                  branch: draft,
+                  commentCommit: video.commit,
+                  comments,
+                  takesComment: takes != null,
+                }}
                 belowVideo
               />
               <DraftVideoIssues
@@ -2437,6 +2443,7 @@ export function Video({
           onOpenChange={setWriting}
         />
       ) : (
+        // The URL has the revision: its commit is always the same.
         <NewCommentDialog
           capabilities={capabilities}
           draft={{ org, address, branch: draft, commit: video.commit }}
