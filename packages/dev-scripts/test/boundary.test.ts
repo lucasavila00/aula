@@ -193,7 +193,7 @@ test("the check sees the uses of the crates and the packages", () => {
   expect(all).toContain("crates/aula-render -> crates/aula-stage (tests)");
   expect(all).toContain("packages/aula-cli -> packages/aula-project (imports)");
   expect(all).toContain("packages/aula-player -> packages/aula-project (tests)");
-  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine (imports)");
+  expect(all).toContain("packages/aula-cloud-client -> packages/aula-contract (imports)");
   expect(all).toContain("fixtures -> examples (imports)");
 });
 

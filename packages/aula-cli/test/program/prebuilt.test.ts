@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 
 import type { SiteList } from "aula-engine";
-import { type ChapterSound, type PlayerVideo, type SavedScene, type VideoTimes } from "aula-engine/contract";
+import { type ChapterSound, type PlayerVideo, type SavedScene, type VideoTimes } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 

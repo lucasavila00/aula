@@ -1,6 +1,6 @@
 //! The pages and the actions of an install, with no build.
 
-use aula_cloud_contract::Right;
+use aula_cloud_values::Right;
 use std::fs;
 use std::future::ready;
 use std::iter;

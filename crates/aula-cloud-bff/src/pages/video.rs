@@ -19,12 +19,13 @@ use aula_cloud_contract::{
     ClosedIssues, DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, NextVideo, PageHead, ProjectPath,
     REVISION_VIDEO, RevisionVideoPath, RevisionVideoQuery, SITE_FILE, Share, SiteFilePath,
     TopBarData, TopBarDraft, TopBarUp, VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath,
-    VideoProps, VideoQuery, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
+    VideoProps, VideoQuery, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
 use aula_cloud_git_values::CommitId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
 use aula_cloud_store::stored::SiteFile;
+use aula_cloud_values::Visibility;
 use aula_contract::{SiteVideo, SnapshotVideo};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;

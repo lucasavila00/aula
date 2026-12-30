@@ -1,6 +1,6 @@
 //! The actions of persons and agents: the rows of the table `activity`.
 
-use aula_cloud_contract::{Platform, Role, Visibility};
+use aula_cloud_values::{Platform, Role, Visibility};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};

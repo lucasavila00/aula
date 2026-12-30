@@ -3,7 +3,6 @@
 use std::pin::pin;
 use std::time::Duration;
 
-use aula_cloud_contract::AgentSetup;
 use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::config::Secrets;
@@ -13,6 +12,7 @@ use aula_cloud_store::settings::Settings;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Failure, LONGEST, Refused, Store, open_database};
+use aula_cloud_values::AgentSetup;
 use aula_contract::NarrationLanguage;
 use serde_json::json;
 use sqlx::types::Json;

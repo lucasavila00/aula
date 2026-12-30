@@ -8,7 +8,6 @@ import {
   type ChapterRead,
   type ChapterStep,
   type Diagnostic,
-  type Either,
   fault,
   type Host,
   type PreviewDrawn,
@@ -16,6 +15,7 @@ import {
   type SceneFile,
   type DrawingAnswer,
 } from "aula-engine";
+import type { Either } from "aula-either";
 
 /** What a step on a chapter gives, and its files. */
 export interface ChapterMade {

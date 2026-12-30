@@ -2,7 +2,7 @@
 // does not delete it (ADR 48). One key of the `localStorage` holds the text of one box of one person. An error of the
 // storage goes up.
 
-import { parseJson } from "aula-engine/errors";
+import { parseJson } from "aula-either";
 
 import parse from "../generated/texts/parser.js";
 

@@ -8,7 +8,8 @@
 
 import { Parsers } from "aula-engine/parsers";
 import type { PageData } from "aula-engine/site";
-import { PAGE_DATA_ID, parseJson } from "aula-engine";
+import { PAGE_DATA_ID } from "aula-engine";
+import { parseJson } from "aula-either";
 import { printErrors } from "@beff/client";
 
 /** The data of the page `document`, with the URL of the weight file absolute: a relative URL is resolved

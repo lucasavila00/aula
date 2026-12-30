@@ -1,7 +1,6 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
 use aula_diagnostic::Diagnostic;
-use aula_script::narration;
 use aula_spoken::ipa;
 use aula_voice_g2p::neural::{NeuralG2p, Reading, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
@@ -77,16 +76,6 @@ impl FrontEnd {
         spoken: &[&str],
     ) -> Vec<crate::sentences::LongSentence> {
         crate::sentences::too_long(written, &crate::lexicon::heard(spoken, self))
-    }
-
-    /// The characters a second of this front end's aula-voice estimate.
-    #[must_use]
-    pub fn chars_per_second(self) -> f64 {
-        match self {
-            FrontEnd::Portuguese => narration::PT_CHARS_PER_SECOND,
-            FrontEnd::Spanish => narration::ES_CHARS_PER_SECOND,
-            FrontEnd::British => narration::CHARS_PER_SECOND,
-        }
     }
 }
 

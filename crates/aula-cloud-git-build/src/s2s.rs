@@ -3,7 +3,6 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_cloud_contract::InstallSetting;
 use aula_cloud_git_values::RepositoryId;
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
@@ -13,6 +12,7 @@ use aula_cloud_s2s_contract::{
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
+use aula_cloud_values::InstallSetting;
 use aula_diagnostic::causes;
 use aula_git_server::{FileLimit, Head, Host, Push};
 use axum::body::Body;

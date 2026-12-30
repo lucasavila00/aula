@@ -15,6 +15,7 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/diy": "^0.0.39",
+    "aula-either": "workspace:*",
     "aula-engine": "workspace:*"
   },
   "devDependencies": {

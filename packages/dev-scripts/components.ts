@@ -1,10 +1,9 @@
-// The folder that `engine-build.ts` writes, and the files and npm packages that its output comes from. CI
-// caches this folder under a key made from these inputs (`components-cache.ts`), so the build and the cache cannot
-// name different folders.
+// The folders that `pnpm build:engine` writes with cargo, and the files and npm packages that their files come from. CI
+// caches these folders under a key made from these inputs (`components-cache.ts`).
 import { createHash } from "node:crypto";
 
-/** The folder of the output of the engine build, from the root of the checkout. */
-export const COMPONENTS = "packages/aula-engine/src/generated";
+/** The folders of the output: of the engine build, and of the build of the contracts. From the root of the checkout. */
+export const COMPONENTS = ["packages/aula-engine/src/generated", "packages/aula-contract/src/generated"] as const;
 
 /** The files that the components come from, as globs from the root of the checkout. */
 export const COMPONENT_INPUTS = [
@@ -14,15 +13,18 @@ export const COMPONENT_INPUTS = [
   "rust-toolchain.toml",
   ".cargo/config.toml",
   "packages/aula-engine/scripts/engine-build.ts",
-  "packages/aula-engine/scripts/components.ts",
   "packages/aula-engine/scripts/built-files.ts",
   "packages/aula-engine/scripts/rust-licenses.ts",
   "packages/aula-engine/licenses/**",
   "packages/aula-engine/beff.json",
   "packages/aula-engine/src/parsers.ts",
+  "packages/aula-contract/scripts/build.ts",
+  "packages/aula-contract/beff.json",
+  "packages/aula-contract/src/parsers.ts",
+  "packages/dev-scripts/components.ts",
 ] as const;
 
-/** The npm packages that the engine build uses (`engine-build.ts`). The key has their locked
+/** The npm packages that the two builds use. The key has their locked
  * versions and those of all their dependencies, not the whole `pnpm-lock.yaml`: a change of
  * another package does not build the components again. */
 export const COMPONENT_PACKAGES = ["@beff/cli", "@bytecodealliance/jco", "@bytecodealliance/jco-transpile"] as const;

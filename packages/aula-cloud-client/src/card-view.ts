@@ -4,7 +4,7 @@
 // player. The video is the purpose of the card: the row is thin at each width, and nothing else takes
 // space. When the person presses the write button of the player, a text box of the same height is in the place of
 // the row, until they send the text to the chat or cancel. The view has the actions that a host gives it; it does no JSON-RPC itself.
-import type { PlayerMessage, Paragraph } from "aula-engine/contract";
+import type { PlayerMessage, Paragraph } from "aula-contract";
 import { iconHtml } from "aula-ui/icon-html";
 
 import { placeOf, startOf } from "./clock.ts";

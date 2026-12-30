@@ -19,7 +19,6 @@ aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-scene.workspace = true
 aula-texture.workspace = true
-aula-narration.workspace = true
 aula-script.workspace = true
 aula-contract.workspace = true
 serde_json.workspace = true

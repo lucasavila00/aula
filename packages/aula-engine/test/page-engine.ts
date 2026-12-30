@@ -10,7 +10,8 @@ import path from "node:path";
 import { Capabilities } from "@beff/diy";
 
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
-import { type Either, Problems } from "../src/errors.ts";
+import { Problems } from "../src/errors.ts";
+import type { Either } from "aula-either";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
 import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
 import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";

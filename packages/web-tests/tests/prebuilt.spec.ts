@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { expect } from "@playwright/test";
-import type { VideoTimes } from "aula-engine/contract";
+import type { VideoTimes } from "aula-contract";
 
 import { SPINNER_DELAY_MS } from "@beff/aula-player/skeleton";
 import { press, twiceSpeed } from "../controls.ts";

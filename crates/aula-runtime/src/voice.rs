@@ -124,8 +124,7 @@ impl Narrator {
     /// The narration script of `text`. The title and the chapters are read at the same time. `place` is that of the video. A text
     /// that is too long is an error at once: a voice never gets it.
     pub async fn script(&self, place: Place, text: &Arc<VideoText>) -> Result<Script, Failed> {
-        let front_end = FrontEnd::of(self.voice.language);
-        text.check_length(front_end)?;
+        text.check_length(self.voice.language)?;
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
         let lexicon = Arc::new(Lexicon::default());
         let read = async |part| {
@@ -134,7 +133,7 @@ impl Narrator {
             run!(self.runner, place, ReadScript { text, part, lexicon })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
-        Ok(text.script(parts, front_end))
+        Ok(text.script(parts, FrontEnd::of(self.voice.language)))
     }
 
     /// Waits for the model files of the speech.

@@ -1,13 +1,14 @@
 //! The runs: those of the lists, the one that a person or an agent names by its number, and their pages.
 //! `aula_cloud_store::runs` stops a run and moves it, and `aula_cloud_store::tasks` retries its build or its download.
 
-use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery, RunState};
+use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery};
 use aula_cloud_store::downloads::{Options, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{Run, RunId, why};
 use aula_cloud_store::tasks::TaskId;
+use aula_cloud_values::RunState;
 use chrono::{DateTime, Utc};
 
 use crate::answer::Failure;

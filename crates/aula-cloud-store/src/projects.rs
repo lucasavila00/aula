@@ -5,8 +5,8 @@
 //! | `ProjectId` | A UUID: the key of a project in the database and in the files. It never changes. It has no `Display`: it goes in no URL and in no text for a person or an agent. |
 //! | `Address` | The part of a URL that names a project. A project has one or more, and one is the main one: the app writes its links with it. |
 
-use aula_cloud_contract::{DoneBy, Visibility};
 use aula_cloud_git_values::{RepositoryId, is_name};
+use aula_cloud_values::{DoneBy, Visibility};
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;

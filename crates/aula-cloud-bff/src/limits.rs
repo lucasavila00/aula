@@ -3,10 +3,11 @@
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{InstallSetting, PlanPeriod, PlanUse};
+use aula_cloud_contract::{PlanPeriod, PlanUse};
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::settings::Settings;
+use aula_cloud_values::InstallSetting;
 use aula_contract::Dollars;
 use chrono::{DateTime, TimeDelta, Utc};
 

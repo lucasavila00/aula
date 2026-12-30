@@ -23,7 +23,7 @@ import {
   PLAYS,
   type Start,
   START_ID,
-} from "aula-engine/contract";
+} from "aula-contract";
 import { VIEWS } from "aula-engine";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 

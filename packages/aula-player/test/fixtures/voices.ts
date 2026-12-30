@@ -1,6 +1,6 @@
 // The voices and the mix of the music in the tests of the page.
 import type { BedMix, NarrationLanguage } from "aula-engine";
-import type { PlayerVoice } from "aula-engine/contract";
+import type { PlayerVoice } from "aula-contract";
 
 import { reduce, startState, type UiState } from "../../src/ui/state.ts";
 

@@ -7,7 +7,7 @@
 
 import { type ViewName, VIEWS } from "aula-engine";
 
-import type { Paragraph } from "aula-engine/contract";
+import type { Paragraph } from "aula-contract";
 
 /** The place of a URL: its video (null: the list) and its view. */
 export interface Place {

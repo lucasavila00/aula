@@ -3,7 +3,7 @@
 // (asset-cache.ts). A page that is not a secure context (for
 // example a site on a LAN address over http) has no SubtleCrypto: it does not check.
 
-import type { Either } from "aula-engine";
+import type { Either } from "aula-either";
 
 const hex = (digest: ArrayBuffer): string =>
   [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");

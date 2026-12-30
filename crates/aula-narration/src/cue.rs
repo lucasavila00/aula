@@ -1,9 +1,9 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
-use aula_script::narration::Spoken;
 use aula_script::pace::{self, SentenceClock};
 use aula_sound::loudness::{Levels, levels};
+use aula_timing::narration::Spoken;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

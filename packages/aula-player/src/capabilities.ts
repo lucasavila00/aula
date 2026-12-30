@@ -7,7 +7,8 @@
 // a video.
 
 import type { Capabilities, Capability } from "@beff/diy";
-import type { Assets, BedMix, Either, Listing, RunStorageCapability } from "aula-engine";
+import type { Assets, BedMix, Listing, RunStorageCapability } from "aula-engine";
+import type { Either } from "aula-either";
 import type { HttpCapability } from "aula-engine/capability";
 import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";

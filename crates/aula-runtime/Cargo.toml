@@ -28,7 +28,6 @@ aula-project-rules.workspace = true
 aula-render.workspace = true
 aula-results.workspace = true
 aula-scene.workspace = true
-aula-script.workspace = true
 aula-site.workspace = true
 aula-sounds-page.workspace = true
 aula-speech.workspace = true

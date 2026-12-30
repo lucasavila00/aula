@@ -19,6 +19,7 @@
     "@beff/aula-cli": "workspace:*",
     "@beff/aula-player": "workspace:*",
     "aula-cloud-client": "workspace:*",
+    "aula-contract": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-storybook": "workspace:*",
     "aula-ui": "workspace:*",

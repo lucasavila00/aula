@@ -1,11 +1,7 @@
-// aula errors. A failure that goes up to the top is thrown where it happens, with its message
-// and fix (`fault`), or is the library's own error; nothing between it and the top-level handler
-// of the process touches it. A failure that a caller handles is an `Either` that the function
-// that finds it returns, and the caller branches on it.
+// The errors of the engine, each with a diagnostic. A failure that goes up to the top is thrown where it happens, with its
+// message and fix (`fault`), or is the library's own error; nothing between it and the top-level handler
+// of the process touches it. A failure that a caller handles is an `Either` (aula-either).
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
-
-/** A failure (`Left`) or a value (`Right`): fp-ts's layout, narrowed by `_tag`. */
-export type Either<E, A> = { _tag: "Left"; left: E } | { _tag: "Right"; right: A };
 
 /** True for a diagnostic of the engine. */
 export function isDiagnostic(value: unknown): value is Diagnostic {
@@ -73,26 +69,4 @@ export function aulaError(
 /** Throws a AulaError with `message` and an optional hint: the fix. */
 export function fault(message: string, hint?: string | null | undefined, cause?: Error | null | undefined): never {
   throw aulaError(message, hint, cause);
-}
-
-/** `text` as JSON, or `Left` with the `SyntaxError` of bad JSON: `JSON.parse` reports bad JSON
- * only by a throw, and this is its one adapter. Any other error goes up. */
-export function parseJson(text: string): Either<SyntaxError, unknown> {
-  try {
-    return { _tag: "Right", right: JSON.parse(text) };
-  } catch (error: unknown) {
-    if (error instanceof SyntaxError) return { _tag: "Left", left: error };
-    throw error;
-  }
-}
-
-/** `running` as an Either, at once: `Left` with its error. For work that starts before the caller
- * knows if it needs the result (the clock of the cues during the order pass): the failure
- * has a handler from the start, so a result that the caller drops is never an unhandled
- * rejection. A caller that reads the result throws the `Left` again. */
-export function settled<T>(running: Promise<T>): Promise<Either<unknown, T>> {
-  return running.then(
-    (right): Either<unknown, T> => ({ _tag: "Right", right }),
-    (left: unknown): Either<unknown, T> => ({ _tag: "Left", left }),
-  );
 }

@@ -14,7 +14,7 @@ import { HTMLHandler } from "mathjax-full/js/handlers/html/HTMLHandler.js";
 import { TeX } from "mathjax-full/js/input/tex.js";
 import { SVG } from "mathjax-full/js/output/svg.js";
 
-import type { Either } from "./errors.ts";
+import type { Either } from "aula-either";
 import type { FaceStyle, Glyph, ShapedText } from "./generated/interfaces/aula-engine-engine.js";
 import { BaseConfiguration } from "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import { AmsConfiguration } from "mathjax-full/js/input/tex/ams/AmsConfiguration.js";

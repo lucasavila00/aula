@@ -25,6 +25,7 @@ use std::time::Duration;
 use aula_cloud_s2s_contract::{AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::{Failure, random};
+use aula_cloud_values::SpeechResult;
 use aula_contract::{
     Dollars, NarrationLanguage, SPEECH_COST, ServerVoice, ServerVoices, SpeechRequest, WordSounds,
 };
@@ -143,24 +144,6 @@ enum Found {
     Kept(Vec<u8>),
     /// The sentence has its turn, and gives its answer later.
     New(JoinHandle<Result<Answer, Failure>>),
-}
-
-/// The column `result` of `speech_calls`.
-#[derive(Clone, Copy)]
-enum Outcome {
-    New,
-    Cached,
-    Failed,
-}
-
-impl Outcome {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::New => "new",
-            Self::Cached => "cached",
-            Self::Failed => "failed",
-        }
-    }
 }
 
 /// What the name of a sentence comes from.
@@ -441,7 +424,7 @@ async fn sentence(
     let version = match server.speech.known(voice).await {
         Ok(known) => known.voice.voice.version,
         Err(refusal) => {
-            record(&server, &asker, &request, Outcome::Failed, Dollars::ZERO).await?;
+            record(&server, &asker, &request, SpeechResult::Failed, Dollars::ZERO).await?;
             return Ok(Err(refusal));
         }
     };
@@ -458,7 +441,7 @@ async fn sentence(
     match found {
         // The install paid for it before.
         Some(Found::Kept(body)) => {
-            record(&server, &asker, &request, Outcome::Cached, Dollars::ZERO).await?;
+            record(&server, &asker, &request, SpeechResult::Cached, Dollars::ZERO).await?;
             Ok(Ok(SpeechAnswer { body, cost: Some(Dollars::ZERO) }))
         }
         Some(Found::New(making)) => making.await?,
@@ -510,14 +493,14 @@ async fn make(
             let kept =
                 tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await;
             // Before the error of the disk: the speech server took the money.
-            record(&server, &asker, &request, Outcome::New, cost).await?;
+            record(&server, &asker, &request, SpeechResult::New, cost).await?;
             Ok(Ok(SpeechAnswer { body: kept??, cost: Some(cost) }))
         }
         Err(refused) => {
             let again = [StatusCode::ACCEPTED, StatusCode::TOO_MANY_REQUESTS];
             if !again.iter().any(|status| status.as_u16() == refused.status) {
                 let cost = refused.cost.unwrap_or(Dollars::ZERO);
-                record(&server, &asker, &request, Outcome::Failed, cost).await?;
+                record(&server, &asker, &request, SpeechResult::Failed, cost).await?;
             }
             Ok(Err(refused))
         }
@@ -538,7 +521,7 @@ async fn record(
     server: &GitBuild,
     asker: &Asker,
     SpeechRequest { voice, text, .. }: &SpeechRequest,
-    outcome: Outcome,
+    result: SpeechResult,
     cost: Dollars,
 ) -> Result<(), Failure> {
     // Postgres has no text with this character.
@@ -552,7 +535,7 @@ async fn record(
             id.key(),
             voice,
             text,
-            outcome.name(),
+            result.name(),
             cost,
         ),
         Asker::Person { org, person } => sqlx::query!(
@@ -562,7 +545,7 @@ async fn record(
             person,
             voice,
             text,
-            outcome.name(),
+            result.name(),
             cost,
         ),
     };

@@ -12,7 +12,7 @@ import {
   type Paragraph,
   type ShownView,
   type Writing,
-} from "aula-engine/contract";
+} from "aula-contract";
 
 import type { AskVersion } from "./new-version.ts";
 

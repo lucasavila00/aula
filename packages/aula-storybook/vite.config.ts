@@ -4,7 +4,7 @@
 // aula-ui. Vendored Kumo is not compiled.
 import { CLASSES as PLAYER_CLASSES } from "@beff/aula-player/classes";
 import { CLASSES as CLOUD_CLASSES } from "aula-cloud-client/classes";
-import { reactCompiler } from "aula-engine/web";
+import { reactCompiler } from "bundle-tools/web";
 import { stylesheet } from "aula-ui/stylesheet";
 import { defineConfig, type Plugin } from "vite";
 
