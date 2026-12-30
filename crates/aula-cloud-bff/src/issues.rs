@@ -59,16 +59,21 @@ impl Sentence {
     }
 
     /// The place in `video` that has the sentence now, and what it says. `before` is the same video in a build that says the
-    /// sentence: the diff of the two says which sentence is in its place, also when the video says the same text two times.
-    /// The same text at another place is the sentence only when the diff has it as removed. `None`: the sentence is gone.
+    /// sentence. The sentence is where its text is, also after a move. With no such text, it is the one that the diff of the
+    /// two builds has in its place. When `before` says the text two or more times, the diff is first: the text alone does not
+    /// say which one it is. `None`: the sentence is gone.
     fn now(
         &self,
         before: Option<&SnapshotVideo>,
         video: &SnapshotVideo,
     ) -> Option<(Place, String)> {
         let instead =
-            before.and_then(|before| paragraph_instead(before, self.find(before)?, video));
-        instead.or_else(|| Some((self.find(video)?, self.paragraph.clone())))
+            || before.and_then(|before| paragraph_instead(before, self.find(before)?, video));
+        let same = || Some((self.find(video)?, self.paragraph.clone()));
+        let times = before.map_or(0, |before| {
+            paragraphs(before).iter().filter(|(_, text)| *text == self.paragraph).count()
+        });
+        if times > 1 { instead().or_else(same) } else { same().or_else(instead) }
     }
 }
 
