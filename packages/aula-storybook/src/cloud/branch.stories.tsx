@@ -52,6 +52,7 @@ import {
   designSeveral,
 } from "./fixtures.ts";
 import { draft, draftInReview, draftNoComment, draftTenIssues, published } from "../happy-path/data.ts";
+import { barOf } from "../happy-path/roles.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";
 import { realDraftPassed, realDraftPublished } from "./real.ts";
@@ -261,3 +262,7 @@ export const PlainRevisionsArchived: Story = { args: draftArchivedPlain, play: s
 export const RevisionsCodeMode: Story = { args: draftManyRevisions, play: showTab(/^Revisions$/) };
 /** The warnings are only in code mode. */
 export const PlainWarnings: Story = { args: draftWarningsPlain };
+
+/** The same page for a reader, who only writes comments, and for a writer. */
+export const Reader: Story = { args: { ...draft, bar: { ...draft.bar, ...barOf("reader") } }, play: showComments };
+export const Writer: Story = { args: { ...draft, bar: { ...draft.bar, ...barOf("writer") } }, play: showComments };

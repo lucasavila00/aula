@@ -1220,16 +1220,19 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     assert_eq!(install.read("/acme").await, welcome);
 }
 
-/// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
+/// A writer opens the settings and changes the name and the address. The rest is for an organization admin.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_settings_of_a_project() {
     const PAGE: &str = "/acme/projects/finance/settings";
     let install = Install::new().await;
     install.create("finance").await;
     install.sign_in("bruno").await;
-    for (person, level) in [("ana", "admin"), ("bruno", "write")] {
+    for (person, archives) in [("ana", true), ("bruno", false)] {
         let (component, props) = install.page_of(person, PAGE).await;
-        assert_eq!((&*component, &props["bar"]["level"]), ("ProjectSettings", &json!(level)));
+        let rights = props["bar"]["rights"].as_array().unwrap();
+        assert_eq!(component, "ProjectSettings");
+        assert!(rights.contains(&json!("renameProject")));
+        assert_eq!(rights.contains(&json!("archiveProject")), archives);
         assert_eq!(props["app"], "http://app.test/acme");
         assert_eq!(props["project"]["visibility"], "private");
     }
@@ -1278,7 +1281,9 @@ async fn only_an_admin_makes_a_project_public() {
     let body = |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": "/acme/projects/finance" });
     let (status, page) =
         install.act_of("bruno", "project/visibility", body("public-unlisted")).await;
-    let why = json!("Only an organization admin can change who watches a project.");
+    let why = json!(
+        "The role Admin is necessary to change who watches a project. An organization admin can give it."
+    );
     assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
     assert_eq!(
         install.page("/acme/projects/finance").await.1["project"]["visibilitySet"],

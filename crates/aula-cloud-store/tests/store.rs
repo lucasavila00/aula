@@ -375,6 +375,59 @@ async fn the_activity_of_the_install_keeps_the_admins_that_it_named() {
     assert_eq!(known, 0);
 }
 
+/// Each organization gets one owner, and the one of the setting **New people join** keeps to add everyone who signs in.
+#[tokio::test]
+async fn the_migration_gives_each_organization_one_owner() {
+    let databases = Databases::new().await;
+    let url = databases.url("060");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(13, &mut old).await.unwrap();
+    // The account of Ana is the oldest one, and that of Dora is the newest one.
+    let rows = "
+        INSERT INTO people (id, email, created_at) VALUES
+          ('ana', 'ana@example.com', '2026-01-01'), ('bruno', 'bruno@example.com', '2026-01-02'),
+          ('carl', 'carl@example.com', '2026-01-03'), ('dora', 'dora@example.com', '2026-01-04');
+        INSERT INTO orgs (id, name) VALUES ('1', 'made'), ('2', 'set'), ('3', 'config'), ('4', 'empty');
+        INSERT INTO members (org, person, level, level_by, level_at)
+        SELECT orgs.id, person, level, level_by, CASE WHEN level_by IS NOT NULL THEN now() END
+        FROM orgs JOIN (VALUES
+          ('made', 'ana', 'write', NULL), ('made', 'bruno', 'admin', 'dora'), ('made', 'dora', 'admin', NULL),
+          ('set', 'ana', 'write', 'carl'), ('set', 'carl', 'admin', 'dora'), ('set', 'dora', 'admin', 'carl'),
+          ('config', 'bruno', 'write', NULL), ('config', 'carl', 'write', NULL)
+        ) AS rows (name, person, level, level_by) ON rows.name = orgs.name;
+        UPDATE settings SET auto_join_org = (SELECT id FROM orgs WHERE name = 'set');
+    ";
+    sqlx::raw_sql(rows).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let roles =
+        "SELECT name || ': ' || person || ' ' || role FROM members JOIN orgs ON orgs.id = org
+                 ORDER BY orgs.id, person";
+    let roles: Vec<String> = sqlx::query_scalar(roles).fetch_all(&database).await.unwrap();
+    assert_eq!(
+        roles,
+        [
+            // Dora made it: nobody set her role.
+            "made: ana writer",
+            "made: bruno admin",
+            "made: dora owner",
+            // Nobody knows who made it: the admin with the oldest account.
+            "set: ana writer",
+            "set: carl owner",
+            "set: dora admin",
+            // Only the config file named an admin: the member with the oldest account.
+            "config: bruno owner",
+            "config: carl writer",
+        ]
+    );
+    let joins = "SELECT name, auto_join FROM orgs WHERE auto_join IS NOT NULL";
+    let joins: Vec<(String, String)> = sqlx::query_as(joins).fetch_all(&database).await.unwrap();
+    assert_eq!(joins, [("set".to_owned(), "writer".to_owned())]);
+    let can = "SELECT can_auto_join FROM settings";
+    assert!(sqlx::query_scalar::<_, bool>(can).fetch_one(&database).await.unwrap());
+}
+
 /// The values of the migration: those of the example files of the release before.
 #[tokio::test]
 async fn an_install_starts_with_the_settings_of_the_migration() {

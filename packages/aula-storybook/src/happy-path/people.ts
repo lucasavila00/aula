@@ -32,7 +32,11 @@ export const longPeople: PeopleProps = {
     items: [
       person(LONG_PERSON, "owner"),
       ...Array.from({ length: 9 }, (_, at) =>
-        person(`person-${String(at + 1)}@acme.test`, "writer", at === 0 ? LONG_PERSON : null),
+        person(
+          `person-${String(at + 1)}@acme.test`,
+          at === 2 ? "admin" : at % 3 === 1 ? "reader" : "writer",
+          at < 3 ? LONG_PERSON : null,
+        ),
       ),
     ],
     total: 34,

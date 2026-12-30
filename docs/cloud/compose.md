@@ -22,7 +22,14 @@ docker compose up
 
 The first start downloads the images and the voices. The app is ready when the log says `aula-cloud is ready at http://localhost:8787`.
 
-## 2. Watch the sample videos
+## 2. Make the organization
+
+1. Open `http://localhost:8787`, and sign in as `alice`, with the password `alice`.
+2. In the menu of the profile, select **Install Admin Panel**. Turn on **People can make organizations** and **Organizations can add everyone who signs in**, and select **Save**.
+3. Open `http://localhost:8787` again, select **Create organization**, and write the name `Acme` and the address `acme`. The sample videos need this address.
+4. On the page **Settings** of the organization, choose **As Writer** in **Everyone who signs in joins**.
+
+## 3. Watch the sample videos
 
 In another terminal, in the same folder:
 
@@ -39,11 +46,11 @@ Open the link of a video, and sign in:
 | `alice` | `alice` |
 | `bob` | `bob` |
 
-`alice` is an admin of the organization, `Acme`, and `bob` is not ([the levels](install.md#the-levels)).
+`alice` is the owner of the organization, and `bob` is a writer ([the roles](install.md#the-roles)).
 
 All the projects are at `http://localhost:8787/acme`.
 
-## 3. Connect Claude Code
+## 4. Connect Claude Code
 
 ```bash
 claude mcp add --transport http --scope user aula-cloud-local http://localhost:8787/mcp
@@ -55,7 +62,7 @@ Then sign in:
 2. Select `aula-cloud-local`, then **Authenticate**.
 3. In the browser, click **Allow**. If the page asks for it, sign in as `alice`.
 
-## 4. Make a video
+## 5. Make a video
 
 Start `claude` in a new, empty folder, and ask:
 

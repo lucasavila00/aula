@@ -318,7 +318,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 6] {
             [stranger, passed, passed, passed, passed, open(public)]
         }
         Who::Person => {
-            assert_eq!(route.kind, Kind::Page, "{:?}", route.name);
+            assert_ne!(route.kind, Kind::Action, "{:?}", route.name);
             [SIGN_IN, passed, passed, passed, passed, NONE]
         }
         Who::EachRole => {

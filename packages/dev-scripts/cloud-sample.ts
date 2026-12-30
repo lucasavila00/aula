@@ -1,5 +1,5 @@
 // `node packages/dev-scripts/cloud-sample.ts`: puts two sample videos in the aula-cloud of compose.yaml,
-// and prints their links. Run it after `docker compose up`, in a clone of this repository. It needs Node 24.4 or later and git,
+// and prints their links. Run it in a clone of this repository, after the steps 1 and 2 of docs/cloud/compose.md. It needs Node 24.4 or later and git,
 // and no `pnpm install`.
 //
 // The sample is fixtures/first-video two times, with a voice of the speech server and with the voice of aula, in one draft
@@ -19,7 +19,7 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const APP = "http://localhost:8787";
-/** The organization of compose.yaml. */
+/** The organization that docs/cloud/compose.md makes. */
 const ORG = `${APP}/acme`;
 const PROJECT = "aula-sample";
 const BRANCH = "sample";

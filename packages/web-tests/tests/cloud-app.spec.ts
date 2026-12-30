@@ -1808,6 +1808,56 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   );
 });
 
+test("a reader sees no button that only a writer can use", async ({ page }) => {
+  let role: Role = "writer";
+  const as = <Props extends { bar: TopBarData }>(props: Props): Props => ({
+    ...props,
+    bar: { ...props.bar, ...barOf(role) },
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme": { component: "Videos", props: () => as(videosCodeModeOff) },
+      "/acme/project": { component: "Project", props: () => as(projectCodeModeOff) },
+      "/acme/draft": { component: "Branch", props: () => as(happyDraft) },
+      "/acme/in-review": { component: "Branch", props: () => as(draftInReview) },
+    },
+    () => true,
+    noLog,
+  );
+  const main = page.getByRole("main");
+  const menu = async (button: RegExp): Promise<string[]> => {
+    await main.getByRole("button", { name: button }).first().click();
+    const items = page.getByRole("menuitem");
+    await expect(items.first()).toBeVisible();
+    const names = await items.allInnerTexts();
+    await page.keyboard.press("Escape");
+    return names;
+  };
+  for (const one of ["writer", "reader"] as const) {
+    role = one;
+    const count = one === "writer" ? 1 : 0;
+    await page.goto(new URL("/acme", server.url).href);
+    await expect(main.getByRole("tab", { name: "Projects" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "New project" })).toHaveCount(count);
+    await page.goto(new URL("/acme/project", server.url).href);
+    await expect(main.getByRole("tab", { name: "Downloads" })).toBeVisible();
+    await expect(main.getByRole("tab", { name: "Settings" })).toHaveCount(count);
+    await page.goto(new URL("/acme/draft", server.url).href);
+    await expect(main.getByRole("tab", { name: "Revisions" })).toBeVisible();
+    await expect(main.getByRole("button", { name: /^Publish/ })).toHaveCount(count);
+    const ofDraft = await menu(/^More/);
+    for (const name of ["Rename", "Close"]) expect(ofDraft.includes(name), `${name}: ${one}`).toBe(one === "writer");
+    // Each role writes a comment and an answer.
+    await page.goto(new URL("/acme/in-review?tab=comments", server.url).href);
+    await expect(main.getByRole("button", { name: "New comment" })).toBeVisible();
+    const comment = main.getByRole("listitem").filter({ has: page.getByRole("button", { name: /^More/ }) });
+    await comment.first().getByRole("button", { name: /^More/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Answer" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Close" })).toHaveCount(count);
+  }
+});
+
 test("the open menu of the code changes shows above the header of the file below it", async ({ page }) => {
   const path = "/acme/projects/demo-videos/drafts/b";
   const shown = { [path]: { component: "Branch", props: () => branchChanges } };

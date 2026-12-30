@@ -114,9 +114,9 @@ function Owner({
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>Transfer {name}?</LayerDialog.Title>
           <LayerDialog.Description>
-            <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin. Only the
-            new owner can transfer it back.
+            <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin.
           </LayerDialog.Description>
+          <LayerDialog.Body>Only the new owner can transfer it back.</LayerDialog.Body>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action
               variant="destructive"

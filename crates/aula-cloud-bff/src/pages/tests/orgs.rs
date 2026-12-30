@@ -746,7 +746,8 @@ async fn a_person_who_becomes_a_reader_stops_to_push_and_to_speak() {
     let service = |name: &str| format!("/acme/git/finance.git/info/refs?service=git-{name}-pack");
 
     assert!(asks(&service("receive")).await.body.starts_with("001f# service=git-receive-pack"));
-    assert_eq!(asks(&voices).await.status, StatusCode::OK);
+    // The install has no speech server. The URL works until there.
+    assert_eq!(asks(&voices).await.status, StatusCode::BAD_GATEWAY);
     install.server.gives("bruno", Role::Reader).await;
     let push = asks(&service("receive")).await;
     assert!(
@@ -839,11 +840,14 @@ async fn each_person_who_signs_in_gets_the_role_of_the_setting() {
     let there = (StatusCode::SEE_OTHER, json!("/acme/settings"));
     for (person, role) in [("bruno", "reader"), ("carl", "writer"), ("dora", "admin")] {
         assert_eq!(set("ana", json!(role)).await, there);
-        install.sign_in(person).await;
+        server.add_person(person, &format!("{person}@example.com")).await;
         assert_eq!(role_of(person).await.as_deref(), Some(role));
+        if person != "bruno" {
+            install.sign_in(person).await;
+        }
     }
     // A member keeps their role.
-    install.sign_in("bruno").await;
+    server.add_person("bruno", BRUNO).await;
     assert_eq!(role_of("bruno").await.as_deref(), Some("reader"));
     assert_eq!(role_of("ana").await.as_deref(), Some("owner"));
     // Nobody joins as the owner. An organization admin changes the setting, and a writer does not.
@@ -858,7 +862,7 @@ async fn each_person_who_signs_in_gets_the_role_of_the_setting() {
     let (component, props) = install.page_of("dora", "/acme/settings").await;
     assert_eq!((&*component, &props["status"]), ("Error", &json!(404)));
     server.sets(|settings| settings.can_auto_join = true).await;
-    install.sign_in("eve").await;
+    server.add_person("eve", "eve@example.com").await;
     assert_eq!(role_of("eve").await.as_deref(), Some("writer"));
 }
 

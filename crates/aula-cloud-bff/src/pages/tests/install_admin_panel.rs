@@ -189,7 +189,7 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
 async fn only_the_people_of_the_config_file_open_the_admin_panel() {
     let install = install().await;
     let form = install.form().await;
-    // Ana is an admin of the organization of `seedOrg`.
+    // Ana is the owner of an organization.
     for person in ["ana", "bruno"] {
         for path in [SETTINGS, ORGS, PEOPLE, ACTIVITY] {
             let (component, props) = install.page_of(person, path).await;
@@ -329,19 +329,6 @@ async fn the_activity_of_the_install_is_in_pages() {
     let changed =
         |from: u32| format!("changed the setting “Builds per hour” from {from} to {}", from + 1);
     assert_eq!(texts(&last), [changed(11), changed(10)]);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_activity_says_which_of_two_organizations_with_one_name_new_people_join() {
-    let install = install().await;
-    assert!(install.server.create_org(&address("other"), "ACME", &ana()).await.unwrap());
-    let (_, props) = install.page_of("maria", SETTINGS).await;
-    let orgs = props["orgs"].as_array().unwrap();
-    let id = &orgs.iter().find(|org| org["address"] == "other").unwrap()["id"];
-    let form = with(&props["settings"], &json!({ "autoJoinOrg": id }));
-    install.save("maria", &form).await;
-    let text = "changed the setting “New people join” from ACME (acme) to ACME (other)";
-    assert_eq!(install.log_rows().await, [(MARIA.to_owned(), text.to_owned())]);
 }
 
 /// The other bucket of the config does not exist.

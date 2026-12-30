@@ -53,7 +53,7 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 
 For example, the main address of a project changes from `finance` to `money`. Then `<org>/projects/finance/history` redirects to `<org>/projects/money/history`. The link of a published video has no address of a project, so it does not change.
 
-An organization has addresses too, with the same rules. An organization admin changes the main one with **Rename** on the page `<org>`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
+An organization has addresses too, with the same rules. The owner changes the main one on the page `<org>/settings`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
 
 ## App pages
 
@@ -73,13 +73,14 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |
 | `P/downloads`                                                             | The MP4 files that people asked for. |
 | `P/downloads/<download>`                                                  | One MP4 file. An agent gives [a link with no sign-in](#the-link-of-an-mp4-file). |
-| `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. An archived project has no such page |
+| `P/settings`                                                              | The name, the address and the visibility of a project, and its archive. Only for a [writer](../adr/65-the-roles-in-an-organization.md): a reader gets `403`. An archived project has no such page |
 | `P/tree`, `P/tree/<ref>/<path>`, `P/blob/<ref>/<path>`                    | Source tree, folder and file. Omit the folder path for the root of a ref. |
 | `<org>/drafts` | The open drafts of all the projects that are not archived. |
 | `<org>/issues` | The open issues of the same projects. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
 | `<org>/narration` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An organization admin sees those of all the people. Another person sees only their own ones. |
-| `<org>/people`                                                                 | Each person who signed in, and their level. Only for an organization admin: another person gets `403`. |
+| `<org>/people`                                                                 | Each member of the organization, and their role. Only for an organization admin: another member gets `403`. |
+| `<org>/settings` | For the owner: the name and the address of the organization, and its transfer. For an admin and the owner: [the role of everyone who signs in](../adr/65-the-roles-in-an-organization.md#everyone-who-signs-in-joins), when the install permits it. Another member gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
 | `<app>/-/install-admin-panel`, `<app>/-/install-admin-panel/organizations`, `<app>/-/install-admin-panel/people`, `<app>/-/install-admin-panel/activity` | The Install Admin Panel: the settings of the install, its organizations, its people, and what the install admins did. Only for an [install admin](../adr/65-the-roles-in-an-organization.md#an-install-admin): another person gets `403`. |

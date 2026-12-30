@@ -31,7 +31,6 @@ pub const ON_THE_PAGE: Elsewhere = Elsewhere {
     place: "the page Settings of the Install Admin Panel",
     names: &[
         "agentSetups",
-        "autoJoinOrg",
         "canCreateOrgs",
         "limits.buildsPerPersonPerHour",
         "limits.gitTokensPerPersonPerHour",

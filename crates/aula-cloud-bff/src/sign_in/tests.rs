@@ -659,7 +659,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     }
 }
 
-/// The email of Ana changes at the issuer: her level, her actions and her code mode stay.
+/// The email of Ana changes at the issuer: her role, her actions and her code mode stay.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let issuer = Provider::start().await;
@@ -681,7 +681,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let session = browser(server, "").await;
     let (person, one) = bar(&session).await;
     assert_eq!((&person, &one["user"]), (&json!("ana@example.com"), &json!("ana@example.com")));
-    assert_eq!(one["level"], "admin");
+    assert_eq!(one["orgSettings"], true);
     // Only a sign-in has a new time of the last sign-in: a request and a question to the issuer do not.
     let last = async || {
         let last = "SELECT signed_in_at FROM people";
@@ -691,7 +691,6 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let first = last().await;
     server.set_code_mode(&ana(), true).await.unwrap();
 
-    // The forced admin is an email, and not a person: Ana now has the level of her row.
     *issuer.email.lock().unwrap() = Some("ana.maria@example.com");
     let session = browser(server, "").await;
     let (person, two) = bar(&session).await;
@@ -699,7 +698,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     assert!(second > first);
     let new = json!("ana.maria@example.com");
     assert_eq!((&person, &two["user"]), (&new, &new));
-    assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
+    assert_eq!((&two["orgSettings"], &two["codeMode"]), (&json!(true), &json!(true)));
     assert_eq!(count(server, "people").await, 1);
 
     // The question of each hour brings the new email too. With none, the old one stays.

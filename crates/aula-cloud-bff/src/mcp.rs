@@ -716,7 +716,7 @@ impl Tools {
         let store = &self.server.store;
         let (found, allowed) = match self.run_with(person, run, Right::StopRun).await? {
             Ok((found, allowed)) => (found.run, allowed),
-            Err(why) => return Ok(Err(format!("stop refused: {why}"))),
+            Err(why) => return Ok(Err(why)),
         };
         let name = found.task.name();
         if store.stop(&found, allowed.through_agent()).await? {

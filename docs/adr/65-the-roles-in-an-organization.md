@@ -1,18 +1,29 @@
-# ADR 65: A person has one of two levels in an organization, and the install has install admins
+# ADR 65: A person has one of four roles in an organization, and the install has install admins
 
-| Level | What the person can do in an organization |
+| Role | What the person can do in an organization |
 | --- | --- |
-| `write` | All but the actions of an organization admin. A new person has this level. |
-| `admin` | All. Only an organization admin archives a project, [reads an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [changes the visibility of a project](25-cloud-visibility.md#visibility), sees the people of the organization, and changes a level. |
+| **Reader** | Watch all the videos and all the drafts, read each page of a project, connect an agent, and write issues, comments and answers. |
+| **Writer** | Also make projects, push, publish, make MP4 files, make [narration URLs](#a-narration-url), and change what other people wrote: close an issue, a comment or a draft, and change a name. |
+| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, and choose who joins. |
+| **Owner** | Also rename the organization, and transfer it to another member. |
 
-- A level is for one [organization](77-organizations-own-the-projects.md): an admin of one organization is not an admin of another one.
-- A person who makes an organization is its admin. Nobody can take the level of its last admin.
-- `seedOrg.orgAdminEmail` of the config names one person who is always an admin of that organization, and nobody can change that.
-- The issuer does not give the level: each company names its groups in another way.
+- **A role is for one whole [organization](77-organizations-own-the-projects.md).** A project has no roles. An admin of one organization is not an admin of another one.
+- **An agent has the role of its person.** A git token and a narration URL have it too.
+- **An organization has one owner:** the person who made it. An index of the database guarantees it.
+- **Only a transfer changes the owner.** The owner gives the organization to a member, and becomes an admin. Nobody else can give or take this role.
+- An organization admin gives the roles Reader, Writer and Admin.
+- The issuer does not give the role: each company names its groups in another way.
+
+## Everyone who signs in joins
+
+An organization can add each person who signs in. Its setting **Everyone who signs in joins** has the role that they get: Reader, Writer or Admin. Its first value is **Off**. The owner and the admins change it.
+
+- A person joins at their next sign-in. A member keeps their role.
+- The switch **Organizations can add everyone who signs in** of the Install Admin Panel lets organizations do this. When it is off, the setting is hidden and does nothing. It keeps its value.
 
 ## An install admin
 
-An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`. There they change [the settings](../cloud/install.md#the-settings), and see the list of the organizations, the list of the people and the activity of the install. The settings are for all the organizations, and a person who makes an organization is its admin. So an organization admin cannot have this right.
+An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`. There they change [the settings](../cloud/install.md#the-settings), and see the list of the organizations, the list of the people and the activity of the install. The settings are for all the organizations, and a person who makes an organization is its owner. So an organization admin cannot have this right.
 
 - **The right opens the panel and its actions, and nothing else.** On each other page, action and tool, an install admin is a person as all others.
 - **Only `installAdmins` of the config names the install admins.** It has one email or more, so an install always has one. No page and no table can add one. A person has the right while the config names their email.
@@ -21,20 +32,22 @@ An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`
 
 ## The check
 
-- The level is read with each request, so a change works at the next one.
+- The role is read with each request, so a change works at the next one. This is also so for a git token and for a narration URL.
+- **Each action, each MCP tool and each push names the right that it needs.** One function, `Right::role` (`crates/aula-cloud-contract/src/access.rs`), says which role has each right. No other code compares roles.
+- The web app shows no button that the role cannot use. The answer of a refused tool says which role is necessary, and who can give it.
 - A page that only an organization admin has, and its tab, have the tag **Organization admin**. The Install Admin Panel has its own title and tabs, and no tag.
-- An action that needs a right takes the proof of the check as a value. The proof of an install admin has another type than that of a right in an organization, so the code cannot use one for the other. Only the functions of the panel take it.
+- The code of an action that a reader cannot do takes the proof of the check as a value. The proof of an install admin has another type than that of a right in an organization, so the code cannot use one for the other. Only the functions of the panel take it.
 
 ## A narration URL
 
 A narration URL is a secret URL, for the voices of aula-cloud on the computer of a person. It answers [the two requests of a speech server](../contracts/speech-server.md#aula-cloud-is-a-speech-server), and nothing else: it opens no project and no video.
 
-- **Each member makes one**, with the MCP tool `make_narration_url`. The use counts for this person, and [the limits](34-cloud-rate-limits.md#the-limits-of-one-person) protect the money. So it needs no right of an organization admin.
+- **Each writer makes one**, with the MCP tool `make_narration_url`. The use counts for this person, and [the limits](34-cloud-rate-limits.md#the-limits-of-one-person) protect the money. So it needs no organization admin.
 - **It opens each voice**, those of aula too.
 - **It works for one hour.** For more time, the agent makes a new one. Nobody stops one before that.
-- **Each request checks the person**: the URL works only while they are signed in and a member of the organization.
+- **Each request checks the person**: the URL works only while they are signed in and a writer of the organization.
 - **The server keeps nothing about it.** The URL has a signed token, as the link of a download has.
 
 ## Who a person is
 
-A person is an account, with an id that never changes. The issuer and its subject together find the account. Only the table `people` has the email, and each sign-in writes it again. So a person keeps their level when their email changes.
+A person is an account, with an id that never changes. The issuer and its subject together find the account. Only the table `people` has the email, and each sign-in writes it again. So a person keeps their role when their email changes.

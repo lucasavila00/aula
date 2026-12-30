@@ -46,7 +46,7 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the email of its admin. In `installAdmins`, write your email: you are then [an install admin](#the-install-admins).
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `installAdmins`, write your email: you are then [an install admin](#the-install-admins).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -117,33 +117,37 @@ Then an install admin sets **Ways to connect** to the one of a team in [the sett
 
 An organization has its projects and its members. A private project is only for the members of its organization. Each URL of a project starts with the address of its organization: `https://videos.example.com/acme/projects/finance`.
 
-The server makes the first organization at its start: `seedOrg` of [its config](#the-config-files) gives its name, its address and [its first admin](#the-admin-of-the-first-organization). Two of [the settings](#the-settings) say how other people get an organization:
+A new install has no organization. To make the first one:
+
+1. Sign in as [an install admin](#the-install-admins), and select **Install Admin Panel** in the menu of your profile.
+2. Turn on **People can make organizations**, and select **Save**.
+3. Open the app, select **Create organization**, and write its name and its address. You are its [owner](#the-roles).
+
+Two of [the settings](#the-settings) say how other people get an organization:
 
 | Setting | What it does |
 | --- | --- |
-| **New people join** | Each person joins this organization at the sign-in. It also works after a rename. |
-| **People can make organizations** | On: each person can make organizations with **Create organization**, and is the admin of what they make. Off: nobody can. |
+| **People can make organizations** | On: each person can make organizations with **Create organization**, and is the owner of what they make. Off: nobody can, also not an install admin. |
+| **Organizations can add everyone who signs in** | On: the page **Settings** of an organization has **Everyone who signs in joins**. Its owner and its admins choose there the role that each person gets at the sign-in. Off: this setting is hidden and does nothing. |
 
 Two installs that are possible:
 
-| Install | **New people join** | **People can make organizations** | What a new person sees |
+| Install | **People can make organizations** | **Organizations can add everyone who signs in** | What a new person sees |
 | --- | --- | --- | --- |
-| A team | The organization of the team | Off | The projects of the team |
-| Open to anyone with a sign-in | No organization | On | **Your organizations**, which is empty, with **Create organization** |
+| A team | Off, after you made the organization of the team | On, and the organization has a role in **Everyone who signs in joins** | The projects of the team |
+| Open to anyone with a sign-in | On | Off | **Your organizations**, which is empty, with **Create organization** |
 
 `<app>/` shows the organizations of the person. When people cannot make organizations and the person has one, it goes to that one.
 
 An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
 
-An organization admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work.
-
-The organization of `seedOrg` has no **Rename**: only the config gives it its name and its address. To change the name, write another `seedOrg.name` and start the server again. Another `seedOrg.address` makes another organization.
+The owner changes the name and the address on the page **Settings** of the organization. Each old address continues to work.
 
 The language, the limits, the speech servers and the queue of the builds are of the whole install.
 
 ## The OIDC issuer
 
-The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. [The levels](#the-levels) decide what a person can do.
+The issuer is only the sign-in. The web app and the MCP clients sign in with one client at the issuer. The issuer decides who can sign in. [The roles](#the-roles) decide what a person can do.
 
 | Setting of the client | Value |
 | --- | --- |
@@ -180,18 +184,20 @@ Each person must have the role `offline_access` of the realm: with no such role,
 
 With another `oidcIssuerUrl`, each person gets a new account: aula-cloud does not know that two issuers have the same person. To keep the accounts, change the rows of [`identities`](../contracts/stored-data.md#identities) in the database before you start the server: write the new issuer in `issuer`, and its id of the person in `subject`.
 
-## The levels
+## The roles
 
-A member of an organization can use each page and each tool of it, but not those of an organization admin. A level decides these:
+A member of an organization has one role. It is for all the projects of the organization, and an agent has the role of its person. Each role can also do what the one above it can do:
 
-| Level | Archive a project | Read an archived project | Make a project public | See the people of the organization, and change a level |
-| --- | --- | --- | --- | --- |
-| `Write` | No | No | No | No |
-| `Admin` | Yes | Yes | Yes | Yes |
+| Role | What it can do |
+| --- | --- |
+| **Reader** | Watch all the videos and all the drafts, and write issues, comments and answers |
+| **Writer** | Make projects, push, publish, close, start and stop runs, ask for MP4 files, and make [narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url) |
+| **Admin** | Archive a project and read an archived one, make a project public, see the people of the organization, change a role, and choose if [everyone who signs in joins](#the-organizations) |
+| **Owner** | Rename the organization, and transfer it to another member |
 
-A level is for one organization: an admin of one organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An organization admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
+A role is for one organization: an admin of one organization is not an admin of another one. An organization admin changes a role on the page **People**. The change works at the next request of the person: they do not sign in again.
 
-In each organization, nobody can take the level of the last admin.
+An organization has one owner, the person who made it. On the page **Settings** of the organization, the owner can transfer it to another member. The old owner is then an admin.
 
 ### The install admins
 
@@ -206,11 +212,7 @@ An install admin has **Install Admin Panel** in the menu of their profile. It op
 | **People** | Each person who signed in: their email, their organizations and their last sign-in |
 | **Activity** | Each change of a setting: who did it, and when |
 
-The right opens only this panel. It is not a level of an organization: an organization admin cannot open the panel, and an install admin sees no private project of an organization where they are not a member.
-
-### The admin of the first organization
-
-`seedOrg.orgAdminEmail` of the config names a person who is always an admin of the first organization. Nobody can change this level in the web app. Capital letters make no difference. To change the person, write another email in the config, and start the frontend server again.
+The right opens only this panel. It is not a role in an organization: an organization admin cannot open the panel, and an install admin sees no private project of an organization where they are not a member.
 
 ## The settings
 
@@ -225,7 +227,7 @@ An install admin changes the settings on the page **Settings** of [the Install A
 | **Tool calls per hour** | 600 | The MCP tool calls of one person. |
 | **Largest file in a push** | 50 MB | The largest file in a push. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
 | **Media of a project** | 500 MB | The clips and the pictures of all the videos of one project together. A build with more fails. |
-| **People can make organizations** and **New people join** | Off, and no organization | [The organizations](#the-organizations). |
+| **People can make organizations** and **Organizations can add everyone who signs in** | Off | [The organizations](#the-organizations). |
 | **Ways to connect** | Claude | The steps that **Connect your agent** shows: each person adds the connector, or the owner of [a team of Claude](#a-team-of-claude) added it. With two, each one has a tab, in this order. |
 
 Each value per hour, day or week is a limit of each person. Over it, the request is refused. The answer has the time to try again.
@@ -261,8 +263,6 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
-| `seedOrg.address`, `seedOrg.name` | The frontend server | The first [organization](#the-organizations). |
-| `seedOrg.orgAdminEmail` | The frontend server | [The admin of the first organization](#the-admin-of-the-first-organization). |
 | `installAdmins` | The frontend server | The emails of [the install admins](#the-install-admins), for example `["maria@example.com"]`. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
