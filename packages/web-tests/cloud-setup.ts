@@ -17,11 +17,11 @@ import { execFileSync, spawn, spawnSync, type SpawnOptions } from "node:child_pr
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { copyFile, cp, mkdir, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
@@ -30,6 +30,7 @@ import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { HOSTED_LIST } from "aula-engine/built-files";
 import { ASSET_CACHE } from "aula-engine/test";
+import { packPublished } from "@beff/aula-cli/pack-published";
 import { AULA } from "@beff/aula-cli/test/program";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 
@@ -589,41 +590,6 @@ function runAsync(command: string, args: string[], cwd: string): Promise<void> {
   });
 }
 
-/** Packs `files` of the folder `from` into `out` with npm, from a copy: `from` does not change.
- * `manifest`: the package.json of the package, in place of the one of `from`, with the
- * repository's LICENSE. */
-async function packCopy(
-  from: string,
-  files: readonly string[],
-  manifest: string | null | undefined,
-  folder: string,
-  out: string,
-): Promise<void> {
-  await using stage = await mkdtempDisposable(join(folder, "stage-"));
-  for (const file of files) {
-    if (existsSync(join(from, file))) await cp(join(from, file), join(stage.path, file), { recursive: true });
-  }
-  if (manifest != null) {
-    await writeFile(join(stage.path, "package.json"), manifest);
-    await cp(join(ROOT, "LICENSE"), join(stage.path, "LICENSE"));
-  }
-  const name = execFileSync("npm", ["pack", stage.path, "--pack-destination", folder], { encoding: "utf8" });
-  await rename(join(folder, name.trim().split("\n").at(-1) ?? ""), out);
-}
-
-/** Packs the published package (built) whose package.json is `own` into `out`, as `pnpm pack` does: the
- * published manifest (package.publish.json, that its build wrote, or else package.json), its files
- * and the repository's LICENSE. The prepack of a package would swap the package.json of the
- * workspace for a moment, and a test next to this one would then load the package from its dist/. */
-async function packPublished(own: string, folder: string, out: string): Promise<void> {
-  const from = dirname(own);
-  const publish = join(from, "package.publish.json");
-  const manifest = await readFile(existsSync(publish) ? publish : own, "utf8");
-  const files: unknown = Reflect.get(Object(JSON.parse(manifest)), "files");
-  if (!Array.isArray(files)) throw new Error(`the package.publish.json of ${from} has no files`);
-  await packCopy(from, files.map(String), manifest, folder, out);
-}
-
 /** The systems of the aula program, as npm names them. aula-cloud uses the first one. */
 const SYSTEMS = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
 
@@ -655,8 +621,8 @@ export async function packPackages(folder: string): Promise<Packages> {
   ]);
   const [programs] = await Promise.all([
     Promise.all(SYSTEMS.map((system) => packProgram(system, folder))),
-    packPublished(findPackageJSON("@beff/aula", import.meta.url) ?? "", folder, aula),
-    packPublished(findPackageJSON("@beff/aula-cli", import.meta.url) ?? "", folder, cli),
+    packPublished("@beff/aula", aula),
+    packPublished("@beff/aula-cli", cli),
   ]);
   return { aula, cli, programs };
 }

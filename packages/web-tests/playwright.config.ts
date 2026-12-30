@@ -121,7 +121,7 @@ export default defineConfig({
     ...(usesServerOf("player")
       ? [
           {
-            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${SPANISH_SITE} --port ${SPANISH_PORT} --strictPort --bypass-lock --host 127.0.0.1`,
+            command: `pnpm --filter @beff/aula-player exec vite preview --outDir ${SPANISH_SITE} --port ${SPANISH_PORT} --strictPort --bypass-lock --host 127.0.0.1`,
             cwd: "../..",
             url: `http://127.0.0.1:${SPANISH_PORT}/`,
             reuseExistingServer: false,
@@ -133,7 +133,7 @@ export default defineConfig({
     ...(usesServerOf("pages")
       ? [
           {
-            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${PAGES_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
+            command: `pnpm --filter @beff/aula-player exec vite preview --outDir ${PAGES_SITE} --port ${String(pages)} --strictPort --bypass-lock --host 127.0.0.1`,
             cwd: "../..",
             url: `http://127.0.0.1:${String(pages)}/`,
             reuseExistingServer: false,
@@ -145,7 +145,7 @@ export default defineConfig({
     ...(usesServerOf("site", "player")
       ? [
           {
-            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
+            command: `pnpm --filter @beff/aula-player exec vite preview --outDir ${FIXTURES_SITE} --port ${String(site)} --strictPort --bypass-lock --host 127.0.0.1`,
             cwd: "../..",
             url: `http://127.0.0.1:${String(site)}/`,
             reuseExistingServer: false,
@@ -157,7 +157,7 @@ export default defineConfig({
     ...(usesServerOf("base")
       ? [
           {
-            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
+            command: `pnpm --filter @beff/aula-player exec vite preview --outDir ${BASE_SITE} --base ${BASE_PATH} --port ${String(base)} --strictPort --bypass-lock --host 127.0.0.1`,
             cwd: "../..",
             url: `http://127.0.0.1:${String(base)}${BASE_PATH}`,
             reuseExistingServer: false,
@@ -169,7 +169,7 @@ export default defineConfig({
     ...(usesServerOf("offline")
       ? [
           {
-            command: `pnpm --dir packages/aula-player exec vite preview --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
+            command: `pnpm --filter @beff/aula-player exec vite preview --outDir ${OFFLINE_SITE} --port ${String(offline)} --strictPort --bypass-lock --host 127.0.0.1`,
             cwd: "../..",
             url: `http://127.0.0.1:${String(offline)}/`,
             reuseExistingServer: false,

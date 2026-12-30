@@ -1,6 +1,6 @@
 // Writes the npm package into packages/aula-cli/dist/ (`pnpm build`, run before packing):
 // `dist/proxy.js`, the `aula` command (src/proxy.ts), which starts the native program.
-// The published manifest (package.publish.json, which `prepack` puts in place of package.json) has one
+// The published manifest (package.publish.json, which pack-published.ts puts in place of package.json) has one
 // optional dependency for each system: the package with its program, at the same version
 // (packages/dev-scripts/pack-program.sh). npm installs only that of the computer.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -83,8 +83,6 @@
         "src/bare/{drawing,serve}.ts",
         // A person runs it by its path, on the model file of a new release of the voice.
         "scripts/onnx-output.ts",
-        // packages/dev-scripts/pack-program.sh runs it by its path.
-        "scripts/program-licenses.ts",
         // The projects that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/**/*.ts",
       ],

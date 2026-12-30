@@ -250,30 +250,6 @@ const VIDEO_CODE = {
   },
 } as const;
 
-/** A package uses another one only by its name: no path leaves its folder (#3920). The packages whose paths are all right
- * today, the tests and the scripts too (ADR 84). To add a package, first correct its paths. */
-const STAY_IN_PACKAGE = {
-  files: [
-    "packages/aula/**",
-    "packages/aula-cli/**",
-    "packages/aula-cloud-client/**",
-    "packages/aula-contract/**",
-    "packages/aula-engine/**",
-    "packages/aula-homepage/**",
-    "packages/aula-method/**",
-    "packages/aula-player/**",
-    "packages/aula-project/**",
-    "packages/aula-storybook/**",
-    "packages/aula-ui/**",
-    "packages/dev-scripts/**",
-    "packages/web-tests/**",
-    "examples/**",
-    "fixtures/**",
-    "projects/**",
-  ],
-  rules: { "aula/stay-in-package": "error" },
-} as const;
-
 export default defineConfig({
   plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
   jsPlugins: ["./packages/dev-scripts/lint-plugin.ts", ...REACT_PLUGINS],
@@ -386,6 +362,8 @@ export default defineConfig({
       },
     ],
     "aula/keep-cause": "error",
+    // A package uses another one only by its name: no path leaves its folder (ADR 84).
+    "aula/stay-in-package": "error",
   },
   // `examples/`, `fixtures/` and `projects/` are video code: the video profile (VIDEO_CODE, the
   // last override) lints them.
@@ -600,6 +578,7 @@ export default defineConfig({
         "packages/aula-cli/test/proxy.test.ts",
         "packages/aula-cli/scripts/build-aula.ts",
         "packages/aula-cli/scripts/program-file.ts",
+        "packages/aula-cli/scripts/pack-published.ts",
         "packages/aula-cli/scripts/program-licenses.ts",
         "packages/aula-cli/scripts/typescript.ts",
         // It starts the program with the environment of the test.
@@ -737,7 +716,6 @@ export default defineConfig({
       },
     },
     VIDEO_CODE,
-    STAY_IN_PACKAGE,
   ],
   settings: {
     react: {

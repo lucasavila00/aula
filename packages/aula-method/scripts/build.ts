@@ -1,5 +1,5 @@
 // `pnpm build`, after `tsc` writes the types of src/ into dist/: writes the manifest of the published package
-// (package.publish.json, which `prepack` puts in place of package.json): no development
+// (package.publish.json, which the pack puts in place of package.json): no development
 // dependency, no script and no private package. @beff/aula is a peer dependency pinned to its
 // workspace version, so a project has one engine: the version of the project's own @beff/aula
 // (changesets releases @beff/aula and @beff/aula-method together, at one version).

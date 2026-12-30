@@ -1,4 +1,4 @@
-// `node packages/aula-cli/scripts/program-licenses.ts <target> <system> <folder>` (pack-program.sh, after `pnpm build:aula`):
+// `pnpm --filter @beff/aula-cli program-licenses <target> <system> <folder>` (pack-program.sh, after `pnpm build:aula`):
 // writes the licenses of all that is in the npm package of the aula program for <target> into <folder>:
 // - the license files of the player that the program has: the npm packages of the page, and Skia
 //   PathOps, the fonts and the Rust crates of the wasm. The commands use the

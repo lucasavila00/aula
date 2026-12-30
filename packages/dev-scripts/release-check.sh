@@ -17,9 +17,10 @@ no() {
 
 commit=$(git rev-parse HEAD)
 git merge-base --is-ancestor "$commit" origin/main || no "the commit $commit is not in main"
-for package in aula aula-cli aula-method; do
-  version=$(node -p "require('./packages/$package/package.json').version")
-  [ "$tag" = "v$version" ] || no "the version of @beff/$package is $version, so its tag is v$version"
+packages=$(pnpm list --recursive --depth -1 --json)
+for package in @beff/aula @beff/aula-cli @beff/aula-method; do
+  version=$(node -p 'JSON.parse(process.argv[1]).find(({ name }) => name === process.argv[2]).version' "$packages" "$package")
+  [ "$tag" = "v$version" ] || no "the version of $package is $version, so its tag is v$version"
 done
 node packages/dev-scripts/release-versions-check.ts before "$tag" || no "the version is not new, or a check failed"
 echo "$commit can be the release $tag"
