@@ -55,10 +55,10 @@ fn words(phonemes: &str) -> Vec<u32> {
 const RELEASES: [Release; 3] = [
     Release {
         language: NarrationLanguage::En,
-        tag: "v0.0.20-george",
-        model: "d1f5be5e46f31bc8efcfc469ba64964b43441d4f6d4c0b43b7b53cb12d836a1f",
-        config: "f41a0a22af403d1d9e21ac184c755b798f6d37069619b5a92975ffeb68da60c0",
-        float32: "3a3baa4ad9a980a830d1dd26b8b282fc9ab90c6bc4cef80f94ed894655383eea",
+        tag: "v0.0.21-george",
+        model: "7ffcd25a1f422cb57d89ae15d5b5ce93a6ab3617cfd3a8ca420a285b1e963d46",
+        config: "21ddf2d4d2a50e636251dd64d25279a076624cc2ca179ec77d5ca8e424b4cf1e",
+        float32: "398ca104f04c2a0c5b535b3bf898e8b808e629595e91698658af791d14d904d7",
         calls: &[
             ("wˈʌn ɹɪkwˈɛst, θɹˈiː lˈeɪəz.", "one request , three layers ."),
             (
@@ -193,7 +193,7 @@ fn snrs(rate: Rate, ours: &[f32], reference: &[f32]) -> (f64, f64) {
 /// The output of ONNX Runtime for a call of the English release: little-endian float32 values. They are the count of the
 /// tokens, the tokens, their durations, the levels of each frame, and the audio.
 fn onnx_output() -> (Vec<u32>, Vec<u32>, Vec<f32>, Vec<f32>) {
-    let file = include_bytes!("v0.0.20-george.f32");
+    let file = include_bytes!("v0.0.21-george.f32");
     let values: Vec<f32> = file.as_chunks().0.iter().map(|v| f32::from_le_bytes(*v)).collect();
     let whole = |values: &[f32]| values.iter().map(|&v| v as u32).collect::<Vec<_>>();
     let (tokens, rest) = values[1..].split_at(values[0] as usize);
