@@ -1,8 +1,6 @@
 // The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
-import ofCodeMode from "./changes/code-mode.json" with { type: "json" };
-import ofVersion from "./changes/of-version.json" with { type: "json" };
-import videoReplaced from "./changes/video-replaced.json" with { type: "json" };
+import demoChanges from "aula-contract/test-data/demo-changes.json" with { type: "json" };
 import { draftWith, versionWith } from "./with-changes.ts";
 import { cloudApp } from "aula-cloud-client/app";
 import { revisionOf } from "./revision.ts";
@@ -781,7 +779,7 @@ export const branchPublishRefused: BranchProps = {
   refused: `Publish refused: ${NOT_IN_DRAFT}`,
 };
 
-export const branchChanges = draftWith(ofCodeMode, branchTypicalWriter);
+export const branchChanges = draftWith(demoChanges["code-mode"], branchTypicalWriter);
 /** Another draft was published: this one does not have the newest version. */
 export const branchOutOfDate: BranchProps = {
   ...branchChanges,
@@ -963,10 +961,13 @@ const versionRow = (one: Version, summary: string): VersionRow => ({
   summary,
 });
 const typicalVersions: VersionRow[] = [
-  versionRow(version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"), ofVersion.changes.line),
+  versionRow(
+    version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
+    demoChanges["of-version"].changes.line,
+  ),
   versionRow(
     version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
-    videoReplaced.changes.line,
+    demoChanges["video-replaced"].changes.line,
   ),
   versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "1 video added, 1 unchanged."),
   versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
@@ -1077,7 +1078,7 @@ export const downloadsLongNames: DownloadsProps = downloadsOf(
   {},
 );
 
-export const versionTypicalWriter = versionWith(ofVersion, {
+export const versionTypicalWriter = versionWith(demoChanges["of-version"], {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("demo-videos")),
@@ -1447,7 +1448,7 @@ const liquidityRevision = (number: number, at: number, check: Check, codeMode: b
   return codeMode ? revision : { ...revision, commit: null };
 };
 const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
-  draftWith(ofCodeMode, {
+  draftWith(demoChanges["code-mode"], {
     codeChanges: DEMO_CHANGES,
     info: INFO,
     ...page(inDrafts("finance"), { codeMode, user: "ana@acme.com" }),
@@ -1479,7 +1480,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
 export const designMain: BranchProps = liquidityDraft(1, false);
 export const designSeveral: BranchProps = liquidityDraft(3, false);
 export const designCodeMode: BranchProps = liquidityDraft(3, true);
-export const designVersion = versionWith(ofVersion, {
+export const designVersion = versionWith(demoChanges["of-version"], {
   codeChanges: DEMO_CHANGES,
   info: INFO,
   ...page(inHistory("finance"), { codeMode: false, user: "ana@acme.com" }),

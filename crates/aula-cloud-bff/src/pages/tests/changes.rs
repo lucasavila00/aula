@@ -1,11 +1,12 @@
 //! What the pages say about the changes of a draft, of a version and of a commit: one case for each story of
 //! `packages/aula-storybook/src/cloud/changes.stories.tsx`, through the router.
 //!
-//! The Storybook shows the answers from the files `packages/aula-storybook/src/cloud/changes/<case>.json`. To write them
-//! again: `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`, then look at the diff of each file.
+//! The Storybook shows the answers from the files of `storybook/`, which `packages/aula-contract` copies. To write them
+//! again: `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`, look at the diff, then run `pnpm build:engine`.
 
+use std::collections::BTreeMap;
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -654,25 +655,38 @@ async fn install() -> Install {
     install
 }
 
-/// Compares each answer with its file, or writes it.
-fn compare(answers: &[(&str, Value)]) {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packages/aula-storybook/src/cloud/changes");
-    let mut others = Vec::new();
-    for (name, answer) in answers {
+/// The file `name` of the data of the Storybook.
+fn storybook(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pages/tests/storybook").join(name)
+}
+
+/// Compares the answers with those of the file `file`, or writes the file.
+fn compare(file: &str, answers: Vec<(&str, Value)>) {
+    for (name, answer) in &answers {
         agrees(name, answer);
-        let file = folder.join(format!("{name}.json"));
-        if env::var_os("UPDATE_SNAPSHOTS").is_some() {
-            fs::write(&file, format!("{answer:#}\n")).unwrap();
-        } else if !fs::read(&file)
-            .is_ok_and(|kept| serde_json::from_slice::<Value>(&kept).unwrap() == *answer)
-        {
-            others.push(format!("{name}.json: the server says {answer:#}"));
+    }
+    let answers: BTreeMap<_, _> = answers.into_iter().collect();
+    let path = storybook(file);
+    if env::var_os("UPDATE_SNAPSHOTS").is_some() {
+        fs::write(&path, format!("{:#}\n", json!(answers))).unwrap();
+        return;
+    }
+    let kept = fs::read(&path).unwrap();
+    let kept: BTreeMap<&str, Value> = serde_json::from_slice(&kept).unwrap();
+    let mut others = Vec::new();
+    for (name, answer) in &answers {
+        if kept.get(name) != Some(answer) {
+            others.push(format!("{name}: the server says {answer:#}"));
         }
     }
+    others.extend(
+        kept.keys()
+            .filter(|name| !answers.contains_key(*name))
+            .map(|name| format!("{name}: no case")),
+    );
     assert!(
         others.is_empty(),
-        "{}\nIf the change is on purpose, run UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes, look at the diff of packages/aula-storybook/src/cloud/changes/ and commit it.",
+        "{file}\n{}\nIf the change is on purpose, run UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes, look at the diff of the file, commit it, and run pnpm build:engine.",
         others.join("\n")
     );
 }
@@ -684,7 +698,7 @@ async fn each_story_has_the_changes_that_the_server_gives() {
     for case in cases() {
         answers.push((case.name, install.answer(&case).await));
     }
-    compare(&answers);
+    compare("demo-changes.json", answers);
 }
 
 /// A playlist of the project "Explainer videos" of the happy path of the Storybook.
@@ -705,8 +719,7 @@ struct Explainer {
 
 /// The videos of "Explainer videos", from the file that the pages of the Storybook read.
 fn explainers() -> Site {
-    let file = "../../packages/aula-storybook/src/happy-path/explainers.json";
-    let file = fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(file)).unwrap();
+    let file = fs::read(storybook("explainers.json")).unwrap();
     let lists: Vec<Explainers> = serde_json::from_slice(&file).unwrap();
     let lists = lists.into_iter().map(|list| {
         let videos = list.videos.into_iter().map(|one| {
@@ -813,5 +826,5 @@ async fn the_stories_of_explainer_videos_have_the_changes_that_the_server_gives(
     both(["runs-rate-draft", "runs-rate-commit"], draft, &commit, &version_3).await;
 
     answers.extend([("happy-path-draft", of_draft), ("happy-path-version", of_version)]);
-    compare(&answers);
+    compare("explainer-changes.json", answers);
 }

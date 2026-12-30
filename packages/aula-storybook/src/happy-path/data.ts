@@ -4,8 +4,7 @@
 // player plays. The people (team.ts) and the rest are made up. The issues, the comments, the cards and the
 // activity of the same story are in the files with these names.
 
-import changesOfDraft from "../cloud/changes/happy-path-draft.json" with { type: "json" };
-import changesOfVersion from "../cloud/changes/happy-path-version.json" with { type: "json" };
+import explainerChanges from "aula-contract/test-data/explainer-changes.json" with { type: "json" };
 import { revisionOf } from "../cloud/revision.ts";
 import { cloudApp } from "aula-cloud-client/app";
 import type {
@@ -32,7 +31,7 @@ import type {
 import { NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";
-import explainers from "./explainers.json" with { type: "json" };
+import explainers from "aula-contract/test-data/explainers.json" with { type: "json" };
 import {
   closedIssues,
   issues,
@@ -413,7 +412,7 @@ const pushed = (at: number) => {
 };
 
 /** The draft page, ready to publish: it opens on Changes. The review is finished. */
-export const draft = draftWith(changesOfDraft, {
+export const draft = draftWith(explainerChanges["happy-path-draft"], {
   info: INFO,
   org: "acme",
   ...inProject(draftsHref),
@@ -608,7 +607,7 @@ const version3: Version = {
   commit: VERSION_3,
 };
 
-export const version = versionWith(changesOfVersion, {
+export const version = versionWith(explainerChanges["happy-path-version"], {
   org: "acme",
   info: INFO,
   ...inProject(historyHref),
@@ -627,7 +626,7 @@ export const version = versionWith(changesOfVersion, {
 export const history: HistoryProps = {
   ...projectTab,
   versions: [
-    { ...version3, draftName: DRAFT, summary: changesOfVersion.changes.line },
+    { ...version3, draftName: DRAFT, summary: explainerChanges["happy-path-version"].changes.line },
     {
       ...version3,
       number: 2,

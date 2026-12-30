@@ -42,12 +42,7 @@ import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH } from "./fixtures.ts";
 import { NOW, type storyCapabilities } from "./inertia.tsx";
 import { codeChangesOf, type Files } from "./repository.ts";
 import { commitWith, draftWith } from "./with-changes.ts";
-import bondCommit from "./changes/runs-bond-commit.json" with { type: "json" };
-import bondDraft from "./changes/runs-bond-draft.json" with { type: "json" };
-import firstCommit from "./changes/runs-first-commit.json" with { type: "json" };
-import firstDraft from "./changes/runs-first-draft.json" with { type: "json" };
-import rateCommit from "./changes/runs-rate-commit.json" with { type: "json" };
-import rateDraft from "./changes/runs-rate-draft.json" with { type: "json" };
+import explainerChanges from "aula-contract/test-data/explainer-changes.json" with { type: "json" };
 import failedNarration from "./recorded/failed-narration.json" with { type: "json" };
 import failedPackages from "./recorded/failed-packages.json" with { type: "json" };
 import failedScenes from "./recorded/failed-scenes.json" with { type: "json" };
@@ -216,7 +211,7 @@ const firstVideos: StoryDraft = {
   name: "The first videos",
   author: ANA,
   version: versionOf(v1),
-  changes: { draft: firstDraft, commit: firstCommit },
+  changes: { draft: explainerChanges["runs-first-draft"], commit: explainerChanges["runs-first-commit"] },
   commits: [
     {
       hash: "d8be3b94db6176e44bbd283056bd42ef49339d2f",
@@ -294,7 +289,7 @@ const bondPrice: StoryDraft = {
   branch: "diego-old-bond-1221",
   name: "Say the price of an old bond",
   author: DIEGO,
-  changes: { draft: bondDraft, commit: bondCommit },
+  changes: { draft: explainerChanges["runs-bond-draft"], commit: explainerChanges["runs-bond-commit"] },
   commits: [
     {
       hash: "72c43f729e98e06db06f436b58caf2da6c841261",
@@ -316,7 +311,7 @@ const rateLabel: StoryDraft = {
   name: "Label the rate of the central bank",
   author: DIEGO,
   version: { number: 4, at: "2026-12-22T11:30:00Z", commit: "2c9e61b7f04a8d35c1e7b90f6a42d8537be01c94" },
-  changes: { draft: rateDraft, commit: rateCommit },
+  changes: { draft: explainerChanges["runs-rate-draft"], commit: explainerChanges["runs-rate-commit"] },
   commits: [
     {
       hash: "2772f4982244d486eee50a36d7aa17750afb3053",
@@ -838,7 +833,7 @@ const INFO: Info = {
 
 /** What `draft` changes, on its page or on the page of its commit. */
 const changesOf = ({ branch, changes }: StoryDraft, page: "draft" | "commit") => {
-  if (changes == null) throw new Error(`crates/aula-cloud-bff/src/pages/tests/changes.rs has no case for ${branch}`);
+  if (changes == null) throw new Error(`the test changes.rs of the crate aula-cloud-bff has no case for ${branch}`);
   return changes[page];
 };
 
