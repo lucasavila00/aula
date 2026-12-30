@@ -1,7 +1,7 @@
 // The log of a run in the browser: the lines that the page has, and the request for the next ones. The server
 // (`run_log.rs`) gives only the lines after those that the page has.
 import type { Capabilities } from "@beff/diy";
-import { parseJson, settled } from "aula-engine/errors";
+import { parseJson, settled } from "aula-either";
 
 import type { HttpCapability } from "./capabilities.ts";
 import { type RunLog, runLogParser, type Finding, type LogLine } from "./generated/contract.ts";

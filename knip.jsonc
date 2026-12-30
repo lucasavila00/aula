@@ -71,6 +71,8 @@
     "packages/aula-engine": {
       // The generated engine component imports it for the WIT interface `aula:engine/host`.
       "entry": ["src/host.ts"],
+      // The parsers that Beff makes import it.
+      "ignoreDependencies": ["@beff/client"],
     },
     "packages/aula-player": {
       // The head script's request for the weight

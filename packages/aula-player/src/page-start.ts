@@ -2,7 +2,7 @@
 // has it in its own data (page-data.ts). A host that writes the page of one video, as aula-cloud, has the element
 // `aula-start` in it (`Start` of docs/contracts/build-play.md). So the player asks no host for a list of files.
 
-import { type PlayerVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-engine/contract";
+import { type PlayerVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
 import type { HostedFile, PageData } from "aula-engine/site";
 import { fault, type NarrationLanguage, VIEWS } from "aula-engine";
 

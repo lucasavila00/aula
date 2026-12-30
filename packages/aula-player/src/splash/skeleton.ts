@@ -10,7 +10,7 @@
 //
 // The skeleton is `position: absolute`, not `fixed`: it gives the page its height, so the scroll bar is there from the start.
 
-import { STILL_PLACE } from "aula-engine/contract";
+import { STILL_PLACE } from "aula-contract";
 
 import {
   ARTICLE,

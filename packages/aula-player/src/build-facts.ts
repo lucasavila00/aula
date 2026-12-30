@@ -1,7 +1,7 @@
 // The facts of Info and of the bug report: the voice that is selected now, and what made this page. vite.ts writes the
 // values of the page in the code. Those of the voice are in the video: the build kept them.
 
-import type { PlayerVoice } from "aula-engine/contract";
+import type { PlayerVoice } from "aula-contract";
 
 import type { UiStrings } from "./ui-catalog/index.ts";
 

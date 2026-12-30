@@ -4,7 +4,7 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { SnapshotVideo } from "aula-engine/contract";
+import type { SnapshotVideo } from "aula-contract";
 import { expect, test } from "vitest";
 
 import { copiedFixture } from "checkout-program/copied-fixture";

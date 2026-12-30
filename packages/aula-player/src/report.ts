@@ -6,7 +6,7 @@
 import type { Crash } from "aula-ui/crash";
 import { bugReport } from "aula-ui/report";
 
-import type { PlayerVoice } from "aula-engine/contract";
+import type { PlayerVoice } from "aula-contract";
 
 import { type BuildFacts, factsOf } from "./build-facts.ts";
 import { uiStrings } from "./ui-catalog/index.ts";

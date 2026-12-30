@@ -6,7 +6,7 @@
 
 import { Capabilities } from "@beff/diy";
 import { memoryStorage } from "aula-engine";
-import type { ParagraphTimes } from "aula-engine/contract";
+import type { ParagraphTimes } from "aula-contract";
 
 import type { FilesLike, PageCapabilities, PageIo } from "../../src/capabilities.ts";
 import type { ToSlide } from "../../src/render/protocol.ts";

@@ -3,9 +3,10 @@
 // slides. It keeps no sound (`partRequest`).
 
 import type { Capabilities } from "@beff/diy";
-import { fault, once, type RunStorageCapability, type SceneFile, settled } from "aula-engine";
+import { fault, once, type RunStorageCapability, type SceneFile } from "aula-engine";
+import { settled } from "aula-either";
 import type { HttpCapability } from "aula-engine/capability";
-import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-engine/contract";
+import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-contract";
 import { FileError } from "aula-ui/crash";
 
 /** The request of the bytes `first` to `last` of a file. It does not use the HTTP cache: when the cache has some parts of

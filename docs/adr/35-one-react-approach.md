@@ -8,7 +8,7 @@ This is for the player, the aula-cloud web app, their shared packages and the st
 | Effects | No React effect. The one exception is `packages/aula-player/src/pages/dom-effects.ts`, for what the DOM cannot do with props. |
 | Context | No React context of aula. A component gets the [capabilities](19-capabilities-are-io.md) that it uses in its prop `capabilities`, and reads its props in the parameter. |
 | Memory of values | No `useMemo`, `useCallback` or `memo`. The React Compiler does it. |
-| Build | Vite with the React Compiler, from the shared plugin of `aula-engine/web`. |
+| Build | Vite with the React Compiler, from the shared plugin of `bundle-tools/web`. |
 
 The vendored code of Cloudflare's Kumo (`packages/aula-cloud-client/src/kumo/`) is the only exception: the rules, the formatter and the compiler leave it out. aula changes it only for what the app needs.
 

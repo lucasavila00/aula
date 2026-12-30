@@ -22,8 +22,8 @@ import {
   type AppEventMap,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-engine/contract";
-import { settled } from "aula-engine/errors";
+import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-contract";
+import { settled } from "aula-either";
 
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
 import {

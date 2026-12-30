@@ -87,6 +87,9 @@ importers:
         specifier: ^0.0.39
         version: 0.0.39
     devDependencies:
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -114,12 +117,21 @@ importers:
       '@typescript/typescript-linux-x64':
         specifier: 7.1.2
         version: 7.1.2
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
+      bundle-tools:
+        specifier: workspace:*
+        version: link:../bundle-tools
       checkout-program:
         specifier: workspace:*
         version: link:../checkout-program
@@ -153,9 +165,12 @@ importers:
       '@phosphor-icons/react':
         specifier: 2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      aula-engine:
+      aula-contract:
         specifier: workspace:*
-        version: link:../aula-engine
+        version: link:../aula-contract
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       aula-inertia:
         specifier: workspace:*
         version: link:../aula-inertia
@@ -184,12 +199,30 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      bundle-tools:
+        specifier: workspace:*
+        version: link:../bundle-tools
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
       vite:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/aula-contract:
+    dependencies:
+      '@beff/client':
+        specifier: ^1.0.1
+        version: 1.0.1
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+
+  packages/aula-either: {}
 
   packages/aula-engine:
     dependencies:
@@ -199,22 +232,16 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       mathjax-full:
         specifier: 3.2.2
         version: 3.2.2
     devDependencies:
-      '@babel/core':
-        specifier: ^8.1.5
-        version: 8.1.5
-      '@rolldown/plugin-babel':
-        specifier: ^0.3.2
-        version: 0.3.2(@babel/core@8.1.5)(@babel/runtime@7.29.16)(rolldown@1.4.0)(vite@8.4.0(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
-      babel-plugin-react-compiler:
-        specifier: ^1.0.0
-        version: 1.0.0
 
   packages/aula-homepage:
     dependencies:
@@ -314,6 +341,12 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -323,6 +356,9 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      bundle-tools:
+        specifier: workspace:*
+        version: link:../bundle-tools
       fixture-videos:
         specifier: workspace:*
         version: link:../../fixtures
@@ -338,6 +374,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
+      aula-either:
+        specifier: workspace:*
+        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -360,9 +399,15 @@ importers:
       aula-cloud-client:
         specifier: workspace:*
         version: link:../aula-cloud-client
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      bundle-tools:
+        specifier: workspace:*
+        version: link:../bundle-tools
     devDependencies:
       '@beff/aula':
         specifier: workspace:*
@@ -444,14 +489,36 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
 
+  packages/bundle-tools:
+    dependencies:
+      '@babel/core':
+        specifier: ^8.1.5
+        version: 8.1.5
+      '@rolldown/plugin-babel':
+        specifier: ^0.3.2
+        version: 0.3.2(@babel/core@8.1.5)(@babel/runtime@7.29.16)(rolldown@1.4.0)(vite@8.4.0(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      babel-plugin-react-compiler:
+        specifier: ^1.0.0
+        version: 1.0.0
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+
   packages/checkout-program:
     dependencies:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../aula-method
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      bundle-tools:
+        specifier: workspace:*
+        version: link:../bundle-tools
       example-kit:
         specifier: workspace:*
         version: link:../../examples
@@ -532,6 +599,9 @@ importers:
       aula-cloud-client:
         specifier: workspace:*
         version: link:../aula-cloud-client
+      aula-contract:
+        specifier: workspace:*
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine

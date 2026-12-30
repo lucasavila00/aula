@@ -3,7 +3,7 @@
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
 
-import { MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
+import { MODE_FRAME, type PlayerMessage } from "aula-contract";
 
 import { sendTakes } from "aula-cloud-client/player-messages";
 import { SETTINGS } from "@beff/aula-player/settings";

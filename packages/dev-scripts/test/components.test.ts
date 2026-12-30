@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { componentsCacheKey, lockedPackages } from "../../scripts/components.ts";
+import { componentsCacheKey, lockedPackages } from "../components.ts";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 

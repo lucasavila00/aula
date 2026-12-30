@@ -30,7 +30,7 @@ import { listedVideos } from "./library.ts";
 import { uiStrings, type UiStrings } from "./ui-catalog/index.ts";
 import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
-import type { Paragraph, ShownView, Writing } from "aula-engine/contract";
+import type { Paragraph, ShownView, Writing } from "aula-contract";
 import { playerBugReport } from "./report.ts";
 import type { Place, Router } from "./route.ts";
 import { createPlayer } from "./player.ts";

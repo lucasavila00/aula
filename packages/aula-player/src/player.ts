@@ -95,7 +95,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import type { Paragraph } from "aula-engine/contract";
+import type { Paragraph } from "aula-contract";
 import { type Behind, captionAt } from "aula-engine";
 
 import type { AudioCapability } from "./capabilities.ts";

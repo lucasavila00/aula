@@ -19,7 +19,7 @@ import {
   type Time,
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
-import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-engine/contract";
+import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-contract";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
 import { getScenesMemoized, slideChapter, paintStill } from "../render/render-task.ts";

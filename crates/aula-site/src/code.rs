@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-/// The length of the hash in the name of a file. The files of the web apps have the same (`packages/aula-engine/scripts/bundled-names.ts`).
+/// The length of the hash in the name of a file. The files of the web apps have the same (`packages/bundle-tools/src/bundled-names.ts`).
 const HASH: usize = 8;
 
 /// The SHA-256 of `bytes`, in hex.

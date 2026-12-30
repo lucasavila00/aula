@@ -6,7 +6,8 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { PAGE_DATA_ID, settled, VIDEO_PAGE_MARK } from "aula-engine";
+import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
+import { settled } from "aula-either";
 import { FileError } from "aula-ui/crash";
 
 import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";

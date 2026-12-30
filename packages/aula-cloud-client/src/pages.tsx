@@ -13,7 +13,7 @@
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
 import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table, Tabs, Text } from "@cloudflare/kumo";
-import { MODE_FRAME, type ShownView } from "aula-engine/contract";
+import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import { InertiaLink, type Target, useAction } from "aula-inertia/react";

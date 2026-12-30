@@ -27,7 +27,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { COMPONENTS } from "aula-engine/components";
+import { COMPONENTS } from "./components.ts";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };
@@ -37,8 +37,11 @@ const hasCargo = existsSync(path.join(root, "Cargo.toml"));
 const BOUNDARY_TEST = "packages/dev-scripts/test/boundary.test.ts";
 const hasBoundaryTest = existsSync(path.join(root, BOUNDARY_TEST));
 const hasRuleTable = existsSync(path.join(root, "packages/aula-method/scripts/rule-table.ts"));
-const componentsFolder = path.join(root, COMPONENTS);
-const missing = hasCargo && (!existsSync(componentsFolder) || readdirSync(componentsFolder).length === 0);
+const missing =
+  hasCargo &&
+  COMPONENTS.map((folder) => path.join(root, folder)).some(
+    (folder) => !existsSync(folder) || readdirSync(folder).length === 0,
+  );
 const skipComponents = missing && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
 // Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
@@ -190,7 +193,7 @@ const inOrder = (map: Map<Check, string>): string[] => checks.flatMap((check) =>
 console.log(`\n== Summary\n${inOrder(results).join("\n")}`);
 if (skipped.length > 0) {
   console.error(
-    `\nSkipped (${skipped.join(", ")}): the components are not in ${COMPONENTS}. Run pnpm build:engine, then run pnpm check:static again.`,
+    `\nSkipped (${skipped.join(", ")}): the components are not in ${COMPONENTS.join(" and ")}. Run pnpm build:engine, then run pnpm check:static again.`,
   );
 }
 if (failures.size > 0) console.error(`\nThese checks failed:\n${inOrder(failures).join("\n")}`);

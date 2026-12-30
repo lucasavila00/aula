@@ -44,7 +44,8 @@
     "@leeoniya/ufuzzy": "1.0.19",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@phosphor-icons/react": "2.1.10",
-    "aula-engine": "workspace:*",
+    "aula-contract": "workspace:*",
+    "aula-either": "workspace:*",
     "aula-inertia": "workspace:*",
     "aula-ui": "workspace:*",
     "echarts": "^6.1.0",
@@ -56,6 +57,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "bundle-tools": "workspace:*",
     "rolldown": "~1.3.2",
     "vite": "^8.4.0"
   }

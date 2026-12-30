@@ -17,7 +17,7 @@ import {
   type Paragraph,
   type ShownView,
   type Writing,
-} from "aula-engine/contract";
+} from "aula-contract";
 
 import type { PageModeSource } from "./page-mode.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
