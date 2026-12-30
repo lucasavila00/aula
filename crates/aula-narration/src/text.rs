@@ -1,8 +1,8 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
-use aula_diagnostic::Diagnostic;
+use aula_diagnostic::{Diagnostic, plural};
 use aula_spoken::ipa;
-use aula_voice_g2p::neural::{NeuralG2p, Reading, clean, has_words};
+use aula_voice_g2p::neural::{NeuralG2p, Reading, TooLarge, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 use crate::lexicon::FrontEnd;
@@ -13,14 +13,13 @@ pub trait G2p {
     ///
     /// # Errors
     ///
-    /// There is no model, or a sentence is too long for it.
-    fn read(&mut self, text: &str) -> Result<Reading, Diagnostic>;
+    /// A sentence is too long for the model.
+    fn read(&mut self, text: &str) -> Result<Reading, TooLarge>;
 }
 
 impl G2p for NeuralG2p {
-    fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
+    fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
         NeuralG2p::read(self, text)
-            .map_err(|message| Diagnostic::error(message).code("g2p-read-error"))
     }
 }
 
@@ -36,9 +35,11 @@ impl Reader<'_> {
     /// The reading of `text`: the rules of the language, then the G2P. A text with no letter and no digit has only its
     /// marks: the model can give a sound for it.
     pub fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
+        let written = text;
         let text = crate::lexicon::say(text, self.front_end)?;
         if has_words(&text) {
-            return self.g2p.read(&text);
+            let more = format!("more than {MAX_CALL_PHONEMES}");
+            return self.g2p.read(&text).map_err(|TooLarge| sentence_too_long(written, &more));
         }
         let language = self.front_end.language();
         let mut marks = clean(&text);
@@ -66,36 +67,18 @@ pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagn
     Err(Diagnostic::error(message).code("g2p-load-error"))
 }
 
-impl FrontEnd {
-    /// Each sentence of a cue that is longer than the limit. `written` are the words of the cue, and `spoken` the same words
-    /// with their readings.
-    #[must_use]
-    pub fn too_long(
-        self,
-        written: &[&str],
-        spoken: &[&str],
-    ) -> Vec<crate::sentences::LongSentence> {
-        crate::sentences::too_long(written, &crate::lexicon::heard(spoken, self))
-    }
-}
-
-/// The error of a sentence that is too long for a voice: `words` starts with the words of the
-/// sentence as written, `length` is what it has and `limit` the most it can have.
-#[must_use]
-pub fn sentence_too_long(words: &[&str], length: &str, limit: &str) -> Diagnostic {
+/// The error of the sentence `text`, with its readings, that has `count` phonemes: more than one call of the model takes
+/// ([`MAX_CALL_PHONEMES`]). An author counts words, so it has their number too.
+pub(crate) fn sentence_too_long(text: &str, count: &str) -> Diagnostic {
+    let text = crate::lexicon::written_words(text);
+    let words = aula_timing::words(&text);
     let quote = words[..words.len().min(8)].join(" ");
     let more = if words.len() > 8 { "…" } else { "" };
+    let said = words.iter().filter(|word| word.contains(char::is_alphanumeric)).count();
+    let said = plural(said, "word", "words");
     Diagnostic::error(format!(
-        "this sentence is too long to narrate: \"{quote}{more}\" has {length}; a sentence has at most {limit}"
+        "this sentence is too long to narrate: \"{quote}{more}\" has {count} sounds and marks in {said}; a sentence has at most {MAX_CALL_PHONEMES} sounds and marks"
     ))
     .code("sentence-too-long")
     .hint("write it as two sentences: a voice speaks each sentence in one piece")
-}
-
-/// The error of the sentence `words` (as written) with `count` phonemes: more than one call of the
-/// model takes ([`MAX_CALL_PHONEMES`]).
-#[must_use]
-pub fn too_many_phonemes(words: &[&str], count: usize) -> Diagnostic {
-    let limit = format!("{MAX_CALL_PHONEMES} sounds and marks");
-    sentence_too_long(words, &format!("{count} sounds and marks"), &limit)
 }

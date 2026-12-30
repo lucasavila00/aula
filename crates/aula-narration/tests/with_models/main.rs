@@ -508,27 +508,53 @@ fn a_possessive_after_pronounce_is_spoken() {
 
 #[test]
 fn a_sentence_over_the_limit_is_an_error_at_its_say() {
-    let mut en = Model::of(EN);
-    let words = |count: usize| vec!["Word"; count].join(" ");
-    let long = |count: usize, multi: &str| {
-        format!(
-            "this sentence is too long to narrate: \"{}…\" has {count} spoken words{multi}; a \
-             sentence has at most 22 spoken words",
-            words(8),
-        )
-    };
-    let at_the_limit = format!("{}.", words(22));
-    let over = format!("Short. {}.", words(23));
-    let script = en.script(video("Pipes", &[], "Long", &[&at_the_limit, &over]));
-    assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*long(23, ""))]);
-    // A word of the lexicon counts as its spoken words, and the error names it. A number counts as its words.
-    for (last, multi) in [("CPM", " (\"CPM\" is 3)"), ("120", " (\"120\" is 3)")] {
-        let text = format!("{} {last}.", words(20));
-        let script = en.script(video("Pipes", &[("CPM", "ˌsiː ˌpiː ˈɛm")], "Long", &[&text]));
-        assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 5, &*long(23, multi))]);
+    // Each text has 45 words, and 250 sounds and marks.
+    for (language, most, more, sounds) in [
+        (
+            EN,
+            "The Moon turns once in the same time that it takes to go around Earth, so we always see \
+             the same side from the ground, while the far side, which also gets sunlight, stays hidden \
+             until a ship flies behind it and sends us pictures.",
+            "today",
+            257,
+        ),
+        (
+            PT,
+            "Quando muita gente pede o dinheiro num só dia, o banco precisa vender seus títulos antes \
+             do prazo, e cada comprador paga um pouco menos do que o anterior, e a perda sobe todo dia \
+             até que o que sobra já não dá para todos.",
+            "hoje",
+            255,
+        ),
+        (
+            ES,
+            "Cuando mucha gente pide su dinero el mismo día, el banco tiene que vender bonos antes del \
+             plazo, y cada comprador paga un poco menos que el anterior, así que la pérdida sube cada \
+             día hasta que lo que queda ya no da para todos.",
+            "hoy",
+            254,
+        ),
+    ] {
+        let mut model = Model::of(language);
+        assert_eq!(model.phonemes(most).chars().count(), 250);
+        let start = most.split(' ').take(8).collect::<Vec<_>>().join(" ");
+        let long = |start: &str, length: &str| {
+            format!(
+                "this sentence is too long to narrate: \"{start}…\" has {length} words; a sentence has at most 250 \
+                 sounds and marks"
+            )
+        };
+        let over = most.replace('.', &format!(" {more}."));
+        let script = model.script(video(&over, &[], "A", &[most, &format!("Radio. {over}")]));
+        let error = long(&start, &format!("{sounds} sounds and marks in 46"));
+        assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 1, &*error)]);
+        assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*error)]);
+        // The model has no place for so many capitals, so nobody counts their sounds.
+        let capitals = [most.trim_end_matches('.'); 3].join(" ").to_uppercase();
+        let script = model.script(video("A", &[], "A", &["Radio.", &capitals]));
+        let error = long(&start.to_uppercase(), "more than 250 sounds and marks in 135");
+        assert_eq!(errors(&script.texts[1]), [("sentence-too-long", 6, &*error)]);
     }
-    let script = en.script(video(&format!("{}.", words(23)), &[], "Long", &["Yes."]));
-    assert_eq!(errors(&script.texts[0]), [("sentence-too-long", 1, &*long(23, ""))]);
 }
 
 /// The error of a sound that English does not have: it names the word, the sound and the sounds of the language.

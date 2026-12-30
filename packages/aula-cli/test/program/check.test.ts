@@ -735,25 +735,27 @@ test(
 );
 
 test(
-  "a sentence of few long words is an error at the line of its text, before any narration",
+  "a sentence that is too long is an error at the line of its text, before any narration and for each voice",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    // 16 words: the limit of words does not find it.
     const long =
       "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure responsibilities, notwithstanding comprehensive interdisciplinary documentation requirements concerning administrative authorization.";
+    // The model that finds the sounds has no place for this one.
+    const capitals = `${Array.from({ length: 30 }, () => "THE BANK LENDS MONEY").join(", AND ")}.`;
     await using written = await writtenProject({
       "aula.json": aulaJson({ one: { title: long, ...videoIn(".", "chapter.ts") } }, {}),
-      "theme.ts": NO_THEME,
-      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long}`),
+      "theme.ts": 'export default { narration: { narrator: "acme/zoey" } };\n',
+      "chapter.ts": CHAPTER.replace("Vello draws a square.", `Vello draws a square. ${long} ${capitals}`),
     });
     expect(said(await written.run(["check"]))).toMatchInlineSnapshot(`
       "aula.json
-        1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
+        1:129 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
               fix: write it as two sentences: a voice speaks each sentence in one piece
       chapter.ts
-        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks; a sentence has at most 250 sounds and marks
-      one: 2 errors, 0 warnings, 0 notes
-      project: 1 video, 2 errors, 0 warnings, 0 notes
+        9:5 error[sentence-too-long]: this sentence is too long to narrate: "Internationalization specialists systematically misunderstood extraordinarily sophisticated telecommunications infrastructure…" has 276 sounds and marks in 17 words; a sentence has at most 250 sounds and marks
+        9:5 error[sentence-too-long]: this sentence is too long to narrate: "THE BANK LENDS MONEY, AND THE BANK LENDS…" has more than 250 sounds and marks in 149 words; a sentence has at most 250 sounds and marks
+      one: 3 errors, 0 warnings, 0 notes
+      project: 1 video, 3 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "

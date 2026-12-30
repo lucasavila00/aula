@@ -306,7 +306,7 @@ The runs together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce
 | 8 GiB | 2 | 2 |
 | 16 GiB | 2 | 4 |
 
-The git + build server also speaks the voices of aula for the people with a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url). It uses only the memory that is more than `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`: 400 MiB for the server and the models of the voices, and 80 MiB for each sentence that it speaks at the same time. With less, it speaks one sentence at a time.
+The git + build server also speaks the voices of aula for the people with a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url). It uses only the memory that is more than `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`: 400 MiB for the server and the models of the voices, and 120 MiB for each sentence that it speaks at the same time. With less, it speaks one sentence at a time.
 
 The git + build server does not start when `limits.maxMemoryGigabytes` x `limits.buildsAtOnce` is more than the memory of the server or of its container. The error in its log has the numbers.
 

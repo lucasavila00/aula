@@ -458,16 +458,6 @@ fn apart(text: &str, after: bool, before: bool) -> String {
     format!("{lead}{}{trail}", &text[first..last])
 }
 
-/// What a person hears for each of `words`: a word with a reading is its sounds, which have a space between two spoken
-/// words.
-pub(crate) fn heard(words: &[&str], front_end: FrontEnd) -> Vec<String> {
-    let part = |part| match part {
-        Part::Text(text) => text,
-        Part::Word { sounds, .. } => sounds,
-    };
-    said(words, front_end).iter().map(|said| parts(said).into_iter().map(part).collect()).collect()
-}
-
 /// The words of a sentence that a program sends to a speech server, in the form of a cue: `text`, with the sounds `ipa`.
 ///
 /// # Errors
