@@ -1,6 +1,8 @@
-// What each crate and each workspace package can use: all of it. The boundary test (test/boundary.test.ts) fails on every
-// other use, and on a name here that nothing uses. It does not check a crate or a package with no line. A name is a folder: `aula-cli`, `aula-engine` and `aula-inertia` are
-// each a crate and a package. Add a name to a line only when the use belongs to the job of that crate or package.
+// The crates and the workspace packages whose imports are right today, each with all that it can use. The boundary test
+// (test/boundary.test.ts) fails on every other use, and on a name here that nothing uses. A crate or a package with no
+// line is not checked: correct its imports, then add its line. A name is a folder: `aula-cli`, `aula-engine` and
+// `aula-inertia` are each a crate and a package. Add a name to a line only when the use belongs to the job of that
+// crate or package.
 
 /** What one crate or package uses. */
 type Line = {
