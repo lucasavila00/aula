@@ -27,7 +27,7 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored;
-use aula_site::{catalog, stems};
+use aula_site::stems;
 use aula_timing::EmbedKind;
 use aula_timing::FPS;
 use aula_timing::timeline::{Time, Timed, VideoChapter};
@@ -597,14 +597,14 @@ impl Checking {
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
         let markdown =
             aula_stage::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
-        let live = [catalog::default_voice(language).to_owned()];
+        let live = [aula_voices::default_voice(language).to_owned()];
         let (voices, narrator, music) = match (speech, &look.music) {
             (Speech::Stored { .. }, _) => (voices, &look.narrator, None),
             (Speech::Browser, music) => (&live[..], &live[0], music.as_ref()),
         };
         let mut known = match speech {
             Speech::Stored { voices, .. } => voices.clone(),
-            Speech::Browser => catalog::voices_of_run(language, vec![]),
+            Speech::Browser => aula_voices::voices_of_run(language, vec![]),
         };
         known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {

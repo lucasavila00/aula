@@ -8,6 +8,7 @@
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words),
+# aula-voices (the table of the narration languages and of the voices, and the files of each),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
@@ -80,6 +81,7 @@ aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }
 aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
+aula-voices = { path = "crates/aula-voices" }
 cached-dag = { path = "crates/cached-dag" }
 # SVG pictures (crates/aula-texture/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }

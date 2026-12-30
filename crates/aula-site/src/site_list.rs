@@ -5,7 +5,7 @@ use aula_stage::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::HostedFile;
+use aula_cdn::HostedFile;
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]

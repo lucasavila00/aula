@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use aula_contract::{Dollars, SPEECH_COST, ServerVoice, SpeechRequest, SpokenSentence};
 use aula_diagnostic::{Diagnostic, plural};
-use aula_site::catalog::server_voices;
+use aula_voices::server_voices;
 use reqwest::header::{HeaderMap, RETRY_AFTER};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::sleep;

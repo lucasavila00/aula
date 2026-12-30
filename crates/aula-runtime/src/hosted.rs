@@ -8,9 +8,8 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use aula_cdn::HOSTED_ORIGIN;
+use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, HostedFile, SITE_CDN, hosted_file, pinned_file};
 use aula_diagnostic::Diagnostic;
-use aula_site::{CDN_FOLDER, HostedFile, SITE_CDN, catalog};
 use futures_util::future::{BoxFuture, FutureExt, Shared, ready, try_join_all};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -106,7 +105,7 @@ impl Hosted {
 fn of_sha256(HostedCall { sha256, cloud }: &HostedCall) -> Result<HostedFile, Failure> {
     let pin = aula_cdn::HOSTED.iter().find(|pin| pin.sha256 == sha256);
     let pin = pin.ok_or_else(|| format!("aula hosts no file with the SHA-256 {sha256}"))?;
-    Ok(aula_site::hosted_file(&catalog::pinned_file(pin), cloud.as_deref()))
+    Ok(hosted_file(&pinned_file(pin), cloud.as_deref()))
 }
 
 /// A file that is not at its place.

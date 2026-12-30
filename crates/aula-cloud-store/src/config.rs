@@ -4,8 +4,7 @@ use std::fmt::Display;
 use std::fs;
 use std::path::Path;
 
-use aula_contract::settings_file;
-use aula_site::catalog::NarrationLanguage;
+use aula_contract::{NarrationLanguage, settings_file};
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;

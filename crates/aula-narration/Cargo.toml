@@ -14,18 +14,20 @@ aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-mobject.workspace = true
 aula-script.workspace = true
-aula-site.workspace = true
 aula-spoken.workspace = true
 aula-stage.workspace = true
 aula-timing.workspace = true
 aula-typescript.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true
+aula-voices.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 ts-rs = "12"
 
 [dev-dependencies]
+aula-cdn.workspace = true
+aula-site.workspace = true
 sha2.workspace = true
 
 [lints]

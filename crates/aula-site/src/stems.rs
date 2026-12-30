@@ -2,12 +2,9 @@
 //! takes. The values of each track (its id, its loop length, the gain and entry of each instrument) are
 //! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
-use aula_cdn::{HOSTED_ORIGIN, Pin, hosted};
+use aula_cdn::{HOSTED_ORIGIN, Pin, SITE_CDN, hosted, pinned_file};
 use aula_contract::PinnedFile;
 use aula_stage::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
-
-use crate::SITE_CDN;
-use crate::catalog::pinned_file;
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
 /// of its takes.
@@ -287,6 +284,12 @@ pub fn samples(wav: &[u8], name: &str) -> Result<Vec<i16>, String> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
+    use aula_contract::NarrationLanguage;
+    use aula_voices::text_models::text_model;
+    use aula_voices::voices;
+
     use super::*;
 
     #[test]
@@ -309,6 +312,31 @@ mod tests {
     #[test]
     fn the_cdn_has_the_license_and_the_notice() {
         assert!([LICENSE_KEY, NOTICE_KEY].iter().all(|key| aula_cdn::hosted_sha256(key).is_some()));
+    }
+
+    #[test]
+    fn a_language_a_voice_a_text_model_or_a_track_names_each_file_of_the_role_engine() {
+        let mut named = BTreeSet::new();
+        for voice in voices() {
+            named.extend(voice.pinned_files().into_iter().map(|file| file.sha256));
+        }
+        for language in [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es] {
+            named.extend(text_model(language).into_iter().map(|file| file.sha256));
+        }
+        for track in tracks() {
+            for instrument in track.instruments {
+                named.extend(instrument.takes.iter().map(|take| take.sha256.to_owned()));
+            }
+        }
+        let unnamed: Vec<&str> = aula_cdn::HOSTED
+            .iter()
+            .map(|pin| pin.sha256)
+            .filter(|sha256| !named.contains(*sha256))
+            .collect();
+        assert!(
+            unnamed.is_empty(),
+            "hosted.tsv has files of the role engine that no registry names: {unnamed:?}"
+        );
     }
 
     #[test]

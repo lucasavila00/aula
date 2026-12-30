@@ -12,7 +12,7 @@ aula-cloud-contract.workspace = true
 aula-cloud-s2s-contract.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
-aula-site.workspace = true
+aula-voices.workspace = true
 aws-sdk-s3 = { version = "1.167", default-features = false, features = ["default-https-client", "rt-tokio"] }
 base64 = "0.23"
 chrono = { version = "0.4", default-features = false, features = ["alloc", "serde"] }

@@ -18,14 +18,14 @@ use aula_narration::chapters::CheckedPasses;
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
-use aula_site::catalog::{
-    default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,
-    voice_problem, voice_problems,
-};
 use aula_site::paths::resolve;
 use aula_site::{SoundFile, SoundList};
 use aula_stage::music::RATE;
 use aula_timing::ChapterText;
+use aula_voices::{
+    default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,
+    voice_problem, voice_problems,
+};
 use futures_util::future::join_all;
 
 use super::running::Progress;

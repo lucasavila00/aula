@@ -15,8 +15,8 @@ use crate::{project, steps, stop, support};
 use aula_command::{Command, CommandName};
 use aula_contract::NarrationLanguage;
 use aula_runtime::{Folders, Program, RunError, RunStop};
-use aula_site::catalog::voice_files;
-use aula_site::text_models::text_model;
+use aula_voices::text_models::text_model;
+use aula_voices::voice_files;
 use rustls::{ServerConnection, StreamOwned};
 use tempfile::TempDir;
 
@@ -59,7 +59,7 @@ fn serve(answer: impl Fn(&Got) -> Vec<u8> + Send + Sync + 'static) -> String {
 
 /// The path of the model file that the command asks for.
 fn path() -> String {
-    aula_site::hosted_file(&text_model(NarrationLanguage::En)[0], Some("")).url
+    aula_cdn::hosted_file(&text_model(NarrationLanguage::En)[0], Some("")).url
 }
 
 fn folder() -> (TempDir, PathBuf) {
@@ -83,7 +83,7 @@ fn check(
         fs::write(folder.join(name), text).expect("the folder is open");
     }
     // The command asks for one file: the other one is there.
-    let weights = aula_site::hosted_file(&voice_files(NarrationLanguage::En)[0], None).path;
+    let weights = aula_cdn::hosted_file(&voice_files(NarrationLanguage::En)[0], None).path;
     let weights = folder.join(weights);
     fs::create_dir_all(weights.parent().expect("a folder")).expect("the folder is open");
     fs::write(weights, "").expect("the folder is open");

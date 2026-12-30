@@ -4,8 +4,8 @@
 
 use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_site::catalog::live_voice;
 use aula_stage::resample::resampled;
+use aula_voices::live_voice;
 use serde::Serialize;
 
 use crate::cue::MeasuredCue;

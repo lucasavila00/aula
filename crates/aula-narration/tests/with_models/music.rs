@@ -11,7 +11,6 @@ use aula_narration::script::{Cue, narration};
 use aula_narration::speech::{Call, Frames, Said, speak};
 use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
-use aula_site::catalog::voice_files;
 use aula_site::stems;
 use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
@@ -22,6 +21,7 @@ use aula_stage::resample::resampled;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_timing::{Clock, FPS};
 use aula_voice_tts::Engine;
+use aula_voices::voice_files;
 use serde_json::{Value, json};
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};

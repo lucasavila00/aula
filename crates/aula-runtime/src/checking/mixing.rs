@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
+use aula_cdn::hosted_file;
 use aula_check::types::SnapshotMusic;
 use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
-use aula_site::{hosted_file, stems};
+use aula_site::stems;
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{Bed, Chapter, Ducks, Mix, Take};
 use aula_timing::timeline::{ChapterTimeline, sounds};

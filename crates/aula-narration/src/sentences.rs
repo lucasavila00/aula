@@ -3,8 +3,7 @@
 //! [`SENTENCE_WORDS`] words is the error `sentence-too-long`, so `aula check` finds it with no
 //! voice. So is a sentence with too many phonemes for one call of aula-voice ([`crate::text::too_many_phonemes`]).
 
-/// The most words of one sentence (owned by `aula-site`'s catalog, which the site list carries).
-pub const SENTENCE_WORDS: usize = aula_site::catalog::SENTENCE_WORDS;
+use aula_voices::SENTENCE_WORDS;
 
 /// The number of words of `plain`, what a person hears for one written word: a number is its
 /// words ("250,000" is "two hundred and fifty thousand", 5).

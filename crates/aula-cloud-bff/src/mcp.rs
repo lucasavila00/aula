@@ -20,7 +20,6 @@ use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
 use aula_contract::{Dollars, ServerVoice};
 use aula_diagnostic::plural;
-use aula_site::catalog;
 use axum::http::request::Parts;
 use chrono::Utc;
 use rmcp::model::{
@@ -554,11 +553,11 @@ impl Tools {
                 return Ok(Err(format!(
                     "aula-cloud has no list of the voices: {why}. A video with no theme.narration needs no speech server: \
                      its voice is {}",
-                    catalog::default_voice(language)
+                    aula_voices::default_voice(language)
                 )));
             }
         };
-        let voices = catalog::speaking(language, catalog::server_voices(&list)?);
+        let voices = aula_voices::speaking(language, aula_voices::server_voices(&list)?);
         let offered = voices.iter().map(|ServerVoice { voice, dollars_per_minute, .. }| Offered {
             id: &voice.id,
             name: &voice.name,

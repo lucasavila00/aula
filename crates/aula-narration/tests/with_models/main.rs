@@ -15,9 +15,9 @@ use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::token_batches;
 use aula_narration::text::Reader;
 use aula_narration::unclear::UnclearWord;
-use aula_site::text_models::text_model;
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::tokens;
+use aula_voices::text_models::text_model;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -36,7 +36,7 @@ fn cached(file: &PinnedFile) -> Vec<u8> {
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
     }
-    let url = aula_site::hosted_file(file, None).url;
+    let url = aula_cdn::hosted_file(file, None).url;
     let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
     assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
     let sha = format!("{:x}", Sha256::digest(&got.stdout));

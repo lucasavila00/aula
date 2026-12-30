@@ -1,6 +1,6 @@
 [package]
 name = "aula-site"
-description = "The files of a site of aula: the list of its files, the HTML of each page, the page of each view of each video, the site list, the media files of each video, and the one scheme of a hosted file (`<origin>/aula-cdn/<key>`)."
+description = "The files of a site of aula: the list of its files, the HTML of each page, the page of each view of each video, the site list, and the media files of each video."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,15 +14,13 @@ aula-diagnostic.workspace = true
 aula-media.workspace = true
 aula-stage.workspace = true
 aula-typescript.workspace = true
+aula-voices.workspace = true
 base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 similar.workspace = true
 ts-rs = "12"
-
-[dev-dependencies]
-aula-voice-tts.workspace = true
 
 [lints]
 workspace = true
