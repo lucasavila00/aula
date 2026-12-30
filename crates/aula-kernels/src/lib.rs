@@ -9,7 +9,12 @@
 //! so the speech of the `aula` program is near that of a page, not equal
 //! (`packages/tts-tests/test/native.test.ts` has the limits). `aula-voice-tts`,
 //! `aula-voice-g2p` and `aula-sound` call this crate. Do not copy its functions back into one of them.
+//!
+//! With the feature `test-support`, `allocations` counts the allocations of a program. The tests of the two models show
+//! with it that a hot path does not allocate, and `aula-bench` shows the counts. No program that aula ships has it.
 
+#[cfg(feature = "test-support")]
+pub mod allocations;
 mod arena;
 mod biquad;
 mod cpu;

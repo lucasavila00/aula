@@ -4,7 +4,7 @@
 //! process with one thread: peak measurements are safe by construction. Put new peak asserts
 //! here (call them from `main`), never in the parallel unit-test suite.
 
-use aula_alloc::{Counting, measure};
+use aula_kernels::allocations::{Counting, measure};
 use aula_render::Behind;
 
 #[global_allocator]

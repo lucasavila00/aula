@@ -8,8 +8,8 @@
 
 use std::time::{Duration, Instant};
 
-use aula_alloc::{Allocations, Counting, measure};
 use aula_bench::workload;
+use aula_kernels::allocations::{Allocations, Counting, measure};
 use aula_render::Behind;
 
 #[global_allocator]

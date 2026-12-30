@@ -17,15 +17,11 @@ type Line = {
 
 /** The lines of the crates and the packages. */
 export const IMPORTS: Readonly<Record<string, Line>> = {
-  "crates/aula-alloc": {
-    why: "It counts the allocations of the program that installs it. It needs nothing: a benchmark or a test of any crate can then use it, and the count has no work of aula's own in it.",
-    imports: [],
-  },
   "crates/aula-bench": {
-    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter run (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It writes the chapters itself: aula-timing has the narration that a run needs, and aula-diagnostic the place of each call. It counts the memory of these steps with aula-alloc. No crate uses it, and aula does not ship it.",
+    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter run (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It writes the chapters itself: aula-timing has the narration that a run needs, and aula-diagnostic the place of each call. It counts the memory of these steps with the allocator that aula-kernels has for tests. No crate uses it, and aula does not ship it.",
     imports: [
-      "crates/aula-alloc",
       "crates/aula-diagnostic",
+      "crates/aula-kernels",
       "crates/aula-mobject",
       "crates/aula-render",
       "crates/aula-scene",
@@ -352,14 +348,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic"],
   },
   "crates/aula-voice-g2p": {
-    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
+    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels.",
     imports: ["crates/aula-kernels", "crates/aula-spoken"],
-    tests: ["crates/aula-alloc"],
   },
   "crates/aula-voice-tts": {
-    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
+    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels.",
     imports: ["crates/aula-kernels"],
-    tests: ["crates/aula-alloc"],
   },
   "crates/aula-voices": {
     why: "It is the table of the narration languages and of the voices of aula, with the rules on them, for example that a voice speaks the language of its video. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. An author can choose a wrong voice in `aula.json`, and aula-diagnostic reports it at that line. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",

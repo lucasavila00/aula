@@ -77,7 +77,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The two models and the music use it. In aula-voice-tts, the module that draws and mixes in the page would get the voice model. In aula-sound, the text tool of aula-voice (another repository, which builds aula-voice-g2p) would get the music and an Opus encoder.",
     whyThisBoundary:
-      "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them.",
+      "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them. An allocator that counts is in it only for tests, because the two models have such a test.",
   },
   "crates/aula-media": {
     whySeparate:

@@ -20,7 +20,7 @@ unicode-general-category = "1.1"
 unicode-normalization = "0.1.26"
 
 [dev-dependencies]
-aula-alloc.workspace = true
+aula-kernels = { workspace = true, features = ["test-support"] }
 
 [[test]]
 name = "zero_alloc"

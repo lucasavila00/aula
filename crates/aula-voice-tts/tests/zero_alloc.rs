@@ -2,7 +2,7 @@
 //!
 //! This file is its own process (`harness = false`), so the count is not mixed with other tests.
 
-use aula_alloc::{Counting, measure};
+use aula_kernels::allocations::{Counting, measure};
 use aula_voice_tts::{Engine, Options, synthetic_weight_file};
 
 #[global_allocator]
