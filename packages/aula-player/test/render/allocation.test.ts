@@ -2,7 +2,7 @@
 // plays a chapter with the real sampler and the painter of the stage on plain fake canvases, and adds the sizes of the
 // objects that V8 made for it, also of those that a garbage collection removed.
 
-import { Session } from "node:inspector/promises";
+import { type HeapProfiler, Session } from "node:inspector/promises";
 
 import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
 import { estimateNarration, fileAsset, getSamplerMemoized, type SceneFile } from "aula-engine";
@@ -29,6 +29,9 @@ const MEASURED = 40;
  * up to 6,000 bytes for each picture. They say nothing about the painter, so the test does not count them. */
 const BOXED_NUMBER = 16;
 
+/** The profile of V8 with a sample for each object. `@types/node` does not have `samples`. */
+type Profile = HeapProfiler.SamplingHeapProfile & { samples: readonly { size: number }[] };
+
 /** The sizes of all the objects that V8 makes from now until the end of the scope, without the numbers. */
 async function heapSampling() {
   const session = new Session();
@@ -43,7 +46,11 @@ async function heapSampling() {
     /** The bytes until now. */
     bytes: async (): Promise<number> => {
       const { profile } = await session.post("HeapProfiler.getSamplingProfile");
-      return profile.samples.reduce((bytes, { size }) => (size === BOXED_NUMBER ? bytes : bytes + size), 0);
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the types of Node do not have `samples`
+      return (profile as Profile).samples.reduce(
+        (bytes, { size }) => (size === BOXED_NUMBER ? bytes : bytes + size),
+        0,
+      );
     },
     [Symbol.asyncDispose]: async (): Promise<void> => {
       await session.post("HeapProfiler.stopSampling");
