@@ -378,6 +378,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
     imports: ["packages/aula-ui"],
   },
+  "packages/aula-inertia": {
+    why: "It is the browser half of the Inertia protocol: it declares the pages and the actions of a web app one time, with their types, and gives React what follows a link and what sends an action. It is for any web app, so the pages come from the app that uses it, and it knows nothing of aula-cloud. A link goes to the next page with no new load only on a plain click, and not with a key held. aula-ui has the one rule for this click, because its own links need it too.",
+    imports: ["packages/aula-ui"],
+  },
   "packages/aula-method": {
     why: "It is one way to make a video, as rules and paragraphs that a project can choose. It uses only @beff/aula, the API that each user has, so any person can write another method in the same way. Its tests need aula-engine, because a rule reads facts that only a chapter on the real engine gives.",
     imports: ["packages/aula"],
