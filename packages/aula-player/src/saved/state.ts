@@ -1,8 +1,7 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
-import type { CaptionBlock, Time, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
-import type { ClipTimes } from "aula-engine/contract";
-import type { NarrationLanguage, Theme } from "@beff/aula";
+import type { CaptionBlock, NarrationLanguage, Time, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
+import type { ClipTimes, ThemeCaptions } from "aula-engine/contract";
 
 import type { Span } from "../ready.ts";
 
@@ -65,7 +64,7 @@ export const hasPicture = (clip: PlayedClip): boolean => clip.kind === "video" |
 interface PlayerTheme {
   /** The language of the narration of the video (#1429): the project's `aula.json` language. */
   language: NarrationLanguage;
-  captions: Theme["captions"];
+  captions: ThemeCaptions;
   notice: string | null | undefined;
 }
 

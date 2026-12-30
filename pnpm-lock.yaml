@@ -256,9 +256,6 @@ importers:
 
   packages/aula-player:
     dependencies:
-      '@beff/aula':
-        specifier: workspace:*
-        version: link:../aula
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
@@ -296,6 +293,9 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     devDependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5

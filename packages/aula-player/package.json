@@ -26,7 +26,6 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "@beff/aula": "workspace:*",
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
     "@cloudflare/kumo": "2.22.0",
@@ -41,6 +40,7 @@
     "vite": "^8.4.0"
   },
   "devDependencies": {
+    "@beff/aula": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

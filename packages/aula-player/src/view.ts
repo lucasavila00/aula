@@ -12,9 +12,15 @@
 
 import type { Store } from "@tanstack/store";
 
-import { type Behind, type Either, fault, FRAME_HEIGHT, type Listing, NOTICE_BAND } from "aula-engine";
-
-import type { NarrationLanguage } from "@beff/aula";
+import {
+  type Behind,
+  type Either,
+  fault,
+  FRAME_HEIGHT,
+  type Listing,
+  type NarrationLanguage,
+  NOTICE_BAND,
+} from "aula-engine";
 import type { Writing } from "aula-engine/contract";
 import { clockOf } from "aula-ui/clock";
 import { readyEnd, type Span } from "./ready.ts";
