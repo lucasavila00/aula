@@ -3267,9 +3267,16 @@ test("a comment from the player is below its chapter, and its time is that of th
       says: { revision: 2, kind: "same", chapter, number, seconds: 1, link: path },
     },
   };
+  const draftIssues: VideoProps["draftIssues"] = [
+    {
+      ...firstOf(videoOfDraft("").draftIssues),
+      paragraph,
+      says: { kind: "same", chapter, number, seconds: 1, link: path },
+    },
+  ];
   let comments: Comment[] = [];
   const props = (query: URLSearchParams): VideoProps =>
-    videoProps(media.url, { ...videoOfOpenDraft, comments, otherOpenComments: 3 })(query);
+    videoProps(media.url, { ...videoOfOpenDraft, comments, otherOpenComments: 3, draftIssues })(query);
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
@@ -3330,6 +3337,29 @@ test("a comment from the player is below its chapter, and its time is that of th
       new RegExp(`"aula-go".*"chapterNumber":${String(chapterNumber)},"number":${String(number)}`),
     );
   };
+  // In a low window, a time also moves the page to the video. A button below the video goes back to the row.
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1280, height: 400 });
+  const issues = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
+  for (const [time, name] of [
+    [go, "Back to the comment"],
+    [issues.getByRole("button", { name: /^Go to / }), "Back to the issue"],
+  ] as const) {
+    await time.evaluate((button) => button.scrollIntoView());
+    const top = await page.evaluate(() => window.scrollY);
+    await time.click();
+    await expect.poll(async () => (await page.locator("main iframe").boundingBox())?.y).toBe(0);
+    const back = page.getByRole("button", { name, exact: true });
+    await expect(back).toBeFocused();
+    await expect(back).toBeInViewport();
+    await back.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(top);
+    await expect(time).toBeFocused();
+    await expect(time).toBeInViewport();
+    await expect(back).toHaveCount(0);
+  }
+  if (size != null) await page.setViewportSize(size);
+
   await hears();
 
   // The closed ones are one list, where a row has its sentence.
