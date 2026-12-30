@@ -3940,8 +3940,8 @@ test("the pages of a draft have only the issues that it closes, and each has a w
   const rows = tab.getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(tab.getByRole("button", { name: /^More about/ })).toHaveCount(0);
-  await expect(rows.last()).toContainText("Before: Published");
-  await expect(rows.last()).toContainText("Now: Draft");
+  await expect(rows.last()).toContainText("Before: −Published");
+  await expect(rows.last()).toContainText("Now: +Draft");
   await expect(rows.last().locator("mark").filter({ visible: true })).toHaveText([
     "the limit stays the same.",
     "no bank's limit rises.",
