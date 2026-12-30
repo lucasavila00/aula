@@ -7,9 +7,9 @@
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
 use crate::markdown;
-use aula_cdn::{HostedFile, hosted_file};
+use aula_cdn::{HostedFile, Pin, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
-use aula_contract::{AfterVideo, MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
+use aula_contract::{AfterVideo, MIX_FOLDER, NarrationLanguage, PlayerVideo};
 use aula_diagnostic::Diagnostic;
 use aula_voices::voice_files;
 use serde::{Deserialize, Serialize};
@@ -251,9 +251,9 @@ fn head_tags(title: &str, description: Option<&str>) -> String {
 fn hosted_files(
     projects: &[SiteSourceVideo],
     language: NarrationLanguage,
-) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
-    let mut files = voice_files(language);
-    let weights = files.first().cloned().ok_or_else(|| {
+) -> Result<(Vec<Pin>, Pin), Diagnostic> {
+    let mut files = voice_files(language).to_vec();
+    let weights = files.first().copied().ok_or_else(|| {
         Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
             .code("site-page")
     })?;
@@ -262,9 +262,18 @@ fn hosted_files(
             .map_err(|message| Diagnostic::error(message).code("music-error"))?;
         files.extend(picked.files);
     }
-    files.sort_by(|a, b| a.sha256.cmp(&b.sha256));
+    files.sort_by(|a, b| a.sha256.cmp(b.sha256));
     files.dedup_by(|a, b| a.sha256 == b.sha256);
     Ok((files, weights))
+}
+
+/// A hosted file that a page loads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct PageFile {
+    /// Its URL, absolute or from the site root.
+    pub url: String,
+    /// Its SHA-256, in hex: the page checks the download with it.
+    pub sha256: String,
 }
 
 /// The data of a page, in the data element of its HTML: the page reads it before its site list.
@@ -277,7 +286,7 @@ pub struct PageData {
     /// The weight file of the voice that the browser speaks. None: the page is prebuilt, and it only plays files.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
-    pub live: Option<HostedFile>,
+    pub live: Option<PageFile>,
     /// A hash of the names of the files of the player and of the videos: the open page compares it with the server.
     pub version: String,
     /// The URL of the folder of the files of the videos, from the site root: the name of a file comes after it.
@@ -483,11 +492,9 @@ pub fn site_files(
         ));
     }
     if options.local_assets {
-        for (local, pinned) in paths.hosted.iter().zip(&hosted) {
-            files.push(file(
-                local.url.as_str(),
-                SiteContent::Hosted(hosted_file(pinned, options.cloud.as_deref())),
-            ));
+        for pinned in &hosted {
+            let hosted = hosted_file(pinned, options.cloud.as_deref());
+            files.push(file(hosted.site_path(), SiteContent::Hosted(hosted)));
         }
     }
     for name in &options.saved.files {
@@ -699,7 +706,7 @@ mod tests {
                 let kind = match &file.content {
                     SiteContent::Text(_) => "text".to_owned(),
                     SiteContent::Page(path) => format!("page {path}"),
-                    SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url),
+                    SiteContent::Hosted(hosted) => format!("hosted {}", hosted.url()),
                     SiteContent::Saved(name) => format!("saved {name}"),
                 };
                 format!("{} | {kind}\n", file.path)
@@ -774,7 +781,7 @@ mod tests {
             concat!(
                 "<!DOCTYPE html>\n<html data-aula-video lang=\"en\">\n  <head>\n    <base href=\"../../\" />\n",
                 "    <script id=\"aula-page\" type=\"application/json\">{\"list\":\"site-<hash>.json\",",
-                "\"language\":\"en\",\"live\":{\"path\":\"cdn/<sha256>/aula-voice-<hash>.avw\",\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"key\":\"aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"bytes\":29695648,\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
+                "\"language\":\"en\",\"live\":{\"url\":\"aula-cdn/aula-voice/models/aula-voice-george/aula-voice-<hash>.avw\",\"sha256\":\"<sha256>\"},\"version\":\"<sha256>\",",
                 "\"files\":\"aula-mix/\",\"videos\":{\"next\":{\"narrator\":\"aula/george\"},\"start-here\":{\"narrator\":\"aula/george\"}}}</script>\n",
                 "    <script data-aula-host=\"static\">check()</script>\n",
                 "    <script data-aula-voice>speak()</script>\n",

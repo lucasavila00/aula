@@ -41,7 +41,6 @@ const capabilities = Capabilities.create<PaintIo>({
   bitmaps: { make: async (job) => (await bitmaps.promise)(job) },
   assets: {
     wasm: () => sampler.promise,
-    hosted: (file) => Promise.resolve({ _tag: "Left", left: `the paint worker reads no hosted file (${file.name})` }),
   },
   clock: workerClock,
   screen: {

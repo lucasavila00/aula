@@ -7,8 +7,7 @@
 //! the library.
 
 use crate::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
-use aula_cdn::{HOSTED_ORIGIN, Pin, SITE_CDN, hosted, pinned_file};
-use aula_contract::PinnedFile;
+use aula_cdn::{Pin, hosted, hosted_file};
 
 /// One instrument of a track: its name (`pulse`, `piano`, `pad` or `bass`) and the pinned files
 /// of its takes.
@@ -196,26 +195,22 @@ impl Track {
 pub const LICENSE: &str = "Apache-2.0";
 /// The credit that a video with music gives.
 pub const CREDIT: &str = "Music made with Magenta RealTime 2 (Google)";
-/// The key of the text of [`LICENSE`] on the CDN.
-const LICENSE_KEY: &str = "aula-ost/stems/LICENSE-cfc7749b";
-/// The key of the notice of the files on the CDN.
-const NOTICE_KEY: &str = "aula-ost/stems/NOTICE-1e1ab909";
-
-/// The URL of the file `key` of the CDN.
-fn cdn_url(key: &str) -> String {
-    format!("{HOSTED_ORIGIN}/{SITE_CDN}{key}")
-}
+/// The text of [`LICENSE`].
+const LICENSE_FILE: Pin =
+    hosted("cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30");
+/// The notice of the files.
+const NOTICE_FILE: Pin = hosted("1e1ab9098a46cc6fbbb28ed002f3504d9e0ef2bce3c70446d97e0de1d17ac223");
 
 /// The URL of the text of [`LICENSE`].
 #[must_use]
 pub fn license_url() -> String {
-    cdn_url(LICENSE_KEY)
+    hosted_file(&LICENSE_FILE, None).url()
 }
 
 /// The URL of the notice of the files.
 #[must_use]
 pub fn notice_url() -> String {
-    cdn_url(NOTICE_KEY)
+    hosted_file(&NOTICE_FILE, None).url()
 }
 
 /// The tracks of the library.
@@ -228,13 +223,13 @@ pub fn track(id: &str) -> Option<&'static Track> {
     TRACKS.iter().find(|track| track.id == id)
 }
 
-/// The track that has the stem file `name`, if any track of the library has it.
-fn stem_track(name: &str) -> Option<&'static Track> {
+/// The track that has the stem file `key`, if any track of the library has it.
+fn stem_track(key: &str) -> Option<&'static Track> {
     TRACKS.iter().find(|track| {
         track
             .instruments
             .iter()
-            .any(|instrument| instrument.takes.iter().any(|take| take.name == name))
+            .any(|instrument| instrument.takes.iter().any(|take| take.key == key))
     })
 }
 
@@ -244,7 +239,7 @@ pub struct Pick {
     /// The name of each take (`pulse-2`), in the order of the instruments.
     pub takes: Vec<String>,
     /// The file of each take, in the order of the instruments.
-    pub files: Vec<PinnedFile>,
+    pub files: Vec<Pin>,
 }
 
 impl Pick {
@@ -270,20 +265,20 @@ pub fn pick(track_id: &str, seed: &str) -> Result<Pick, String> {
         let file = instrument.takes.get(pick as usize).ok_or_else(|| {
             format!("the music library has no take of {} in {track_id}", instrument.name)
         })?;
-        files.push(pinned_file(file));
+        files.push(*file);
         takes.push(format!("{}-{pick}", instrument.name));
     }
     Ok(Pick { takes, files })
 }
 
-/// The samples of the file `wav` of the take `name`.
+/// The samples of the file `wav` of the take whose key on aula's host is `key`.
 ///
 /// # Errors
 ///
 /// It is not a mono 16-bit WAV file at the rate of the library with the loop length of its track, or no track has it.
-pub fn samples(wav: &[u8], name: &str) -> Result<Vec<i16>, String> {
-    let track = stem_track(name).and_then(|track| music::track(track.id));
-    aula_media::stem_samples(wav, name, music::STEM_RATE, track.map(|track| track.loop_samples))
+pub fn samples(wav: &[u8], key: &str) -> Result<Vec<i16>, String> {
+    let track = stem_track(key).and_then(|track| music::track(track.id));
+    aula_media::stem_samples(wav, key, music::STEM_RATE, track.map(|track| track.loop_samples))
 }
 
 #[cfg(test)]
@@ -303,7 +298,7 @@ mod tests {
             assert_eq!(picked.files, pick(track.id, "my-video").unwrap().files);
             assert_eq!(picked.files.len(), track.instruments.len());
             for (instrument, file) in track.instruments.iter().zip(&picked.files) {
-                assert!(instrument.takes.iter().any(|take| take.name == file.name));
+                assert!(instrument.takes.contains(file));
             }
         }
         assert_eq!(
@@ -314,28 +309,23 @@ mod tests {
     }
 
     #[test]
-    fn the_cdn_has_the_license_and_the_notice() {
-        assert!([LICENSE_KEY, NOTICE_KEY].iter().all(|key| aula_cdn::hosted_sha256(key).is_some()));
-    }
-
-    #[test]
-    fn a_language_a_voice_a_text_model_or_a_track_names_each_file_of_the_role_engine() {
-        let mut named = BTreeSet::new();
+    fn a_voice_a_text_model_or_the_music_names_each_file_of_the_role_engine() {
+        let mut named = BTreeSet::from([LICENSE_FILE.sha256, NOTICE_FILE.sha256]);
         for voice in voices() {
-            named.extend(voice.pinned_files().into_iter().map(|file| file.sha256));
+            named.extend(voice.files.iter().map(|file| file.sha256));
         }
         for language in [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es] {
-            named.extend(text_model(language).into_iter().map(|file| file.sha256));
+            named.extend(text_model(language).iter().map(|file| file.sha256));
         }
         for track in tracks() {
             for instrument in track.instruments {
-                named.extend(instrument.takes.iter().map(|take| take.sha256.to_owned()));
+                named.extend(instrument.takes.iter().map(|take| take.sha256));
             }
         }
-        let unnamed: Vec<&str> = aula_cdn::HOSTED
+        let unnamed: Vec<&str> = aula_cdn::ENGINE_FILES
             .iter()
-            .map(|pin| pin.sha256)
-            .filter(|sha256| !named.contains(*sha256))
+            .map(|(sha256, _)| *sha256)
+            .filter(|sha256| !named.contains(sha256))
             .collect();
         assert!(
             unnamed.is_empty(),
@@ -346,8 +336,8 @@ mod tests {
     #[test]
     fn no_two_takes_of_the_library_are_the_same_file() {
         let takes = tracks().iter().flat_map(|track| track.instruments).flat_map(|one| one.takes);
-        let names: Vec<_> = takes.map(|take| take.name).collect();
-        assert_eq!(names.len(), 48);
-        assert_eq!(names.iter().collect::<std::collections::HashSet<_>>().len(), names.len());
+        let keys: Vec<_> = takes.map(|take| take.key).collect();
+        assert_eq!(keys.len(), 48);
+        assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), keys.len());
     }
 }

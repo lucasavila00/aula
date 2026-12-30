@@ -3,9 +3,8 @@
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-use aula_cdn::hosted_file;
+use aula_cdn::{Pin, hosted_file};
 use aula_check::types::SnapshotMusic;
-use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
@@ -37,15 +36,11 @@ pub fn music_error(message: String) -> Diagnostic {
 }
 
 /// The music of the track `track` with `stems`: the file of each one, and its path.
-pub fn bed_of(
-    files: &dyn Files,
-    track: &str,
-    stems: &[(PinnedFile, PathBuf)],
-) -> Result<Bed, Diagnostic> {
-    let stem = |(file, path): &(PinnedFile, PathBuf)| {
+pub fn bed_of(files: &dyn Files, track: &str, stems: &[(Pin, PathBuf)]) -> Result<Bed, Diagnostic> {
+    let stem = |(file, path): &(Pin, PathBuf)| {
         let wav = read(files, &path.to_string_lossy());
         let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-        let samples = aula_sound::library::samples(&wav, &file.name);
+        let samples = aula_sound::library::samples(&wav, file.key);
         samples.and_then(|samples| Take::of_stem(&samples)).map_err(music_error)
     };
     let stems = stems.iter().map(stem).collect::<Result<_, _>>()?;
@@ -56,7 +51,7 @@ pub fn bed_of(
 pub(super) struct Music {
     track: String,
     /// Its stems, and the path of each one.
-    stems: Vec<(PinnedFile, PathBuf)>,
+    stems: Vec<(Pin, PathBuf)>,
     files: Arc<dyn Files>,
     /// The first chapter that needs it makes it: with all the sounds in the asset cache, no chapter does.
     bed: OnceLock<Result<Bed, Diagnostic>>,
@@ -103,7 +98,7 @@ impl ChapterToMix {
     pub fn key<'a>(&'a self, build: Build<'a>) -> impl Serialize + use<'a> {
         let Self { speech, timeline, music, index, count, .. } = self;
         let music = music.as_ref().map(|music| {
-            let stems = music.stems.iter().map(|(file, _)| &*file.sha256);
+            let stems = music.stems.iter().map(|(file, _)| file.sha256);
             (&*music.track, stems.collect())
         });
         MixKey { build, speech: *speech, timeline, music, place: (*index, *count) }

@@ -21,28 +21,27 @@ pub mod markdown;
 pub mod out;
 mod site_list;
 
-use aula_cdn::{HostedFile, SITE_CDN, hosted_file};
-use aula_contract::PinnedFile;
+use aula_cdn::{Pin, hosted_file};
 pub use files::{
-    PageData, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSourceVideo,
-    VIDEO_PAGE_MARK, ViewName, content_type, site_files,
+    PageData, PageFile, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions,
+    SiteSourceVideo, VIDEO_PAGE_MARK, ViewName, content_type, site_files,
 };
 pub use out::SiteRemoval;
 pub use site_list::SiteList;
 
 /// What a site is made with besides its videos: the ids of the
 /// playlists that have a page, the hosted files that the page can load, and whether the page loads
-/// them from the site (`aula-cdn/`) or from their hosts.
+/// them from the site (`aula-cdn/`) or from a host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SiteOptions {
     /// The ids of the playlists with a page of their own (in a library).
     pub playlists: Vec<String>,
     /// The hosted files that the page can load.
-    pub hosted: Vec<PinnedFile>,
-    /// True when the page loads the hosted files from the site (`SITE_CDN`).
+    pub hosted: Vec<Pin>,
+    /// True when the page loads the hosted files from the site.
     pub local_assets: bool,
     /// The aula-cloud install that the page loads the hosted files from when they are not in the
-    /// site (the `cloud` field of `aula.json`); none: their hosts.
+    /// site (the `cloud` field of `aula.json`); none: aula's host.
     pub cloud: Option<String>,
 }
 
@@ -67,7 +66,7 @@ pub(crate) struct SitePaths {
     /// The page of each view of each video, in the order of `ViewName::ALL`.
     pub videos: Vec<Vec<PagePath>>,
     /// Each hosted file that the page can load, where it loads it from.
-    pub hosted: Vec<HostedFile>,
+    pub hosted: Vec<PageFile>,
 }
 
 /// The bytes that `encodeURIComponent` keeps as they are.
@@ -112,12 +111,9 @@ pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths 
             .hosted
             .iter()
             .map(|file| {
-                let hosted = hosted_file(file, None);
-                if options.local_assets {
-                    HostedFile { url: format!("{SITE_CDN}{}", hosted.key), ..hosted }
-                } else {
-                    hosted_file(file, options.cloud.as_deref())
-                }
+                let hosted = hosted_file(file, options.cloud.as_deref());
+                let url = if options.local_assets { hosted.site_path() } else { hosted.url() };
+                PageFile { url, sha256: hosted.sha256 }
             })
             .collect(),
     }
@@ -126,10 +122,6 @@ pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn pinned(host: &str, name: &str) -> PinnedFile {
-        PinnedFile { host: host.into(), name: name.into(), bytes: 3, sha256: "ab12".into() }
-    }
 
     #[test]
     fn an_id_with_a_space_and_a_hash_is_encoded_in_a_url_only() {
@@ -154,35 +146,24 @@ mod tests {
     }
 
     #[test]
-    fn a_hosted_file_of_each_kind_is_at_its_name_in_the_cdn_folder_of_its_origin_or_in_the_site() {
-        let hosted = vec![
-            pinned("https://voice.example/aula-cdn/v1/", "aula-voice-ab12.avw"),
-            pinned("https://music.example/aula-cdn/", "major-125-bass-ab12.wav"),
-        ];
+    fn a_page_loads_a_hosted_file_from_aulas_host_from_the_install_or_from_the_site() {
+        let voice = Pin { key: "v1/aula-voice-ab12.avw", bytes: 3, sha256: "ab12" };
         let public = SiteOptions {
             playlists: vec![],
-            hosted: hosted.clone(),
+            hosted: vec![voice],
             local_assets: false,
             cloud: None,
         };
-        let urls: Vec<String> =
-            site_paths(&[], &public).hosted.into_iter().map(|file| file.url).collect();
-        assert_eq!(
-            urls,
-            vec![
-                "https://voice.example/aula-cdn/v1/aula-voice-ab12.avw",
-                "https://music.example/aula-cdn/major-125-bass-ab12.wav",
-            ]
-        );
         let cloud = SiteOptions { cloud: Some("https://videos.example".into()), ..public.clone() };
-        let files = site_paths(&[], &cloud).hosted;
-        assert_eq!(files[0].url, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw");
-        assert_eq!(files[1].url, "https://videos.example/aula-cdn/major-125-bass-ab12.wav");
-        let local = SiteOptions { local_assets: true, ..cloud };
-        let files = site_paths(&[], &local).hosted;
-        assert_eq!(files[0].url, "aula-cdn/v1/aula-voice-ab12.avw");
-        assert_eq!(files[0].path, "cdn/ab12/aula-voice-ab12.avw");
-        assert_eq!(files[0].key, "v1/aula-voice-ab12.avw");
-        assert_eq!((files[1].bytes, files[1].sha256.as_str()), (3, "ab12"));
+        let local = SiteOptions { local_assets: true, ..cloud.clone() };
+        let origin = aula_cdn::HOSTED_ORIGIN;
+        for (options, url) in [
+            (public, &*format!("{origin}/aula-cdn/v1/aula-voice-ab12.avw")),
+            (cloud, "https://videos.example/aula-cdn/v1/aula-voice-ab12.avw"),
+            (local, "aula-cdn/v1/aula-voice-ab12.avw"),
+        ] {
+            let file = PageFile { url: url.into(), sha256: "ab12".into() };
+            assert_eq!(site_paths(&[], &options).hosted, [file]);
+        }
     }
 }

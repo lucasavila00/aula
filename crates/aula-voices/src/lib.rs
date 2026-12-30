@@ -16,10 +16,8 @@ use std::collections::HashSet;
 use aula_diagnostic::{Diagnostic, Location};
 
 use crate::voices::{LANGUAGES, VOICES};
-use aula_cdn::{Pin, pinned_file};
-use aula_contract::{
-    Dollars, Gender, NarrationLanguage, PinnedFile, PlayerVoice, ServerVoice, ServerVoices,
-};
+use aula_cdn::Pin;
+use aula_contract::{Dollars, Gender, NarrationLanguage, PlayerVoice, ServerVoice, ServerVoices};
 
 /// A narration language: its enum value, the ISO 639-2 code of its subtitle track in an MP4, and the id
 /// of its default voice.
@@ -193,11 +191,6 @@ impl Voice {
             provider: Some("aula".to_owned()),
         }
     }
-
-    /// The files of the voice.
-    pub fn pinned_files(&self) -> Vec<PinnedFile> {
-        self.files.iter().map(pinned_file).collect()
-    }
 }
 
 /// `voice-unknown`: `id` is not a voice.
@@ -251,8 +244,8 @@ pub fn voice_problems(
 }
 
 /// The files of the live voice of `language`.
-pub fn voice_files(language: NarrationLanguage) -> Vec<PinnedFile> {
-    live_voice(language).pinned_files()
+pub fn voice_files(language: NarrationLanguage) -> &'static [Pin] {
+    live_voice(language).files
 }
 
 /// `voice-not-live`: the first of `voices` that is not of aula, for a run with no speech server that makes the speech of a
@@ -274,11 +267,10 @@ mod tests {
     fn the_version_of_a_voice_is_the_release_of_its_weight_file() {
         for voice in voices() {
             let [file] = voice.files else { panic!("{} has one weight file", voice.id) };
-            let hosted = aula_cdn::MANIFEST.lines();
-            let row = hosted.map(|row| row.split('\t').collect::<Vec<_>>());
-            let source = row.filter(|row| row[1] == file.sha256).map(|row| row[5]).next().unwrap();
+            let mut files = aula_cdn::ENGINE_FILES.iter();
+            let (_, source) = files.find(|(sha256, _)| *sha256 == file.sha256).unwrap();
             let releases = "https://github.com/lucasavila00/aula-voice/releases/download";
-            assert_eq!(source, format!("{releases}/v{}/aula-voice.avw", voice.version));
+            assert_eq!(*source, format!("{releases}/v{}/aula-voice.avw", voice.version));
         }
     }
 

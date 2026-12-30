@@ -2,8 +2,8 @@
 //! host (`aula-cdn`). No package has them, and the engine loads them on its first text of the
 //! language. Each language has one: the neural G2P of aula-voice (CC BY-SA 4.0).
 
-use aula_cdn::{Pin, hosted, pinned_file};
-use aula_contract::{NarrationLanguage, PinnedFile};
+use aula_cdn::{Pin, hosted};
+use aula_contract::NarrationLanguage;
 
 /// English: the model, its license and its notice.
 const EN: &[Pin] = &[
@@ -27,11 +27,10 @@ const ES: &[Pin] = &[
 ];
 
 /// The files of the text model of `language`: those that the engine reads, then the license files.
-pub fn text_model(language: NarrationLanguage) -> Vec<PinnedFile> {
-    let pins = match language {
+pub fn text_model(language: NarrationLanguage) -> &'static [Pin] {
+    match language {
         NarrationLanguage::En => EN,
         NarrationLanguage::PtBr => PT,
         NarrationLanguage::Es => ES,
-    };
-    pins.iter().map(pinned_file).collect()
+    }
 }

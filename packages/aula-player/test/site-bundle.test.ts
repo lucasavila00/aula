@@ -12,17 +12,11 @@ const LIST_URL = "https://example.org/site/site-0123abcd.json";
 /** The hosted files of the site: one from the site root, one on its host. */
 const HOSTED: SiteList["hosted"] = [
   {
-    path: "aaa/voice.bin",
     url: "aula-assets/aaa/voice.bin",
-    key: "aula-voice/aaa/voice.bin",
-    bytes: 3,
     sha256: "aaa",
   },
   {
-    path: "bbb/stem.wav",
     url: "https://stems.example/bbb/stem.wav",
-    key: "aula-ost/bbb/stem.wav",
-    bytes: 4,
     sha256: "bbb",
   },
 ];
@@ -109,7 +103,7 @@ const START: PageStart = {
       times: { "acme/zoey": "a1" },
     },
   },
-  live: { path: "0123/aula-voice.avw", url: "https://a.example/a.avw", key: "a.avw", bytes: 3, sha256: "0123" },
+  live: { url: "https://a.example/a.avw", sha256: "0123" },
 };
 
 /** A site that serves the list `list` and a clip, by URL: the files

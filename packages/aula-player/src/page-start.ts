@@ -3,7 +3,7 @@
 // `aula-start` in it (`Start` of docs/contracts/build-play.md). So the player asks no host for a list of files.
 
 import { type PlayerVideo, type PlayerVoice, readStart, type Start, START_ID } from "aula-contract";
-import type { HostedFile, PageData } from "aula-engine/site";
+import type { PageFile, PageData } from "aula-engine/site";
 import { fault, type NarrationLanguage, VIEWS } from "aula-engine";
 
 import { siteRoot } from "./route.ts";
@@ -19,7 +19,7 @@ export interface PageStart {
   /** Each video of the page, by its `localId`. */
   readonly videos: Readonly<Record<string, PlayerVideo>>;
   /** The weight file of the voice of the page. Null: the browser does not speak, and each sound is a file. */
-  readonly live: HostedFile | null | undefined;
+  readonly live: PageFile | null | undefined;
 }
 
 /** The document of the page of a player. */

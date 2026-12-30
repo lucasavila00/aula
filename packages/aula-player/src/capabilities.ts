@@ -110,7 +110,7 @@ export type FilesCapability = Capability<"files", FilesModule>;
  * SubtleCrypto to check what it keeps (`cache`, src/asset-cache.ts). */
 export type PageAssetsCapability = Capability<
   "assets",
-  Pick<Assets, "wasm"> & { voice: (() => Promise<Response>) | null | undefined; cache: AssetStore }
+  Assets & { voice: (() => Promise<Response>) | null | undefined; cache: AssetStore }
 >;
 
 /** The two pages of the player, from one code (packages/aula-player/README.md): the player full

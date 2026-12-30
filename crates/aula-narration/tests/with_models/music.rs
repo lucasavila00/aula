@@ -170,7 +170,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 fn bed(track: &str) -> Bed {
     let files = aula_sound::library::pick(track, SEED).unwrap().files;
     let samples =
-        files.iter().map(|file| aula_sound::library::samples(&cached(file), &file.name).unwrap());
+        files.iter().map(|file| aula_sound::library::samples(&cached(file), file.key).unwrap());
     Bed::of(
         track,
         samples.map(|one| Take::of_stem(&one).unwrap()).collect(),

@@ -1,7 +1,7 @@
 //! Reads `hosted.tsv`, the manifest of aula's host, into two tables: the files that a registry
 //! names (the rows of the role `engine`: each key is `aula-cdn/<prefix><name>-<hash>.<ext>`, where
-//! the hash is the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. It
-//! fails on a bad manifest: a header that is not the one of `docs/contracts/cdn.md`, a row with
+//! the hash is the first 8 hex digits of the SHA-256 of the file), and the SHA-256 of each key. For the tests of other
+//! crates, it also writes the source of each file of the first table (`ENGINE_FILES`). It fails on a bad manifest: a header that is not the one of `docs/contracts/cdn.md`, a row with
 //! another number of columns, a bad SHA-256, size or role, a row of the role `engine` with another
 //! key, two rows with one key, rows that are not sorted by key, and two files of the first table
 //! with one SHA-256.
@@ -44,6 +44,7 @@ fn main() {
     let mut named = BTreeSet::new();
     let mut last = String::new();
     let (mut files, mut file_count) = (String::new(), 0);
+    let mut sources = String::new();
     let (mut keys, mut key_count) = (String::new(), 0);
     for (index, line) in lines.enumerate() {
         let at = format!("hosted.tsv line {}", index + 2);
@@ -76,16 +77,13 @@ fn main() {
         let Some(key) = hosted else { continue };
         writeln!(keys, "    ({key:?}, {sha256:?}),").expect("write the table of the keys");
         key_count += 1;
-        let (folder, name) =
-            key.rsplit_once('/').unwrap_or_else(|| panic!("{at}: the key {key} has no folder"));
+        assert!(key.contains('/'), "{at}: the key {key} has no folder");
         if role == "engine" {
             assert!(named.insert(sha256.to_owned()), "{at}: a second file of the SHA-256 {sha256}");
-            let prefix = format!("{folder}/");
-            writeln!(
-                files,
-                "    Pin {{ prefix: {prefix:?}, name: {name:?}, bytes: {bytes}, sha256: {sha256:?} }},"
-            )
-            .expect("write the table of the files");
+            writeln!(files, "    Pin {{ key: {key:?}, bytes: {bytes}, sha256: {sha256:?} }},")
+                .expect("write the table of the files");
+            writeln!(sources, "    ({sha256:?}, {source:?}),")
+                .expect("write the table of the sources");
             file_count += 1;
         }
     }
@@ -95,7 +93,10 @@ fn main() {
         format!(
             "/// The files that a registry names: the rows of the role `engine` at\n\
              /// `aula-cdn/<prefix><name>-<hash>.<ext>`.\n\
-             pub const HOSTED: [Pin; {file_count}] = [\n{files}];\n\n\
+             const HOSTED: [Pin; {file_count}] = [\n{files}];\n\n\
+             /// The SHA-256 and the source of each file that a registry names.\n\
+             #[cfg(feature = \"test-support\")]\n\
+             pub const ENGINE_FILES: &[(&str, &str)] = &[\n{sources}];\n\n\
              /// The key and the SHA-256 of each row at `aula-cdn/<key>`, sorted by key.\n\
              static KEYS: [(&str, &str); {key_count}] = [\n{keys}];\n"
         ),

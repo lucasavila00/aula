@@ -8,7 +8,8 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::{env, fs, process};
 
-use aula_contract::{NarrationLanguage, PinnedFile};
+use aula_cdn::Pin;
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, Lexicon, Script, VideoText};
@@ -28,16 +29,17 @@ const ES: NarrationLanguage = NarrationLanguage::Es;
 
 /// The bytes of `file`. A file at its place in the cache was checked. The tests run at the same time: one of them downloads
 /// the file, and the others wait for it.
-fn cached(file: &PinnedFile) -> Vec<u8> {
+fn cached(file: &Pin) -> Vec<u8> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap();
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let place = cache.join("cdn").join(&file.sha256).join(&file.name);
+    let hosted = aula_cdn::hosted_file(file, None);
+    let place = cache.join(hosted.cache_path());
     if let Ok(bytes) = fs::read(&place) {
         return bytes;
     }
-    let url = aula_cdn::hosted_file(file, None).url;
+    let url = hosted.url();
     let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
     assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
     let sha = format!("{:x}", Sha256::digest(&got.stdout));

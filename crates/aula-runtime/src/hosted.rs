@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, HostedFile, SITE_CDN, hosted_file, pinned_file};
+use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, HostedFile, hosted_key};
 use aula_diagnostic::Diagnostic;
 use futures_util::future::{BoxFuture, FutureExt, Shared, ready, try_join_all};
 use serde::Deserialize;
@@ -72,10 +72,9 @@ const TRY_AGAIN: &str =
 /// Why an aula-cloud install answers 404 for `file`, and what to do: it does not have the files of aula `version`. `None`: the
 /// file is of aula's own host.
 fn not_in_install(file: &HostedFile, version: &str) -> Option<Failed> {
-    let HostedFile { url, key, .. } = file;
-    let install = url.strip_suffix(&format!("/{SITE_CDN}{key}"))?;
+    let install = &file.origin;
     (install != HOSTED_ORIGIN).then(|| Failed {
-        url: url.clone(),
+        url: file.url(),
         reason: format!(
             "HTTP 404: the install at {install} does not have the files of aula {version}"
         ),
@@ -104,15 +103,14 @@ impl Hosted {
 
     /// The path of `file`.
     pub fn path(&self, file: &HostedFile) -> PathBuf {
-        self.folder.join(&file.path)
+        self.folder.join(file.cache_path())
     }
 }
 
 /// The file of `call`. Only the files that aula hosts have a place in the asset cache.
-fn of_sha256(HostedCall { sha256, cloud }: &HostedCall) -> Result<HostedFile, Failure> {
-    let pin = aula_cdn::HOSTED.iter().find(|pin| pin.sha256 == sha256);
-    let pin = pin.ok_or_else(|| format!("aula hosts no file with the SHA-256 {sha256}"))?;
-    Ok(hosted_file(&pinned_file(pin), cloud.as_deref()))
+fn of_key(HostedCall { key, cloud }: &HostedCall) -> Result<HostedFile, Failure> {
+    let file = hosted_key(key, cloud.as_deref().unwrap_or(HOSTED_ORIGIN));
+    Ok(file.ok_or_else(|| format!("aula hosts no file with the key {key}"))?)
 }
 
 /// A file that is not at its place.
@@ -135,7 +133,7 @@ impl Missing {
         going: &Going,
         version: Option<&str>,
     ) -> Got {
-        let HostedFile { url, sha256, .. } = &self.file;
+        let url = self.file.url();
         let failed = |reason| Failed { url: url.clone(), reason, hint: TRY_AGAIN.into() };
         let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
@@ -149,7 +147,7 @@ impl Missing {
         if !(200..300).contains(&answer.status) {
             return Err(failed(format!("HTTP {}", answer.status)));
         }
-        if format!("{:x}", Sha256::digest(&answer.body)) != *sha256 {
+        if format!("{:x}", Sha256::digest(&answer.body)) != self.file.sha256 {
             return Err(failed("the download has the wrong SHA-256".to_owned()));
         }
         going
@@ -175,14 +173,14 @@ fn downloads(
         .collect();
     let first = missing.first()?;
     let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
-        url: first.file.url.clone(),
+        url: first.file.url(),
         reason: failure.message,
         hint: TRY_AGAIN.into(),
     });
     let missing: Vec<_> = missing
         .into_iter()
         .map(|one| {
-            let download = hosted.downloads.entry(one.file.url.clone()).or_default();
+            let download = hosted.downloads.entry(one.file.url()).or_default();
             (one, Arc::clone(download))
         })
         .collect();
@@ -217,14 +215,14 @@ pub fn begin(state: &mut State, file: HostedFile) -> Result<Arrival, Failure> {
 /// The argument of `aula --host hosted`.
 #[derive(Deserialize)]
 pub struct HostedCall {
-    sha256: String,
+    key: String,
     /// The origin of the aula-cloud install that has the file.
     cloud: Option<String>,
 }
 
 /// The path of a hosted file, with no isolate.
 pub fn hosted_alone(host: &mut dyn Host, call: &HostedCall) -> Result<PathBuf, Diagnostic> {
-    let file = of_sha256(call).map_err(|failure| Diagnostic::error(failure.message))?;
+    let file = of_key(call).map_err(|failure| Diagnostic::error(failure.message))?;
     get_alone(host, file)
 }
 
