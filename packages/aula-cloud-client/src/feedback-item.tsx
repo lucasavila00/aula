@@ -2,10 +2,10 @@
 // words of the person are first. Below them: the person and the day, the place in the video, and the answers. A list gives
 // data and menu items, and no markup. The lists are in feedback-list.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, DropdownMenu, Link } from "@cloudflare/kumo";
+import { Button, DropdownMenu, Link } from "@cloudflare/kumo";
 import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
-import { type MouseEvent, type ReactNode, useRef } from "react";
+import { type MouseEvent, useRef } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { Person } from "./done-by.tsx";
@@ -68,7 +68,7 @@ export type FeedbackAnswer =
   | (FeedbackText & {
       readonly kind: "text";
       /** What the answer did: "closed it". */
-      readonly did?: ReactNode | null | undefined;
+      readonly did?: string | null | undefined;
     })
   | {
       readonly kind: "version";
@@ -92,7 +92,6 @@ export interface Feedback extends FeedbackText {
   /** The addresses of the organization and of the project. */
   readonly org: string;
   readonly address: string;
-  readonly badge?: string | null | undefined;
   /** Null: it is on a whole draft, or the row does not show its place. */
   readonly place?: FeedbackPlace | null | undefined;
   /** The open drafts whose publish closes it. */
@@ -122,14 +121,12 @@ function Byline({
   said: { person, platform, time, revision },
   did,
   id,
-  badge,
   words,
 }: Marking & {
   readonly said: FeedbackText;
-  readonly did?: ReactNode | null | undefined;
+  readonly did?: string | null | undefined;
   /** The id, in code mode. */
   readonly id?: string | null | undefined;
-  readonly badge?: string | null | undefined;
 }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-[13px] leading-5 text-kumo-subtle">
@@ -148,7 +145,6 @@ function Byline({
           · <CodeId>{`#${id.slice(0, 8)}`}</CodeId>
         </span>
       )}
-      {badge != null && <Badge variant="secondary">{badge}</Badge>}
     </div>
   );
 }
@@ -301,7 +297,7 @@ export function FeedbackItem({
   capabilities,
   codeMode,
   words,
-  item: { id, org, address, badge, place, drafts, answers, menu, ...said },
+  item: { id, org, address, place, drafts, answers, menu, ...said },
 }: Marking & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The row has its id. */
@@ -315,7 +311,7 @@ export function FeedbackItem({
         <Words text={said.text} words={words} />
       </div>
       <div className="col-start-1 min-w-0">
-        <Byline said={said} id={codeMode ? id : null} badge={badge} words={words} />
+        <Byline said={said} id={codeMode ? id : null} words={words} />
       </div>
       {menu != null && (
         <div className="col-start-2 row-start-1 -my-2 -mr-2 flex self-start upto640:row-start-2">
