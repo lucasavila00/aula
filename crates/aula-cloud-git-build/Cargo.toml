@@ -8,6 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-cdn.workspace = true
 aula-cloud-build.workspace = true
 aula-cloud-contract.workspace = true
 aula-cloud-git-values.workspace = true
@@ -21,6 +22,7 @@ aula-narration.workspace = true
 aula-results.workspace = true
 aula-site.workspace = true
 aula-speech.workspace = true
+aula-voices.workspace = true
 cached-dag.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }

@@ -42,8 +42,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
   },
   "crates/aula-cdn": {
-    why: "It is the list of the files on aula's host, with the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them.",
-    imports: [],
+    why: "It is the list of the files on aula's host, with the URL of each file and the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them. The record of a video names its music files for the player, so aula-contract has the form of a file on the host, and this crate makes the URL from that form.",
+    imports: ["crates/aula-contract"],
   },
   "crates/aula-cloud-build": {
     why: "It makes the site of a commit: it installs the packages of the project, runs the `aula` program of the version that the project pins, and reads what the program wrote. That result has its form in aula-contract. It keeps the packages in a folder that the build server also cleans, so the two take its name from aula-results. Two builds can need the same package at the same moment, and cached-dag makes a kept file one time for the two. The runner itself downloads from npm. When a connection fails, the build has this problem as its error, and a person must see the cause (for example a refused connection), so aula-diagnostic writes the error with its causes, as in each other part of aula.",
@@ -149,7 +149,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
-    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract, and a mistake in the project is a problem of aula-diagnostic. A site names files of aula's host: aula-cdn has their list. It offers the music with its instruments and levels, and aula-sound has their names and their default levels. aula-media says from the name of a file what a project can import, and reads an instrument. The page reads its types, so it writes them with aula-typescript. Its test loads each voice that it lists with aula-voice-tts.",
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract, and a mistake in the project is a problem of aula-diagnostic. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. It offers the music with its instruments and levels, and aula-sound has their names and their default levels. aula-media says from the name of a file what a project can import, and reads an instrument. The page reads its types, so it writes them with aula-typescript.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
@@ -157,12 +157,27 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-media",
       "crates/aula-sound",
       "crates/aula-typescript",
+      "crates/aula-voices",
     ],
-    tests: ["crates/aula-voice-tts"],
   },
   "crates/aula-sound": {
     why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run.",
     imports: ["crates/aula-kernels", "crates/aula-timing"],
+  },
+  "crates/aula-speech": {
+    why: "It speaks a sentence with a voice of aula, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-voices says which files the voice of a language has, and aula-cdn gives the URL of each and its place in the asset cache. aula-voice-g2p and aula-voice-tts are the two models: the first gives the sounds of the words, and the second speaks them. They know only their own input, so aula-narration makes that input from the sentence, and finds each word in the speech. The model gives silence around the speech. aula-script finds where the speech starts and ends, and it must do this before the equalizer of the model changes the levels, so it works here, between the two. A finished speech is a file that aula cleans: aula-results names its folder, and cached-dag makes the name of a kept file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag has the interface for this, so the models are read through it too. The sentence comes from a script or from a request to a server, and aula-contract has its form. A model that cannot be read stops the command, and the person sees why (aula-diagnostic).",
+    imports: [
+      "crates/aula-cdn",
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-narration",
+      "crates/aula-results",
+      "crates/aula-script",
+      "crates/aula-voice-g2p",
+      "crates/aula-voice-tts",
+      "crates/aula-voices",
+      "crates/cached-dag",
+    ],
   },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
@@ -193,6 +208,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
     imports: ["crates/aula-kernels"],
     tests: ["crates/aula-alloc"],
+  },
+  "crates/aula-voices": {
+    why: "It is the table of the narration languages and of the voices of aula, with the rules on them, for example that a voice speaks the language of its video. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. An author can choose a wrong voice in `aula.json`, and aula-diagnostic reports it at that line. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",
+    imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-diagnostic"],
+    tests: ["crates/aula-voice-tts"],
   },
   "crates/cached-dag": {
     why: "It runs a graph of work on the free cores and keeps the results in folders. The program gives it the nodes, the paths and the limits. It would be the same for a program that makes no videos, so it knows nothing of aula.",

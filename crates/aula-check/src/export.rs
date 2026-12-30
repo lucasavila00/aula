@@ -144,7 +144,7 @@ pub struct ExportPlan {
 
 /// The ISO 639-2 code of `language`, for the subtitle track of an MP4: `en` is `eng`.
 fn subtitle_language(language: NarrationLanguage) -> String {
-    aula_site::catalog::info(language).subtitle.to_string()
+    aula_voices::info(language).subtitle.to_string()
 }
 
 /// The ffmpeg arguments of the video of `chapter`: the raw RGBA frames on its stdin with its clips in them, encoded to

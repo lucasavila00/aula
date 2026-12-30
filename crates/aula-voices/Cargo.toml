@@ -1,0 +1,21 @@
+[package]
+name = "aula-voices"
+description = "The table of the narration languages and of the voices of aula: the default voice of each language, the facts and the files of each voice, and the rules on the voices of a video."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+aula-cdn.workspace = true
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+aula-voice-tts.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

@@ -1,32 +1,29 @@
-//! The rules on the registry of the narration languages and of the voices (`voices.rs`): which voice speaks
-//! which language, the live voice of a language and its files, the errors of the voices of a video, and those of a
-//! voice that a run cannot make (`voice-not-live`, `voice-not-on-server`). A voice that is not of aula is of a speech server
-//! (docs/contracts/speech-server.md), which has the only list of its voices.
+//! The one table of the narration languages and of the voices of aula (`voices.rs`), the files of the model that reads
+//! the text of each language (`text_models`), and the rules on them: which voice speaks which language, the live voice of
+//! a language and its files, the errors of the voices of a video, and those of a voice that a run cannot make
+//! (`voice-not-live`, `voice-not-on-server`). A voice that is not of aula is of a speech server
+//! ([the contract](../../docs/contracts/speech-server.md)), which has the only list of its voices.
+//!
+//! It is a separate crate because the check of a project, the speech, the site and the servers of aula-cloud ask the same
+//! questions about a voice, and most of them make no site. It has facts and files by their hash, and no model: a program
+//! that only needs the name of a voice does not get the code that speaks.
+
+pub mod text_models;
+mod voices;
 
 use std::collections::HashSet;
 
 use aula_diagnostic::{Diagnostic, Location};
 
 use crate::voices::{LANGUAGES, VOICES};
-use aula_cdn::HOSTED_ORIGIN;
-pub use aula_cdn::Pin;
-pub use aula_contract::NarrationLanguage;
-use aula_contract::{Dollars, Gender, PinnedFile, PlayerVoice, ServerVoice, ServerVoices};
+use aula_cdn::{Pin, pinned_file};
+use aula_contract::{
+    Dollars, Gender, NarrationLanguage, PinnedFile, PlayerVoice, ServerVoice, ServerVoices,
+};
 
 /// The most words of one sentence, for each voice (ADR 22). The model of a speech server can have a limit, for example 200
 /// tokens, with 9 tokens for the longest word. A voice of aula has none.
 pub const SENTENCE_WORDS: usize = 22;
-
-/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host, the CDN
-/// folder and the prefix.
-pub fn pinned_file(pin: &Pin) -> PinnedFile {
-    PinnedFile {
-        host: format!("{HOSTED_ORIGIN}/{}{}", crate::SITE_CDN, pin.prefix),
-        name: pin.name.to_string(),
-        bytes: pin.bytes,
-        sha256: pin.sha256.to_string(),
-    }
-}
 
 /// A narration language: its enum value, the ISO 639-2 code of its subtitle track in an MP4, and the id
 /// of its default voice.
@@ -275,36 +272,7 @@ pub fn not_live(voices: &[String], more: &str) -> Option<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use super::*;
-    use crate::stems;
-    use crate::text_models::text_model;
-
-    #[test]
-    fn a_language_a_voice_a_text_model_or_a_track_names_each_file_of_the_role_engine() {
-        let mut named = BTreeSet::new();
-        for voice in voices() {
-            named.extend(voice.pinned_files().into_iter().map(|file| file.sha256));
-        }
-        for language in LANGUAGES {
-            named.extend(text_model(language.language).into_iter().map(|file| file.sha256));
-        }
-        for track in stems::tracks() {
-            for instrument in track.instruments {
-                named.extend(instrument.takes.iter().map(|take| take.sha256.to_owned()));
-            }
-        }
-        let unnamed: Vec<&str> = aula_cdn::HOSTED
-            .iter()
-            .map(|pin| pin.sha256)
-            .filter(|sha256| !named.contains(*sha256))
-            .collect();
-        assert!(
-            unnamed.is_empty(),
-            "hosted.tsv has files of the role engine that no registry names: {unnamed:?}"
-        );
-    }
 
     #[test]
     fn the_version_of_a_voice_is_the_release_of_its_weight_file() {
