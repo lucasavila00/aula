@@ -175,7 +175,7 @@ pub struct RenameOrg {
 /// Sets the role of each person who signs in and is not a member of the organization. Null: nobody joins in this way.
 #[derive(Deserialize, TS)]
 pub struct SetAutoJoin {
-    /// A role of [`Role::GIVEN`].
+    /// Not the owner: only a transfer gives this role.
     pub role: Option<Role>,
 }
 
@@ -383,7 +383,7 @@ pub enum SpeechResult {
 pub struct SetRole {
     /// The id of the person.
     pub person: String,
-    /// A role of [`Role::GIVEN`].
+    /// Not the owner: only a transfer gives this role.
     pub role: Role,
     /// The search of the page.
     pub q: Option<String>,
@@ -949,8 +949,7 @@ data! {
         pub draft: Option<TopBarDraft>,
         /// The email of the signed-in person, or null.
         pub user: Option<String>,
-        /// The rights of the signed-in person on the page: none on that of an archived project. A page shows a control only to a
-        /// person with its right.
+        /// The rights of the signed-in person. A page shows a control only to a person with its right.
         pub rights: Vec<Right>,
         /// Whether the home pages have the tab Settings: the person can change a setting of the organization.
         pub org_settings: bool,
@@ -958,7 +957,7 @@ data! {
         pub install_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
-        /// Whether the page is of an archived project: it has no control that writes.
+        /// Whether the page is of an archived project: it has no New issue, no New comment, no Answer and no Settings.
         pub archived: bool,
         pub about: TopBarAbout,
         /// The link to sign in. The bar shows it when there is no user.
@@ -1993,8 +1992,6 @@ data! {
         pub issues: Vec<DraftIssue>,
         /// All the comments on the draft, the oldest first. An open one stops Publish.
         pub comments: Vec<Comment>,
-        /// Whether a person can write on the draft: it is open, and its project is not archived.
-        pub takes_comment: bool,
         /// Why nobody can publish the draft now: Publish is disabled then. Null: a person can publish it.
         pub not_publishable: Option<String>,
         /// Which action was refused, and why: "Publish refused: …", or null.

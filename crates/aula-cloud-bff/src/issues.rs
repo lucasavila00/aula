@@ -15,7 +15,7 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
-use aula_cloud_store::projects::{Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::projects::{Project, ProjectId, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
@@ -261,41 +261,14 @@ macro_rules! listed_issues {
     }};
 }
 
-/// What a person can write on a video.
-pub enum Takes {
-    /// An issue: it is the published video.
-    Issue,
-    /// A comment: it is a video of an open draft.
-    Comment,
-    /// Nothing, and why.
-    Nothing(&'static str),
-}
-
-impl Takes {
-    /// What the write button of the player writes.
-    pub const fn writing(&self) -> Option<Writing> {
-        match self {
-            Self::Issue => Some(Writing::Issue),
-            Self::Comment => Some(Writing::Comment),
-            Self::Nothing(_) => None,
-        }
-    }
-}
-
-/// What a person can write on a video of `draft`, or on a published video with no `draft`.
-pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Takes {
-    if project.archived.is_some() {
-        return Takes::Nothing("the project is archived: nobody writes on it");
-    }
+/// What a person can write on a video of `draft`, or on a published video with no `draft`: the write button of the player writes
+/// it. `None`: nothing.
+pub fn takes(project: &Project, draft: Option<&DraftRow>) -> Option<Writing> {
+    project.takes_new_work().ok()?;
     match draft.map(DraftRow::state) {
-        None => Takes::Issue,
-        Some(DraftState::Open) => Takes::Comment,
-        Some(DraftState::Published) => {
-            Takes::Nothing("the draft is published: nobody writes on it")
-        }
-        Some(DraftState::Closed) => Takes::Nothing(
-            "the draft is closed: nobody writes on it. A change opens the draft again",
-        ),
+        None => Some(Writing::Issue),
+        Some(DraftState::Open) => Some(Writing::Comment),
+        Some(DraftState::Published | DraftState::Closed) => None,
     }
 }
 
@@ -868,17 +841,20 @@ impl Server {
         }
     }
 
-    /// Writes an issue on a sentence of a published video, and gives its id.
+    /// Writes an issue on a sentence of a published video, and gives its id, or why not.
     pub async fn write_issue(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         issue: NewIssue<'_>,
-    ) -> Result<String, Failure> {
+    ) -> Result<Result<String, String>, Failure> {
         let NewIssue { commit, sentence, video_title, text, by } = issue;
         let commit = commit.as_str();
         let platform = by.column();
         let id = Uuid::new_v4().to_string();
         let mut change = self.store.database.begin().await?;
+        if let Err(why) = lock(&mut change, &project.id).await?.takes_new_work() {
+            return Ok(Err(why));
+        }
         sqlx::query!(
             r#"INSERT INTO issues
                  (id, project, link_id, chapter, number, paragraph, "commit", text, created_by, platform, created_at)
@@ -899,13 +875,13 @@ impl Server {
         let created = Action::IssueCreated(on_video(project, video_title, &id));
         record(&mut change, by, &created).await?;
         change.commit().await?;
-        Ok(id)
+        Ok(Ok(id))
     }
 
     /// Closes an issue of a project. `text` is why the person closes it. An issue that is closed does not change.
     pub async fn close_issue(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         id: &str,
         text: &WrittenText,
         by: &Allowed,
@@ -952,7 +928,7 @@ impl Server {
     pub async fn set_fixes(
         &self,
         _: &Allowed,
-        project: &Unarchived<Project>,
+        project: &Project,
         branch: &str,
         ids: &BTreeSet<String>,
     ) -> Result<Result<DraftRow, String>> {
@@ -961,11 +937,10 @@ impl Server {
         let mut change = self.store.database.begin().await?;
         // Two lists at the same time would mix. A publish has the same lock. The draft is read after the lock: it can be
         // published now.
-        let draft = match lock(&mut change, project).await? {
-            Some(_) => draft(&mut *change, project, branch).await?,
-            None => None,
+        lock(&mut change, project).await?;
+        let Some(draft) = draft(&mut *change, project, branch).await? else {
+            return refused("the project has no such draft");
         };
-        let Some(draft) = draft else { return refused("the project has no such draft") };
         match draft.state() {
             DraftState::Open => {}
             DraftState::Published => {

@@ -127,7 +127,7 @@ function CountLink({
 }
 
 /** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
- * video has the menu of its prompts: they ask an agent for work, so an archived project has none, and only a person who can push has them. */
+ * video has the menu of its prompts: they ask an agent for work, so only a person who can push has them. */
 export function PlaylistRows({
   capabilities,
   codeMode,
@@ -135,13 +135,12 @@ export function PlaylistRows({
   address,
   name,
   playlists,
-  archived,
   rights,
   shown,
   words,
   byLocalId,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility"> & {
+}: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility" | "archived"> & {
   readonly rights: readonly Right[];
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
@@ -184,7 +183,7 @@ export function PlaylistRows({
         </>
       )}
       renderMenu={(one, video) => {
-        if (archived != null || !rights.includes("push")) return null;
+        if (!rights.includes("push")) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const all = playlists.find((_, at) => one.id === `${address}-${String(at)}`);
         const last = quoted(all?.videos.at(-1)?.title ?? "");

@@ -115,7 +115,7 @@ pub async fn version(
         bar: view.bar_in_project(&project, history_href(&project)),
         head: page_head(&[&format!("Version {}", version.number), &project.name]),
         check: view.check(&builds),
-        retry: view.retry_of(&project, &builds).await?,
+        retry: view.retry_of(&builds).await?,
         commits: squashed.commits,
         commit_count: squashed.count,
         runs: rows_of(&project, &runs),

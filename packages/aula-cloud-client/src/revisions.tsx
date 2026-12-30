@@ -43,7 +43,7 @@ export function RevisionState({
   /** Whether it has the mark of the newest one. A list of drafts has only newest ones, with no mark. */
   readonly newest: boolean;
   readonly check: Check | null | undefined;
-  /** The server starts no build of it: it is not the newest one, the draft is closed, or the project is archived. */
+  /** The server starts no build of it: it is not the newest one, or the draft is closed. */
   readonly ended: boolean;
 }) {
   return (
@@ -70,7 +70,7 @@ export function Revisions({
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "newest" | "older">;
-  /** The draft is closed, or the project is archived. */
+  /** The draft is closed. */
   readonly ended: boolean;
 }) {
   const row = ({ number, subject, author, time, check, video, commit }: Revision) => {
@@ -147,7 +147,7 @@ export function ShownRevisionLine({
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly revision: ShownRevision;
-  /** The draft is not open, or the project is archived: no newer revision comes. */
+  /** The draft is not open: no newer revision comes. */
   readonly ended: boolean;
 }) {
   const now = state ?? (ended ? "none" : "queued");

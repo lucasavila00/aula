@@ -1,8 +1,10 @@
 //! What the role of a member lets them do in their organization: `docs/adr/65-the-roles-in-an-organization.md`. `Right::role` of
 //! `aula_cloud_contract` says which role has a right, and `orgs.rs` who is a member.
 //!
-//! What a reader cannot do takes an [`Allowed`], not a member. Only [`Member::allow`] makes one, so it cannot run without the
-//! check. The guard calls it with the right of the row (`routes.rs`), and each MCP tool and the push of git with their own.
+//! An [`Allowed`] is the proof of a right, and only [`Member::allow`] makes one. The guard calls it with the right of the row
+//! (`routes.rs`), so the handler of an action that a reader cannot do starts after the check. Each MCP tool and the push of git
+//! call it with their own right. Some functions below them take only who did the action, for the activity: they trust their
+//! caller. The tests ask for each route and each tool with each role.
 //!
 //! A read takes a [`Reader`]: only a [`Member`] makes one, so the read of a project cannot forget who asks, and in which organization.
 

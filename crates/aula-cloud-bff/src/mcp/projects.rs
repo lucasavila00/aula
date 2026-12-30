@@ -174,7 +174,7 @@ impl Tools {
             (None, None) => {}
         }
         text += &self.build_text(builds, Of::Draft).await?;
-        if builds.is_empty() && draft.is_open() && project.archived.is_none() {
+        if builds.is_empty() && draft.is_open() {
             match &now.waits {
                 Some(why) => write!(text, ". {why}")?,
                 None => {
@@ -245,7 +245,7 @@ impl Tools {
 }
 
 /// The mark of an archived project.
-const ARCHIVED: &str = "ARCHIVED, only to read: ";
+const ARCHIVED: &str = "ARCHIVED: ";
 
 /// A project in one line, with its newest version `latest`.
 fn line_of(project: &Project, latest: Option<&VersionRow>) -> String {

@@ -440,7 +440,6 @@ export const draft = draftWith(changesOfDraft, {
   codeChanges: CODE,
   issues: issuesOfPage(draftLink(VIDEO)),
   comments: finishedReview(draftLink(VIDEO)),
-  takesComment: true,
   waits: null,
   notPublishable: null,
   refused: null,
@@ -452,7 +451,6 @@ export const published: BranchProps = {
   version: 3,
   waits: null,
   notPublishable: "the draft is published as version 3",
-  takesComment: false,
 };
 export const draftNoComment: BranchProps = { ...draft, issues: [], comments: [] };
 export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };

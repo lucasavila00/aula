@@ -127,7 +127,7 @@ import { CreateOrgDialog, NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
-import { kindOf, PAGE_KIND, type PageKind, PageTag } from "./page-tag.tsx";
+import { kindOf, PAGE_KIND, type PageKind, PageTag, tagWord } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { inQuery, type ListSearch, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
@@ -228,14 +228,25 @@ type TabItem<Id extends string> = {
   readonly kind?: PageKind | null | undefined;
 };
 
-/** The words of a tab: its label, its number, and the tag of a page that not each person sees. */
-function TabLabel({ tab: { label, link, counter, kind } }: { readonly tab: TabItem<string> }) {
-  const tag = link.to == null ? kind : kindOf(link.to);
+/** The tag of a tab, when not each person sees its page. */
+const tagOf = ({ link, kind }: TabItem<string>): PageKind | null | undefined =>
+  link.to == null ? kind : kindOf(link.to);
+
+/** What a screen reader reads for a tab with a number: the words of the number, and those of the tag. */
+const nameOfTab = (tab: TabItem<string>, counter: string): string => {
+  const tag = tagOf(tab);
+  return tag == null ? counter : `${counter}, ${tagWord(tag)}`;
+};
+
+/** The words of a tab, its number, and the icon of the tag of a page that not each person sees. */
+function TabLabel({ tab }: { readonly tab: TabItem<string> }) {
+  const { label, counter } = tab;
+  const tag = tagOf(tab);
   const words = counter == null ? label : <WordCount word={label} count={counter.count} />;
   if (tag == null) return words;
   return (
-    <span className="flex items-center gap-2">
-      {words} <PageTag kind={tag} />
+    <span className="flex items-center gap-1.5">
+      {words} <PageTag kind={tag} place="tab" />
     </span>
   );
 }
@@ -286,7 +297,7 @@ function PageTabs<Id extends string>({
               capabilities={capabilities}
               inPage={inPage}
               {...tab.link}
-              {...(tab.counter == null ? {} : { "aria-label": tab.counter.name })}
+              {...(tab.counter == null ? {} : { "aria-label": nameOfTab(tab, tab.counter.name) })}
             />
           ),
         }))}
@@ -434,7 +445,7 @@ function ProjectShell({
   ];
   // The tab of this page stays when a person turns code mode off on it.
   tabs.push(...codeTabs.filter(({ id }) => bar.codeMode || id === tab));
-  if (bar.rights.includes("renameProject"))
+  if (!bar.archived && bar.rights.includes("renameProject"))
     tabs.push({ id: "settings", link: { to: "/{org}/projects/{address}/settings", params }, label: "Settings" });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -671,7 +682,6 @@ export function Project({
             address={address}
             name={name}
             playlists={playlists}
-            archived={project.archived}
             rights={bar.rights}
             headingLevel={2}
           />
@@ -783,7 +793,7 @@ function DraftsList({
                               number={draft.revision}
                               newest={false}
                               check={draft.check}
-                              ended={bar.archived}
+                              ended={false}
                             />
                           )}
                         </span>
@@ -837,9 +847,9 @@ function DraftsList({
           </Table>
         </LayerCard>
       )}
-      {branches.some(({ state, check }) =>
-        isActive({ state: buildState(check, bar.archived || state !== "open") }),
-      ) && <ReloadPage every="building" />}
+      {branches.some(({ state, check }) => isActive({ state: buildState(check, state !== "open") })) && (
+        <ReloadPage every="building" />
+      )}
     </>
   );
 }
@@ -1008,7 +1018,7 @@ function NotReadyBanner({
   readonly state: RunState | "none";
   readonly retry: BranchProps["retry"];
   readonly waits?: string | null | undefined;
-  /** The draft is closed, or the project is archived: a person can do nothing here. */
+  /** The draft is closed: a person can do nothing here. */
   readonly ended: boolean;
   readonly children?: ReactNode | null | undefined;
 }) {
@@ -1210,7 +1220,7 @@ function GitView({
 
 /** The actions of a draft. **Publish** is the main one. The other ones are in a menu, with Info. When nobody
  * can publish the draft, **Publish** is disabled: the reason is below the title, or in the banner of the videos that are not
- * ready. A draft of an archived project has only Info. */
+ * ready. */
 function DraftActions({
   capabilities,
   draft: { bar, org, address, branch, commit, newest, name, state, notPublishable, info },
@@ -1236,7 +1246,6 @@ function DraftActions({
   const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
   const [renaming, setRenaming] = useState(false);
   const rights = bar.rights;
-  if (bar.archived) return info == null ? null : <InfoMenu name={name} info={info} />;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {state !== "published" && openComments > 0 && (
@@ -1320,11 +1329,10 @@ export function Branch({
   refused,
   issues,
   comments,
-  takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { url } = usePage();
-  const ended = bar.archived || state === "closed";
+  const ended = state === "closed";
   const { author, time, check } = newest;
   const build = buildState(check, ended);
   const openComments = comments.filter((comment) => comment.open).length;
@@ -1404,7 +1412,7 @@ export function Branch({
                 { id: "time", fact: when },
               ]}
             />
-            {state !== "published" && !bar.archived && (
+            {state !== "published" && (
               <>
                 {notPublishable != null && (state === "closed" || check?.state === "passed") && (
                   <p className="m-0 text-[14px] text-kumo-subtle first-letter:uppercase">{notPublishable}</p>
@@ -1433,7 +1441,7 @@ export function Branch({
         {isActive({ state: build }) || runs.some(isActive) ? (
           <ReloadPage key="building" every="building" />
         ) : (
-          state === "open" && !bar.archived && <ReloadPage key="draft" every="draft" />
+          state === "open" && <ReloadPage key="draft" every="draft" />
         )}
         <div ref={views} tabIndex={-1} className="flex flex-col gap-6 upto640:gap-4">
           <PageTabs capabilities={capabilities} label="Draft views" inPage current={view} tabs={tabs} />
@@ -1473,7 +1481,7 @@ export function Branch({
               capabilities={capabilities}
               rights={bar.rights}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch, commentCommit, state, comments, takesComment }}
+              draft={{ org, address, branch, commentCommit, state, comments, archived: bar.archived }}
             />
           ) : view === "issues" ? (
             <DraftIssues capabilities={capabilities} codeMode={bar.codeMode} draft={{ org, address, state, issues }} />
@@ -1549,7 +1557,7 @@ export function Commits({
               </>
             )}
           </Text>
-          <PageTag kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]} />
+          <PageTag kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}"]} place="title" />
         </div>
         {!published && (
           <FactsLine
@@ -2135,7 +2143,7 @@ export function People({
         bar={bar}
         current="people"
         title="People"
-        tag={<PageTag kind={PAGE_KIND["/{org}/people"]} />}
+        tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
       />
       <ListHead search={search} />
       {people.items.length === 0 ? (
@@ -2187,7 +2195,7 @@ export function OrgSettings({
         bar={bar}
         current="settings"
         title="Settings"
-        tag={<PageTag kind={PAGE_KIND["/{org}/settings"]} />}
+        tag={<PageTag kind={PAGE_KIND["/{org}/settings"]} place="title" />}
       />
       <OrgSettingsSections
         capabilities={capabilities}
@@ -2223,7 +2231,7 @@ export function Runs({
         bar={bar}
         current="runs"
         title="Runs"
-        tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />}
+        tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} place="title" />}
       />
       <RunsList capabilities={capabilities} rights={bar.rights} address={null} list={list} queue={queue} runs={runs} />
     </Shell>
@@ -2457,7 +2465,7 @@ function PlayerPage({
  * which has no space in the bar. */
 function DraftLine({
   capabilities,
-  bar: { up, archived },
+  bar: { up },
   draft,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -2469,11 +2477,7 @@ function DraftLine({
       className={`px-4 py-2 medium:px-aula-6 wide:px-aula-3 upto640:flex upto640:flex-wrap upto640:items-center upto640:gap-x-3 upto640:gap-y-1 ${FOCUS}`}
     >
       {up?.level != null && <DraftName capabilities={capabilities} level={up.level} />}
-      <ShownRevisionLine
-        capabilities={capabilities}
-        revision={draft.revision}
-        ended={draft.state !== "open" || archived}
-      />
+      <ShownRevisionLine capabilities={capabilities} revision={draft.revision} ended={draft.state !== "open"} />
     </div>
   );
 }
@@ -2590,7 +2594,7 @@ export function Video({
                   commentCommit: video.commit,
                   state: bar.draft.state,
                   comments,
-                  takesComment: takes != null,
+                  archived: bar.archived,
                 }}
                 below={{ video: { ...above, row: "comment" }, otherOpen: otherOpenComments }}
               />
@@ -2762,7 +2766,7 @@ export function Version({
   const { url } = usePage();
   const tabs = viewTabs(url, bar.codeMode, commitCount, []);
   const view = shownTab(url, tabs);
-  const build = buildState(check, bar.archived);
+  const build = buildState(check, false);
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       {(isActive({ state: build }) || runs.some(isActive)) && <ReloadPage every="building" />}
@@ -2829,7 +2833,7 @@ export function Version({
             state={build}
             rights={bar.rights}
             retry={retry}
-            ended={bar.archived}
+            ended={false}
           />
           <GitView
             capabilities={capabilities}

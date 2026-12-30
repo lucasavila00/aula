@@ -8,7 +8,7 @@ use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    InstallSetting, InstallSettingsErrors, NameErrors, RunLog, Shown, TextErrors, Watched,
+    InstallSetting, InstallSettingsErrors, NameErrors, Role, RunLog, Shown, TextErrors, Watched,
     write_components,
 };
 
@@ -33,6 +33,9 @@ pub fn typescript() -> String {
         "The name that people read of each setting of the install.",
         &labels,
     );
+    let roles = [Role::Reader, Role::Writer, Role::Admin, Role::Owner];
+    let rights: BTreeMap<_, _> = roles.into_iter().map(|role| (role, role.rights())).collect();
+    file.types.constant("ROLE_RIGHTS", "The rights of each role.", &rights);
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
     format!(

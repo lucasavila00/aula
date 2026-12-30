@@ -22,7 +22,7 @@
 
 use aula_cloud_contract::Visibility;
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
 
@@ -55,11 +55,10 @@ impl Server {
     /// the video.
     pub async fn opens(&self, org: &OrgId, link_id: &str) -> Result<Option<Opened>, Failure> {
         let Some(project) = self.project_of_link(org, link_id).await? else { return Ok(None) };
-        let project = self.store.unarchived_now(&project).await?.map(Unarchived::into_inner);
-        let Some(project) = project.filter(|project| project.visibility != Visibility::Private)
-        else {
+        let project = self.store.project(&project).await?;
+        if project.archived.is_some() || project.visibility == Visibility::Private {
             return Ok(None);
-        };
+        }
         let published = self.video_of_link(&project.id, link_id).await?;
         Ok(published.map(|(Passed { id, site, .. }, video)| Opened {
             project,
@@ -97,9 +96,10 @@ impl Server {
 
     /// The project at `address` in `org`, when anyone can open its page: it is listed and not archived.
     pub async fn listed(&self, org: &OrgId, address: &str) -> sqlx::Result<Option<Project>> {
-        let owner = self.store.owner(org, address).await?;
-        let project = owner.and_then(Owner::open).map(Unarchived::into_inner);
-        Ok(project.filter(|project| project.visibility == Visibility::PublicListed))
+        let project = self.store.project_at(org, address).await?;
+        Ok(project.filter(|project| {
+            project.archived.is_none() && project.visibility == Visibility::PublicListed
+        }))
     }
 
     /// The projects of `org` that its home page shows to a stranger: those that are listed, are not archived and have a
@@ -111,7 +111,7 @@ impl Server {
                 continue;
             }
             let Some(published) = self.published(&project.id).await? else { continue };
-            listed.push((project.into_inner(), published));
+            listed.push((project, published));
         }
         Ok(listed)
     }

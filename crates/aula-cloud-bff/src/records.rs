@@ -5,7 +5,7 @@ use aula_cloud_contract::OpenItems;
 use aula_cloud_store::activity::{Action, Draft, record};
 use aula_cloud_store::drafts;
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{DraftRow, VersionRow, latest};
 use sqlx::Result;
 
@@ -102,7 +102,7 @@ impl Server {
     /// Changes the name of a draft. `name` is one line (`clean_name`). `false` when there is no such draft.
     pub async fn rename_draft(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         branch: &str,
         name: &str,
         by: &Allowed,

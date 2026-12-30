@@ -30,9 +30,9 @@ export const Empty: Story = { args: projectNoIssue };
 export const NoClosed: Story = { ...closed, args: projectNoIssue };
 export const ManyPages: Story = { args: projectManyIssues };
 export const CodeMode: Story = { args: { ...projectIssues, bar: { ...projectIssues.bar, codeMode: true } } };
-/** Nobody closes an issue of an archived project. */
+/** Nobody writes a new issue in an archived project, and a person can close one. */
 export const Archived: Story = {
-  args: { ...projectIssues, bar: { ...projectIssues.bar, archived: true, rights: [] } },
+  args: { ...projectIssues, bar: { ...projectIssues.bar, archived: true } },
 };
 /** The menu of an open issue. */
 export const MenuOpen: Story = {

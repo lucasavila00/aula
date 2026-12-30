@@ -5,8 +5,6 @@
 //! | `ProjectId` | A UUID: the key of a project in the database and in the files. It never changes. It has no `Display`: it goes in no URL and in no text for a person or an agent. |
 //! | `Address` | The part of a URL that names a project. A project has one or more, and one is the main one: the app writes its links with it. |
 
-use std::ops::Deref;
-
 use aula_cloud_contract::{DoneBy, Visibility};
 use aula_cloud_s2s_contract::{RepositoryId, is_name};
 use chrono::{DateTime, Utc};
@@ -122,6 +120,15 @@ impl Project {
     pub fn path(&self) -> String {
         format!("{}/{}", self.org, self.address)
     }
+
+    /// Why an archived project takes no new work: a push, an issue, a comment or a change of its settings (ADR 83). Only these four
+    /// ask it.
+    pub fn takes_new_work(&self) -> Result<(), String> {
+        match self.archived {
+            None => Ok(()),
+            Some(_) => Err(format!("the project {} is archived", self.path())),
+        }
+    }
 }
 
 /// Who did something, from the time and the email of a row. No time: nobody did it.
@@ -153,54 +160,6 @@ macro_rules! projects {
     };
 }
 
-/// A project that was not archived when this request read it. A function that writes takes it. Only this file makes one.
-#[derive(Clone)]
-pub struct Unarchived<T>(T);
-
-impl<T> Deref for Unarchived<T> {
-    type Target = T;
-
-    fn deref(&self) -> &T {
-        &self.0
-    }
-}
-
-impl<T> Unarchived<T> {
-    /// The project, for a function that only reads.
-    pub fn into_inner(self) -> T {
-        self.0
-    }
-}
-
-/// The project that has an address, with no question about who asks. It is for a check that is of no person, or that
-/// has its own answer for an address that is taken. The reads and the writes of a
-/// person are `readable` and `unarchived` of the server of the pages.
-pub enum Owner {
-    /// It is not archived.
-    Open(Unarchived<Project>),
-    /// It is archived.
-    Archived(Project),
-}
-
-impl Owner {
-    /// Whether `project` is archived.
-    pub fn of(project: Project) -> Self {
-        if project.archived.is_some() {
-            Self::Archived(project)
-        } else {
-            Self::Open(Unarchived(project))
-        }
-    }
-
-    /// The project, when it is not archived.
-    pub fn open(self) -> Option<Unarchived<Project>> {
-        match self {
-            Self::Open(project) => Some(project),
-            Self::Archived(_) => None,
-        }
-    }
-}
-
 /// The column `visibility` of `projects`: the text of a `Visibility`.
 #[derive(Debug)]
 pub struct VisibilityColumn(Visibility);
@@ -224,36 +183,22 @@ impl From<VisibilityColumn> for Visibility {
     }
 }
 
-/// Locks the row of the project `id` until the end of the transaction, and gives the project, when it is not archived
-/// now. A publish, a close, a comment, its answer and an undo take it, so each one sees what the others wrote.
-pub async fn lock(
-    change: &mut PgConnection,
-    id: &ProjectId,
-) -> Result<Option<Unarchived<Project>>> {
+/// Locks the row of the project `id` until the end of the transaction, and gives the project of now. A publish, a close, a comment, its answer and an undo take it, so each one sees what the others wrote.
+pub async fn lock(change: &mut PgConnection, id: &ProjectId) -> Result<Project> {
     // `NO KEY`: a new row that names the project does not wait.
-    let project = projects!(
-        "WHERE projects.id = $1 AND archived_at IS NULL FOR NO KEY UPDATE OF projects",
-        id.key()
-    );
-    Ok(project.fetch_optional(change).await?.map(Unarchived))
+    let project = projects!("WHERE projects.id = $1 FOR NO KEY UPDATE OF projects", id.key());
+    project.fetch_one(change).await
 }
 
 impl Store {
-    /// Who has `address` in `org`.
-    pub async fn owner(&self, org: &OrgId, address: &str) -> Result<Option<Owner>> {
-        let project = self.project_at(org, address).await?;
-        Ok(project.map(Owner::of))
+    /// The project `id`.
+    pub async fn project(&self, id: &ProjectId) -> Result<Project> {
+        projects!("WHERE projects.id = $1", id.key()).fetch_one(&self.database).await
     }
 
-    /// The project `id`, when it is not archived now.
-    pub async fn unarchived_now(&self, id: &ProjectId) -> Result<Option<Unarchived<Project>>> {
-        let project = projects!("WHERE projects.id = $1 AND archived_at IS NULL", id.key());
-        Ok(project.fetch_optional(&self.database).await?.map(Unarchived))
-    }
-
-    /// The project that `address` opens in `org`. It can be archived, so only this file calls it. `address` is a text from
-    /// outside: it can be an address that is not the main one, or no address.
-    async fn project_at(&self, org: &OrgId, address: &str) -> Result<Option<Project>> {
+    /// The project that `address` opens in `org`, with no question about who asks. A read of a person is `readable` of the
+    /// server of the pages. `address` is a text from outside: it can be an address that is not the main one, or no address.
+    pub async fn project_at(&self, org: &OrgId, address: &str) -> Result<Option<Project>> {
         projects!(
             "WHERE projects.id = (SELECT project FROM project_addresses WHERE org = $1 AND address = $2)",
             org.key(),
@@ -263,7 +208,7 @@ impl Store {
         .await
     }
 
-    /// Each project of `org`, in the order of the main addresses. One can be archived: `Owner::of` says it.
+    /// Each project of `org`, in the order of the main addresses. One can be archived.
     pub async fn projects(&self, org: &OrgId) -> Result<Vec<Project>> {
         projects!("WHERE projects.org = $1 ORDER BY main.address", org.key())
             .fetch_all(&self.database)

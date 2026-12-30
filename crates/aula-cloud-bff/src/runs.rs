@@ -4,7 +4,7 @@
 use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery, RunState};
 use aula_cloud_store::downloads::{Options, captions};
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::projects::{Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{Run, RunId, why};
 use aula_cloud_store::tasks::TaskId;
@@ -12,7 +12,6 @@ use chrono::{DateTime, Utc};
 
 use crate::answer::Failure;
 use crate::paging::{Asked, asked, page_after};
-use crate::projects::Closed;
 use crate::roles::Reader;
 use crate::server::Server;
 
@@ -23,14 +22,6 @@ const RUNS_OF_PAGE: usize = 50;
 pub struct ReadRun {
     pub run: Run,
     pub project: Project,
-}
-
-impl ReadRun {
-    /// The project, when it is not archived, for what makes a new run. Or why it makes none.
-    pub fn unarchived(&self) -> Result<Unarchived<Project>, String> {
-        let open = Owner::of(self.project.clone()).open();
-        open.ok_or_else(|| Closed::Archived.why(&self.project.path()))
-    }
 }
 
 /// A run in a list, with what a person reads of its build or its download.
@@ -164,12 +155,9 @@ impl Server {
         Ok(Err(format!("there is no run {number} in the projects that you can read")))
     }
 
-    /// Whether a page offers to retry the build or the download of the run `id` of `project`: the run is its newest one, and Retry
-    /// works. An archived project takes no run.
-    pub async fn retryable(&self, project: &Project, id: RunId) -> Result<bool, Failure> {
-        if project.archived.is_some() {
-            return Ok(false);
-        }
+    /// Whether a page offers to retry the build or the download of the run `id`: the run is its newest one, and Retry
+    /// works.
+    pub async fn retryable(&self, id: RunId) -> Result<bool, Failure> {
         let run = self.store.run(id).await?.ok_or_else(|| format!("there is no run {id}"))?;
         Ok(run.next.is_none() && self.store.can_retry(&run.task).await?)
     }

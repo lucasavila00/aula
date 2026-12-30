@@ -187,16 +187,16 @@ export function DraftComments({
   capabilities,
   codeMode,
   rights,
-  draft: { org, address, branch, commentCommit, state, comments, takesComment },
+  draft: { org, address, branch, commentCommit, state, comments, archived },
   below,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
-  readonly draft: Pick<
-    BranchProps,
-    "org" | "address" | "branch" | "commentCommit" | "state" | "comments" | "takesComment"
-  >;
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commentCommit" | "state" | "comments"> & {
+    /** The project is archived: nobody writes a new comment or an answer. */
+    readonly archived: boolean;
+  };
   /** On the page of a video of the draft: `comments` has only those on the video, and the speech balloon of the video writes
    * one. */
   readonly below?:
@@ -260,7 +260,7 @@ export function DraftComments({
     const changes = rights.includes("closeComment");
     const items = comment.open
       ? [
-          item("Answer", "answer"),
+          ...(archived ? [] : [item("Answer", "answer")]),
           ...(rights.includes("push") ? [askAgent] : []),
           ...(changes ? [item("Close", "close")] : []),
         ]
@@ -277,8 +277,9 @@ export function DraftComments({
     revision: comment.revision,
     place: placeIn(comment),
     answers: comment.answers.map((answer) => ({ ...answer, kind: "text" })),
-    menu: takesComment ? menuOf(comment) : null,
+    menu: state === "open" ? menuOf(comment) : null,
   });
+  const takesComment = state === "open" && !archived;
   const how = below == null ? "press New comment" : "press the speech balloon in the controls of the video";
   const heading = below == null ? null : "Comments on the draft";
   const what = published ? "comment" : `${view} comment`;

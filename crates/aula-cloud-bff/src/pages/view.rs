@@ -9,7 +9,7 @@ use aula_cloud_contract::{
     TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
-use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::SiteFile;
@@ -23,7 +23,7 @@ use super::Stranger;
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
-use crate::projects::Closed;
+use crate::projects::no_project;
 use crate::roles::Member;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -115,7 +115,7 @@ enum BarOf<'a> {
     Stranger(Option<&'a Org>, Option<&'a Person>),
 }
 
-/// The top bar of a page below `up`, of a project that is not archived.
+/// The top bar of a page below `up`, of no project.
 fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
     let web_app = &server.web_app;
     let (member, org, person) = match of {
@@ -145,13 +145,9 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
     }
 }
 
-/// The bar of a page of `project`. Nobody changes an archived one, so the person has no right there.
-fn of_project(mut bar: TopBarData, project: &Project) -> TopBarData {
-    bar.archived = project.archived.is_some();
-    if bar.archived {
-        bar.rights.clear();
-    }
-    bar
+/// The bar of a page of `project`.
+fn of_project(bar: TopBarData, project: &Project) -> TopBarData {
+    TopBarData { archived: project.archived.is_some(), ..bar }
 }
 
 impl Server {
@@ -184,20 +180,18 @@ impl View {
         Self { server: server.clone(), member, settings: server.store.settings.now() }
     }
 
-    /// The project that `address` opens, for a page, or the answer when the person can read none there.
+    /// The project that `address` opens, for a page or an action, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
         let found = self.server.readable(address, &self.member.reader()).await?;
-        found.ok_or_else(|| missing(Closed::Missing.why(address)))
+        found.ok_or_else(|| missing(no_project(address)))
     }
 
-    /// The project that `address` opens, for an action that writes or a page that only writes, or the answer when there is none. It is never
-    /// archived.
-    pub async fn unarchived(&self, address: &str) -> Result<Unarchived<Project>, Reply> {
-        let found = self.server.unarchived(address, &self.member.reader()).await?;
-        found.map_err(|closed| match closed {
-            Closed::Archived => failure(StatusCode::FORBIDDEN, closed.why(address)),
-            Closed::Missing => missing(closed.why(address)),
-        })
+    /// The project that `address` opens, for the page of its settings and each action of that page. An archived one takes no change of
+    /// them.
+    pub async fn with_settings(&self, address: &str) -> Result<Project, Reply> {
+        let project = self.project(address).await?;
+        project.takes_new_work().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
+        Ok(project)
     }
 
     /// The top bar of a page of all the projects. It is below the organizations of the person when people make them.
@@ -257,13 +251,9 @@ impl View {
     }
 
     /// The run that Retry takes on the page of a draft or of a version with the builds `builds`. `None`: Retry has no use.
-    pub async fn retry_of(
-        &self,
-        project: &Project,
-        builds: &[Build],
-    ) -> Result<Option<i64>, Failure> {
+    pub async fn retry_of(&self, builds: &[Build]) -> Result<Option<i64>, Failure> {
         let ShownBuild::Ended(build) = ShownBuild::of(builds) else { return Ok(None) };
-        let retryable = self.server.retryable(project, build.run).await?;
+        let retryable = self.server.retryable(build.run).await?;
         Ok(retryable.then(|| build.run.key()))
     }
 

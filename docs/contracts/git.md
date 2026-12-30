@@ -54,7 +54,7 @@ The server reports a refused ref with `ng` and a token error with `ERR`. The tab
 | Free name | No draft is a folder of the name, and the name is not a folder of a draft. | For example, the push is of `maria/two-columns`, and the draft `maria` exists. | `git cannot have the draft <draft> and the draft <other>: push to a new name, for example <name>` |
 | Committer | The committer email of each new commit is the email of the token. The author is not checked. | A new commit has another committer email. | `commit <commit> has the committer <other>, but this token is for <email>. Run: git config user.email <email>, then amend the commit and push again.` |
 | File size | Each file in each new commit is not larger than [**Largest file in a push**](../cloud/install.md#the-settings), in megabytes of 1,000,000 bytes. | A new commit has a larger file, also when a later commit of the push deletes it. | `` `media/intro.mp4` has more than 50 MB: make it smaller, and take it out of each commit of this push. The page Settings of the Install Admin Panel has this limit: Largest file in a push. `` |
-| Not archived | The repository is not archived. A clone and a fetch have this check too. | The repository is archived, and the person of the token [can read it](../adr/25-cloud-visibility.md#who-reads-an-archived-project). | `the repository <address> is archived` |
+| Not archived | The project is not archived. A clone and a fetch do not have this check. | The project is [archived](../adr/83-an-archive-hides-a-project.md). | `the project <address> is archived` |
 | One token | The request has one `Authorization` header. | The request has two `Authorization` headers. | `this request has two Authorization headers. A clone keeps one token: …` |
 | Token | The token is valid for the project of the address. A clone and a fetch have this check too. | There is no token, or it is expired, wrong or of another project. The answer is the same when no project has the address, and when the project is archived and the person cannot read it. | `the aula-cloud token of this clone expired or is not for this address. Call the tool remote of aula-cloud …` |
 | Sign-in | aula-cloud can ask the identity provider if the person still has access. | The provider is down. Push again later with the same token. | `<issuer> is down: try again` |
@@ -80,7 +80,7 @@ remote:   https://videos.example.com/acme/projects/finance/drafts/leverage-ratio
 | Line | For | When it is absent |
 | --- | --- | --- |
 | The build of the commit, and its run with the number that the MCP tools `run`, `stop`, `retry`, `errors` and `warnings` take. Then the MCP tool that gives the result of the build | The agent | The push started no run. |
-| The draft page | The person | The work that follows the push failed (the log of the server has the error), or a person archived the project at the same time. Then the line of the build is absent too. |
+| The draft page | The person | The work that follows the push failed (the log of the server has the error). Then the line of the build is absent too. |
 
 A refused push has none of these lines. A client that does not ask for the side band gets none.
 

@@ -4,13 +4,13 @@ use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{self, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{self, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{BuildInput, NO_PERSON, Task, TaskKind, ask};
 use sqlx::{PgConnection, PgExecutor};
 
-use crate::{ARCHIVED, GitBuild};
+use crate::GitBuild;
 
 /// Who moved a branch in git, and how. It says of whom the new head of a draft is.
 #[derive(Clone, Copy)]
@@ -168,9 +168,7 @@ impl GitBuild {
         person: &PersonId,
     ) -> Result<Result<(), String>, Failure> {
         let mut change = self.store.database.begin().await?;
-        if projects::lock(&mut change, project).await?.is_none() {
-            return Ok(Err(ARCHIVED.to_owned()));
-        }
+        projects::lock(&mut change, project).await?;
         if let Err(why) = self.git.close(project, branch, commit).await? {
             return Ok(Err(why));
         }
@@ -183,7 +181,7 @@ impl GitBuild {
     /// or why the head waits, and does not wait for the build. A second call, also at the same time, does nothing.
     pub(crate) async fn first_build(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         draft: &DraftRow,
         by: By<'_>,
     ) -> Result<Result<Option<(Task, RunId)>, &'static str>, Failure> {

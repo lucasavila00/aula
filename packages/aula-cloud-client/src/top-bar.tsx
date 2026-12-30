@@ -161,16 +161,14 @@ export function DraftName({
 }
 
 /** What the bar has for a draft: its state, which is only a dot when the line is short, and for an open draft the button to
- * its page, where a person publishes it. Nobody publishes a draft of an archived project. */
+ * its page, where a person publishes it. */
 function Draft({
   capabilities,
   draft,
-  archived,
   publishes,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly draft: TopBarDraft;
-  readonly archived: boolean;
   /** Whether the person can publish it. */
   readonly publishes: boolean;
 }) {
@@ -185,7 +183,7 @@ function Draft({
       </DraftBadge>
     </span>
   );
-  if (draft.state !== "open" || archived) return state;
+  if (draft.state !== "open") return state;
   return (
     <div className="flex flex-none items-center gap-2">
       {state}
@@ -330,12 +328,7 @@ export function TopBar({
             )}
           </nav>
           {draft != null && (
-            <Draft
-              capabilities={capabilities}
-              draft={draft}
-              archived={archived}
-              publishes={data.rights.includes("publishDraft")}
-            />
+            <Draft capabilities={capabilities} draft={draft} publishes={data.rights.includes("publishDraft")} />
           )}
           {next != null && (
             <PageButton

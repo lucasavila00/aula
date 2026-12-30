@@ -13,7 +13,7 @@ use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
@@ -255,14 +255,8 @@ impl Install {
         self.project(address).await.id.clone()
     }
 
-    async fn project(&self, address: &str) -> Unarchived<Project> {
-        self.server
-            .store
-            .owner(&self.server.acme().await, address)
-            .await
-            .unwrap()
-            .and_then(Owner::open)
-            .unwrap()
+    async fn project(&self, address: &str) -> Project {
+        self.server.store.project_at(&self.server.acme().await, address).await.unwrap().unwrap()
     }
 
     /// Makes the project `finance`, with a clone: its repository.
@@ -1213,7 +1207,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // while the draft is published is refused.
     let database = &install.server.store.database;
     let mut held = database.begin().await.unwrap();
-    assert!(lock(&mut held, &install.id("finance").await).await.unwrap().is_some());
+    lock(&mut held, &install.id("finance").await).await.unwrap();
     let waiting = async |count: i64| {
         let sql = "SELECT COUNT(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
@@ -2276,14 +2270,14 @@ async fn the_actions_of_a_project() {
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;
     assert_eq!(answer, (SEE, json!("/acme/projects/finance/drafts")));
     let (_, props) = install.page(link).await;
-    assert_eq!((&props["state"], &props["takesComment"]), (&json!("closed"), &json!(false)));
+    assert_eq!(props["state"], "closed");
 
     // The code mode of the person.
     let on = json!({ "codeMode": true, "back": "/" });
     assert_eq!(install.act("code-mode", on).await, (SEE, json!("/")));
     assert_eq!(install.page("/acme").await.1["bar"]["codeMode"], true);
 
-    // Nobody changes an archived project, and it keeps its address. `archived.rs` has who reads it.
+    // An archived project keeps its address. `archived.rs` has who reads it, and what it refuses.
     let answer = install.act("project/archive", json!({ "address": "finance" })).await;
     assert_eq!(answer, (SEE, json!("/acme")));
     let archived = &install.page("/acme").await.1["projects"][0]["archived"];
@@ -2292,7 +2286,7 @@ async fn the_actions_of_a_project() {
     let errors = json!({ "address": "An archived project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
-    assert_eq!(renamed.0, StatusCode::FORBIDDEN);
+    assert_eq!(renamed.0, SEE);
 }
 
 /// Each address of a project opens it, and the app writes only the main one. The id is nowhere.
@@ -2773,9 +2767,8 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     let list = install.tool("list", json!({})).await;
     let list = list["content"][0]["text"].as_str().unwrap();
     let at = archived["time"].as_str().unwrap();
-    let line = format!(
-        "only to read: finance (acme/finance), archived by {BRUNO} at {at}: no version yet"
-    );
+    let line =
+        format!("ARCHIVED: finance (acme/finance), archived by {BRUNO} at {at}: no version yet");
     assert!(list.contains(&line), "{list}");
 
     // An admin who takes their own role away goes to the page Projects.

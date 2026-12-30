@@ -189,12 +189,13 @@ const { card: publishedCard }: { card: Card } = await import(
   new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
 );
 
+/** The page for an admin, when its project is archived. */
+const archivedOf = <P extends { readonly bar: TopBarData }>(props: P): P => ({
+  ...props,
+  bar: { ...props.bar, ...barOf("admin"), archived: true },
+});
 /** The page of a video of an archived project. */
-const videoArchived: VideoProps = {
-  ...videoTypical,
-  share: null,
-  bar: { ...videoTypical.bar, archived: true, rights: [] },
-};
+const videoArchived: VideoProps = { ...archivedOf(videoTypical), share: null, takes: null };
 
 /** The page with an issue on the last paragraph of the second chapter. */
 const WITH_ISSUE = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
@@ -738,7 +739,7 @@ test("on a phone, a page opens with its tab in full view, out of the fade at the
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(new URL("/acme/people", server.url).href);
   const tab = page.getByRole("tab", { selected: true });
-  await expect(tab).toHaveText("People Organization admin");
+  await expect(tab).toHaveAccessibleName("People Organization admin");
   // The space from each end of the row to the tab, in pixels.
   const space = () =>
     tab.evaluate((element) => {
@@ -942,7 +943,7 @@ test("each member sees on a project if it is private, unlisted or public, and no
       await expect(labels).toHaveCount(1);
       await expect(page.locator("a").getByText(ofAny)).toHaveCount(0);
     }
-  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true, rights: [] }, project: { ...project, archived } };
+  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true }, project: { ...project, archived } };
   await open("/acme/projects/demo-videos");
   await expect(beside.getByText("Archived", { exact: true })).toBeVisible();
   await expect(labels).toHaveCount(0);
@@ -1379,7 +1380,7 @@ test("with code mode off, no regular page has a word or a link of code mode", as
     const retry = state === "stopped" ? 455 : null;
     const draft = { ...withCheck(branchChanges, check), retry };
     pages[`draft-${state}`] = ["Branch", plainDraft(draft)];
-    pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed", takesComment: false })];
+    pages[`draft-closed-${state}`] = ["Branch", plainDraft({ ...draft, state: "closed" })];
     pages[`version-${state}`] = ["Version", plainVersion({ ...versionTypicalWriter, check, retry })];
   }
   pages["draft-none"] = ["Branch", plainDraft(withCheck(branchChanges, null))];
@@ -1524,7 +1525,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
 }) => {
   const home = ["People Organization admin", "Runs Code mode", "Settings Organization admin"];
   const project = ["Runs Code mode", "Code Code mode"];
-  const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
+  const views = [/^Commits, \d+, Code mode$/, "Runs Code mode"];
   type Tagged = [
     component: string,
     props: Pick<BranchProps, "bar">,
@@ -1566,9 +1567,14 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
       [`/acme/${name}`, { component, props: () => ({ ...props, bar: { ...props.bar, ...as } }) }] as const,
   );
   await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
+  await page.setViewportSize({ width: 1280, height: 800 });
   const main = page.getByRole("main");
   const tag = /^(Organization admin|Code mode)$/;
-  const tabs = main.getByRole("tab").filter({ has: page.getByText(tag) });
+  const tabs = main.getByRole("tab").filter({ has: page.getByRole("img", { name: tag }) });
+  const haveNames = async (names: readonly (string | RegExp)[], of: string): Promise<void> => {
+    await expect(tabs, of).toHaveCount(names.length);
+    for (const [at, name] of names.entries()) await expect(tabs.nth(at), of).toHaveAccessibleName(name);
+  };
   const titles = main.getByRole("heading", { level: 1 }).locator("..").getByText(tag);
   const open = async (name: string): Promise<void> => {
     await page.goto(new URL(`/acme/${name}`, server.url).href);
@@ -1578,10 +1584,13 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
   as = { codeMode: true, ...barOf("admin") };
   for (const [name, [, , ofTabs, title]] of Object.entries(pages)) {
     await open(name);
-    await expect(tabs, name).toHaveText([...ofTabs]);
+    await haveNames(ofTabs, name);
+    // All the tabs have a place on a desktop: the row does not scroll.
+    for (const row of await main.getByRole("tablist").all())
+      expect(await row.evaluate((list) => list.scrollWidth - list.clientWidth), name).toBeLessThanOrEqual(0);
     await expect(titles, name).toHaveText(title == null ? [] : [title]);
     // No other place has one. (The list of the people has the word Admin for their access.)
-    const count = [...ofTabs, title ?? ""].filter((words) => /Code mode/.test(String(words))).length;
+    const count = title === "Code mode" ? 1 : 0;
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
   const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
@@ -1593,7 +1602,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
       const [, , ofTabs, title] = pages[name] ?? [];
       const ofHome = ofTabs === home;
       const shows = role === "admin" && ofHome ? ["People Organization admin", "Settings Organization admin"] : [];
-      await expect(tabs, `${name}, ${role}`).toHaveText(shows);
+      await haveNames(shows, `${name}, ${role}`);
       await expect(titles, `${name}, ${role}`).toHaveText(title == null ? [] : [title]);
       if (role !== "admin") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
@@ -1808,7 +1817,47 @@ test("only a link opens a page or a tab: no press on a button, a tab, a menu ite
   );
 });
 
+test("an archived project has no New comment, no Answer and no Settings, and the rest works", async ({ page }) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/project": { component: "Project", props: () => archivedOf(projectCodeModeOff) },
+      "/acme/draft": { component: "Branch", props: () => archivedOf(draftInReview) },
+      "/acme/video": { component: "Video", props: () => videoArchived },
+      "/acme/run": { component: "Run", props: () => archivedOf({ ...RUNNING, run: FILE_RUN }) },
+    },
+    () => true,
+    noLog,
+  );
+  const main = page.getByRole("main");
+  const open = async (path: string): Promise<void> => {
+    await page.goto(new URL(`/acme/${path}`, server.url).href);
+  };
+  await open("project");
+  await expect(main.getByRole("tab", { name: "Downloads" })).toBeVisible();
+  await expect(main.getByRole("tab", { name: "Settings" })).toHaveCount(0);
+
+  await open("draft?tab=comments");
+  await expect(main.getByRole("button", { name: /^Publish revision / })).toBeVisible();
+  await expect(main.getByRole("button", { name: "New comment" })).toHaveCount(0);
+  await main
+    .getByRole("button", { name: /^More about the comment of / })
+    .first()
+    .click();
+  await expect(page.getByRole("menuitem", { name: "Close" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Answer" })).toHaveCount(0);
+
+  await open("video");
+  await expect(main.getByRole("button", { name: "Download video" })).toBeVisible();
+  await expect(main.getByText("To write one")).toHaveCount(0);
+
+  await open("run");
+  await expect(main.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+});
+
 test("a reader sees no button that only a writer can use", async ({ page }) => {
+  // It loads 18 pages.
+  test.setTimeout(60_000);
   let role: Role = "writer";
   const as = <Props extends { bar: TopBarData }>(props: Props): Props => ({
     ...props,
@@ -1821,6 +1870,18 @@ test("a reader sees no button that only a writer can use", async ({ page }) => {
       "/acme/project": { component: "Project", props: () => as(projectCodeModeOff) },
       "/acme/draft": { component: "Branch", props: () => as(happyDraft) },
       "/acme/in-review": { component: "Branch", props: () => as(draftInReview) },
+      "/acme/issues": { component: "Issues", props: () => as(projectIssues) },
+      "/acme/active": { component: "Run", props: () => as({ ...RUNNING, run: FILE_RUN }) },
+      "/acme/stopped": {
+        component: "Run",
+        props: () =>
+          as({
+            ...RUNNING,
+            run: { ...FILE_RUN, state: "stopped", place: null, stoppedBy: "ana@acme.test" },
+            retryable: true,
+          }),
+      },
+      "/acme/video": { component: "Video", props: () => as(withNoPlayer(videoIssues)) },
     },
     () => true,
     noLog,
@@ -1848,6 +1909,25 @@ test("a reader sees no button that only a writer can use", async ({ page }) => {
     await expect(main.getByRole("button", { name: /^Publish/ })).toHaveCount(count);
     const ofDraft = await menu(/^More/);
     for (const name of ["Rename", "Close"]) expect(ofDraft.includes(name), `${name}: ${one}`).toBe(one === "writer");
+    for (const [path, title, button] of [
+      ["active", "Run 457", "Stop"],
+      ["stopped", "Run 457", "Retry download 123"],
+      ["video", videoIssues.title, "Download"],
+    ] as const) {
+      await page.goto(new URL(`/acme/${path}`, server.url).href);
+      await expect(main.getByRole("heading", { name: title }).first()).toBeVisible();
+      await expect(main.getByRole("button", { name: button, exact: true }), path).toHaveCount(count);
+    }
+    // The menus of the playlists and of the videos ask an agent for a change, and that of an issue closes it.
+    for (const [path, menus] of [
+      ["project", /^More about the (playlist|video) /],
+      ["issues", /^More about the issue of /],
+    ] as const) {
+      await page.goto(new URL(`/acme/${path}`, server.url).href);
+      await expect(main.getByRole("tab", { name: "Downloads" })).toBeVisible();
+      const found = await main.getByRole("button", { name: menus }).count();
+      expect(found > 0, `${path}: ${one}`).toBe(one === "writer");
+    }
     // Each role writes a comment and an answer.
     await page.goto(new URL("/acme/in-review?tab=comments", server.url).href);
     await expect(main.getByRole("button", { name: "New comment" })).toBeVisible();
@@ -4471,7 +4551,7 @@ test("Info has the same facts in a card and on the page of a video, before and a
 test("the button Download of a video opens the dialog of its menu, and the prompt has the commit only when the video is not the published one", async ({
   page,
 }) => {
-  const pages = { [VIDEO_PAGE]: videoTypical, "/draft": videoOfOpenDraft, "/archived": videoArchived };
+  const pages = { [VIDEO_PAGE]: videoTypical, "/draft": videoOfOpenDraft };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     Object.fromEntries(
@@ -4491,9 +4571,6 @@ test("the button Download of a video opens the dialog of its menu, and the promp
     await expect(dialog.getByRole("row")).toHaveCount(4);
     expect(page.url()).toBe(href);
   }
-  await page.goto(new URL("/archived", server.url).href);
-  await expect(page.locator("main iframe")).toBeVisible();
-  await expect(button).toHaveCount(0);
 });
 
 test("the full player plays the saved scenes and sounds, and asks for no other file", async ({ page }) => {

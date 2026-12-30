@@ -1072,8 +1072,8 @@ impl Finance {
         assert!(
             install.server.create_project(&org, &new, address, Actor::web(&ana())).await.unwrap()
         );
-        let project = install.server.store.owner(&org, address).await.unwrap();
-        let id = project.and_then(Owner::open).unwrap().id.clone();
+        let project = install.server.store.project_at(&org, address).await.unwrap();
+        let id = project.unwrap().id.clone();
         let repositories = install.git_build.config.repositories();
         let bare = |key: &str| repositories.join(format!("{key}.git"));
         let to = bare(id.key());

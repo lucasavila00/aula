@@ -14,7 +14,7 @@ use sqlx::{PgConnection, Result};
 use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
-use crate::projects::{Project, ProjectId, Unarchived};
+use crate::projects::{Project, ProjectId};
 use crate::records::{CommitColumn, latest};
 use crate::runs::{New, Run, RunId, start};
 use crate::{Failure, Store};
@@ -283,7 +283,7 @@ pub struct Asked {
 pub async fn ask(
     change: &mut PgConnection,
     bucket: &Bucket,
-    project: &Unarchived<Project>,
+    project: &Project,
     kind: &TaskKind,
     by: Actor<'_>,
     new: New,
@@ -397,7 +397,7 @@ impl Store {
     /// there.
     pub async fn retry(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         task: &Task,
         by: Actor<'_>,
     ) -> Result<Result<RunId, String>, Failure> {

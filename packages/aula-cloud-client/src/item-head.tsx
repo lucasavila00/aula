@@ -23,7 +23,7 @@ export function ItemHead({
           <Text variant="heading" size="lg" as="h1">
             {title}
           </Text>
-          <PageTag kind={kind} />
+          <PageTag kind={kind} place="title" />
         </div>
         <span className="flex flex-none items-center gap-2">{actions}</span>
       </div>

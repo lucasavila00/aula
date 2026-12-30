@@ -79,13 +79,12 @@ A step stops at once. The sentences that are complete stay in the volume `builds
 One server has the queue ([ADR 46](46-cloud-server.md)). So a run that is `running` and that this server does not know in its memory is lost. The queue ends it in the same way. A run is lost after a crash of the server, after a panic of its task, and when its end could not be written.
 
 - After a lost run there is one new run at most. So a build that makes the server crash runs two times, and then a person retries.
-- An archived project gets no new run.
 
 ## The stop by a person
 
-Each member of the organization of a project can stop a run that waits or runs.
+Each [writer](65-the-roles-in-an-organization.md) of the organization of a project can stop a run that waits or runs.
 
 - A stop is always a kill.
-- The agent of a member has the tools `stop` and `retry`. The run shows the person of the agent as the one who stopped it.
+- The agent of a writer has the tools `stop` and `retry`. The run shows the person of the agent as the one who stopped it.
 
 `git` and aula each lead a process group. The server kills the group at each end of a run, so no process stays.

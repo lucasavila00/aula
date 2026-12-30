@@ -715,7 +715,6 @@ export const branchEmptyWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -739,7 +738,6 @@ export const branchTypicalWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -769,7 +767,6 @@ export const branchLongNames: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -806,7 +803,6 @@ export const branchClosed: BranchProps = {
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
   waits: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
-  takesComment: false,
 };
 // The Commits page.
 const typicalCommits: CommitRow[] = [
@@ -1475,7 +1471,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
     base: { kind: "version", number: 2, commit: DEMO_MAIN },
     comments: [],
-    takesComment: true,
     issues: [],
     waits: null,
     notPublishable: null,

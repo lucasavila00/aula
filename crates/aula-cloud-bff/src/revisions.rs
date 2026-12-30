@@ -12,15 +12,12 @@ use crate::server::Server;
 
 impl Server {
     /// The open draft whose newest revision is `commit`: when that commit has no build, the server starts it by itself in about a
-    /// minute. Nothing is built for an archived project.
+    /// minute.
     pub async fn draft_to_build(
         &self,
         project: &Project,
         commit: &CommitId,
     ) -> sqlx::Result<Option<DraftRow>> {
-        if project.archived.is_some() {
-            return Ok(None);
-        }
         let draft = self.store.draft_at(&project.id, commit).await?;
         Ok(draft.filter(DraftRow::is_open))
     }

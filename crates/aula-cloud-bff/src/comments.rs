@@ -7,12 +7,12 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{
-    Comment, CommentAnswer, CommentChange, CommentPlace, Platform, RevisionSays,
+    Comment, CommentAnswer, CommentChange, CommentPlace, DraftState, Platform, RevisionSays,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, platform, record};
 use aula_cloud_store::iso;
-use aula_cloud_store::projects::{Project, Unarchived, lock};
+use aula_cloud_store::projects::{Project, lock};
 use aula_cloud_store::records::draft;
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::SiteVideo;
@@ -20,7 +20,7 @@ use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::answer::Failure;
-use crate::issues::{InRevision, Sentence, Takes, WrittenText, takes};
+use crate::issues::{InRevision, Sentence, WrittenText};
 use crate::server::Server;
 
 /// Why a comment or an answer with no text is refused.
@@ -156,7 +156,7 @@ impl Server {
     /// why not.
     pub async fn write_comment(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         branch: &str,
         write: Write<'_>,
         text: &WrittenText,
@@ -165,17 +165,27 @@ impl Server {
         let refused = |why: String| Ok(Err(why));
         let mut change = self.store.database.begin().await?;
         // A publish has the same lock. The draft is read after the lock: it can be published now.
-        let project = lock(&mut change, &project.id).await?;
-        let draft = match &project {
-            Some(project) => draft(&mut *change, &project.id, branch).await?,
-            None => None,
-        };
-        let Some((project, draft)) = project.as_ref().zip(draft) else {
+        let project = &lock(&mut change, &project.id).await?;
+        let Some(draft) = draft(&mut *change, &project.id, branch).await? else {
             return refused("the project has no such draft".to_owned());
         };
         let head = &draft.newest.commit;
-        if let Takes::Nothing(why) = takes(project, Some(&draft)) {
-            return refused(why.to_owned());
+        if matches!(write, Write::Start(_) | Write::Answer(_))
+            && let Err(why) = project.takes_new_work()
+        {
+            return refused(why);
+        }
+        match draft.state() {
+            DraftState::Open => {}
+            DraftState::Published => {
+                return refused("the draft is published: nobody writes on it".to_owned());
+            }
+            DraftState::Closed => {
+                return refused(
+                    "the draft is closed: nobody writes on it. A change opens the draft again"
+                        .to_owned(),
+                );
+            }
         }
         let comment = match write {
             Write::Start(on) => {

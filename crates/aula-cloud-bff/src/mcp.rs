@@ -13,7 +13,7 @@ use aula_cloud_contract::{
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
-use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
+use aula_cloud_store::projects::{Address, Project};
 use aula_cloud_store::records::{current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
@@ -49,7 +49,7 @@ use crate::log::plain;
 use crate::pages::video::{VideoAt, VideoOf};
 use crate::pages::view::root;
 use crate::paging::page;
-use crate::projects::Closed;
+use crate::projects::no_project;
 use crate::records::clean_name;
 use crate::revisions::ready;
 use crate::roles::{Allowed, Member};
@@ -692,22 +692,18 @@ impl Tools {
             Ok(found) => found,
             Err(why) => return refused(why),
         };
-        let project = match found.unarchived() {
-            Ok(project) => project,
-            Err(why) => return refused(why),
-        };
-        let (task, by) = (&found.run.task, allowed.through_agent());
+        let (project, task, by) = (&found.project, &found.run.task, allowed.through_agent());
         if let TaskKind::Build(_) = task.kind
             && let Some(why) =
                 limits::no_build(server, &server.store.settings.now(), person).await?
         {
             return refused(why);
         }
-        let next = match server.store.retry(&project, task, by).await? {
+        let next = match server.store.retry(project, task, by).await? {
             Ok(next) => next,
             Err(why) => return refused(why),
         };
-        let call = server.store.next_call(&project, task, next).await?;
+        let call = server.store.next_call(project, task, next).await?;
         Ok(Ok(format!("{task}, run {next}. {call}")))
     }
 
@@ -805,10 +801,6 @@ impl Tools {
         let allowed = match member.allow(Right::Export) {
             Ok(allowed) => allowed,
             Err(why) => return refused(why),
-        };
-        let path = project.path();
-        let Some(project) = Owner::of(project).open() else {
-            return refused(Closed::Archived.why(&path));
         };
         let builds = self.server.store.builds_of(&project.id, of.commit().as_str()).await?;
         let Some(passed) = self.server.passed(current(&builds)).await? else {
@@ -987,7 +979,7 @@ impl Tools {
         };
         // Each role answers a comment. To close one needs a right.
         let project = match commit {
-            None => self.unarchived(person, address).await?,
+            None => self.readable(person, address).await?,
             Some(_) => {
                 let found = self.with(person, address, Right::CloseComment).await?;
                 found.map(|(project, _)| project)
@@ -1017,7 +1009,7 @@ impl Tools {
     async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
         let WriteCommentInput { address, branch, text, link, sentence, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
-        let project = match self.unarchived(person, address).await? {
+        let project = match self.readable(person, address).await? {
             Ok(project) => project,
             Err(reason) => return refused(&reason),
         };
@@ -1110,10 +1102,6 @@ impl Tools {
                 "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call write_comment"
             ));
         }
-        let path = at.project.path();
-        let Some(project) = Owner::of(at.project.clone()).open() else {
-            return refused(&Closed::Archived.why(&path));
-        };
         let text = match WrittenText::parse(text, "an issue needs a text") {
             Ok(text) => text,
             Err(why) => return refused(why),
@@ -1126,14 +1114,17 @@ impl Tools {
         };
         let (commit, by) = (at.of.commit(), Actor::agent(&person.id));
         let issue = NewIssue { commit, sentence, video_title: title, text: &text, by };
-        let id = self.server.write_issue(&project, issue).await?;
+        let id = match self.server.write_issue(&at.project, issue).await? {
+            Ok(id) => id,
+            Err(why) => return refused(&why),
+        };
         Ok(Ok(format!("Wrote the issue {id}. {said}")))
     }
 
     /// Archives what the agent wrote.
     async fn archive(&self, person: &Person, input: ArchiveInput) -> Answer {
         let ArchiveInput { address, id } = &input;
-        let done = match self.unarchived(person, address).await? {
+        let done = match self.readable(person, address).await? {
             Ok(project) => self.server.undo(&project, id, &person.id).await?,
             Err(reason) => Err(reason),
         };
@@ -1149,24 +1140,18 @@ impl Tools {
         Ok(format!("The draft {branch} has {}.", plural(open, "open comment", "open comments")))
     }
 
-    /// The project at `path`, for a tool that only reads, or why `person` cannot read it.
+    /// The project at `path`, for a tool that each role can call, or why `person` cannot read it.
     async fn readable(&self, person: &Person, path: &str) -> Answer<Project> {
         let (member, address) = match self.in_org(person, path).await? {
             Ok(found) => found,
             Err(reason) => return Ok(Err(reason)),
         };
         let project = self.server.readable(address, &member.reader()).await?;
-        Ok(project.ok_or_else(|| Closed::Missing.why(path)))
+        Ok(project.ok_or_else(|| no_project(path)))
     }
 
-    /// The project at `path` and the proof that the person has `right` in its organization, or why not. The project is never
-    /// archived.
-    async fn with(
-        &self,
-        person: &Person,
-        path: &str,
-        right: Right,
-    ) -> Answer<(Unarchived<Project>, Allowed)> {
+    /// The project at `path` and the proof that the person has `right` in its organization, or why not.
+    async fn with(&self, person: &Person, path: &str, right: Right) -> Answer<(Project, Allowed)> {
         let (member, address) = match self.in_org(person, path).await? {
             Ok(found) => found,
             Err(reason) => return Ok(Err(reason)),
@@ -1175,18 +1160,8 @@ impl Tools {
             Ok(allowed) => allowed,
             Err(why) => return Ok(Err(why)),
         };
-        let project = self.server.unarchived(address, &member.reader()).await?;
-        Ok(project.map(|project| (project, allowed)).map_err(|closed| closed.why(path)))
-    }
-
-    /// The project at `path`, for a tool that writes and that each role can call, or why there is none. It is never archived.
-    async fn unarchived(&self, person: &Person, path: &str) -> Answer<Unarchived<Project>> {
-        let (member, address) = match self.in_org(person, path).await? {
-            Ok(found) => found,
-            Err(reason) => return Ok(Err(reason)),
-        };
-        let project = self.server.unarchived(address, &member.reader()).await?;
-        Ok(project.map_err(|closed| closed.why(path)))
+        let project = self.server.readable(address, &member.reader()).await?;
+        Ok(project.map(|project| (project, allowed)).ok_or_else(|| no_project(path)))
     }
 
     /// The git URL and the clone command of a project, and while it has no commit, the commands that
@@ -1212,8 +1187,10 @@ impl Tools {
             let reason = "a project needs a name: give one, or leave out name";
             return Ok(Err(reason.to_owned()));
         }
-        let owner = server.store.owner(&org.id, address.as_str()).await?;
-        if matches!(owner, Some(Owner::Archived(_))) && !member.reader().reads_archived() {
+        let owner = server.store.project_at(&org.id, address.as_str()).await?;
+        if owner.as_ref().is_some_and(|owner| owner.archived.is_some())
+            && !member.reader().reads_archived()
+        {
             return Ok(Err(format!(
                 "the address {path} is taken: call remote with another address"
             )));
@@ -1223,13 +1200,8 @@ impl Tools {
                 "the project {path} exists already: call remote with no name. A person changes the name in the web app, in the tab Settings of the project"
             )
         };
-        if owner.is_some() {
-            if let Err(reason) = self.unarchived(person, &path).await? {
-                return Ok(Err(reason));
-            }
-            if name.is_some() {
-                return Ok(Err(exists()));
-            }
+        if owner.is_some() && name.is_some() {
+            return Ok(Err(exists()));
         }
         // A refused address uses no token, and a call over the limit makes no project.
         if let Err(reason) =
@@ -1250,7 +1222,7 @@ impl Tools {
                 return Ok(Err(exists()));
             }
         }
-        let project = match self.unarchived(person, &path).await? {
+        let project = match self.readable(person, &path).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
         };

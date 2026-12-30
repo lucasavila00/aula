@@ -117,7 +117,7 @@ pub async fn watch(
 
 /// What a person can write in a card.
 fn takes_of(VideoAt { project, of, .. }: &VideoAt) -> Option<Writing> {
-    let takes = takes(project, of.draft()).writing();
+    let takes = takes(project, of.draft());
     // The tool write_issue takes only the link of the published video, not that of a version.
     takes.filter(|writing| *writing != Writing::Issue || matches!(of, VideoOf::Published(_)))
 }
@@ -216,8 +216,6 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     let mut draft = None;
     if let VideoOf::Revision { draft: row, revision } = &of
         && let state = row.state()
-        // The card of an open draft has the button Review and publish: nobody publishes an archived project.
-        && !(project.archived.is_some() && matches!(state, DraftState::Open))
     {
         if matches!(state, DraftState::Open) {
             page = server.draft_link(&project, &row.branch);

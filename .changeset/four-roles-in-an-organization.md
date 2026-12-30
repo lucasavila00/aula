@@ -13,6 +13,8 @@ aula-cloud: each member of an organization has one of four roles, in place of th
 
 An organization has a new page **Settings**. There, the owner changes the name and the address, and transfers the organization. **Rename** is not in the menu of the home page now. With **Everyone who signs in joins**, the owner and the admins choose if each person who signs in joins the organization, and with which role.
 
+An archived project refuses four things only: a push, a new issue, a new comment or answer, and a change of its settings. An organization admin does all the rest as before: for example, publish a draft, stop and retry a run, and clone.
+
 The config names no organization. A new install has none: an install admin turns on **People can make organizations** in the Install Admin Panel, and makes the first one in the web app.
 
 After the update:

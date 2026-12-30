@@ -123,9 +123,6 @@ impl GitBuild {
     }
 
     async fn try_add_version(&self, project: &ProjectId, branch: &str) -> Result<(), Failure> {
-        if self.store.unarchived_now(project).await?.is_none() {
-            return Ok(());
-        }
         let draft = records::draft(&self.store.database, project, branch).await?;
         let Some(draft) = draft.filter(records::DraftRow::is_open) else { return Ok(()) };
         let head = &draft.newest.commit;

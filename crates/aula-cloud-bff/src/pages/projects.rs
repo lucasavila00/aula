@@ -97,8 +97,7 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
     })
 }
 
-/// The settings of a project. Each control of the page writes, so an
-/// archived project has no such page.
+/// The settings of a project. An archived project has no such page.
 pub async fn settings(
     _: WebApp,
     (view, _): (View, Allowed),
@@ -106,7 +105,7 @@ pub async fn settings(
     path: ProjectPath,
     (): (),
 ) -> Result<ProjectSettingsProps, Reply> {
-    let project = view.unarchived(&path.address).await?;
+    let project = view.with_settings(&path.address).await?;
     Ok(ProjectSettingsProps {
         bar: view.bar_of_project(&project),
         head: page_head(&["Settings", &project.name]),

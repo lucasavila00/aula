@@ -158,7 +158,7 @@ The unique index `project_addresses_main` has `project` where `main` is 1: a pro
 
 ### `activity`
 
-One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an organization admin sees a row with no `project`. It shows the same action many times in a row on one day as one row.
+One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an organization admin sees the rows of the narration URLs. It shows the same action many times in a row on one day as one row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -168,7 +168,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a narration URL that was made or expired. Only old rows have these actions. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a new name (`orgRenamed`) or a new address (`orgAddressChanged`) of the organization, and a narration URL that was made or expired. Only old rows have the two actions of a narration URL. |
 
 A kind and its fields are never removed, because rows have them, and a new name of one needs a migration of the rows. An action that needs other data gets a new kind, such as `projectRenamedV2`.
 

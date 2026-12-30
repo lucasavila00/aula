@@ -12,8 +12,8 @@ use aula_contract::Finding;
 use aula_site::link_id;
 use sqlx::{PgConnection, Result};
 
+use crate::GitBuild;
 use crate::drafts::person_with;
-use crate::{ARCHIVED, GitBuild};
 
 impl GitBuild {
     /// Publishes a draft at its head, with the name of the draft: a new version with its rows. It gives why it cannot
@@ -30,9 +30,7 @@ impl GitBuild {
         let mut change = self.store.database.begin().await?;
         // A new comment takes the same lock: it is counted here, or it finds a published draft. The next
         // publish waits until this version has its rows.
-        if projects::lock(&mut change, &project).await?.is_none() {
-            return Ok(Err(ARCHIVED.to_owned()));
-        }
+        projects::lock(&mut change, &project).await?;
         let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
             return Ok(Err("the project has no such draft".to_owned()));
         };

@@ -1883,8 +1883,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "Narration",
-      "People Organization admin",
-      "Settings Organization admin",
+      "People",
+      "Settings",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2160,8 +2160,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "History",
       "Downloads",
-      "Runs Code mode",
-      "Code Code mode",
+      "Runs",
+      "Code",
       "Settings",
     ]);
     await bar.getByRole("link", { name: "Home", exact: true }).click();
@@ -2174,9 +2174,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "Narration",
-      "People Organization admin",
-      "Runs Code mode",
-      "Settings Organization admin",
+      "People",
+      "Runs",
+      "Settings",
     ]);
     expect(loads).toBe(loaded);
   });
@@ -3687,8 +3687,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
   await step("the web app archives a project", async () => {
     await page.goto(`${ORG}/projects/onboarding/settings`);
-    // Archive with the name hides the project from the pages, refuses its links, pushes and
-    // publishes, and refuses a new project with its name.
+    // Archive with the name hides the project from the pages, refuses its pushes, and refuses a new project with its name.
     await page.getByRole("button", { name: "Archive project" }).click();
     const archiveDialog = page.getByRole("alertdialog");
     await archiveDialog.getByRole("textbox").fill("onboarding");
@@ -3698,7 +3697,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.waitForURL(ORG);
     await expect(section("onboarding")).toBeHidden();
     await expect(section("finance")).toBeVisible();
-    expect((await tool(bearer, "list", {})).text).toContain("ARCHIVED, only to read: ");
+    expect((await tool(bearer, "list", {})).text).toContain("ARCHIVED: ");
     const archived = await local.rows(
       `SELECT email, archived_at FROM projects JOIN people ON people.id = archived_by WHERE projects.id = '${onboardingId}'`,
     );
@@ -3706,7 +3705,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived[0]?.["email"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
-    // Its pages and links open for an organization admin, and so does the tool show. The tool remote and Publish refuse it.
+    // Its pages and links open for an organization admin, and so do the tools show and remote.
     for (const link of [
       `${ORG}/projects/onboarding`,
       publishedOf("onboarding", "two-columns-short"),
@@ -3718,26 +3717,18 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const shown = await tool(bearer, "show", { links: [publishedOf("onboarding", "two-columns-short")] });
     expect(shown.refused, shown.text).toBe(false);
     expect(shown.text).toContain(", archived, published): ");
-    const refusedRemote = await tool(bearer, "remote", { address: "acme/onboarding" });
-    expect(refusedRemote.refused).toBe(true);
-    expect(refusedRemote.text).toContain("the project acme/onboarding is archived");
-    const refusedPublish = await actionAs(session, "/acme/actions/draft/publish", "POST", {
-      address: "onboarding",
-      branch: "first-week",
-      commit: firstWeek,
-      back: "/acme",
-    });
-    expect(refusedPublish.status).toBe(403);
-    expect(await refusedPublish.text()).toContain("the project onboarding is archived");
+    const remote = await tool(bearer, "remote", { address: "acme/onboarding" });
+    expect(remote.refused, remote.text).toBe(false);
 
-    // A push is refused, and a new repository of the name is refused too.
+    // A fetch works, a push is refused, and a new repository of the name is refused too.
+    gitOk(onboarding, "fetch", "origin");
     gitOk(onboarding, "switch", "first-week");
     await writeFile(join(onboarding, "archived.txt"), "after archive\n");
     gitOk(onboarding, "add", ".");
     gitOk(onboarding, "commit", "-m", "after archive");
     const push = git(onboarding, "push", "origin", "first-week");
     expect(push.status).not.toBe(0);
-    expect(push.output).toContain("the repository acme/onboarding is archived");
+    expect(push.output).toContain("the project acme/onboarding is archived");
     const duplicate = await actionAs(session, "/acme/actions/project/create", "POST", {
       address: "onboarding",
       name: "Onboarding",
@@ -3752,7 +3743,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await choice.getByRole("tab", { name: /^Archived/ }).click();
     await expect(section("onboarding").getByText(/^Archived by /)).toBeVisible();
     await expect(section("finance")).toBeHidden();
-    await expect(section("onboarding").getByRole("button", { name: /^More about / })).toHaveCount(0);
     await page.goto(publishedOf("onboarding", "two-columns-short"));
     await expect(page.getByRole("navigation", { name: "Up" }).getByText("Archived", { exact: true })).toBeVisible();
     await plays(page);

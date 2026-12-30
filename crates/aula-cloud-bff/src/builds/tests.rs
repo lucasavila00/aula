@@ -24,7 +24,7 @@ use aula_cloud_s2s_contract::{CommitId, Log};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::config::{Origin, Secrets};
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
@@ -449,14 +449,8 @@ impl Install {
     }
 
     /// The project, also after a change of its main address.
-    pub async fn project(&self) -> Unarchived<Project> {
-        self.server
-            .store
-            .owner(&self.server.acme().await, "finance")
-            .await
-            .unwrap()
-            .and_then(Owner::open)
-            .unwrap()
+    pub async fn project(&self) -> Project {
+        self.server.store.project_at(&self.server.acme().await, "finance").await.unwrap().unwrap()
     }
 
     /// The id of the project.
@@ -500,7 +494,7 @@ impl Install {
     }
 
     /// Retries the newest build of a commit of `project`.
-    async fn retry_in(&self, project: &Unarchived<Project>, commit: &str) -> Result<RunId, String> {
+    async fn retry_in(&self, project: &Project, commit: &str) -> Result<RunId, String> {
         let store = &self.server.store;
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
         let run = self.run(newest.run).await;
@@ -986,6 +980,23 @@ async fn a_project_that_names_no_voice_needs_no_speech_server() {
     assert_eq!(next.site.unwrap(), build_site);
 }
 
+/// The push came before the archive. The build does not ask if the project is archived, and a person publishes it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_push_from_before_the_archive_builds_and_deploys() {
+    let mut install = Install::new(2).await;
+    install.sign_in().await;
+    install.stop_queue().await;
+    let commit = install.push().await;
+    let archived = install.act("project/archive", json!({ "address": "finance" })).await;
+    assert_eq!(archived.0, StatusCode::SEE_OTHER);
+    install.start_queue();
+    let (state, error) = install.ended(install.build(&commit, 1).await).await;
+    assert_eq!(state, "Passed", "{error}");
+    let draft = json!({ "address": "finance", "branch": "draft", "commit": commit });
+    assert_eq!(install.act("draft/publish", draft).await.0, StatusCode::SEE_OTHER);
+    assert_eq!(install.server.store.versions(&install.finance().await).await.unwrap().len(), 1);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_build_that_does_not_run_or_pass_says_why() {
     let mut install = Install::new(2).await;
@@ -1014,12 +1025,11 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
 
-    // The server stops in the middle of the build. A lost build of an archived project gets no next build.
+    // The server stops in the middle of the build, a second time: a lost build then gets no next build.
     install.stop_queue().await;
-    install.sql("UPDATE projects SET archived_by = 'ana', archived_at = '2026-01-01'").await;
     install
         .sql(
-            "UPDATE runs SET state = 'running', ended_at = NULL, log = NULL, report = NULL;
+            "UPDATE runs SET state = 'running', stalled = 1, ended_at = NULL, log = NULL, report = NULL;
              UPDATE builds SET site = NULL",
         )
         .await;
@@ -1027,7 +1037,6 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let (state, error) = install.ended(id).await;
     assert_eq!(state, "Stopped");
     assert!(error.contains("the server stopped") && error.ends_with("Retry the run."), "{error}");
-    install.sql("UPDATE projects SET archived_by = NULL, archived_at = NULL").await;
     let why =
         "the videos of the draft are not ready: press Retry, and publish the draft when they are";
     assert_eq!(not_publishable(&install).await, json!([why, id]));
@@ -1671,13 +1680,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
             .await
             .unwrap()
     );
-    let project = server
-        .store
-        .owner(&server.acme().await, "broken")
-        .await
-        .unwrap()
-        .and_then(Owner::open)
-        .unwrap();
+    let project = server.store.project_at(&server.acme().await, "broken").await.unwrap().unwrap();
     let bare = format!("{}.git", project.id.key());
     fs::remove_dir_all(install.git_build.config.repositories().join(bare)).unwrap();
     install
@@ -1778,10 +1781,9 @@ async fn push_draft(
     let project = install
         .server
         .store
-        .owner(&install.server.acme().await, address)
+        .project_at(&install.server.acme().await, address)
         .await
         .unwrap()
-        .and_then(Owner::open)
         .unwrap();
     let bare = format!("{}.git", project.id.key());
     let bare = install.git_build.config.repositories().join(bare);
@@ -1850,10 +1852,9 @@ async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let copy = install
         .server
         .store
-        .owner(&install.server.acme().await, "copy")
+        .project_at(&install.server.acme().await, "copy")
         .await
         .unwrap()
-        .and_then(Owner::open)
         .unwrap();
     let again = install.retry_in(&copy, &commit).await.unwrap();
     assert_eq!(install.ended(again).await, refused);

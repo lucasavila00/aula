@@ -19,9 +19,6 @@ pub enum Role {
 }
 
 impl Role {
-    /// The roles that an admin gives. Only a transfer gives the role of the owner.
-    pub const GIVEN: [Self; 3] = [Self::Reader, Self::Writer, Self::Admin];
-
     /// The name that people read.
     #[must_use]
     pub const fn name(self) -> &'static str {

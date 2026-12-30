@@ -1036,7 +1036,6 @@ const draftPage = (at: Place): BranchProps => {
     base: baseOf(draft),
     issues: [],
     comments: [],
-    takesComment: true,
     notPublishable: notPublishable(check),
     refused: null,
     info: isPassed ? INFO : null,
@@ -1234,17 +1233,15 @@ export const draftClosedPlain: BranchProps = {
   ...draftStoppedPlain,
   state: "closed",
   closed: { person: DIEGO, time: "2026-12-22T09:30:00Z" },
-  takesComment: false,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
 };
 /** Seven revisions with code mode off: ready, failed and stopped ones, and one that is not ready. */
 export const draftManyRevisionsPlain = plainDraft(draftPage(passedLast));
 export const draftManyRevisions = draftPage(passedLast);
-/** A draft of an archived project: nobody changes it. */
+/** A draft of an archived project. */
 export const draftArchivedPlain: BranchProps = {
   ...draftManyRevisionsPlain,
-  bar: { ...draftManyRevisionsPlain.bar, archived: true, rights: [] },
-  takesComment: false,
+  bar: { ...draftManyRevisionsPlain.bar, archived: true },
 };
 export const draftWarningsPlain = plainDraft(draftManyWarnings);
 

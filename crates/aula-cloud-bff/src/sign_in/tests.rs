@@ -4,7 +4,6 @@ use aula_cloud_contract::Right;
 use std::time::Duration;
 
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::projects::Owner;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use chrono::{DateTime, Utc};
@@ -133,13 +132,8 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server
-            .store
-            .owner(&server.acme().await, "finance")
-            .await
-            .unwrap()
-            .and_then(Owner::open)
-            .unwrap();
+        let finance =
+            server.store.project_at(&server.acme().await, "finance").await.unwrap().unwrap();
         let site = sqlx::query_scalar("SELECT site FROM builds");
         let site: String = site.fetch_one(&server.store.database).await.unwrap();
         Self {
