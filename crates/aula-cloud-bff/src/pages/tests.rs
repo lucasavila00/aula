@@ -1774,14 +1774,14 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     assert_eq!(json!([answers[0]["did"], answers[0]["revision"]]), json!(["close", 3]));
 
     // A sentence that is in the video two times: the next revision changes the one of the comment.
-    let twice = async |subject: &str, last: &str| {
+    let says_in = async |subject: &str, texts: [&str; 3]| {
         let commit = install.commit("ana/edit", subject).await;
-        let chapters = [("one", "Hello."), ("two", "It is 100."), ("three", last)];
+        let chapters = [("one", texts[0]), ("two", texts[1]), ("three", texts[2])];
         let chapters = chapters.map(|(id, text)| chapter(id, text));
         install.passed("ana/edit", &commit, day, json!(chapters)).await;
         commit
     };
-    let fourth = twice("fourth", "Hello.").await;
+    let fourth = says_in("fourth", ["Hello.", "It is 100.", "Hello."]).await;
     let last = json!({ "localId": "bonds", "chapter": "three", "number": 1 });
     assert_eq!(write(&fourth, last).await.0, StatusCode::SEE_OTHER);
     let says = async || {
@@ -1790,15 +1790,21 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
         json!([says["revision"], says["kind"], says["chapter"], says["text"]])
     };
     assert_eq!(says().await, json!([4, "same", "three", null]));
-    twice("fifth", "Goodbye.").await;
+    let fifth = says_in("fifth", ["Hello.", "It is 100.", "Goodbye."]).await;
     assert_eq!(says().await, json!([5, "changed", "three", "Goodbye."]));
 
-    // The page of another video has none of them. Four are open.
-    assert_eq!(below(3).await, (4, json!(1)));
+    // A sentence that is there one time goes to another chapter, and a new one is in its old place.
+    let second = json!({ "localId": "bonds", "chapter": "two", "number": 1 });
+    assert_eq!(write(&fifth, second).await.0, StatusCode::SEE_OTHER);
+    says_in("sixth", ["Hello.", "It is 110.", "It is 100."]).await;
+    assert_eq!(says().await, json!([6, "same", "three", null]));
+
+    // The page of another video has none of them. Five are open.
+    assert_eq!(below(3).await, (5, json!(1)));
     install
         .edits_site(&third, |site| "bG9hbnMtbG9hbnMtbG9hbg".clone_into(&mut site.videos[0].link_id))
         .await;
-    assert_eq!(below(3).await, (0, json!(4)));
+    assert_eq!(below(3).await, (0, json!(5)));
 }
 
 /// The agent of Ana writes comments for her, and archives one that was a mistake. It cannot archive a comment
