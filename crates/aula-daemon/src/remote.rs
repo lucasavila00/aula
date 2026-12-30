@@ -6,12 +6,13 @@ use std::sync::Arc;
 use std::{env, io};
 
 use aula_command::CommandName;
-use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg, hosted_origin};
+use cached_dag::machine;
 use rustix::fs::{Access, access};
 
 use crate::Permissions;
 use crate::commands::{Commands, Writer, answer};
+use crate::contract::{Answer, Run, Stream};
 use crate::permissions::refused;
 
 /// The host of one command.
@@ -50,7 +51,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
             (Arc::clone(&disk) as _, disk)
         }
     };
-    let memory = aula_machine::most_memory();
+    let memory = machine::most_memory();
     let remote = Remote {
         env,
         stdin: run.stdin,

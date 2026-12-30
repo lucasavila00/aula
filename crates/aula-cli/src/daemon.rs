@@ -12,8 +12,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{env, iter};
 
+use aula_daemon::contract::{Answer, Place, Request, build_id, read, write};
 use aula_daemon::{Commands, Daemon};
-use aula_daemon_contract::{Answer, Place, Request, build_id, read, write};
 use nix::sys::signal::{SigHandler, Signal, signal};
 use rustix::fs::Mode;
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit, setsid, umask};

@@ -11,12 +11,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
-use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
 use aula_results::folders;
 use aula_runtime::{Kept, RunStop, asset_cache};
-use cached_dag::{CLEAN_EVERY, Disk, clean};
+use cached_dag::{CLEAN_EVERY, Disk, clean, machine};
 
 use crate::commands::{Commands, Writer, answer};
+use crate::contract::{Answer, Place, Request, Run, Running, Status, read};
 use crate::log::Log;
 use crate::{Config, system};
 
@@ -124,10 +124,7 @@ impl Daemon {
     /// The program file or the socket is not there, or the system starts no thread.
     pub fn serve(self, listener: UnixListener, log: impl Write + Send + 'static) -> io::Result<()> {
         let shared = Arc::new(Shared {
-            kept: Arc::new(Kept::new(
-                aula_machine::cores()?,
-                aula_machine::memory_within(self.max_memory),
-            )),
+            kept: Arc::new(Kept::new(machine::cores()?, machine::memory_within(self.max_memory))),
             program: file_id(&self.commands.program)?,
             socket: file_id(&self.place.socket)?,
             daemon: self,

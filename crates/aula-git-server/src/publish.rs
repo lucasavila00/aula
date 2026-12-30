@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use aula_cloud_git_values::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
+use aula_cloud_values::git::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository};

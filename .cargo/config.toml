@@ -15,7 +15,7 @@ rustflags = ["-C", "target-feature=+simd128"]
 # The threads that V8 starts get the default stack of the C library: 128 KB with musl, which is little
 # for its compilers. musl takes the default from the program: 8 MB, as with glibc.
 # The linker also writes the build id, a hash of the program: the commands of one build share a daemon
-# (crates/aula-daemon-contract).
+# (crates/aula-daemon).
 # On x64, the linker is the LLD of the Rust toolchain. Rust uses it by itself only for glibc. GCC would start GNU ld,
 # which takes 10 s, not 1 s, and more memory for a program that contains V8, and Cargo links many programs at the
 # same time. `pack-relative-relocs` makes the table of the addresses in a program smaller.

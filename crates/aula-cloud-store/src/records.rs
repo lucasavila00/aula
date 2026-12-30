@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_git_values::{CommitId, not_in_draft};
+use aula_cloud_values::git::{CommitId, not_in_draft};
 use aula_cloud_values::{DoneBy, DraftState, RunState};
 use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};

@@ -1,7 +1,7 @@
 //! Source code (Manim `Code`): highlighted lines in the monospace font, line numbers and a
 //! background panel.
 //!
-//! [`code`] takes lines that are already coloured (crates/aula-highlight) and makes a
+//! [`code`] takes lines that are already coloured (crates/aula-runtime/src/highlight.rs) and makes a
 //! `Code` group whose children are, as in Manim, the background, the line numbers (when
 //! asked) and the code lines. The line numbers and the code lines are texts; their children
 //! are the lines, and the children of a line are its glyphs (one per character that is not

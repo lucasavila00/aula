@@ -489,7 +489,7 @@ interface engine {
   /// SVG): the engine reads its header (crates/aula-media). A file that aula cannot draw is the
   /// error `asset-file`, with no place: the host puts it at the line of the call.
   image: func(path: string, bytes: list<u8>) -> result<mobject-handle, diagnostic>;
-  /// Source code with its colours, from the highlighter of the `aula` program (crates/aula-highlight).
+  /// Source code with its colours, from the highlighter of the `aula` program (crates/aula-runtime/src/highlight.rs).
   record highlighted-code {
     /// Each line as runs of text, each in one colour.
     lines: list<list<tuple<string, color>>>,

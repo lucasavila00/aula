@@ -13,8 +13,10 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_cloud_git_values::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId, Version};
 use aula_cloud_s2s_contract::{EMAIL, PERSON};
+use aula_cloud_values::git::{
+    CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId, Version,
+};
 use aula_git_server::{FileLimit, Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;

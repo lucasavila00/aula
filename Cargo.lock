@@ -266,11 +266,10 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-daemon",
- "aula-daemon-contract",
  "aula-diagnostic",
- "aula-machine",
  "aula-project-rules",
  "aula-runtime",
+ "cached-dag",
  "libmimalloc-sys",
  "mimalloc",
  "nix",
@@ -288,7 +287,6 @@ dependencies = [
  "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-git-build",
- "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
@@ -356,7 +354,6 @@ dependencies = [
 name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
- "aula-cloud-git-values",
  "aula-cloud-values",
  "aula-contract",
  "aula-inertia",
@@ -373,14 +370,12 @@ dependencies = [
  "aula-cdn",
  "aula-cloud-build",
  "aula-cloud-contract",
- "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
- "aula-machine",
  "aula-narration",
  "aula-project-rules",
  "aula-results",
@@ -401,18 +396,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-cloud-git-values"
-version = "0.1.0"
-dependencies = [
- "serde",
- "ts-rs",
-]
-
-[[package]]
 name = "aula-cloud-s2s-contract"
 version = "0.1.0"
 dependencies = [
- "aula-cloud-git-values",
+ "aula-cloud-values",
  "aula-contract",
  "http",
  "serde",
@@ -424,7 +411,6 @@ dependencies = [
 name = "aula-cloud-store"
 version = "0.1.0"
 dependencies = [
- "aula-cloud-git-values",
  "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
@@ -480,26 +466,15 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-contract",
- "aula-daemon-contract",
- "aula-machine",
  "aula-results",
  "aula-runtime",
  "cached-dag",
  "nix",
- "rustix 1.1.6",
- "serde",
- "sysinfo",
-]
-
-[[package]]
-name = "aula-daemon-contract"
-version = "0.1.0"
-dependencies = [
- "aula-command",
  "object",
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "sysinfo",
 ]
 
 [[package]]
@@ -529,27 +504,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-export"
-version = "0.1.0"
-dependencies = [
- "aula-caption",
- "aula-command",
- "aula-contract",
- "aula-diagnostic",
- "aula-mobject",
- "aula-project-rules",
- "aula-timing",
- "aula-voices",
- "serde",
-]
-
-[[package]]
 name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
- "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
+ "aula-cloud-values",
  "axum",
  "futures-util",
  "gix",
@@ -559,15 +519,6 @@ dependencies = [
  "tokio",
  "tokio-util",
  "url",
-]
-
-[[package]]
-name = "aula-highlight"
-version = "0.1.0"
-dependencies = [
- "serde",
- "syntect",
- "two-face",
 ]
 
 [[package]]
@@ -590,13 +541,6 @@ version = "0.1.0"
 dependencies = [
  "libm",
  "serde_json",
-]
-
-[[package]]
-name = "aula-machine"
-version = "0.1.0"
-dependencies = [
- "sysinfo",
 ]
 
 [[package]]
@@ -697,8 +641,6 @@ dependencies = [
  "aula-command",
  "aula-contract",
  "aula-diagnostic",
- "aula-export",
- "aula-highlight",
  "aula-media",
  "aula-mobject",
  "aula-music-library",
@@ -727,8 +669,10 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "syntect",
  "tempfile",
  "tokio",
+ "two-face",
  "url",
  "v8",
  "webpki-roots",
@@ -1508,6 +1452,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "sysinfo",
  "tempfile",
  "tokio",
 ]

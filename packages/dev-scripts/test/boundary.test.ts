@@ -1,5 +1,5 @@
 // The structural rules of the crates and the packages (AGENTS.md, "Code"):
-// - a crate or a workspace package with a line in `IMPORTS` (../imports.ts) uses exactly the names of its line:
+// - each crate and each workspace package has a line in `IMPORTS` (../imports.ts), and uses exactly the names of its line:
 //   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
 //   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
 //   import any package, and no line names a tool;
@@ -137,6 +137,16 @@ test("each line of IMPORTS names folders that exist", () => {
   expect(bad).toEqual([]);
 });
 
+test("each crate and each package has a line in IMPORTS", () => {
+  const bad = [...CRATES.keys(), ...FOLDERS]
+    .filter((folder) => IMPORTS[folder] == null)
+    .map(
+      (folder) =>
+        `${folder} has no line in ${LIST}. First ask if it can be a module of a crate or a package that exists. If it cannot, remove each import that does not belong to its job, and add its line: all that it uses, and in "why" the reason for each name.`,
+    );
+  expect(bad).toEqual([]);
+});
+
 test("each line of SEPARATE names a crate or a package that exists", () => {
   const folders = [...CRATES.keys(), ...FOLDERS.filter((folder) => folder.startsWith("packages/"))];
   const bad = Object.keys(SEPARATE)
@@ -148,7 +158,7 @@ test("each line of SEPARATE names a crate or a package that exists", () => {
   expect(bad).toEqual([]);
 });
 
-test("a crate or a package with a line in IMPORTS uses only the names of its line", () => {
+test("a crate or a package uses only the names of its line in IMPORTS", () => {
   const bad = USES.flatMap(({ from, to, part, where }) => {
     const line = IMPORTS[from];
     if (line == null || line.imports === "all" || line.imports.includes(to)) return [];

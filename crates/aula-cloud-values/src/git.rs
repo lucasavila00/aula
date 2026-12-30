@@ -6,13 +6,10 @@
 //! | `history` | A commit, a published version, and the commits that a version squashed |
 //! | `files` | An entry of a folder, and the changed files between two commits |
 //!
-//! It is a separate crate because each part of aula-cloud uses these values: the git server reads them from a
-//! repository, the store keeps the ids in its rows, the two servers send them to each other, and the web pages show
-//! them. It does not run git and it reads no repository: `aula-git-server` does.
+//! Each part of aula-cloud uses these values: the git server reads them from a repository, the store keeps the ids in its
+//! rows, the two servers send them to each other, and the web pages show them. This module reads no repository.
 //!
 //! The values are JSON between the two servers and in the pages, so each type is also a TypeScript type.
-
-#![expect(missing_docs, reason = "the comment of a type says what its fields are")]
 
 mod commit_id;
 mod files;

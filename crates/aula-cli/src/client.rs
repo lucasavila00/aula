@@ -9,7 +9,7 @@ use std::{env, fs, process};
 
 use aula_command::{Command, CommandName};
 use aula_daemon::Config;
-use aula_daemon_contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
+use aula_daemon::contract::{Answer, Place, Request, Run, Stream, build_id, read, write};
 use aula_runtime::Env;
 use rustix::fs::Mode;
 use rustix::process::umask;

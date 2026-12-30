@@ -2,7 +2,7 @@
 //! (`aula-cloud-git-build`). `docs/adr/46-cloud-server.md` says what each of the two servers has.
 //!
 //! It is a separate crate because the two programs do not depend on each other: they share the types of the calls.
-//! The values of git in a call are those of `aula-cloud-git-values`.
+//! The values of git in a call are those of the module `git` of `aula-cloud-values`.
 //!
 //! | Call | What it is |
 //! | --- | --- |

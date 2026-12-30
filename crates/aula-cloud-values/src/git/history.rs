@@ -5,7 +5,7 @@ use std::fmt::Display;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::CommitId;
+use super::CommitId;
 
 /// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
