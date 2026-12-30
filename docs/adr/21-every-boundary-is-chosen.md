@@ -32,6 +32,21 @@ If none is true, it is a module (a file or a folder). "It has another job" is a 
 
 [`separate.ts`](../../packages/dev-scripts/separate.ts) has the reason of each crate and each package, and why the boundary is at that place. CI fails for one with no reason there.
 
+## What a crate exports
+
+A crate exports only what its README can explain. The README starts with two texts, from the crate doc in `src/lib.rs`:
+
+| Text | What it says |
+| --- | --- |
+| `# What it does` | What the crate does, for a person who does not know it |
+| `# Why it has this API` | Who uses each part of the API, and why this user cannot do its work without it |
+
+"Another crate uses it" is not a reason. When nobody can explain an export, the design is wrong: correct the API, not the text.
+
+A program with no library has the same two texts. The second one is about its commands or its HTTP paths.
+
+`pnpm api-surface <crate>` writes all that a crate exports to one Markdown file.
+
 ## Shared types
 
 - The engine has a WIT file, which is its whole interface. The TypeScript types come from it.
