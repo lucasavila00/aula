@@ -1883,7 +1883,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "Narration",
-      "People Admin",
+      "People Organization admin",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2098,6 +2098,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(menu).toContainText("alice@example.com");
     const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
+    // Alice is the admin of the installation.
+    const settings = menu.getByRole("menuitem", { name: "Installation settings" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2106,11 +2108,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.keyboard.press("ArrowDown");
     }
     await expect(codeMode).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(about).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(signOut).toBeFocused();
-    for (const item of [about, codeMode]) {
+    for (const item of [settings, about, signOut]) {
+      await page.keyboard.press("ArrowDown");
+      await expect(item).toBeFocused();
+    }
+    for (const item of [about, settings, codeMode]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }
@@ -2171,7 +2173,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       /^Issues/,
       "Activity",
       "Narration",
-      "People Admin",
+      "People Organization admin",
       "Runs Code mode",
     ]);
     expect(loads).toBe(loaded);
@@ -4027,7 +4029,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // Alice is the forced admin: nobody changes her level. She makes Bob an admin.
     await page.goto(ORG);
-    await page.getByRole("tab", { name: "People Admin", exact: true }).click();
+    await page.getByRole("tab", { name: "People Organization admin", exact: true }).click();
     await page.waitForURL(`${ORG}/people`);
     await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
     await expect(levelOf(page, "alice@example.com")).toBeDisabled();
@@ -4058,7 +4060,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const email = "alice@example.com";
       const alice = await personId(email);
       const limit = HIGH_LIMITS.buildsPerPersonPerHour;
-      // Fill the database up to buildsPerPersonPerHour with builds of alice in the last hour, in a project
+      // Fill the database up to the limit with builds of alice in the last hour, in a project
       // with no address and no repository: a restart of the server with low limits stops the builds that run.
       await local.run("INSERT INTO projects (id, org, name) SELECT 'limits-fill', id, 'limits-fill' FROM orgs");
       await local.run(
@@ -4073,7 +4075,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
       const reached = new RegExp(
-        `Build limit reached: ${String(limit)} builds in one hour \\(buildsPerPersonPerHour\\) for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\.`,
+        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Installation settings has this limit: Builds per hour\\.`,
       );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.
@@ -4116,7 +4118,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         .toContain(`@${afterHour}, pushed by alice@example.com\n  failed (`);
       expect(await draftOf("finance", "limits/refused")).toContain("the project is in pt-BR");
 
-      // A write token of remote over gitTokensPerPersonPerHour gets an error with the time: fill the
+      // A write token of remote over the limit gets an error with the time: fill the
       // starts of the last hour up to the limit, as the builds above.
       const tokens = HIGH_LIMITS.gitTokensPerPersonPerHour;
       await local.run(`INSERT INTO starts (kind, person, at)
@@ -4125,7 +4127,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       const tokenRefused = await tool(bearer, "remote", { address: "acme/finance" });
       expect(tokenRefused.refused, tokenRefused.text).toBe(true);
       expect(tokenRefused.text).toContain(
-        `Token limit reached: ${String(tokens)} write tokens in one hour (gitTokensPerPersonPerHour) for ${email}.`,
+        `Token limit reached: ${String(tokens)} write tokens in one hour for ${email}.`,
       );
       expect(tokenRefused.text).toMatch(/Try again after \d\d:\d\d\./);
     },

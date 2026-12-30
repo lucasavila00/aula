@@ -363,7 +363,21 @@ pub struct SetLevel {
     pub q: Option<String>,
 }
 
-/// A way to connect an agent to the app. The settings of the server say which ones the web app shows.
+/// Makes the person with this email an admin of the installation.
+#[derive(Deserialize, TS)]
+pub struct AddInstallationAdmin {
+    /// The text of the field.
+    pub email: String,
+}
+
+/// The person is then no longer an admin of the installation.
+#[derive(Deserialize, TS)]
+pub struct RemoveInstallationAdmin {
+    /// The id of the person.
+    pub person: String,
+}
+
+/// A way to connect an agent to the app. The settings of the install say which ones the web app shows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum AgentSetup {
@@ -371,6 +385,67 @@ pub enum AgentSetup {
     Claude,
     /// The owner of a team of Claude added the connector, and each member signs in.
     ClaudeTeam,
+}
+
+/// The name of a setting of the installation: a field of [`InstallationSettingsForm`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallationSetting {
+    BuildsPerPersonPerHour,
+    GitTokensPerPersonPerHour,
+    McpToolCallsPerPersonPerHour,
+    SpeechCallsPerPersonPerHour,
+    SpeechDollarsPerPersonPerHour,
+    SpeechDollarsPerPersonPerDay,
+    SpeechDollarsPerPersonPerWeek,
+    MaxFileMegabytes,
+    MaxProjectMediaMegabytes,
+    CanCreateOrgs,
+    AutoJoinOrg,
+    AgentSetups,
+}
+
+impl InstallationSetting {
+    /// Each setting, in the order of the page.
+    pub const ALL: [Self; 12] = [
+        Self::SpeechDollarsPerPersonPerHour,
+        Self::SpeechDollarsPerPersonPerDay,
+        Self::SpeechDollarsPerPersonPerWeek,
+        Self::SpeechCallsPerPersonPerHour,
+        Self::BuildsPerPersonPerHour,
+        Self::GitTokensPerPersonPerHour,
+        Self::McpToolCallsPerPersonPerHour,
+        Self::MaxFileMegabytes,
+        Self::MaxProjectMediaMegabytes,
+        Self::CanCreateOrgs,
+        Self::AutoJoinOrg,
+        Self::AgentSetups,
+    ];
+
+    /// The name that people read: on the page, in the activity and in the error of a limit.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::SpeechDollarsPerPersonPerHour => "Speech per hour",
+            Self::SpeechDollarsPerPersonPerDay => "Speech per day",
+            Self::SpeechDollarsPerPersonPerWeek => "Speech per week",
+            Self::SpeechCallsPerPersonPerHour => "Sentences per hour",
+            Self::BuildsPerPersonPerHour => "Builds per hour",
+            Self::GitTokensPerPersonPerHour => "Git tokens per hour",
+            Self::McpToolCallsPerPersonPerHour => "Tool calls per hour",
+            Self::MaxFileMegabytes => "Largest file in a push",
+            Self::MaxProjectMediaMegabytes => "Media of a project",
+            Self::CanCreateOrgs => "People can make organizations",
+            Self::AutoJoinOrg => "New people join",
+            Self::AgentSetups => "Ways to connect",
+        }
+    }
+
+    /// The end of the error of a limit: where an admin of the installation changes it.
+    #[must_use]
+    pub fn place(self) -> String {
+        format!("The page Installation settings has this limit: {}.", self.label())
+    }
 }
 
 /// What a person can do. An admin can also archive a project, make it public and change the level of a person.
@@ -431,6 +506,9 @@ components! {
     "OrgIssues": OrgIssuesProps,
     "Narration": NarrationProps,
     "People": PeopleProps,
+    "InstallationSettings": InstallationSettingsProps,
+    "InstallationAdmins": InstallationAdminsProps,
+    "InstallationActivity": InstallationActivityProps,
     "Run": RunProps,
     "Issues": IssuesProps,
     "History": HistoryProps,
@@ -577,6 +655,13 @@ pub struct SearchQuery {
 pub struct ListQuery {
     /// The text of the search.
     pub q: Option<String>,
+    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
+    pub cursor: Option<String>,
+}
+
+/// The query of a list with no search.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+pub struct CursorQuery {
     /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
     pub cursor: Option<String>,
 }
@@ -860,6 +945,8 @@ data! {
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
+        /// Whether the signed-in person is an admin of the installation.
+        pub installation_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
         /// Whether the page is of an archived project: it has no control that writes.
@@ -1191,6 +1278,12 @@ data! {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
         pub address: Option<String>,
+    }
+    /// Why the server refused the settings of the install: a text for each wrong field.
+    pub struct InstallationSettingsErrors(pub BTreeMap<InstallationSetting, String>);
+    /// Why the server refused a new admin of the installation.
+    pub struct EmailErrors {
+        pub email: String,
     }
     /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
@@ -2214,6 +2307,68 @@ data! {
         pub last_admin: bool,
         /// Who set the level. Null: nobody changed it, or the server sets it.
         pub level_set: Option<DoneBy>,
+    }
+    /// The tab Settings of the installation.
+    pub struct InstallationSettingsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The settings that the installation has.
+        pub settings: InstallationSettingsForm,
+        /// Each organization of the installation, in the order of the names.
+        pub orgs: Vec<OrgChoice>,
+    }
+    /// The tab Admins of the installation.
+    pub struct InstallationAdminsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// In the order of their emails.
+        pub admins: Vec<InstallationAdminRow>,
+    }
+    /// An admin of the installation who signed in one time or more.
+    pub struct InstallationAdminRow {
+        /// A UUID, for `RemoveInstallationAdmin`.
+        pub id: String,
+        pub email: String,
+        /// Whether the config of the server names the person: nobody can remove them here.
+        pub forced: bool,
+    }
+    /// The tab Activity of the installation: what its admins did, newest first.
+    pub struct InstallationActivityProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        pub activity: PageAfter<ActivityRow>,
+    }
+    /// The settings of the installation in the form of the page, and what the form sends. A number is the text of its field: the
+    /// server reads it, and says why it is wrong.
+    #[derive(Deserialize)]
+    pub struct InstallationSettingsForm {
+        /// The builds that a person starts.
+        pub builds_per_person_per_hour: String,
+        /// The write tokens of git that the tool `remote` gives a person.
+        pub git_tokens_per_person_per_hour: String,
+        pub mcp_tool_calls_per_person_per_hour: String,
+        /// The sentences that a person asks of their narration URLs.
+        pub speech_calls_per_person_per_hour: String,
+        /// The cost of the speech of a person, in US dollars.
+        pub speech_dollars_per_person_per_hour: String,
+        pub speech_dollars_per_person_per_day: String,
+        pub speech_dollars_per_person_per_week: String,
+        /// The largest file in a push.
+        pub max_file_megabytes: String,
+        /// The clips and the pictures of all the videos of a project together.
+        pub max_project_media_megabytes: String,
+        /// Whether people can make organizations.
+        pub can_create_orgs: bool,
+        /// The id of the organization that each person joins when they sign in. Null: none.
+        pub auto_join_org: Option<String>,
+        /// The ways to connect an agent, in the order of the web app. It has one or more, each one time.
+        pub agent_setups: Vec<AgentSetup>,
+    }
+    /// An organization that a person can choose.
+    pub struct OrgChoice {
+        pub id: String,
+        pub name: String,
+        pub address: String,
     }
     /// The page of one run.
     pub struct RunProps {

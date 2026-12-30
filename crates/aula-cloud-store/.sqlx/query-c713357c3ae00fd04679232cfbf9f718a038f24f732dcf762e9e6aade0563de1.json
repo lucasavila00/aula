@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE settings SET builds_per_person_per_hour = $1, git_tokens_per_person_per_hour = $2,\n               mcp_tool_calls_per_person_per_hour = $3, speech_calls_per_person_per_hour = $4,\n               speech_microdollars_per_person_per_hour = $5, speech_microdollars_per_person_per_day = $6,\n               speech_microdollars_per_person_per_week = $7, max_file_megabytes = $8, max_project_media_megabytes = $9,\n               can_create_orgs = $10, auto_join_org = $11, agent_setups = $12",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c713357c3ae00fd04679232cfbf9f718a038f24f732dcf762e9e6aade0563de1"
+}

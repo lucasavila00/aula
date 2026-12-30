@@ -188,7 +188,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
     assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
     let named = format!(r#"{{"ipa":[],"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
-    let builds = &install.git_build.settings.builds_folder;
+    let builds = &install.git_build.config.builds_folder;
     let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
     assert_eq!(fs::read(kept).unwrap(), two[0].body);
 
@@ -360,29 +360,25 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
     // What Ana used (the dollars, and the minutes since then), the text, and the minutes until she can ask again.
     let cases: [(&[(i64, i32)], &str, &str, i32); 4] = [
         // The newest 3 dollars are less than the limit: only the older ones must go.
-        (&[(3, 50), (3, 10)], "$4.00 in one hour (speechDollarsPerPersonPerHour)", "$6.00", 10),
-        (
-            &[(10, 5 * HOUR)],
-            "$10.00 in one day (speechDollarsPerPersonPerDay)",
-            "$10.00",
-            19 * HOUR,
-        ),
+        (&[(3, 50), (3, 10)], "$4.00 in one hour", "$6.00", 10),
+        (&[(10, 5 * HOUR)], "$10.00 in one day", "$10.00", 19 * HOUR),
         (
             &[(9, 6 * DAY), (9, 5 * DAY), (9, 3 * DAY), (9, 2 * DAY)],
-            "$30.00 in one week (speechDollarsPerPersonPerWeek)",
+            "$30.00 in one week",
             "$36.00",
             DAY,
         ),
         // The limit that ends last is the one that counts.
-        (&[(12, 30)], "$10.00 in one day (speechDollarsPerPersonPerDay)", "$12.00", 23 * HOUR + 30),
+        (&[(12, 30)], "$10.00 in one day", "$12.00", 23 * HOUR + 30),
     ];
     for (rows, limit, used, again) in cases {
+        let period = limit.rsplit(' ').next().unwrap();
         for &(dollars, minutes) in rows {
             install.used(dollars, minutes).await;
         }
         let says = async || {
             format!(
-                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}.",
+                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}. The page Installation settings has this limit: Speech per {period}.",
                 minute(again).await
             )
         };
@@ -434,7 +430,10 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_has_so_many_sentences_in_one_hour_with_each_voice() {
     let two = 2.try_into().unwrap();
-    let of_person = Limits { speech_calls_per_person_per_hour: two, ..limits(10) };
+    let of_person = |settings: &mut Settings| {
+        limits(10)(settings);
+        settings.speech_calls_per_person_per_hour = two;
+    };
     let install = Install::with(of_person, git_limits()).await;
     install.sign_in().await;
     let url = install.narration_url().await;
@@ -443,7 +442,8 @@ async fn a_person_has_so_many_sentences_in_one_hour_with_each_voice() {
     }
     // Another URL has the same count.
     let again = install.narration_url().await;
-    let limit = "Sentence limit reached: 2 sentences in one hour (speechCallsPerPersonPerHour) for ana@acme.com. Try again after ";
+    let limit =
+        "Sentence limit reached: 2 sentences in one hour for ana@acme.com. Try again after ";
     for (url, voice) in [(&url, VOICE), (&again, "aula/george")] {
         let said = install.asks(url, voice, OTHERS[0]).await;
         assert_eq!(said.status, StatusCode::PAYMENT_REQUIRED);
@@ -466,10 +466,11 @@ async fn a_build_over_the_limit_in_dollars_ends_and_the_next_push_and_retry_are_
     let token = server.git_token(&install.project().await, CHAT).await.unwrap();
     let push = async || {
         let refs = "/acme/git/finance.git/info/refs?service=git-receive-pack";
-        let refs = install.http.get(format!("{}{refs}", server.settings.app_url.url));
+        let refs = install.http.get(format!("{}{refs}", server.config.app_url.url));
         install.says(refs.header("authorization", format!("Bearer {token}"))).await
     };
-    let limit = "Speech limit reached: $4.00 in one hour (speechDollarsPerPersonPerHour). ana@acme.com used $4.01. Try again after ";
+    let limit =
+        "Speech limit reached: $4.00 in one hour. ana@acme.com used $4.01. Try again after ";
     assert!(!push().await.text().contains("limit reached"));
 
     let run = install.build(&install.push().await, 1).await;
@@ -553,7 +554,7 @@ async fn an_install_moves_from_one_speech_server_to_another() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
-    const FIX: &str = "The person who runs the install must correct this, or remove a server from the setting speechServers";
+    const FIX: &str = "The person who runs the install must correct this, or remove a server from speechServers of its config file";
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;
@@ -720,7 +721,7 @@ async fn a_narration_url_gives_each_error() {
     assert_eq!(install.paid().len(), 0);
 
     // A build has another secret: a guess gives nothing.
-    let of_build = install.server.settings.git_build_url.join("/narrator/none/voices").unwrap();
+    let of_build = install.server.config.git_build_url.join("/narrator/none/voices").unwrap();
     assert_eq!(install.says(install.http.get(of_build)).await.status, StatusCode::NOT_FOUND);
 }
 
@@ -808,16 +809,14 @@ impl Install {
     async fn start_git_build(&mut self) {
         self.listen[1].abort();
         assert!((&mut self.listen[1]).await.unwrap_err().is_cancelled());
-        let settings = &self.server.settings;
-        let port = settings.git_build_url.port().unwrap();
-        let of_git = git_settings(
+        let config = &self.server.config;
+        let port = config.git_build_url.port().unwrap();
+        let of_git = git_config(
             &self.fakes.at(""),
             &self.fakes.install.app,
             git_limits(),
             "052",
-            settings.app_url.root.port().unwrap(),
-            settings.database_url.clone(),
-            &self.bucket.0,
+            config.database_url.clone(),
         );
         self.git_build = GitBuild::open(of_git, port).await.unwrap();
         let app = aula_cloud_git_build::router(&self.git_build).unwrap();
@@ -893,7 +892,7 @@ async fn a_voice_of_aula_has_the_sound_that_a_computer_makes() {
     assert_eq!(install.paid(), sentences.map(support::asked));
     assert_eq!(install.of_urls().await.len(), 3);
     // The computer spoke its own voice itself.
-    let spoken = install.git_build.settings.builds_folder.join("cache/aula-speech");
+    let spoken = install.git_build.config.builds_folder.join("cache/aula-speech");
     assert!(!spoken.exists());
 
     // The voices of aula need no speech server.

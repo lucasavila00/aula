@@ -32,7 +32,7 @@ use reqwest::Client;
 use sha2::{Digest as _, Sha256};
 use tokio::sync::watch;
 
-use crate::settings::Limits;
+use crate::config::Limits;
 
 /// The memory of this server with no sentence: the server, and the models of all the voices of aula.
 const NO_WORK: u64 = 400 << 20;

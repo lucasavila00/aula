@@ -729,7 +729,7 @@ test("on a phone, a page opens with its tab in full view, out of the fade at the
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(new URL("/acme/people", server.url).href);
   const tab = page.getByRole("tab", { selected: true });
-  await expect(tab).toHaveText("People Admin");
+  await expect(tab).toHaveText("People Organization admin");
   // The space from each end of the row to the tab, in pixels.
   const space = () =>
     tab.evaluate((element) => {
@@ -1513,7 +1513,7 @@ const noLog = (_: string, response: ServerResponse): void => {
 test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
   page,
 }) => {
-  const home = ["People Admin", "Runs Code mode"];
+  const home = ["People Organization admin", "Runs Code mode"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
   type Tagged = [
@@ -1529,7 +1529,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     "org-drafts": ["OrgDrafts", orgDrafts, home],
     "org-issues": ["OrgIssues", orgIssues, home],
     narration: ["Narration", narration, home],
-    people: ["People", people, home, "Admin"],
+    people: ["People", people, home, "Organization admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
     drafts: ["Branches", branchesCodeModeOff, project],
@@ -1557,7 +1557,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
   );
   await using server = await appServer({ version: "1.0.0", visits: [] }, Object.fromEntries(shown), () => true, noLog);
   const main = page.getByRole("main");
-  const tag = /^(Admin|Code mode)$/;
+  const tag = /^(Organization admin|Code mode)$/;
   const tabs = main.getByRole("tab").filter({ has: page.getByText(tag) });
   const titles = main.getByRole("heading", { level: 1 }).locator("..").getByText(tag);
   const open = async (name: string): Promise<void> => {
@@ -1581,9 +1581,9 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
       if (level === "write" && name === "people") continue;
       await open(name);
       const ofHome = pages[name]?.[2] === home;
-      const shows = level === "admin" && ofHome ? ["People Admin"] : [];
+      const shows = level === "admin" && ofHome ? ["People Organization admin"] : [];
       await expect(tabs, `${name}, ${level}`).toHaveText(shows);
-      await expect(titles, `${name}, ${level}`).toHaveText(name === "people" ? ["Admin"] : []);
+      await expect(titles, `${name}, ${level}`).toHaveText(name === "people" ? ["Organization admin"] : []);
       if (level === "write") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
   }

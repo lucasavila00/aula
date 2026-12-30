@@ -25,7 +25,7 @@ pub async fn orgs(
     let person = person.ok_or_else(|| welcome(&request))?;
     let server = &app.server;
     let members = server.memberships(&person).await?;
-    let can_create = server.settings.can_create_orgs;
+    let can_create = server.store.settings.now().can_create_orgs;
     if let ([only], false) = (&members[..], can_create) {
         return Err(redirect(home(&only.org.address)));
     }
@@ -33,7 +33,7 @@ pub async fn orgs(
     Ok(OrgsProps {
         bar: bar_of_no_org(server, Some(&person)),
         head: page_head(&["Your organizations"]),
-        app: server.settings.app_url.url.clone(),
+        app: server.config.app_url.url.clone(),
         can_create,
         orgs: members.into_iter().map(|member| link(member.org)).collect(),
     })
@@ -47,7 +47,7 @@ pub async fn create(
     body: CreateOrg,
 ) -> Result<Reply, Reply> {
     let server = &app.server;
-    if !server.settings.can_create_orgs {
+    if !server.store.settings.now().can_create_orgs {
         return Err(failure(StatusCode::FORBIDDEN, "Nobody can make an organization here."));
     }
     let (name, address) = (clean_name(&body.name), OrgAddress::parse(&body.address));

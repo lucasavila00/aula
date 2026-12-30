@@ -24,8 +24,8 @@ use url::Url;
 use crate::Failure;
 use crate::start::{ONE_TRY, Refused};
 
-/// `s3` of the settings: the place of the bucket.
-#[derive(Clone, Deserialize)]
+/// `s3` of the config: the place of the bucket.
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Place {
     /// The URL of the S3 server.

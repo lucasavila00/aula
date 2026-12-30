@@ -8,9 +8,9 @@
 //!
 //! # Run it
 //!
-//! `aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
+//! `aula-cloud-git-build <config file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
 //! of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc`
-//! has each setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+//! has each value. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! The image has the `ffmpeg` of Alpine Linux for the MP4 files: a separate program with the license GPL 3.
 //! `docs/cloud/install.md` has the links to its source and to the text of its license.
@@ -18,7 +18,7 @@
 //! # The two volumes
 //!
 //! `data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
-//! needs no backup. `databaseUrl` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+//! needs no backup. `databaseUrl` and `repositoriesFolderName` are in the config file: with new names, the server starts with no data,
 //! and the old data stays.
 //!
 //! [`docs/contracts/stored-data.md`](../../docs/contracts/stored-data.md#the-places) has each folder of the two.
@@ -46,23 +46,27 @@
 //!
 //! The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
 
-use std::collections::BTreeSet;
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use aula_cloud_build::{Install, Work};
-use aula_cloud_store::{Failure, Store};
+use aula_cloud_store::settings::EVERY;
+use aula_cloud_store::shared_config::SharedConfig;
+use aula_cloud_store::{Failure, Store, open_database};
 use aula_git_server::Repositories;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
+use tokio::task::JoinHandle;
+use tokio::time::sleep;
 
 pub mod checks;
 pub mod cleaning;
+pub mod config;
 mod downloading;
 mod drafts;
 mod making;
@@ -74,7 +78,6 @@ mod pushes;
 pub mod queue;
 mod running;
 mod s2s;
-pub mod settings;
 mod sites;
 mod speech;
 mod steps;
@@ -83,21 +86,29 @@ mod turns;
 mod versions;
 
 use checks::Round;
+use config::Config;
 pub use drafts::By;
 use own_voices::OwnVoices;
 pub use project_git::ProjectGit;
 pub use s2s::router;
-use settings::Settings;
 use speech::Speech;
 pub use versions::take_link_ids;
 
 /// Why a project that was archived a moment ago does not change.
 const ARCHIVED: &str = "the project is archived";
 
+/// The longest wait for the bucket. The frontend server opened it before it wrote its config, so a longer wait is for a
+/// config that can be another one now: the next start reads it again.
+const LONGEST_FOR_BUCKET: Duration = Duration::from_secs(30);
+/// The longest stop after another config of the frontend server, as that of Docker after a signal.
+const LONGEST_STOP: Duration = Duration::from_secs(30);
+
 /// What git and the builds need of the install.
 pub struct GitBuild {
-    /// The settings.
-    pub settings: Settings,
+    /// What its config file says.
+    pub config: Config,
+    /// The config of the frontend server, as it was at the start.
+    pub shared: SharedConfig,
     /// The port where it listens: a build asks it for the speech.
     port: u16,
     /// The voices and the sentences of the speech servers.
@@ -110,8 +121,6 @@ pub struct GitBuild {
     contract: String,
     /// The token of the requests of the frontend server.
     token: String,
-    /// The settings that are different in the frontend server: a line for each one that the log has.
-    pub different: Mutex<BTreeSet<String>>,
     /// The folder of the work folders of the builds.
     pending: PathBuf,
     /// The git repositories of the projects, for the git server and for a build.
@@ -127,53 +136,57 @@ pub struct GitBuild {
 }
 
 impl GitBuild {
-    /// The git and the builds of `settings`, with their folders, for a server that listens at `port`. `queue::start` starts the builds.
+    /// The git and the builds of `config`, with their folders, for a server that listens at `port`. `queue::start` starts the builds.
+    /// It waits for the frontend server, which gives it a part of its config.
     ///
     /// # Errors
     ///
-    /// The database or the bucket does not open, or another server uses the folder `data`.
-    pub async fn open(settings: Settings, port: u16) -> Result<Arc<Self>, Failure> {
-        fs::create_dir_all(&settings.data_folder)?;
-        let data_lock = lock(&settings.data_folder)?;
-        let store = Store::open(&settings.database_url, &settings.s3, &settings.secrets).await?;
+    /// The database or the bucket does not open, no frontend server starts, or another server uses the folder `data`.
+    pub async fn open(config: Config, port: u16) -> Result<Arc<Self>, Failure> {
+        fs::create_dir_all(&config.data_folder)?;
+        let data_lock = lock(&config.data_folder)?;
+        let database = open_database(&config.database_url, &config.secrets.password).await?;
+        let shared = SharedConfig::wait(&database).await?;
+        let store =
+            Store::open(database, &shared.s3, &config.secrets.key, LONGEST_FOR_BUCKET).await?;
         let token = store.s2s_token().await?;
-        let pending = settings.builds_folder.join("tmp");
+        let pending = config.builds_folder.join("tmp");
         // A crash leaves the folders of its builds.
         if pending.exists() {
             fs::remove_dir_all(&pending)?;
         }
         fs::create_dir_all(&pending)?;
-        let repositories = settings.repositories();
+        let repositories = config.repositories();
         fs::create_dir_all(&repositories)?;
-        let repositories = Repositories::open(&repositories, settings.app_url.root.clone())?;
-        let programs = settings.builds_folder.join("programs");
+        let repositories = Repositories::open(&repositories, shared.app_url.root.clone())?;
+        let programs = config.builds_folder.join("programs");
         fs::create_dir_all(&programs)?;
-        let cache = settings.builds_folder.join("cache");
+        let cache = config.builds_folder.join("cache");
         fs::create_dir_all(&cache)?;
         let install = Install {
             http: aula_cloud_build::client().build()?,
-            registry: settings.npm_registry_url.clone(),
+            registry: config.npm_registry_url.clone(),
             programs,
-            app: settings.app_url.root.clone(),
+            app: shared.app_url.root.clone(),
             cache,
-            language: settings.video_language,
-            max_memory: settings.limits.max_memory_gigabytes,
-            speech_requests_at_once: settings.limits.speech_requests_at_once,
+            language: shared.video_language,
+            max_memory: config.limits.max_memory_gigabytes,
+            speech_requests_at_once: config.limits.speech_requests_at_once,
         };
         let stopping = watch::Sender::default();
-        let own_voices = OwnVoices::open(&install, &settings.limits, stopping.subscribe())?;
-        let sounds = settings.builds_folder.join("sounds");
-        let at_once = settings.limits.speech_requests_at_once;
-        let speech = Speech::open(settings.speech_servers.clone(), at_once, sounds)?;
+        let own_voices = OwnVoices::open(&install, &config.limits, stopping.subscribe())?;
+        let sounds = config.builds_folder.join("sounds");
+        let at_once = config.limits.speech_requests_at_once;
+        let speech = Speech::open(config.speech_servers.clone(), at_once, sounds)?;
         Ok(Arc::new(Self {
-            settings,
+            config,
+            shared,
             port,
             speech,
             own_voices: Arc::new(own_voices),
             store,
             contract: aula_cloud_s2s_contract::contract(),
             token,
-            different: Mutex::default(),
             pending,
             git: ProjectGit::new(repositories.clone()),
             repositories,
@@ -181,6 +194,11 @@ impl GitBuild {
             stopping,
             _data_lock: data_lock,
         }))
+    }
+
+    /// Reads the settings again, with the time `every` between two reads, until the server stops.
+    pub fn follow_settings(&self, every: Duration) -> JoinHandle<()> {
+        self.store.settings.follow(&self.store.database, every, self.stopping.subscribe())
     }
 
     /// A new empty folder for a build or a download.
@@ -194,7 +212,7 @@ impl GitBuild {
 ///
 /// # Errors
 ///
-/// The server cannot start.
+/// The server cannot start, or it stopped because the frontend server has another config now: the next start reads it.
 pub async fn serve(
     server: &Arc<GitBuild>,
     checked: Round,
@@ -202,21 +220,69 @@ pub async fn serve(
 ) -> Result<(), Failure> {
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
+    let signal = async move {
+        tokio::select! {
+            _ = stop.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+    };
+    serve_until(signal, server, checked, listener, EVERY, LONGEST_STOP).await
+}
+
+/// As [`serve`], until `signal` ends. It reads the settings and the config of the frontend server with the time `every`
+/// between two reads. After another config, the requests and the builds have the time `longest_stop` to end.
+///
+/// # Errors
+///
+/// As [`serve`].
+pub async fn serve_until(
+    signal: impl Future<Output = ()> + Send + 'static,
+    server: &Arc<GitBuild>,
+    checked: Round,
+    listener: TcpListener,
+    every: Duration,
+    longest_stop: Duration,
+) -> Result<(), Failure> {
     let app = router(server)?;
     let queue = queue::start(server);
     let checks = checks::start(server, checked, checks::EVERY);
+    let settings = server.follow_settings(every);
     let cleaning = cleaning::start(server, cached_dag::CLEAN_EVERY, SystemTime::now);
-    let stopped = server.clone();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            tokio::select! { _ = stop.recv() => {}, _ = interrupt.recv() => {} }
-            stopped.stopping.send_replace(true);
-        })
-        .await?;
-    queue.await?;
-    checks.await?;
-    cleaning.await?;
-    server.store.database.close().await;
+    let has_changed = watch::Sender::new(false);
+    let (stopped, tell) = (server.clone(), has_changed.clone());
+    let ends = async {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                tokio::select! {
+                    () = signal => {}
+                    () = stopped.shared.changed(&stopped.store.database, every) => {
+                        tell.send_replace(true);
+                    }
+                }
+                stopped.stopping.send_replace(true);
+            })
+            .await?;
+        queue.await?;
+        checks.await?;
+        cleaning.await?;
+        settings.await?;
+        server.store.database.close().await;
+        Ok::<_, Failure>(())
+    };
+    // Docker and Kubernetes stop a server that is too slow after a signal. Nothing else stops it after a change.
+    let too_late = async {
+        let _ = has_changed.subscribe().wait_for(|changed| *changed).await;
+        sleep(longest_stop).await;
+    };
+    tokio::select! {
+        ended = ends => ended?,
+        () = too_late => {}
+    }
+    if *has_changed.borrow() {
+        return Err("aula-cloud-bff has other values of appUrl, videoLanguage or s3 now: this server stopped, and it must \
+                    start again to use them"
+            .into());
+    }
     Ok(())
 }
 

@@ -1,4 +1,4 @@
-//! The turns at the speech servers, for all of them together: `speechRequestsAtOnce` of the settings, for all the builds and the narration URLs.
+//! The turns at the speech servers, for all of them together: `speechRequestsAtOnce` of the config, for all the builds and the narration URLs.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;

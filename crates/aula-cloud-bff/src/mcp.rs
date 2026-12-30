@@ -66,13 +66,13 @@ pub type Service = StreamableHttpService<Tools, NeverSessionManager>;
 
 /// The MCP server.
 pub fn service(server: Arc<Server>) -> Service {
-    let app = &server.settings.app_url.root;
+    let app = &server.config.app_url.root;
     // `rmcp` lets an origin with no port match each port.
     let port = app.port_or_known_default().unwrap_or_default();
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_max_request_body_bytes(MCP.most())
-        .with_allowed_hosts([server.settings.app_url.host.clone()])
+        .with_allowed_hosts([server.config.app_url.host.clone()])
         // A page of another site cannot call the tools: the MCP specification asks for this check.
         .with_allowed_origins([format!(
             "{}://{}:{port}",
@@ -290,11 +290,11 @@ struct MakeNarrationUrlInput {
 
 impl ServerHandler for Tools {
     fn get_info(&self) -> ServerConfig {
-        let settings = &self.server.settings;
+        let config = &self.server.config;
         let instructions = include_str!("mcp/instructions.txt")
             .trim_end()
-            .replace("{app}", &settings.app_url.url)
-            .replace("{language}", settings.video_language.tag());
+            .replace("{app}", &config.app_url.url)
+            .replace("{language}", config.video_language.tag());
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().build())
             .with_server_info(Implementation::new("aula-cloud", "1.0.0"))
             .with_instructions(instructions)
@@ -362,9 +362,9 @@ impl ServerHandler for Tools {
             let data = json!({ "uri": request.uri });
             return Err(ErrorData::resource_not_found(message, Some(data)));
         }
-        let Server { web_app, settings, .. } = &*self.server;
+        let Server { web_app, config, .. } = &*self.server;
         // A card loads the player and the video from the app only.
-        let app = [&settings.app_url.url];
+        let app = [&config.app_url.url];
         let csp = json!({ "resourceDomains": app, "connectDomains": app });
         let view = ResourceContents::text(&web_app.card, CARD_URI)
             .with_mime_type(CARD_TYPE)
@@ -385,7 +385,10 @@ impl ServerHandler for Tools {
             ErrorData::internal_error(failure.says().1, None)
         };
         let text = |text: String| vec![ContentBlock::text(text)];
-        if let Err(reason) = limits::count_call(&self.server, person).await.map_err(failed)? {
+        let settings = self.server.store.settings.now();
+        if let Err(reason) =
+            limits::count_call(&self.server, &settings, person).await.map_err(failed)?
+        {
             return Ok(CallToolResult::error(text(reason)).into());
         }
         let input = call.arguments.unwrap_or_default();
@@ -544,7 +547,7 @@ impl Tools {
             languages: [&'a str; 1],
             dollars_per_minute: Dollars,
         }
-        let language = self.server.settings.video_language;
+        let language = self.server.config.video_language;
         let list = match self.server.git.ask_speech(AskSpeech::Voices).await? {
             Ok(list) => list.body,
             Err(SpeechRefusal { why, .. }) => {
@@ -563,8 +566,9 @@ impl Tools {
             languages: [language.tag()],
             dollars_per_minute: *dollars_per_minute,
         });
+        let settings = self.server.store.settings.now();
         let [hour, day, week] =
-            limits::speech_use(&self.server, &person.id).await?.map(|of| of.left());
+            limits::speech_use(&self.server, &settings, &person.id).await?.map(|of| of.left());
         let dollars_left = DollarsLeft { hour, day, week };
         Ok(Ok(serde_json::to_string(&Told { voices: offered.collect(), dollars_left })?))
     }
@@ -602,9 +606,9 @@ impl Tools {
 
     /// What a tool says to a person who is in no organization.
     fn no_org(&self) -> String {
-        let settings = &self.server.settings;
-        let page = format!("{}{}", settings.app_url.url, root());
-        let next = if settings.can_create_orgs {
+        let server = &self.server;
+        let page = format!("{}{}", server.config.app_url.url, root());
+        let next = if server.store.settings.now().can_create_orgs {
             "The person makes one in the web app"
         } else {
             "Only the person who runs this aula-cloud can add them to one. The web app shows their organizations"
@@ -677,7 +681,8 @@ impl Tools {
         };
         let (task, by) = (&found.run.task, Actor::agent(&person.id));
         if let TaskKind::Build(_) = task.kind
-            && let Some(why) = limits::no_build(server, person).await?
+            && let Some(why) =
+                limits::no_build(server, &server.store.settings.now(), person).await?
         {
             return refused(why);
         }
@@ -1170,7 +1175,9 @@ impl Tools {
             }
         }
         // A refused address uses no token, and a call over the limit makes no project.
-        if let Err(reason) = limits::count_token(server, person).await? {
+        if let Err(reason) =
+            limits::count_token(server, &server.store.settings.now(), person).await?
+        {
             return Ok(Err(reason));
         }
         if owner.is_none() {
@@ -1188,7 +1195,7 @@ impl Tools {
             Err(reason) => return Ok(Err(reason)),
         };
         let token = server.git_token(&project, person.sign_in).await?;
-        let app = &server.settings.app_url.url;
+        let app = &server.config.app_url.url;
         let url = remote(app, &project);
         let empty = server.drafts(&project.id).await?.is_empty();
         let header = header_setting(app, &project.org.to_string());

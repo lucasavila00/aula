@@ -59,10 +59,10 @@ const WAIT: Duration = Duration::from_secs(30);
 /// The most time of the check of a voice of a last list. With `MOST` and `WAIT`, it is less than the 5 minutes.
 const CHECK: Duration = Duration::from_secs(20);
 
-/// A speech server of the settings.
+/// A speech server of the config.
 #[derive(Clone)]
 struct RealServer {
-    /// Its name in the settings.
+    /// Its name in the config.
     name: String,
     /// Its URL is of the private network, and a person outside can read an error: no error has it.
     url: Url,
@@ -92,7 +92,7 @@ type Answer = Result<SpeechAnswer, SpeechRefusal>;
 /// What `GitBuild` keeps for the speech.
 pub struct Speech {
     http: Client,
-    /// `speechServers` of the settings, in the order of their names.
+    /// `speechServers` of the config, in the order of their names.
     servers: Vec<RealServer>,
     /// The folder of the sentences: `<hash>.wav`.
     sounds: PathBuf,
@@ -234,7 +234,7 @@ impl Speech {
     async fn list(&self) -> Answer {
         let wrong = |why: String| {
             let why = format!(
-                "{why}. The person who runs the install must correct this, or remove a server from the setting speechServers"
+                "{why}. The person who runs the install must correct this, or remove a server from speechServers of its config file"
             );
             refusal(StatusCode::BAD_GATEWAY, why)
         };

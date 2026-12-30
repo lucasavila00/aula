@@ -3,22 +3,20 @@
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{PlanPeriod, PlanUse};
+use aula_cloud_contract::{InstallationSetting, PlanPeriod, PlanUse};
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
+use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::answer::Failure;
 use crate::server::Server;
-use crate::settings::Limits;
 use crate::sign_in::Person;
 
 /// The most dollars for speech of one person in a period that ends now.
 struct SpeechLimit {
     most: Dollars,
-    /// Its name in the settings.
-    setting: &'static str,
     period: PlanPeriod,
     hours: i32,
 }
@@ -49,23 +47,20 @@ impl SpeechUse {
 }
 
 /// The three limits of a person: the hour, the day and the week. Each person has those of the settings.
-const fn speech_limits(limits: &Limits) -> [SpeechLimit; 3] {
+const fn speech_limits(settings: &Settings) -> [SpeechLimit; 3] {
     [
         SpeechLimit {
-            most: limits.speech_dollars_per_person_per_hour,
-            setting: "speechDollarsPerPersonPerHour",
+            most: settings.speech_dollars_per_person_per_hour,
             period: PlanPeriod::Hour,
             hours: 1,
         },
         SpeechLimit {
-            most: limits.speech_dollars_per_person_per_day,
-            setting: "speechDollarsPerPersonPerDay",
+            most: settings.speech_dollars_per_person_per_day,
             period: PlanPeriod::Day,
             hours: 24,
         },
         SpeechLimit {
-            most: limits.speech_dollars_per_person_per_week,
-            setting: "speechDollarsPerPersonPerWeek",
+            most: settings.speech_dollars_per_person_per_week,
             period: PlanPeriod::Week,
             hours: 7 * 24,
         },
@@ -73,8 +68,12 @@ const fn speech_limits(limits: &Limits) -> [SpeechLimit; 3] {
 }
 
 /// What `person` used of the hour, the day and the week, in all the organizations.
-pub async fn speech_use(server: &Server, person: &PersonId) -> Result<[SpeechUse; 3], Failure> {
-    let [hour, day, week] = speech_limits(&server.settings.limits);
+pub async fn speech_use(
+    server: &Server,
+    settings: &Settings,
+    person: &PersonId,
+) -> Result<[SpeechUse; 3], Failure> {
+    let [hour, day, week] = speech_limits(settings);
     Ok([
         used_of(server, person, hour).await?,
         used_of(server, person, day).await?,
@@ -106,26 +105,30 @@ async fn used_of(
 }
 
 /// Why `person` can start no speech that costs money now. It reserves nothing, as `no_build`.
-pub async fn no_speech(server: &Server, person: &Person) -> Result<Option<String>, Failure> {
-    let uses = speech_use(server, &person.id).await?;
+pub async fn no_speech(
+    server: &Server,
+    settings: &Settings,
+    person: &Person,
+) -> Result<Option<String>, Failure> {
+    let uses = speech_use(server, settings, &person.id).await?;
     // When more than one is reached, the last one to end is the one that counts.
     let reached = uses.into_iter().filter_map(|of| Some((of.again?, of)));
     let Some((again, SpeechUse { limit, used, .. })) = reached.max_by_key(|&(again, _)| again)
     else {
         return Ok(None);
     };
-    let period = match limit.period {
-        PlanPeriod::Hour => "one hour",
-        PlanPeriod::Day => "one day",
-        PlanPeriod::Week => "one week",
+    let (period, setting) = match limit.period {
+        PlanPeriod::Hour => ("one hour", InstallationSetting::SpeechDollarsPerPersonPerHour),
+        PlanPeriod::Day => ("one day", InstallationSetting::SpeechDollarsPerPersonPerDay),
+        PlanPeriod::Week => ("one week", InstallationSetting::SpeechDollarsPerPersonPerWeek),
     };
     Ok(Some(format!(
-        "Speech limit reached: {} in {period} ({}). {} used {}. Try again after {}.",
+        "Speech limit reached: {} in {period}. {} used {}. Try again after {}. {}",
         limit.most.for_person(),
-        limit.setting,
         person.email,
         used.for_person(),
         minute(again),
+        setting.place(),
     )))
 }
 
@@ -141,8 +144,12 @@ fn minute(time: DateTime<Utc>) -> impl Display {
 
 /// Why `person` can start no build now: the builds of the hour, or the speech, which a build can need. A push and a retry of a
 /// build ask it before they do anything. It reserves nothing, so two requests at the same time can both pass.
-pub async fn no_build(server: &Server, person: &Person) -> Result<Option<String>, Failure> {
-    let builds = server.settings.limits.builds_per_person_per_hour;
+pub async fn no_build(
+    server: &Server,
+    settings: &Settings,
+    person: &Person,
+) -> Result<Option<String>, Failure> {
+    let builds = settings.builds_per_person_per_hour;
     let hour = sqlx::query!(
         r#"SELECT COUNT(*) AS "started!", MIN(queued_at) AS oldest
            FROM runs JOIN tasks ON tasks.id = task WHERE kind = 'build' AND asked_by = $1 AND NOT by_server
@@ -152,25 +159,31 @@ pub async fn no_build(server: &Server, person: &Person) -> Result<Option<String>
     .fetch_one(&server.store.database)
     .await?;
     let Some(oldest) = hour.oldest.filter(|_| hour.started >= i64::from(builds.get())) else {
-        return no_speech(server, person).await;
+        return no_speech(server, settings, person).await;
     };
     let after = (oldest + TimeDelta::hours(1)).format("%H:%M");
     let name = if builds.get() == 1 { "build" } else { "builds" };
     Ok(Some(format!(
-        "Build limit reached: {builds} {name} in one hour (buildsPerPersonPerHour) for {}. Try again after {after} UTC.",
-        person.email
+        "Build limit reached: {builds} {name} in one hour for {}. Try again after {after} UTC. {}",
+        person.email,
+        InstallationSetting::BuildsPerPersonPerHour.place()
     )))
 }
 
 /// Counts a call of a tool by `person`, or gives what the agent reads when it is over the limit.
-pub async fn count_call(server: &Server, person: &Person) -> Result<Result<(), String>, Failure> {
-    let tools = server.settings.limits.mcp_tool_calls_per_person_per_hour;
+pub async fn count_call(
+    server: &Server,
+    settings: &Settings,
+    person: &Person,
+) -> Result<Result<(), String>, Failure> {
+    let tools = settings.mcp_tool_calls_per_person_per_hour;
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
         let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour (mcpToolCallsPerPersonPerHour) for {}.\nTry again after {}.",
+            "Tool call limit reached: {tools} {calls} in one hour for {}.\nTry again after {}. {}",
             person.email,
-            after.format("%H:%M")
+            after.format("%H:%M"),
+            InstallationSetting::McpToolCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
@@ -179,29 +192,36 @@ pub async fn count_call(server: &Server, person: &Person) -> Result<Result<(), S
 /// Counts a sentence that `person` asks of a narration URL, or gives what the agent reads when it is over the limit.
 pub async fn count_sentence(
     server: &Server,
+    settings: &Settings,
     person: &Person,
 ) -> Result<Result<(), String>, Failure> {
-    let calls = server.settings.limits.speech_calls_per_person_per_hour;
+    let calls = settings.speech_calls_per_person_per_hour;
     if let Some(after) = over(server, "sentence", &person.id, calls.get()).await? {
         let sentences = if calls.get() == 1 { "sentence" } else { "sentences" };
         return Ok(Err(format!(
-            "Sentence limit reached: {calls} {sentences} in one hour (speechCallsPerPersonPerHour) for {}. Try again after {}.",
+            "Sentence limit reached: {calls} {sentences} in one hour for {}. Try again after {}. {}",
             person.email,
             minute(after),
+            InstallationSetting::SpeechCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
 }
 
 /// Counts a write token of `person`, or gives what the agent reads when it is over the limit.
-pub async fn count_token(server: &Server, person: &Person) -> Result<Result<(), String>, Failure> {
-    let tokens = server.settings.limits.git_tokens_per_person_per_hour;
+pub async fn count_token(
+    server: &Server,
+    settings: &Settings,
+    person: &Person,
+) -> Result<Result<(), String>, Failure> {
+    let tokens = settings.git_tokens_per_person_per_hour;
     if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
         let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour (gitTokensPerPersonPerHour) for {}.\nTry again after {}.",
+            "Token limit reached: {tokens} {write} in one hour for {}.\nTry again after {}. {}",
             person.email,
-            after.format("%H:%M")
+            after.format("%H:%M"),
+            InstallationSetting::GitTokensPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))

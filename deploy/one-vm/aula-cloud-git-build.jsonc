@@ -1,8 +1,5 @@
-// The settings of the git + build server of aula-cloud on one VM. docs/cloud/install.md#the-settings says what each one is.
+// The config of the git + build server of aula-cloud on one VM. docs/cloud/install.md#the-config-files says what each value is.
 {
-  // Your host name: it is the HOST_NAME of `.env`.
-  "appUrl": "https://videos.example.com",
-
   "limits": {
     // For 8 GB of memory: two builds of 2 GiB, and 4 GiB for the rest.
     "buildsAtOnce": 2,
@@ -10,8 +7,6 @@
     "speechRequestsAtOnce": 16,
     // `backup.sh` deletes the MP4 files that are older.
     "downloadDays": 7,
-    "maxProjectMediaMegabytes": 500,
-    "maxFileMegabytes": 50,
   },
   "cache": {
     "speech": { "maxGigabytes": 10, "unusedDays": 90 },
@@ -23,11 +18,9 @@
     "sound": { "maxGigabytes": 1, "unusedDays": 30 },
     "packages": { "maxGigabytes": 1, "unusedDays": 30 },
   },
-  "videoLanguage": "en",
 
   // The services of `compose.yaml`. Keep these values.
   "databaseUrl": "postgres://aula@postgres/aula-cloud",
-  "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
   "dataFolder": "/data",
   "repositoriesFolderName": "repositories",
   "buildsFolder": "/builds",

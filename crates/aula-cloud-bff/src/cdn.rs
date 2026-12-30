@@ -25,7 +25,7 @@ fn stored(key: &str) -> String {
 
 /// The URL of `key` on aula's CDN, or `None` when it is not a key.
 fn url(server: &Server, key: &str) -> Option<Url> {
-    let mut url = server.settings.cdn_url.clone();
+    let mut url = server.config.cdn_url.clone();
     let valid = key.split('/').all(|part| !matches!(part, "" | "." | ".."));
     if !valid {
         return None;
@@ -110,7 +110,7 @@ mod tests {
             "a file"
         });
         tokio::spawn(async move { axum::serve(listener, host).await });
-        let install = Install::with(|settings| settings.cdn_url = cdn).await;
+        let install = Install::with_config(|config| config.cdn_url = cdn, |_| ()).await;
         let request = Request::get("/aula-cdn/not/in/the-manifest.bin").body(Body::empty());
         let app = router(&install.server);
         let answer = app.oneshot(request.unwrap()).await.unwrap();

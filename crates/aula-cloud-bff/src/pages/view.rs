@@ -11,6 +11,7 @@ use aula_cloud_contract::{
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
+use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::{iso, time_of};
 use aula_contract::SiteVideo;
@@ -31,6 +32,8 @@ use crate::sign_in::Person;
 pub struct View {
     pub server: Arc<Server>,
     pub member: Member,
+    /// The settings of the install for the whole request.
+    pub settings: Arc<Settings>,
 }
 
 /// The head of a page with the title `parts`: the name of the thing first, then the project.
@@ -126,6 +129,7 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         draft: None,
         user: person.map(|person| person.email.clone()),
         level: member.map(|member| member.level),
+        installation_admin: person.is_some_and(|person| person.installation_admin),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
         about: TopBarAbout {
@@ -157,6 +161,11 @@ pub fn bar_of_no_org(server: &Server, person: Option<&Person>) -> TopBarData {
 }
 
 impl View {
+    /// The view of `member` in a request that starts now.
+    pub fn new(server: &Arc<Server>, member: Member) -> Self {
+        Self { server: server.clone(), member, settings: server.store.settings.now() }
+    }
+
     /// The project that `address` opens, for a page, or the answer when the person can read none there.
     pub async fn project(&self, address: &str) -> Result<Project, Reply> {
         let found = self.server.readable(address, &self.member.reader()).await?;
@@ -175,7 +184,7 @@ impl View {
 
     /// The top bar of a page of all the projects. It is below the organizations of the person when people make them.
     pub fn bar_of_home(&self) -> TopBarData {
-        let can_create = self.server.settings.can_create_orgs;
+        let can_create = self.settings.can_create_orgs;
         let up = can_create.then(|| TopBarUp { project: None, href: root(), level: None });
         bar_of(&self.server, &BarOf::Member(&self.member), up)
     }
@@ -214,12 +223,12 @@ impl View {
 
     /// The URL of the organization.
     pub fn url(&self) -> String {
-        format!("{}{}", self.server.settings.app_url.url, home(&self.member.org.address))
+        format!("{}{}", self.server.config.app_url.url, home(&self.member.org.address))
     }
 
     /// The URL of the MCP server.
     pub fn connector(&self) -> String {
-        format!("{}{}", self.server.settings.app_url.url, MCP.href(&()))
+        format!("{}{}", self.server.config.app_url.url, MCP.href(&()))
     }
 
     /// The check of a commit with the builds `builds`, for a page of the regular mode: code mode adds the detail.
@@ -286,7 +295,7 @@ impl Server {
 
     /// The link of the page of a draft.
     pub fn draft_link(&self, project: &Project, branch: &str) -> String {
-        format!("{}{}", self.settings.app_url.url, draft_href(project, branch))
+        format!("{}{}", self.config.app_url.url, draft_href(project, branch))
     }
 
     /// `videos` of the published build `published` of `project`, with their links.

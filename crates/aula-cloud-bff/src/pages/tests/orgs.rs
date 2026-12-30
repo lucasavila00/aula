@@ -24,7 +24,7 @@ const SECRETS: [&str; 7] = [
     "acme/coupon",
 ];
 
-/// The project `finance` of `acme`, and `beta`, an organization that Carl made. `beta` has a project `finance` too, with
+/// The project `finance` of `acme`, and `beta`, an organization that Carl made. Carl is also an admin of the installation. `beta` has a project `finance` too, with
 /// nothing in it.
 struct Two {
     finance: Finance,
@@ -60,8 +60,13 @@ impl Two {
         let server = &install.server;
         let carl = PersonId::of("carl".to_owned());
         server.add_person("carl", "carl@example.com").await;
-        // `autoJoinOrg` puts each person in `acme`.
-        install.sql("DELETE FROM members WHERE person = 'carl'").await;
+        // `autoJoinOrg` puts each person in `acme`. An admin of the installation gets no more there than another person.
+        install
+            .sql(
+                "DELETE FROM members WHERE person = 'carl';
+                 UPDATE people SET installation_admin = TRUE WHERE id = 'carl'",
+            )
+            .await;
         server.add_sign_in("carl", Some("carl")).await;
         server.add_agent("carl", "carl").await;
         assert!(server.create_org(&address("beta"), "Beta", &carl).await.unwrap());
@@ -203,7 +208,7 @@ const CARL: &str = "aula-session=carl";
 const ANAS: &str = "aula-session=ana";
 /// The rows of no organization. A new row here is a link that says nothing of an organization, so the test below does not ask for
 /// it: ADR 77 says why it has none.
-const OF_NO_ORG: [Name; 15] = [
+const OF_NO_ORG: [Name; 21] = [
     Name::ORGS,
     Name::CREATE_ORG,
     Name::SIGN_OUT,
@@ -219,6 +224,12 @@ const OF_NO_ORG: [Name; 15] = [
     Name::TOKEN,
     Name::MCP,
     Name::PLAYER_FILE,
+    Name::INSTALLATION_SETTINGS,
+    Name::INSTALLATION_ADMINS,
+    Name::INSTALLATION_ACTIVITY,
+    Name::SAVE_INSTALLATION_SETTINGS,
+    Name::ADD_INSTALLATION_ADMIN,
+    Name::REMOVE_INSTALLATION_ADMIN,
 ];
 
 #[tokio::test(flavor = "multi_thread")]
@@ -510,6 +521,12 @@ async fn a_person_can_be_in_two_organizations() {
     }
 }
 
+/// An install with no person of a test in the organization of `seedOrg`.
+fn other_seed(config: &mut Config) {
+    config.seed_org.address = address("owners");
+    config.seed_org.org_admin_email = "owner@example.com".to_owned();
+}
+
 /// The install of a team, and one where each person makes an organization.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_person_joins_the_organization_or_makes_one() {
@@ -543,10 +560,10 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
         "{text}"
     );
 
-    let open = Install::with(|settings| {
-        (settings.seed_org, settings.auto_join_org) = (None, None);
+    let open = Install::with_config(other_seed, |settings| {
+        settings.auto_join_org = None;
         settings.can_create_orgs = true;
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     open.agent().await;
@@ -583,13 +600,13 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_organization_keeps_an_admin() {
-    let install = Install::with(|settings| {
-        (settings.seed_org, settings.auto_join_org) = (None, None);
+    let install = Install::with_config(other_seed, |settings| {
+        settings.auto_join_org = None;
     })
     .await;
     install.sign_in("bruno").await;
     assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
-    install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
+    install.sql("INSERT INTO members (org, person) SELECT org, 'bruno' FROM org_addresses WHERE address = 'acme'").await;
     let changes = async |by: &str, person: &str, level: &str| {
         let (status, page) =
             install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
@@ -621,15 +638,15 @@ async fn an_organization_keeps_an_admin() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_old_address_of_an_organization_works() {
-    let install = Install::with(|settings| {
-        (settings.seed_org, settings.auto_join_org) = (None, None);
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
-        settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
+    let install = Install::with_config(other_seed, |settings| {
+        settings.auto_join_org = None;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
+        settings.git_tokens_per_person_per_hour = MANY;
     })
     .await;
     install.sign_in("bruno").await;
     assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
-    install.sql("INSERT INTO members (org, person) SELECT id, 'bruno' FROM orgs").await;
+    install.sql("INSERT INTO members (org, person) SELECT org, 'bruno' FROM org_addresses WHERE address = 'acme'").await;
     let finance = Finance::of(install).await;
     let install = &finance.install;
     install.agent().await;
@@ -679,25 +696,16 @@ async fn each_old_address_of_an_organization_works() {
     let git = install.answered(git.body(Body::empty()).unwrap()).await;
     assert!(git.body.starts_with("001e# service=git-upload-pack"), "{git:?}");
 
-    // No other organization gets the old address, and `autoJoinOrg` can still name it at the next start.
+    // No other organization gets the old address.
     let bruno = PersonId::of("bruno".to_owned());
     assert!(!install.server.create_org(&address("acme"), "Other", &bruno).await.unwrap());
-    let mut next = install.settings();
-    next.seed_org = None;
-    let set = crate::orgs::SetOrgs::open(&install.server.store, &next).await.unwrap();
-    assert_eq!(set.auto_join.unwrap(), install.server.org("videos").await.id);
-    let orgs: i64 = sqlx::query_scalar("SELECT count(*) FROM orgs")
-        .fetch_one(&install.server.store.database)
-        .await
-        .unwrap();
-    assert_eq!(orgs, 1);
     let back = json!({ "address": "acme", "name": "Videos", "back": "/acme" });
     assert_eq!(install.act("org/rename", back).await.0, StatusCode::SEE_OTHER);
     assert_eq!(read("/videos", ANAS).await.header("location"), Some("/acme"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_settings_name_the_organization_of_seed_org() {
+async fn only_the_config_names_the_organization_of_seed_org() {
     let mut install = Install::new().await;
     install.sign_in("bruno").await;
     install.finance().await;
@@ -721,14 +729,14 @@ async fn only_the_settings_name_the_organization_of_seed_org() {
     for (address, name) in [("acme", "Videos"), ("videos", "ACME")] {
         let body = json!({ "address": address, "name": name, "back": "/acme" });
         let (status, page) = install.act("org/rename", body).await;
-        let why = "The settings of the server give this organization its name and its address.";
+        let why = "The config of the server gives this organization its name and its address.";
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     }
     assert_eq!(kept(&install).await, before);
     assert_eq!(install.page("/acme").await.1["orgName"], json!("ACME"));
 
-    let mut next = install.settings();
-    next.seed_org.as_mut().unwrap().name = "Acme Videos".to_owned();
+    let mut next = install.config();
+    next.seed_org.name = "Acme Videos".to_owned();
     install.server = Server::open(next, web_app(install.folder.path(), OF_AULA)).await.unwrap();
     let (_, props) = install.page("/acme").await;
     assert_eq!(

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO shared_config (app_url, video_language, s3_endpoint_url, s3_region, s3_bucket_name)\n             VALUES ($1, $2, $3, $4, $5)\n             ON CONFLICT (one) DO UPDATE SET app_url = excluded.app_url, video_language = excluded.video_language,\n               s3_endpoint_url = excluded.s3_endpoint_url, s3_region = excluded.s3_region,\n               s3_bucket_name = excluded.s3_bucket_name",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3d97f75502b7f922e5a3f580ee4de5fc45f705964944feffe9218130c8ae1157"
+}

@@ -5,7 +5,7 @@
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
 //
 // The images are those of crates/aula-cloud-bff and crates/aula-cloud-git-build (`pnpm build:cloud-images`), with
-// a settings file for each one, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
+// a config file for each one, and two volumes. The database is in the Postgres of compose.yaml, and the bucket in the S3 server, which run before the
 // tests: `docker compose up --detach --wait postgres s3`. The speech server of the voices is the image of
 // https://github.com/lucasavila00/kokoro-native-en.
 //
@@ -157,6 +157,8 @@ interface Install {
   readonly state: LocalState;
   /** Starts the two servers on the data of the install, with another `OIDC_CLIENT_SECRET` when `clientSecret` is one. */
   start(clientSecret?: string | null | undefined): Promise<Running>;
+  /** Starts only the git + build server. */
+  startGitBuild(): Promise<Running>;
   /** Ends the running git + build server with `SIGKILL`. */
   kill(): void;
   /** Deploys the two servers again, as version `to` of aula-cloud in place of `from`. They run. */
@@ -211,7 +213,7 @@ function installState(): LocalState {
   };
 }
 
-/** An install of the two images in the folder `app`: their settings files and the volumes. The
+/** An install of the two images in the folder `app`: their config files and the volumes. The
  * containers have the network of this machine: the issuer and the fakes are at 127.0.0.1, and Docker makes no
  * network interface (Chromium fails its requests with `ERR_NETWORK_CHANGED` when the interfaces change). They run as the
  * user of the tests, who then reads the volumes. */
@@ -235,38 +237,43 @@ export async function installImages(
     speechDollarsPerPersonPerHour,
     speechDollarsPerPersonPerDay,
     speechDollarsPerPersonPerWeek,
+    maxFileMegabytes,
+    maxProjectMediaMegabytes,
     ...ofGitBuild
   } = limits;
-  /** The settings that the two files have. */
-  const shared = {
+  const databaseUrl = `postgres://aula@127.0.0.1:5432/${DATABASE}`;
+  const bffConfig = {
     appUrl: APP,
     videoLanguage: "en",
-    databaseUrl: `postgres://aula@127.0.0.1:5432/${DATABASE}`,
+    databaseUrl,
     s3: { endpointUrl: "http://127.0.0.1:7070", region: "us-east-1", bucketName: BUCKET },
-  };
-  const bffSettings = {
-    ...shared,
     oidcIssuerUrl: issuer,
     oidcClientId: CLIENT_ID,
     // Keycloak gives alice's email in lower case: the server ignores the case.
-    seedOrg: { address: "acme", name: "Acme", adminEmail: "Alice@Example.com" },
-    autoJoinOrg: "acme",
-    canCreateOrgs: false,
-    agentSetups: ["claude", "claudeTeam"],
+    seedOrg: {
+      address: "acme",
+      name: "Acme",
+      orgAdminEmail: "Alice@Example.com",
+      installationAdminEmail: "Alice@Example.com",
+    },
     gitBuildUrl: GIT_BUILD,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
-    limits: {
-      buildsPerPersonPerHour,
-      gitTokensPerPersonPerHour,
-      mcpToolCallsPerPersonPerHour,
-      speechCallsPerPersonPerHour,
-      speechDollarsPerPersonPerHour,
-      speechDollarsPerPersonPerDay,
-      speechDollarsPerPersonPerWeek,
-    },
   };
-  const gitBuildSettings = {
-    ...shared,
+  /** The settings of the installation. */
+  const settings = `
+    UPDATE settings SET builds_per_person_per_hour = ${String(buildsPerPersonPerHour)},
+      git_tokens_per_person_per_hour = ${String(gitTokensPerPersonPerHour)},
+      mcp_tool_calls_per_person_per_hour = ${String(mcpToolCallsPerPersonPerHour)},
+      speech_calls_per_person_per_hour = ${String(speechCallsPerPersonPerHour)},
+      speech_microdollars_per_person_per_hour = ${String(speechDollarsPerPersonPerHour * 1_000_000)},
+      speech_microdollars_per_person_per_day = ${String(speechDollarsPerPersonPerDay * 1_000_000)},
+      speech_microdollars_per_person_per_week = ${String(speechDollarsPerPersonPerWeek * 1_000_000)},
+      max_file_megabytes = ${String(maxFileMegabytes)},
+      max_project_media_megabytes = ${String(maxProjectMediaMegabytes)},
+      auto_join_org = (SELECT org FROM org_addresses WHERE address = 'acme'),
+      agent_setups = ARRAY['claude', 'claudeTeam']`;
+  const gitBuildConfig = {
+    databaseUrl,
     dataFolder: "/data",
     repositoriesFolderName: "repositories",
     buildsFolder: "/builds",
@@ -284,9 +291,9 @@ export async function installImages(
     limits: ofGitBuild,
     npmRegistryUrl: `${fakes?.npm.url ?? "https://registry.npmjs.org"}/`,
   };
-  /** Writes the settings file `name`: its volume. */
-  const settingsVolume = async (name: string, settings: object): Promise<string> => {
-    await writeFile(join(app, name), JSON.stringify(settings, null, 2));
+  /** Writes the config file `name`: its volume. */
+  const configVolume = async (name: string, config: object): Promise<string> => {
+    await writeFile(join(app, name), JSON.stringify(config, null, 2));
     return `${join(app, name)}:/etc/aula-cloud/${name}:ro`;
   };
   const user = `${String(process.getuid?.())}:${String(process.getgid?.())}`;
@@ -309,19 +316,29 @@ export async function installImages(
     OIDC_CLIENT_SECRET: CLIENT_SECRET,
     TOKEN_SIGNING_SECRET,
   };
-  const bffVolumes = [await settingsVolume("aula-cloud-bff.jsonc", bffSettings)];
+  const bffVolumes = [await configVolume("aula-cloud-bff.jsonc", bffConfig)];
   const gitBuildVolumes = [
-    await settingsVolume("aula-cloud-git-build.jsonc", gitBuildSettings),
+    await configVolume("aula-cloud-git-build.jsonc", gitBuildConfig),
     `${data}:/data`,
     `${builds}:/builds`,
   ];
   const startBff = () => server("aula-cloud-bff", ofBff, bffVolumes);
   const startGitBuild = () => server("aula-cloud-git-build", secrets, gitBuildVolumes);
-  /** The two servers. When one does not start, the other one stops. */
+  let hasSettings = false;
+  /** The two servers. When one does not start, the other one stops. The git + build server waits for the config of the
+   * frontend server, so it is the second one. The first start of the frontend server makes the tables: the servers then
+   * start with the settings of the test. */
   const servers = async (): Promise<Running> => {
+    if (!hasSettings) {
+      {
+        await using _stopped = await startBff();
+      }
+      psql(DATABASE, settings);
+      hasSettings = true;
+    }
     await using stack = new AsyncDisposableStack();
-    const other = stack.use(await startGitBuild());
     const front = stack.use(await startBff());
+    const other = stack.use(await startGitBuild());
     const all = stack.move();
     return { log: () => front.log() + other.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
   };
@@ -340,6 +357,7 @@ export async function installImages(
         "aula-cloud.log",
       );
     },
+    startGitBuild,
     kill: () => {
       const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
       execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
@@ -717,7 +735,7 @@ const CLIENT_SECRET = "the client secret of the tests";
 /** The secret of the install: it signs the card tokens of the app. */
 export const TOKEN_SIGNING_SECRET = "the signing secret of the tests!";
 
-/** The limits of an install (`limits` of the two settings files). */
+/** The limits of an install: those of its settings, and `limits` of the config of the git + build server. */
 interface InstallLimits {
   readonly buildsPerPersonPerHour: number;
   readonly buildsAtOnce: number;

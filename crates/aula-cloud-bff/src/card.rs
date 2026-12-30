@@ -104,7 +104,7 @@ pub async fn watch(
     let of =
         site.video(local_id).ok_or_else(|| format!("the site {id} has no video {local_id}"))?;
     let Played { aula, player, picture, .. } = server.played(&site, of).await?;
-    let app = server.settings.app_url.url.clone();
+    let app = server.config.app_url.url.clone();
     let path = players::player(&server.store.bucket, &aula).await?.lite;
     let page = format!("{app}{}", PLAYER_FILE.href(&PlayerPath { version: aula, path }));
     let files = card_url(server, &linked.member, &id, &format!("{local_id}/"))?;
@@ -155,7 +155,7 @@ async fn read(
             None => State::Error,
         },
     };
-    let link = format!("{}{}", server.settings.app_url.url, at.href);
+    let link = format!("{}{}", server.config.app_url.url, at.href);
     Ok(Ok(Linked { link, member, at, state }))
 }
 
@@ -165,7 +165,7 @@ pub async fn linked(
     person: &Person,
     link: &str,
 ) -> Result<Result<(Member, VideoAt), String>, Failure> {
-    let app = &server.settings.app_url;
+    let app = &server.config.app_url;
     let url = Url::parse(link).ok().filter(|url| {
         let more = [url.query(), url.fragment()];
         url.origin() == app.root.origin() && more.into_iter().flatten().all(str::is_empty)

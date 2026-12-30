@@ -11,51 +11,24 @@ use aula_cloud_store::people::PersonId;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
+use crate::config::Seed;
 use crate::levels::{Allowed, Member, column};
 use crate::server::Server;
-use crate::settings::{Seed, Settings};
 use crate::sign_in::Person;
 
-/// The organizations that the settings file names.
-pub struct SetOrgs {
-    /// That of `seedOrg`.
-    pub seed: Option<OrgId>,
-    /// That of `autoJoinOrg`.
-    pub auto_join: Option<OrgId>,
-}
-
-impl SetOrgs {
-    /// Finds the organizations of `settings`. That of `seedOrg` is made when no organization has its address, or had it.
-    /// The settings give it its name at each start.
-    pub async fn open(store: &Store, settings: &Settings) -> Result<Self, Failure> {
-        let seed = match &settings.seed_org {
-            None => None,
-            Some(Seed { address, name, .. }) => {
-                let mut change = store.database.begin().await?;
-                if make_org(&mut change, address, name).await?.is_some() {
-                    change.commit().await?;
-                }
-                let org = store.org(address.as_str()).await?;
-                if let Some(org) = &org {
-                    sqlx::query!("UPDATE orgs SET name = $1 WHERE id = $2", name, org.id.key())
-                        .execute(&store.database)
-                        .await?;
-                }
-                org.map(|org| org.id)
-            }
-        };
-        let auto_join = match &settings.auto_join_org {
-            None => None,
-            Some(address) => {
-                let org = store.org(address.as_str()).await?;
-                let org = org.ok_or_else(|| {
-                    format!("autoJoinOrg of the settings file: there is no organization {address}")
-                })?;
-                Some(org.id)
-            }
-        };
-        Ok(Self { seed, auto_join })
+/// The organization of `seedOrg`. It is made when no organization has its address, or had it. The config gives it its name
+/// at each start.
+pub async fn seed_org(store: &Store, Seed { address, name, .. }: &Seed) -> Result<OrgId, Failure> {
+    let mut change = store.database.begin().await?;
+    if make_org(&mut change, address, name).await?.is_some() {
+        change.commit().await?;
     }
+    let org = store.org(address.as_str()).await?;
+    let org = org.ok_or("the database does not have the organization of seedOrg")?;
+    sqlx::query!("UPDATE orgs SET name = $1 WHERE id = $2", name, org.id.key())
+        .execute(&store.database)
+        .await?;
+    Ok(org.id)
 }
 
 /// Puts a person in an organization with this level. A person who is there already keeps theirs.
@@ -77,19 +50,18 @@ async fn join(
 }
 
 impl Server {
-    /// Puts a person who signs in, with `email`, in the organizations of the settings file.
+    /// Puts a person who signs in, with `email`, in the organizations of the settings.
     pub async fn join_set_orgs(
         &self,
         change: &mut PgConnection,
         person: &PersonId,
         email: &str,
     ) -> Result<()> {
-        let SetOrgs { seed, auto_join } = &self.orgs;
-        if let Some(seed) = seed.as_ref().filter(|seed| self.is_forced_admin(seed, email)) {
-            // `level_of` makes this person an admin while the settings file names the email.
-            join(change, seed, person, Level::Write).await?;
+        if self.is_forced_admin(&self.seed_org, email) {
+            // `level_of` makes this person an admin while the config names the email.
+            join(change, &self.seed_org, person, Level::Write).await?;
         }
-        if let Some(org) = auto_join {
+        if let Some(org) = &self.store.settings.now().auto_join_org {
             join(change, org, person, Level::Write).await?;
         }
         Ok(())
@@ -97,8 +69,12 @@ impl Server {
 
     /// Whether the person with `email` is always an admin of `org`: then nobody can change the level.
     pub fn is_forced_admin(&self, org: &OrgId, email: &str) -> bool {
-        self.orgs.seed.as_ref() == Some(org)
-            && self.settings.seed_org.as_ref().is_some_and(|seed| seed.admin_email == email)
+        self.seed_org == *org && self.config.seed_org.org_admin_email == email
+    }
+
+    /// Whether the person with `email` is always an admin of the installation: then nobody can remove them.
+    pub fn is_forced_installation_admin(&self, email: &str) -> bool {
+        self.config.seed_org.installation_admin_email == email
     }
 
     /// The level of the member with `email` in `org`. `kept` is the column `level` of the member.
@@ -122,7 +98,7 @@ impl Server {
             .into_iter()
             .map(|row| {
                 let level = self.level_of(&row.id, &person.email, &row.level);
-                let in_seed_org = self.orgs.seed.as_ref() == Some(&row.id);
+                let in_seed_org = self.seed_org == row.id;
                 let org = Org { id: row.id, address: row.address, name: row.name };
                 Member { person: person.clone(), org, level, in_seed_org }
             })
@@ -133,6 +109,17 @@ impl Server {
     pub async fn member(&self, org: &Org, person: &Person) -> Result<Option<Member>> {
         let memberships = self.memberships(person).await?;
         Ok(memberships.into_iter().find(|member| member.org.id == org.id))
+    }
+
+    /// Each organization of the install, in the order of the names.
+    pub async fn all_orgs(&self) -> Result<Vec<Org>> {
+        sqlx::query_as!(
+            Org,
+            r#"SELECT orgs.id AS "id: OrgId", address AS "address: OrgAddress", name
+               FROM orgs JOIN org_addresses ON org_addresses.org = orgs.id AND main ORDER BY name, address"#,
+        )
+        .fetch_all(&self.store.database)
+        .await
     }
 
     /// Makes an organization with `person` as its admin. `false` when an organization has `address`, or had it.

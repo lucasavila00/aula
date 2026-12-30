@@ -1,169 +1,178 @@
-//! What the settings files of the two servers have in common, and the secrets of the database and the bucket.
+//! The settings of the install that an admin changes on the page Installation settings: the row of the table `settings`.
+//!
+//! Each server keeps them in its memory ([`Kept`]) and reads them again each minute. A read of them gives all of
+//! the settings of one moment, so it never sees a part of a change.
 
-use std::collections::BTreeMap;
-use std::fmt::Display;
-use std::fs;
-use std::path::Path;
+use std::num::NonZeroU32;
+use std::sync::{Arc, PoisonError, RwLock};
+use std::time::Duration;
 
-use aula_contract::settings_file;
-use aula_site::catalog::NarrationLanguage;
-use serde::de::{DeserializeOwned, Error as _};
-use serde::{Deserialize, Deserializer};
-use serde_json::Value;
-use url::Url;
+use aula_cloud_contract::AgentSetup;
+use aula_contract::Dollars;
+use aula_diagnostic::causes;
+use sqlx::{PgConnection, PgExecutor, PgPool};
+use tokio::sync::watch;
+use tokio::task::JoinHandle;
+use tokio::time::sleep;
 
 use crate::Failure;
-use crate::bucket::{Key, Place};
+use crate::orgs::OrgId;
 
-const PASSWORD: &str = "DATABASE_PASSWORD";
-const S3_KEY: &str = "AWS_ACCESS_KEY_ID";
-const S3_SECRET: &str = "AWS_SECRET_ACCESS_KEY";
+/// The time between two reads of a server.
+pub const EVERY: Duration = Duration::from_mins(1);
 
-/// The settings that only the other server has.
-pub struct OfOther {
-    /// The name of the settings file of the other server.
-    pub file: &'static str,
-    /// The names of the settings, for example `cdnUrl` and `limits.buildsAtOnce`.
-    pub settings: &'static [&'static str],
+/// The settings of the install.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Settings {
+    /// The builds that a person starts in one hour: their pushes and retries.
+    pub builds_per_person_per_hour: NonZeroU32,
+    /// The write tokens of git that the tool `remote` gives in one hour.
+    pub git_tokens_per_person_per_hour: NonZeroU32,
+    /// The MCP tool calls in one hour.
+    pub mcp_tool_calls_per_person_per_hour: NonZeroU32,
+    /// The sentences that a person asks of their narration URLs in one hour.
+    pub speech_calls_per_person_per_hour: NonZeroU32,
+    /// The cost of the speech of the builds and the narration URLs of a person in one hour. It is not 0.
+    pub speech_dollars_per_person_per_hour: Dollars,
+    /// The same in 24 hours.
+    pub speech_dollars_per_person_per_day: Dollars,
+    /// The same in 7 days.
+    pub speech_dollars_per_person_per_week: Dollars,
+    /// The largest file in a push, in 10^6 bytes.
+    pub max_file_megabytes: NonZeroU32,
+    /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
+    pub max_project_media_megabytes: NonZeroU32,
+    /// Whether people can make organizations.
+    pub can_create_orgs: bool,
+    /// The organization that each person joins when they sign in.
+    pub auto_join_org: Option<OrgId>,
+    /// The ways to connect an agent that the web app shows, in this order. The first one is open. It has one or more.
+    pub agent_setups: Vec<AgentSetup>,
 }
 
-/// The settings file at `path`.
-///
-/// # Errors
-///
-/// It cannot be read, a setting is wrong or missing, or it has a setting of the other server.
-pub fn read<T: DeserializeOwned>(path: &Path, other: &OfOther) -> Result<T, Failure> {
-    let text = fs::read_to_string(path).map_err(|error| wrong(path, error))?;
-    let all: Value = settings_file::read(&text).map_err(|error| wrong(path, error))?;
-    let has = |name: &str| all.pointer(&format!("/{}", name.replace('.', "/"))).is_some();
-    let found: Vec<_> = other.settings.iter().copied().filter(|name| has(name)).collect();
-    if !found.is_empty() {
-        let file = other.file;
-        let reason = format!("only {file} has these settings: {}", found.join(", "));
-        return Err(wrong(path, reason));
-    }
-    settings_file::read(&text).map_err(|error| wrong(path, error))
-}
-
-/// `videoLanguage` of a settings file.
-///
-/// # Errors
-///
-/// It is not English.
-pub fn video_language<'de, D: Deserializer<'de>>(from: D) -> Result<NarrationLanguage, D::Error> {
-    let language = NarrationLanguage::deserialize(from)?;
-    if language == NarrationLanguage::En {
-        return Ok(language);
-    }
-    Err(D::Error::custom(format!(
-        "it is \"{}\", but aula-cloud supports only English for now: set \"videoLanguage\": \"en\"",
-        language.tag()
-    )))
-}
-
-/// `databaseUrl` of a settings file.
-///
-/// # Errors
-///
-/// It is not a URL of Postgres, or it has a password.
-pub fn database_url<'de, D: Deserializer<'de>>(from: D) -> Result<Url, D::Error> {
-    let url = Url::deserialize(from)?;
-    let has_password =
-        url.password().is_some() || url.query_pairs().any(|(name, _)| name == "password");
-    if url.scheme() == "postgres" && !has_password {
-        return Ok(url);
-    }
-    Err(D::Error::custom(format!(
-        "it must be a URL such as postgres://aula@postgres/aula-cloud, with no password: the environment variable \
-         {PASSWORD} has it"
-    )))
-}
-
-/// The settings that the two files have, by their names. No value is a secret.
-pub fn shared(
-    app_url: &Origin,
-    video_language: NarrationLanguage,
-    database_url: &Url,
-    s3: &Place,
-) -> BTreeMap<String, String> {
-    [
-        ("appUrl", app_url.url.clone()),
-        ("videoLanguage", video_language.tag().to_owned()),
-        ("databaseUrl", database_url.to_string()),
-        ("s3.endpointUrl", s3.endpoint_url.to_string()),
-        ("s3.region", s3.region.clone()),
-        ("s3.bucketName", s3.bucket_name.clone()),
-    ]
-    .map(|(name, value)| (name.to_owned(), value))
-    .into()
-}
-
-/// The origin of an install.
-#[derive(Deserialize)]
-#[serde(try_from = "Url")]
-pub struct Origin {
-    /// For example `https://videos.example.com`.
-    pub url: String,
-    /// The URL of its path `/`.
-    pub root: Url,
-    /// The `Host` header of its requests, for example `videos.example.com` or `localhost:8787`.
-    pub host: String,
-}
-
-impl TryFrom<Url> for Origin {
-    type Error = Failure;
-
-    fn try_from(url: Url) -> Result<Self, Failure> {
-        let origin = url.origin().ascii_serialization();
-        let host = origin.strip_prefix("https://").or_else(|| origin.strip_prefix("http://"));
-        let host = host.ok_or_else(|| format!("{url} is not an http or https URL"))?.to_owned();
-        Ok(Self { root: Url::parse(&origin)?, url: origin, host })
-    }
-}
-
-impl Origin {
-    /// Whether browsers reach it with TLS.
-    pub fn secure(&self) -> bool {
-        self.url.starts_with("https:")
-    }
-}
-
-/// The secrets of the database and the bucket. The settings file does not have them.
-#[derive(Default)]
-pub struct Secrets {
-    /// The password of the database.
-    pub password: String,
-    /// The access key of the bucket.
-    pub key: Key,
-}
-
-impl Secrets {
-    /// The secrets that `variable` gives.
+impl Settings {
+    /// The settings that the database has now.
     ///
     /// # Errors
     ///
-    /// One is missing.
-    pub fn read(variable: &impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
-        let password = necessary(variable, PASSWORD)?;
-        let key = Key { id: necessary(variable, S3_KEY)?, secret: necessary(variable, S3_SECRET)? };
-        Ok(Self { password, key })
+    /// The database gives no answer.
+    pub async fn read(database: impl PgExecutor<'_>) -> Result<Self, Failure> {
+        let row = sqlx::query!(
+            r#"SELECT builds_per_person_per_hour, git_tokens_per_person_per_hour, mcp_tool_calls_per_person_per_hour,
+                 speech_calls_per_person_per_hour, speech_microdollars_per_person_per_hour,
+                 speech_microdollars_per_person_per_day, speech_microdollars_per_person_per_week, max_file_megabytes,
+                 max_project_media_megabytes, can_create_orgs, auto_join_org AS "auto_join_org: OrgId", agent_setups
+               FROM settings"#
+        )
+        .fetch_one(database)
+        .await?;
+        let count = |number: i32| -> Result<NonZeroU32, Failure> {
+            Ok(NonZeroU32::try_from(u32::try_from(number)?)?)
+        };
+        let dollars = |micros: i64| -> Result<Dollars, Failure> {
+            Ok(Dollars::of_micros(micros.try_into()?))
+        };
+        Ok(Self {
+            builds_per_person_per_hour: count(row.builds_per_person_per_hour)?,
+            git_tokens_per_person_per_hour: count(row.git_tokens_per_person_per_hour)?,
+            mcp_tool_calls_per_person_per_hour: count(row.mcp_tool_calls_per_person_per_hour)?,
+            speech_calls_per_person_per_hour: count(row.speech_calls_per_person_per_hour)?,
+            speech_dollars_per_person_per_hour: dollars(
+                row.speech_microdollars_per_person_per_hour,
+            )?,
+            speech_dollars_per_person_per_day: dollars(row.speech_microdollars_per_person_per_day)?,
+            speech_dollars_per_person_per_week: dollars(
+                row.speech_microdollars_per_person_per_week,
+            )?,
+            max_file_megabytes: count(row.max_file_megabytes)?,
+            max_project_media_megabytes: count(row.max_project_media_megabytes)?,
+            can_create_orgs: row.can_create_orgs,
+            auto_join_org: row.auto_join_org,
+            agent_setups: serde_json::from_value(row.agent_setups.into())?,
+        })
+    }
+
+    /// Writes the settings in the transaction `change`.
+    ///
+    /// # Errors
+    ///
+    /// The database refuses them, or gives no answer.
+    pub async fn write(&self, change: &mut PgConnection) -> Result<(), Failure> {
+        let count = |number: NonZeroU32| i32::try_from(number.get());
+        let micros = |dollars: Dollars| i64::try_from(dollars.micros());
+        let setups: Vec<String> =
+            serde_json::from_value(serde_json::to_value(&self.agent_setups)?)?;
+        sqlx::query!(
+            "UPDATE settings SET builds_per_person_per_hour = $1, git_tokens_per_person_per_hour = $2,
+               mcp_tool_calls_per_person_per_hour = $3, speech_calls_per_person_per_hour = $4,
+               speech_microdollars_per_person_per_hour = $5, speech_microdollars_per_person_per_day = $6,
+               speech_microdollars_per_person_per_week = $7, max_file_megabytes = $8, max_project_media_megabytes = $9,
+               can_create_orgs = $10, auto_join_org = $11, agent_setups = $12",
+            count(self.builds_per_person_per_hour)?,
+            count(self.git_tokens_per_person_per_hour)?,
+            count(self.mcp_tool_calls_per_person_per_hour)?,
+            count(self.speech_calls_per_person_per_hour)?,
+            micros(self.speech_dollars_per_person_per_hour)?,
+            micros(self.speech_dollars_per_person_per_day)?,
+            micros(self.speech_dollars_per_person_per_week)?,
+            count(self.max_file_megabytes)?,
+            count(self.max_project_media_megabytes)?,
+            self.can_create_orgs,
+            self.auto_join_org.as_ref().map(OrgId::key),
+            &setups,
+        )
+        .execute(change)
+        .await?;
+        Ok(())
     }
 }
 
-/// The value of the environment variable `name`, which `variable` gives.
-///
-/// # Errors
-///
-/// It is not set, or empty.
-pub fn necessary(
-    variable: &impl Fn(&str) -> Option<String>,
-    name: &str,
-) -> Result<String, Failure> {
-    let value = variable(name).filter(|value| !value.is_empty());
-    Ok(value.ok_or_else(|| format!("the environment variable {name} is not set"))?)
-}
+/// The settings in the memory of a server.
+#[derive(Clone)]
+pub struct Kept(Arc<RwLock<Arc<Settings>>>);
 
-/// The error of a setting of the file at `path`.
-pub fn wrong(path: &Path, reason: impl Display) -> Failure {
-    format!("correct the settings file {}: {reason}", path.display()).into()
+impl Kept {
+    /// The settings that the database has now.
+    pub(crate) async fn open(database: &PgPool) -> Result<Self, Failure> {
+        Ok(Self(Arc::new(RwLock::new(Arc::new(Settings::read(database).await?)))))
+    }
+
+    /// The settings of now. A later change does not change them.
+    pub fn now(&self) -> Arc<Settings> {
+        self.0.read().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// The next requests use `settings`.
+    pub fn set(&self, settings: Settings) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
+    }
+
+    /// Reads the settings from `database` again, with the time `every` between two reads, until the server stops. When the
+    /// database gives no answer, the last ones stay.
+    pub fn follow(
+        &self,
+        database: &PgPool,
+        every: Duration,
+        mut stopping: watch::Receiver<bool>,
+    ) -> JoinHandle<()> {
+        let (kept, database) = (self.clone(), database.clone());
+        tokio::spawn(async move {
+            let reads = async {
+                loop {
+                    sleep(every).await;
+                    match Settings::read(&database).await {
+                        Ok(settings) => kept.set(settings),
+                        Err(failure) => eprintln!(
+                            "aula-cloud error: the settings cannot be read again, so the last ones stay: {}",
+                            causes(&*failure)
+                        ),
+                    }
+                }
+            };
+            tokio::select! {
+                _ = stopping.wait_for(|stops| *stops) => {}
+                () = reads => {}
+            }
+        })
+    }
 }

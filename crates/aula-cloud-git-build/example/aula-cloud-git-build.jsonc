@@ -1,22 +1,12 @@
-// The settings of the git + build server of aula-cloud, at /etc/aula-cloud/aula-cloud-git-build.jsonc of its container.
+// The config of the git + build server of aula-cloud, at /etc/aula-cloud/aula-cloud-git-build.jsonc of its container.
 {
-  // aula-cloud-bff.jsonc has these settings too: give the two files the same values.
-  // The URL of the app: its host name reaches the frontend server.
-  "appUrl": "https://videos.example.com",
-  // The language of the projects that the app builds. aula-cloud supports only English for now.
-  "videoLanguage": "en",
-  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The servers make a
-  // database that is not there, when the user can make one. They find each other's rows and token there.
-  "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
-  // The S3 bucket of the files that the viewers load. It must be there. Its access key is in the environment variables
-  // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Make a backup of it.
-  "s3": {
-    "endpointUrl": "https://s3.eu-central-1.amazonaws.com",
-    "region": "eu-central-1",
-    "bucketName": "aula-cloud",
-  },
+  // The server reads the rest of its config, for example the URL of the app and the bucket, from the database: the frontend
+  // server writes it there.
 
-  // Only this file has these settings.
+  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. aula-cloud-bff.jsonc has
+  // the same database: the two servers find each other's rows and token there. They make a
+  // database that is not there, when the user can make one.
+  "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
   // Optional: the speech servers, for more voices than that of aula. https://github.com/lucasavila00/kokoro-native-en is one.
   // Each one has a name, which the errors use, and its URL. Two servers cannot have the same voice.
   "speechServers": { "kokoro": "http://kokoro-native-en:8080" },
@@ -60,9 +50,5 @@
     "speechRequestsAtOnce": 16,
     // The days that people can download an MP4 file. The lifecycle rule of the bucket must have the same number.
     "downloadDays": 7,
-    // The clips and the pictures of all the videos of one project together, in MB. A build with more fails.
-    "maxProjectMediaMegabytes": 500,
-    // The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever.
-    "maxFileMegabytes": 50,
   },
 }

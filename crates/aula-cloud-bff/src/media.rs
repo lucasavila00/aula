@@ -225,7 +225,7 @@ async fn video_page(
     path: &str,
     Played { aula, player, picture, title }: Played,
 ) -> Result<Response, Failure> {
-    let app = server.settings.app_url.url.clone();
+    let app = server.config.app_url.url.clone();
     let files = format!("{app}{folder}");
     let start = Start { files, app, player, takes: None, fills: None, page: None, chapters: None };
     // The article and the slides have another loading screen.

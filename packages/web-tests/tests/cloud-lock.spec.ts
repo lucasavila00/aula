@@ -17,7 +17,7 @@ test("a second git + build server on the same data does not start, and a new one
   const installed = await installImages(temp.path, "http://127.0.0.1:9", LOW_LIMITS, null);
   {
     await using _stopped = await installed.start();
-    await expect(installed.start()).rejects.toThrow(
+    await expect(installed.startGitBuild()).rejects.toThrow(
       "another server of aula-cloud uses the folder /data: stop it first",
     );
     expect(await health()).toBe(200);

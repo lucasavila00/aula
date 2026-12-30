@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, CommitId, EMAIL, PERSON,
-    Publish, READ_FILE, ReadFile, SETTINGS, SpeechAnswer, SpeechRefusal,
+    Publish, READ_FILE, ReadFile, SpeechAnswer, SpeechRefusal,
 };
 use aula_cloud_store::projects::ProjectId;
 use aula_contract::{Dollars, SPEECH_COST};
@@ -34,14 +34,12 @@ const LONGEST_SPEECH: Duration = Duration::from_secs(5 * 60);
 /// The git + build server.
 pub struct GitBuild {
     pub http: Client,
-    /// `gitBuildUrl` of the settings.
+    /// `gitBuildUrl` of the config.
     pub url: Url,
     /// The token of the table `s2s`.
     pub token: String,
     /// The contract of the calls of this server.
     pub contract: String,
-    /// `Settings::shared`, in JSON.
-    pub settings: HeaderValue,
 }
 
 impl GitBuild {
@@ -52,10 +50,7 @@ impl GitBuild {
 
     /// Sends a request: the answer, or `Down`.
     async fn send(&self, request: RequestBuilder) -> Result<Response, Failure> {
-        let request = request
-            .bearer_auth(&self.token)
-            .header(CONTRACT, &self.contract)
-            .header(SETTINGS, &self.settings);
+        let request = request.bearer_auth(&self.token).header(CONTRACT, &self.contract);
         let answer = request.send().await.map_err(|error| down(causes(&error)))?;
         match answer.status() {
             StatusCode::UNAUTHORIZED => Err(down(
@@ -184,6 +179,6 @@ pub fn forwarded(answer: Response) -> axum::response::Response {
 /// The git + build server gives no answer because of `why`.
 fn down(why: impl ToString) -> Failure {
     let causes =
-        format!("the git + build server (`gitBuildUrl` of the settings): {}", why.to_string());
+        format!("the git + build server (`gitBuildUrl` of the config): {}", why.to_string());
     Down { again: AGAIN.to_owned(), causes }.into()
 }

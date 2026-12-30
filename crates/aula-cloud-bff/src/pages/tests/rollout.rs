@@ -20,9 +20,9 @@ async fn each_server_gives_the_web_app_files_of_each_release() {
     fs::remove_file(folder.path().join("app").join(OF_APP)).unwrap();
     fs::create_dir(folder.path().join("app/assets")).unwrap();
     fs::write(folder.path().join("app").join(NEW), "a page").unwrap();
-    let database = old.settings.database_url.clone();
-    let settings = settings(database, &install._bucket, old.settings.git_build_url.clone());
-    let new = Server::open(settings, next).await.unwrap();
+    let database = old.config.database_url.clone();
+    let config = config(database, &install._bucket, old.config.git_build_url.clone());
+    let new = Server::open(config, next).await.unwrap();
 
     for server in [old, &new] {
         for (name, text) in [(OF_APP, "the web app"), (NEW, "a page")] {

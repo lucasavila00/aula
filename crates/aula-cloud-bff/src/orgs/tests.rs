@@ -2,6 +2,8 @@
 
 use std::sync::Arc;
 
+use aula_cloud_store::settings::Settings;
+
 use super::*;
 use crate::session::id_of;
 use crate::sign_in::Renewed;
@@ -13,12 +15,38 @@ pub fn address(text: &str) -> OrgAddress {
     OrgAddress::parse(text).unwrap()
 }
 
+/// The admin of the installation of `seed`.
+pub const MARIA: &str = "maria@example.com";
+
 /// The organization of most tests, `acme`.
 pub fn seed() -> Seed {
-    Seed { address: address("acme"), name: "ACME".to_owned(), admin_email: ANA.to_owned() }
+    Seed {
+        address: address("acme"),
+        name: "ACME".to_owned(),
+        org_admin_email: ANA.to_owned(),
+        installation_admin_email: MARIA.to_owned(),
+    }
 }
 
 impl Server {
+    /// Changes the settings in the database and in the memory of this server.
+    pub async fn sets(&self, change: impl FnOnce(&mut Settings)) {
+        let mut settings = (*self.store.settings.now()).clone();
+        change(&mut settings);
+        let mut database = self.store.database.acquire().await.unwrap();
+        settings.write(&mut database).await.unwrap();
+        self.store.settings.set(settings);
+    }
+
+    /// Gives a new install the settings of a test: each person joins the organization of `seedOrg`.
+    pub async fn starts_with(&self, change: impl FnOnce(&mut Settings)) {
+        self.sets(|settings| {
+            settings.auto_join_org = Some(self.seed_org.clone());
+            change(settings);
+        })
+        .await;
+    }
+
     pub async fn org(&self, address: &str) -> Org {
         self.store.org(address).await.unwrap().unwrap()
     }
@@ -45,7 +73,7 @@ impl Server {
     /// Makes the account `name`, whose name is also the subject at the issuer. As at a sign-in, the person joins the
     /// organizations of the settings. A person who is there stays.
     pub async fn add_person(&self, name: &str, email: &str) {
-        let issuer = &self.settings.oidc_issuer_url;
+        let issuer = &self.config.oidc_issuer_url;
         let rows = format!(
             "INSERT INTO people (id, email) VALUES ('{name}', '{email}') ON CONFLICT DO NOTHING;
              INSERT INTO identities (issuer, subject, person) VALUES ('{issuer}', '{name}', '{name}') ON CONFLICT DO NOTHING;"
@@ -63,7 +91,7 @@ impl Server {
             "INSERT INTO sign_ins (issuer, subject, upstream, confirmed_at, cookie)
              VALUES ($1, $2, '', '2255-01-01', $3) RETURNING id",
         )
-        .bind(&self.settings.oidc_issuer_url)
+        .bind(&self.config.oidc_issuer_url)
         .bind(name)
         .bind(cookie.map(id_of))
         .fetch_one(&self.store.database)

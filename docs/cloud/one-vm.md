@@ -1,8 +1,8 @@
 # Install aula-cloud on one VM
 
-This page is for a person who wants aula-cloud for themselves and some friends. One Compose file has all of it: the app, the sign-in with an email and a password, the certificates and a backup each night. You add only your settings and your secrets.
+This page is for a person who wants aula-cloud for themselves and some friends. One Compose file has all of it: the app, the sign-in with an email and a password, the certificates and a backup each night. You add only your config and your secrets.
 
-For an install in a company, with your own proxy, Postgres, bucket or sign-in, refer to [Install aula-cloud with Docker](install.md). That page also says what each setting is.
+For an install in a company, with your own proxy, Postgres, bucket or sign-in, refer to [Install aula-cloud with Docker](install.md). That page also says what each value is.
 
 ## What you need
 
@@ -37,9 +37,15 @@ Keep the folder in a private git repository of your own. Git ignores `.env`, whi
 
 You change only three files: `aula-cloud-bff.jsonc`, `aula-cloud-git-build.jsonc` and `.env`.
 
-### 3. The settings
+### 3. The config
 
-Write your host name in `appUrl` of `aula-cloud-bff.jsonc` and of `aula-cloud-git-build.jsonc`, and in `oidcIssuerUrl` of `aula-cloud-bff.jsonc`. The other values are good for this VM.
+In `aula-cloud-bff.jsonc`, write:
+
+1. Your host name, in `appUrl` and in `oidcIssuerUrl`.
+2. Your organization, in `address` and `name` of `seedOrg`. Its address is the first part of the URL of its projects.
+3. Your email, in `orgAdminEmail` and `installationAdminEmail`. Use it to sign in: you are then the admin of your organization and of the installation.
+
+The other values, and those of `aula-cloud-git-build.jsonc`, are good for this VM.
 
 ### 4. The secrets
 
@@ -79,7 +85,9 @@ Now open the page of the sign-in, before you give the URL to a person:
 3. Read the code of the page with an app of your phone, for example Google Authenticator, and write the number that the app shows. Each later sign-in as `admin` asks for a number.
 4. Write your email and your name.
 
-This page is Keycloak, the program of the sign-in. `admin` is only for this page. To use the app, [invite yourself](#invite-a-person) too.
+This page is Keycloak, the program of the sign-in. `admin` is only for this page.
+
+Then [invite yourself](#invite-a-person) with your email, and open the app. In the menu of your profile, select **Installation settings**, turn on **People can make organizations**, and select **Save**. Each person that you invite then makes their own organization.
 
 ### 7. The backup each night
 
@@ -117,8 +125,9 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 
 | To do this | Do this |
 | --- | --- |
-| Use one organization for all, as a team does | Add `seedOrg` and `autoJoinOrg` to `aula-cloud-bff.jsonc`: refer to [the settings](install.md#the-settings). |
-| Use aula-cloud in a team of Claude | The owner of the team adds the connector one time, and you set `agentSetups`: refer to [A team of Claude](install.md#a-team-of-claude). |
+| Use one organization for all, as a team does | In **Installation settings**, turn off **People can make organizations**, and choose your organization in **New people join**. |
+| Change the limits of a person | Open **Installation settings**: refer to [the settings](install.md#the-settings). |
+| Use aula-cloud in a team of Claude | The owner of the team adds the connector one time, and you change **Ways to connect** in **Installation settings**: refer to [A team of Claude](install.md#a-team-of-claude). |
 | Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server), and its name and URL to `speechServers` in `aula-cloud-git-build.jsonc`. |
 | Use another mail account | Change it in Keycloak: **Realm settings**, then **Email**. Keycloak reads the mail account of `.env` only at its first start. |
 | Change `KEYCLOAK_ADMIN_PASSWORD` | Change the password in Keycloak, in the menu of the `admin`. It also comes from `.env` only at the first start. |
@@ -127,7 +136,7 @@ After a change of `aula-cloud-bff.jsonc`, run `docker compose restart aula-cloud
 
 ## The memory
 
-The settings let two runs work at the same time, with 2 GiB for each. The other 4 GiB are for the servers and the system. This is what the test of this page measured, with the files that Linux keeps in memory:
+The config lets two runs work at the same time, with 2 GiB for each. The other 4 GiB are for the servers and the system. This is what the test of this page measured, with the files that Linux keeps in memory:
 
 | The server | Its most memory |
 | --- | --- |
@@ -137,7 +146,7 @@ The settings let two runs work at the same time, with 2 GiB for each. The other 
 | The git + build server at rest | Less than 0.1 GiB |
 | The git + build server in a build of one short video | 0.7 GiB |
 
-A large project uses more. When a build stops because of the memory, its error names the setting `limits.maxMemoryGigabytes`. [The memory of the server](install.md#the-memory-of-the-server) says how to choose the two settings.
+A large project uses more. When a build stops because of the memory, its error names `limits.maxMemoryGigabytes`. [The memory of the server](install.md#the-memory-of-the-server) says how to choose the two values.
 
 ## Make a backup now
 
@@ -192,7 +201,7 @@ The people keep their passwords, and each link of a video works. `restore.sh` do
      tar -xz --strip-components=3 --wildcards --exclude='aula-cloud-*.jsonc' '*/deploy/one-vm/*'
    ```
 
-4. Compare your two settings files and your `.env` with those of the release. A new version can have a new setting, and does not start without it.
+4. Compare your two config files and your `.env` with those of the release. A new version can have a new value, and does not start without it.
 5. Start it, and delete the old images:
 
    ```bash

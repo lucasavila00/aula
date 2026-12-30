@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::net::TcpStream;
+use std::num::NonZeroU32;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -107,6 +108,10 @@ impl Host for Drafts {
         self.0.added.notify_all();
         told
     }
+
+    fn max_file_megabytes(&self) -> NonZeroU32 {
+        45.try_into().unwrap()
+    }
 }
 
 /// A server with the repository `finance`, and a folder for the clones.
@@ -137,8 +142,7 @@ impl Site {
         let repositories = Repositories::open(&folder, Url::parse(&app).unwrap()).unwrap();
         repositories.create(&finance()).unwrap();
         let pushes = Arc::default();
-        let most = 45.try_into().unwrap();
-        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes)), most).unwrap();
+        let router = router(repositories.clone(), Drafts(Arc::clone(&pushes))).unwrap();
         runtime.spawn(async move { axum::serve(listener, router).await });
         Self { temp, app, repositories, pushes, _runtime: runtime }
     }
@@ -497,7 +501,7 @@ fn a_file_has_a_size_limit() {
         ana.git(&["commit", "-q", "-m", "a video"]);
     };
     let message = format!(
-        "`{file}` has more than 45 MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push."
+        "`{file}` has more than 45 MB: make it smaller, and take it out of each commit of this push."
     );
     ana.git(&["switch", "-q", "-c", "large"]);
     commit(45_000_001);

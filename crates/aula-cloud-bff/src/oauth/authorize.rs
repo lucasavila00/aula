@@ -102,7 +102,7 @@ impl Asked {
         if !self.state.is_empty() {
             query.append_pair("state", &self.state);
         }
-        query.append_pair("iss", &server.settings.app_url.url);
+        query.append_pair("iss", &server.config.app_url.url);
         drop(query);
         url.into()
     }
@@ -139,7 +139,7 @@ fn consent(server: &Server, query: Option<&str>) -> Result<(AuthorizeProps, Head
         is_loopback(&asked.redirect_uri),
     );
     let (browser, expires_at) = (random()?, now()? + STEP_SECONDS);
-    let secret = &server.settings.token_signing_secret;
+    let secret = &server.config.token_signing_secret;
     let handle =
         sealed::seal_value(secret, Use::Consent, &browser, &Consent { asked, expires_at })?;
     let mut headers = HeaderMap::from_iter(CONSENT);
@@ -233,7 +233,7 @@ async fn decide(
     let (key, browser) = step(headers, handle).ok_or(Stopped::Person(
         "This authorization was not started in this browser; start again",
     ))?;
-    let secret = &server.settings.token_signing_secret;
+    let secret = &server.config.token_signing_secret;
     let consent: Option<Consent> = sealed::open_value(secret, Use::Consent, browser, handle);
     let now = now()?;
     let Consent { asked, .. } = consent.filter(|consent| consent.expires_at > now).ok_or(USED)?;
@@ -266,8 +266,8 @@ async fn signed_in(
     let state = parameter(query, "state").filter(|state| !state.is_empty());
     let state = state.ok_or(Stopped::Person("Missing state parameter"))?;
     let (key, sign_in) = step(headers, &state).ok_or(Stopped::Late)?;
-    let settings = &server.settings;
-    let secret = &settings.token_signing_secret;
+    let config = &server.config;
+    let secret = &config.token_signing_secret;
     let sign_in: Option<SignIn> = sealed::open_value(secret, Use::SignIn, &state, sign_in);
     let opened = now()?;
     let sign_in = sign_in.filter(|sign_in| sign_in.expires_at > opened).ok_or(Stopped::Late)?;
@@ -281,7 +281,7 @@ async fn signed_in(
     }
     let code = parameter(query, "code").filter(|_| parameter(query, "error").is_none());
     let Some(code) = code else {
-        let reason = format!("the sign-in at {} failed", settings.oidc_issuer_url);
+        let reason = format!("the sign-in at {} failed", config.oidc_issuer_url);
         let failed = [("error", "access_denied"), ("error_description", &*reason)];
         return Ok(goes(&asked.back(server, &failed), [step_cookie(&key, "", 0)?])?);
     };
@@ -312,7 +312,7 @@ async fn signed_in(
     sqlx::query!(
         "DELETE FROM sign_ins
            WHERE issuer = $1 AND subject = $2 AND id IN (SELECT id FROM oauth_grants WHERE client = $3)",
-        server.settings.oidc_issuer_url,
+        server.config.oidc_issuer_url,
         started.subject,
         asked.client,
     )

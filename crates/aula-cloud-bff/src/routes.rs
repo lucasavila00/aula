@@ -20,12 +20,13 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::percent_decode_str;
 
 use crate::answer::{Failure, SAME_ORIGIN};
-use crate::levels::Allowed;
+use crate::levels::{Allowed, InstallationAdmin};
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
-    issues, narration, orgs, people, projects, run_log, runs, video,
+    installation, installation_settings, issues, narration, orgs, people, projects, run_log, runs,
+    video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;
@@ -84,6 +85,12 @@ impl Routes {
             WRITE_COMMENT: action_handler(actions::write_comment),
             ANSWER_COMMENT: action_handler(actions::answer_comment),
             SET_LEVEL: action_handler(actions::set_level),
+            INSTALLATION_SETTINGS: page_handler(installation_settings::page),
+            INSTALLATION_ADMINS: page_handler(installation::admins),
+            INSTALLATION_ACTIVITY: page_handler(installation::activity),
+            SAVE_INSTALLATION_SETTINGS: action_handler(installation_settings::save),
+            ADD_INSTALLATION_ADMIN: action_handler(installation::add_admin),
+            REMOVE_INSTALLATION_ADMIN: action_handler(installation::remove_admin),
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
@@ -188,6 +195,20 @@ impl Lets<who::SignedIn> for WebApp {
     ) -> Result<Let<Person>, Reply> {
         let person = self.person(request).await?;
         Ok(Let::new(person.ok_or_else(|| closed(None, request))?))
+    }
+}
+
+impl Lets<who::InstallationAdmin> for WebApp {
+    type Asker = InstallationAdmin;
+
+    async fn let_in(
+        &self,
+        _: &who::InstallationAdmin,
+        request: &Request,
+        _: &Params,
+    ) -> Result<Let<InstallationAdmin>, Reply> {
+        let person = self.person(request).await?.ok_or_else(|| closed(None, request))?;
+        Ok(Let::new(person.into_installation_admin()?))
     }
 }
 

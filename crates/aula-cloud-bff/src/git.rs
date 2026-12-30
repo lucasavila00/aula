@@ -71,7 +71,7 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
     let named = format!("{}/{address}", path.org);
     let set_token = format!(
         "git config {} \"Authorization: Bearer <the new token>\"",
-        header_setting(&server.settings.app_url.url, &path.org)
+        header_setting(&server.config.app_url.url, &path.org)
     );
     let Ok(token) = token(request.headers()) else {
         return refuse(&format!(
@@ -94,7 +94,7 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
     };
     // Git asks for the refs before it sends the commits, so a refused push sends nothing.
     if exchange.service == Service::ReceivePack {
-        match no_build(server, &member.person).await {
+        match no_build(server, &server.store.settings.now(), &member.person).await {
             Ok(None) => {}
             Ok(Some(why)) => return refuse(&why),
             Err(failure) => return refuse(&failure.told().1),

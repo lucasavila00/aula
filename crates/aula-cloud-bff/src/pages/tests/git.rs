@@ -147,24 +147,12 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
     assert_ne!(asks(&git.token, &git.contract).await.0, 409);
     assert_eq!(http.get(git.url.join("/health").unwrap()).send().await.unwrap().status(), 200);
 
-    // Another value of a setting of the two files: the log of the git + build server has it one time, and the calls pass.
-    let database = install.server.settings.database_url.clone();
-    let mut settings = settings(database, &install._bucket, git.url.clone());
-    settings.video_language = NarrationLanguage::PtBr;
+    // The server of another version.
     let next = web_app(install.folder.path(), "1.11.0");
-    let mut next = Server::open(settings, next).await.unwrap();
-    // The server of another version, with the same calls.
+    let mut next = Server::open(install.config(), next).await.unwrap();
     let repository = install.id("finance").await.repository().clone();
     let main = || Log { repository: repository.clone(), at: "main".to_owned() };
-    let different = || install.git_build.different.lock().unwrap().clone();
-    assert!(git.call(main()).await.is_ok());
-    assert_eq!(different(), [].into());
-    for _ in 0..2 {
-        assert!(next.git.call(main()).await.is_ok());
-    }
-    let says = "the setting videoLanguage is \"pt-BR\" in aula-cloud-bff.jsonc and \"en\" in \
-                aula-cloud-git-build.jsonc: give the two files the same value";
-    assert_eq!(different(), [says.to_owned()].into());
+    assert!(next.git.call(main()).await.is_ok());
     Arc::get_mut(&mut next).unwrap().git.contract = "other".to_owned();
     refused(&self::asks(&next, REFS, &[&install.token().await]).await, AGAIN);
     // The log of the two servers has this error.
@@ -179,7 +167,7 @@ async fn only_a_frontend_server_with_the_same_calls_and_database_gets_an_answer(
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_git_build_server_what_needs_git_says_to_try_again() {
     let mut install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;

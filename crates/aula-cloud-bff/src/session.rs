@@ -58,7 +58,7 @@ pub async fn login(
     let next = back_to(parameter(uri.query(), "next").as_deref());
     let login = Login { pending, next, expires_at: now()? + LOGIN_SECONDS };
     let login =
-        sealed::seal_value(&server.settings.token_signing_secret, Use::Login, &state, &login)?;
+        sealed::seal_value(&server.config.token_signing_secret, Use::Login, &state, &login)?;
     let name = login_name(&state);
     set_cookie(&server, answer.headers_mut(), &name, &login, &CALLBACK.href(&()), LOGIN_SECONDS)?;
     Ok(answer)
@@ -75,7 +75,7 @@ pub async fn callback(
     let (Parts { uri, headers, .. }, _) = request.into_parts();
     let query = uri.query();
     let state = parameter(query, "state").unwrap_or_default();
-    let secret = &server.settings.token_signing_secret;
+    let secret = &server.config.token_signing_secret;
     let name = login_name(&state);
     let login: Option<Login> = cookie(&headers, &name)
         .and_then(|login| sealed::open_value(secret, Use::Login, &state, login));
@@ -84,7 +84,7 @@ pub async fn callback(
         return oauth::callback(&server, &headers, query).await;
     };
     if let Some(error) = parameter(query, "error") {
-        let issuer = &server.settings.oidc_issuer_url;
+        let issuer = &server.config.oidc_issuer_url;
         let reason = format!("the sign-in at {issuer} failed: {error}");
         return Ok(server.web_app.say(StatusCode::FORBIDDEN, &reason));
     }
@@ -176,7 +176,7 @@ fn set_cookie(
 ) -> Result<(), Failure> {
     let mut text =
         format!("{name}={value}; Path={path}; Max-Age={seconds}; HttpOnly; SameSite=Lax");
-    if server.settings.app_url.secure() {
+    if server.config.app_url.secure() {
         text.write_str("; Secure")?;
     }
     headers.append(header::SET_COOKIE, HeaderValue::from_str(&text)?);

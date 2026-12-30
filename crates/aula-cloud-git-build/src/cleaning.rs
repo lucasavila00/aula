@@ -18,7 +18,7 @@ pub fn start(server: &Arc<GitBuild>, every: Duration, now: fn() -> SystemTime) -
         let rounds = async {
             loop {
                 sleep(every).await;
-                let folders = server.settings.cache.folders(&server.install.cache);
+                let folders = server.config.cache.folders(&server.install.cache);
                 let now = now();
                 let cleaned = spawn_blocking(move || clean(&folders, now, &Disk)).await;
                 if let Err(error) = cleaned.unwrap_or_else(|panic| Err(panic.to_string())) {

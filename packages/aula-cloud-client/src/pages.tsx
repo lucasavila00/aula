@@ -49,6 +49,9 @@ import type {
   DraftState,
   ErrorProps,
   HistoryProps,
+  InstallationActivityProps,
+  InstallationAdminsProps,
+  InstallationSettingsProps,
   IssuesProps,
   OpenItems,
   OrgDraftsProps,
@@ -129,6 +132,8 @@ import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
+import { InstallationAdminsList } from "./installation-admins.tsx";
+import { InstallationSettingsForm } from "./installation-settings.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { MoreMenu } from "./more-menu.tsx";
@@ -1770,6 +1775,36 @@ function ActivityItem({
   );
 }
 
+/** The actions of a page of the activity, newest first, with a list for each day. */
+function ActivityDays({
+  capabilities,
+  rows,
+  words,
+}: {
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
+  readonly rows: readonly ActivityRow[];
+  readonly words: readonly string[];
+}) {
+  const items = rows.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
+  const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
+  // Each new page of the list reads the day of now again.
+  const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
+  return lists.map(({ date, name }) => (
+    <section key={date} className="flex flex-col gap-2">
+      <Text variant="heading" as="h2">
+        {name}
+      </Text>
+      <LayerCard render={<ul aria-label={`Activity, ${name}`} />}>
+        {items
+          .filter(({ local }) => local.startsWith(date))
+          .map(({ row, local }, at) => (
+            <ActivityItem key={at} capabilities={capabilities} row={row} local={local} words={words} />
+          ))}
+      </LayerCard>
+    </section>
+  ));
+}
+
 /** The list with no action, for each choice. */
 const NO_ACTIVITY: Readonly<Record<ActivityView, string>> = {
   mine: "You have no activity yet",
@@ -1787,10 +1822,6 @@ export function Activity({
   openItems,
   activity,
 }: ActivityProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
-  const items = activity.items.map((row) => ({ row, local: capabilities.calendar.local(row.time) }));
-  const dates = [...new Set(items.map(({ local }) => local.slice(0, 10)))];
-  // Each new page of the list reads the day of now again.
-  const lists = dates.map((date) => ({ date, name: dayName(date, capabilities.calendar.days()) }));
   const {
     search,
     shown: view,
@@ -1823,23 +1854,10 @@ export function Activity({
           ],
         }}
       />
-      {items.length === 0 ? (
+      {activity.items.length === 0 ? (
         <EmptyList search={search} what="action" title={NO_ACTIVITY[view]} />
       ) : (
-        lists.map(({ date, name }) => (
-          <section key={date} className="flex flex-col gap-2">
-            <Text variant="heading" as="h2">
-              {name}
-            </Text>
-            <LayerCard render={<ul aria-label={`Activity, ${name}`} />}>
-              {items
-                .filter(({ local }) => local.startsWith(date))
-                .map(({ row, local }, at) => (
-                  <ActivityItem key={at} capabilities={capabilities} row={row} local={local} words={search.words} />
-                ))}
-            </LayerCard>
-          </section>
-        ))
+        <ActivityDays capabilities={capabilities} rows={activity.items} words={search.words} />
       )}
       <PageAfterControls page={activity} onCursor={onCursor} />
     </Shell>
@@ -1977,6 +1995,95 @@ function PersonItem({
         )}
       </Table.Cell>
     </Table.Row>
+  );
+}
+
+type InstallationTab = "settings" | "admins" | "activity";
+
+/** A page of the installation, only for its admins: the title, the tabs, then the content of the tab. */
+function InstallationShell({
+  capabilities,
+  bar,
+  head,
+  tab,
+  title,
+  children,
+}: {
+  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly bar: TopBarData;
+  readonly head: PageHead;
+  readonly tab: InstallationTab;
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Shell capabilities={capabilities} bar={bar} head={head}>
+      <PageHeader type="Installation" title={title} tag={<PageTag kind="installationAdmin" />} />
+      <PageTabs<InstallationTab>
+        capabilities={capabilities}
+        label="Installation tabs"
+        current={tab}
+        tabs={[
+          { id: "settings", link: { to: "/-/settings" }, label: "Settings" },
+          { id: "admins", link: { to: "/-/settings/admins" }, label: "Admins" },
+          { id: "activity", link: { to: "/-/settings/activity" }, label: "Activity" },
+        ]}
+      />
+      {children}
+    </Shell>
+  );
+}
+
+export function InstallationSettings({
+  capabilities,
+  bar,
+  head,
+  settings,
+  orgs,
+}: InstallationSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="settings" title="Settings">
+      <InstallationSettingsForm capabilities={capabilities} settings={settings} orgs={orgs} />
+    </InstallationShell>
+  );
+}
+
+export function InstallationAdmins({
+  capabilities,
+  bar,
+  head,
+  admins,
+}: InstallationAdminsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  return (
+    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="admins" title="Admins">
+      <InstallationAdminsList capabilities={capabilities} admins={admins} />
+    </InstallationShell>
+  );
+}
+
+/** What the admins of the installation did, newest first. */
+export function InstallationActivity({
+  capabilities,
+  bar,
+  head,
+  activity,
+}: InstallationActivityProps & {
+  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
+}) {
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search activity",
+    views: ONE_VIEW,
+    only: ["activity"],
+  });
+  return (
+    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="activity" title="Activity">
+      {activity.items.length === 0 ? (
+        <EmptyList search={search} what="action" title="No activity yet" />
+      ) : (
+        <ActivityDays capabilities={capabilities} rows={activity.items} words={[]} />
+      )}
+      <PageAfterControls page={activity} onCursor={onCursor} />
+    </InstallationShell>
   );
 }
 
@@ -2844,6 +2951,9 @@ export const pages = {
   ProjectRuns,
   Activity,
   Narration,
+  InstallationActivity,
+  InstallationAdmins,
+  InstallationSettings,
   People,
   Issues,
   Run,

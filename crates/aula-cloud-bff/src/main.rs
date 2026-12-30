@@ -12,19 +12,19 @@
 //!
 //! # Run it
 //!
-//! `aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
+//! `aula-cloud-bff <config file>`, with the secret of the client at the issuer in
 //! `OIDC_CLIENT_SECRET`, the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more: make it with
 //! `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, and the access key of the bucket in
 //! `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Its database is Postgres 18, and its bucket is
 //! one of any S3 server.
 //! The keys of the sign-ins, the MCP clients, the cards, the narration URLs and the links of the MP4 files come from
-//! `TOKEN_SIGNING_SECRET`: [the install page](../../docs/cloud/install.md#the-settings) says what a change of it does.
+//! `TOKEN_SIGNING_SECRET`: [the install page](../../docs/cloud/install.md#the-config-files) says what a change of it does.
 //! It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
 //!
 //! A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
 //! runs them.
 //!
-//! `example/aula-cloud-bff.jsonc` has each setting. aula-cloud supports only English for now: the server does
+//! `example/aula-cloud-bff.jsonc` has each value. aula-cloud supports only English for now: the server does
 //! not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
 //! MCP and git. A proxy in front of the server must keep the `Host` header.
 //!
@@ -93,11 +93,13 @@ mod builds;
 mod card;
 mod cdn;
 mod comments;
+mod config;
 mod downloads;
 mod embed;
 mod git;
 mod git_build;
 mod grants;
+mod installation;
 mod issuer;
 mod issues;
 mod levels;
@@ -122,7 +124,6 @@ mod sealed;
 mod search;
 mod server;
 mod session;
-mod settings;
 mod sign_in;
 mod sites;
 mod speech_calls;
@@ -139,12 +140,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use aula_cloud_store::settings::EVERY;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 use crate::answer::Failure;
+use crate::config::Config;
 use crate::server::{Server, router};
-use crate::settings::Settings;
 use crate::web_app::WebApp;
 
 const PORT: u16 = 8787;
@@ -161,14 +163,14 @@ fn main() -> ExitCode {
 
 #[tokio::main]
 async fn run() -> Result<(), Failure> {
-    let path = env::args_os().nth(1).ok_or("usage: aula-cloud-bff <settings file>")?;
-    let settings = Settings::read(&PathBuf::from(path), |name| env::var(name).ok())?;
+    let path = env::args_os().nth(1).ok_or("usage: aula-cloud-bff <config file>")?;
+    let config = Config::read(&PathBuf::from(path), |name| env::var(name).ok())?;
     // The image has the web app next to the program.
     let program = env::current_exe()?;
     let web_app = WebApp::read(program.parent().ok_or("the program has no folder")?)?;
-    let server = Server::open(settings, web_app).await?;
+    let server = Server::open(config, web_app).await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;
-    println!("aula-cloud is ready at {}", server.settings.app_url.url);
+    println!("aula-cloud is ready at {}", server.config.app_url.url);
     serve(&server, listener).await
 }
 
@@ -177,6 +179,8 @@ pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Fa
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
     let app = router(server);
+    let store = &server.store;
+    let settings = store.settings.follow(&store.database, EVERY, server.stopping.subscribe());
     let stopped = server.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
@@ -184,6 +188,7 @@ pub async fn serve(server: &Arc<Server>, listener: TcpListener) -> Result<(), Fa
             stopped.stopping.send_replace(true);
         })
         .await?;
+    settings.await?;
     server.store.database.close().await;
     Ok(())
 }

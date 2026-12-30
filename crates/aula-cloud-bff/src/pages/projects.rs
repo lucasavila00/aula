@@ -60,7 +60,7 @@ pub async fn videos(
         can_rename: view.member.has(Right::RenameOrg),
         app,
         connector: view.connector(),
-        agent_setups: view.server.settings.agent_setups.clone(),
+        agent_setups: view.settings.agent_setups.clone(),
         projects,
     })
 }
@@ -92,7 +92,7 @@ async fn videos_page(view: &View, path: &ProjectPath) -> Result<ProjectProps, Re
         head: page_head(&[&project.name]),
         project: head_of(server, &project, published.as_ref()).await?,
         connector: view.connector(),
-        agent_setups: view.server.settings.agent_setups.clone(),
+        agent_setups: view.settings.agent_setups.clone(),
         playlists,
     })
 }
@@ -141,7 +141,7 @@ pub async fn head_of(
 /// The link of the page of a listed project, for the dialog **Share**. With another visibility, or for an archived project, the page is not for anyone, and there is none.
 fn share_of(server: &Server, project: &Project) -> Option<Share> {
     let visibility = project.visibility;
-    let link = format!("{}{}", server.settings.app_url.url, project_href(project));
+    let link = format!("{}{}", server.config.app_url.url, project_href(project));
     let open = visibility == Visibility::PublicListed && project.archived.is_none();
     open.then_some(Share { link, embed: None, visibility })
 }

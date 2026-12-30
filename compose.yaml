@@ -87,6 +87,8 @@ services:
       AWS_SECRET_ACCESS_KEY: the-password-of-the-tests
     configs: [{ source: aula-cloud-git-build, target: /etc/aula-cloud/aula-cloud-git-build.jsonc }]
     volumes: ["data:/data", "builds:/builds"]
+    # It ends when the frontend server starts with another URL, language or bucket: its next start uses the new values.
+    restart: on-failure
     # A narration ends its sentences in 20 seconds. The default is 10 seconds.
     stop_grace_period: 30s
 
@@ -97,7 +99,7 @@ services:
     volumes: ["voices:/voices"]
 
 configs:
-  # crates/aula-cloud-bff/example/ and crates/aula-cloud-git-build/example/ say what each setting is.
+  # crates/aula-cloud-bff/example/ and crates/aula-cloud-git-build/example/ say what each value is.
   aula-cloud-bff:
     content: |
       {
@@ -107,29 +109,14 @@ configs:
         "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
         "oidcClientId": "aula-cloud",
-        "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "alice@example.com" },
-        "autoJoinOrg": "acme",
-        "canCreateOrgs": false,
-        "agentSetups": ["claude"],
+        "seedOrg": { "address": "acme", "name": "Acme", "orgAdminEmail": "alice@example.com", "installationAdminEmail": "alice@example.com" },
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
-        "limits": {
-          "buildsPerPersonPerHour": 30,
-          "gitTokensPerPersonPerHour": 30,
-          "mcpToolCallsPerPersonPerHour": 600,
-          "speechCallsPerPersonPerHour": 3000,
-          "speechDollarsPerPersonPerHour": 4,
-          "speechDollarsPerPersonPerDay": 10,
-          "speechDollarsPerPersonPerWeek": 30,
-        },
       }
   aula-cloud-git-build:
     content: |
       {
-        "appUrl": "http://localhost:8787",
-        "videoLanguage": "en",
         "databaseUrl": "postgres://aula@postgres/aula-cloud",
-        "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "npmRegistryUrl": "https://registry.npmjs.org/",
         "dataFolder": "/data",
         "repositoriesFolderName": "repositories",
@@ -150,8 +137,6 @@ configs:
           "maxMemoryGigabytes": 2,
           "speechRequestsAtOnce": 16,
           "downloadDays": 7,
-          "maxProjectMediaMegabytes": 500,
-          "maxFileMegabytes": 50,
         },
       }
 

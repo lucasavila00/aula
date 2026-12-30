@@ -1,13 +1,13 @@
 //! The answers to the frontend server: the calls of `crates/aula-cloud-s2s-contract`, and git.
 
-use std::collections::BTreeMap;
 use std::io;
-use std::sync::{Arc, PoisonError};
+use std::num::NonZeroU32;
+use std::sync::Arc;
 
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, RepositoryId,
-    SETTINGS, SquashedBy, Tree, VersionCommits, answered,
+    SquashedBy, Tree, VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -32,8 +32,7 @@ type Server = State<Arc<GitBuild>>;
 ///
 /// The folder of the hook of git cannot be made.
 pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
-    let most = server.settings.limits.max_file_megabytes;
-    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()), most)?;
+    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()))?;
     let calls = Router::new()
         .route(READ_FILE, post(file))
         .route(ASK_SPEECH, post(ask_speech))
@@ -128,14 +127,11 @@ pub fn failed(path: &str, why: &str) -> Response {
         .into_response()
 }
 
-/// Lets in only the frontend server with the same calls. It writes in the log which settings are different there.
+/// Lets in only the frontend server with the same calls.
 async fn check(State(server): Server, request: Request, next: Next) -> Response {
     match refusal(&server, request.headers()) {
         Some(refusal) => refusal.into_response(),
-        None => {
-            compare_settings(&server, request.headers());
-            next.run(request).await
-        }
+        None => next.run(request).await,
     }
 }
 
@@ -156,25 +152,6 @@ fn refusal(server: &GitBuild, headers: &HeaderMap) -> Option<(StatusCode, String
         return Some((StatusCode::CONFLICT, server.contract.clone()));
     }
     None
-}
-
-/// Writes a line in the log for each setting that has another value in the frontend server: one time, not for each request.
-fn compare_settings(server: &GitBuild, headers: &HeaderMap) {
-    let theirs = headers.get(SETTINGS).map(|value| serde_json::from_slice(value.as_bytes()));
-    let Some(Ok(theirs)) = theirs else { return };
-    let theirs: BTreeMap<String, String> = theirs;
-    for (name, ours) in server.settings.shared() {
-        let Some(theirs) = theirs.get(&name).filter(|theirs| **theirs != ours) else { continue };
-        let line = format!(
-            "the setting {name} is {theirs:?} in aula-cloud-bff.jsonc and {ours:?} in aula-cloud-git-build.jsonc: give \
-             the two files the same value"
-        );
-        let mut different = server.different.lock().unwrap_or_else(PoisonError::into_inner);
-        if !different.contains(&line) {
-            eprintln!("aula-cloud warning: {line}");
-            different.insert(line);
-        }
-    }
 }
 
 /// Says if the database answers: for a probe.
@@ -202,5 +179,9 @@ impl Host for Git {
             eprintln!("aula-cloud error: the push to {}: {}", push.repository, causes(&*failure));
             Vec::new()
         })
+    }
+
+    fn max_file_megabytes(&self) -> NonZeroU32 {
+        self.0.store.settings.now().max_file_megabytes
     }
 }

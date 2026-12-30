@@ -43,6 +43,8 @@ pub mod who {
     pub struct SignedInOrStranger;
     /// Each person who signed in, at a path of no organization.
     pub struct SignedIn;
+    /// An admin of the installation, at a path of no organization. This gives no right in an organization.
+    pub struct InstallationAdmin;
     /// Anyone. The handler gets a person, or a stranger, and answers both.
     pub struct PersonOrStranger;
     /// A person, or anyone when the project of `{address}` is listed and not archived (ADR 25). The handler gets a
@@ -68,6 +70,7 @@ pub enum Who {
     Anyone,
     SignedInOrStranger,
     SignedIn,
+    InstallationAdmin,
     PersonOrStranger,
     PersonOrStrangerIfListed,
     Person,

@@ -4,11 +4,12 @@ use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use aula_cloud_git_build::settings::Settings;
+use aula_cloud_git_build::config::Config;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::Failure;
 use aula_diagnostic::causes;
 use tokio::net::TcpListener;
+use tokio::runtime::Runtime;
 
 const PORT: u16 = 8080;
 
@@ -25,15 +26,22 @@ fn main() -> ExitCode {
     }
 }
 
-#[tokio::main]
-async fn run() -> Result<(), Failure> {
-    let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <settings file>")?;
-    let settings = Settings::read(
+fn run() -> Result<(), Failure> {
+    let runtime = Runtime::new()?;
+    let ended = runtime.block_on(start());
+    // A step of a build that blocks its thread does not keep the process.
+    runtime.shutdown_background();
+    ended
+}
+
+async fn start() -> Result<(), Failure> {
+    let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <config file>")?;
+    let config = Config::read(
         &PathBuf::from(path),
         |name| env::var(name).ok(),
         aula_machine::most_memory(),
     )?;
-    let server = GitBuild::open(settings, PORT).await?;
+    let server = GitBuild::open(config, PORT).await?;
     // Before a push can come.
     let checked = server.follow_git(None).await?;
     let listener = TcpListener::bind(("0.0.0.0", PORT)).await?;

@@ -38,7 +38,7 @@ aula build-cloud <out> --speech-server <url> --language <language> --cloud <orig
 | `--cloud <origin>` | The origin of the install. The program gets each [CDN file](cdn.md) from it. It takes the place of the `cloud` of `aula.json`, so an old commit builds after a change of the host name. |
 | `AULA_CACHE` | [The asset cache](#the-asset-cache) |
 | `TMPDIR` | A folder of this build, for the temporary files |
-| `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own settings](../cloud/install.md#the-settings). |
+| `HOME` | The same folder. The host writes `.config/aula/config.jsonc` in it, with `limits.speechRequestsAtOnce` and `limits.maxMemoryGigabytes` of [its own config](../cloud/install.md#the-config-files). |
 
 The command does this work at the same time. The speech [does not wait for the checks](../adr/79-speech-never-waits-for-the-checks.md):
 

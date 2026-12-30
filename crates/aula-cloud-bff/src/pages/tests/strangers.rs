@@ -148,8 +148,8 @@ pub struct Finance {
 impl Finance {
     pub async fn new() -> Self {
         let install = Install::with(|settings| {
-            settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
-            settings.limits.git_tokens_per_person_per_hour = NonZeroU32::MAX;
+            settings.mcp_tool_calls_per_person_per_hour = MANY;
+            settings.git_tokens_per_person_per_hour = MANY;
         })
         .await;
         Self::of(install).await
@@ -1072,7 +1072,7 @@ impl Finance {
         );
         let project = install.server.store.owner(&org, address).await.unwrap();
         let id = project.and_then(Owner::open).unwrap().id.clone();
-        let repositories = install.git_build.settings.repositories();
+        let repositories = install.git_build.config.repositories();
         let bare = |key: &str| repositories.join(format!("{key}.git"));
         let to = bare(id.key());
         git(&bare(self.project.as_str()), &["push", "-q", to.to_str().unwrap(), "main:main"]);

@@ -101,13 +101,14 @@ pub async fn speech(
         Ok(request) => request,
         Err(error) => return Ok(text(StatusCode::BAD_REQUEST, format_args!("the body: {error}"))),
     };
+    let settings = server.store.settings.now();
     // The voices of aula are free.
     if language_of(&voice).is_none()
-        && let Some(why) = no_speech(server, &person).await?
+        && let Some(why) = no_speech(server, &settings, &person).await?
     {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
-    if let Err(why) = count_sentence(server, &person).await? {
+    if let Err(why) = count_sentence(server, &settings, &person).await? {
         return Ok(text(StatusCode::PAYMENT_REQUIRED, why));
     }
     let (org, person) = (org.id.key().to_owned(), person.id.key().to_owned());

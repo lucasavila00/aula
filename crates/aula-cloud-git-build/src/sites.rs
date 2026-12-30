@@ -12,6 +12,7 @@ use std::io;
 use std::path::Path;
 
 use aula_cloud_build::{BuildFailure, Site, Work};
+use aula_cloud_contract::InstallationSetting;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;
@@ -46,7 +47,7 @@ pub async fn send(
     let texts = missing(bucket, texts).await.map_err(lost)?;
     let plays = missing(bucket, plays).await.map_err(lost)?;
     let (from, all, new) = (out.clone(), built.videos.clone(), plays.clone());
-    let most = server.settings.limits.max_project_media_megabytes.get();
+    let most = server.store.settings.now().max_project_media_megabytes;
     let files = work.blocking(move || {
         let (mut sizes, mut files) = (BTreeMap::new(), Vec::new());
         for video in &all {
@@ -69,10 +70,11 @@ pub async fn send(
         }
         let bytes: u64 =
             sizes.iter().filter(|(name, _)| name.contains('.')).map(|(_, size)| size).sum();
-        if bytes > u64::from(most) * 1_000_000 {
+        if bytes > u64::from(most.get()) * 1_000_000 {
             return Err(BuildFailure::failed(format!(
-                "the clips and the pictures of all the videos of this project have more than {most} MB together \
-                 (maxProjectMediaMegabytes): make them smaller, or move some of the videos to another project"
+                "the clips and the pictures of all the videos of this project have more than {most} MB together: \
+                 make them smaller, or move some of the videos to another project. {}",
+                InstallationSetting::MaxProjectMediaMegabytes.place()
             )));
         }
         Ok(files)
