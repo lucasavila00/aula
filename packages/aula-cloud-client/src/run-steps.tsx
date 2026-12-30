@@ -161,6 +161,7 @@ export function RunSteps({
   const stateAt = (at: number): StepState => (at < steps.length - 1 ? "passed" : LAST[run.state]);
   return (
     <RowsPart
+      level={2}
       title="Steps"
       action={
         <LinkButton variant="ghost" size="sm" href={run.rawLog} target="_blank">

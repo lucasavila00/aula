@@ -538,7 +538,9 @@ export function VideoChanges({
   if (changes == null) {
     return (
       <section aria-label="Changes" className="flex flex-col gap-2">
-        <Text variant="heading">Changes</Text>
+        <Text variant="heading" as="h2">
+          Changes
+        </Text>
         <Text variant="secondary">The changes show when the videos are ready.</Text>
       </section>
     );
@@ -547,7 +549,7 @@ export function VideoChanges({
   return (
     <section aria-label="Changes" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <Text variant="heading">
+        <Text variant="heading" as="h2">
           {changesHeading(base)}
           {codeMode && base.kind === "version" && (
             <>
@@ -562,7 +564,7 @@ export function VideoChanges({
         const videos = changes.videos.filter((video) => video.state === state);
         return (
           videos.length > 0 && (
-            <RowsPart key={state} title={KIND[state].word} count={String(videos.length)}>
+            <RowsPart key={state} level={3} title={KIND[state].word} count={String(videos.length)}>
               <ul>
                 {videos.map((video) => (
                   <VideoRow
@@ -579,7 +581,7 @@ export function VideoChanges({
         );
       })}
       {same.length > 0 && (
-        <ClosedRowsPart title="Unchanged" count={String(same.length)}>
+        <ClosedRowsPart level={3} title="Unchanged" count={String(same.length)}>
           <ul>
             {same.map(({ linkId, title }) => (
               <li key={linkId} className={`wrap-anywhere text-kumo-subtle ${ROW}`}>
@@ -590,7 +592,7 @@ export function VideoChanges({
         </ClosedRowsPart>
       )}
       {changes.project != null && (
-        <RowsPart title="Project">
+        <RowsPart level={3} title="Project">
           <ProjectRows project={changes.project} />
         </RowsPart>
       )}

@@ -693,6 +693,64 @@ test("each kind of change: what the page says, in order", { tag: "@chromium" }, 
   }
 });
 
+test("each title of a page and of its changes is a heading, with the level of its place", async ({ page }) => {
+  const { VideoMoved, NotReady } = changesPages;
+  const pages = {
+    "/authorize": {
+      component: "Authorize",
+      props: { client: "Claude", redirectHost: "claude.ai", local: false, handle: "a" },
+    },
+    "/acme/changes": {
+      component: "Branch",
+      props: { ...branchChanges, bar: { ...branchChanges.bar, codeMode: true } },
+    },
+    "/acme/not-ready": { component: "Branch", props: NotReady?.props ?? {} },
+    "/acme/one-video": { component: "VideoDiff", props: VideoMoved?.props ?? {} },
+  };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(
+      Object.entries(pages).map(([path, { component, props }]) => [path, { component, props: () => props }]),
+    ),
+    () => true,
+  );
+  const main = page.getByRole("main");
+  const titled = (level: number, name: string | RegExp) =>
+    expect(main.getByRole("heading", { level, name })).toHaveCount(1);
+  await page.goto(new URL("/authorize", server.url).href);
+  await titled(1, "Allow Claude to use aula-cloud?");
+  await page.goto(new URL("/acme/changes?tab=changes", server.url).href);
+  await titled(2, /^Changes from version/);
+  await titled(2, /^Code changes from version/);
+  await titled(3, "Changed");
+  await page.goto(new URL("/acme/not-ready?tab=changes", server.url).href);
+  await titled(2, "Changes");
+  await page.goto(new URL("/acme/one-video", server.url).href);
+  await titled(2, /^Changes from/);
+});
+
+test("on a phone, the buttons of each page of an organization are below its title", async ({ page }) => {
+  const pages = {
+    "/acme": { component: "Videos", props: videosManyProjects, button: "New project" },
+    "/acme/people": { component: "People", props: people, button: "Invite" },
+    "/acme/narration": { component: "Narration", props: narration, button: "Ask your agent" },
+  };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    Object.fromEntries(
+      Object.entries(pages).map(([path, { component, props }]) => [path, { component, props: () => props }]),
+    ),
+    () => true,
+  );
+  await page.setViewportSize({ width: 390, height: 800 });
+  for (const [path, { button }] of Object.entries(pages)) {
+    await page.goto(new URL(path, server.url).href);
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    const below = await page.getByRole("main").getByRole("button", { name: button }).first().boundingBox();
+    expect(below?.y ?? 0, path).toBeGreaterThanOrEqual((title?.y ?? 0) + (title?.height ?? Number.NaN));
+  }
+});
+
 test("on a phone, the changes with long titles do not scroll sideways", async ({ page }) => {
   const path = "/acme/projects/demo-videos/drafts/a";
   await using server = await appServer(
