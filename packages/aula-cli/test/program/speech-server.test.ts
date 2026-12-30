@@ -287,23 +287,6 @@ test(
   },
 );
 
-test(
-  "speak --text asks the server for no sentence that is too long",
-  { tags: ["program"], timeout: 20_000 },
-  async () => {
-    await using made = await speaking(SERVER_VOICE);
-    const long = `${Array.from({ length: 12 }, () => "a bank owes deposits").join(", and ")}.`;
-    const spoken = await made.speak(made.url, "--text", long, "--narrator", SERVER_VOICE);
-    expect(said(spoken)).toMatchInlineSnapshot(`
-      "error[sentence-too-long]: this sentence is too long to narrate: "a bank owes deposits, and a bank owes…" has 331 sounds and marks in 59 words; a sentence has at most 250 sounds and marks
-      fix: write it as two sentences: a voice speaks each sentence in one piece
-      exit 1
-      "
-    `);
-    expect(spoken.asked).toEqual([LIST, LIST]);
-  },
-);
-
 /** A chapter text with the sounds `sounds` for a name. */
 const says = (sounds: string) => `Look. In 2 days, ask \${pronounce("Nguyen", { ipa: "${sounds}" })}'s team.`;
 

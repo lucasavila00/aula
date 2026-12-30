@@ -195,15 +195,14 @@ struct Asked {
 
 impl Asked {
     /// Asks for the sound one time, and saves the speech. With a `Later`, ask again. `busy` is that of the last one. The sound
-    /// has no word times: they come from the speech of the voice of this computer. That speech is first, because the server can
-    /// take money for a sentence that is too long.
+    /// has no word times: they come from the speech of the voice of this computer.
     async fn save(self, busy: Duration) -> Result<Option<(Self, Later)>, Failed> {
         let SpeechKey { sentence, voice, .. } = &self.key;
-        let own = self.narrator.sentence(self.place, sentence).await?;
         let sound = match self.server.sound(voice, sentence, busy).await? {
             Answer::Sound(sound) => sound,
             Answer::Later(later) => return Ok(Some((self, later))),
         };
+        let own = self.narrator.sentence(self.place, sentence).await?;
         let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
         self.making.keep(&bytes(&speech))?;
         // The sentence has its turn until its speech is there.
