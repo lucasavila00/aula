@@ -7,7 +7,8 @@ use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Origin, Secrets, ne
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_contract::NarrationLanguage;
-use serde::Deserialize;
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer};
 use url::Url;
 
 use crate::answer::Failure;
@@ -50,7 +51,10 @@ pub struct Config {
     pub oidc_issuer_url: String,
     /// The client of the app at the issuer.
     pub oidc_client_id: String,
-    /// The organization that the server makes at its start, and the first admin of the installation.
+    /// The emails of the admins of the installation, in lower case: one or more.
+    #[serde(deserialize_with = "one_or_more")]
+    pub installation_admins: Vec<String>,
+    /// The organization that the server makes at its start.
     pub seed_org: Seed,
     /// The URL of the git + build server.
     pub git_build_url: Url,
@@ -77,17 +81,16 @@ pub struct Seed {
     pub name: String,
     /// The email of the person who is always an admin of it, in lower case.
     pub org_admin_email: String,
-    /// The email of the person who is always an admin of the installation, in lower case.
-    pub installation_admin_email: String,
 }
 
 impl Config {
     /// The config of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let mut config: Self = config::read(path, &[OF_GIT_BUILD, ON_THE_PAGE])?;
-        let seed = &mut config.seed_org;
-        seed.org_admin_email = seed.org_admin_email.to_lowercase();
-        seed.installation_admin_email = seed.installation_admin_email.to_lowercase();
+        let org_admin = &mut config.seed_org.org_admin_email;
+        for email in config.installation_admins.iter_mut().chain([org_admin]) {
+            *email = email.to_lowercase();
+        }
         Ok(Self {
             secrets: Secrets::read(&variable)?,
             client_secret: necessary(&variable, SECRET)?,
@@ -104,6 +107,15 @@ impl Config {
             s3: self.s3.clone(),
         }
     }
+}
+
+/// The emails of `installationAdmins`. With none, nobody can change the settings.
+fn one_or_more<'de, D: Deserializer<'de>>(file: D) -> Result<Vec<String>, D::Error> {
+    let emails = Vec::deserialize(file)?;
+    if emails.is_empty() {
+        return Err(D::Error::custom("installationAdmins is empty: write one email or more"));
+    }
+    Ok(emails)
 }
 
 /// The secret of the install. One that is short is easy to guess.
@@ -159,18 +171,20 @@ mod tests {
         };
         let seed = set("ana@example.com", "Ana@Example.com").ok().unwrap().seed_org;
         assert_eq!(seed.org_admin_email, "ana@example.com");
-        let seed = set("maria@example.com", "Maria@Example.com").ok().unwrap().seed_org;
-        assert_eq!(seed.installation_admin_email, "maria@example.com");
+        let admins = r#"["maria@example.com"]"#;
+        let read = set(admins, r#"["Maria@Example.com", "ANA@example.com"]"#).ok().unwrap();
+        assert_eq!(read.installation_admins, ["maria@example.com", "ana@example.com"]);
 
         // The two are required. An address cannot be the first part of a path of the app.
         for (from, to, why) in [
             (r#""orgAdminEmail":"#, r#""adminEmail":"#, "unknown field `adminEmail`"),
             (r#""orgAdminEmail": "ana@example.com","#, "", "missing field `orgAdminEmail`"),
             (
-                r#""installationAdminEmail": "maria@example.com","#,
+                r#""installationAdmins": ["maria@example.com"],"#,
                 "",
-                "missing field `installationAdminEmail`",
+                "missing field `installationAdmins`",
             ),
+            (admins, "[]", "installationAdmins is empty: write one email or more"),
             (r#""address": "acme""#, r#""address": "mcp""#, "uses the address mcp itself"),
             (r#""address": "acme""#, r#""address": "A b""#, "address"),
         ] {
@@ -243,7 +257,7 @@ mod tests {
             let path = folder.path().join(example.file_name().unwrap());
             fs::write(&path, file.to_string()).unwrap();
             let error = refusal(&path).unwrap();
-            let why = "only the page Installation settings of the web app has canCreateOrgs, limits.speechDollarsPerPersonPerDay";
+            let why = "only the page Settings of the admin panel has canCreateOrgs, limits.speechDollarsPerPersonPerDay";
             assert!(error.contains(why), "{error}");
         }
     }

@@ -363,20 +363,6 @@ pub struct SetLevel {
     pub q: Option<String>,
 }
 
-/// Makes the person with this email an admin of the installation.
-#[derive(Deserialize, TS)]
-pub struct AddInstallationAdmin {
-    /// The text of the field.
-    pub email: String,
-}
-
-/// The person is then no longer an admin of the installation.
-#[derive(Deserialize, TS)]
-pub struct RemoveInstallationAdmin {
-    /// The id of the person.
-    pub person: String,
-}
-
 /// A way to connect an agent to the app. The settings of the install say which ones the web app shows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -444,7 +430,7 @@ impl InstallationSetting {
     /// The end of the error of a limit: where an admin of the installation changes it.
     #[must_use]
     pub fn place(self) -> String {
-        format!("The page Installation settings has this limit: {}.", self.label())
+        format!("The page Settings of the admin panel has this limit: {}.", self.label())
     }
 }
 
@@ -507,7 +493,8 @@ components! {
     "Narration": NarrationProps,
     "People": PeopleProps,
     "InstallationSettings": InstallationSettingsProps,
-    "InstallationAdmins": InstallationAdminsProps,
+    "InstallationOrgs": InstallationOrgsProps,
+    "InstallationPeople": InstallationPeopleProps,
     "InstallationActivity": InstallationActivityProps,
     "Run": RunProps,
     "Issues": IssuesProps,
@@ -945,7 +932,7 @@ data! {
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
-        /// Whether the signed-in person is an admin of the installation.
+        /// Whether the menu of the profile has the link to the admin panel: the person is an admin of the installation.
         pub installation_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
@@ -1281,10 +1268,6 @@ data! {
     }
     /// Why the server refused the settings of the install: a text for each wrong field.
     pub struct InstallationSettingsErrors(pub BTreeMap<InstallationSetting, String>);
-    /// Why the server refused a new admin of the installation.
-    pub struct EmailErrors {
-        pub email: String,
-    }
     /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
         pub text: String,
@@ -2308,7 +2291,7 @@ data! {
         /// Who set the level. Null: nobody changed it, or the server sets it.
         pub level_set: Option<DoneBy>,
     }
-    /// The tab Settings of the installation.
+    /// The page Settings of the admin panel.
     pub struct InstallationSettingsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2317,22 +2300,41 @@ data! {
         /// Each organization of the installation, in the order of the names.
         pub orgs: Vec<OrgChoice>,
     }
-    /// The tab Admins of the installation.
-    pub struct InstallationAdminsProps {
+    /// The page Organizations of the admin panel.
+    pub struct InstallationOrgsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// In the order of their names.
+        pub orgs: Page<InstallationOrgRow>,
+    }
+    /// An organization of the installation. It names no project: the admin can be no member of it.
+    pub struct InstallationOrgRow {
+        pub name: String,
+        pub address: String,
+        pub members: usize,
+        /// The number of its projects that are not archived.
+        pub projects: usize,
+        /// Its home page. Null: the admin is not a member of it.
+        pub href: Option<String>,
+    }
+    /// The page People of the admin panel.
+    pub struct InstallationPeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
         /// In the order of their emails.
-        pub admins: Vec<InstallationAdminRow>,
+        pub people: Page<InstallationPersonRow>,
     }
-    /// An admin of the installation who signed in one time or more.
-    pub struct InstallationAdminRow {
-        /// A UUID, for `RemoveInstallationAdmin`.
+    /// A person who signed in one time or more.
+    pub struct InstallationPersonRow {
+        /// A UUID.
         pub id: String,
         pub email: String,
-        /// Whether the config of the server names the person: nobody can remove them here.
-        pub forced: bool,
+        /// The names of the organizations of the person.
+        pub orgs: Vec<String>,
+        /// ISO 8601: the last sign-in, in a browser or of an agent. Null: it was before the server kept its time.
+        pub last_sign_in: Option<String>,
     }
-    /// The tab Activity of the installation: what its admins did, newest first.
+    /// The page Activity of the admin panel: what the admins of the installation did, newest first.
     pub struct InstallationActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,

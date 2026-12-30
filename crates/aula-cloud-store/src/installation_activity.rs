@@ -22,16 +22,6 @@ pub enum InstallationAction {
         /// The new value.
         became: String,
     },
-    /// A person who is now an admin of the installation.
-    AdminAdded {
-        /// The email of the person.
-        email: String,
-    },
-    /// A person who is no longer an admin of the installation.
-    AdminRemoved {
-        /// The email of the person.
-        email: String,
-    },
 }
 
 /// Writes the row of an action of `by` on a page. `connection` is the transaction of the action.

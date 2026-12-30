@@ -34,7 +34,7 @@ use url::Url;
 use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{ended, git_config, git_limits, limits, origin, run_of, secrets};
 use crate::config::Config;
-use crate::orgs::tests::seed;
+use crate::orgs::tests::{CARL, MARIA, seed};
 use crate::server::{Server, router};
 use crate::stores::bucket::{TestBucket, place};
 use crate::stores::database::Databases;
@@ -103,6 +103,7 @@ fn config(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Config 
         oidc_issuer_url: "http://issuer.test".to_owned(),
         oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
+        installation_admins: vec![MARIA.to_owned(), CARL.to_owned()],
         seed_org: seed(),
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,

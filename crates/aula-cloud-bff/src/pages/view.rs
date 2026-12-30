@@ -129,7 +129,7 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         draft: None,
         user: person.map(|person| person.email.clone()),
         level: member.map(|member| member.level),
-        installation_admin: person.is_some_and(|person| person.installation_admin),
+        installation_admin: person.is_some_and(|person| server.opens_panel(person)),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
         about: TopBarAbout {

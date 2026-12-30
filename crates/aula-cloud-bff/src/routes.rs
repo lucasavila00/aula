@@ -20,7 +20,8 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::percent_decode_str;
 
 use crate::answer::{Failure, SAME_ORIGIN};
-use crate::levels::{Allowed, InstallationAdmin};
+use crate::installation::InstallationAdmin;
+use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
@@ -86,11 +87,10 @@ impl Routes {
             ANSWER_COMMENT: action_handler(actions::answer_comment),
             SET_LEVEL: action_handler(actions::set_level),
             INSTALLATION_SETTINGS: page_handler(installation_settings::page),
-            INSTALLATION_ADMINS: page_handler(installation::admins),
+            INSTALLATION_ORGS: page_handler(installation::orgs),
+            INSTALLATION_PEOPLE: page_handler(installation::people),
             INSTALLATION_ACTIVITY: page_handler(installation::activity),
             SAVE_INSTALLATION_SETTINGS: action_handler(installation_settings::save),
-            ADD_INSTALLATION_ADMIN: action_handler(installation::add_admin),
-            REMOVE_INSTALLATION_ADMIN: action_handler(installation::remove_admin),
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
@@ -208,7 +208,7 @@ impl Lets<who::InstallationAdmin> for WebApp {
         _: &Params,
     ) -> Result<Let<InstallationAdmin>, Reply> {
         let person = self.person(request).await?.ok_or_else(|| closed(None, request))?;
-        Ok(Let::new(person.into_installation_admin()?))
+        Ok(Let::new(InstallationAdmin::check(&self.server, person)?))
     }
 }
 

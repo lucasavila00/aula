@@ -1,4 +1,4 @@
-//! The settings of the install that an admin changes on the page Installation settings: the row of the table `settings`.
+//! The settings of the install that an admin changes on the page Settings of the admin panel: the row of the table `settings`.
 //!
 //! Each server keeps them in its memory ([`Kept`]) and reads them again each minute. A read of them gives all of
 //! the settings of one moment, so it never sees a part of a change.

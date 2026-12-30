@@ -50,7 +50,8 @@ import type {
   ErrorProps,
   HistoryProps,
   InstallationActivityProps,
-  InstallationAdminsProps,
+  InstallationOrgsProps,
+  InstallationPeopleProps,
   InstallationSettingsProps,
   IssuesProps,
   OpenItems,
@@ -132,7 +133,7 @@ import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
-import { InstallationAdminsList } from "./installation-admins.tsx";
+import { OrgsTable, PeopleTable } from "./installation-lists.tsx";
 import { InstallationSettingsForm } from "./installation-settings.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
@@ -1998,35 +1999,35 @@ function PersonItem({
   );
 }
 
-type InstallationTab = "settings" | "admins" | "activity";
+type PanelTab = "settings" | "orgs" | "people" | "activity";
 
-/** A page of the installation, only for its admins: the title, the tabs, then the content of the tab. */
-function InstallationShell({
+/** A page of the admin panel, which is in no organization: the title of the panel and its tabs, as those of a project, then
+ * the content of the tab. */
+function PanelShell({
   capabilities,
   bar,
   head,
   tab,
-  title,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
   readonly head: PageHead;
-  readonly tab: InstallationTab;
-  readonly title: string;
+  readonly tab: PanelTab;
   readonly children: ReactNode;
 }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader type="Installation" title={title} tag={<PageTag kind="installationAdmin" />} />
-      <PageTabs<InstallationTab>
+      <PageHeader type="Installation" title="Admin panel" />
+      <PageTabs<PanelTab>
         capabilities={capabilities}
-        label="Installation tabs"
+        label="Admin panel tabs"
         current={tab}
         tabs={[
-          { id: "settings", link: { to: "/-/settings" }, label: "Settings" },
-          { id: "admins", link: { to: "/-/settings/admins" }, label: "Admins" },
-          { id: "activity", link: { to: "/-/settings/activity" }, label: "Activity" },
+          { id: "settings", link: { to: "/-/admin" }, label: "Settings" },
+          { id: "orgs", link: { to: "/-/admin/organizations" }, label: "Organizations" },
+          { id: "people", link: { to: "/-/admin/people" }, label: "People" },
+          { id: "activity", link: { to: "/-/admin/activity" }, label: "Activity" },
         ]}
       />
       {children}
@@ -2042,22 +2043,59 @@ export function InstallationSettings({
   orgs,
 }: InstallationSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="settings" title="Settings">
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="settings">
       <InstallationSettingsForm capabilities={capabilities} settings={settings} orgs={orgs} />
-    </InstallationShell>
+    </PanelShell>
   );
 }
 
-export function InstallationAdmins({
+/** Each organization, in the order of the names. */
+export function InstallationOrgs({
   capabilities,
   bar,
   head,
-  admins,
-}: InstallationAdminsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  orgs,
+}: InstallationOrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search organizations",
+    views: ONE_VIEW,
+    only: ["orgs"],
+  });
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="admins" title="Admins">
-      <InstallationAdminsList capabilities={capabilities} admins={admins} />
-    </InstallationShell>
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="orgs">
+      <ListHead search={search} />
+      {orgs.items.length === 0 ? (
+        <EmptyList search={search} what="organization" title="No organization yet" />
+      ) : (
+        <OrgsTable capabilities={capabilities} orgs={orgs.items} words={search.words} />
+      )}
+      <PageControls page={orgs} onCursor={onCursor} />
+    </PanelShell>
+  );
+}
+
+/** Each person who signed in, in the order of their emails. */
+export function InstallationPeople({
+  capabilities,
+  bar,
+  head,
+  people,
+}: InstallationPeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search people",
+    views: ONE_VIEW,
+    only: ["people"],
+  });
+  return (
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="people">
+      <ListHead search={search} />
+      {people.items.length === 0 ? (
+        <EmptyList search={search} what="person" title="No person yet" />
+      ) : (
+        <PeopleTable capabilities={capabilities} people={people.items} words={search.words} />
+      )}
+      <PageControls page={people} onCursor={onCursor} />
+    </PanelShell>
   );
 }
 
@@ -2076,14 +2114,14 @@ export function InstallationActivity({
     only: ["activity"],
   });
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="activity" title="Activity">
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="activity">
       {activity.items.length === 0 ? (
         <EmptyList search={search} what="action" title="No activity yet" />
       ) : (
         <ActivityDays capabilities={capabilities} rows={activity.items} words={[]} />
       )}
       <PageAfterControls page={activity} onCursor={onCursor} />
-    </InstallationShell>
+    </PanelShell>
   );
 }
 
@@ -2952,7 +2990,8 @@ export const pages = {
   Activity,
   Narration,
   InstallationActivity,
-  InstallationAdmins,
+  InstallationOrgs,
+  InstallationPeople,
   InstallationSettings,
   People,
   Issues,

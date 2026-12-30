@@ -2099,7 +2099,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
     // Alice is the admin of the installation.
-    const settings = menu.getByRole("menuitem", { name: "Installation settings" });
+    const panel = menu.getByRole("menuitem", { name: "Admin panel" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2108,11 +2108,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.keyboard.press("ArrowDown");
     }
     await expect(codeMode).toBeFocused();
-    for (const item of [settings, about, signOut]) {
+    for (const item of [panel, about, signOut]) {
       await page.keyboard.press("ArrowDown");
       await expect(item).toBeFocused();
     }
-    for (const item of [about, settings, codeMode]) {
+    for (const item of [about, panel, codeMode]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }
@@ -4075,7 +4075,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
       const reached = new RegExp(
-        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Installation settings has this limit: Builds per hour\\.`,
+        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Settings of the admin panel has this limit: Builds per hour\\.`,
       );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.

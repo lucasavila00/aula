@@ -43,7 +43,7 @@ use url::Url;
 
 use crate::config::{Config, Seed};
 use crate::grants::card_url;
-use crate::orgs::tests::seed;
+use crate::orgs::tests::{MARIA, seed};
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
 use crate::stores::bucket::{TestBucket, key, place};
@@ -253,6 +253,7 @@ impl Install {
             oidc_issuer_url: "http://issuer.test".to_owned(),
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
+            installation_admins: vec![MARIA.to_owned()],
             seed_org: Seed { org_admin_email: ANA.to_owned(), ..seed() },
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
@@ -1054,7 +1055,7 @@ async fn a_person_over_the_limit_of_builds_cannot_push_or_retry() {
         "SELECT to_char((queued_at + interval '1 hour') AT TIME ZONE 'UTC', 'HH24:MI') FROM runs";
     let after: String = sqlx::query_scalar(after).fetch_one(&database).await.unwrap();
     let why = format!(
-        "Build limit reached: 1 build in one hour for {ANA}. Try again after {after} UTC. The page Installation settings has this limit: Builds per hour."
+        "Build limit reached: 1 build in one hour for {ANA}. Try again after {after} UTC. The page Settings of the admin panel has this limit: Builds per hour."
     );
     let runs = async || -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM runs").fetch_one(&database).await.unwrap()
@@ -1529,7 +1530,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
         assert_eq!((status, &refused["isError"]), (StatusCode::OK, &json!(true)));
         let text = refused["content"][0]["text"].as_str().unwrap();
         assert!(text.starts_with(limit), "{text}");
-        let place = format!(" The page Installation settings has this limit: {setting}.");
+        let place = format!(" The page Settings of the admin panel has this limit: {setting}.");
         assert!(text.ends_with(&place), "{text}");
     }
 }

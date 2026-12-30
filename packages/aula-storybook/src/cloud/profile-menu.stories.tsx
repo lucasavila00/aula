@@ -60,7 +60,7 @@ export const CodeModeOn: Story = {
   },
 };
 
-/** With the link to the settings of the installation. */
+/** With the link to the admin panel. */
 export const InstallationAdmin: Story = {
   ...CodeModeOff,
   args: { data: { ...data, installationAdmin: true } },

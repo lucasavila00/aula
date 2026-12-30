@@ -1,4 +1,4 @@
-// The form of the tab Settings of the installation: one card for each group, and one Save for all of them. The server checks each
+// The form of the page Settings of the admin panel: one card for each group, and one Save for all of them. The server checks each
 // field, and a refusal shows at its field.
 import type { Capabilities } from "@beff/diy";
 import { Button, InputGroup, Select, Switch, Text } from "@cloudflare/kumo";
@@ -53,7 +53,7 @@ export function InstallationSettingsForm({
 }: Pick<InstallationSettingsProps, "settings" | "orgs"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
-  const save = useAction(capabilities, "/-/actions/settings/save", {});
+  const save = useAction(capabilities, "/-/admin/actions/settings/save", {});
   /** What the person changed, or null while the form has the saved settings. */
   const [changed, setChanged] = useState<Settings | null | undefined>(null);
   const [errors, setErrors] = useState<InstallationSettingsErrors>({});

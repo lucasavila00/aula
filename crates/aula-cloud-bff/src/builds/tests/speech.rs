@@ -378,7 +378,7 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         }
         let says = async || {
             format!(
-                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}. The page Installation settings has this limit: Speech per {period}.",
+                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}. The page Settings of the admin panel has this limit: Speech per {period}.",
                 minute(again).await
             )
         };

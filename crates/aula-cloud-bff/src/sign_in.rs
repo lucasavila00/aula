@@ -29,8 +29,6 @@ pub struct Person {
     pub email: String,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
-    /// Whether the person is an admin of the installation. This gives no right in an organization.
-    pub installation_admin: bool,
 }
 
 /// What a key of a sign-in gives.
@@ -158,7 +156,7 @@ impl Server {
         id: i64,
     ) -> Result<Option<Row>, Failure> {
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, code_mode, installation_admin, upstream,
+            r#"SELECT person AS "person: PersonId", subject, email, code_mode, upstream,
                  EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!",
                  CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown
                FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person
@@ -172,8 +170,6 @@ impl Server {
             person: Person {
                 sign_in: id,
                 id: row.person,
-                installation_admin: row.installation_admin
-                    || self.is_forced_installation_admin(&row.email),
                 email: row.email,
                 code_mode: row.code_mode,
             },
@@ -259,8 +255,9 @@ impl Started {
         .execute(&mut *database)
         .await?;
         let person = sqlx::query_scalar!(
-            r#"INSERT INTO people (id, email) SELECT person, $3 FROM identities WHERE issuer = $1 AND subject = $2
-               ON CONFLICT (id) DO UPDATE SET email = excluded.email
+            r#"INSERT INTO people (id, email, signed_in_at)
+                 SELECT person, $3, now() FROM identities WHERE issuer = $1 AND subject = $2
+               ON CONFLICT (id) DO UPDATE SET email = excluded.email, signed_in_at = excluded.signed_in_at
                RETURNING id AS "id: PersonId""#,
             issuer,
             self.subject,

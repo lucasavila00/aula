@@ -1,5 +1,5 @@
-//! The settings of the installation, its admins and its activity (`docs/adr/65-two-access-levels.md`). Maria is the admin of
-//! the config file. Ana is an admin of `acme`, and Bruno is a member.
+//! The admin panel: the settings of the installation, its organizations, its people and its activity
+//! (`docs/adr/65-two-access-levels.md`). The config file names Maria and Carl. Ana is an admin of `acme`, and Bruno is a member.
 
 use std::future::pending;
 use std::time::Duration;
@@ -13,11 +13,12 @@ use tokio::time::{sleep, timeout};
 use super::*;
 use crate::orgs::tests::{MARIA, address};
 
-const SETTINGS: &str = "/-/settings";
-const ADMINS: &str = "/-/settings/admins";
-const ACTIVITY: &str = "/-/settings/activity";
+const SETTINGS: &str = "/-/admin";
+const ORGS: &str = "/-/admin/organizations";
+const PEOPLE: &str = "/-/admin/people";
+const ACTIVITY: &str = "/-/admin/activity";
 
-/// The install, with the four people.
+/// The install, with Ana, Bruno and Maria.
 async fn install() -> Install {
     let install = Install::new().await;
     for name in ["bruno", "maria"] {
@@ -27,20 +28,15 @@ async fn install() -> Install {
 }
 
 impl Install {
-    /// The answer to the action `path` of the installation, for the person with the cookie `session`.
-    async fn installation_act(
-        &self,
-        session: &str,
-        path: &str,
-        body: &Value,
-    ) -> (StatusCode, Value) {
-        let request = Request::post(format!("/-/actions/{path}"))
+    /// The answer to **Save** of the settings, for the person with the cookie `session`.
+    async fn save(&self, session: &str, form: &Value) -> (StatusCode, Value) {
+        let request = Request::post("/-/admin/actions/settings/save")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::COOKIE, format!("aula-session={session}"))
             .header(header::CONTENT_TYPE, "application/json")
             .header("x-inertia", "true")
-            .body(Body::from(body.to_string()))
+            .body(Body::from(form.to_string()))
             .unwrap();
         let answer = router(&self.server).oneshot(request).await.unwrap();
         let status = answer.status();
@@ -105,7 +101,7 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
             "canCreateOrgs": true, "agentSetups": ["claudeTeam"], "autoJoinOrg": null,
         }),
     );
-    let saved = install.installation_act("maria", "settings/save", &changed).await;
+    let saved = install.save("maria", &changed).await;
     assert_eq!(saved, (StatusCode::SEE_OTHER, json!(SETTINGS)));
     // The page of a project, the tools and the actions of this server use them at once.
     let form = install.form().await;
@@ -147,7 +143,7 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
             of_maria("changed the setting “Speech per day” from $10 to $12.5"),
         ]
     );
-    install.installation_act("maria", "settings/save", &form).await;
+    install.save("maria", &form).await;
     assert_eq!(install.log_rows().await.len(), 5);
 }
 
@@ -176,13 +172,13 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
         // Another field with a good new value does not change.
         let wrong = with(&form, &json!({ "canCreateOrgs": true }));
         let wrong = with(&wrong, &json!({ field: value }));
-        let (status, page) = install.installation_act("maria", "settings/save", &wrong).await;
+        let (status, page) = install.save("maria", &wrong).await;
         assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(SETTINGS)), "{page}");
         assert_eq!(page["props"]["errors"], json!({ field: why }));
     }
     // Two wrong fields have the two errors.
     let wrong = json!({ "maxFileMegabytes": "x", "speechDollarsPerPersonPerDay": "x" });
-    let (_, page) = install.installation_act("maria", "settings/save", &with(&form, &wrong)).await;
+    let (_, page) = install.save("maria", &with(&form, &wrong)).await;
     let errors = json!({ "maxFileMegabytes": count, "speechDollarsPerPersonPerDay": dollars });
     assert_eq!(page["props"]["errors"], errors);
     assert_eq!(install.server.store.settings.now(), before);
@@ -191,95 +187,116 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_an_admin_of_the_installation_opens_its_pages_and_adds_or_removes_an_admin() {
+async fn only_the_people_of_the_config_file_open_the_admin_panel() {
     let install = install().await;
     let form = install.form().await;
-    let bruno = json!({ "email": " Bruno@example.com" });
-    let remove = |person: &str| json!({ "person": person });
     // Ana is an admin of the organization of `seedOrg`.
-    let refused = async |person: &str| {
-        for path in [SETTINGS, ADMINS, ACTIVITY] {
+    for person in ["ana", "bruno"] {
+        for path in [SETTINGS, ORGS, PEOPLE, ACTIVITY] {
             let (component, props) = install.page_of(person, path).await;
             assert_eq!(component, "Error", "{person} {path}");
             assert_eq!(props["message"], "Only an admin of the installation can open this.");
         }
-        for (path, body) in
-            [("settings/save", &form), ("admins/add", &bruno), ("admins/remove", &remove("maria"))]
-        {
-            let (status, _) = install.installation_act(person, path, body).await;
-            assert_eq!(status, StatusCode::FORBIDDEN, "{person} {path}");
-        }
+        let (status, _) = install.save(person, &form).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{person}");
         assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installationAdmin"], false);
-    };
-    refused("ana").await;
-    refused("bruno").await;
+    }
+    assert_eq!(install.log_rows().await, []);
 
-    let admins = async |person: &str| -> Vec<(String, bool)> {
-        let (_, props) = install.page_of(person, ADMINS).await;
-        let row = |row: &Value| {
-            (row["email"].as_str().unwrap().to_owned(), row["forced"].as_bool().unwrap())
-        };
-        props["admins"].as_array().unwrap().iter().map(row).collect()
-    };
-    let maria = (MARIA.to_owned(), true);
-    assert_eq!(admins("maria").await, std::slice::from_ref(&maria));
-    let errors = async |body: Value| {
-        let (status, mut page) = install.installation_act("maria", "admins/add", &body).await;
-        assert_eq!((status, &page["url"]), (StatusCode::OK, &json!(ADMINS)));
-        page["props"]["errors"]["email"].take()
-    };
-    assert_eq!(
-        errors(json!({ "email": "eva@acme.com" })).await,
-        "Nobody with this email signed in."
-    );
-    assert_eq!(errors(json!({ "email": MARIA })).await, "This person is an admin already.");
-    let to_admins = (StatusCode::SEE_OTHER, json!(ADMINS));
-    assert_eq!(install.installation_act("maria", "admins/add", &bruno).await, to_admins);
-    assert_eq!(errors(bruno.clone()).await, "This person is an admin already.");
-    let of_bruno = ("bruno@example.com".to_owned(), false);
-    assert_eq!(admins("bruno").await, [of_bruno, maria.clone()]);
-    assert_eq!(install.page_of("bruno", "/acme").await.1["bar"]["installationAdmin"], true);
-    // It gives him nothing in the organization.
-    assert_eq!(install.page_of("bruno", "/acme/people").await.0, "Error");
-
-    // Nobody removes the admin of the config file, and a person can remove themselves.
-    let (status, page) = install.installation_act("bruno", "admins/remove", &remove("maria")).await;
-    let why = "The config of the server names this admin (installationAdminEmail).";
-    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
-    let nobody = install.installation_act("bruno", "admins/remove", &remove("nobody")).await;
-    assert_eq!(nobody.0, StatusCode::NOT_FOUND);
-    // Ana is no admin of the installation: nothing changes, and the activity has no row.
-    let ana = install.installation_act("bruno", "admins/remove", &remove("ana")).await;
-    assert_eq!(ana.0, StatusCode::NOT_FOUND);
-    assert_eq!(admins("maria").await.len(), 2);
-    let home = (StatusCode::SEE_OTHER, json!("/"));
-    assert_eq!(install.installation_act("bruno", "admins/remove", &remove("bruno")).await, home);
-    refused("bruno").await;
-    assert_eq!(admins("maria").await, [maria]);
-
-    let row = |person: &str, text: &str| (person.to_owned(), text.to_owned());
-    assert_eq!(
-        install.log_rows().await,
-        [
-            row(
-                "bruno@example.com",
-                "removed bruno@example.com from the admins of the installation"
-            ),
-            row(MARIA, "made bruno@example.com an admin of the installation"),
-        ]
-    );
-    // The log of the organization has none of it.
-    let (_, activity) = install.page("/acme/activity?view=all").await;
-    assert!(!activity.to_string().contains("installation\u{201d}"), "{activity}");
-    assert!(!activity["activity"].to_string().contains("of the installation"), "{activity}");
+    // Each person of the list opens the panel. In an organization, they have only the level of a member.
+    install.sign_in("carl").await;
+    for person in ["maria", "carl"] {
+        assert_eq!(install.page_of(person, SETTINGS).await.0, "InstallationSettings");
+        assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installationAdmin"], true);
+        assert_eq!(install.page_of(person, "/acme/people").await.0, "Error");
+    }
 }
 
-/// The emails of the config file count at each start, and the migration makes nobody else an admin.
+/// The cells of the rows of `list` of a page.
+fn cells(props: &Value, list: &str, names: &[&str]) -> Vec<Value> {
+    let rows = props[list]["items"].as_array().unwrap();
+    rows.iter().map(|row| names.iter().map(|name| row[name].clone()).collect()).collect()
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn another_email_in_the_config_file_names_another_admin() {
+async fn the_admin_panel_lists_each_organization_and_each_person() {
+    let install = install().await;
+    let server = &install.server;
+    let named = |name: &str| Address::parse(name).unwrap();
+    for (at, name) in [("beta", "Beta"), ("cafe", "Café")] {
+        assert!(server.create_org(&address(at), name, &ana()).await.unwrap());
+    }
+    let beta = server.org("beta").await.id;
+    for name in ["secret", "old"] {
+        let made =
+            server.create_project(&beta, &named(name), "Secret plan", Actor::web(&ana())).await;
+        assert!(made.unwrap());
+    }
+    install
+        .sql(
+            "UPDATE projects SET archived_by = 'ana', archived_at = now()
+               WHERE id = (SELECT project FROM project_addresses WHERE address = 'old');
+             UPDATE people SET signed_in_at = '2026-12-18T14:05:00Z' WHERE id = 'ana'",
+        )
+        .await;
+
+    let (component, props) = install.page_of("maria", ORGS).await;
+    assert_eq!(component, "InstallationOrgs");
+    let orgs =
+        |props: &Value| cells(props, "orgs", &["name", "address", "members", "projects", "href"]);
+    let acme = json!(["ACME", "acme", 3, 0, "/acme"]);
+    // Maria is not a member of these: no link. The archived project does not count.
+    let (beta, cafe) = (json!(["Beta", "beta", 1, 1, null]), json!(["Café", "cafe", 1, 0, null]));
+    assert_eq!(orgs(&props), [acme, beta, cafe.clone()]);
+    assert!(!props.to_string().to_lowercase().contains("secret"), "{props}");
+
+    let (component, props) = install.page_of("maria", PEOPLE).await;
+    assert_eq!(component, "InstallationPeople");
+    let people = |props: &Value| cells(props, "people", &["email", "orgs", "lastSignIn"]);
+    let bruno = json!(["bruno@example.com", ["ACME"], null]);
+    let of_ana = json!([ANA, ["ACME", "Beta", "Café"], "2026-12-18T14:05:00.000Z"]);
+    assert_eq!(people(&props), [of_ana.clone(), bruno, json!([MARIA, ["ACME"], null])]);
+
+    // The search reads what a row shows, with no accents and no capital letters.
+    assert_eq!(orgs(&install.page_of("maria", &format!("{ORGS}?q=CAFE")).await.1), [cafe]);
+    assert_eq!(
+        people(&install.page_of("maria", &format!("{PEOPLE}?q=ana+beta")).await.1),
+        [of_ana]
+    );
+    for (path, list) in [(ORGS, "orgs"), (PEOPLE, "people")] {
+        let (_, props) = install.page_of("maria", &format!("{path}?q=nobody")).await;
+        assert_eq!((&props[list]["items"], &props[list]["total"]), (&json!([]), &json!(0)));
+    }
+
+    // The lists have pages.
+    install
+        .sql(
+            "INSERT INTO people (id, email) SELECT 'p' || at, 'p' || at || '@example.com' FROM generate_series(10, 20) AS at;
+             INSERT INTO orgs (id, name) SELECT 'o' || at, 'Org ' || at FROM generate_series(10, 20) AS at;
+             INSERT INTO org_addresses (address, org, main) SELECT 'o' || at, 'o' || at, TRUE FROM generate_series(10, 20) AS at",
+        )
+        .await;
+    let last_orgs = ["Org 17", "Org 18", "Org 19", "Org 20"];
+    let last_people = ["p17@example.com", "p18@example.com", "p19@example.com", "p20@example.com"];
+    for (path, list, name, last) in
+        [(ORGS, "orgs", "name", last_orgs), (PEOPLE, "people", "email", last_people)]
+    {
+        let (_, first) = install.page_of("maria", path).await;
+        assert_eq!((cells(&first, list, &[name]).len(), &first[list]["total"]), (10, &json!(14)));
+        let next = first[list]["nextCursor"].as_str().unwrap();
+        let (_, second) = install.page_of("maria", &format!("{path}?cursor={next}")).await;
+        assert_eq!(cells(&second, list, &[name]), last.map(|name| json!([name])));
+        // A cursor that is not of the list goes to the first page.
+        let (url, _) = install.visit("maria", &format!("{path}?cursor=7&q=1")).await;
+        assert_eq!(url, format!("{path}?q=1"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn another_list_in_the_config_file_names_other_admins() {
     let install = install().await;
     let mut config = install.config();
-    config.seed_org.installation_admin_email = ANA.to_owned();
+    config.installation_admins = vec![ANA.to_owned()];
     let next = web_app(install.folder.path(), OF_AULA);
     let next = Server::open(config, next).await.unwrap();
     let opens = async |person: &str| {
@@ -300,7 +317,7 @@ async fn the_activity_of_the_installation_is_in_pages() {
     let form = install.form().await;
     for builds in 11..23 {
         let form = with(&form, &json!({ "buildsPerPersonPerHour": builds.to_string() }));
-        install.installation_act("maria", "settings/save", &form).await;
+        install.save("maria", &form).await;
     }
     let texts = |props: &Value| {
         let rows = props["activity"]["items"].as_array().unwrap();
@@ -323,7 +340,7 @@ async fn the_activity_says_which_of_two_organizations_with_one_name_new_people_j
     let orgs = props["orgs"].as_array().unwrap();
     let id = &orgs.iter().find(|org| org["address"] == "other").unwrap()["id"];
     let form = with(&props["settings"], &json!({ "autoJoinOrg": id }));
-    install.installation_act("maria", "settings/save", &form).await;
+    install.save("maria", &form).await;
     let text = "changed the setting “New people join” from ACME (acme) to ACME (other)";
     assert_eq!(install.log_rows().await, [(MARIA.to_owned(), text.to_owned())]);
 }

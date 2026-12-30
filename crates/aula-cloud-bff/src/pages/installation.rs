@@ -1,34 +1,58 @@
-//! The tabs Admins and Activity of the installation. `installation_settings.rs` has the tab Settings.
+//! The pages Organizations, People and Activity of the admin panel. `installation_settings.rs` has the page Settings.
 
 use aula_cloud_contract::{
-    AddInstallationAdmin, CursorQuery, EmailErrors, INSTALLATION_ADMINS, InstallationActivityProps,
-    InstallationAdminsProps, RemoveInstallationAdmin, TopBarData, TopBarUp,
+    CursorQuery, InstallationActivityProps, InstallationOrgsProps, InstallationPeopleProps,
+    ListQuery, PageHead, TopBarData, TopBarUp,
 };
-use aula_inertia::{Reply, Request, page_again, redirect};
+use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{bar_of_no_org, page_head, root};
-use crate::levels::InstallationAdmin;
+use crate::installation::InstallationAdmin;
 use crate::paging::at_url;
+use crate::search::words_of;
 use crate::server::Server;
 
-/// The top bar of the pages of the installation: they are below the organizations of the person.
-pub fn bar_of_installation(server: &Server, admin: &InstallationAdmin) -> TopBarData {
+/// The top bar of the pages of the admin panel: they are below the organizations of the person.
+pub fn bar_of_panel(server: &Server, admin: &InstallationAdmin) -> TopBarData {
     let up = Some(TopBarUp { project: None, href: root(), level: None });
     TopBarData { up, ..bar_of_no_org(server, Some(&admin.person)) }
 }
 
-pub async fn admins(
+/// The head of the page `title` of the admin panel.
+pub fn head_of_panel(title: &str) -> PageHead {
+    page_head(&[title, "Admin panel"])
+}
+
+pub async fn orgs(
     app: WebApp,
     admin: InstallationAdmin,
-    _: Request,
+    request: Request,
     (): (),
+    ListQuery { q, cursor }: ListQuery,
+) -> Result<InstallationOrgsProps, Reply> {
+    let words = words_of(q.as_deref());
+    let orgs = app.server.installation_orgs(&admin, &words, cursor.as_deref()).await?;
+    Ok(InstallationOrgsProps {
+        bar: bar_of_panel(&app.server, &admin),
+        head: head_of_panel("Organizations"),
+        orgs: at_url(&request, orgs, |page| page.previous_cursor.as_ref())?,
+    })
+}
+
+pub async fn people(
+    app: WebApp,
+    admin: InstallationAdmin,
+    request: Request,
     (): (),
-) -> Result<InstallationAdminsProps, Reply> {
-    Ok(InstallationAdminsProps {
-        bar: bar_of_installation(&app.server, &admin),
-        head: page_head(&["Installation admins"]),
-        admins: app.server.installation_admins(&admin).await?,
+    ListQuery { q, cursor }: ListQuery,
+) -> Result<InstallationPeopleProps, Reply> {
+    let words = words_of(q.as_deref());
+    let people = app.server.installation_people(&admin, &words, cursor.as_deref()).await?;
+    Ok(InstallationPeopleProps {
+        bar: bar_of_panel(&app.server, &admin),
+        head: head_of_panel("People"),
+        people: at_url(&request, people, |page| page.previous_cursor.as_ref())?,
     })
 }
 
@@ -41,33 +65,8 @@ pub async fn activity(
 ) -> Result<InstallationActivityProps, Reply> {
     let activity = app.server.installation_activity(&admin, query.cursor.as_deref()).await?;
     Ok(InstallationActivityProps {
-        bar: bar_of_installation(&app.server, &admin),
-        head: page_head(&["Installation activity"]),
+        bar: bar_of_panel(&app.server, &admin),
+        head: head_of_panel("Activity"),
         activity: at_url(&request, activity, |page| page.previous_cursor.as_ref())?,
     })
-}
-
-pub async fn add_admin(
-    app: WebApp,
-    admin: InstallationAdmin,
-    _: Request,
-    body: AddInstallationAdmin,
-) -> Result<Reply, Reply> {
-    let back = INSTALLATION_ADMINS.href(&(), &());
-    Ok(match app.server.add_installation_admin(&admin, &body.email).await? {
-        Ok(()) => redirect(back),
-        Err(email) => page_again(back, &EmailErrors { email }),
-    })
-}
-
-/// A person who removes themselves goes to the page that they can still open.
-pub async fn remove_admin(
-    app: WebApp,
-    admin: InstallationAdmin,
-    _: Request,
-    body: RemoveInstallationAdmin,
-) -> Result<Reply, Reply> {
-    app.server.remove_installation_admin(&admin, &body.person).await?;
-    let is_self = admin.person.id.key() == body.person;
-    Ok(redirect(if is_self { root() } else { INSTALLATION_ADMINS.href(&(), &()) }))
 }

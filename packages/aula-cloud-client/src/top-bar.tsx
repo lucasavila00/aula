@@ -8,7 +8,7 @@
 // When the line is short of space, the project goes away first, then the text of the state (its dot stays), and then the
 // name of the nearest level is cut. On a phone, the name of a draft is not in the bar but in the line below it
 // (`DraftLine` of pages.tsx), where it has space. The buttons always stay. The avatar opens the profile menu: who is signed in, the Appearance
-// (automatic, light or dark), Code mode, the settings of the installation for its admins, About
+// (automatic, light or dark), Code mode, the admin panel for the admins of the installation, About
 // (about-dialog.tsx) and sign out.
 
 import { Button, DropdownMenu, LinkButton } from "@cloudflare/kumo";
@@ -267,8 +267,8 @@ function Profile({
             )}
             {data.org != null && <DropdownMenu.Separator />}
             {data.installationAdmin && (
-              <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/settings" />}>
-                Installation settings
+              <DropdownMenu.LinkItem render={<InertiaLink capabilities={capabilities} to="/-/admin" />}>
+                Admin panel
               </DropdownMenu.LinkItem>
             )}
             <DropdownMenu.Item onClick={onAbout}>About</DropdownMenu.Item>

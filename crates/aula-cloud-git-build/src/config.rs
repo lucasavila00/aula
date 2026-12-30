@@ -19,6 +19,7 @@ pub const OF_BFF: Elsewhere = Elsewhere {
         "appUrl",
         "cdnUrl",
         "gitBuildUrl",
+        "installationAdmins",
         "oidcClientId",
         "oidcIssuerUrl",
         "s3",

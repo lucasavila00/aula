@@ -33,25 +33,6 @@ pub struct Allowed {
     _checked: (),
 }
 
-/// An admin of the installation, for one request: the proof of the check. It gives no right in an organization. Only
-/// [`Person::into_installation_admin`] makes it.
-pub struct InstallationAdmin {
-    pub person: Person,
-    /// Private, so that no other file makes the proof.
-    _checked: (),
-}
-
-impl Person {
-    /// `Err` is the answer 403.
-    pub fn into_installation_admin(self) -> Result<InstallationAdmin, Reply> {
-        if !self.installation_admin {
-            let why = "Only an admin of the installation can open this.";
-            return Err(failure(StatusCode::FORBIDDEN, why));
-        }
-        Ok(InstallationAdmin { person: self, _checked: () })
-    }
-}
-
 /// What a person can read in an organization. The level is that of this request: a person who is no longer an admin reads no archived
 /// project at the next one.
 pub struct Reader {

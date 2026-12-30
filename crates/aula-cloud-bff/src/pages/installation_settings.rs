@@ -1,4 +1,4 @@
-//! The tab Settings of the installation: what an admin changes with no restart. `aula_cloud_store::settings` has the row.
+//! The page Settings of the admin panel: what an admin changes with no restart. `aula_cloud_store::settings` has the row.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
@@ -14,10 +14,9 @@ use aula_contract::Dollars;
 use aula_inertia::{Reply, Request, page_again, redirect};
 
 use super::WebApp;
-use super::installation::bar_of_installation;
-use super::view::page_head;
+use super::installation::{bar_of_panel, head_of_panel};
 use crate::answer::Failure;
-use crate::levels::InstallationAdmin;
+use crate::installation::InstallationAdmin;
 use crate::server::Server;
 
 /// The largest number of a field.
@@ -41,8 +40,8 @@ pub async fn page(
         address: address.to_string(),
     };
     Ok(InstallationSettingsProps {
-        bar: bar_of_installation(server, &admin),
-        head: page_head(&["Installation settings"]),
+        bar: bar_of_panel(server, &admin),
+        head: head_of_panel("Settings"),
         settings: form_of(settings),
         orgs: server.all_orgs().await?.into_iter().map(choice).collect(),
     })

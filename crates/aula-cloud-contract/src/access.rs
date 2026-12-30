@@ -43,7 +43,7 @@ pub mod who {
     pub struct SignedInOrStranger;
     /// Each person who signed in, at a path of no organization.
     pub struct SignedIn;
-    /// An admin of the installation, at a path of no organization. This gives no right in an organization.
+    /// An admin of the installation, at a path of the admin panel. The right opens only this panel.
     pub struct InstallationAdmin;
     /// Anyone. The handler gets a person, or a stranger, and answers both.
     pub struct PersonOrStranger;

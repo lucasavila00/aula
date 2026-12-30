@@ -8,6 +8,7 @@ use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::config::Secrets;
 use aula_cloud_store::database::open;
+use aula_cloud_store::installation_activity::InstallationAction;
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::stored::SITES;
@@ -333,6 +334,45 @@ fn wrong<T>(tried: Result<T, Refused>) -> String {
 /// The secrets of the Postgres and the S3 server of the tests.
 fn secrets() -> Secrets {
     Secrets { password: password(), key: key() }
+}
+
+/// A changed setting, and an admin that another one added and removed.
+#[tokio::test]
+async fn the_activity_of_the_installation_keeps_the_admins_that_it_named() {
+    let databases = Databases::new().await;
+    let url = databases.url("059");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(12, &mut old).await.unwrap();
+    let rows = r#"
+        INSERT INTO people (id, email, installation_admin) VALUES ('ana', 'ana@example.com', TRUE);
+        INSERT INTO installation_activity (at, person, action) VALUES
+          ('2026-12-28', 'ana', '{"kind":"settingChanged","setting":"Builds per hour","was":"30","became":"40"}'),
+          ('2026-12-29', 'ana', '{"kind":"adminAdded","email":"bruno@example.com"}'),
+          ('2026-12-30', 'ana', '{"kind":"adminRemoved","email":"bruno@example.com"}');
+    "#;
+    sqlx::raw_sql(rows).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let actions = "SELECT action FROM installation_activity ORDER BY id";
+    let actions: Vec<Json<InstallationAction>> =
+        sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
+    let text = |Json(action): &Json<InstallationAction>| {
+        let InstallationAction::SettingChanged { setting, was, became } = action;
+        format!("{setting}: {was}, {became}")
+    };
+    assert_eq!(
+        actions.iter().map(text).collect::<Vec<_>>(),
+        [
+            "Builds per hour: 30, 40",
+            "bruno@example.com is an admin of the installation: off, on",
+            "bruno@example.com is an admin of the installation: on, off",
+        ]
+    );
+    // Nobody knows when Ana signed in.
+    let known = "SELECT count(signed_in_at) FROM people";
+    let known: i64 = sqlx::query_scalar(known).fetch_one(&database).await.unwrap();
+    assert_eq!(known, 0);
 }
 
 /// The values of the migration: those of the example files of the release before.
