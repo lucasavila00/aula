@@ -10,8 +10,8 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_compression::tokio::bufread::GzipDecoder;
-use aula_cloud_s2s_contract::{EMAIL, Exchange, PERSON, Service, Step};
 use aula_cloud_values::git::{CommitId, RepositoryId};
+use aula_cloud_values::s2s::{EMAIL, Exchange, PERSON, Service, Step};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};

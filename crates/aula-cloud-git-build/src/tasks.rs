@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use aula_cloud_build::BuildFailure;
+use crate::runner::BuildFailure;
 use aula_cloud_store::Failure;
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::tasks::TaskKind;

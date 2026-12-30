@@ -18,7 +18,6 @@ aula-media.workspace = true
 aula-scene.workspace = true
 aula-sound.workspace = true
 aula-timing.workspace = true
-aula-texture.workspace = true
 serde_json.workspace = true
 
 [lints]

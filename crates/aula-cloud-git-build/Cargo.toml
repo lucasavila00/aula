@@ -9,29 +9,35 @@ license.workspace = true
 
 [dependencies]
 aula-cdn.workspace = true
-aula-cloud-build.workspace = true
 aula-cloud-contract.workspace = true
-aula-cloud-s2s-contract.workspace = true
 aula-cloud-store.workspace = true
 aula-cloud-values.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-git-server.workspace = true
 aula-narration.workspace = true
-aula-project-rules.workspace = true
 aula-voices.workspace = true
 cached-dag.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+cap-std = "4"
 chrono = { version = "0.4", default-features = false, features = ["alloc"] }
+flate2.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+rustix = { version = "1", features = ["process"] }
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
+ssri = "9"
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
-tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 url = { version = "2", features = ["serde"] }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["query"] }
 
 [lints]
 workspace = true

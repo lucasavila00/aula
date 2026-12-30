@@ -1,4 +1,4 @@
-//! The pictures of a scene, as textures (`aula-texture`, #896): each one is a PNG, JPEG, WebP
+//! The pictures of a scene, as textures (`aula_scene::texture`, #896): each one is a PNG, JPEG, WebP
 //! or GIF file (its first frame) or an SVG file. The player decodes them when it loads the
 //! scene. Before the first frame at a size of the output, it plans the texture of each picture
 //! from the scene (the largest size on screen) and makes it with its mip chain. Then each draw
@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use aula_scene::SceneView;
-use aula_texture::{Source, Texture, pick, plan};
+use aula_scene::texture::{Source, Texture, pick, plan};
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{BlendMode, Compose, Extend, ImageQuality, ImageSampler, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext};
@@ -131,7 +131,7 @@ impl Pictures {
 }
 
 /// A level of a texture as a pixmap of vello_cpu (the same premultiplied RGBA bytes).
-pub(crate) fn pixmap(level: aula_texture::Level) -> Pixmap {
+pub(crate) fn pixmap(level: aula_scene::texture::Level) -> Pixmap {
     let side = |n: u32| u16::try_from(n).unwrap_or(u16::MAX);
     let mut out = Pixmap::new(side(level.width), side(level.height));
     out.data_as_u8_slice_mut().copy_from_slice(&level.pixels);
@@ -557,15 +557,17 @@ mod tests {
     #[test]
     fn a_png_and_an_svg_of_the_same_picture_with_the_same_draws_have_the_same_plan() {
         let svg = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
-        let drawn =
-            aula_texture::svg::rasterize(&aula_texture::svg::parse(LOGO).unwrap(), (320, 160));
+        let drawn = aula_scene::texture::svg::rasterize(
+            &aula_scene::texture::svg::parse(LOGO).unwrap(),
+            (320, 160),
+        );
         let mut big = Pixmap::new(320, 160);
         big.data_as_u8_slice_mut().copy_from_slice(drawn.data());
         let png = big.into_png().expect("encodes");
         let raster = Player::of(&moving(&png, "image/png", (80, 40), 2.0)).expect("loads");
         let plans = |p: &Player| {
             let scene = p.scene();
-            [1.0, 1.5, 2.25].map(|s| aula_texture::plan(&scene, s))
+            [1.0, 1.5, 2.25].map(|s| aula_scene::texture::plan(&scene, s))
         };
         assert_eq!(plans(&svg), plans(&raster));
         assert_eq!(plans(&svg)[1][0].map(|p| (p.width, p.height)), Some((240, 120)));
@@ -575,7 +577,7 @@ mod tests {
     fn a_picture_that_needs_more_than_the_side_limit_gets_the_limit() {
         let player = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 120.0)).expect("loads");
         let scene = player.scene();
-        let plan = aula_texture::plan(&scene, 1.0)[0].expect("shows");
+        let plan = aula_scene::texture::plan(&scene, 1.0)[0].expect("shows");
         assert_eq!((plan.width, plan.height), (8192, 4800));
         assert!(plan.needed[0] > 9599.0, "{plan:?}");
     }
@@ -589,7 +591,7 @@ mod tests {
     #[test]
     fn an_svg_at_scale_4_is_an_exact_rasterization_at_that_size() {
         // The diagram at 4 times its size, at its place: the frame is resvg's picture at that size.
-        let tree = aula_texture::svg::parse(DIAGRAM).unwrap();
+        let tree = aula_scene::texture::svg::parse(DIAGRAM).unwrap();
         let size = tree.size();
         let own = (size.width() as u32, size.height() as u32);
         let frame = (own.0 * 4, own.1 * 4);
@@ -597,7 +599,7 @@ mod tests {
             .expect("loads")
             .frame(0)
             .to_vec();
-        let exact = aula_texture::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
+        let exact = aula_scene::texture::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
         // The exact picture over the black frame.
         let over: Vec<u8> =
             exact.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();

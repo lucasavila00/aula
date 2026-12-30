@@ -1,10 +1,10 @@
 //! Each row of the table of the routes (`aula-cloud-contract/src/routes.rs`), through the router: its link, and who can
 //! ask, and who can keep the answer.
 
+use aula_cloud_contract::inertia::{Cache, Kind, Route};
 use aula_cloud_contract::*;
 use aula_cloud_values::Role;
 use aula_contract::PLAYER_FOLDER;
-use aula_inertia::{Cache, Kind, Route};
 use axum::http::Method;
 use serde::Serialize;
 use serde::de::DeserializeOwned;

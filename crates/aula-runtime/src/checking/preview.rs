@@ -5,12 +5,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_check::preview::preview_end;
+use aula_check::project_rules::paths::resolve;
 use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::CheckEnd;
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
-use aula_project_rules::paths::resolve;
 use aula_timing::ChapterText;
 use cached_dag::in_order;
 

@@ -17,6 +17,8 @@
 //! | `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 //! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 //!
+//! `link_id` has the form of a link id in an `aula.json`, and the fix of a wrong one: the CLI and the host both give this fix.
+//!
 //! `typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
 //!
 //! # Change a record
@@ -29,6 +31,7 @@
 pub mod aula_json;
 mod dollars;
 mod drawn_frames;
+pub mod link_id;
 mod max_memory;
 pub mod settings_file;
 mod sound_list;

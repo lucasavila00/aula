@@ -56,7 +56,7 @@ impl Server {
                 .build()?,
             url: config.git_build_url.clone(),
             token: store.s2s_token().await?,
-            contract: aula_cloud_s2s_contract::contract(),
+            contract: aula_cloud_values::s2s::contract(),
         };
         // The last step: a server that cannot start does not change the config of the git + build server.
         config.shared().write(&store.database).await?;

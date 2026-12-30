@@ -3,7 +3,7 @@
 //!
 //! It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
 //! server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
-//! the frontend server, with the calls of `crates/aula-cloud-s2s-contract`: a browser, a git client and an agent never
+//! the frontend server, with the calls of `aula_cloud_values::s2s`: a browser, a git client and an agent never
 //! reach it. The library is only for the tests of the frontend server, which start it.
 //!
 //! # Run it
@@ -32,7 +32,7 @@
 //! cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 //! compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the
 //! work of one run, and the one function that writes its end. `tasks.rs` gives the work to the code of the kind. `making.rs`
-//! makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
+//! makes the site of a build with `runner.rs`, which has no database and no queue, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
 //! download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
 //! `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 //! `own_voices.rs` speaks the voices of aula for them.
@@ -44,7 +44,8 @@
 //!
 //! # Tests
 //!
-//! The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
+//! The tests of a server are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an
+//! agent do. `tests/build.rs` tests a build with no server. It starts `target/aula`: run `pnpm build:aula` first.
 
 use std::fs::{self, File, TryLockError};
 use std::io;
@@ -52,7 +53,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use aula_cloud_build::{Install, Work};
+use crate::runner::{Install, Work};
 use aula_cloud_store::settings::EVERY;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::{Failure, Store, open_database};
@@ -76,6 +77,7 @@ mod players;
 mod project_git;
 mod pushes;
 pub mod queue;
+pub mod runner;
 mod running;
 mod s2s;
 mod sites;
@@ -161,7 +163,7 @@ impl GitBuild {
         let cache = config.builds_folder.join("cache");
         fs::create_dir_all(&cache)?;
         let install = Install {
-            http: aula_cloud_build::client().build()?,
+            http: crate::runner::client().build()?,
             registry: config.npm_registry_url.clone(),
             programs,
             app: shared.app_url.root.clone(),
@@ -182,7 +184,7 @@ impl GitBuild {
             speech,
             own_voices: Arc::new(own_voices),
             store,
-            contract: aula_cloud_s2s_contract::contract(),
+            contract: aula_cloud_values::s2s::contract(),
             token,
             pending,
             git: ProjectGit::new(repositories.clone()),

@@ -1,5 +1,5 @@
 //! The calls to the git + build server (`crates/aula-cloud-git-build`): the reads of git, a new repository, Publish, the
-//! close of a draft, the first build of a commit, and the speech. `crates/aula-cloud-s2s-contract` has their types.
+//! close of a draft, the first build of a commit, and the speech. `aula_cloud_values::s2s` has their types.
 //!
 //! Each other action on a build is only its row (`builds.rs`). When the other server does not answer, or has other
 //! calls or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
@@ -7,12 +7,12 @@
 
 use std::time::Duration;
 
-use aula_cloud_s2s_contract::{
+use aula_cloud_store::projects::ProjectId;
+use aula_cloud_values::git::CommitId;
+use aula_cloud_values::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, EMAIL, PERSON, Publish,
     READ_FILE, ReadFile, SpeechAnswer, SpeechRefusal,
 };
-use aula_cloud_store::projects::ProjectId;
-use aula_cloud_values::git::CommitId;
 use aula_contract::{Dollars, SPEECH_COST};
 use aula_diagnostic::causes;
 use axum::body::Body;

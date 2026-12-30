@@ -16,8 +16,8 @@ use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::runner::Install;
 use aula_cdn::HostedFile;
-use aula_cloud_build::Install;
 use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
 use aula_narration::lexicon::FrontEnd;

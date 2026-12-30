@@ -40,6 +40,6 @@ jobs:
           pnpm exec vitest run packages/aula-cli/test/program/export.test.ts packages/aula-cli/test/program/prebuilt.test.ts
           -t "export writes a video with the voice, the frames and the captions|the same sound on each computer"
         timeout-minutes: 2
-      # The socket, the open files and the build id of a daemon are different on macOS (crates/aula-daemon).
+      # The socket, the open files and the build id of a daemon are different on macOS (crates/aula-runtime/src/daemon.rs).
       - run: pnpm exec vitest run packages/aula-cli/test/program/daemon.test.ts
         timeout-minutes: 2

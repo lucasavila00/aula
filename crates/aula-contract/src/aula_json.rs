@@ -91,6 +91,15 @@ impl AulaJson {
     }
 }
 
+/// A problem of a module or of a link id that an `aula.json` names. It stops only a command that uses this part.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartProblem {
+    /// The path of the part in the file: `playlists/0/videos/1/thumbnail`.
+    pub part: String,
+    /// The problem, at its place.
+    pub problem: Diagnostic,
+}
+
 /// The fields of the `aula.json` `shown` from its `text`, which is `None` when the file cannot be read.
 ///
 /// # Errors

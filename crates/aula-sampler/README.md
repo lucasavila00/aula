@@ -39,7 +39,7 @@ The header of a loaded scene, read here so that no caller reads the offsets of i
   the address of the SHA-256 of its file (32 bytes). A scene does not have the files of its
   pictures: the caller keeps them by their hash.
 
-The textures of the pictures (`aula-texture`, #896), with the same code as the export:
+The textures of the pictures (`aula_scene::texture`, #896), with the same code as the export:
 
 - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
   output of `scale` pixels for each pixel of the scene. `planned(i)` is the size of picture

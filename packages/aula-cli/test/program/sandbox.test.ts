@@ -1,5 +1,5 @@
 // `--isolation sandbox`: what the code of a project that a person does not trust can use.
-// crates/aula-daemon/tests/watch.rs tests the limits of the memory and the time.
+// crates/aula-runtime/tests/daemon/watch.rs tests the limits of the memory and the time.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 

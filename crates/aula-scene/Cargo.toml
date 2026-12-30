@@ -1,6 +1,6 @@
 [package]
 name = "aula-scene"
-description = "A chapter run as aula's own scene: the recorder, the binary form, and the sampler of frame k to draw commands."
+description = "A chapter run as aula's own scene: the recorder, the binary form, the sampler of frame k to draw commands, and the textures of its pictures."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,11 @@ aula-stage.workspace = true
 aula-timing.workspace = true
 sha2.workspace = true
 flate2.workspace = true
+gif = { version = "0.14", default-features = false, features = ["std"] }
+image-webp = "0.2"
+jpeg-decoder = { version = "0.3", default-features = false }
+png = "0.18"
+resvg.workspace = true
 
 [dev-dependencies]
 aula-mobject = { path = "../aula-mobject", features = ["test-support"] }

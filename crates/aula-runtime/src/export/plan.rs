@@ -289,7 +289,7 @@ fn shown_clips(clock: &Clock, chapter: &VideoChapter) -> Vec<ShownClip> {
 ///
 /// It is not the path of an MP4 file.
 pub fn mp4_file(cwd: &str, out: &str) -> Result<String, Diagnostic> {
-    let file = aula_project_rules::paths::resolve(cwd, out);
+    let file = aula_check::project_rules::paths::resolve(cwd, out);
     if file.ends_with(".mp4") {
         return Ok(file);
     }

@@ -1,12 +1,12 @@
 //! The people of an organization: the tables `members` and `invitations`, and the page that lists them. `orgs.rs` writes a row
 //! when a person joins or leaves.
 
+use aula_cloud_contract::inertia::{Reply, failure};
 use aula_cloud_contract::{Page, PersonRow};
 use aula_cloud_store::activity::{Action, record_of_org};
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::done_by;
 use aula_cloud_values::Role;
-use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use sqlx::Result;
 

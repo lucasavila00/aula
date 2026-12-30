@@ -3,12 +3,12 @@
 //!
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
+use aula_cloud_contract::inertia::{Reply, failure};
 use aula_cloud_contract::{ActivityRow, InstallOrgRow, InstallPersonRow, Page, PageAfter};
 use aula_cloud_store::install_activity::InstallAction;
 use aula_cloud_store::iso;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_values::Platform;
-use aula_inertia::{Reply, failure};
 use axum::http::StatusCode;
 use sqlx::types::Json;
 

@@ -280,7 +280,7 @@
 //!   (`split("")` on a text of 268 million characters).
 //!
 //! So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
-//! `watch` of [`aula-daemon`](../aula-daemon).
+//! `watch` of [`daemon`](src/daemon.rs).
 //!
 //! ## The cores and the memory
 //!
@@ -372,6 +372,7 @@ mod chapters;
 mod checking;
 mod clips;
 pub mod command;
+pub mod daemon;
 mod draw;
 mod drawing;
 mod entropy;
@@ -425,7 +426,7 @@ pub use alone::host_call;
 pub use export_cloud::{ExportCloud, export_cloud};
 pub use files::{Disk, Files, Folders, Kind, ReadSeek};
 pub use host::Either;
-pub use hosted::{asset_cache, cdn_files, hosted_origin};
+pub use hosted::{asset_cache, cdn_files};
 pub use kept::{Kept, RunStop};
 pub use music::music;
 pub use player::write_player;

@@ -7,14 +7,14 @@
 
 use std::sync::Arc;
 
+use aula_cloud_contract::inertia::{
+    Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
+    page_handler,
+};
 use aula_cloud_contract::{Credential, Handlers, cache, who};
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use aula_cloud_values::Visibility;
-use aula_inertia::{
-    Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
-    page_handler,
-};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
@@ -155,7 +155,7 @@ impl Routes {
             return Ok(answer);
         }
         let reply = failure(StatusCode::NOT_FOUND, "not found");
-        Ok(aula_inertia::answer(&self.web_app, &asked, reply).await?)
+        Ok(aula_cloud_contract::inertia::answer(&self.web_app, &asked, reply).await?)
     }
 }
 

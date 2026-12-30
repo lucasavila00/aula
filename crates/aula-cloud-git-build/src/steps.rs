@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use aula_cloud_build::text;
+use crate::runner::text;
 use aula_cloud_store::log::{Log, QUEUE};
 use aula_cloud_store::stored::StepTime;
 use aula_contract::Finding;

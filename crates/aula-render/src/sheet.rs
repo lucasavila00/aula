@@ -1,7 +1,7 @@
 //! Contact sheets: review stills tiled with their names.
 
 use aula_mobject::{PIXEL_HEIGHT, PIXEL_WIDTH, SCALE, UL};
-use aula_texture::Level;
+use aula_scene::texture::Level;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{BezPath, Rect};
 use vello_cpu::{Pixmap, RenderContext, Resources};

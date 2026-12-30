@@ -9,12 +9,12 @@ use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use aula_diagnostic::Diagnostic;
-use aula_media::{Clip, extension, is_asset_file, probe_clip};
-use aula_project_rules::modules::{
+use aula_check::project_rules::modules::{
     is_code_file, is_known_file, is_relative, missing_file, outside_file, unknown_file,
 };
-use aula_project_rules::paths::{relative, resolve};
+use aula_check::project_rules::paths::{relative, resolve};
+use aula_diagnostic::Diagnostic;
+use aula_media::{Clip, extension, is_asset_file, probe_clip};
 use sha2::{Digest as _, Sha256};
 
 use super::once::Once;
