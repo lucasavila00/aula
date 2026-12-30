@@ -9,7 +9,6 @@ use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
-use aula_site::stems;
 use aula_sound::mix::{ChapterMix, Sound};
 use aula_sound::music::{Bed, Chapter, Ducks, Mix, Take};
 use aula_timing::timeline::{ChapterTimeline, sounds};
@@ -46,7 +45,7 @@ pub fn bed_of(
     let stem = |(file, path): &(PinnedFile, PathBuf)| {
         let wav = read(files, &path.to_string_lossy());
         let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-        let samples = stems::samples(&wav, &file.name);
+        let samples = aula_music_library::samples(&wav, &file.name);
         samples.and_then(|samples| Take::of_stem(&samples)).map_err(music_error)
     };
     let stems = stems.iter().map(stem).collect::<Result<_, _>>()?;
@@ -169,7 +168,7 @@ impl Checking {
         &self,
         SnapshotMusic { track, seed }: &SnapshotMusic,
     ) -> Result<Arc<Music>, Failed> {
-        let pinned = stems::pick(track, seed).map_err(no_music)?.files;
+        let pinned = aula_music_library::pick(track, seed).map_err(no_music)?.files;
         let hosted = pinned.iter().map(|file| hosted_file(file, self.cloud.as_deref())).collect();
         let (paths, files) = self.hosted_paths(hosted).await?;
         let stems = pinned.into_iter().zip(paths).collect();

@@ -11,8 +11,8 @@ use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
 use crate::{steps, support};
 use aula_command::{Command, CommandName};
+use aula_project_rules::paths::relative;
 use aula_runtime::{Disk, Files, Folders};
-use aula_site::paths::relative;
 use serde::Deserialize;
 use tempfile::TempDir;
 
@@ -238,7 +238,8 @@ impl Project {
     }
 
     fn at(&self, id: &str) -> PathBuf {
-        self.root.join(relative("/", &aula_site::paths::resolve(&format!("/{COURSE}"), id)))
+        self.root
+            .join(relative("/", &aula_project_rules::paths::resolve(&format!("/{COURSE}"), id)))
     }
 
     fn write(&self, id: &str, text: &str) {

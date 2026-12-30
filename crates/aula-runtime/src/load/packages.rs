@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_diagnostic::Diagnostic;
-use aula_site::modules::{is_relative, package_of};
+use aula_project_rules::modules::{is_relative, package_of};
 use oxc_resolver::{FileMetadata, FileSystem, ResolveError, ResolveOptions, ResolverGeneric};
 use serde_json::Value;
 

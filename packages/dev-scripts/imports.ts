@@ -117,6 +117,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them.",
     imports: [],
   },
+  "crates/aula-music-library": {
+    why: "It is the list of the tracks of aula's music, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form. An instrument must have the rate and the length of its track: aula-sound has these numbers, because the mix needs them too, and aula-media reads the file. The mix gets samples and also runs in the page, so aula-sound must not know the files, and this list is a crate of its own. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
+    imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-media", "crates/aula-sound"],
+    tests: ["crates/aula-voices"],
+  },
+  "crates/aula-project-rules": {
+    why: "It says what is right in a project: the fields of its `aula.json`, the link id of each video, and the files that its code can import. aula-contract has the form of `aula.json`, because a host of the videos reads this file too. A mistake is a problem at its line, so it is a report of aula-diagnostic. The code can import a picture, a clip or a font, and aula-media knows these files by their names. The JavaScript that loads the project gets the list of its modules, so aula-typescript writes the type of this list. Each command on a project needs these rules, also one that makes no site, no sound and no picture, so it knows none of these.",
+    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-media", "crates/aula-typescript"],
+  },
   "crates/aula-render": {
     why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one (aula-stage), with a narration (aula-timing) and the place of each call (aula-diagnostic), to have a scene to draw.",
     imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-texture"],
@@ -149,12 +158,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
-    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract, and a mistake in the project is a problem of aula-diagnostic. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. It offers the music with its instruments and levels, and aula-sound has their names and their default levels. aula-media says from the name of a file what a project can import, and reads an instrument. The page reads its types, so it writes them with aula-typescript.",
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-music-library picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults. The page reads its types, so it writes them with aula-typescript.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
       "crates/aula-diagnostic",
-      "crates/aula-media",
+      "crates/aula-music-library",
       "crates/aula-sound",
       "crates/aula-typescript",
       "crates/aula-voices",

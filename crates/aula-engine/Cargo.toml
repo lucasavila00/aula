@@ -23,6 +23,7 @@ aula-narration.workspace = true
 aula-script.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true
+aula-music-library.workspace = true
 aula-site.workspace = true
 aula-voices.workspace = true
 serde_json.workspace = true

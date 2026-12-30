@@ -27,7 +27,6 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored;
-use aula_site::stems;
 use aula_timing::EmbedKind;
 use aula_timing::FPS;
 use aula_timing::timeline::{Time, Timed, VideoChapter};
@@ -607,7 +606,7 @@ impl Checking {
         };
         known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {
-            let stems = stems::pick(track, seed).map_err(no_music)?.files;
+            let stems = aula_music_library::pick(track, seed).map_err(no_music)?.files;
             Ok::<_, Failed>(VideoMusic { track: track.clone(), stems })
         });
         let one = OfVideo {
