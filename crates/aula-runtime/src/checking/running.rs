@@ -162,7 +162,6 @@ impl Checking {
             if !checked.end.ok {
                 return Err(NotSaved::Wrong(checked));
             }
-            self.may_change().await?;
             Ok(checked)
         };
         let save = async {

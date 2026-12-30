@@ -276,7 +276,7 @@ fn step_failed(scope: Scope<'_, '_, '_>, args: Args<'_>, _: Return<'_>) {
 /// Does the future of a command, that of `work`, on a thread of its own, and runs the isolate until it ends: what it gave.
 ///
 /// This is the one stop of a command. When the isolate ends before the future, for whatever reason (the caller stops the run,
-/// a limit, wrong types, an error that no code caught), the thread drops the future.
+/// a limit, an error that no code caught), the thread drops the future.
 ///
 /// The end of the future, also with an error, starts no new request to the speech server. Those that run end, and their speech
 /// is stored (docs/adr/79-speech-never-waits-for-the-checks.md). Only the caller of the run stops them too.

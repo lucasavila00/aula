@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use aula_command::{Command, CommandName};
-use aula_diagnostic::{Diagnostic, plain, report};
+use aula_diagnostic::{Diagnostic, plain};
 use serde::{Deserialize, Serialize};
 use v8::script_compiler::CompileOptions;
 
@@ -21,7 +21,6 @@ use crate::platform::Arrival;
 use crate::progress::{ProgressLine, Reader};
 use crate::project::Project;
 use crate::types::questions::Questions;
-use crate::types::verdict::Wrong;
 use crate::{Files, Host, Program, RunError, checking, drawing, platform, web};
 
 /// A `setTimeout` that waits: its function and the arguments of the call.
@@ -45,8 +44,6 @@ pub struct State {
     pub step: Arc<StepClock>,
     /// The check of the types of the videos, from the opening of the project on.
     pub types: Option<Questions>,
-    /// Why the run before this one ended: this run only shows it.
-    pub wrong: Option<Wrong>,
     pub host: Box<dyn Host>,
     pub files: Arc<dyn Files>,
     /// The programs that the native work of the run started.
@@ -90,43 +87,35 @@ impl State {
         value
     }
 
-    /// Waits until the types of the command are correct. With `false`, the run ends: do nothing more.
-    pub fn types_pass(&mut self) -> bool {
+    /// Waits for the check of the types: its findings that no part of the command took yet.
+    pub fn types(&mut self) -> Vec<Diagnostic> {
         self.step.pause();
-        let passes = self.own.types.passes(&self.own);
+        let found = self.own.types.take(&self.own);
         self.step.go_on();
-        passes
+        found
     }
 
-    /// Writes `text` to the output, or to the messages with `message`. The types are correct then.
+    /// Writes `text` to the output, or to the messages with `message`.
     pub fn say(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         if self.isolates.is_none() {
             self.printed.push(Printed { message, text: text.to_owned() });
             return Ok(());
         }
-        if !self.types_pass() {
-            return Ok(());
-        }
-        self.write(text, message)
-    }
-
-    fn write(&mut self, text: &str, message: bool) -> Result<(), Failure> {
         let written =
             self.waits(|host| if message { host.stderr(text) } else { host.stdout(text) });
         written.map_err(|error| Failure::of_file(&error, "write the output"))
     }
 
-    /// Shows `line` as the progress of the command, as `ProgressLine::show`. It does not wait for the types: it has nothing
-    /// that the code of the project wrote.
+    /// Shows `line` as the progress of the command, as `ProgressLine::show`.
     pub fn show(&mut self, line: &str, working: bool) -> Result<(), Failure> {
         let shown = self.progress.show(line, working);
-        shown.map_or(Ok(()), |Printed { message, text }| self.write(&text, message))
+        shown.map_or(Ok(()), |Printed { message, text }| self.say(&text, message))
     }
 
     /// Removes the line of the progress from the terminal.
     pub fn clear(&mut self) -> Result<(), Failure> {
         let cleared = self.progress.clear();
-        cleared.map_or(Ok(()), |Printed { message, text }| self.write(&text, message))
+        cleared.map_or(Ok(()), |Printed { message, text }| self.say(&text, message))
     }
 }
 
@@ -151,24 +140,22 @@ pub struct Start {
     pub modules: Modules,
     pub project: Arc<OnceLock<Arc<Project>>>,
     pub isolates: Option<Isolates>,
-    /// Why the run before this one ended (`State::wrong`).
-    pub wrong: Option<Wrong>,
     pub kept: Arc<Kept>,
     /// The version of aula.
     pub version: Arc<str>,
 }
 
-/// Calls `code` in a new isolate, on this thread. It gives what the code made, and the host.
+/// Calls `code` in a new isolate, on this thread: what the code made.
 pub fn in_isolate<T>(
     own: &Own,
     start: Start,
     code: impl FnOnce(&mut v8::PinScope<'_, '_>) -> Result<T, String>,
-) -> (Result<T, RunError>, Box<dyn Host>) {
+) -> Result<T, RunError> {
     platform::start();
     let watch;
     let address;
     let step = Arc::<StepClock>::default();
-    let (made, host) = {
+    let made = {
         let params = v8::CreateParams::default()
             .allow_atomics_wait(false)
             .heap_limits_from_system_memory(own.memory, 0);
@@ -180,13 +167,12 @@ pub fn in_isolate<T>(
         isolate.set_host_initialize_import_meta_object_callback(modules::fill_import_meta);
         isolate.set_promise_reject_callback(keep_rejection);
         isolate.add_message_listener(keep_uncaught);
-        let Start { host, modules, project, isolates, wrong, kept, version } = start;
+        let Start { host, modules, project, isolates, kept, version } = start;
         isolate.set_slot(State {
             address,
             own: own.clone(),
             step,
             types: None,
-            wrong,
             files: host.files(),
             programs: Programs::default(),
             isolates,
@@ -213,73 +199,41 @@ pub fn in_isolate<T>(
             code(scope)
         };
         // What works for the run ends before the address of the isolate is free.
-        let state = isolate.remove_slot::<State>().expect("the isolate of a run has its state");
+        drop(isolate.remove_slot::<State>());
         platform::close(address);
-        (made, state.host)
+        made
     };
     drop(watch);
-    let made = made.map_err(|error| match own.over() {
+    made.map_err(|error| match own.over() {
         Some(limit) => limit,
         None if own.stopped() => RunError::Stopped,
         None => RunError::Code(error),
-    });
-    (made, host)
+    })
 }
 
-/// Runs `program`. With a type error, its code does nothing outside the isolates and ends. The program then runs again, with
-/// the errors and with no code of the project: it shows them as all other errors. Those of `aula draw` are shown here.
+/// Runs `program`.
 pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Result<i32, RunError> {
     let own = Own::new(program);
-    let (made, mut host) = run_one(program, &own, command, host, None);
-    let wrong = own.types.take().filter(|_| made != Err(RunError::Stopped));
-    let Some(wrong) = wrong else { return made };
-    let failed = |error| RunError::Code(Failure::of_file(&error, "write the output").message);
-    if command.name != CommandName::Draw {
-        let (made, mut host) = run_one(program, &Own::new(program), command, host, Some(wrong));
-        // The speech did not wait for the types.
-        if let Some(spent) = checking::spent(&own, command) {
-            host.stderr(&spent).map_err(failed)?;
-        }
-        return made;
-    }
-    let errors = wrong.unwrap_or_else(|failed| vec![Diagnostic::error(failed).code("thrown")]);
-    host.stderr(&report::text(&errors)).map_err(failed)?;
-    Ok(1)
-}
-
-/// One run: what it made, and its host.
-fn run_one(
-    program: &Program<'_>,
-    own: &Own,
-    command: &Command,
-    host: Box<dyn Host>,
-    wrong: Option<Wrong>,
-) -> (Result<i32, RunError>, Box<dyn Host>) {
     let project = Arc::default();
     let first = Start {
         modules: Modules::new(program.modules, program.entry),
-        isolates: Some(Isolates::new(program, &*host, own, Arc::clone(&project))),
+        isolates: Some(Isolates::new(program, &*host, &own, Arc::clone(&project))),
         project,
-        wrong,
         kept: Arc::clone(&program.kept),
         version: program.version.into(),
         host,
     };
-    in_isolate(own, first, |scope| {
+    in_isolate(&own, first, |scope| {
         State::of(scope).step.start();
         let made = match command.name {
             CommandName::Draw => drawing::run(scope, program.entry, command),
             _ => checking::run(scope, program.entry, command),
-        };
-        // A type error is before each other end of the run.
+        }?;
         let state = State::of(scope);
-        if !state.types_pass() {
-            return Err(String::new());
-        }
-        if let Some(notice) = state.notice.take().filter(|_| made.is_ok()) {
+        if let Some(notice) = state.notice.take() {
             state.say(&format!("{notice}\n"), true).map_err(|failure| failure.message)?;
         }
-        made
+        Ok(made)
     })
 }
 

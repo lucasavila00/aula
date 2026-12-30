@@ -38,7 +38,6 @@ impl Checking {
             Ok(thumbnail) => thumbnail,
             Err(problems) => return Ok(Err(problems)),
         };
-        self.may_change().await?;
         let files = &*self.files;
         make_folder(files, Path::new(out))?;
         let picture = thumbnail.first_frame()?;
@@ -102,7 +101,6 @@ impl Checking {
         if passes.timed {
             let previews =
                 preview_jobs(&plan.targets, &loaded.names, |chapter| texts.get(&chapter).cloned())?;
-            self.may_change().await?;
             let mut pages = Vec::new();
             for preview in &previews {
                 let folder = resolve(&out, &preview.folder);
@@ -128,7 +126,7 @@ impl Checking {
                 }
             }
         }
-        preview_end(local_id, loaded.findings, passes, timing, written)
+        preview_end(local_id, self.types().await, loaded.findings, passes, timing, written)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
     }
 }

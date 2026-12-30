@@ -178,7 +178,7 @@ impl Checking {
         let (ProjectChecked { findings, videos, texts, .. }, saved) = match ran {
             Ok(ran) => ran,
             Err(NotSaved::Refused(problems)) => {
-                self.may_change().await?;
+                let problems: Vec<_> = self.types().await.into_iter().chain(problems).collect();
                 let printed = self.take_printed();
                 let refused = self
                     .first
@@ -186,7 +186,6 @@ impl Checking {
                 return Ok(refused.await?);
             }
             Err(NotSaved::Wrong(checked)) => {
-                self.may_change().await?;
                 let (errors, warnings) = split(checked.findings);
                 out.end(&self.version, warnings, BuildEnd::Failed { errors })?;
                 return Ok(CheckEnd { lines: vec![], ok: true });

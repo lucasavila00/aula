@@ -78,8 +78,7 @@ pub struct IsolateStart {
     kept: Arc<Kept>,
 }
 
-/// The other isolates of a run. The drop ends their code, and waits for their threads. It does not wait when the run has a
-/// type error: an isolate that starts ends only after its start, and the person waits for the error.
+/// The other isolates of a run. The drop ends their code, and waits for their threads.
 pub struct Isolates {
     pub start: Arc<IsolateStart>,
     /// What starts them: none before the project is open.
@@ -113,10 +112,8 @@ impl Drop for Isolates {
         let Self { start, runner } = self;
         start.own.stop.store(true, Ordering::Relaxed);
         let threads = runner.as_ref().map(Runner::end_workers);
-        if !start.own.types.wrong() {
-            for thread in threads.into_iter().flatten() {
-                let _ = thread.join();
-            }
+        for thread in threads.into_iter().flatten() {
+            let _ = thread.join();
         }
     }
 }
@@ -131,11 +128,10 @@ impl IsolateStart {
             modules: Modules::new(&self.modules, &self.entry),
             project: Arc::clone(&self.project),
             isolates: None,
-            wrong: None,
             kept: Arc::clone(&self.kept),
             version: Arc::clone(&self.version),
         };
-        let (worked, _) = in_isolate(&self.own, start, |scope| {
+        let worked = in_isolate(&self.own, start, |scope| {
             let clock = Arc::clone(&State::of(scope).step);
             clock.start();
             let exports = load(scope, &self.entry)?;
@@ -164,8 +160,7 @@ impl IsolateStart {
     }
 }
 
-/// The host of the other isolates: they read the files of the run. `State::say` has their output, and `may_change` refuses
-/// their changes.
+/// The host of the other isolates: they read the files of the run. `State::say` has their output.
 struct Worker {
     env: Env,
     files: Arc<dyn Files>,

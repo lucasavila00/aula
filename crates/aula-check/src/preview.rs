@@ -5,20 +5,21 @@ use std::collections::{HashMap, HashSet};
 use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::CheckedChapters;
 
-use crate::model::{order_check, video_findings, word_notes};
+use crate::model::{count, order_check, video_findings, word_notes};
 use crate::text::count_line;
 use crate::types::{ChapterFindings, CheckEnd};
 
 /// The lines at the end of `aula preview` of the video `name`: the errors and the count line when a
 /// finding is an error (a chapter stopped it), or `written` (one line for each chapter folder, and the
-/// thumbnail) and the count line. `findings` has those that no chapter gives, and
-/// `timing` those of the drawing of each chapter.
+/// thumbnail) and the count line. `types` has the findings of the types of the command, which are first. `findings` has those that no chapter gives,
+/// and `timing` those of the drawing of each chapter.
 ///
 /// # Errors
 ///
 /// The text of a checked chapter is not one of a chapter.
 pub fn preview_end(
     local_id: &str,
+    types: Vec<Diagnostic>,
     findings: Vec<Diagnostic>,
     checked: CheckedChapters,
     mut timing: HashMap<u32, Vec<Diagnostic>>,
@@ -43,15 +44,18 @@ pub fn preview_end(
         }
     }
     let found = order_check(video, title_card, &others);
-    let stopped = found.errors > 0;
-    let count = count_line(local_id, found.errors, found.warnings, found.open_moves, notes);
-    let mut out = if stopped {
+    let (errors, warnings) = count(&types);
+    let (errors, warnings) = (found.errors + errors, found.warnings + warnings);
+    let stopped = errors > 0;
+    let count = count_line(local_id, errors, warnings, found.open_moves, notes);
+    let mut out = report::error_lines(&types);
+    out.extend(if stopped {
         let errors = found.findings.iter().filter(|d| d.is_error());
         let errors: Vec<_> = errors.map(report::Entry::from).collect();
         report::lines(&errors, Some(local_id), &mut HashSet::new())
     } else {
         written
-    };
+    });
     out.push(count);
     Ok(CheckEnd { lines: out, ok: !stopped })
 }

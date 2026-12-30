@@ -331,7 +331,8 @@ pub struct CheckRun {
     pub local_ids: Vec<String>,
     /// The outcome of each video whose themes load, in the order of the project.
     pub videos: Vec<VideoOutcome>,
-    /// The findings that no video has: the errors of the themes, and the findings of the checks of the whole project.
+    /// The findings that no video has: those of the types, the errors of the themes, and the findings of the checks of the
+    /// whole project.
     pub playlist: Vec<Diagnostic>,
     /// Gives one JSON object for each result.
     pub json: bool,

@@ -20,14 +20,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use aula_check::project::project_facts;
-use aula_check::run::{end, findings_json, timeline_json};
+use aula_check::run::{end, findings_json, timeline_end};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
     CardStep, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings,
     RulesStep, RulesVideo, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, run_targets};
-use aula_check::text::{timeline_text, words_text};
+use aula_check::text::words_text;
 use aula_check::types::{
     ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter,
     SnapshotMusic, VideoOutcome,
@@ -151,7 +151,7 @@ struct Written {
 /// What the check of a project gives.
 struct ProjectChecked {
     end: CheckEnd,
-    /// The findings of the videos in their order, then those of the project.
+    /// The findings of the project, those of the types first, then those of the videos in their order.
     findings: Vec<(Severity, Finding)>,
     selected: Selected,
     /// The videos, for a build whose check found no error.
@@ -373,10 +373,9 @@ impl Checking {
         loaded.map_err(Failed::Problems)
     }
 
-    /// Waits for the types: a command changes no file before they are correct.
-    async fn may_change(&self) -> Result<(), Failed> {
-        let passes = self.first.ask(|scope| State::of(scope).types_pass()).await;
-        if passes { Ok(()) } else { Err(Failed::Isolate("the run ended".to_owned())) }
+    /// The findings of the check of the types, for the report of the command. What no report takes is in the messages.
+    async fn types(&self) -> Vec<Diagnostic> {
+        self.first.ask(|scope| State::of(scope).types()).await
     }
 
     /// What the code of the chapters wrote since the last call.
@@ -427,8 +426,8 @@ impl Checking {
         if let Some(words) = command.words.then(|| words_text(&model, &numbers)).flatten() {
             return Ok(CheckEnd { lines: vec![words], ok: true });
         }
-        let text = if command.json { timeline_json(&model) } else { timeline_text(&model) };
-        Ok(CheckEnd { lines: vec![text], ok: model.errors == 0 && !command.words })
+        let CheckEnd { lines, ok } = timeline_end(model, self.types().await, command.json);
+        Ok(CheckEnd { lines, ok: ok && !command.words })
     }
 
     /// The findings of `thumbnail`, with files from the folder of `aula.json`.
@@ -643,12 +642,11 @@ impl Checking {
                 }
             }
         }
-        let mut findings: Vec<_> = videos.iter().flat_map(findings_of_outcome).collect();
-        let mut playlist = selected.failed.clone();
-        if !stopped {
-            playlist.extend(self.rules(&selected, beds, whole).await?);
-        }
-        findings.extend(findings_of(None, None, &playlist));
+        let rules = if stopped { vec![] } else { self.rules(&selected, beds, whole).await? };
+        let mut playlist = self.types().await;
+        playlist.extend(selected.failed.iter().cloned().chain(rules));
+        let mut findings = findings_of(None, None, &playlist);
+        findings.extend(videos.iter().flat_map(findings_of_outcome));
         if warnings_are_errors {
             for (severity, _) in &mut findings {
                 *severity = Severity::Error;
@@ -713,7 +711,7 @@ pub fn tell(first: &First, line: String, working: bool) {
 }
 
 /// The line with what the speech server took, for a person who runs `command`.
-pub fn spent(own: &Own, command: &Command) -> Option<String> {
+fn spent(own: &Own, command: &Command) -> Option<String> {
     let for_person =
         matches!(command.name, CommandName::Speak | CommandName::Export | CommandName::Build);
     own.turns.spent().filter(|_| for_person).map(|spent| format!("{spent}\n"))
@@ -742,16 +740,29 @@ fn run_command(
 ) -> Result<i32, String> {
     let folder =
         resolve(&State::of(scope).host.env().cwd, command.project.as_deref().unwrap_or("."));
-    let (made, printed) = made(scope, entry, command, &folder)?;
-    let (text, code, message) = match made {
-        Ok(CheckEnd { lines, ok }) => (text_of(&lines), i32::from(!ok), false),
-        Err(problems) if command.json => {
-            (format!("{}\n", findings_json(base_name(&folder), problems)), 1, false)
+    let made = made(scope, entry, command, &folder);
+    let state = State::of(scope);
+    let failed = |failure: Failure| failure.message;
+    // Those that no report has. They are above the error of the code.
+    let mut found = state.types();
+    let (made, printed) = match made {
+        Ok(ended) => ended,
+        Err(error) => {
+            say(state, vec![], &report::text(&found), true).map_err(failed)?;
+            return Err(error);
         }
-        Err(problems) => (report::text(&problems), 1, true),
     };
-    say(State::of(scope), printed, &text, message).map_err(|failure| failure.message)?;
-    Ok(code)
+    let (lines, ok) = match made {
+        Ok(CheckEnd { lines, ok }) => (lines, ok && !found.iter().any(Diagnostic::is_error)),
+        Err(problems) => {
+            found.extend(problems);
+            let json = |found| vec![findings_json(base_name(&folder), found)];
+            (if command.json { json(std::mem::take(&mut found)) } else { vec![] }, false)
+        }
+    };
+    say(state, printed, &report::text(&found), true).map_err(failed)?;
+    say(state, vec![], &text_of(&lines), false).map_err(failed)?;
+    Ok(i32::from(!ok))
 }
 
 /// The text of `lines`.

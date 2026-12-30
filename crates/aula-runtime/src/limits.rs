@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::speech_server::Turns;
-use crate::types::verdict::Verdict;
+use crate::types::found::Found;
 use crate::{Program, RunError, RunStop, lock, platform};
 
 /// The time between two looks at an isolate.
@@ -40,8 +40,8 @@ pub struct Own {
     pub stop: Arc<AtomicBool>,
     /// The bytes that the code of the project wrote with `console`.
     printed: Arc<AtomicUsize>,
-    /// What the check of the types says. Type errors end the code of all the isolates.
-    pub types: Arc<Verdict>,
+    /// What the check of the types found.
+    pub types: Arc<Found>,
     /// The caller of the run uses it to end the code of all its isolates.
     run_stop: RunStop,
 }
@@ -67,12 +67,9 @@ impl Own {
         Self { stop: Arc::default(), ..self.clone() }
     }
 
-    /// Whether the code must end: the run is over one of its limits, its types are wrong, or another thread stops the code.
+    /// Whether the code must end: the run is over one of its limits, or another thread stops the code.
     pub fn ended(&self) -> bool {
-        self.over.get().is_some()
-            || self.stopped()
-            || self.stop.load(Ordering::Relaxed)
-            || self.types.wrong()
+        self.over.get().is_some() || self.stopped() || self.stop.load(Ordering::Relaxed)
     }
 
     /// Counts `bytes` more of `console`. `false`: it is over the limit, and the run ends.

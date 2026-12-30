@@ -1,10 +1,11 @@
 //! The end of a check of videos, and the JSON of the commands.
 
 use aula_diagnostic::Diagnostic;
+use aula_diagnostic::report::error_lines;
 use serde::Serialize;
 
 use crate::model::{as_error, count, findings, notes};
-use crate::text::check_report;
+use crate::text::{check_report, timeline_text};
 use crate::types::{CheckEnd, CheckRun, CheckedVideo, VideoOutcome, WordNote};
 
 /// `aula check --json`: the counts, and all the findings and the notes of the run.
@@ -52,7 +53,7 @@ pub fn findings_json(name: &str, findings: Vec<Diagnostic>) -> String {
     check_json(name, &[], findings)
 }
 
-/// The report of `run`, in the order of its videos, and whether the check passed.
+/// The report of `run`, with the findings that no video has first, then the videos in their order, and whether the check passed.
 #[must_use]
 pub fn end(run: CheckRun) -> CheckEnd {
     let CheckRun { label, local_ids, videos, playlist, json, warnings_are_errors, site } = run;
@@ -89,7 +90,7 @@ fn check_json(name: &str, videos: &[CheckedVideo], project: Vec<Diagnostic>) -> 
         findings(model).into_iter().map(move |of| InVideo { local_id, of })
     });
     let of_project = project.into_iter().map(|of| InVideo { local_id: None, of });
-    let findings: Vec<_> = of_videos.chain(of_project).collect();
+    let findings: Vec<_> = of_project.chain(of_videos).collect();
     let errors = findings.iter().filter(|one| one.of.is_error()).count();
     let notes = videos.iter().flat_map(|model| {
         let local_id = Some(model.local_id.as_str());
@@ -104,10 +105,22 @@ fn check_json(name: &str, videos: &[CheckedVideo], project: Vec<Diagnostic>) -> 
     })
 }
 
-/// `aula timeline --json`: the model.
+/// The report of `aula timeline` of the video `model`, and whether it has no error. `types` are the findings of the types of
+/// the command: they are first.
 #[must_use]
-pub fn timeline_json(v: &CheckedVideo) -> String {
-    json_text(v)
+pub fn timeline_end(mut model: CheckedVideo, types: Vec<Diagnostic>, json: bool) -> CheckEnd {
+    let (errors, warnings) = count(&types);
+    model.errors += errors;
+    model.warnings += warnings;
+    let mut lines = Vec::new();
+    if json {
+        model.findings.splice(0..0, types);
+        lines.push(json_text(&model));
+    } else {
+        lines.extend(error_lines(&types));
+        lines.push(timeline_text(&model));
+    }
+    CheckEnd { lines, ok: model.errors == 0 }
 }
 
 /// `value` as JSON.

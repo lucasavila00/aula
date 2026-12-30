@@ -118,7 +118,7 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
 }
 
 /// The lines of the report of a check run of `videos` (the checked videos, in order) and the
-/// findings of the playlist checks. A clean video prints no line, and the last count line gives the
+/// findings `playlist` that no video has, which are first. A clean video prints no line, and the last count line gives the
 /// totals of the project `label` with the videos `local_ids`. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
@@ -129,7 +129,8 @@ pub(crate) fn check_report(
     site: bool,
 ) -> Vec<String> {
     let mut seen_fixes = HashSet::new();
-    let mut lines: Vec<String> = Vec::new();
+    let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
+    let mut lines = report::lines(&entries, None, &mut seen_fixes);
     let (mut errors, mut warnings) = count(playlist);
     let mut notes_count = 0u32;
     let mut first_non_clean: Option<&str> = None;
@@ -149,8 +150,6 @@ pub(crate) fn check_report(
         lines.extend(report::lines(&video_entries(v), Some(&v.local_id), &mut seen_fixes));
         lines.push(format!("{}: {}", v.local_id, counts(v.errors, v.warnings, count)));
     }
-    let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
-    lines.extend(report::lines(&entries, None, &mut seen_fixes));
     let counts = counts(errors, warnings, notes_count);
     lines.push(format!("{label}: {}, {counts}", plural(local_ids.len(), "video", "videos")));
     if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
