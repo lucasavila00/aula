@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{process, thread};
 
-use aula_daemon_contract::{Answer, Request, Run, Stream, read, write};
 use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
 
+use crate::contract::{Answer, Request, Run, Stream, read, write};
 use crate::remote;
 use crate::serve::lock;
 

@@ -6,7 +6,7 @@
 # (packages/aula-cli/scripts/typescript.ts), and the folder `licenses` with the licenses of all of it (packages/aula-cli/scripts/program-licenses.ts). Its version is that of @beff/aula-cli, which has it as an optional dependency
 # (packages/aula-cli/scripts/bundle.ts). It is no folder of the workspace: only this script makes it.
 # Then it checks the licenses of the package, and installs and starts it as a person does
-# (program-install-check.sh). Linux cannot start the program for macOS: it checks the CPU and the signature
+# (program-install-check.sh). Linux cannot start the program for macOS: it checks the CPU, the build id and the signature
 # (mac-program-check.ts), and macos-test.yml starts it on a Mac.
 # .github/workflows/program.yml and program-macos.yml run it.
 set -euo pipefail
@@ -67,8 +67,6 @@ mv "$work/beff-$name-$version.tgz" "$archive"
 
 tar -xzf "$archive" -C "$work/unpacked"
 package="$work/unpacked/package"
-# The commands of one build share a process by the build id of their program (crates/aula-daemon-contract).
-cargo run --quiet --locked -p aula-daemon-contract --example build-id -- "$package/aula"
 licenses="$package/licenses"
 for file in npm-packages-LICENSES.txt typescript-{LICENSE,NOTICE}.txt rust-program-LICENSES.txt rust-std-COPYRIGHT.html \
   third-party-licenses-*.md third-party-licenses/{skia-pathops-NOTICE,rust-crates-LICENSES}-*.txt; do
@@ -83,6 +81,8 @@ for inlined in mathjax-full; do
 done
 if [[ "$system" = linux-* ]]; then
   [ -f "$licenses/musl-COPYRIGHT.txt" ]
+  # The commands of one build share a process by the build id of their program (crates/aula-daemon).
+  readelf --notes "$package/aula" | grep "Build ID: "
   # A static program names no loader of the system.
   if readelf --program-headers "$package/aula" | grep INTERP; then exit 1; fi
   bash packages/dev-scripts/program-install-check.sh "$archive"

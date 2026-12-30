@@ -67,11 +67,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cli": {
-    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, in the messages of aula-daemon-contract, so that each command runs in the same way. The same program is that daemon too, and its limits and the settings of the computer are in aula-daemon. A command in the process of the program itself must know the cores and the memory, and aula-machine asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
+    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-daemon has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory, and aula-machine asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
     imports: [
       "crates/aula-command",
       "crates/aula-daemon",
-      "crates/aula-daemon-contract",
       "crates/aula-diagnostic",
       "crates/aula-machine",
       "crates/aula-project-rules",
@@ -145,20 +144,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
   "crates/aula-daemon": {
-    why: "It is the process that stays open, and runs each command for its client. aula-daemon-contract has their messages, and aula-command the command in them. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it asks aula-machine for the cores and the memory. It lives longer than a command, so it also cleans the kept results: aula-results knows their folders, and cached-dag removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
+    why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and this process does not read it again. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it asks aula-machine for the cores and the memory. It lives longer than a command, so it also cleans the kept results: aula-results knows their folders, and cached-dag removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
     imports: [
       "crates/aula-command",
       "crates/aula-contract",
-      "crates/aula-daemon-contract",
       "crates/aula-machine",
       "crates/aula-results",
       "crates/aula-runtime",
       "crates/cached-dag",
     ],
-  },
-  "crates/aula-daemon-contract": {
-    why: "It has the messages between the `aula` command and its background process. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and the background process does not read it again. It must not use the runtime, because the client only sends and prints.",
-    imports: ["crates/aula-command"],
   },
   "crates/aula-diagnostic": {
     why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",

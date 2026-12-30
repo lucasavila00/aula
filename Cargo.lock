@@ -266,7 +266,6 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-daemon",
- "aula-daemon-contract",
  "aula-diagnostic",
  "aula-machine",
  "aula-project-rules",
@@ -478,26 +477,16 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-contract",
- "aula-daemon-contract",
  "aula-machine",
  "aula-results",
  "aula-runtime",
  "cached-dag",
  "nix",
- "rustix 1.1.6",
- "serde",
- "sysinfo",
-]
-
-[[package]]
-name = "aula-daemon-contract"
-version = "0.1.0"
-dependencies = [
- "aula-command",
  "object",
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "sysinfo",
 ]
 
 [[package]]

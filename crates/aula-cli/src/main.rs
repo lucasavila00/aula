@@ -45,8 +45,8 @@
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
-//! daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs
-//! the command ([`aula-daemon`](../aula-daemon)):
+//! daemon. Each runner gets the same bytes (`contract` of [`aula-daemon`](../aula-daemon)), and the same code of that
+//! crate runs the command:
 //!
 //! | Runner | When | The connection |
 //! | --- | --- | --- |
@@ -317,7 +317,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
     let cache = asset_cache(&home, &variables);
-    let build_id = aula_daemon_contract::build_id(&daemon::program()?)?;
+    let build_id = aula_daemon::contract::build_id(&daemon::program()?)?;
     let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
     let made = export_cloud(command, &with);
     match made {

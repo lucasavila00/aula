@@ -31,3 +31,18 @@ pub fn build_id(program: &Path) -> io::Result<String> {
     }
     Ok(text)
 }
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+
+    use super::*;
+
+    #[test]
+    fn a_program_has_a_build_id_and_a_text_has_none() {
+        let id = build_id(&env::current_exe().expect("this program")).expect("an id");
+        assert!(id.len() >= 32 && id.chars().all(|digit| digit.is_ascii_hexdigit()), "{id}");
+        let text = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        assert_eq!(build_id(&text).expect_err("no id").kind(), ErrorKind::InvalidData);
+    }
+}

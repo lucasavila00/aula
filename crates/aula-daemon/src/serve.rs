@@ -11,12 +11,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
-use aula_daemon_contract::{Answer, Place, Request, Run, Running, Status, read};
 use aula_results::folders;
 use aula_runtime::{Kept, RunStop, asset_cache};
 use cached_dag::{CLEAN_EVERY, Disk, clean};
 
 use crate::commands::{Commands, Writer, answer};
+use crate::contract::{Answer, Place, Request, Run, Running, Status, read};
 use crate::log::Log;
 use crate::{Config, system};
 

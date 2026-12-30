@@ -26,8 +26,8 @@
 # aula-results (where the kept results of aula are, and how large their folders can be),
 # aula-machine (the cores and the memory of the computer),
 # aula-command (the command line: the commands, their options and the help),
-# aula-daemon-contract (the messages between the aula command and the background process), aula-daemon (that process: it
-# runs the commands of its clients),
+# aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
+# command),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
@@ -63,7 +63,6 @@ aula-cloud-values = { path = "crates/aula-cloud-values" }
 aula-command = { path = "crates/aula-command" }
 aula-contract = { path = "crates/aula-contract" }
 aula-daemon = { path = "crates/aula-daemon" }
-aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-speech = { path = "crates/aula-speech" }

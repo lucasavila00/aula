@@ -15,8 +15,8 @@ use std::time::{Duration, Instant, SystemTime};
 use std::{env, fs, process};
 
 use aula_command::{Command, CommandName};
+use aula_daemon::contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use aula_daemon::{Commands, Daemon};
-use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use rustix::fs::Mode;
 use rustix::process::umask;
 

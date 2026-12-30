@@ -6,12 +6,12 @@ use std::sync::Arc;
 use std::{env, io};
 
 use aula_command::CommandName;
-use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg, hosted_origin};
 use rustix::fs::{Access, access};
 
 use crate::Permissions;
 use crate::commands::{Commands, Writer, answer};
+use crate::contract::{Answer, Run, Stream};
 use crate::permissions::refused;
 
 /// The host of one command.

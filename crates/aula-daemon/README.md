@@ -5,7 +5,7 @@
 The aula daemon: one process that stays open in the background and runs the commands of the `aula` program. So a
 command does not start V8, the engine and the voice models again.
 
-[`aula-daemon-contract`](../aula-daemon-contract) has the messages between the `aula` command and the daemon.
+`contract` has the messages between the `aula` command and the daemon, and the place of the socket.
 [`aula-runtime`](../aula-runtime) runs the JavaScript of a command. This crate is between the two: it accepts the
 connections, and gives each command its environment, its output and its end.
 
