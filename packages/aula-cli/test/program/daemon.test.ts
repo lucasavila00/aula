@@ -308,7 +308,7 @@ test.skipIf(AS_ROOT)("a command that cannot use the daemon says how to run", LIM
 test("draw gets its stdin", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.project("project");
-  const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
+  const code = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n';
   const [first, ...others] = await Promise.all(
     ["none", "process", "sandbox"].map(async (level) => {
       const file = path.join(cwd, `${level}.png`);

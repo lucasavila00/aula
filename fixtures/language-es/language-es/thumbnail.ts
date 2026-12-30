@@ -3,6 +3,6 @@
 // la raíz da los límites del método para el español. Los colores son los del kit, y su léxico es para la
 // narración en inglés.
 // Un ejemplo corto de la narración en español latinoamericano: la voz, los números, los montos y los nombres de archivos leídos como palabras. Dos capítulos, un minuto de voz.
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
-export default AulaThumbnail(() => m.Text("Hola", { fontSize: 96 }));
+export default AulaDrawing(() => m.Text("Hola", { fontSize: 96 }));

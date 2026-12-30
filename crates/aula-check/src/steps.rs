@@ -18,7 +18,7 @@ pub enum ProjectStep<'a> {
     List,
     /// Loads videos with their chapters: the answer has a [`LoadedVideo`] for each one of `videos`, or its errors.
     Load(LoadStep),
-    /// Draws the thumbnail of a video: the answer is a [`ThumbnailDrawn`].
+    /// Draws the thumbnail of a video: the answer is a [`DrawingAnswer`].
     Thumbnail(ThumbnailStep<'a>),
     /// Draws the default card with the text of an example: the bytes are the scenes of its title card and of its chapter card. A
     /// video with its own card has no bytes.
@@ -55,10 +55,10 @@ pub struct CardStep<'a> {
     pub local_id: &'a str,
 }
 
-/// What the drawing of a thumbnail gives. The bytes of its scene and those of `pictures` are next to it: there are none after
-/// an error.
+/// What a drawing gives: a thumbnail, or the code of `aula draw`. The bytes of its scene and those of `pictures` are next to
+/// it: there are none after an error.
 #[derive(Clone, Debug, Deserialize, TS)]
-pub struct ThumbnailDrawn {
+pub struct DrawingAnswer {
     /// The findings.
     #[ts(type = "Array<Diagnostic>")]
     pub diagnostics: Vec<Diagnostic>,

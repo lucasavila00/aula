@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
 import { GREEN, GREY, INK, PAPER, RED } from "../shared/first-week-colors.ts";
 import { box, label, path } from "../shared/drawings.ts";
@@ -38,4 +38,4 @@ const bugReport = () =>
     label("!", [2.4, -0.3], RED, 140),
   );
 
-export default AulaThumbnail(bugReport);
+export default AulaDrawing(bugReport);

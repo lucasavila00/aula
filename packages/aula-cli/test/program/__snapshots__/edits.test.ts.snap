@@ -828,14 +828,14 @@ exit 1
 exports[`draft/thumbnail.ts is empty 1`] = `
 "[draft: preview thumbnail, draft: preview]
 draft/thumbnail.ts
-  1 error[bad-module]: the default export of the module is not an AulaThumbnail
-    fix: write \`export default AulaThumbnail(…)\` in the module: aula.json lists it
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 exit 1
 
 [draft: check]
 draft/thumbnail.ts
-  1 error[bad-module]: the default export of the module is not an AulaThumbnail
-    fix: write \`export default AulaThumbnail(…)\` in the module: aula.json lists it
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -847,8 +847,8 @@ exit 1
 
 [draft: export]
 draft/thumbnail.ts
-  1 error[bad-module]: the default export of the module is not an AulaThumbnail
-    fix: write \`export default AulaThumbnail(…)\` in the module: aula.json lists it
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -866,8 +866,8 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 notes
 draft/thumbnail.ts
-  1 error[bad-module]: the default export of the module is not an AulaThumbnail
-    fix: write \`export default AulaThumbnail(…)\` in the module: aula.json lists it
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -887,8 +887,8 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 notes
 draft/thumbnail.ts
-  1 error[bad-module]: the default export of the module is not an AulaThumbnail
-    fix: write \`export default AulaThumbnail(…)\` in the module: aula.json lists it
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -1737,12 +1737,12 @@ exit 1
 exports[`the picture of a thumbnail is cut short 1`] = `
 "[draft: preview thumbnail, draft: preview]
 draft/thumbnail.ts
-  3:38 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
 exit 1
 
 [draft: check]
 draft/thumbnail.ts
-  3:38 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -1754,7 +1754,7 @@ exit 1
 
 [draft: export]
 draft/thumbnail.ts
-  3:38 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -1772,7 +1772,7 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 notes
 draft/thumbnail.ts
-  3:38 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts
@@ -1792,7 +1792,7 @@ ready/two.ts
   11:9 warning[test-warning]: a warning of a move
 ready: 0 errors, 2 warnings, 0 notes
 draft/thumbnail.ts
-  3:38 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
 draft/one.ts
   11:9 warning[test-warning]: a warning of a move
 draft/two.ts

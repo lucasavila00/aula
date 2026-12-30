@@ -3056,14 +3056,14 @@ export interface ImageOptions {
  * WebP are shown as they are, a GIF shows its first frame, and an SVG is a picture. It is 2 units
  * high, as wide as the file's ratio gives. `aula check` reports a file that is not a picture or
  * that is too large at the line of this call. Make it in a move, in the timeline, in a card (the
- * title card too) or in the function of a thumbnail. A picture has no stroke. */
+ * title card too) or in the function of an `AulaDrawing`. A picture has no stroke. */
 export function Image(file: Asset, opts: ImageOptions = {}): Mobject {
   const used = new Error("m.Image");
   const { height, width } = opts;
   if (placing == null) {
     fault(
       `m.Image(${JSON.stringify(isAsset(file) ? file.file : file)}): called outside a chapter`,
-      "make the picture in the timeline, in a move, in a card, or in the function of a thumbnail or of aula draw, not at the top of a module",
+      "make the picture in the timeline, in a move, in a card, or in the function of an AulaDrawing, not at the top of a module",
     );
   }
   const found = placing.asset(file, used, "m.Image");

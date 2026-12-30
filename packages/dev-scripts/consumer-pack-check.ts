@@ -240,7 +240,7 @@ timeline: () => [
 );
 writeFileSync(
   join(install, "thumbnail.ts"),
-  `import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`,
+  `import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n`,
 );
 writeFileSync(join(install, "aula.json"), aulaJson({ consumer: videoIn(".", "chapter.ts") }, {}));
 writeFileSync(

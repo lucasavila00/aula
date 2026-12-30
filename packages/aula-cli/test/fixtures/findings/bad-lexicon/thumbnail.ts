@@ -1,4 +1,4 @@
-import { AulaThumbnail } from "@beff/aula";
+import { AulaDrawing } from "@beff/aula";
 
-// @ts-expect-error a thumbnail gives a mobject
-export default AulaThumbnail(() => 3);
+// @ts-expect-error a drawing gives a mobject
+export default AulaDrawing(() => 3);

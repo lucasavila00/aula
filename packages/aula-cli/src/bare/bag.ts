@@ -50,5 +50,6 @@ export function projectHost(capabilities: Capabilities<ProjectCapability | RunSt
       return size == null ? null : { size, read: () => capabilities.project.readMedia(file) };
     },
     clips: capabilities.project,
+    defaultExport: (file) => capabilities.project.defaultExport(file),
   };
 }

@@ -68,14 +68,14 @@ A playlist:
 | `title` | Yes | Its title, a plain text. The narrator speaks it. A word with another reading goes into the [lexicon](./narration.md#pronunciation) of the theme. |
 | `music` | Yes | `{ "seed": "…" }` for a music bed, or `false` ([The music bed](./narration.md#the-music-bed)). |
 | `theme` | No | The path of a theme module for this video: only what this video changes ([Themes](./kits.md#themes)). |
-| `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaThumbnail`](./api.md#the-thumbnail). |
+| `thumbnail` | Yes | The path of the module of its picture. The default export is an [`AulaDrawing`](./api.md#the-thumbnail). |
 | `chapters` | Yes | The paths of its chapter modules, in their order. The default export of each one is an [`AulaChapter`](./chapters.md#the-chapter-module). |
 | `linkId` | On aula-cloud | Its link on aula-cloud ([The link of a video](#the-link-of-a-video)). |
 
 - The `id` of a playlist and the `localId` of a video have lowercase letters and digits, in words joined by one `-`. Each one is unique in the project, for playlists and videos together. aula never makes or changes it, and has no redirect.
 - `theme`, `thumbnail` and each path of `chapters` start at the folder of `aula.json`, and name a file in this folder.
 - A missing field, an unknown field or a wrong value is `bad-aula-json`. Two equal names (the `id` of a playlist or the `localId` of a video), or one chapter two times in a video, are `id-duplicate`.
-- A path with no file, or a module with the wrong default export, is `bad-module`.
+- A path with no file, or a module of a chapter or a theme with the wrong default export, is `bad-module`. For the module of `thumbnail`, a wrong default export is [`drawing-invalid`](./api.md#a-drawing).
 
 ### What a command needs
 
@@ -336,22 +336,23 @@ It draws one object, from code on stdin, into one PNG file:
 
 ```sh
 npx aula draw /tmp/scale.png <<'EOF'
-import { m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { balanceScale } from "./bikes/assets.ts";
 import bicycle from "./bikes/bicycle.svg";
 
-export default () =>
-  m.VGroup(m.Image(bicycle, { height: 3 }), balanceScale(0), balanceScale(0.35)).arrange(m.RIGHT);
+export default AulaDrawing(() =>
+  m.VGroup(m.Image(bicycle, { height: 3 }), balanceScale(0), balanceScale(0.35)).arrange(m.RIGHT),
+);
 EOF
 ```
 
-- The code is a module. Its default export is a function that gives one object: `m.VGroup(a, b)` for more.
+- The code is a module. Its default export is an [`AulaDrawing`](./api.md#a-drawing), as in the module of a thumbnail.
 - The code can import the files of the videos and the kit. A path starts at the current folder.
 - The picture is a full frame with the theme of the project (`theme` of `aula.json`), so each object has its real size. The part of a theme that a video or a playlist adds is not in it.
 - It needs no script and no narration, and it loads no video. It checks the types of the code. An error names the file `<stdin>.ts`, with the line of the code.
 - It prints the path of the picture. It writes no other file, and does not change the code of the video.
-- `<<'EOF'`, with the quotes, keeps each backtick and each `$` of the code. A file works too: `aula draw scale.png < sketch.ts`.
-- With no default export, with a default export that is not a function, or with a function that gives no object of `m`, the error is `drawing-invalid`.
+- `<<'EOF'`, with the quotes, keeps each backtick and each `$` of the code. A file works too, also the module of a thumbnail. Run the command in the folder of the file when it imports other files: `cd bikes`, then `npx aula draw /tmp/thumbnail.png --project .. < thumbnail.ts`.
+- A default export that is not an `AulaDrawing` is the error [`drawing-invalid`](./api.md#a-drawing).
 
 Open the picture with your image tool.
 
@@ -551,7 +552,7 @@ A code that is not in this list is a rule of the theme. The rules of the method 
 | Engine limits | `limit-group-depth`, `limit-animation-depth`, `limit-curves`, `limit-shapes`, `limit-recording`, `limit-scene`, `limit-memory`, `sentence-too-long` |
 | Slides | `slide-empty` |
 | Narration | `title-no-spoken`, `heading-no-spoken`, `paragraph-no-spoken`, `cue-no-spoken`, `pronounce-word`, `pronounce-ipa`, `lexicon-shape`, `lexicon-key`, `lexicon-ipa`, `g2p-read-error`, `narration-too-long` |
-| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `thumbnail-invalid`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
+| Video, files, fonts | `id-invalid`, `id-duplicate`, `link-id-missing`, `link-id-invalid`, `link-id-duplicate`, `drawing-invalid`, `voice-unknown`, `voice-language`, `track-unknown`, `voice-download`, `pause-invalid`, `no-aula-json`, `bad-aula-json`, `bad-module`, `no-chapter`, `import-missing`, `import-dynamic`, `import-outside`, `import-kind`, `import-form`, `module-error`, `asset-path`, `asset-kind`, `asset-missing`, `asset-file`, `font-file`, `unknown-font`, `missing-font-weight`, `missing-font-italic` |
 | Commands | `wrong-argument`, `show-open-move`, `version-mismatch`, `not-enough-memory`, `ffmpeg-stopped` |
 
 These codes are bugs of aula, not of the video. Report them with the chapter line: `engine-error`, `engine-part-tape`, `engine-stopped`, `paragraph-no-cue`, `narration-speech-mismatch`, `narration-error`, `g2p-not-loaded`, `g2p-load-error`, `tts-error`, `tts-g2p`, `warp-error`, `music-error`, `music-load`, `task-in-task`.

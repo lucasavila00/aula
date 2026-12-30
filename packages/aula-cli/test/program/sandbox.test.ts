@@ -73,7 +73,7 @@ test("a site is next to its project, and two builds run at the same time", LIMIT
 test("the command writes only in its folders", LIMITS, async () => {
   await using made = await sandboxFolder();
   const outside = made.at("outside.png");
-  const code = 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n';
+  const code = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n';
   const drawn = await made.run("sandbox", ["draw", outside], made.cwd, code);
   expect(drawn).toMatchObject({
     code: 1,
@@ -111,7 +111,7 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
     aula([...args, "--isolation", "sandbox"], {
       cwd,
       out: made.at("out"),
-      input: 'import { m } from "@beff/aula";\nexport default () => m.Circle();\n',
+      input: 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n',
       env: { ...NO_PROGRAMS, AULA_CACHE },
     });
   const drawn = await run(["draw", path.join(cache, "cdn/new.png")], made.cwd, cache);

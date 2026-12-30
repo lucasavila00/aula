@@ -28,7 +28,7 @@ export {
   tagText,
 } from "./engine.ts";
 export { badPart, resolveChapters, resolveVideo } from "./video.ts";
-export { AulaThumbnail, isAulaThumbnail } from "./thumbnail.ts";
+export { AulaDrawing, invalidDrawing, isAulaDrawing } from "./drawing.ts";
 export {
   checkChapter,
   checkFonts,
@@ -38,7 +38,7 @@ export {
   renderScene,
   traceScene,
   exampleCards,
-  renderThumbnail,
+  renderDrawing,
   withProjectFonts,
 } from "./chapter-run.ts";
 export { videoRun } from "./run-engine.ts";

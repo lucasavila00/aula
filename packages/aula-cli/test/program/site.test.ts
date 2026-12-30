@@ -220,8 +220,8 @@ test(
       "aula.json": aulaJson(ONE, {}),
       "theme.ts": 'export default { narration: { narrator: "aula/george", prebuiltVoices: ["aula/george"] } };\n',
       "chapter.ts": COUNTED,
-      "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
-export default AulaThumbnail(() => {
+      "thumbnail.ts": `import { AulaDrawing, m } from "@beff/aula";
+export default AulaDrawing(() => {
   console.log("#thumbnail");
   return m.Circle();
 });
@@ -288,7 +288,7 @@ test(
     // A thumbnail that throws.
     await written.write({
       "one/thumbnail.ts":
-        'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle({ radius: Number.NaN }));\n',
+        'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle({ radius: Number.NaN }));\n',
     });
     await build(out);
     expect(errors.join("\n\n")).toMatchInlineSnapshot(`
@@ -317,7 +317,7 @@ test(
       exit 1
 
       one/thumbnail.ts
-        2:38 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
+        2:36 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
       one: 1 error, 0 warnings, 0 notes
       project: 1 video, 1 error, 0 warnings, 0 notes
       exit 1"

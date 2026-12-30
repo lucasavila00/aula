@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 import { box } from "../shared/drawings.ts";
@@ -14,4 +14,4 @@ const compound = () => {
   );
 };
 
-export default AulaThumbnail(compound);
+export default AulaDrawing(compound);

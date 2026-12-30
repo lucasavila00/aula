@@ -10,7 +10,7 @@
 //
 //   cd projects/en/inside-the-rust-engine
 //   pnpm aula draw /tmp/objects.png --project .. < asset-examples.ts
-import { m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { engine, scene } from "example-kit/chapter-video";
 import { code, mark } from "example-kit/request-video";
 
@@ -67,7 +67,7 @@ function boxed(name: "Earth" | "Moon", passed: boolean): m.Mobject {
   return passed ? m.VGroup(text, box) : m.VGroup(text, box, mark(false, 0.4).nextTo(box, m.UP, { buff: 0.06 }));
 }
 
-export default () => {
+export default AulaDrawing(() => {
   const inBox = m.VGroup(closedBox(2.4, 1.7), engine(1.8));
   return m.VGroup(
     row(2.75, tree(0.72), leaf("moon", 1.3), fullMoon(1.5), outline(1.5, 1), outline(1.5, 0), curve(2)),
@@ -91,4 +91,4 @@ export default () => {
       pendulum(1),
     ),
   );
-};
+});

@@ -32,23 +32,16 @@ import {
   type RuleFindings,
   type RulesStep,
   type RunStorageCapability,
-  type ThumbnailDrawn,
+  type DrawingAnswer,
   settled,
   videoText,
 } from "aula-engine";
 import type { RunProject } from "aula-engine/site";
-import {
-  loadedThumbnail,
-  loadedVideo,
-  playlistChecks,
-  projectVideos,
-  slideTextScenes,
-  thumbnailScene,
-} from "aula-project";
+import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 
 import { projectHost } from "./bare/bag.ts";
 import type { ProjectCapability } from "./bare/host.ts";
-import { type ChapterMade, chapterStep, drawnThumbnail } from "./chapter-work.ts";
+import { type ChapterMade, chapterStep, drawingAnswer } from "./chapter-work.ts";
 
 /** What a step gives in an isolate, or its errors. */
 interface StepAnswer {
@@ -57,7 +50,7 @@ interface StepAnswer {
     | ChapterMade["value"]
     | readonly Either<readonly Diagnostic[], ListedVideo>[]
     | readonly Either<readonly Diagnostic[], LoadedVideo>[]
-    | ThumbnailDrawn
+    | DrawingAnswer
     | RuleFindings
     | null
     | undefined
@@ -164,9 +157,7 @@ export async function projectSteps(capabilities: StepCapabilities, project: RunP
 
   const thumbnail = async (localId: string): Promise<Pick<StepAnswer, "value" | "bytes">> => {
     const each = video(localId);
-    const loadedOne = await loadedThumbnail(capabilities, each, host);
-    const scene = loadedOne._tag === "Left" ? loadedOne : thumbnailScene(each, loadedOne.right, host);
-    const { value, bytes } = drawnThumbnail(scene);
+    const { value, bytes } = drawingAnswer(await drawingScene(capabilities, each, each.thumbnail, host));
     return { value: { _tag: "Right", right: value }, bytes };
   };
 

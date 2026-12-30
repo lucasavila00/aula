@@ -106,15 +106,23 @@ Each chapter `id` is unique in the video. Two videos can list the same chapter m
 
 ```ts
 // first-video/thumbnail.ts
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
-export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
+export default AulaDrawing((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 ```
 
-- It is the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle.
-- The function gives one mobject (`m.VGroup` for more). aula puts it on `theme.picture.background` in the 16:9 frame and draws one frame.
-- It gets no scene: no `play`, no `wait`, no narration. Do not write the title in it.
+- The module has [a drawing](#a-drawing). It is the picture of the video in the lists of the site, and in the player before the first play, with a large play button over its middle.
+- Do not write the title in it.
 - `aula check` runs it with the whole video, not with one chapter.
+
+### A drawing
+
+`AulaDrawing((theme) => object)` is one still picture. It is the default export of a module: the thumbnail of a video, or the code on stdin of [`aula draw`](./cli.md#draw).
+
+- The function gives one object of `m`: `m.VGroup(a, b)` for more. aula puts it on `theme.picture.background` in the 16:9 frame and draws one frame.
+- `theme` is the theme of the video for a thumbnail, and that of the project for `aula draw`.
+- It gets no scene: no `play`, no `wait`, no narration.
+- `drawing-invalid` is the error of a module with no default export, of a default export that is not an `AulaDrawing`, and of a function that gives no object of `m`. It names the file and the line.
 
 ### The theme of a video
 
@@ -162,7 +170,7 @@ The scene of a chapter is its finished drawing: the shapes, and how they move. A
 | `limit-scene` (error) | The scene of a chapter, of a thumbnail or of `aula draw` has more than 1 MB (1,000,000 bytes). |
 | `heavy-object` (warning) | The objects that one line shows take more than 250 KB of the scene. |
 
-Each names the line, and what takes the most bytes. For a thumbnail, the line is that of `AulaThumbnail`:
+Each names the line, and what takes the most bytes. For a thumbnail and `aula draw`, the line is that of `AulaDrawing`:
 
 | Cause | Fix |
 | --- | --- |

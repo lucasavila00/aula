@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 import { box, label, path } from "../shared/drawings.ts";
@@ -24,4 +24,4 @@ const seesaw = () =>
     label("rates", [4, 1.8], kit.INK, 48),
   );
 
-export default AulaThumbnail(seesaw);
+export default AulaDrawing(seesaw);

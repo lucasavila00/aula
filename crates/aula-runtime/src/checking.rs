@@ -23,8 +23,8 @@ use aula_check::project::project_facts;
 use aula_check::run::{end, findings_json, timeline_json};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    CardStep, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings, RulesStep, RulesVideo,
-    ThumbnailDrawn, ThumbnailStep,
+    CardStep, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings,
+    RulesStep, RulesVideo, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::{timeline_text, words_text};
@@ -327,7 +327,7 @@ impl Checking {
     /// Draws the thumbnail of the video `local_id`, and says whether it stopped the engine.
     async fn thumbnail_of(&self, local_id: &str) -> Result<(Thumbnail, bool), Failed> {
         let step = ProjectStep::Thumbnail(ThumbnailStep { local_id });
-        let (ThumbnailDrawn { diagnostics, pictures }, bytes, last) = self.step(&step).await?;
+        let (DrawingAnswer { diagnostics, pictures }, bytes, last) = self.step(&step).await?;
         Ok((Scene::of(bytes, pictures).ok_or(diagnostics), last))
     }
 

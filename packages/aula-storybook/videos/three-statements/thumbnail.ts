@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 import { box, path } from "../shared/drawings.ts";
@@ -25,4 +25,4 @@ const statements = () =>
     }),
   );
 
-export default AulaThumbnail(statements);
+export default AulaDrawing(statements);

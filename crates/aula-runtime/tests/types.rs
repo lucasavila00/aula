@@ -86,7 +86,7 @@ fn run_in(
     let main = format!(
         "export const provided = {{}};
         export async function drawing(input, host) {{
-            const load = () => host.project.load(input.code.path);
+            const load = () => host.project.load(input.file);
             const failed = (error) => {{
                 if (error.diagnostic == null) throw error;
                 return error.diagnostic;
