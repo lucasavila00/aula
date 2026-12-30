@@ -26,6 +26,9 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-stage",
     ],
   },
+  "crates/aula-caption": {
+    imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
+  },
   "crates/aula-cdn": {
     imports: [],
   },
@@ -136,6 +139,9 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   "crates/aula-scene": {
     imports: ["crates/aula-mobject", "crates/aula-stage"],
   },
+  "crates/aula-spoken": {
+    imports: [],
+  },
   "crates/aula-texture": {
     imports: ["crates/aula-mobject", "crates/aula-scene"],
   },
@@ -143,7 +149,7 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
     imports: [],
   },
   "crates/aula-voice-g2p": {
-    imports: ["crates/aula-kernels"],
+    imports: ["crates/aula-kernels", "crates/aula-spoken"],
     tests: ["crates/aula-alloc"],
   },
   "crates/aula-voice-tts": {

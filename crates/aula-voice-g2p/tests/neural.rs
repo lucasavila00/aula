@@ -3,8 +3,8 @@
 
 mod common;
 
+use aula_spoken::Language;
 use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean, inputs};
-use aula_voice_g2p::spoken::Language;
 
 /// A filter that knows every word.
 const ALL: [u8; 8] = [0xff; 8];

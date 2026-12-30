@@ -1,7 +1,7 @@
 //! The standard IPA as the symbols of the voices.
 
-use aula_voice_g2p::ipa::{is_mark, symbols};
-use aula_voice_g2p::spoken::Language::{self, English, Portuguese, Spanish};
+use aula_spoken::Language::{self, English, Portuguese, Spanish};
+use aula_spoken::ipa::{is_mark, symbols};
 
 const ALL: [Language; 3] = [English, Portuguese, Spanish];
 
@@ -88,9 +88,9 @@ fn spanish_has_the_symbols_of_its_voices() {
 #[test]
 fn the_symbols_of_the_g2p_give_themselves() {
     for (language, rows) in [
-        (English, include_str!("data/neural_en.tsv")),
-        (Portuguese, include_str!("data/neural_pt.tsv")),
-        (Spanish, include_str!("data/neural_es.tsv")),
+        (English, include_str!("../../aula-voice-g2p/tests/data/neural_en.tsv")),
+        (Portuguese, include_str!("../../aula-voice-g2p/tests/data/neural_pt.tsv")),
+        (Spanish, include_str!("../../aula-voice-g2p/tests/data/neural_es.tsv")),
     ] {
         for row in rows.lines() {
             let phonemes = row.split('\t').nth(1).unwrap();

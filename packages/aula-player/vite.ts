@@ -331,6 +331,7 @@ function npmFolder(): Plugin {
  * engine component (Skia PathOps, the fonts) and the Rust crates of the wasm. Each name has a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
   const notices: Record<string, string> = {
+    "aula-spoken-NOTICE.txt": here("../../crates/aula-spoken/NOTICE"),
     "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
     "skia-pathops-NOTICE.txt": here("../../crates/aula-mobject/NOTICE-skia"),
     "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),

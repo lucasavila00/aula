@@ -1,8 +1,5 @@
-aula-voice-g2p has code and data from these projects:
+aula-voice-g2p has code and data from this project:
 
 - aula-voice (https://github.com/lucasavila00/aula-voice), by Lucas Ávila, CC BY-SA 4.0: the neural
   G2P models of English, Portuguese and Spanish, g2p_<language>-<hash>.safetensors. The asset host serves the
   files, with their license text; no package has them. src/neural.rs runs them.
-- num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1:
-  src/numbers.rs gives the same English number words; it is written from the observed
-  output, not translated from its code.

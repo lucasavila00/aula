@@ -2,7 +2,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_script::narration;
-use aula_voice_g2p::ipa;
+use aula_spoken::ipa;
 use aula_voice_g2p::neural::{NeuralG2p, Reading, clean, has_words};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
@@ -56,7 +56,7 @@ impl Reader<'_> {
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
-/// (`aula_voice_g2p::ipa`).
+/// (`aula_spoken::ipa`).
 pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
     let language = front_end.language();
     let other: Vec<&String> = writes.iter().filter(|s| !ipa::has_symbol(language, s)).collect();

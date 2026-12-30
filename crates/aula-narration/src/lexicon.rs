@@ -1,6 +1,6 @@
 //! aula's pronunciation lexicon: the words that the English G2P reads badly.
 //!
-//! The narrator reads the words of the spoken step first (`aula_voice_g2p::spoken`, #1541): it
+//! The narrator reads the words of the spoken step first (`aula_spoken`, #1541): it
 //! writes numbers, amounts, units, dates, times, symbols and file names as words, for each
 //! language, so no digit gets to a G2P or a voice. This lexicon then keeps only pronunciations:
 //! for English, a word of `WORDS` (any case) or of `CASED` (this case only) gets the
@@ -8,7 +8,7 @@
 //! a capital letter (`IDEs`) gets the sounds of the word and `s`.
 //!
 //! The sounds of each reading, of these tables and of the author, are in the standard IPA. A speech server gets them so
-//! (`for_server`). For the voices of aula, `aula_voice_g2p::ipa` changes them into the phonemes (`say`).
+//! (`for_server`). For the voices of aula, `aula_spoken::ipa` changes them into the phonemes (`say`).
 //!
 //! A text that the lexicon changes has one space between its words. Each text has round brackets in place
 //! of square ones (the inline form would take them).
@@ -18,11 +18,11 @@
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location, plural};
-use aula_stage::SayPart;
-use aula_voice_g2p::ipa;
-use aula_voice_g2p::spoken::{
-    self, Language, OPENING, Said, Sure, has_inline_form, inline_form, is_end_mark, marks,
+use aula_spoken::ipa;
+use aula_spoken::{
+    Language, OPENING, Said, Sure, has_inline_form, inline_form, is_end_mark, marks,
 };
+use aula_stage::SayPart;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -293,7 +293,7 @@ fn said(words: &[&str], front_end: FrontEnd) -> Vec<String> {
             w.to_string()
         }
     };
-    let mut said = spoken::say_words(words, front_end.language(), with_digit, in_tables);
+    let mut said = aula_spoken::say_words(words, front_end.language(), with_digit, in_tables);
     if front_end.has_possessive() {
         for word in said.iter_mut().filter(|word| has_inline_form(word)) {
             *word = with_possessives(word);
@@ -527,7 +527,7 @@ pub(crate) fn ambiguous(t: &str) -> Option<&'static str> {
 /// The words of a cue, each with how sure the spoken step of `front_end` is of it. A word of the tables of this file
 /// is read.
 pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
-    let mut read = spoken::read(words, front_end.language());
+    let mut read = aula_spoken::read(words, front_end.language());
     for (word, said) in words.iter().zip(&mut read) {
         if front_end == FrontEnd::British && entry(middle(word, front_end)).is_some() {
             said.sure = Sure::Read;

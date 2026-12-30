@@ -223,7 +223,7 @@ dependencies = [
  "aula-contract",
  "aula-mobject",
  "aula-scene",
- "aula-voice-g2p",
+ "aula-spoken",
 ]
 
 [[package]]
@@ -581,6 +581,7 @@ dependencies = [
  "aula-mobject",
  "aula-script",
  "aula-site",
+ "aula-spoken",
  "aula-stage",
  "aula-typescript",
  "aula-voice-g2p",
@@ -685,8 +686,8 @@ dependencies = [
 name = "aula-script"
 version = "0.1.0"
 dependencies = [
+ "aula-spoken",
  "aula-stage",
- "aula-voice-g2p",
  "serde",
 ]
 
@@ -722,6 +723,10 @@ dependencies = [
  "aula-voice-tts",
  "cached-dag",
 ]
+
+[[package]]
+name = "aula-spoken"
+version = "0.1.0"
 
 [[package]]
 name = "aula-stage"
@@ -761,6 +766,7 @@ version = "0.1.0"
 dependencies = [
  "aula-alloc",
  "aula-kernels",
+ "aula-spoken",
  "fancy-regex",
  "libm",
  "serde_json",
