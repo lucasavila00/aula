@@ -12,11 +12,11 @@ use std::io;
 use std::path::Path;
 
 use aula_cloud_build::{BuildFailure, Site, Work};
-use aula_cloud_contract::InstallSetting;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::stored::{SITES, SiteFile};
+use aula_cloud_values::InstallSetting;
 use aula_contract::{FILES, PLAYS, PlayFile, TEXTS, file_type};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 

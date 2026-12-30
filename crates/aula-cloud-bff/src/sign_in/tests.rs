@@ -1,6 +1,6 @@
 //! Each key of a sign-in, with each answer of the issuer. The refresh tokens of this issuer work one time.
 
-use aula_cloud_contract::Right;
+use aula_cloud_values::Right;
 use std::time::Duration;
 
 use aula_cloud_store::activity::Actor;

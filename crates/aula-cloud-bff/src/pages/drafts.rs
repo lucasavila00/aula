@@ -4,9 +4,8 @@
 use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
-    CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftState, DraftsQuery,
-    OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel,
-    VideoDiffProps,
+    CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftsQuery, OrgDraftsProps,
+    OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel, VideoDiffProps,
 };
 use aula_cloud_git_values::{Commit, CommitId, Squashed};
 use aula_cloud_s2s_contract::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
@@ -18,6 +17,7 @@ use aula_cloud_store::records::{
 };
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::tasks::NO_PERSON;
+use aula_cloud_values::DraftState;
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;

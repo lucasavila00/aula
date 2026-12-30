@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use aula_cloud_contract::Right;
 use aula_cloud_store::settings::Settings;
+use aula_cloud_values::Right;
 
 use super::*;
 use crate::session::id_of;

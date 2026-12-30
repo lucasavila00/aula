@@ -6,6 +6,7 @@
 //! Each path with data of an organization starts with its address. The rows of no organization come first: an organization
 //! cannot have an address that is the first part of one of them ([`is_reserved`]).
 
+use aula_cloud_values::Right;
 use aula_inertia::{Kind, UNLIMITED};
 
 use crate::typescript::Declaration;

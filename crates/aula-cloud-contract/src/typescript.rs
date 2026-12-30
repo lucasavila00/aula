@@ -4,12 +4,13 @@ use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
+use aula_cloud_values::{InstallSetting, Role};
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    InstallSetting, InstallSettingsErrors, InviteErrors, NameErrors, Role, RunLog, Shown,
-    TextErrors, Watched, write_components,
+    InstallSettingsErrors, InviteErrors, NameErrors, RunLog, Shown, TextErrors, Watched,
+    write_components,
 };
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.

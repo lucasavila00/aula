@@ -1,6 +1,5 @@
 //! The organizations: each one has its projects and its people (`docs/adr/77-organizations-own-the-projects.md`).
 
-use aula_cloud_contract::is_reserved;
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
@@ -25,13 +24,10 @@ impl OrgId {
 pub struct OrgAddress(String);
 
 impl OrgAddress {
-    /// The address, or why `text` cannot be one: a sentence for a person.
+    /// The address, or why `text` cannot be one: a sentence for a person. This checks only its characters: the frontend
+    /// server owns the paths of the app, and refuses an address that is the start of one.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let address = Address::parse(text)?;
-        if is_reserved(address.as_str()) {
-            return Err(format!("The app uses the address {address} itself. Change it."));
-        }
-        Ok(Self(address.to_string()))
+        Ok(Self(Address::parse(text)?.to_string()))
     }
 
     /// The address as text.

@@ -5,14 +5,19 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{
-    DayCost, PROJECT, PageAfter, PersonCost, Right, Speaker, Speakers, SpeechCall, SpeechFrom,
-    SpeechResult, VoiceCost,
+    DayCost, PROJECT, PageAfter, PersonCost, Speaker, Speakers, SpeechCall, SpeechFrom, VoiceCost,
 };
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::runs::RunId;
+use aula_cloud_values::{Right, SpeechResult};
 use aula_contract::Dollars;
 use chrono::{Days, NaiveDate, NaiveTime, Utc};
+use serde::Deserialize as _;
+use serde::de::value::{self, StrDeserializer};
+use sqlx::error::BoxDynError;
+use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Postgres, Type};
 
 use crate::answer::Failure;
 use crate::pages::view::path_of;
@@ -50,22 +55,22 @@ pub struct SpeechCost {
     pub voices: Vec<VoiceCost>,
 }
 
-/// The column `result`.
-#[derive(Debug, sqlx::Type)]
-#[sqlx(type_name = "text", rename_all = "lowercase")]
-enum ResultColumn {
-    New,
-    Cached,
-    Failed,
+/// The column `result`: the text of a [`SpeechResult`].
+#[derive(Debug)]
+struct ResultColumn(SpeechResult);
+
+impl Type<Postgres> for ResultColumn {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
+    }
 }
 
-impl From<ResultColumn> for SpeechResult {
-    fn from(column: ResultColumn) -> Self {
-        match column {
-            ResultColumn::New => Self::New,
-            ResultColumn::Cached => Self::Cached,
-            ResultColumn::Failed => Self::Failed,
-        }
+impl<'r> Decode<'r, Postgres> for ResultColumn {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Postgres>>::decode(value)?;
+        Ok(Self(SpeechResult::deserialize::<StrDeserializer<value::Error>>(StrDeserializer::new(
+            text,
+        ))?))
     }
 }
 
@@ -148,7 +153,7 @@ impl Server {
                 voice: row.voice,
                 text: row.text,
                 from,
-                result: row.result.into(),
+                result: row.result.0,
                 cost: Dollars::of_micros(row.cost_microdollars.try_into()?),
             });
         }

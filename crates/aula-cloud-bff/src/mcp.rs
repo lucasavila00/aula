@@ -7,9 +7,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{
-    Captions, DraftComments, MCP, ProjectIssues, Right, RunErrors, RunState, RunWarnings,
-};
+use aula_cloud_contract::{DraftComments, MCP, ProjectIssues, RunErrors, RunWarnings};
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
@@ -18,6 +16,7 @@ use aula_cloud_store::records::{current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
+use aula_cloud_values::{Captions, Right, RunState};
 use aula_contract::{Dollars, ServerVoice};
 use aula_diagnostic::plural;
 use axum::http::request::Parts;
