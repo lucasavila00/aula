@@ -138,7 +138,8 @@ pub fn hosted_file(file: &Pin, cloud: Option<&str>) -> HostedFile {
     }
 }
 
-/// The file at `<origin>/aula-cdn/<key>`, or `None` when the manifest has no such key.
+/// The file at `<origin>/aula-cdn/<key>`, or `None` when the manifest has no such key. It finds each row below `aula-cdn/`,
+/// also one of the role `notice`: a mirror also serves the license texts, and the files that only older releases load.
 pub fn hosted_key(key: &str, origin: &str) -> Option<HostedFile> {
     let at = KEYS.binary_search_by(|(one, _)| one.cmp(&key)).ok()?;
     let sha256 = KEYS[at].1.to_owned();
@@ -178,6 +179,21 @@ const fn same(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_finds_each_row_of_the_cdn_folder_of_each_role() {
+        let mut roles = std::collections::BTreeSet::new();
+        for row in include_str!("../hosted.tsv").lines().skip(1) {
+            let columns: Vec<_> = row.split('\t').collect();
+            let Some(key) = columns[0].strip_prefix(SITE_CDN) else { continue };
+            let file = hosted_key(key, "https://a.example").unwrap();
+            assert_eq!(file.url(), format!("https://a.example/{}", columns[0]));
+            assert_eq!(file.sha256, columns[1]);
+            roles.insert(columns[6]);
+        }
+        assert_eq!(roles.into_iter().collect::<Vec<_>>(), ["engine", "notice"]);
+        assert_eq!(hosted_key("not/in/the-manifest.bin", HOSTED_ORIGIN), None);
+    }
 
     #[test]
     fn a_name_has_a_hash_only_at_its_end() {
