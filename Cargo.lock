@@ -214,7 +214,7 @@ name = "aula-browser-voice"
 version = "0.1.0"
 dependencies = [
  "aula-script",
- "aula-stage",
+ "aula-sound",
  "aula-voice-tts",
 ]
 
@@ -248,7 +248,7 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-site",
- "aula-stage",
+ "aula-sound",
  "aula-timing",
  "aula-typescript",
  "serde",
@@ -587,8 +587,8 @@ dependencies = [
  "aula-mobject",
  "aula-script",
  "aula-site",
+ "aula-sound",
  "aula-spoken",
- "aula-stage",
  "aula-timing",
  "aula-typescript",
  "aula-voice-g2p",
@@ -642,8 +642,8 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-site",
+ "aula-sound",
  "aula-speech",
- "aula-stage",
  "aula-timing",
  "cached-dag",
  "cap-std",
@@ -672,10 +672,11 @@ version = "0.1.0"
 dependencies = [
  "aula-caption",
  "aula-contract",
+ "aula-kernels",
  "aula-media",
  "aula-mobject",
  "aula-scene",
- "aula-stage",
+ "aula-sound",
  "aula-texture",
  "aula-timing",
  "serde_json",
@@ -711,7 +712,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
- "aula-stage",
+ "aula-sound",
  "aula-typescript",
  "aula-voice-tts",
  "base64 0.23.1",
@@ -720,6 +721,15 @@ dependencies = [
  "sha2 0.10.9",
  "similar",
  "ts-rs",
+]
+
+[[package]]
+name = "aula-sound"
+version = "0.1.0"
+dependencies = [
+ "aula-kernels",
+ "aula-timing",
+ "kodecs-opus",
 ]
 
 [[package]]
@@ -746,10 +756,8 @@ name = "aula-stage"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
- "aula-kernels",
  "aula-mobject",
  "aula-timing",
- "kodecs-opus",
 ]
 
 [[package]]

@@ -26,17 +26,7 @@
 pub mod ambient_motion;
 pub mod chapter;
 pub mod facts;
-pub mod loader;
-pub mod loudness;
-pub mod markdown;
-pub mod mix;
-pub mod music;
 mod pace;
-pub mod resample;
-pub mod saved;
-pub mod sound;
-pub mod spoken;
-pub mod stretch;
 mod timeline;
 pub mod trace;
 

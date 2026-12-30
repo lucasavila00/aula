@@ -33,6 +33,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-timing",
     ],
   },
+  "crates/aula-browser-voice": {
+    why: "It is the voice in the browser: the model of aula-voice-tts as a WebAssembly module for the page. The page has the times of the video before the voice speaks, so each sentence must have exactly the samples of its place: aula-script cuts the sound of the model as the build does, and aula-sound gives it the rate of the video. It gets the phonemes from the build, so it needs no text model.",
+    imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-voice-tts"],
+  },
   "crates/aula-caption": {
     why: "It draws the captions over the video. The viewer chooses their size and colours in the player, and aula-contract has these types. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks.",
     imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
@@ -98,6 +102,20 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the name and the limit of each folder where aula keeps a result, so the crate that writes a result and the program that cleans the folders agree. cached-dag cleans a folder, and has the form of a folder with its limit, so this crate gives it the list in that form. No player and no host of the videos reads these folders, so their names are not in aula-contract.",
     imports: ["crates/cached-dag"],
   },
+  "crates/aula-sampler": {
+    why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene, aula-texture makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, aula-timing has the places of the speech and of the chapters, and aula-kernels changes decibels into a factor. The times of the video come from the build in the form of aula-contract, and aula-media reads the WAV file of an instrument. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",
+    imports: [
+      "crates/aula-caption",
+      "crates/aula-contract",
+      "crates/aula-kernels",
+      "crates/aula-media",
+      "crates/aula-scene",
+      "crates/aula-sound",
+      "crates/aula-texture",
+      "crates/aula-timing",
+    ],
+    tests: ["crates/aula-mobject"],
+  },
   "crates/aula-scene": {
     why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file. The times of a scene are on the grid of the frames, and aula-timing has the frame rate. The sink gets the line of each call, and an object that is too large is a problem at that line, so aula-diagnostic gives the place.",
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
@@ -106,9 +124,29 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each sentence. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. A line keeps its place in the chapter (aula-diagnostic), so that a wrong reading is reported there. It works on text and on samples, so it needs no voice and no picture.",
     imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
+  "crates/aula-site": {
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract, and a mistake in the project is a problem of aula-diagnostic. A site names files of aula's host: aula-cdn has their list. It offers the music with its instruments and levels, and aula-sound has their names and their default levels. aula-media says from the name of a file what a project can import, and reads an instrument. The page reads its types, so it writes them with aula-typescript. Its test loads each voice that it lists with aula-voice-tts.",
+    imports: [
+      "crates/aula-cdn",
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-media",
+      "crates/aula-sound",
+      "crates/aula-typescript",
+    ],
+    tests: ["crates/aula-voice-tts"],
+  },
+  "crates/aula-sound": {
+    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run.",
+    imports: ["crates/aula-kernels", "crates/aula-timing"],
+  },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
     imports: [],
+  },
+  "crates/aula-stage": {
+    why: "It runs a chapter: it moves the objects of aula-mobject on the times of the narration, which aula-timing has, and gives the facts of the picture after each step. A chapter can break a rule, and the author must see the line, so its problems are those of aula-diagnostic. It gives each step to a `FrameSink`, so it knows no file format, and it makes no sound.",
+    imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-timing"],
   },
   "crates/aula-texture": {
     why: "It reads the picture files of a scene, SVG too, and gives their pixels at the size on the screen, for the player and for the export. The scene has the largest size at which each picture shows, and aula-scene reads it: a picture is then made one time, before playback. A smaller picture is the mean of the pixels in linear light. aula-mobject has the colours of aula, with the change from sRGB to linear light that the contrast of a text uses too.",

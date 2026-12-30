@@ -2,7 +2,7 @@
 // each chapter. The sound of a chapter is a file, or the voice of the page speaks it: the build saved the exact length of
 // each sentence.
 //
-// The module of the sampler decides (crates/aula-stage/src/loader.rs and saved.rs): which requests to start and to stop
+// The module of the sampler decides (crates/aula-sampler/src/loader.rs and saved.rs): which requests to start and to stop
 // at a position, which sentence to speak next, what to keep, and the samples of the player from the loaded and the spoken
 // parts, at its rate and its speed. This file only does the requests. The bytes of an answer go to the module as they
 // come, so the sound starts before the end of the first answer. A scene and a picture are whole files.

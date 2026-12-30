@@ -1,6 +1,7 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-mobject (shapes, text, animations), aula-timing (the text of a chapter and when each part of it happens),
-# aula-stage (a chapter run, ambientMotion, audits, sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# aula-stage (a chapter run, ambientMotion, audits),
+# aula-sound (the music, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
@@ -61,6 +62,7 @@ aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-speech = { path = "crates/aula-speech" }
 aula-spoken = { path = "crates/aula-spoken" }
+aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
@@ -83,7 +85,7 @@ aula-voice-tts = { path = "crates/aula-voice-tts" }
 cached-dag = { path = "crates/cached-dag" }
 # SVG pictures (crates/aula-texture/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }
-# Opus, in Rust: the final sounds (crates/aula-stage/src/sound.rs). It uses no vector instructions of a CPU, so each CPU gives
+# Opus, in Rust: the final sounds (crates/aula-sound/src/opus.rs). It uses no vector instructions of a CPU, so each CPU gives
 # the same bytes. Another version can give other bytes for the same samples.
 kodecs-opus = "=0.3.1"
 jsonc-parser = { version = "0.34", features = ["serde"] }
@@ -157,7 +159,7 @@ opt-level = 3
 [profile.dev.package.aula-voice-tts]
 opt-level = 3
 # The resampler of the sound: with level 1, the test of the bands of the music took 2 to 4 minutes.
-[profile.dev.package.aula-stage]
+[profile.dev.package.aula-sound]
 opt-level = 3
 # The clock and the pieces of the speech, which the loops of the sound call.
 [profile.dev.package.aula-timing]
@@ -174,6 +176,8 @@ opt-level = 1
 [profile.dev.package.aula-mobject]
 opt-level = 1
 [profile.dev.package.aula-scene]
+opt-level = 1
+[profile.dev.package.aula-stage]
 opt-level = 1
 
 # The G2P has a few regular expressions: build their engine for size, not speed.

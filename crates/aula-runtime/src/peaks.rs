@@ -18,10 +18,10 @@ use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
 use aula_narration::script::{Lexicon, VideoText};
 use aula_scene::Recording;
+use aula_sound::mix::{ChapterMix, Sound};
+use aula_sound::music::{self, Bed, Chapter, Ducks, Mix};
+use aula_sound::opus::encode;
 use aula_speech::{Models, SENTENCE_MEMORY, Voice};
-use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{self, Bed, Chapter, Ducks, Mix};
-use aula_stage::sound::encode;
 use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
@@ -50,7 +50,7 @@ const PEAK: &str = "peak: ";
 const MINUTE: u32 = 60 * music::RATE as u32;
 
 fn format_of(height: u32) -> VideoFormat {
-    VideoFormat::new(height, Some(30))
+    VideoFormat::new(Some(height), Some(30))
 }
 
 /// The estimate of each kind of work.

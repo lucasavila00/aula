@@ -9,8 +9,8 @@ use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
 use aula_site::{hosted_file, stems};
-use aula_stage::mix::{ChapterMix, Sound};
-use aula_stage::music::{Bed, Chapter, Ducks, Mix, Take};
+use aula_sound::mix::{ChapterMix, Sound};
+use aula_sound::music::{Bed, Chapter, Ducks, Mix, Take};
 use aula_timing::timeline::{ChapterTimeline, sounds};
 use serde::Serialize;
 
@@ -115,7 +115,7 @@ impl ChapterToMix {
         let speech = voice.speech(&cues[*index])?;
         let bed = music.as_ref().map(|music| music.bed()).transpose()?;
         let sound = mixed(bed, timeline, &speech, (*index, *count)).map_err(no_music)?;
-        let bytes = aula_stage::sound::encode(&sound).map_err(no_music)?;
+        let bytes = aula_sound::opus::encode(&sound).map_err(no_music)?;
         Ok(FinalSound { tail: sound.len() as u32 - self.samples(), bytes })
     }
 }
