@@ -1,5 +1,44 @@
 # @beff/aula-method
 
+## 0.59.0
+
+### Minor Changes
+
+- 5342651: `AulaDrawing` replaces `AulaThumbnail` and the plain function of `aula draw`. A thumbnail and the code of `aula draw` have one form, so a thumbnail file goes into `aula draw` with no change.
+
+  Change your files:
+
+  - In each module that `thumbnail` of `aula.json` names, write `AulaDrawing` in place of `AulaThumbnail`, in the import and in the call.
+  - In each file that you give to `aula draw`, for example `asset-examples.ts`, put the function in `AulaDrawing`:
+
+  ```ts
+  import { AulaDrawing, m } from "@beff/aula";
+
+  export default AulaDrawing((theme) =>
+    m.Circle({ color: theme.picture.accent })
+  );
+  ```
+
+  The function of `aula draw` now gets the theme of the project. `drawing-invalid` is the one error of a wrong drawing: it replaces `thumbnail-invalid`, and `bad-module` for the default export of a thumbnail.
+
+- 1eafad6: A sentence can have more than 22 words. The only limit of a sentence is 250 sounds and marks: about 46 usual words in English, 42 in Portuguese and 40 in Spanish.
+
+  - The error `sentence-too-long` gives the number of sounds and the number of words of the sentence. Each voice has the same limit, and `aula check` finds the error with no voice.
+  - A sentence that is too large for the model that finds the sounds gives this error too, with its line, and no longer the wrong error `paragraph-no-spoken`. The code `g2p-read-error` is gone.
+
+- 7762271: A command continues after a TypeScript error, and only `aula check` blocks on it.
+
+  **Before:** one type error stopped each command that loads a video. The output had only the type errors.
+
+  **Now:** the code runs, and the command gives all its results. The type error shows one time, at its line and above the other findings.
+
+  | Command                                                      | A type error is                                |
+  | ------------------------------------------------------------ | ---------------------------------------------- |
+  | `aula check`                                                 | An error, together with all the other findings |
+  | `preview`, `timeline`, `speak`, `draw`, `export` and `build` | A warning                                      |
+
+  With `"warningsAreErrors": true` in `aula.json`, it is also an error of `export` and `build`.
+
 ## 0.58.1
 
 ## 0.58.0

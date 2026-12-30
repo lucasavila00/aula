@@ -1,5 +1,107 @@
 # @beff/aula-cli
 
+## 0.59.0
+
+### Minor Changes
+
+- 9c022a1: aula-cloud: each member of an organization has one of four roles, in place of the levels `write` and `admin`.
+
+  | Role       | What it can do                                                                     |
+  | ---------- | ---------------------------------------------------------------------------------- |
+  | **Reader** | Watch all the videos and all the drafts, and write issues, comments and answers    |
+  | **Writer** | Also make projects, push, publish, and make MP4 files and narration URLs           |
+  | **Admin**  | Also archive a project, change who watches it, change a role, and choose who joins |
+  | **Owner**  | Also rename the organization, and transfer it to another member                    |
+
+  An organization has a new page **Settings**. There, the owner changes the name and the address, and transfers the organization. **Rename** is not in the menu of the home page now. With **Everyone who signs in joins**, the owner and the admins choose if each person who signs in joins the organization, and with which role.
+
+  An archived project refuses four things only: a push, a new issue, a new comment or answer, and a change of its settings. An organization admin does all the rest as before: for example, publish a draft, stop and retry a run, and clone.
+
+  The config names no organization. A new install has none: an install admin turns on **People can make organizations** in the Install Admin Panel, and makes the first one in the web app.
+
+  This release changes the tables of the database: stop all the old servers first, then start the new ones.
+
+  After the update:
+
+  - **Nobody joins an organization at the sign-in.** If `autoJoinOrg` had an organization, turn on **Organizations can add everyone who signs in** in the Install Admin Panel. Then set **Everyone who signs in joins** on the page **Settings** of the organization. The members of now stay members.
+  - **Each organization has one owner.** It is the person who made it. If nobody knows who made it, it is the admin with the oldest account. If it has no admin, it is the member with the oldest account. For the organization of `seedOrg`, this can be another person than the one of `seedOrg.adminEmail`: that right was only in the config. Look at the page **People** of the organization. The owner can transfer it on the page **Settings**.
+  - A member with the level `write` is a writer, and one with the level `admin` is an admin.
+
+- 9325606: aula-cloud: people invite, remove and leave in their organization, with no install admin.
+
+  - **Invite:** on the page **People**, an organization admin gives an email and a role: Reader, Writer or Admin. A person who has an account is a member at once. Another person is **Invited**, and becomes a member at their first sign-in. aula-cloud sends no email. An organization admin can cancel an invitation.
+  - **Remove:** an organization admin can remove each member except the owner.
+  - **Leave:** each member except the owner can leave, on the page **Settings** of the organization. Each member has this page now.
+
+  A person who left or was removed has no access at their next request, also not with git, an agent or a narration URL. What they made stays. **Everyone who signs in joins** does not add them again: only an invitation brings them back.
+
+- 5342651: `AulaDrawing` replaces `AulaThumbnail` and the plain function of `aula draw`. A thumbnail and the code of `aula draw` have one form, so a thumbnail file goes into `aula draw` with no change.
+
+  Change your files:
+
+  - In each module that `thumbnail` of `aula.json` names, write `AulaDrawing` in place of `AulaThumbnail`, in the import and in the call.
+  - In each file that you give to `aula draw`, for example `asset-examples.ts`, put the function in `AulaDrawing`:
+
+  ```ts
+  import { AulaDrawing, m } from "@beff/aula";
+
+  export default AulaDrawing((theme) =>
+    m.Circle({ color: theme.picture.accent })
+  );
+  ```
+
+  The function of `aula draw` now gets the theme of the project. `drawing-invalid` is the one error of a wrong drawing: it replaces `thumbnail-invalid`, and `bad-module` for the default export of a thumbnail.
+
+- 1eafad6: A sentence can have more than 22 words. The only limit of a sentence is 250 sounds and marks: about 46 usual words in English, 42 in Portuguese and 40 in Spanish.
+
+  - The error `sentence-too-long` gives the number of sounds and the number of words of the sentence. Each voice has the same limit, and `aula check` finds the error with no voice.
+  - A sentence that is too large for the model that finds the sounds gives this error too, with its line, and no longer the wrong error `paragraph-no-spoken`. The code `g2p-read-error` is gone.
+
+- d682b98: aula-cloud: an install admin changes the limits and the other settings on a page of the web app: **Install Admin Panel** in the menu of the profile. The servers use a change in one minute at most, with no restart. The config file names the install admins. An organization admin is not an install admin.
+
+  After the update:
+
+  | File                         | Change                                                                                                   |
+  | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | `aula-cloud-bff.jsonc`       | Add `installAdmins`, a list with your email: `"installAdmins": ["maria@example.com"]`.                   |
+  | `aula-cloud-bff.jsonc`       | Remove `seedOrg`, `autoJoinOrg`, `canCreateOrgs`, `agentSetups` and `limits`.                            |
+  | `aula-cloud-git-build.jsonc` | Remove `appUrl`, `videoLanguage`, `s3`, `limits.maxProjectMediaMegabytes` and `limits.maxFileMegabytes`. |
+
+  Then open **Install Admin Panel** in the menu of your profile. Its page **Settings** starts with the values of the example files, and nobody can make an organization. If your install had other values, set them there.
+
+- d682b98: aula-cloud: the install admins have the Install Admin Panel at `/-/install-admin-panel`, outside the organizations. It has the settings, a list of the organizations, a list of the people with their last sign-in, and the changes of the settings. Only the list `installAdmins` of `aula-cloud-bff.jsonc` names them, and their right opens only this panel.
+
+  The server keeps the time of the last sign-in from this release. A person who does not sign in again shows **Not known**.
+
+- 7762271: A command continues after a TypeScript error, and only `aula check` blocks on it.
+
+  **Before:** one type error stopped each command that loads a video. The output had only the type errors.
+
+  **Now:** the code runs, and the command gives all its results. The type error shows one time, at its line and above the other findings.
+
+  | Command                                                      | A type error is                                |
+  | ------------------------------------------------------------ | ---------------------------------------------- |
+  | `aula check`                                                 | An error, together with all the other findings |
+  | `preview`, `timeline`, `speak`, `draw`, `export` and `build` | A warning                                      |
+
+  With `"warningsAreErrors": true` in `aula.json`, it is also an error of `export` and `build`.
+
+- f451f59: **Info** in the menu **Advanced** of the player shows the voice of the video.
+
+  **Before:** Info had the version of aula, one version of aula-voice and the commit. The version of aula-voice was always that of the English voice, also for a video in Portuguese or Spanish.
+
+  **Now:** Info has the narrator that is selected, the id of the voice, its version, its provider and its language. The version is that of the voice that made the sounds of this build. The bug report has the same values.
+
+  - The version of a voice of aula is its release of aula-voice, for example `0.0.21-george`. A new release always makes the speech again. Before, a person had to change a second number, and with no change a video could have sounds of two releases.
+  - **The speech of the voices of aula is made again one time.** It is free.
+  - A speech server can give the optional text `provider` for each voice in `GET /voices`. aula-cloud gives the name of the server in `speechServers`.
+
+### Patch Changes
+
+- 0106823: aula-cloud: the log of a build writes its counts as `Files: 7` and `Packages: 3 (on the server: 2, from npm: 1)`, in place of `7 files` and `package-lock.json has 3 packages: 2 are here, 1 comes from npm`.
+- ef4b6b3: The stylesheet of the player has only the classes that the player can show, so it is 10% smaller to download. The look is the same.
+- 5bae3b8: The notice about num2words, the source of the English number words, is in a file of its own in `third-party-licenses` of a built site: `aula-spoken-NOTICE.txt`. It was in `aula-voice-g2p-NOTICE.txt`.
+
 ## 0.58.1
 
 ### Patch Changes

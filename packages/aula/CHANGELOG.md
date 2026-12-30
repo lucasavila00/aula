@@ -1,5 +1,30 @@
 # @beff/aula
 
+## 0.59.0
+
+### Minor Changes
+
+- 5342651: `AulaDrawing` replaces `AulaThumbnail` and the plain function of `aula draw`. A thumbnail and the code of `aula draw` have one form, so a thumbnail file goes into `aula draw` with no change.
+
+  Change your files:
+
+  - In each module that `thumbnail` of `aula.json` names, write `AulaDrawing` in place of `AulaThumbnail`, in the import and in the call.
+  - In each file that you give to `aula draw`, for example `asset-examples.ts`, put the function in `AulaDrawing`:
+
+  ```ts
+  import { AulaDrawing, m } from "@beff/aula";
+
+  export default AulaDrawing((theme) =>
+    m.Circle({ color: theme.picture.accent })
+  );
+  ```
+
+  The function of `aula draw` now gets the theme of the project. `drawing-invalid` is the one error of a wrong drawing: it replaces `thumbnail-invalid`, and `bad-module` for the default export of a thumbnail.
+
+### Patch Changes
+
+- 78f7ec1: `@beff/aula` no longer exports the types `RunProject`, `RunVideo`, `SoundList` and `SoundFile`. They are data that the `aula` program gives to its own JavaScript and to its own pages, and no function of `@beff/aula` takes or returns them.
+
 ## 0.58.1
 
 ## 0.58.0
