@@ -99,8 +99,8 @@ fn scene() -> Scene {
     Scene { bytes: recording.scene([0.0; 3]).to_bytes(), pictures: vec![] }
 }
 
-/// A new sentence of 22 words, the most of one sentence. The models are there, and no work space: another sentence can use
-/// it at that moment.
+/// A new sentence of 250 phonemes, the most of one sentence (`MAX_CALL_PHONEMES`). The memory is that of its seconds, so it is
+/// a list: the voice stops at each comma. The models are there, and no work space: another sentence can use it at that moment.
 fn sentence() -> u64 {
     let language = NarrationLanguage::En;
     let home = env::var("HOME").expect("a home folder");
@@ -122,11 +122,11 @@ fn sentence() -> u64 {
         script.cues[0][0].spoken_sentences().expect("sentences").swap_remove(0)
     };
     let short = sentence("A short one.");
-    let long = "The international organization immediately published seventeen extraordinarily detailed photographs of \
-        the northern mountains, while seven thousand visitors waited patiently beside the television station.";
+    let long =
+        "One, two, three, four, five, six, eight, nine, ten, ".repeat(4) + "one, two, three.";
     voice.speech(&short).expect("the voice is there");
     models.trim();
-    peak(|| voice.speech(&sentence(long)).expect("it speaks").speech)
+    peak(|| voice.speech(&sentence(&long)).expect("it speaks").speech)
 }
 
 /// The final sound of a chapter with music and speech.

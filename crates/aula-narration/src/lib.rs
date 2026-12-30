@@ -12,7 +12,6 @@
 //! | `chapters` | The steps of the work on a chapter: what each one takes and gives |
 //! | `cue` | The sentences of a cue one after the other, with their pauses |
 //! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
-//! | `sentences` | The longest sentence for each voice |
 //!
 //! It is a separate crate because the `aula` program and the engine use it, and it needs nothing of the two: it has no
 //! WebAssembly interface, it opens no file, and it runs no voice model. The caller gives each of them:
@@ -28,7 +27,6 @@ pub mod cue;
 pub mod lexicon;
 mod say;
 pub mod script;
-pub mod sentences;
 pub mod speech;
 pub mod stored;
 pub mod text;

@@ -34,7 +34,7 @@ use aula_voices::voice_files;
 use cached_dag::{LockFiles, kept_file};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
-pub const SENTENCE_MEMORY: u64 = 80 << 20;
+pub const SENTENCE_MEMORY: u64 = 120 << 20;
 
 /// The first one of `files`, which each language has. `cloud` is the origin of the aula-cloud install that has it.
 fn first(mut files: Vec<PinnedFile>, cloud: Option<&str>) -> HostedFile {

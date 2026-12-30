@@ -70,7 +70,7 @@ curl http://localhost:8080/speech -o speech.wav \
 
 | Field | What it is |
 | --- | --- |
-| `text` | One sentence, as people write it. It has [22 spoken words](../adr/22-the-narrator-is-a-late-decision.md#the-rules) at most. |
+| `text` | One sentence, as people write it. It has [250 sounds](../adr/22-the-narrator-is-a-late-decision.md#the-rules) at most, about 46 English words. A sound is a letter of the phonetic text, a stress mark, a space or a mark. |
 | `ipa` | The words that must have exact sounds. The list is always there, and can be empty. |
 | `word` | The place of the word in `text`, from 1. The words are the parts between the spaces. The marks around a word stay. |
 | `sounds` | All the sounds of the word, in the [International Phonetic Alphabet](https://en.wikipedia.org/wiki/International_Phonetic_Alphabet) (IPA). A stress mark is before its syllable. A space is between two spoken words: "json lines" for `JSONL`, for example. |
