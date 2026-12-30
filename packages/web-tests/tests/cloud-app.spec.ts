@@ -3623,6 +3623,7 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     ...ON_COMMENT,
     title: "Close this comment",
     button: "Close comment",
+    action: "/acme/actions/comment/change",
     open: fromMenu("Close"),
   },
   "a comment that opens again": {
@@ -3630,6 +3631,7 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     path: `${TEXT_DRAFT}&commentsView=closed`,
     title: "Open this comment again",
     button: "Open again",
+    action: "/acme/actions/comment/change",
     open: fromMenu("Open again"),
   },
 };
