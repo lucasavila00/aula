@@ -219,7 +219,7 @@ An admin of the installation changes the settings on the page **Settings** of [t
 | Setting | The first value | What it is |
 | --- | --- | --- |
 | **Speech per hour**, **Speech per day** and **Speech per week** | $4, $10 and $30 | The most US dollars for the speech of one person, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
-| **Sentences per hour** | 3000 | The sentences that one person asks for with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. |
+| **Sentences per hour** | 3000 | The sentences that one person asks for with [narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url), in all the organizations. The voices of aula count too. |
 | **Builds per hour** | 30 | The runs of builds that one person starts, with a push or a retry. A run of an MP4 file does not count. |
 | **Git tokens per hour** | 30 | The git write tokens that one person gets, from the MCP tool `remote`. |
 | **Tool calls per hour** | 600 | The MCP tool calls of one person. |
@@ -257,7 +257,7 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `s3.bucketName` | The frontend server | The name of the bucket. |
 | `limits.buildsAtOnce` | The git + build server | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
 | `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
-| `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of all [the speech servers](#the-speech-server) at the same time. The next one waits. |
+| `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url) together ask of all [the speech servers](#the-speech-server) at the same time. The next one waits. |
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
@@ -291,7 +291,7 @@ The runs together use at most `limits.maxMemoryGigabytes` x `limits.buildsAtOnce
 | 8 GiB | 2 | 2 |
 | 16 GiB | 2 | 4 |
 
-The git + build server also speaks the voices of aula for the people with a [narration URL](../adr/65-two-access-levels.md#a-narration-url). It uses only the memory that is more than `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`: 400 MiB for the server and the models of the voices, and 80 MiB for each sentence that it speaks at the same time. With less, it speaks one sentence at a time.
+The git + build server also speaks the voices of aula for the people with a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url). It uses only the memory that is more than `limits.maxMemoryGigabytes` x `limits.buildsAtOnce`: 400 MiB for the server and the models of the voices, and 80 MiB for each sentence that it speaks at the same time. With less, it speaks one sentence at a time.
 
 The git + build server does not start when `limits.maxMemoryGigabytes` x `limits.buildsAtOnce` is more than the memory of the server or of its container. The error in its log has the numbers.
 
@@ -421,7 +421,7 @@ The export runs `ffmpeg` in the git + build server. `ffmpeg` reads only files, a
 
 aula-cloud exports up to 1080p and 60 fps. Its build server has the power for builds, not for 4K. For a larger file, a person or their agent runs `aula export <file.mp4> --resolution 2160` on another computer, with the source of the project. [Share](../../packages/aula-method/METHOD.md#share) has the rule by which an agent chooses between its computer and aula-cloud, for each size.
 
-A voice of aula-cloud also needs `--speech-server <url>`. The agent makes this [narration URL](../adr/65-two-access-levels.md#a-narration-url) with the MCP tool `make_narration_url`.
+A voice of aula-cloud also needs `--speech-server <url>`. The agent makes this [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url) with the MCP tool `make_narration_url`.
 
 A rented computer for this needs:
 
@@ -478,7 +478,7 @@ An agent sees the voices and their prices with the MCP tool `voices`. To add a v
 The speech server says what each new sentence costs. aula-cloud adds the costs of each person:
 
 - A build counts for the person who started its run.
-- A [narration URL](../adr/65-two-access-levels.md#a-narration-url) counts for the person who made it.
+- A [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url) counts for the person who made it.
 - A sentence that the install has already costs nothing, and the voices of aula are free.
 
 When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
@@ -529,7 +529,7 @@ The server removes the speech, the times, the checks, the drawings, the final so
 
 ### The cost of a lost volume
 
-aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-two-access-levels.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.
+aula-cloud asks the speech server for each sentence one time, for all the builds and all the [narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url), and keeps its sound in the volume `builds`. When this volume is lost, the next build of each project asks for all the sentences of its videos again. With a provider that you pay, you pay again for each sentence of each project that is built again.
 
 The page of a commit says how many new sentences the speech server spoke for its build, and what they cost.
 

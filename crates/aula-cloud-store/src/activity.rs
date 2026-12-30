@@ -6,6 +6,7 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
 
 use crate::Failure;
+use crate::orgs::OrgId;
 use crate::people::PersonId;
 use crate::projects::ProjectId;
 use crate::runs::{Run, RunId};
@@ -46,8 +47,8 @@ pub fn platform(column: &str) -> Platform {
 }
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
-/// action. The column `project` of `activity` is its field `project`. An action with no such field is of no
-/// project, and only an admin sees it.
+/// action. The column `project` of `activity` is its field `project`. An action with no such field is of the
+/// organization.
 ///
 /// Rows have each variant and its fields: none is removed, and a new name of one needs a migration of the rows. An action that needs
 /// other data gets a new variant, such as `ProjectRenamedV2`.
@@ -154,6 +155,22 @@ pub enum Action {
     CommentReopened(OnDraft),
     /// A comment that its agent took back.
     CommentArchived(OnDraft),
+    /// A new name of the organization.
+    OrgRenamed {
+        /// The old value.
+        was: String,
+        /// The new value.
+        became: String,
+    },
+    /// A new main address of the organization.
+    OrgAddressChanged {
+        /// The name of the organization.
+        name: String,
+        /// The old value.
+        was: String,
+        /// The new value.
+        became: String,
+    },
     /// A new narration URL. Only an old row has this and the next one.
     NarrationUrlMade(OnNarrationUrl),
     /// A narration URL that an admin expired.
@@ -283,6 +300,25 @@ pub async fn record(
     sqlx::query!(
         "INSERT INTO activity (org, at, person, platform, action)
          VALUES ((SELECT org FROM projects WHERE id = $3::JSONB ->> 'project'), now(), $1, $2, $3)",
+        by.person.key(),
+        by.column(),
+        Json(action) as _,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Writes the row of an action of `by` on the organization `org`, as [`record`].
+pub async fn record_of_org(
+    connection: &mut PgConnection,
+    by: Actor<'_>,
+    org: &OrgId,
+    action: &Action,
+) -> Result<(), Failure> {
+    sqlx::query!(
+        "INSERT INTO activity (org, at, person, platform, action) VALUES ($1, now(), $2, $3, $4)",
+        org.key(),
         by.person.key(),
         by.column(),
         Json(action) as _,

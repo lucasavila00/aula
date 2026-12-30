@@ -105,7 +105,7 @@ One row for each person in an organization. A sign-in makes it for the organizat
 | --- | --- | --- | --- |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.orgAdminEmail`, who is always an admin of that organization. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-the-roles-in-an-organization.md)). It does not count for the person of `seedOrg.orgAdminEmail`, who is always an admin of that organization. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
 
@@ -482,7 +482,7 @@ The starts of the hourly limits. The next start of a person deletes their rows t
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. `sentence`: a sentence of a [narration URL](../adr/65-two-access-levels.md#a-narration-url). |
+| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. `sentence`: a sentence of a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url). |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `at` | `TIMESTAMPTZ` | No | The time. |
 

@@ -106,7 +106,7 @@ A build runs in the container of the git + build server.
 
 The speech server is another program, with its URL in the config. It can be of any maker: it has [the API of aula](../contracts/speech-server.md), and it can call a provider that you pay. aula-cloud knows no provider and has no key of one.
 
-Only the git + build server asks it, also for a [narration URL](65-two-access-levels.md#a-narration-url), and keeps each sound. So an install pays for a sentence one time.
+Only the git + build server asks it, also for a [narration URL](65-the-roles-in-an-organization.md#a-narration-url), and keeps each sound. So an install pays for a sentence one time.
 
 The server gives the list of its voices and the sound of a sentence, and [aula finds the times of the words](59-speech-is-one-sentence.md#one-sentence-for-each-call).
 

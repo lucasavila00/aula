@@ -7,7 +7,7 @@ aula has three kinds of files, and the settings of aula-cloud in Postgres. Each 
 | `aula.json` | What the project is: its videos, its theme, its language | The author of the videos. It is in git. |
 | `~/.config/aula/config.jsonc` | How aula works on this computer | The person who uses the computer |
 | `aula-cloud-bff.jsonc` and `aula-cloud-git-build.jsonc` | **The config:** what a server needs to start and to run on its computer | The person who runs the install |
-| The table `settings` of Postgres | **The settings:** what people can do in this install | An [admin of the installation](65-two-access-levels.md#an-admin-of-the-installation), in the admin panel |
+| The table `settings` of Postgres | **The settings:** what people can do in this install | An [admin of the installation](65-the-roles-in-an-organization.md#an-admin-of-the-installation), in the admin panel |
 
 - **A setting of a computer is never in `aula.json`.** Two people with the same project can have different disks.
 - **On a computer, nothing is required.** With no file, or with no entry for a setting, the built-in value counts. A person installs aula and makes a video, with no setup.

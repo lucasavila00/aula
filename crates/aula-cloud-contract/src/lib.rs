@@ -156,7 +156,7 @@ pub struct CreateProject {
     pub name: String,
 }
 
-/// Makes an organization with the address `address` and the name `name`. The person is its admin.
+/// Makes an organization with the address `address` and the name `name`. The person is its owner.
 #[derive(Deserialize, TS)]
 pub struct CreateOrg {
     pub address: String,
@@ -170,6 +170,20 @@ pub struct RenameOrg {
     pub name: String,
     /// The page to show again.
     pub back: String,
+}
+
+/// Sets the role of each person who signs in and is not a member of the organization. Null: nobody joins in this way.
+#[derive(Deserialize, TS)]
+pub struct SetAutoJoin {
+    /// A role of [`Role::GIVEN`].
+    pub role: Option<Role>,
+}
+
+/// Makes a member the owner of the organization. The old owner becomes an admin.
+#[derive(Deserialize, TS)]
+pub struct TransferOrg {
+    /// The id of the person.
+    pub person: String,
 }
 
 /// Gives the project the name `name` and the main address `new_address`. Its other addresses stay.
@@ -299,7 +313,7 @@ pub struct WriteComment {
     pub back: String,
 }
 
-/// Answers a comment on a draft, closes it or opens it again.
+/// Answers a comment on a draft. The comment stays open or closed.
 #[derive(Deserialize, TS)]
 pub struct AnswerComment {
     pub address: String,
@@ -307,8 +321,19 @@ pub struct AnswerComment {
     /// The id of the comment.
     pub comment: String,
     pub text: String,
-    /// What the answer does to the comment. Null: it is only an answer.
-    pub does: Option<CommentChange>,
+    /// The page to show again, as in `WriteComment`.
+    pub back: String,
+}
+
+/// Closes a comment on a draft or opens it again, with an answer.
+#[derive(Deserialize, TS)]
+pub struct ChangeComment {
+    pub address: String,
+    pub branch: String,
+    /// The id of the comment.
+    pub comment: String,
+    pub text: String,
+    pub does: CommentChange,
     /// The page to show again, as in `WriteComment`.
     pub back: String,
 }
@@ -352,13 +377,14 @@ pub enum SpeechResult {
     Failed,
 }
 
-/// Gives a person a level, and shows the page of the people that has the person, or the home page to an admin who takes their
-/// own level away. Only an admin can.
+/// Gives a person a role, and shows the page of the people that has the person, or the home page to an admin who takes their
+/// own role away.
 #[derive(Deserialize, TS)]
-pub struct SetLevel {
+pub struct SetRole {
     /// The id of the person.
     pub person: String,
-    pub level: Level,
+    /// A role of [`Role::GIVEN`].
+    pub role: Role,
     /// The search of the page.
     pub q: Option<String>,
 }
@@ -387,7 +413,7 @@ pub enum InstallationSetting {
     MaxFileMegabytes,
     MaxProjectMediaMegabytes,
     CanCreateOrgs,
-    AutoJoinOrg,
+    CanAutoJoin,
     AgentSetups,
 }
 
@@ -404,7 +430,7 @@ impl InstallationSetting {
         Self::MaxFileMegabytes,
         Self::MaxProjectMediaMegabytes,
         Self::CanCreateOrgs,
-        Self::AutoJoinOrg,
+        Self::CanAutoJoin,
         Self::AgentSetups,
     ];
 
@@ -422,7 +448,7 @@ impl InstallationSetting {
             Self::MaxFileMegabytes => "Largest file in a push",
             Self::MaxProjectMediaMegabytes => "Media of a project",
             Self::CanCreateOrgs => "People can make organizations",
-            Self::AutoJoinOrg => "New people join",
+            Self::CanAutoJoin => "Organizations can add everyone who signs in",
             Self::AgentSetups => "Ways to connect",
         }
     }
@@ -432,14 +458,6 @@ impl InstallationSetting {
     pub fn place(self) -> String {
         format!("The page Settings of the admin panel has this limit: {}.", self.label())
     }
-}
-
-/// What a person can do. An admin can also archive a project, make it public and change the level of a person.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum Level {
-    Write,
-    Admin,
 }
 
 /// Stops a run that waits or runs, or puts a run that waits at the top of the queue. Each other run stays as it is.
@@ -930,8 +948,10 @@ data! {
         pub draft: Option<TopBarDraft>,
         /// The email of the signed-in person, or null.
         pub user: Option<String>,
-        /// The level of the signed-in person, or null.
-        pub level: Option<Level>,
+        /// The rights of the signed-in person in the organization. A page shows a control only to a person with its right.
+        pub rights: Vec<Right>,
+        /// Whether the home pages have the tab Settings: the person can change a setting of the organization.
+        pub org_settings: bool,
         /// Whether the menu of the profile has the link to the admin panel: the person is an admin of the installation.
         pub installation_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
@@ -1829,8 +1849,6 @@ data! {
         /// The name of the organization.
         pub org_name: String,
         pub open_items: OpenItems,
-        /// Whether the person can rename the organization.
-        pub can_rename: bool,
         /// The URL of the organization, for the address of a new project.
         pub app: String,
         /// The URL of the MCP server of the app, which a person gives to the agent.
@@ -2033,7 +2051,7 @@ data! {
         pub project: ProjectHead,
         pub downloads: PageAfter<DownloadRow>,
     }
-    /// The Settings tab: what a person changes of the project. `bar.level` says what they can change.
+    /// The Settings tab: what a person changes of the project. `bar.rights` says what they can change.
     pub struct ProjectSettingsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2267,7 +2285,7 @@ data! {
         /// A build of an archived project that the person cannot read.
         Hidden,
     }
-    /// The page of the people, only for an admin: each person who signed in, in the order of their emails.
+    /// The page of the people, only for an admin or the owner: each member, in the order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2278,18 +2296,42 @@ data! {
         pub open_items: OpenItems,
         pub people: Page<PersonRow>,
     }
-    /// A person who signed in.
+    /// A member of the organization.
     pub struct PersonRow {
-        /// A UUID, for `SetLevel`.
+        /// A UUID, for `SetRole`.
         pub id: String,
         pub email: String,
-        pub level: Level,
-        /// Whether the server sets the level: nobody can change it here.
-        pub forced: bool,
-        /// Whether the person is the only admin of the organization: nobody can take that level.
-        pub last_admin: bool,
-        /// Who set the level. Null: nobody changed it, or the server sets it.
-        pub level_set: Option<DoneBy>,
+        /// Only a transfer changes the role of the owner.
+        pub role: Role,
+        /// Who set the role. Null: nobody changed the first one.
+        pub role_set: Option<DoneBy>,
+    }
+    /// The page Settings of an organization, for its admins and its owner.
+    pub struct OrgSettingsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// The address of the organization.
+        pub org: String,
+        /// The name of the organization.
+        pub org_name: String,
+        pub open_items: OpenItems,
+        /// The origin of the app, for the address of the organization.
+        pub app: String,
+        /// Null: the settings of the installation do not let organizations add people in this way.
+        pub auto_join: Option<AutoJoin>,
+        /// The people who can become the owner, in the order of their emails. Null: the person is not the owner.
+        pub members: Option<Vec<OrgMember>>,
+    }
+    /// The setting **Everyone who signs in joins**.
+    pub struct AutoJoin {
+        /// Null: it is off.
+        pub role: Option<Role>,
+    }
+    /// A member of an organization, for a choice.
+    pub struct OrgMember {
+        /// A UUID.
+        pub id: String,
+        pub email: String,
     }
     /// The page Settings of the admin panel.
     pub struct InstallationSettingsProps {
@@ -2297,8 +2339,6 @@ data! {
         pub head: PageHead,
         /// The settings that the installation has.
         pub settings: InstallationSettingsForm,
-        /// Each organization of the installation, in the order of the names.
-        pub orgs: Vec<OrgChoice>,
     }
     /// The page Organizations of the admin panel.
     pub struct InstallationOrgsProps {
@@ -2361,16 +2401,10 @@ data! {
         pub max_project_media_megabytes: String,
         /// Whether people can make organizations.
         pub can_create_orgs: bool,
-        /// The id of the organization that each person joins when they sign in. Null: none.
-        pub auto_join_org: Option<String>,
+        /// Whether the setting **Everyone who signs in joins** of the organizations works.
+        pub can_auto_join: bool,
         /// The ways to connect an agent, in the order of the web app. It has one or more, each one time.
         pub agent_setups: Vec<AgentSetup>,
-    }
-    /// An organization that a person can choose.
-    pub struct OrgChoice {
-        pub id: String,
-        pub name: String,
-        pub address: String,
     }
     /// The page of one run.
     pub struct RunProps {

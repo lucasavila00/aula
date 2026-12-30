@@ -1,4 +1,4 @@
-//! What the level of a member lets them do in their organization: `docs/adr/65-two-access-levels.md`. `orgs.rs` says who is
+//! What the level of a member lets them do in their organization: `docs/adr/65-the-roles-in-an-organization.md`. `orgs.rs` says who is
 //! a member, and makes each [`Member`].
 //!
 //! An action that needs a right takes an [`Allowed`], not a member. Only [`Member::allow`] makes one, so the

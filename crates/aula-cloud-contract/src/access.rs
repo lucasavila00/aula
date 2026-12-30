@@ -1,13 +1,134 @@
 //! Who can ask for a path of aula-cloud.
 
-/// What not each person can do: `docs/adr/65-two-access-levels.md`.
-#[derive(Clone, Copy, Debug)]
-pub enum Right {
-    ArchiveProject,
-    ChangeVisibility,
-    ChangeLevels,
-    /// To change the name and the address of the organization. Nobody has it in the organization of `seedOrg`.
-    RenameOrg,
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// What a member can do in an organization: `docs/adr/65-the-roles-in-an-organization.md`. Each role can also do what the one
+/// before it can.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Role {
+    /// Watches the videos and the drafts, and writes issues and comments.
+    Reader,
+    /// Changes the projects.
+    Writer,
+    /// Changes the people and the settings.
+    Admin,
+    /// The one person who can rename the organization and transfer it.
+    Owner,
+}
+
+impl Role {
+    /// The roles that an admin gives. Only a transfer gives the role of the owner.
+    pub const GIVEN: [Self; 3] = [Self::Reader, Self::Writer, Self::Admin];
+
+    /// The name that people read.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Reader => "Reader",
+            Self::Writer => "Writer",
+            Self::Admin => "Admin",
+            Self::Owner => "Owner",
+        }
+    }
+
+    /// Whether a person with the role has `right`.
+    #[must_use]
+    pub fn has(self, right: Right) -> bool {
+        self >= right.role()
+    }
+
+    /// The rights of a person with the role.
+    #[must_use]
+    pub fn rights(self) -> Vec<Right> {
+        Right::ALL.into_iter().filter(|right| self.has(*right)).collect()
+    }
+}
+
+/// Makes the rights: what each one is for, in the words of a refusal: "The role Writer is necessary to publish a draft."
+macro_rules! rights {
+    ($($right:ident: $does:literal,)*) => {
+        /// What a reader cannot do.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+        #[serde(rename_all = "camelCase")]
+        pub enum Right { $(#[doc = concat!("To ", $does, ".")] $right,)* }
+
+        impl Right {
+            const ALL: [Self; [$($does),*].len()] = [$(Self::$right),*];
+
+            const fn does(self) -> &'static str {
+                match self { $(Self::$right => $does,)* }
+            }
+        }
+    };
+}
+
+rights! {
+    MakeProject: "make a project",
+    RenameProject: "change the name or the address of a project",
+    Push: "push to a project",
+    RenameDraft: "rename a draft",
+    PublishDraft: "publish a draft",
+    CloseDraft: "close a draft",
+    SetFixes: "set the issues that a draft fixes",
+    CloseIssue: "close an issue",
+    CloseComment: "close a comment or open it again",
+    RetryRun: "retry a run",
+    StopRun: "stop a run",
+    MoveRun: "move a run to the top of the queue",
+    Export: "ask for an MP4 file",
+    UseNarrationUrl: "use a narration URL",
+    ReadArchived: "read an archived project",
+    ArchiveProject: "archive a project",
+    ChangeVisibility: "change who watches a project",
+    ReadAllNarration: "see the narration of each person",
+    ChangeRoles: "see the people and change a role",
+    ChangeOrgSettings: "change the settings of the organization",
+    RenameOrg: "rename the organization",
+    TransferOrg: "transfer the organization",
+}
+
+impl Right {
+    /// The first role that has the right. Only this says what a role can do.
+    const fn role(self) -> Role {
+        match self {
+            Self::MakeProject
+            | Self::RenameProject
+            | Self::Push
+            | Self::RenameDraft
+            | Self::PublishDraft
+            | Self::CloseDraft
+            | Self::SetFixes
+            | Self::CloseIssue
+            | Self::CloseComment
+            | Self::RetryRun
+            | Self::StopRun
+            | Self::MoveRun
+            | Self::Export
+            | Self::UseNarrationUrl => Role::Writer,
+            Self::ReadArchived
+            | Self::ArchiveProject
+            | Self::ChangeVisibility
+            | Self::ReadAllNarration
+            | Self::ChangeRoles
+            | Self::ChangeOrgSettings => Role::Admin,
+            Self::RenameOrg | Self::TransferOrg => Role::Owner,
+        }
+    }
+
+    /// What a person, or their agent, reads when their role does not have the right.
+    #[must_use]
+    pub fn refusal(self) -> String {
+        let role = self.role();
+        let who = match role {
+            Role::Owner => "The owner of the organization can transfer it.",
+            Role::Reader | Role::Writer | Role::Admin => {
+                "An admin of the organization can give it."
+            }
+        };
+        format!("The role {} is necessary to {}. {who}", role.name(), self.does())
+    }
 }
 
 /// What gives access to an endpoint that checks it itself.
@@ -50,10 +171,12 @@ pub mod who {
     /// A person, or anyone when the project of `{address}` is listed and not archived (ADR 25). The handler gets a
     /// person, or a stranger with the project. Each other request with no sign-in goes to the sign-in.
     pub struct PersonOrStrangerIfListed;
-    /// A person. With no sign-in, the browser signs in and comes back.
+    /// A person with each role, for a page. With no sign-in, the browser signs in and comes back.
     pub struct Person;
+    /// A person with each role, a reader too, for an action.
+    pub struct EachRole;
     /// A person with this right.
-    pub struct Admin(pub Right);
+    pub struct With(pub Right);
     /// A person, or anyone when the `{linkId}` opens its video with no sign-in (ADR 25). The handler gets a person, or a
     /// stranger with the video. Each other request with no sign-in goes to the sign-in: the answer is the same for a
     /// private video and for a link id of no video.
@@ -74,7 +197,8 @@ pub enum Who {
     PersonOrStranger,
     PersonOrStrangerIfListed,
     Person,
-    Admin(Right),
+    EachRole,
+    With(Right),
     PersonOrStrangerIfPublic,
     CredentialHolder(Credential),
     CredentialHolderInOrg(Credential),

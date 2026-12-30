@@ -1,5 +1,5 @@
 //! The admin panel: the settings of the installation, its organizations, its people and its activity
-//! (`docs/adr/65-two-access-levels.md`). The config file names Maria and Carl. Ana is an admin of `acme`, and Bruno is a member.
+//! (`docs/adr/65-the-roles-in-an-organization.md`). The config file names Maria and Carl. Ana is an admin of `acme`, and Bruno is a member.
 
 use std::future::pending;
 use std::time::Duration;

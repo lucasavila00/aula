@@ -82,7 +82,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
-| `<app>/-/admin`, `<app>/-/admin/organizations`, `<app>/-/admin/people`, `<app>/-/admin/activity` | The admin panel: the settings of the installation, its organizations, its people, and what its admins did. Only for an [admin of the installation](../adr/65-two-access-levels.md#an-admin-of-the-installation): another person gets `403`. |
+| `<app>/-/admin`, `<app>/-/admin/organizations`, `<app>/-/admin/people`, `<app>/-/admin/activity` | The admin panel: the settings of the installation, its organizations, its people, and what its admins did. Only for an [admin of the installation](../adr/65-the-roles-in-an-organization.md#an-admin-of-the-installation): another person gets `403`. |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 
