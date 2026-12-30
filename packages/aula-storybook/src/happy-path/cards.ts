@@ -1,5 +1,5 @@
 // The cards of the video of the happy path in a chat, and of its draft in each state.
-import type { Card } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { Card } from "aula-cloud-client/contract";
 import { ADDRESS, APP, BRANCH, DRAFT, PROJECT_NAME, revisionLinkOf, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 const published = (video: string, title: string): Card => ({

@@ -7,7 +7,7 @@
 import changesOfDraft from "../cloud/changes/happy-path-draft.json" with { type: "json" };
 import changesOfVersion from "../cloud/changes/happy-path-version.json" with { type: "json" };
 import { revisionOf } from "../cloud/revision.ts";
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { cloudApp } from "aula-cloud-client/app";
 import type {
   BranchesProps,
   BranchProps,
@@ -28,7 +28,7 @@ import type {
   ShownRevision,
   VideoProps,
   VideosProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+} from "aula-cloud-client/contract";
 import { NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";

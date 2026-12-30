@@ -26,7 +26,7 @@ pub const PLAYER: &str = "/dev/null/aula/dist/web/site";
 pub const SOUNDS: &str = "/dev/null/aula/dist/web/sounds/sounds.html";
 
 /// The JavaScript module of the release. `<name>.code` is its compiled code, which the program for macOS
-/// does not have (`packages/dev-scripts/build-aula.ts`).
+/// does not have (`packages/aula-cli/scripts/build-aula.ts`).
 pub fn modules() -> Result<BTreeMap<String, Module>, Box<dyn Error>> {
     let read = |name: &str| packaged(Path::new(name)).and_then(file);
     let text = str::from_utf8(read(ENTRY).ok_or(Errno::NOENT)?)?.into();

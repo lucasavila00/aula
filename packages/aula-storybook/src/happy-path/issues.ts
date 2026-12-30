@@ -10,8 +10,8 @@ import type {
   ListedIssue,
   Platform,
   OpenIssue,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
-import type { Issue } from "../../../aula-cloud-client/src/page-texts.ts";
+} from "aula-cloud-client/contract";
+import type { Issue } from "aula-cloud-client/page-texts";
 import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
 import { spansOf } from "./spans.ts";
 import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";

@@ -6,11 +6,11 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { wrongHashes } from "../fixtures/hashed-names.ts";
+import { wrongHashes } from "checkout-program/hashed-names";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, inFolders, listed, ONE, videoIn } from "../aula-json.ts";
-import { aula, NO_PROGRAMS, ownDaemon, type Ran } from "./run.ts";
-import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
+import { aulaJson, inFolders, listed, ONE, videoIn } from "checkout-program/aula-json";
+import { aula, NO_PROGRAMS, ownDaemon, type Ran } from "checkout-program/run";
+import { CHAPTER, NO_THEME, writtenProject } from "checkout-program/written";
 
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>';

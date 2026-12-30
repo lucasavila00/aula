@@ -3,8 +3,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
-import type { DoneBy, TopBarData } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Branch, Project } from "../../../aula-cloud-client/src/pages.tsx";
+import type { DoneBy, TopBarData } from "aula-cloud-client/contract";
+import { Branch, Project } from "aula-cloud-client";
 import { draftInReview, project, video, videoOfDraft } from "../happy-path/data.ts";
 import { modeOf } from "../happy-path/overview.tsx";
 import { VideoPage } from "../happy-path/video-page.tsx";

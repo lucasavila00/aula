@@ -110,7 +110,7 @@ function kindShapes(
 /** The `everyKind` of the example's `every-text.ts`, checked: a function that gives an object of
  * engine objects. The example is userspace, so this package reads it at run time. */
 async function loadEveryKind(): Promise<() => Record<string, m.Mobject>> {
-  const module: unknown = await import(path.join(FIXTURE, "every-text.ts"));
+  const module: unknown = await import("fixture-videos/video-fonts/every-text");
   const make: unknown = typeof module === "object" && module != null ? Reflect.get(module, "everyKind") : undefined;
   if (typeof make !== "function") throw new Error("every-text.ts exports no everyKind function");
   return () => {

@@ -1,11 +1,5 @@
 // The code of the stories of aula-cloud: the props of the Code page and of the code diffs, made from the files of a story.
-import type {
-  ChangedFile,
-  CodeChanges,
-  CodeEntry,
-  CodeFile,
-  CodeProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { ChangedFile, CodeChanges, CodeEntry, CodeFile, CodeProps } from "aula-cloud-client/contract";
 
 /** The text of each file, by path. */
 export type Files = Readonly<Record<string, string>>;

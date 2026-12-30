@@ -3,7 +3,7 @@
 # program of a release for that system (`pnpm build:aula`), and packs it into <folder> as aula-cli-<system>.tgz,
 # the npm package @beff/aula-cli-<system>. Linux x64 builds linux-x64 and darwin-arm64, and Linux arm64 builds
 # linux-arm64. The package has the program, `aula`, the folder `typescript` with the native TypeScript that it starts
-# (packages/aula-cli/scripts/typescript.ts), and the folder `licenses` with the licenses of all of it (program-licenses.ts). Its version is that of @beff/aula-cli, which has it as an optional dependency
+# (packages/aula-cli/scripts/typescript.ts), and the folder `licenses` with the licenses of all of it (packages/aula-cli/scripts/program-licenses.ts). Its version is that of @beff/aula-cli, which has it as an optional dependency
 # (packages/aula-cli/scripts/bundle.ts). It is no folder of the workspace: only this script makes it.
 # Then it checks the licenses of the package, and installs and starts it as a person does
 # (program-install-check.sh). Linux cannot start the program for macOS: it checks the CPU and the signature
@@ -40,7 +40,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/pack" "$work/unpacked"
 install -m 755 "target/$target/release/aula" "$work/pack/aula"
-node packages/dev-scripts/program-licenses.ts "$target" "$system" "$work/pack/licenses"
+node packages/aula-cli/scripts/program-licenses.ts "$target" "$system" "$work/pack/licenses"
 node packages/aula-cli/scripts/typescript.ts "$system" "$work/pack"
 cp LICENSE "$work/pack/LICENSE"
 cat > "$work/pack/package.json" << EOF

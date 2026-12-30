@@ -44,8 +44,8 @@ import type {
   VideoProps,
   VideoParagraph,
   Watched,
-} from "../../aula-cloud-client/src/generated/contract.ts";
-import { clockOf } from "../../aula-ui/src/clock.ts";
+} from "aula-cloud-client/contract";
+import { clockOf } from "aula-ui/clock";
 import { type App, appServer, CLIENT, FILE_MISSING, type Shown } from "../app-server.ts";
 import { clickToHear } from "../click-browser.ts";
 import { showInChat } from "../chat-host.ts";
@@ -74,9 +74,9 @@ const FILE = "/acme/projects/demo-videos/blob/main/src/pages.tsx";
 const COMMITS = "/acme/projects/demo-videos/commits/main";
 const AT_COMMIT = "/acme/projects/demo-videos/tree/8831a6c/src";
 const VIDEO_PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
-/** The pages of the Storybook. The URL is not a literal: TypeScript does not check the React files
+/** The pages of the Storybook. The name is not a literal of the import: TypeScript does not check the React files
  * of that package with the options of this one. */
-const FIXTURES = new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href;
+const FIXTURES = import.meta.resolve("aula-storybook/cloud/fixtures");
 const {
   branchChanges,
   branchesCodeModeOff,
@@ -134,7 +134,7 @@ const {
 } = await import(FIXTURES);
 /** The page of each kind of change, by the name of its story. */
 const { changesPages }: { changesPages: Record<string, { component: string; props: object }> } = await import(
-  new URL("../../aula-storybook/src/cloud/changes.ts", import.meta.url).href
+  import.meta.resolve("aula-storybook/cloud/changes")
 );
 const {
   plain,
@@ -144,9 +144,8 @@ const {
   plain: <P extends Pick<BranchProps, "bar">>(props: P) => P;
   plainDraft: (props: BranchProps) => BranchProps;
   plainVersion: (props: VersionProps) => VersionProps;
-} = await import(new URL("../../aula-storybook/src/cloud/plain.ts", import.meta.url).href);
-const happyPath = (file: string) =>
-  import(new URL(`../../aula-storybook/src/happy-path/${file}.ts`, import.meta.url).href);
+} = await import(import.meta.resolve("aula-storybook/cloud/plain"));
+const happyPath = (file: string) => import(import.meta.resolve(`aula-storybook/happy-path/${file}`));
 const {
   draft: happyDraft,
   draftInReview,
@@ -186,9 +185,7 @@ const {
   orgDrafts: OrgDraftsProps;
   orgIssues: OrgIssuesProps;
 } = await happyPath("lists");
-const { card: publishedCard }: { card: Card } = await import(
-  new URL("../../aula-storybook/src/happy-path/cards.ts", import.meta.url).href
-);
+const { card: publishedCard }: { card: Card } = await import(import.meta.resolve("aula-storybook/happy-path/cards"));
 
 /** The page for an admin, when its project is archived. */
 const archivedOf = <P extends { readonly bar: TopBarData }>(props: P): P => ({

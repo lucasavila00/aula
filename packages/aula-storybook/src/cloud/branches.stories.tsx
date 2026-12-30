@@ -2,7 +2,7 @@
 // with code mode on), with a signed-in user. Look at each at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Branches } from "../../../aula-cloud-client/src/pages.tsx";
+import { Branches } from "aula-cloud-client";
 
 import {
   branchesCodeModeOff,

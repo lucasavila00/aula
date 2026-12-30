@@ -6,7 +6,7 @@ import {
   declaration,
   type VersionProps,
   type VideoDiffProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+} from "aula-cloud-client/contract";
 
 import allKinds from "./changes/all-kinds.json" with { type: "json" };
 import chapterAddedAndRemoved from "./changes/chapter-added-and-removed.json" with { type: "json" };

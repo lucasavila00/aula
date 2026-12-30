@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { uiStrings } from "../../aula-player/src/ui-catalog/index.ts";
+import { uiStrings } from "@beff/aula-player/ui-catalog";
 import { SPANISH_PORT } from "../sites.ts";
 
 // The loading screen of the page with no script. prebuilt.spec.ts checks its place and its spinner.

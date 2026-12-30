@@ -3,7 +3,8 @@
 //   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
 //   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
 //   import any package, and no line names a tool;
-// - only a tool reaches into another package by a relative path: the others import its entry;
+// - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
+//   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
 // - `@beff/aula` holds the global of the open run, private to it: no source of another package
 //   reads it. Every other package gets the engine from the bag (`getEngineMemoized` or `getEngine`),
@@ -25,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { parse, type TomlTable, type TomlValue } from "smol-toml";
 import { expect, test } from "vitest";
 
-import { KUMO_BODY } from "../../aula-ui/src/kumo.ts";
+import { KUMO_BODY } from "aula-ui/kumo";
 
 import { IMPORTS } from "../imports.ts";
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
@@ -203,10 +204,8 @@ function specOf(where: string): string | null | undefined {
   return at < 0 ? null : where.slice(at + 2);
 }
 
-test("only a tool reaches into another package by a relative path", () => {
-  const bad = EDGES.filter(
-    ({ from, to, where }) => !isTool(from) && to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false),
-  );
+test("no package imports a file of another one by a relative path", () => {
+  const bad = EDGES.filter(({ to, where }) => to !== OUTSIDE && (specOf(where)?.startsWith(".") ?? false));
   expect(bad.map(({ where }) => where)).toEqual([]);
 });
 

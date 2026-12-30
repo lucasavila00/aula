@@ -87,9 +87,21 @@
 // `aula/no-inline-iife`: an inline IIFE (`(() => ...)()`, `(function () {...})()`) hides the
 // helper it calls at its use site: declare a named helper function and call it there instead.
 // An IIFE inside a JSX expression container is not reported.
+//
+// `aula/stay-in-package` (#3920): a package or a crate uses another one only by its name, so that the
+// package manager and the import rules see the use, and a private file stays private. The rule reports
+// a path that goes into the folder of another package: in an import (`import type`, `import()`, `require`,
+// `import.meta.resolve` and `import.meta.glob` too), in `new URL`, `path.join`, `path.resolve` and a
+// text such as `${ROOT}/packages/aula`, and in a call of `node:fs`. It reads the value of the path: it
+// knows `import.meta.url`, `import.meta.dirname`, the constants of the file, its functions that only
+// return a path (`here("../aula/package.json")`), and `ROOT`, the name that each file gives to the root
+// of the repository. A path with a variable in the place of the package (`packages/${name}`) goes into
+// each package. A path to the root is free: a file there is in no package. The rule does not see a path
+// that another function gets (`read("packages/aula/package.json")`).
 
 import { existsSync, readFileSync } from "node:fs";
-import { sep } from "node:path";
+import path, { sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
 interface Node {
   type: string;
@@ -503,8 +515,8 @@ function manifestAt(cwd: string, folder: string, fake: object | null | undefined
   if (fake != null) return Reflect.get(fake, folder);
   const key = folder === "" ? cwd : `${cwd}/${folder}`;
   if (manifestCache.has(key)) return manifestCache.get(key);
-  const path = `${key}/package.json`;
-  const manifest: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  const file = `${key}/package.json`;
+  const manifest: unknown = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
   manifestCache.set(key, manifest);
   return manifest;
 }
@@ -652,6 +664,203 @@ function isBindCall(node: Node | null | undefined): boolean {
     node.callee.property.name === "bind"
   );
 }
+
+/** The part of a path that the rule `stay-in-package` does not know: the value of a variable. */
+const UNKNOWN = "\0";
+
+/** The child `key` of `node`, when it is one node. */
+function childOf(node: Node | null | undefined, key: string): Node | null | undefined {
+  const child: unknown = node == null ? undefined : Reflect.get(node, key);
+  return isNode(child) ? child : undefined;
+}
+
+/** The children `key` of `node`, when they are a list of nodes. */
+function childrenOf(node: Node | null | undefined, key: string): readonly Node[] {
+  const children: unknown = node == null ? undefined : Reflect.get(node, key);
+  return Array.isArray(children) ? children.filter(isNode) : [];
+}
+
+/** The name that `node` calls: `join` for `join(…)` and for `path.join(…)`. */
+function calledName(node: Node): string | null | undefined {
+  const callee = childOf(node, "callee");
+  return callee?.type === "MemberExpression" ? keyName(childOf(callee, "property")) : callee?.name;
+}
+
+/** True when `node` is `import.meta`. */
+const isImportMeta = (node: Node | null | undefined): boolean => node?.type === "MetaProperty";
+
+/** The declaration of the constant `name` in the statement `statement`. */
+function constantIn(statement: Node, name: string): Node | null | undefined {
+  const declaration = statement.type === "ExportNamedDeclaration" ? childOf(statement, "declaration") : statement;
+  if (declaration?.type !== "VariableDeclaration" || declaration.kind !== "const") return undefined;
+  return childrenOf(declaration, "declarations").find((one) => childOf(one, "id")?.name === name);
+}
+
+/** The value of the constant that `node` names, or the function: `undefined` when a parameter or a loop gives the value,
+ * or when another file has the constant. */
+function constantOf(node: Node): Node | null | undefined {
+  const name = node.name ?? "";
+  for (let scope = node.parent; scope != null; scope = scope.parent) {
+    if (childrenOf(scope, "params").some((param) => param.name === name)) return undefined;
+    const loop = childOf(scope, "left") ?? childOf(scope, "init");
+    if (loop?.type === "VariableDeclaration" && constantIn(loop, name) != null) return undefined;
+    for (const statement of childrenOf(scope, "body")) {
+      const found = constantIn(statement, name);
+      if (found != null) return childOf(found, "init");
+      if (statement.type === "FunctionDeclaration" && statement.id?.name === name) return statement;
+    }
+  }
+  return undefined;
+}
+
+/** True when an import of the file of `node` gives the name of `node`. */
+function isImported(node: Node): boolean {
+  let program = node;
+  while (program.parent != null) program = program.parent;
+  return childrenOf(program, "body").some(
+    (statement) =>
+      statement.type === "ImportDeclaration" &&
+      childrenOf(statement, "specifiers").some((one) => childOf(one, "local")?.name === node.name),
+  );
+}
+
+/** A file URL as its path, and each other text as it is. */
+const asPath = (value: string): string =>
+  value.startsWith("file:") ? decodeURIComponent(new URL(value).pathname) : value;
+
+/** `spec` from the URL or the path `base`, as a file URL. `UNKNOWN` when the base is not a file. */
+function urlFrom(spec: string, base: string): string {
+  if (spec.startsWith("file:")) return spec;
+  const from = path.isAbsolute(base) ? pathToFileURL(base).href : base;
+  return from.startsWith("file:") && URL.canParse(spec, from) ? new URL(spec, from).href : UNKNOWN;
+}
+
+/** The text that the expression `node` gives, with `UNKNOWN` for each part that the rule does not know. A file URL is
+ * a text that starts with `file:`. */
+function textOf(node: Node | null | undefined, context: Context): string {
+  return textWith(node, context, new Map());
+}
+
+/** `textOf` in a function that gets the texts `given`, by the names of its parameters. */
+function textWith(node: Node | null | undefined, context: Context, given: ReadonlyMap<string, string>): string {
+  if (node == null) return UNKNOWN;
+  const text = (child: Node | null | undefined): string => textWith(child, context, given);
+  switch (node.type) {
+    case "Literal": {
+      return typeof node.value === "string" ? node.value : UNKNOWN;
+    }
+    case "TemplateLiteral": {
+      const values = childrenOf(node, "expressions").map(text);
+      return childrenOf(node, "quasis")
+        .map((quasi, i) => {
+          const { value } = quasi;
+          const cooked: unknown = typeof value === "object" && value != null ? Reflect.get(value, "cooked") : "";
+          return `${String(cooked)}${values[i] ?? ""}`;
+        })
+        .join("");
+    }
+    case "BinaryExpression": {
+      return node.operator === "+" ? `${text(node.left)}${text(node.right)}` : UNKNOWN;
+    }
+    case "AwaitExpression": {
+      return text(childOf(node, "argument"));
+    }
+    case "TSAsExpression":
+    case "TSSatisfiesExpression":
+    case "TSNonNullExpression":
+    case "ParenthesizedExpression": {
+      return text(childOf(node, "expression"));
+    }
+    case "Identifier": {
+      const constant = constantOf(node);
+      if (constant != null) return text(constant);
+      const argument = given.get(node.name ?? "");
+      if (argument != null) return argument;
+      return node.name === "ROOT" && isImported(node) ? context.cwd : UNKNOWN;
+    }
+    case "MemberExpression": {
+      const name = keyName(childOf(node, "property"));
+      if (isImportMeta(childOf(node, "object"))) {
+        if (name === "url") return pathToFileURL(context.filename).href;
+        if (name === "filename") return context.filename;
+        return name === "dirname" ? path.dirname(context.filename) : UNKNOWN;
+      }
+      const value = text(childOf(node, "object"));
+      return value.startsWith("file:") && (name === "href" || name === "pathname") ? value : UNKNOWN;
+    }
+    case "NewExpression": {
+      const [spec, base] = childrenOf(node, "arguments").map(text);
+      return calledName(node) === "URL" ? urlFrom(spec ?? UNKNOWN, base ?? UNKNOWN) : UNKNOWN;
+    }
+    case "CallExpression": {
+      const [first = UNKNOWN, ...rest] = childrenOf(node, "arguments").map(text);
+      switch (calledName(node)) {
+        case "fileURLToPath":
+        case "String":
+        case "normalize": {
+          return asPath(first);
+        }
+        case "dirname": {
+          return path.dirname(asPath(first));
+        }
+        // A path from an unknown folder, for example a temporary one, stays unknown.
+        case "join": {
+          return first.startsWith(UNKNOWN) ? UNKNOWN : path.join(asPath(first), ...rest.map(asPath));
+        }
+        case "resolve": {
+          if (isImportMeta(childOf(childOf(node, "callee"), "object"))) {
+            return first.startsWith(".") ? urlFrom(first, context.filename) : UNKNOWN;
+          }
+          const parts = [first, ...rest].map(asPath);
+          const last = parts.findLastIndex((part) => path.isAbsolute(part));
+          return last < 0 ? UNKNOWN : path.resolve(...parts.slice(last));
+        }
+        default: {
+          // A function of the file that only returns a path: `const here = (file) => join(import.meta.dirname, file)`.
+          const callee = childOf(node, "callee");
+          const called = callee?.type === "Identifier" ? constantOf(callee) : undefined;
+          const params = called == null ? undefined : simpleParamNames(called);
+          if (called == null || params == null || given.size > 0) return UNKNOWN;
+          const values = new Map(params.map((name, i) => [name, [first, ...rest][i] ?? UNKNOWN]));
+          return values.size === 0 ? UNKNOWN : textWith(onlyReturned(called), context, values);
+        }
+      }
+    }
+    default: {
+      return UNKNOWN;
+    }
+  }
+}
+
+/** The folder of the package or of the crate that has the path `file` (from the root of the repository), or `undefined`
+ * for a file at the root. `packages/*` is the folder of each package, for a path with a part that the rule does not
+ * know. */
+function packageFolder(file: string, cwd: string): string | null | undefined {
+  const [top = "", name] = file.split("/");
+  if (top === "examples" || top === "fixtures") return top;
+  if (!["packages", "crates", "projects"].includes(top) || name == null || name === "") return undefined;
+  if (name.includes(UNKNOWN) || name.includes("*")) return `${top}/*`;
+  const folder = `${top}/${name}`;
+  return existsSync(path.join(cwd, folder)) ? folder : undefined;
+}
+
+/** What to do about a path into the package or the crate `folder`. */
+function stayInPackage(folder: string, context: Context): string {
+  const manifest = manifestAt(context.cwd, folder, null);
+  const name: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "name") : undefined;
+  if (typeof name !== "string") {
+    return `this path leaves its package and goes into ${folder}: a package uses another one only by its name. Move the file to the package that uses it, or let a package export it (#3920)`;
+  }
+  return `this path leaves its package and goes into ${folder}: use the name of the package. Add the file to the "exports" of ${folder}/package.json and "${name}" to the dependencies of this package. Then import "${name}/…", or find a file that is not code with import.meta.resolve("${name}/…") (#3920)`;
+}
+
+/** A function of `node:fs` that takes a path. */
+const FILE_CALL =
+  /^(?:access|appendFile|chmod|copyFile|cp|createReadStream|createWriteStream|exists|glob|link|lstat|mkdir|open|openAsBlob|opendir|readFile|readdir|readlink|realpath|rename|rm|rmdir|stat|symlink|truncate|unlink|utimes|watch|writeFile)(?:Sync)?$/;
+
+/** True for a path with no folder before it (`packages/aula/package.json`), whose start the rule knows. */
+const isRelative = (value: string): boolean =>
+  value !== "" && !value.startsWith(UNKNOWN) && !value.startsWith("file:") && !path.isAbsolute(value);
 
 const plugin = {
   meta: { name: "aula" },
@@ -1056,6 +1265,81 @@ const plugin = {
           },
           Program: (node: Node) => {
             if (isBarrelProgram(node)) context.report({ node, message: BARREL });
+          },
+        };
+      },
+    },
+    "stay-in-package": {
+      create: (context: Context) => {
+        const own = packageFolder(fromRoot(context), context.cwd);
+        if (own == null) return {};
+        /** The other package that has `value`, a path or a file URL. */
+        const other = (value: string): string | null | undefined => {
+          const file = asPath(value);
+          if (!path.isAbsolute(file)) return undefined;
+          const folder = packageFolder(path.relative(context.cwd, path.normalize(file)), context.cwd);
+          return folder === own ? undefined : folder;
+        };
+        const report = (node: Node, folder: string | null | undefined): void => {
+          if (folder != null) context.report({ node, message: stayInPackage(folder, context) });
+        };
+        const checkSource = (node: Node | null | undefined): void => {
+          const spec = textOf(node, context).replace(/^!/, "");
+          if (node == null || !(spec.startsWith(".") || path.isAbsolute(spec))) return;
+          report(node, other(path.resolve(path.dirname(context.filename), spec)));
+        };
+        const checkImport = (node: Node): void => {
+          checkSource(childOf(node, "source"));
+        };
+        // A path is reported where it goes into the package, and not again where more is added to it.
+        const checkPath = (node: Node, parts: readonly Node[]): void => {
+          const value = textOf(node, context);
+          // A path with no folder before it (`path.join("packages", "aula")`) is from the root.
+          const folder = other(isRelative(value) ? path.join(context.cwd, value) : value);
+          if (parts.every((part) => other(textOf(part, context)) !== folder)) report(node, folder);
+        };
+        const checkFileCall = (args: readonly Node[]): void => {
+          // `cp` and `rename` take two paths.
+          for (const arg of args.slice(0, 2)) {
+            const value = textOf(arg, context);
+            if (!isRelative(value)) continue;
+            // A script runs at the root or in the folder of its package.
+            report(arg, other(path.join(context.cwd, value)) ?? other(path.join(context.cwd, own, value)));
+          }
+        };
+        return {
+          ImportDeclaration: checkImport,
+          ExportNamedDeclaration: checkImport,
+          ExportAllDeclaration: checkImport,
+          ImportExpression: checkImport,
+          TSImportType: checkImport,
+          NewExpression: (node: Node) => {
+            if (calledName(node) === "URL") checkPath(node, childrenOf(node, "arguments"));
+          },
+          CallExpression: (node: Node) => {
+            const name = calledName(node) ?? "";
+            const args = childrenOf(node, "arguments");
+            const [first] = args;
+            const object = childOf(childOf(node, "callee"), "object");
+            if (name === "require" || (name === "resolve" && (isImportMeta(object) || object?.name === "require"))) {
+              checkSource(first);
+            } else if (name === "glob" && isImportMeta(object)) {
+              const globs = first?.type === "ArrayExpression" ? childrenOf(first, "elements") : [first];
+              for (const one of globs) checkSource(one);
+            } else if (name === "join" || name === "resolve") {
+              checkPath(node, args);
+            } else if (FILE_CALL.test(name)) {
+              checkFileCall(args);
+            } else if (path.isAbsolute(asPath(textOf(node, context)))) {
+              checkPath(node, args);
+            }
+          },
+          TemplateLiteral: (node: Node) => {
+            if (path.isAbsolute(asPath(textOf(node, context)))) checkPath(node, childrenOf(node, "expressions"));
+          },
+          BinaryExpression: (node: Node) => {
+            if (node.operator !== "+" || !path.isAbsolute(asPath(textOf(node, context)))) return;
+            checkPath(node, [node.left, node.right].filter(isNode));
           },
         };
       },

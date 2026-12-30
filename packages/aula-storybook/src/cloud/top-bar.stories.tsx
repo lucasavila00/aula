@@ -3,8 +3,8 @@
 // 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { ShareButton } from "../../../aula-cloud-client/src/share.tsx";
-import { TopBar } from "../../../aula-cloud-client/src/top-bar.tsx";
+import { ShareButton } from "aula-cloud-client/share";
+import { TopBar } from "aula-cloud-client/top-bar";
 
 import { commitLongNames, commitPassed, runPassed } from "./runs.ts";
 import { videoLongNames, videoTypical, watchLongNames } from "./fixtures.ts";

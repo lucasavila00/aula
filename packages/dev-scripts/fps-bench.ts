@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "@playwright/test";
 
-import { fakeVoice, quietVoice } from "../web-tests/fake-voice.ts";
-import { siteServer } from "../web-tests/site-server.ts";
+import { fakeVoice, quietVoice } from "web-tests/fake-voice";
+import { siteServer } from "web-tests/site-server";
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const out = path.join(root, ".cache/fps-bench");

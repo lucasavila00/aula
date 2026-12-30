@@ -2,8 +2,8 @@
 // dark mode.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Video, Videos } from "../../../aula-cloud-client/src/pages.tsx";
-import { VisibilityBadge } from "../../../aula-cloud-client/src/visibility.tsx";
+import { Video, Videos } from "aula-cloud-client";
+import { VisibilityBadge } from "aula-cloud-client/visibility";
 
 import { videoOfUnlisted, videosTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

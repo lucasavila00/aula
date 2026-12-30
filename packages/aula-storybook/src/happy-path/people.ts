@@ -1,6 +1,6 @@
 // The page People of the happy path: the team, and one person who is invited. Ana is the owner, Clara is an admin, and Diego is
 // a reader.
-import type { PeopleProps, PersonRow } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { PeopleProps, PersonRow } from "aula-cloud-client/contract";
 import { homePage, openItems } from "./data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
 

@@ -4,8 +4,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Videos } from "../../../aula-cloud-client/src/pages.tsx";
+import type { NameErrors } from "aula-cloud-client/contract";
+import { Videos } from "aula-cloud-client";
 import { home } from "../happy-path/data.ts";
 
 import {

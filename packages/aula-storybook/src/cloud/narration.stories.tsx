@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { userEvent, within } from "storybook/test";
 
-import { Narration } from "../../../aula-cloud-client/src/pages.tsx";
+import { Narration } from "aula-cloud-client";
 import { fullPlan, narrationOfMember, narrationPlain, noNarration } from "../happy-path/narration.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 

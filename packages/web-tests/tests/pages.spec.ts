@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Page, Request, Route } from "@playwright/test";
 
-import { ASSET_CACHE } from "../../aula-player/src/asset-cache.ts";
+import { ASSET_CACHE } from "@beff/aula-player/asset-cache";
 import { chaptersTab, openPlaylist, playlistItems, test, views, waitForPage } from "../test.ts";
 import { expect } from "@playwright/test";
 import { isSiteWeights, STEMS } from "../hosts.ts";

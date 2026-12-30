@@ -3,7 +3,7 @@
 // other pages work.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Activity } from "../../../aula-cloud-client/src/pages.tsx";
+import { Activity } from "aula-cloud-client";
 import { longActivity, noActivity } from "../happy-path/activity.ts";
 import { ActivityPage } from "../happy-path/activity-page.tsx";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

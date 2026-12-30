@@ -2,7 +2,7 @@
 // time and videos, its parent, its build with its runs and Retry and its code diff.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Commit } from "../../../aula-cloud-client/src/pages.tsx";
+import { Commit } from "aula-cloud-client";
 
 import {
   commitAtStart,

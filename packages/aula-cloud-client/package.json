@@ -7,7 +7,25 @@
   "type": "module",
   "exports": {
     ".": "./src/pages.tsx",
-    "./appearance": "./src/appearance.ts"
+    "./appearance": "./src/appearance.ts",
+    "./contract": "./src/generated/contract.ts",
+    "./app": "./src/app.ts",
+    "./root": "./src/root.tsx",
+    "./capabilities": "./src/capabilities.ts",
+    "./page-texts": "./src/page-texts.ts",
+    "./player-messages": "./src/player-messages.ts",
+    "./card-view": "./src/card-view.ts",
+    "./calendar": "./src/calendar.ts",
+    "./feedback-item": "./src/feedback-item.tsx",
+    "./feedback-list": "./src/feedback-list.tsx",
+    "./git-parts": "./src/git-parts.tsx",
+    "./artifacts-actions": "./src/kumo/artifacts/artifacts-actions.tsx",
+    "./link-row": "./src/link-row.tsx",
+    "./more-menu": "./src/more-menu.tsx",
+    "./share": "./src/share.tsx",
+    "./top-bar": "./src/top-bar.tsx",
+    "./visibility": "./src/visibility.tsx",
+    "./way-back": "./src/way-back.tsx"
   },
   "scripts": {
     "prepare": "pnpm build:parsers",
@@ -31,6 +49,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@beff/aula": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

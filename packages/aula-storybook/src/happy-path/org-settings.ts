@@ -1,5 +1,5 @@
 // The page Settings of the organization of the happy path.
-import type { OrgSettingsProps } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { OrgSettingsProps } from "aula-cloud-client/contract";
 import { homePage, openItems } from "./data.ts";
 import { barOf } from "./roles.ts";
 import { APP, BEN, CLARA, DIEGO } from "./team.ts";

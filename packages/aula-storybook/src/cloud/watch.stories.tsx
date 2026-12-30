@@ -2,7 +2,7 @@
 // description. Look at the page at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Watch } from "../../../aula-cloud-client/src/pages.tsx";
+import { Watch } from "aula-cloud-client";
 
 import { watchListed, watchLongNames, watchTypical } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

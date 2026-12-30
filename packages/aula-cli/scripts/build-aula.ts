@@ -1,5 +1,5 @@
 // `pnpm build:aula`: makes the aula program of this checkout, `target/aula`, and the TypeScript that it starts,
-// `target/typescript` (packages/aula-cli/scripts/typescript.ts). `pnpm aula`, the tests, the
+// `target/typescript` (typescript.ts). `pnpm aula`, the tests, the
 // benchmarks and the scripts run this file, and a release has it. Run the command again after a change of
 // a crate, of the player or of the JavaScript of aula.
 //
@@ -9,7 +9,7 @@
 // for macOS: that program has no bytecode, and it compiles its JavaScript at each start.
 //
 // `pnpm build:aula <target>` builds it for that target of cargo and leaves it in `target/<target>/release/`
-// (pack-program.sh). On Linux, cargo-zigbuild and Zig build and sign the program for macOS
+// (packages/dev-scripts/pack-program.sh). On Linux, cargo-zigbuild and Zig build and sign the program for macOS
 // (.github/actions/macos-linker). The linker reads the names of the functions of each library of macOS: Zig
 // has those of libSystem, and crates/aula-cli/macos-sdk has those of the frameworks. We write that folder; it
 // has nothing from the SDK of Apple, whose licence permits its use only on a Mac. When a crate calls a new
@@ -19,11 +19,11 @@ import { copyFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
-import { writeTypescript } from "../aula-cli/scripts/typescript.ts";
-import { PROGRAM_TARGET } from "./program-target.ts";
+import { PROGRAM, PROGRAM_TARGET } from "checkout-program/program-file";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+import { writeTypescript } from "./typescript.ts";
+
+const root = fileURLToPath(new URL("../../..", import.meta.url));
 const target = process.argv[2] ?? PROGRAM_TARGET;
 const cross = target === "aarch64-apple-darwin" && process.platform !== "darwin";
 const env = cross ? { ...process.env, SDKROOT: path.join(root, "crates/aula-cli/macos-sdk") } : process.env;

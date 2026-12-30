@@ -1,4 +1,4 @@
-# The functions of IOKit that the aula program names. Refer to packages/dev-scripts/build-aula.ts.
+# The functions of IOKit that the aula program names. Refer to packages/aula-cli/scripts/build-aula.ts.
 --- !tapi-tbd
 tbd-version:     4
 targets:         [ arm64-macos ]

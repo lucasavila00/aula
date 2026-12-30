@@ -9,11 +9,15 @@
   "dependencies": {
     "@beff/aula": "workspace:*",
     "@beff/aula-method": "workspace:*",
+    "@beff/aula-player": "workspace:*",
     "@beff/diy": "^0.0.39",
     "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
+    "aula-project": "workspace:*",
     "aula-ui": "workspace:*",
-    "es-check": "^9.9.1"
+    "checkout-program": "workspace:*",
+    "es-check": "^9.9.1",
+    "web-tests": "workspace:*"
   },
   "devDependencies": {
     "smol-toml": "^1.9.1"

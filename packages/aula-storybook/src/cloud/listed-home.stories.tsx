@@ -2,7 +2,7 @@
 // and at 375 px. Without such a project: welcome.stories.tsx.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { ListedHome } from "../../../aula-cloud-client/src/pages.tsx";
+import { ListedHome } from "aula-cloud-client";
 
 import { listedHome, listedHomeLong, listedHomeManyPlaylists } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

@@ -16,7 +16,7 @@ import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-import { aulaJson, videoIn } from "../../aula-cli/test/aula-json.ts";
+import { aulaJson, videoIn } from "checkout-program/aula-json";
 import { fakeHost, fakeNpm, findVoice, gitOk, listening, packPackages, ROOT, signIn, tool } from "../cloud-setup.ts";
 import { plays } from "../host-page.ts";
 

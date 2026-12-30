@@ -1,7 +1,7 @@
 // The Downloads tab of the aula-cloud web app: the MP4 files that people asked for, in each state.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Downloads } from "../../../aula-cloud-client/src/pages.tsx";
+import { Downloads } from "aula-cloud-client";
 
 import { downloadsAllStates, downloadsEmpty, downloadsLongNames, downloadsOne, downloadsPlain } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

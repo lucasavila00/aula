@@ -113,7 +113,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       // The aula program must not read the settings of the person who runs the tests.
       env: { XDG_CONFIG_HOME: "/nonexistent" },
       tags: [
-        { name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." },
+        { name: "program", description: "Starts aula as a program (packages/checkout-program/src/program.ts)." },
         {
           name: "rust",
           description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts).",

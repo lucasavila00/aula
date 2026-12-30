@@ -1,4 +1,4 @@
-// The speech of a test: the aula program (packages/aula-cli/test/program/run.ts) makes it, as it does for a person.
+// The speech of a test: the aula program (run.ts) makes it, as it does for a person.
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
@@ -7,8 +7,8 @@ import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 
-import { aulaJson, videoIn } from "../../aula-cli/test/aula-json.ts";
-import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "../../aula-cli/test/program/run.ts";
+import { aulaJson, videoIn } from "./aula-json.ts";
+import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "./run.ts";
 
 const newCache = await cachesWith("en", "pt-BR", "es");
 

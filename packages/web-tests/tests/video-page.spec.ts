@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
+import type { VideoProps } from "aula-cloud-client/contract";
 import { type App, appServer } from "../app-server.ts";
 import { ALL_SOUNDS, mediaServer, VIDEO } from "../hosted-media.ts";
 import { test } from "../test.ts";
@@ -8,9 +8,9 @@ import { test } from "../test.ts";
 // The layout of the page of a video in the web app of aula-cloud, with the real player in its frame. A browser decides which
 // part of a page the wheel moves, so it runs in each one.
 
-/** The URL is not a literal: TypeScript does not check the React files of the Storybook with the options of this package. */
+/** The name is not a literal of the import: TypeScript does not check the React files of the Storybook with the options of this package. */
 const { videoTypical }: { videoTypical: VideoProps } = await import(
-  new URL("../../aula-storybook/src/cloud/fixtures.ts", import.meta.url).href
+  import.meta.resolve("aula-storybook/cloud/fixtures")
 );
 const PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
 

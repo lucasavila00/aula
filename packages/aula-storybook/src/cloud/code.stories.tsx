@@ -1,7 +1,7 @@
 // The Code page of the aula-cloud web app: the Kumo Artifacts file tree, and file view, with a signed-in user.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Code } from "../../../aula-cloud-client/src/pages.tsx";
+import { Code } from "aula-cloud-client";
 
 import { codeAtCommit, codeEmptyWriter, codeFileWriter, codeLongNames, codeTreeWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

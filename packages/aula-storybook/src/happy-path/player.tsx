@@ -5,8 +5,8 @@
 
 import { MODE_FRAME, type PlayerMessage } from "aula-engine/contract";
 
-import { sendTakes } from "../../../aula-cloud-client/src/player-messages.ts";
-import { SETTINGS } from "../../../aula-player/src/settings.ts";
+import { sendTakes } from "aula-cloud-client/player-messages";
+import { SETTINGS } from "@beff/aula-player/settings";
 import { playerFile } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 import { NARRATOR } from "./paragraphs.ts";

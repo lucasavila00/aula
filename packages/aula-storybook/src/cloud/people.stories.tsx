@@ -3,8 +3,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { InviteErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { People } from "../../../aula-cloud-client/src/pages.tsx";
+import type { InviteErrors } from "aula-cloud-client/contract";
+import { People } from "aula-cloud-client";
 import { longPeople, people } from "../happy-path/people.ts";
 import { BEN } from "../happy-path/team.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

@@ -1,12 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
 const METHOD = fileURLToPath(new URL("..", import.meta.url));
-const AULA = join(METHOD, "../aula");
+/** The folder of @beff/aula. */
+const AULA = dirname(findPackageJSON("@beff/aula", import.meta.url) ?? "");
 
 /** True when `value` looks like the JSON of `npm pack --dry-run --json`. */
 function isPackJson(value: unknown): value is { files: { path: string }[] }[] {
@@ -34,7 +36,7 @@ function packList(cwd: string): Set<string> {
 
 /** The files of the package that `npm pack` makes from packages/aula, after its build. */
 function packedFiles(): Set<string> {
-  execFileSync("node", ["scripts/build.ts"], { cwd: AULA, stdio: "pipe" });
+  execFileSync("pnpm", ["--filter", "@beff/aula", "build"], { stdio: "pipe" });
   return packList(AULA);
 }
 

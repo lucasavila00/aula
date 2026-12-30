@@ -1,8 +1,8 @@
 // Every name of the icon list of aula-ui (#2285), at the one size of the module.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Icon } from "../../../aula-ui/src/icon.tsx";
-import { type IconName, ICONS } from "../../../aula-ui/src/icon-html.ts";
+import { Icon } from "aula-ui/icon";
+import { type IconName, ICONS } from "aula-ui/icon-html";
 
 /** Each name of the list. */
 const NAMES = Object.keys(ICONS).filter((name): name is IconName => name in ICONS);

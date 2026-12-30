@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
 import { ASSET_CACHE } from "aula-engine/test";
-import { AULA } from "../aula-cli/test/program.ts";
+import { AULA } from "checkout-program/program";
 import { HOSTED_ORIGIN } from "./hosts.ts";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));

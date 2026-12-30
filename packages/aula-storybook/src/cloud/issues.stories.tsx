@@ -2,7 +2,7 @@
 // 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Issues } from "../../../aula-cloud-client/src/pages.tsx";
+import { Issues } from "aula-cloud-client";
 import { projectIssues, projectIssuesClosed, projectManyIssues, projectNoIssue } from "../happy-path/data.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import { chooseInMenu, openMenu, WIDE } from "./more-menu.ts";

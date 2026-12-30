@@ -2,7 +2,7 @@
 // that starts it has the tag `program`.
 import { existsSync } from "node:fs";
 
-import { PROGRAM } from "../scripts/program-file.ts";
+import { PROGRAM } from "./program-file.ts";
 
 function made(file: string): string {
   if (!existsSync(file)) throw new Error(`${file} is not there: run \`pnpm build:aula\``);

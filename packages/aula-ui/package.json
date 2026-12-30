@@ -20,7 +20,9 @@
     "./icon-html": "./src/icon-html.ts",
     "./page-tokens": "./src/page-tokens.ts",
     "./mark": "./src/mark.ts",
-    "./mark.svg": "./src/mark.svg"
+    "./mark.svg": "./src/mark.svg",
+    "./app.css": "./generated/app.css",
+    "./skeleton.css": "./generated/skeleton.css"
   },
   "scripts": {
     "prepare": "node scripts/css.ts",

@@ -2,7 +2,7 @@
 // the run of a download.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Run } from "../../../aula-cloud-client/src/pages.tsx";
+import { Run } from "aula-cloud-client";
 
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 import {

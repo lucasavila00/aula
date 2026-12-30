@@ -9,7 +9,8 @@
     "./bank-funding-and-solvency/insured-up-to-a-line": "./bank-funding-and-solvency/insured-up-to-a-line.ts",
     "./bank-funding-and-solvency/the-contract-and-the-court": "./bank-funding-and-solvency/the-contract-and-the-court.ts",
     "./bank-funding-and-solvency/theme": "./bank-funding-and-solvency/theme.ts",
-    "./bank-funding-and-solvency/who-absorbs-the-loss": "./bank-funding-and-solvency/who-absorbs-the-loss.ts"
+    "./bank-funding-and-solvency/who-absorbs-the-loss": "./bank-funding-and-solvency/who-absorbs-the-loss.ts",
+    "./video-fonts/every-text": "./video-fonts/every-text.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"

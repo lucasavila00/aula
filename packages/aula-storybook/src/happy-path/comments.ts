@@ -1,11 +1,6 @@
 // The comments on the draft of the happy path: Ben and Clara review the draft on 19 December, and the agent of Ana
 // answers and pushes two more commits. `link` is the page of the video of the draft.
-import type {
-  Comment,
-  CommentAnswer,
-  CommentChange,
-  CommentPlace,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { Comment, CommentAnswer, CommentChange, CommentPlace } from "aula-cloud-client/contract";
 import { paragraphOf } from "./issues.ts";
 import { NARRATOR } from "./paragraphs.ts";
 import { spansOf } from "./spans.ts";

@@ -7,10 +7,10 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AULA } from "../program.ts";
-import { aulaJson, videoIn } from "../aula-json.ts";
-import { AS_ROOT, temporary, writeFiles } from "./run.ts";
-import { NO_THEME } from "./written.ts";
+import { AULA } from "checkout-program/program";
+import { aulaJson, videoIn } from "checkout-program/aula-json";
+import { AS_ROOT, temporary, writeFiles } from "checkout-program/run";
+import { NO_THEME } from "checkout-program/written";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),

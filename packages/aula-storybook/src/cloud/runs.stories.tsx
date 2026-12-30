@@ -1,7 +1,7 @@
 // The Runs page of the aula-cloud web app: the runs of ten days, in each state (runs.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Runs } from "../../../aula-cloud-client/src/pages.tsx";
+import { Runs } from "aula-cloud-client";
 
 import { allRuns, allRunsEmpty, allRunsLongNames, allRunsLongQueue, allRunsNoQueue, allRunsOneRuns } from "./runs.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

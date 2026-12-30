@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vitest";
 
-import { AULA } from "./program.ts";
-import { aulaJson, ONE } from "./aula-json.ts";
-import { aula, NO_PROGRAMS } from "./program/run.ts";
-import { CHAPTER, writtenProject } from "./program/written.ts";
+import { AULA } from "checkout-program/program";
+import { aulaJson, ONE } from "checkout-program/aula-json";
+import { aula, NO_PROGRAMS } from "checkout-program/run";
+import { CHAPTER, writtenProject } from "checkout-program/written";
 
 describe("aula CLI", () => {
   test(

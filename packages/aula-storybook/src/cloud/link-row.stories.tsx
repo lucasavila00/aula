@@ -3,9 +3,9 @@
 import { DropdownMenu, LayerCard, Table } from "@cloudflare/kumo";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { BranchRef } from "../../../aula-cloud-client/src/git-parts.tsx";
-import { LinkRow, RowLink, RowPart } from "../../../aula-cloud-client/src/link-row.tsx";
-import { MoreMenu } from "../../../aula-cloud-client/src/more-menu.tsx";
+import { BranchRef } from "aula-cloud-client/git-parts";
+import { LinkRow, RowLink, RowPart } from "aula-cloud-client/link-row";
+import { MoreMenu } from "aula-cloud-client/more-menu";
 
 import { storyCapabilities } from "./inertia.tsx";
 

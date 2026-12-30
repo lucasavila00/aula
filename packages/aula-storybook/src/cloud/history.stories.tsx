@@ -2,7 +2,7 @@
 // published it and what it changed, for a reader or a writer.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { History } from "../../../aula-cloud-client/src/pages.tsx";
+import { History } from "aula-cloud-client";
 
 import { historyCodeMode, historyEmpty, historyTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

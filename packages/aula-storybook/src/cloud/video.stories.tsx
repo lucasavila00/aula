@@ -7,8 +7,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { screen, userEvent, within } from "storybook/test";
 
-import type { TextErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Video } from "../../../aula-cloud-client/src/pages.tsx";
+import type { TextErrors } from "aula-cloud-client/contract";
+import { Video } from "aula-cloud-client";
 
 import {
   videoLongNames,

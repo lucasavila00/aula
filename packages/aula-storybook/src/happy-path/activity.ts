@@ -1,6 +1,6 @@
 // The page Activity of the happy path: what the team and its agents did from 17 to 22 December, in three projects and one that Ana archived.
-import type { ActivityProps, ActivityRow, ActivityView } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import type { ActivityProps, ActivityRow, ActivityView } from "aula-cloud-client/contract";
+import { cloudApp } from "aula-cloud-client/app";
 import {
   ADDRESS,
   ANA,

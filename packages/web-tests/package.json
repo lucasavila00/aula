@@ -3,14 +3,24 @@
   "private": true,
   "description": "Playwright tests of aula's web player, against this repository's fixtures.",
   "type": "module",
+  "exports": {
+    "./groups": "./groups.ts",
+    "./golden-frames": "./golden-frames.ts",
+    "./fake-voice": "./fake-voice.ts",
+    "./site-server": "./site-server.ts"
+  },
   "scripts": {
     "sites": "node build-sites.ts",
     "test": "pnpm --filter @beff/aula-player build && pnpm -w build:aula && node build-sites.ts && playwright test",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
+    "@beff/aula-player": "workspace:*",
+    "aula-cloud-client": "workspace:*",
     "aula-engine": "workspace:*",
-    "aula-ui": "workspace:*"
+    "aula-storybook": "workspace:*",
+    "aula-ui": "workspace:*",
+    "checkout-program": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/conformance": "0.2.0",

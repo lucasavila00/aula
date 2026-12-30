@@ -5,9 +5,9 @@ import { Capabilities } from "@beff/diy";
 import { App, router } from "@inertiajs/react";
 import { type ComponentType, useState } from "react";
 
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import { calendar } from "../../../aula-cloud-client/src/calendar.ts";
-import type { CloudAppCapability } from "../../../aula-cloud-client/src/capabilities.ts";
+import { cloudApp } from "aula-cloud-client/app";
+import { calendar } from "aula-cloud-client/calendar";
+import type { CloudAppCapability } from "aula-cloud-client/capabilities";
 
 /** The time zone of the team of the stories, and "now": 22 December, 14:00 there. The pictures are the same on each
  * computer. */

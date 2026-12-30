@@ -1,5 +1,5 @@
 //! `aula-compile <file.js>...`: compiles each JavaScript module of the program with its V8, and writes the code to
-//! `<file.js>.code`. The build of the program runs it (`packages/dev-scripts/build-aula.ts`).
+//! `<file.js>.code`. The build of the program runs it (`packages/aula-cli/scripts/build-aula.ts`).
 
 use std::error::Error;
 use std::{env, fs};

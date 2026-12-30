@@ -14,10 +14,17 @@ import {
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
-import { wrongHashes } from "../fixtures/hashed-names.ts";
-import { decodePng } from "../png.ts";
+import { wrongHashes } from "checkout-program/hashed-names";
+import { decodePng } from "checkout-program/png";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { AS_ROOT, SHORT, aula, liveFiles, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { AS_ROOT, SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "checkout-program/run";
+
+/** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
+async function liveFiles(): Promise<string[]> {
+  const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");
+  const { live }: { live: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
+  return live;
+}
 
 const newCache = await cachesWith("en");
 
