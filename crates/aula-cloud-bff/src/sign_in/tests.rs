@@ -675,7 +675,6 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let session = browser(server, "").await;
     let (person, one) = bar(&session).await;
     assert_eq!((&person, &one["user"]), (&json!("ana@example.com"), &json!("ana@example.com")));
-    assert_eq!(one["orgSettings"], true);
     // Only a sign-in has a new time of the last sign-in: a request and a question to the issuer do not.
     let last = async || {
         let last = "SELECT signed_in_at FROM people";
@@ -692,7 +691,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     assert!(second > first);
     let new = json!("ana.maria@example.com");
     assert_eq!((&person, &two["user"]), (&new, &new));
-    assert_eq!((&two["orgSettings"], &two["codeMode"]), (&json!(true), &json!(true)));
+    assert_eq!(&two["codeMode"], &json!(true));
     assert_eq!(count(server, "people").await, 1);
 
     // The question of each hour brings the new email too. With none, the old one stays.

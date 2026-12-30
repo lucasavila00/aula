@@ -1,4 +1,5 @@
-// The page People of the happy path: the team. Ana is the owner, Clara is an admin, and Diego is a reader.
+// The page People of the happy path: the team, and one person who is invited. Ana is the owner, Clara is an admin, and Diego is
+// a reader.
 import type { PeopleProps, PersonRow } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { homePage, openItems } from "./data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
@@ -8,6 +9,12 @@ const person = (email: string, role: PersonRow["role"], setBy?: string | null | 
   email,
   role,
   roleSet: setBy == null ? null : { person: setBy, time: "2026-12-18T14:05:00.000Z" },
+  removable: role !== "owner",
+});
+const invited = (email: string, role: PersonRow["role"], by: string): PersonRow => ({
+  ...person(email, role, by),
+  id: null,
+  removable: false,
 });
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 
@@ -17,8 +24,14 @@ export const people: PeopleProps = {
   orgName: "Acme",
   openItems,
   people: {
-    items: [person(ANA, "owner"), person(BEN, "writer"), person(CLARA, "admin", ANA), person(DIEGO, "reader", CLARA)],
-    total: 4,
+    items: [
+      person(ANA, "owner"),
+      person(BEN, "writer"),
+      person(CLARA, "admin", ANA),
+      person(DIEGO, "reader", CLARA),
+      invited("elena@acme.test", "writer", ANA),
+    ],
+    total: 5,
     start: 0,
     size: 10,
     previousCursor: null,
@@ -31,7 +44,8 @@ export const longPeople: PeopleProps = {
   people: {
     items: [
       person(LONG_PERSON, "owner"),
-      ...Array.from({ length: 9 }, (_, at) =>
+      invited(`b${LONG_PERSON}`, "reader", LONG_PERSON),
+      ...Array.from({ length: 8 }, (_, at) =>
         person(
           `person-${String(at + 1)}@acme.test`,
           at === 2 ? "admin" : at % 3 === 1 ? "reader" : "writer",

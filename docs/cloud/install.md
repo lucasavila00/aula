@@ -130,6 +130,8 @@ Two of [the settings](#the-settings) say how other people get an organization:
 | **People can make organizations** | On: each person can make organizations with **Create organization**, and is the owner of what they make. Off: nobody can, also not an install admin. |
 | **Organizations can add everyone who signs in** | On: the page **Settings** of an organization has **Everyone who signs in joins**. Its owner and its admins choose there the role that each person gets at the sign-in. Off: this setting is hidden and does nothing. |
 
+An organization admin can also [invite a person](#invite-remove-and-leave).
+
 Two installs that are possible:
 
 | Install | **People can make organizations** | **Organizations can add everyone who signs in** | What a new person sees |
@@ -192,12 +194,25 @@ A member of an organization has one role. It is for all the projects of the orga
 | --- | --- |
 | **Reader** | Watch all the videos and all the drafts, and write issues, comments and answers |
 | **Writer** | Make projects, push, publish, close, start and stop runs, ask for MP4 files, and make [narration URLs](../adr/65-the-roles-in-an-organization.md#a-narration-url) |
-| **Admin** | Archive a project and read an archived one, make a project public, see the people of the organization, change a role, and choose if [everyone who signs in joins](#the-organizations) |
+| **Admin** | Archive a project and read an archived one, make a project public, see the people of the organization, change a role, invite and remove people, and choose if [everyone who signs in joins](#the-organizations) |
 | **Owner** | Rename the organization, and transfer it to another member |
 
 A role is for one organization: an admin of one organization is not an admin of another one. An organization admin changes a role on the page **People**. The change works at the next request of the person: they do not sign in again.
 
 An organization has one owner, the person who made it. On the page **Settings** of the organization, the owner can transfer it to another member. The old owner is then an admin.
+
+### Invite, remove and leave
+
+An organization admin selects **Invite** on the page **People**, and gives an email and a role: Reader, Writer or Admin.
+
+- When a person with this email signed in before, they are a member at once.
+- If not, **People** shows the email as **Invited**. The person becomes a member at their first sign-in. Capital letters make no difference.
+- aula-cloud sends no email. Tell the person the URL of the app.
+- To take an invitation back, select **Cancel invitation** in the menu of its row.
+
+An organization admin removes a member with **Remove** in the menu of the row. A member leaves on the page **Settings** of the organization. The owner cannot do this: they transfer the organization first.
+
+The person has no access at their next request, also not with git, an agent or a narration URL. What they made stays. They come back only with an invitation, also when each person who signs in joins the organization.
 
 ### The install admins
 

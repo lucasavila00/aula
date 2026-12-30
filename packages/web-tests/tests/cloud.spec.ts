@@ -4007,7 +4007,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "The role Admin is necessary to see the people and change a role. An organization admin can give it.";
       await bobPage.goto(ORG);
       const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
-      await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration"]);
+      await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration", "Settings"]);
       expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
       await expect(bobPage.getByText(noPeople)).toBeVisible();
       // On the settings of a project he sees only what he can change.

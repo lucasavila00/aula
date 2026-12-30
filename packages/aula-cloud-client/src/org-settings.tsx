@@ -1,5 +1,4 @@
-// The sections of the page Settings of an organization, one card for each. The server gives each section only to a person who can
-// change it.
+// The sections of the page Settings of an organization, one card for each. A person sees only those that they can use.
 import type { Capabilities } from "@beff/diy";
 import { Button, Combobox, LayerDialog, Select } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
@@ -7,7 +6,7 @@ import { useAction } from "aula-inertia/react";
 import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { OrgMember, OrgSettingsProps, Role, SetAutoJoin } from "./generated/contract.ts";
+import type { OrgMember, OrgSettingsProps, Right, Role, SetAutoJoin } from "./generated/contract.ts";
 import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
@@ -134,25 +133,56 @@ function Owner({
   );
 }
 
+/** The end of the membership of the person. */
+function Leave({
+  capabilities,
+  org,
+  name,
+}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly name: string }) {
+  const leave = useAction(capabilities, "/{org}/actions/org/leave", { org });
+  const [asks, setAsks] = useState(false);
+  return (
+    <Part title="Leave the organization">
+      <div>
+        <Button variant="secondary-destructive" onClick={() => setAsks(true)}>
+          Leave
+        </Button>
+      </div>
+      <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={leave.pending}>
+        <LayerDialog.Content size="sm">
+          <LayerDialog.Title>Leave {name}?</LayerDialog.Title>
+          <LayerDialog.Body>Only an organization admin can bring you back.</LayerDialog.Body>
+          <LayerDialog.Actions dismissLabel="Cancel">
+            <LayerDialog.Action variant="destructive" loading={leave.pending} onClick={() => void leave.submit({})}>
+              Leave
+            </LayerDialog.Action>
+          </LayerDialog.Actions>
+        </LayerDialog.Content>
+      </LayerDialog.Alert>
+    </Part>
+  );
+}
+
 export function OrgSettingsSections({
   capabilities,
   org,
   orgName,
   app,
-  rename,
+  rights,
   autoJoin,
   members,
 }: OrgProps &
   Pick<OrgSettingsProps, "orgName" | "app" | "autoJoin" | "members"> & {
     readonly capabilities: Capabilities<CloudInertiaCapability>;
-    /** Whether the person can change the name and the address. */
-    readonly rename: boolean;
+    readonly rights: readonly Right[];
   }) {
   return (
     <div className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
-      {rename && <General capabilities={capabilities} org={org} name={orgName} app={app} />}
+      {rights.includes("renameOrg") && <General capabilities={capabilities} org={org} name={orgName} app={app} />}
       {autoJoin != null && <EveryoneJoins capabilities={capabilities} org={org} role={autoJoin.role} />}
       {members != null && <Owner capabilities={capabilities} org={org} name={orgName} members={members} />}
+      {/* The owner cannot leave. */}
+      {!rights.includes("transferOrg") && <Leave capabilities={capabilities} org={org} name={orgName} />}
     </div>
   );
 }

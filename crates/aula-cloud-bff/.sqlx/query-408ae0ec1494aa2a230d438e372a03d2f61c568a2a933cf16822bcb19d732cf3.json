@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO members (org, person, role)\n             SELECT id, $1, auto_join FROM orgs\n             WHERE auto_join IS NOT NULL AND NOT EXISTS (SELECT FROM left_members WHERE org = orgs.id AND person = $1)\n             ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "408ae0ec1494aa2a230d438e372a03d2f61c568a2a933cf16822bcb19d732cf3"
+}

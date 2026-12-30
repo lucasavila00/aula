@@ -413,6 +413,10 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
             ),
         ),
         ("people/role", json!({ "person": "ana", "role": "writer" })),
+        ("people/invite", json!({ "email": "new@example.com", "role": "reader" })),
+        ("people/cancel-invitation", json!({ "email": "new@example.com", "back": back })),
+        ("people/remove", json!({ "person": "ana", "back": back })),
+        ("org/leave", json!({})),
         ("org/transfer", json!({ "person": "ana" })),
         ("org/auto-join", json!({ "role": "reader" })),
         ("run/retry", of_run.clone()),
@@ -599,7 +603,7 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     let made = asks(&open, "ana", "/beta/actions/project/create", Some(project)).await;
     assert_eq!(moves(&made).as_deref(), Some("/beta/projects/finance"), "{made:?}");
     let (_, props) = open.page("/beta").await;
-    assert_eq!((&props["orgName"], &props["bar"]["orgSettings"]), (&json!("Beta"), &json!(true)));
+    assert_eq!(&props["orgName"], &json!("Beta"));
     // A narration URL is only for a member.
     for (person, refused) in [("ana", false), ("bruno", true)] {
         let answer = open.tool_of(person, "make_narration_url", json!({ "org": "beta" })).await;
@@ -855,15 +859,198 @@ async fn each_person_who_signs_in_gets_the_role_of_the_setting() {
     assert_eq!(set("carl", json!("admin")).await.0, StatusCode::FORBIDDEN);
     assert_eq!(set("dora", json!("writer")).await, there);
 
-    // The install turns it off: nobody joins, and an admin has no page Settings. The setting keeps its value.
+    // The install turns it off: nobody joins, and an admin does not see the setting. It keeps its value.
     server.sets(|settings| settings.can_auto_join = false).await;
     install.sign_in("eve").await;
     assert_eq!(role_of("eve").await, None);
-    let (component, props) = install.page_of("dora", "/acme/settings").await;
-    assert_eq!((&*component, &props["status"]), ("Error", &json!(404)));
+    let (_, props) = install.page_of("dora", "/acme/settings").await;
+    assert_eq!(props["autoJoin"], json!(null));
     server.sets(|settings| settings.can_auto_join = true).await;
     server.add_person("eve", "eve@example.com").await;
     assert_eq!(role_of("eve").await.as_deref(), Some("writer"));
+}
+
+/// The members of `acme` and their roles, in the order of their ids.
+async fn members(install: &Install) -> Vec<String> {
+    let members = "SELECT person || ' ' || role FROM members JOIN org_addresses USING (org)
+                   WHERE address = 'acme' ORDER BY person";
+    sqlx::query_scalar(members).fetch_all(&install.server.store.database).await.unwrap()
+}
+
+/// What each person did, newest first, on the page of Ana.
+async fn done(install: &Install) -> Vec<String> {
+    let (_, props) = install.page("/acme/activity?view=all").await;
+    let items = props["activity"]["items"].as_array().unwrap();
+    let text = |row: &Value| {
+        format!("{} {}", row["person"].as_str().unwrap(), row["text"].as_str().unwrap())
+    };
+    items.iter().map(text).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_invited_person_is_a_member_at_once_or_at_their_first_sign_in() {
+    let install = Install::new().await;
+    let server = &install.server;
+    server.sets(|settings| settings.can_auto_join = false).await;
+    install.sign_in("carl").await;
+    let there = (StatusCode::SEE_OTHER, json!("/acme/people"));
+    let invite = async |email: &str, role: &str| {
+        install.act("people/invite", json!({ "email": email, "role": role })).await
+    };
+    let rows = async || {
+        let (_, props) = install.page("/acme/people").await;
+        let rows = props["people"]["items"].as_array().unwrap().clone();
+        let row = |row: &Value| {
+            let is = if row["id"].is_null() { "invited" } else { "member" };
+            let by = row["roleSet"]["person"].as_str().unwrap_or("nobody");
+            format!(
+                "{} {is} {} {by}",
+                row["email"].as_str().unwrap(),
+                row["role"].as_str().unwrap()
+            )
+        };
+        rows.iter().map(row).collect::<Vec<_>>()
+    };
+    let ana = format!("{ANA} member owner nobody");
+
+    // Carl has an account. Dora has none. An email has no upper case, and a second invitation has another role.
+    assert_eq!(invite("Carl@Example.com ", "admin").await, there);
+    assert_eq!(invite("dora@example.com", "reader").await, there);
+    assert_eq!(invite("DORA@example.com", "writer").await, there);
+    let carl = format!("carl@example.com member admin {ANA}");
+    let dora = format!("dora@example.com invited writer {ANA}");
+    assert_eq!(rows().await, [&*ana, &carl, &dora]);
+
+    let refused = async |email: &str, role: &str| {
+        let (_, page) = invite(email, role).await;
+        page["props"]["errors"]["email"].as_str().unwrap_or_default().to_owned()
+    };
+    let member = "carl@example.com is a member. Change the role in the list.";
+    assert_eq!(refused("CARL@example.com", "reader").await, member);
+    for wrong in ["", "dora", "@example.com", "dora@", "dora b@example.com"] {
+        assert_eq!(refused(wrong, "reader").await, "Write an email.", "{wrong}");
+    }
+    assert_eq!(invite("eve@example.com", "owner").await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(rows().await, [&*ana, &carl, &dora]);
+
+    // The role of the invitation wins over that of the setting, and the invitation is used one time.
+    server.sets(|settings| settings.can_auto_join = true).await;
+    install.sql("UPDATE orgs SET auto_join = 'admin'").await;
+    install.sign_in("dora").await;
+    assert_eq!(members(&install).await, ["ana owner", "carl admin", "dora writer"]);
+    assert_eq!(rows().await, [&*ana, &carl, &dora.replace("invited", "member")]);
+
+    // A person with a cancelled invitation does not join.
+    server.sets(|settings| settings.can_auto_join = false).await;
+    assert_eq!(invite("eve@example.com", "reader").await, there);
+    let cancel = json!({ "email": "eve@example.com", "back": "/acme/people" });
+    assert_eq!(install.act("people/cancel-invitation", cancel.clone()).await, there);
+    let gone = install.act("people/cancel-invitation", cancel).await;
+    assert_eq!(gone.0, StatusCode::NOT_FOUND);
+    install.sign_in("eve").await;
+    assert_eq!(members(&install).await, ["ana owner", "carl admin", "dora writer"]);
+
+    assert_eq!(
+        done(&install).await,
+        [
+            "cancelled the invitation of eve@example.com",
+            "invited eve@example.com as Reader",
+            "invited dora@example.com as Writer",
+            "invited dora@example.com as Reader",
+            "invited carl@example.com as Admin",
+        ]
+        .map(|text| format!("{ANA} {text}"))
+    );
+}
+
+/// The keys of a member end when they leave or an organization admin removes them. Only an invitation brings them back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    let server = &install.server;
+    server.sets(|settings| settings.mcp_tool_calls_per_person_per_hour = MANY).await;
+    let said = async |person: &str, tool: &str, input: Value| {
+        let answer = install.tool_of(person, tool, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let project = json!({ "address": "acme/finance" });
+    let there = (StatusCode::SEE_OTHER, json!("/acme/people"));
+    let remove = json!({ "back": "/acme/people" });
+    let remove = async |by: &str, person: &str| {
+        let mut body = remove.clone();
+        body["person"] = json!(person);
+        install.act_of(by, "people/remove", body).await
+    };
+    for (person, action) in [("carl", "org/leave"), ("dora", "people/remove")] {
+        install.sign_in(person).await;
+        server.add_agent(person, person).await;
+        let remote = said(person, "remote", project.clone()).await;
+        let token = remote.split_once("Bearer ").unwrap().1.split_once('"').unwrap().0;
+        let url = said(person, "make_narration_url", json!({ "org": "acme" })).await;
+        let voices = url.lines().next().unwrap().strip_prefix("http://app.test").unwrap();
+        let voices = format!("{voices}/voices");
+        let asks = async |path: &str| {
+            let request = Request::get(path)
+                .header(header::HOST, "app.test")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"));
+            install.answered(request.body(Body::empty()).unwrap()).await
+        };
+        let git = "/acme/git/finance.git/info/refs?service=git-upload-pack";
+        assert!(asks(git).await.body.starts_with("001e# service=git-upload-pack"));
+        // The install has no speech server. The URL works until there.
+        assert_eq!(asks(&voices).await.status, StatusCode::BAD_GATEWAY);
+
+        if action == "org/leave" {
+            let left = install.act_of(person, action, json!({})).await;
+            assert_eq!(left, (StatusCode::SEE_OTHER, json!("/")));
+        } else {
+            assert_eq!(remove("ana", person).await, there);
+        }
+        let clone = asks(git).await;
+        assert!(clone.body.contains("ERR"), "{clone:?}");
+        assert_eq!(asks(&voices).await.status, StatusCode::GONE);
+        let answer = said(person, "remote", project.clone()).await;
+        assert!(answer.contains("The person is in no organization."), "{answer}");
+        assert!(answer.contains("An admin of an organization can invite them"), "{answer}");
+        let (component, props) = install.page_of(person, "/acme/drafts").await;
+        assert_eq!((&*component, &props["status"]), ("Error", &json!(404)));
+
+        // Each new person joins `acme` as a writer, but not a person who left.
+        let email = format!("{person}@example.com");
+        server.add_person(person, &email).await;
+        assert!(!members(install).await.iter().any(|row| row.starts_with(person)));
+        let back = json!({ "email": email, "role": "reader" });
+        assert_eq!(install.act("people/invite", back).await, there);
+        assert!(members(install).await.contains(&format!("{person} reader")));
+    }
+
+    // The owner stays, and so does an admin who removes themselves: they leave on the page Settings.
+    server.gives("dora", Role::Admin).await;
+    let before = members(install).await;
+    assert_eq!(install.act("org/leave", json!({})).await.0, StatusCode::FORBIDDEN);
+    for (by, person, status) in [
+        ("dora", "ana", StatusCode::FORBIDDEN),
+        ("dora", "dora", StatusCode::FORBIDDEN),
+        ("dora", "nobody", StatusCode::NOT_FOUND),
+        ("carl", "dora", StatusCode::FORBIDDEN),
+    ] {
+        assert_eq!(remove(by, person).await.0, status, "{by} removes {person}");
+    }
+    assert_eq!(members(install).await, before);
+    let (_, props) = install.page_of("dora", "/acme/people").await;
+    let removable = props["people"]["items"].as_array().unwrap().iter();
+    let removable: Vec<_> =
+        removable.filter(|row| row["removable"] == true).map(|row| &row["id"]).collect();
+    assert_eq!(removable, ["carl"]);
+
+    let done = done(install).await;
+    for text in [
+        "carl@example.com left the organization".to_owned(),
+        format!("{ANA} removed dora@example.com from the organization"),
+    ] {
+        assert!(done.contains(&text), "{done:?}");
+    }
 }
 
 /// The activity has a new name and a new address of the organization, as those of a project.

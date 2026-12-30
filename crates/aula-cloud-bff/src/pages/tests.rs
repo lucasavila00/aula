@@ -1240,10 +1240,14 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert!(text(&list(&[]).await).contains("the draft is published"));
 
     // A server that stops after git moved main: the next start gives main its version, and closes
-    // the issue.
+    // the issue. The person who published it is no longer a member then.
+    install.sql("DELETE FROM members WHERE person = 'ana'").await;
     install.sql("UPDATE issues SET closed_at = NULL, closed_in = NULL").await;
     install.sql("DELETE FROM versions WHERE number = (SELECT max(number) FROM versions)").await;
     install.git_build.follow_git(None).await.unwrap();
+    install
+        .sql("INSERT INTO members (org, person, role) SELECT id, 'ana', 'owner' FROM orgs")
+        .await;
     let closed: Vec<(String, Option<String>)> =
         sqlx::query_as("SELECT id, closed_by FROM issues WHERE closed_in = $1")
             .bind(&main)
@@ -2720,8 +2724,9 @@ async fn an_admin_archives_a_project_and_changes_a_role() {
     }
     install.agent().await;
     install.sign_in("bruno").await;
-    let ana = json!({ "id": "ana", "email": ANA, "role": "owner", "roleSet": null });
-    let bruno = |role: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "role": role, "roleSet": set });
+    let ana =
+        json!({ "id": "ana", "email": ANA, "role": "owner", "roleSet": null, "removable": false });
+    let bruno = |role: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "role": role, "roleSet": set, "removable": true });
     let set = |person: &str, role: &str| json!({ "person": person, "role": role });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));

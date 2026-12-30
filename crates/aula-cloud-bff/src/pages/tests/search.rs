@@ -106,6 +106,12 @@ async fn the_people_by_their_email() {
     let (_, props) = install.page(there).await;
     assert_eq!(props["people"]["start"], 10);
     assert_eq!(props["people"]["items"][0]["role"], "admin");
+
+    // The list and its search have the people who are invited, and an invitation shows the page with the person.
+    let invite = json!({ "email": "person-99@example.com", "role": "reader" });
+    let there = "/acme/people?cursor=10";
+    assert_eq!(install.act("people/invite", invite).await, (StatusCode::SEE_OTHER, json!(there)));
+    assert_eq!(people.finds("99").await, ["person-99@example.com"]);
 }
 
 /// Each run of a build has a number, a subject, a branch and a person. A list of the organization has the project too.

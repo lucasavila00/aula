@@ -11,7 +11,7 @@ An install of aula-cloud has organizations. An organization has its projects and
 
 Each project is in one organization, and never changes it. A person can be in many organizations, with one account and one sign-in.
 
-One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only two functions of the same file add a member: `create_org` and `auto_join`.
+One function says in which organizations a person is, and with which [role](65-the-roles-in-an-organization.md): `Server::memberships` (`crates/aula-cloud-bff/src/orgs.rs`). Only three functions of the same file add a member: `create_org`, `join_invited` and `join_at_sign_in`. Only `end_membership` takes one out.
 
 ## How people get an organization
 
@@ -21,6 +21,8 @@ A new install has no organization, and the config names none. Two settings of th
 | --- | --- |
 | **People can make organizations** | A person makes an organization, and is its owner. When it is off, nobody can: an install admin has no exception. |
 | **Organizations can add everyone who signs in** | An organization can [add each person at the sign-in](65-the-roles-in-an-organization.md#everyone-who-signs-in-joins), with a role that it chooses. |
+
+An organization admin can also [invite a person](65-the-roles-in-an-organization.md#who-joins-and-who-goes). This needs no setting.
 
 The install of a team has one organization, which adds everyone. Then it turns off the first setting. An open install has only the first one.
 

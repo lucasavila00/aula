@@ -5,9 +5,9 @@
 
 use aula_cloud_contract::{
     AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft, CloseIssue,
-    CommentChange, CreateProject, ListQuery, NameErrors, PEOPLE, PROJECT, ProjectPath,
-    PublishDraft, RenameDraft, RenameProject, Retry, Right, RunAction, SentenceOf, SetCodeMode,
-    SetRole, SetVisibility, TextErrors, WriteComment, WriteIssue, is_page,
+    CommentChange, CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, Retry, RunAction, SentenceOf, SetCodeMode, SetVisibility, TextErrors,
+    WriteComment, WriteIssue, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
@@ -27,7 +27,6 @@ use crate::limits::no_build;
 use crate::records::clean_name;
 use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
-use crate::search::words_of;
 
 fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
@@ -324,24 +323,6 @@ async fn write_on_draft(
         Ok(_) => Ok(redirect(back)),
         Err(why) => Ok(text_refused(back, why)),
     }
-}
-
-/// Gives a person a role. An organization admin who takes their own role away goes to the home page: they no longer see the people.
-pub async fn set_role(
-    app: WebApp,
-    (view, allowed): (View, Allowed),
-    _: Request,
-    body: SetRole,
-) -> Result<Reply, Reply> {
-    let SetRole { person, role, q } = body;
-    let cursor = app.server.set_role(&allowed, &person, role, &words_of(q.as_deref())).await?;
-    // The person can change their own role: this reads it again.
-    let member = app.server.member(&view.member.org, &view.member.person).await?;
-    let member = member.ok_or_else(|| missing("not found"))?;
-    if !member.role.has(Right::ChangeRoles) {
-        return Ok(redirect(home(&member.org.address)));
-    }
-    Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q, cursor })))
 }
 
 /// The run with the number `number`, when the person can read its project.

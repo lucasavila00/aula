@@ -389,6 +389,39 @@ pub struct SetRole {
     pub q: Option<String>,
 }
 
+/// Invites the person with an email, and shows the page of the people that has them. When a person with the email is in
+/// aula-cloud, they are a member at once. An email that is invited gets the new role.
+#[derive(Deserialize, TS)]
+pub struct Invite {
+    pub email: String,
+    /// Not the owner: only a transfer gives this role.
+    pub role: Role,
+    /// The search of the page.
+    pub q: Option<String>,
+}
+
+/// Takes an invitation back.
+#[derive(Deserialize, TS)]
+pub struct CancelInvitation {
+    pub email: String,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// Removes a member from the organization. The owner cannot be removed.
+#[derive(Deserialize, TS)]
+pub struct RemoveMember {
+    /// The id of the person.
+    pub person: String,
+    /// The page to show again.
+    pub back: String,
+}
+
+/// The action **Leave**: the person is no longer a member of the organization. The owner cannot leave. It has no fields.
+#[derive(Deserialize, TS)]
+#[ts(type = "Record<string, never>")]
+pub struct LeaveOrg {}
+
 /// A way to connect an agent to the app. The settings of the install say which ones the web app shows.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -951,8 +984,6 @@ data! {
         pub user: Option<String>,
         /// The rights of the signed-in person. A page shows a control only to a person with its right.
         pub rights: Vec<Right>,
-        /// Whether the home pages have the tab Settings: the person can change a setting of the organization.
-        pub org_settings: bool,
         /// Whether the menu of the profile has the link to the Install Admin Panel: the person is an install admin.
         pub install_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
@@ -1286,6 +1317,10 @@ data! {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional = nullable)]
         pub address: Option<String>,
+    }
+    /// Why the server refused an invitation.
+    pub struct InviteErrors {
+        pub email: String,
     }
     /// Why the server refused the settings of the install: a text for each wrong field.
     pub struct InstallSettingsErrors(pub BTreeMap<InstallSetting, String>);
@@ -2284,7 +2319,8 @@ data! {
         /// A build of an archived project that the person cannot read.
         Hidden,
     }
-    /// The page of the people, only for an organization admin or the owner: each member, in the order of their emails.
+    /// The page of the people, only for an organization admin or the owner: each member and each person who is invited, in the
+    /// order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2295,17 +2331,19 @@ data! {
         pub open_items: OpenItems,
         pub people: Page<PersonRow>,
     }
-    /// A member of the organization.
+    /// A member of the organization, or a person who is invited.
     pub struct PersonRow {
-        /// A UUID, for `SetRole`.
-        pub id: String,
+        /// A UUID, for `SetRole`. Null: the person is invited, and is not a member.
+        pub id: Option<String>,
         pub email: String,
         /// Only a transfer changes the role of the owner.
         pub role: Role,
-        /// Who set the role. Null: nobody changed the first one.
+        /// Who set the role, or who invited the person. Null: nobody changed the first one.
         pub role_set: Option<DoneBy>,
+        /// Whether the signed-in person can remove this member: not the owner, and not themselves.
+        pub removable: bool,
     }
-    /// The page Settings of an organization, for its admins and its owner.
+    /// The page Settings of an organization. Each member has it: a part that the person cannot use is not there.
     pub struct OrgSettingsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2316,7 +2354,8 @@ data! {
         pub open_items: OpenItems,
         /// The origin of the app, for the address of the organization.
         pub app: String,
-        /// Null: the settings of the install do not let organizations add people in this way.
+        /// Null: the person is no organization admin, or the settings of the install do not let organizations add people in this
+        /// way.
         pub auto_join: Option<AutoJoin>,
         /// The people who can become the owner, in the order of their emails. Null: the person is not the owner.
         pub members: Option<Vec<OrgMember>>,

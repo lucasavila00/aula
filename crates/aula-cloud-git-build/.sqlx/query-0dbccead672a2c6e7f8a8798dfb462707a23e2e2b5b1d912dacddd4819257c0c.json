@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT people.id AS \"id: PersonId\"\n           FROM projects JOIN members USING (org) JOIN people ON people.id = members.person\n           WHERE projects.id = $1 AND email = $2 ORDER BY people.created_at DESC LIMIT 1",
+  "query": "SELECT people.id AS \"id: PersonId\"\n           FROM people LEFT JOIN members ON person = people.id AND org = (SELECT org FROM projects WHERE id = $1)\n           WHERE email = $2 ORDER BY person IS NULL, created_at DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "c8ddced1ca2119e51519f40d0621891804f6702a477fb6f55a7ec6f86c6639c0"
+  "hash": "0dbccead672a2c6e7f8a8798dfb462707a23e2e2b5b1d912dacddd4819257c0c"
 }

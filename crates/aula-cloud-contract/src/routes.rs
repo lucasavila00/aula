@@ -130,6 +130,8 @@ aula_inertia::routes! {
 
         // The use of the voices that cost money.
         page "/{org}/narration" => NARRATION(path: OrgPath, query: NarrationQuery) -> NarrationProps;
+
+        page "/{org}/settings" => ORG_SETTINGS(path: OrgPath) -> OrgSettingsProps;
     }
 
     // What each role can do, a reader too.
@@ -138,6 +140,7 @@ aula_inertia::routes! {
         action "/{org}/actions/comment/write" => WRITE_COMMENT(path: OrgPath, body: WriteComment);
         action "/{org}/actions/comment/answer" => ANSWER_COMMENT(path: OrgPath, body: AnswerComment);
         action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
+        action "/{org}/actions/org/leave" => LEAVE_ORG(path: OrgPath, body: LeaveOrg);
     }
 
     // What needs a right.
@@ -165,7 +168,10 @@ aula_inertia::routes! {
         // The people and the settings of the organization.
         page "/{org}/people" => PEOPLE(path: OrgPath, query: ListQuery) -> PeopleProps, needs: Right::ChangeRoles;
         action "/{org}/actions/people/role" => SET_ROLE(path: OrgPath, body: SetRole), needs: Right::ChangeRoles;
-        page "/{org}/settings" => ORG_SETTINGS(path: OrgPath) -> OrgSettingsProps, needs: Right::ChangeOrgSettings;
+        action "/{org}/actions/people/invite" => INVITE(path: OrgPath, body: Invite), needs: Right::InvitePeople;
+        action "/{org}/actions/people/cancel-invitation"
+            => CANCEL_INVITATION(path: OrgPath, body: CancelInvitation), needs: Right::InvitePeople;
+        action "/{org}/actions/people/remove" => REMOVE_MEMBER(path: OrgPath, body: RemoveMember), needs: Right::RemoveMember;
         action "/{org}/actions/org/auto-join" => SET_AUTO_JOIN(path: OrgPath, body: SetAutoJoin), needs: Right::ChangeOrgSettings;
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
         action "/{org}/actions/org/transfer" => TRANSFER_ORG(path: OrgPath, body: TransferOrg), needs: Right::TransferOrg;

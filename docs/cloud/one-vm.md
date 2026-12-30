@@ -112,7 +112,7 @@ The person gets an email with a link that works for 12 hours. They choose a pass
 
 Then the person:
 
-1. Opens `https://videos.example.com`, signs in and makes an organization. Its projects are only for its members.
+1. Opens `https://videos.example.com`, signs in and makes an organization. Its projects are only for its members. To have a person in your organization, [invite them there](install.md#invite-remove-and-leave) too.
 2. In claude.ai, opens **Settings**, then **Connectors**, adds a custom connector with the URL `https://videos.example.com/mcp`, and signs in.
 3. Asks Claude to make a video.
 

@@ -2,10 +2,10 @@
 //! `aula_cloud_store::orgs` has the rows.
 //!
 //! [`Server::memberships`] is the one place that says if a person is a member, and with which role. This file writes who is in an
-//! organization, and who owns it. `people.rs` changes the other roles.
+//! organization, and who owns it. `people.rs` invites, removes, and changes the other roles.
 
 use aula_cloud_contract::{OrgMember, Role};
-use aula_cloud_store::activity::{Action, record_of_org};
+use aula_cloud_store::activity::{Action, Actor, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
 use aula_cloud_store::people::PersonId;
 use sqlx::{PgConnection, Result};
@@ -15,15 +15,52 @@ use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
 
+/// Makes the person with `email` a member of each organization that invited it, with the role of the invitation.
+pub async fn join_invited(change: &mut PgConnection, person: &PersonId, email: &str) -> Result<()> {
+    sqlx::query!(
+        "WITH invited AS (DELETE FROM invitations WHERE email = $2 RETURNING *)
+         INSERT INTO members (org, person, role, role_by, role_at)
+         SELECT org, $1, role, invited_by, invited_at FROM invited ON CONFLICT DO NOTHING",
+        person.key(),
+        email,
+    )
+    .execute(change)
+    .await?;
+    Ok(())
+}
+
+/// Takes the person `person` out of `org`. `false`: they are not a member, or they are the owner. Nothing changes then.
+pub async fn end_membership(change: &mut PgConnection, org: &OrgId, person: &str) -> Result<bool> {
+    let ended = sqlx::query!(
+        "WITH ended AS (
+           DELETE FROM members WHERE org = $1 AND person = $2 AND role <> 'owner' RETURNING org, person
+         ), kept AS (INSERT INTO left_members (org, person) SELECT org, person FROM ended ON CONFLICT DO NOTHING)
+         SELECT person FROM ended",
+        org.key(),
+        person,
+    )
+    .fetch_optional(change)
+    .await?;
+    Ok(ended.is_some())
+}
+
 impl Server {
-    /// Puts a person who signs in, in each organization that adds everyone. A member keeps their role.
-    pub async fn auto_join(&self, change: &mut PgConnection, person: &PersonId) -> Result<()> {
+    /// Puts a person who signs in, in each organization that invited their email, and then in each one that adds everyone. A
+    /// member keeps their role. A person who left an organization, or was removed, comes back only with an invitation.
+    pub async fn join_at_sign_in(
+        &self,
+        change: &mut PgConnection,
+        person: &PersonId,
+        email: &str,
+    ) -> Result<()> {
+        join_invited(change, person, email).await?;
         if !self.store.settings.now().can_auto_join {
             return Ok(());
         }
         sqlx::query!(
             "INSERT INTO members (org, person, role)
-             SELECT id, $1, auto_join FROM orgs WHERE auto_join IS NOT NULL
+             SELECT id, $1, auto_join FROM orgs
+             WHERE auto_join IS NOT NULL AND NOT EXISTS (SELECT FROM left_members WHERE org = orgs.id AND person = $1)
              ON CONFLICT DO NOTHING",
             person.key(),
         )
@@ -197,6 +234,18 @@ impl Server {
         if old.rows_affected() == 0 || new.rows_affected() == 0 {
             return Ok(false);
         }
+        change.commit().await?;
+        Ok(true)
+    }
+
+    /// Takes `member` out of their organization. `false`: they are the owner.
+    pub async fn leave(&self, member: &Member) -> Result<bool, Failure> {
+        let (org, person) = (&member.org.id, &member.person.id);
+        let mut change = self.store.database.begin().await?;
+        if !end_membership(&mut change, org, person.key()).await? {
+            return Ok(false);
+        }
+        record_of_org(&mut change, Actor::web(person), org, &Action::MemberLeft).await?;
         change.commit().await?;
         Ok(true)
     }

@@ -1,0 +1,275 @@
+// The page People of an organization: the button Invite with its dialog, and the table of the members and of the people who are
+// invited.
+import type { Capabilities } from "@beff/diy";
+import { Badge, Button, DropdownMenu, Input, LayerCard, LayerDialog, Select, Table } from "@cloudflare/kumo";
+import { usePage } from "@inertiajs/react";
+import { useAction } from "aula-inertia/react";
+import { type FormEvent, useId, useRef, useState } from "react";
+
+import type { CloudInertiaCapability } from "./capabilities.ts";
+import { DoneByLine } from "./done-by.tsx";
+import { Face } from "./face.tsx";
+import { inviteErrorsParser, type PersonRow, type Role } from "./generated/contract.ts";
+import { Marked } from "./marked.tsx";
+import { MoreMenu } from "./more-menu.tsx";
+import type { ListSearch } from "./use-list-search.ts";
+
+type PeopleOf = {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  /** The address of the organization. */
+  readonly org: string;
+};
+
+/** The names of the roles that an organization admin gives, in the order of the select. */
+const GIVEN = { reader: "Reader", writer: "Writer", admin: "Admin" } as const satisfies Partial<Record<Role, string>>;
+
+/** The role has its own column, and is below the email on a phone. */
+const BESIDE = "upto640:hidden";
+const BELOW = "mt-1 hidden upto640:block";
+
+export function InvitePerson({ capabilities, org }: PeopleOf) {
+  const form = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<keyof typeof GIVEN>("reader");
+  const [error, setError] = useState<string | null | undefined>(null);
+
+  const change = (next: boolean): void => {
+    setOpen(next);
+    setEmail("");
+    setRole("reader");
+    setError(null);
+  };
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (invite.pending) return;
+    void invite.submit(
+      { email, role, q: null },
+      {
+        onSuccess: () => change(false),
+        onError: (refused) => {
+          setError(inviteErrorsParser.parse(refused).email);
+          field.current?.focus();
+        },
+      },
+    );
+  };
+  return (
+    <>
+      <Button variant="primary" size="lg" onClick={() => change(true)}>
+        Invite
+      </Button>
+      <LayerDialog open={open} onOpenChange={change} dismissDisabled={invite.pending}>
+        <LayerDialog.Content size="sm" initialFocus={field}>
+          <LayerDialog.Title>Invite a person</LayerDialog.Title>
+          <LayerDialog.Body>
+            <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
+              <Input
+                ref={field}
+                type="email"
+                name="email"
+                label="Email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setError(null);
+                }}
+                autoComplete="off"
+                readOnly={invite.pending}
+                className="w-full"
+                {...(error == null ? {} : { error })}
+              />
+              <Select
+                label="Role"
+                className="w-full"
+                items={GIVEN}
+                value={role}
+                disabled={invite.pending}
+                onValueChange={(next) => {
+                  if (next != null) setRole(next);
+                }}
+              />
+            </form>
+          </LayerDialog.Body>
+          <LayerDialog.Actions dismissLabel="Cancel">
+            <LayerDialog.Action type="submit" form={form} variant="primary" loading={invite.pending}>
+              Invite
+            </LayerDialog.Action>
+          </LayerDialog.Actions>
+        </LayerDialog.Content>
+      </LayerDialog>
+    </>
+  );
+}
+
+/** Removes the member, after a question. */
+function RemoveDialog({
+  capabilities,
+  org,
+  orgName,
+  person: { id, email },
+  open,
+  onOpenChange,
+}: PeopleOf & {
+  readonly orgName: string;
+  readonly person: { readonly id: string; readonly email: string };
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}) {
+  const { url } = usePage();
+  const remove = useAction(capabilities, "/{org}/actions/people/remove", { org });
+  return (
+    <LayerDialog.Alert open={open} onOpenChange={onOpenChange} dismissDisabled={remove.pending}>
+      <LayerDialog.Content size="sm">
+        <LayerDialog.Title>
+          <span className="wrap-anywhere">Remove {email}?</span>
+        </LayerDialog.Title>
+        <LayerDialog.Body>They can no longer open {orgName}. What they made and wrote stays.</LayerDialog.Body>
+        <LayerDialog.Actions dismissLabel="Cancel">
+          <LayerDialog.Action
+            variant="destructive"
+            loading={remove.pending}
+            onClick={() => void remove.submit({ person: id, back: url }, { preserveScroll: true })}
+          >
+            Remove
+          </LayerDialog.Action>
+        </LayerDialog.Actions>
+      </LayerDialog.Content>
+    </LayerDialog.Alert>
+  );
+}
+
+/** A person of the list, with the select of their role and the menu to take them out. Only a transfer changes the owner. */
+function PersonItem({
+  capabilities,
+  org,
+  orgName,
+  person: { id, email, role, roleSet, removable },
+  search: { words, shown },
+}: PeopleOf & { readonly orgName: string; readonly person: PersonRow; readonly search: ListSearch }) {
+  const { url } = usePage();
+  const [asks, setAsks] = useState(false);
+  const cancel = useAction(capabilities, "/{org}/actions/people/cancel-invitation", { org });
+  const stay = { preserveScroll: true, preserveState: true };
+  const give = (next: Role): void => {
+    const q = shown === "" ? null : shown;
+    void (id == null
+      ? capabilities.inertia.post("/{org}/actions/people/invite", { org }, { email, role: next, q }, stay)
+      : capabilities.inertia.post("/{org}/actions/people/role", { org }, { person: id, role: next, q }, stay));
+  };
+  const controls = (
+    <>
+      <div className="flex items-center gap-2">
+        {role === "owner" ? (
+          <span className="font-medium">Owner</span>
+        ) : (
+          <Select
+            aria-label={`Role of ${email}`}
+            className="w-28"
+            items={GIVEN}
+            value={role}
+            onValueChange={(next) => {
+              if (next != null && next !== role) give(next);
+            }}
+          />
+        )}
+        {(id == null || removable) && (
+          <span className="ml-auto flex-none">
+            <MoreMenu name={email}>
+              {id == null ? (
+                <DropdownMenu.Item
+                  disabled={cancel.pending}
+                  onClick={() => void cancel.submit({ email, back: url }, stay)}
+                >
+                  Cancel invitation
+                </DropdownMenu.Item>
+              ) : (
+                <DropdownMenu.Item variant="danger" onClick={() => setAsks(true)}>
+                  Remove
+                </DropdownMenu.Item>
+              )}
+            </MoreMenu>
+          </span>
+        )}
+      </div>
+      {roleSet != null && (
+        <div className="mt-1 max-w-80 text-kumo-subtle">
+          <DoneByLine what={id == null ? "Invited" : "Set"} by={roleSet} />
+        </div>
+      )}
+    </>
+  );
+  return (
+    <Table.Row>
+      <Table.Cell>
+        <div className="flex items-center gap-3 upto640:items-start">
+          <Face email={email} agent={false} size={28} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 upto640:min-h-7">
+              <span className="min-w-0 font-semibold wrap-anywhere text-kumo-strong">
+                <Marked text={email} words={words} />
+              </span>
+              {id == null && <Badge variant="outline">Invited</Badge>}
+            </div>
+            <div className={BELOW}>{controls}</div>
+          </div>
+        </div>
+        {id != null && (
+          <RemoveDialog
+            capabilities={capabilities}
+            org={org}
+            orgName={orgName}
+            person={{ id, email }}
+            open={asks}
+            onOpenChange={setAsks}
+          />
+        )}
+      </Table.Cell>
+      <Table.Cell className={BESIDE}>{controls}</Table.Cell>
+    </Table.Row>
+  );
+}
+
+export function MembersTable({
+  capabilities,
+  org,
+  orgName,
+  people,
+  search,
+}: PeopleOf & {
+  readonly orgName: string;
+  readonly people: readonly PersonRow[];
+  readonly search: ListSearch;
+}) {
+  return (
+    <LayerCard>
+      {/* Fixed columns: they stay while a person types. */}
+      <Table layout="fixed">
+        <colgroup>
+          <col />
+          <col className={`w-[336px] ${BESIDE}`} />
+        </colgroup>
+        <Table.Header className={BESIDE}>
+          <Table.Row>
+            <Table.Head>Email</Table.Head>
+            <Table.Head>Role</Table.Head>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          {people.map((person) => (
+            <PersonItem
+              key={person.id ?? person.email}
+              capabilities={capabilities}
+              org={org}
+              orgName={orgName}
+              person={person}
+              search={search}
+            />
+          ))}
+        </Table.Body>
+      </Table>
+    </LayerCard>
+  );
+}

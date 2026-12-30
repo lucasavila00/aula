@@ -1,16 +1,16 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, role AS \"role: RoleColumn\", has_words($2, email) AS \"found!\"\n               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
+  "query": "SELECT email, role AS \"role: RoleColumn\" FROM members JOIN people ON people.id = person\n               WHERE org = $1 AND person = $2",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "email",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "people",
-            "name": "id"
+            "name": "email"
           }
         }
       },
@@ -24,25 +24,18 @@
             "name": "role"
           }
         }
-      },
-      {
-        "ordinal": 2,
-        "name": "found!",
-        "type_info": "Bool",
-        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
         "Text",
-        "TextArray"
+        "Text"
       ]
     },
     "nullable": [
       false,
-      false,
-      null
+      false
     ]
   },
-  "hash": "064f4c03c59bd2881aafe26f05136ee7fd1368068c8b73aac4c161e6eaaac5d2"
+  "hash": "94ab3d74dedbb192f6ca397be271b138d5d4927d24d4045d81b81aff15829cbf"
 }

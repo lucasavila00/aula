@@ -12,19 +12,7 @@
 // (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
-import {
-  Banner,
-  Button,
-  DropdownMenu,
-  Empty,
-  LayerCard,
-  Link,
-  LinkButton,
-  Select,
-  Table,
-  Tabs,
-  Text,
-} from "@cloudflare/kumo";
+import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table, Tabs, Text } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
@@ -60,7 +48,6 @@ import type {
   NarrationProps,
   PageTab,
   PeopleProps,
-  PersonRow,
   ProjectHead,
   Base,
   RunProps,
@@ -85,7 +72,6 @@ import type {
   VideosProps,
   OrgSettingsProps,
   Right,
-  Role,
 } from "./generated/contract.ts";
 import {
   actorOf,
@@ -127,9 +113,10 @@ import { CreateOrgDialog, NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
+import { InvitePerson, MembersTable } from "./people.tsx";
 import { kindOf, PAGE_KIND, type PageKind, PageTag, tagWord } from "./page-tag.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import { inQuery, type ListSearch, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
+import { inQuery, ONE_VIEW, usePageList, useServerList, withQuery } from "./use-list-search.ts";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
@@ -318,7 +305,7 @@ const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
 function HomeTabs({
   capabilities,
   org,
-  bar: { rights, orgSettings, codeMode },
+  bar: { rights, codeMode },
   openItems,
   current,
 }: {
@@ -349,7 +336,7 @@ function HomeTabs({
     tabs.push({ id: "people", link: { to: "/{org}/people", params: { org } }, label: "People" });
   if (codeMode || current === "runs")
     tabs.push({ id: "runs", link: { to: "/{org}/runs", params: { org } }, label: "Runs" });
-  if (orgSettings) tabs.push({ id: "settings", link: { to: "/{org}/settings", params: { org } }, label: "Settings" });
+  tabs.push({ id: "settings", link: { to: "/{org}/settings", params: { org } }, label: "Settings" });
   return <PageTabs capabilities={capabilities} label="Home tabs" current={current} tabs={tabs} />;
 }
 
@@ -1943,56 +1930,6 @@ export function Narration({
   );
 }
 
-/** The names of the roles that an organization admin gives, in the order of the select. */
-const GIVEN = { reader: "Reader", writer: "Writer", admin: "Admin" } as const satisfies Partial<Record<Role, string>>;
-
-/** A person of the list, with the select of their role. Only a transfer changes the role of the owner. */
-function PersonItem({
-  capabilities,
-  org,
-  person: { id, email, role, roleSet },
-  search: { words, shown },
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly person: PersonRow;
-  readonly search: ListSearch;
-}) {
-  return (
-    <Table.Row>
-      <Table.Cell className="wrap-anywhere">
-        <Marked text={email} words={words} />
-      </Table.Cell>
-      <Table.Cell>
-        {role === "owner" ? (
-          <span className="font-medium">Owner</span>
-        ) : (
-          <Select
-            aria-label={`Role of ${email}`}
-            className="w-28"
-            items={GIVEN}
-            value={role}
-            onValueChange={(next) => {
-              if (next == null || next === role) return;
-              void capabilities.inertia.post(
-                "/{org}/actions/people/role",
-                { org },
-                { person: id, role: next, q: shown === "" ? null : shown },
-                { preserveScroll: true, preserveState: true },
-              );
-            }}
-          />
-        )}
-        {roleSet != null && (
-          <div className="mt-1 max-w-80 text-kumo-subtle upto640:w-44">
-            <DoneByLine what="Set" by={roleSet} />
-          </div>
-        )}
-      </Table.Cell>
-    </Table.Row>
-  );
-}
-
 type PanelTab = "settings" | "orgs" | "people" | "activity";
 
 /** A page of the Install Admin Panel, which is in no organization: the title of the panel and its tabs, as those of a project, then
@@ -2118,7 +2055,8 @@ export function InstallActivity({
   );
 }
 
-/** The page of the people, only for an organization admin and the owner: each member, in the order of their emails. */
+/** The page of the people, only for an organization admin and the owner: each member and each person who is invited, in the order of
+ * their emails. */
 export function People({
   capabilities,
   bar,
@@ -2144,38 +2082,21 @@ export function People({
         current="people"
         title="People"
         tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
-      />
+      >
+        <InvitePerson capabilities={capabilities} org={org} />
+      </HomeHead>
       <ListHead search={search} />
       {people.items.length === 0 ? (
         <EmptyList search={search} what="person" title="No person yet" />
       ) : (
-        <LayerCard>
-          {/* Fixed columns: they stay while a person types. */}
-          <Table layout="fixed">
-            <colgroup>
-              <col />
-              <col className="w-[336px] upto640:w-[200px]" />
-            </colgroup>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head>Email</Table.Head>
-                <Table.Head>Role</Table.Head>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {people.items.map((person) => (
-                <PersonItem key={person.id} capabilities={capabilities} org={org} person={person} search={search} />
-              ))}
-            </Table.Body>
-          </Table>
-        </LayerCard>
+        <MembersTable capabilities={capabilities} org={org} orgName={orgName} people={people.items} search={search} />
       )}
       <PageControls page={people} onCursor={onCursor} />
     </Shell>
   );
 }
 
-/** The page Settings of an organization, only for a person who can change one of them. */
+/** The page Settings of an organization. Each member has it: each one but the owner can leave there. */
 export function OrgSettings({
   capabilities,
   bar,
@@ -2195,15 +2116,8 @@ export function OrgSettings({
         bar={bar}
         current="settings"
         title="Settings"
-        tag={<PageTag kind={PAGE_KIND["/{org}/settings"]} place="title" />}
       />
-      <OrgSettingsSections
-        capabilities={capabilities}
-        org={org}
-        orgName={orgName}
-        rename={bar.rights.includes("renameOrg")}
-        {...settings}
-      />
+      <OrgSettingsSections capabilities={capabilities} org={org} orgName={orgName} rights={bar.rights} {...settings} />
     </Shell>
   );
 }

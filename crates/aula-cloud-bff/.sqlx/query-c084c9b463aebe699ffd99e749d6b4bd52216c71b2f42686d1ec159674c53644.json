@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH invited AS (DELETE FROM invitations WHERE email = $2 RETURNING *)\n         INSERT INTO members (org, person, role, role_by, role_at)\n         SELECT org, $1, role, invited_by, invited_at FROM invited ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c084c9b463aebe699ffd99e749d6b4bd52216c71b2f42686d1ec159674c53644"
+}

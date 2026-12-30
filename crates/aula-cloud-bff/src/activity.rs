@@ -61,6 +61,10 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         }
         Action::OrgRenamed { .. }
         | Action::OrgAddressChanged { .. }
+        | Action::PersonInvited { .. }
+        | Action::InvitationCancelled { .. }
+        | Action::MemberRemoved { .. }
+        | Action::MemberLeft
         | Action::NarrationUrlMade(_)
         | Action::NarrationUrlExpired(_) => return None,
     })
@@ -113,6 +117,10 @@ fn text(action: &Action, code_mode: bool) -> String {
         Action::OrgAddressChanged { name, was, became } => {
             format!("changed the address of the organization {name} from {was} to {became}")
         }
+        Action::PersonInvited { email, role } => format!("invited {email} as {}", role.name()),
+        Action::InvitationCancelled { email } => format!("cancelled the invitation of {email}"),
+        Action::MemberRemoved { email } => format!("removed {email} from the organization"),
+        Action::MemberLeft => "left the organization".to_owned(),
         Action::NarrationUrlMade(OnNarrationUrl { name, .. }) => {
             format!("made the narration URL {name}")
         }
@@ -184,7 +192,7 @@ macro_rules! actions {
                    AND ($4::TEXT IS NULL OR person = $4)
                    AND has_words($5, (SELECT email FROM people WHERE people.id = person),
                      action ->> 'name', action ->> 'projectName', action ->> 'draftName', action ->> 'videoTitle',
-                     action ->> 'was', action ->> 'became', action ->> 'closedText', 'run ' || (action ->> 'run'),
+                     action ->> 'was', action ->> 'became', action ->> 'email', action ->> 'closedText', 'run ' || (action ->> 'run'),
                      CASE WHEN $3 THEN action ->> 'title'
                        ELSE substr(action ->> 'title', strpos(action ->> 'title', '(') + 1) END)
                    AND "#
