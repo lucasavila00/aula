@@ -83,7 +83,7 @@ One row for each account. A row is never deleted. Only this table has an email: 
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
 | `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
-| `installation_admin` | `BOOLEAN` | No | `true`: an admin of the installation ([ADR 65](../adr/65-two-access-levels.md#an-admin-of-the-installation)) added the person to its admins. It does not count for the person of `seedOrg.installationAdminEmail`, who is always one. |
+| `signed_in_at` | `TIMESTAMPTZ` | Yes | The time of the last sign-in, in a browser or of an agent. A request and the question to the provider do not change it. Null: the last sign-in was before the database had this column. |
 
 ### `identities`
 
@@ -447,7 +447,7 @@ One row: [the settings](../cloud/install.md#the-settings) that an admin of the i
 
 ### `installation_activity`
 
-One row for each change of a setting, and for each admin of the installation that another one added or removed. A row is never deleted.
+One row for each change of a setting. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

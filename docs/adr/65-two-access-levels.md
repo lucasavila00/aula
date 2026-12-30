@@ -12,18 +12,18 @@
 
 ## An admin of the installation
 
-An admin of the installation changes [its settings](../cloud/install.md#the-settings) and adds and removes its admins. The settings are for all the organizations, and a person who makes an organization is its admin. So an admin of an organization cannot have this right.
+An admin of the installation opens the admin panel, at `<app>/-/admin`. There they change [the settings](../cloud/install.md#the-settings), and see the list of the organizations, the list of the people and the activity of the installation. The settings are for all the organizations, and a person who makes an organization is its admin. So an admin of an organization cannot have this right.
 
-- **It is not a third level.** It gives nothing in an organization: a person who is not a member sees none of its private projects.
-- **`seedOrg.installationAdminEmail` of the config names the first one.** Nobody can take the right of this person. So an installation always has an admin.
-- **An admin adds another one by email**, after that person signed in one time.
-- **The pages are at `<app>/-/settings`**, outside the organizations: the settings, the admins and the activity. The installation has its own activity, and no organization sees it.
+- **The right opens the panel and its actions, and nothing else.** On each other page, action and tool, an admin of the installation is a person as all others.
+- **Only `installationAdmins` of the config names the admins.** It has one email or more, so an installation always has an admin. No page and no table can add one. A person has the right while the config names their email.
+- **Only two places read this list:** the check of the panel, and the link **Admin panel** in the menu of the profile. The two call one function (`crates/aula-cloud-bff/src/installation.rs`), and the value of a person in the code does not have the right.
+- **The panel is outside the organizations.** It shows how many members and projects an organization has, but no name of a project. The installation has its own activity, and no organization sees it.
 
 ## The check
 
 - The level is read with each request, so a change works at the next one.
-- A page that only an admin of an organization has, and its tab, have the tag **Organization admin**. The pages of the installation have the tag **Installation admin**.
-- An action that needs a right takes the proof of the check as a value. The proof of an admin of the installation has another type than that of a right in an organization, so the code cannot use one for the other.
+- A page that only an admin of an organization has, and its tab, have the tag **Organization admin**. The admin panel has its own title and tabs, and no tag.
+- An action that needs a right takes the proof of the check as a value. The proof of an admin of the installation has another type than that of a right in an organization, so the code cannot use one for the other. Only the functions of the panel take it.
 
 ## A narration URL
 

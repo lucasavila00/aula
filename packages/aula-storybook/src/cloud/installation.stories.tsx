@@ -95,7 +95,7 @@ const orgs: InstallationOrgsProps = {
     nextCursor: null,
   },
 };
-const signedIn = (email: string, names: string[], lastSignIn: string | null): InstallationPersonRow => ({
+const signedIn = (email: string, names: string[], lastSignIn: string | null | undefined): InstallationPersonRow => ({
   id: email,
   email,
   orgs: names,

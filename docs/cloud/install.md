@@ -46,7 +46,7 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the emails of [the first admins](#the-first-admins).
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the email of its admin. In `installationAdmins`, write your email: you are then [an admin of the installation](#the-admins-of-the-installation).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -73,7 +73,7 @@ The servers must reach these addresses:
    | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
    | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
-Then sign in with the email of `installationAdminEmail`, and look at [the settings](#the-settings) in the menu of your profile.
+Then sign in with an email of `installationAdmins`, and look at [the settings](#the-settings): select **Admin panel** in the menu of your profile.
 
 At its start, each server waits for Postgres, for 5 minutes at most. The frontend server then waits for the bucket, for 5 minutes at most. The git + build server waits for the frontend server for the same time: it gets a part of its config from it, through the database. It then waits for the bucket for only 30 seconds. After a stop, `--restart` starts it again, and it reads this config again. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
 
@@ -117,7 +117,7 @@ Then an admin of the installation sets **Ways to connect** to the one of a team 
 
 An organization has its projects and its members. A private project is only for the members of its organization. Each URL of a project starts with the address of its organization: `https://videos.example.com/acme/projects/finance`.
 
-The server makes the first organization at its start: `seedOrg` of [its config](#the-config-files) gives its name, its address and its first admin. Two of [the settings](#the-settings) say how other people get an organization:
+The server makes the first organization at its start: `seedOrg` of [its config](#the-config-files) gives its name, its address and [its first admin](#the-admin-of-the-first-organization). Two of [the settings](#the-settings) say how other people get an organization:
 
 | Setting | What it does |
 | --- | --- |
@@ -195,24 +195,26 @@ In each organization, nobody can take the level of the last admin.
 
 ### The admins of the installation
 
-An admin of the installation changes [the settings](#the-settings), and adds and removes other admins of the installation on the tab **Admins** of the same page. A new one must sign in one time before. The tab **Activity** has each of these changes.
+`installationAdmins` of the config names them: one email or more. Capital letters make no difference. To add or remove an admin, change the list and start the frontend server again.
 
-It is not a level of an organization. An admin of an organization cannot open these pages. An admin of the installation sees no project of an organization where they are not a member.
+An admin of the installation has **Admin panel** in the menu of their profile. It opens `<app>/-/admin`:
 
-### The first admins
-
-`seedOrg` of the config names two people. It can be the same person two times:
-
-| Value | The person is always |
+| Page | What it shows |
 | --- | --- |
-| `orgAdminEmail` | An admin of the first organization |
-| `installationAdminEmail` | An admin of the installation |
+| **Settings** | [The settings](#the-settings) |
+| **Organizations** | Each organization: its name, its address, the number of its members, and the number of its projects that are not archived |
+| **People** | Each person who signed in: their email, their organizations and their last sign-in |
+| **Activity** | Each change of a setting: who did it, and when |
 
-Nobody can take these rights in the web app. Capital letters make no difference. To change a person, write another email in the config, and start the frontend server again.
+The right opens only this panel. It is not a level of an organization: an admin of an organization cannot open the panel, and an admin of the installation sees no private project of an organization where they are not a member.
+
+### The admin of the first organization
+
+`seedOrg.orgAdminEmail` of the config names a person who is always an admin of the first organization. Nobody can change this level in the web app. Capital letters make no difference. To change the person, write another email in the config, and start the frontend server again.
 
 ## The settings
 
-An admin of the installation changes the settings in the web app, with **Installation settings** in the menu of their profile. Each server uses a change in one minute at most, with no restart.
+An admin of the installation changes the settings on the page **Settings** of [the admin panel](#the-admins-of-the-installation). Each server uses a change in one minute at most, with no restart.
 
 | Setting | The first value | What it is |
 | --- | --- | --- |
@@ -237,7 +239,7 @@ Each server has its own file, with only what it uses. It reads the file one time
 | The frontend server | `aula-cloud-bff.jsonc` |
 | The git + build server | `aula-cloud-git-build.jsonc` |
 
-Each value is necessary, but not `speechServers`. A server does not start when a value is missing or wrong, or when its file has one of the other server or a setting of the web app. The error names the value and its place.
+Each value is necessary, but not `speechServers`. A server does not start when a value is missing or wrong, or when its file has one of the other server or a setting of the admin panel. The error names the value and its place.
 
 `databaseUrl` is in the two files: give it the same value. With two different databases, [what needs git does not work](#install-it).
 
@@ -260,7 +262,8 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `seedOrg.address`, `seedOrg.name` | The frontend server | The first [organization](#the-organizations). |
-| `seedOrg.orgAdminEmail`, `seedOrg.installationAdminEmail` | The frontend server | [The first admins](#the-first-admins). |
+| `seedOrg.orgAdminEmail` | The frontend server | [The admin of the first organization](#the-admin-of-the-first-organization). |
+| `installationAdmins` | The frontend server | The emails of [the admins of the installation](#the-admins-of-the-installation), for example `["maria@example.com"]`. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |

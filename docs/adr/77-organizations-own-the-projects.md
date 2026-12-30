@@ -5,7 +5,7 @@ An install of aula-cloud has organizations. An organization has its projects and
 ## The rules
 
 1. **An install has one OIDC issuer.** It says who a person is. aula-cloud says what the person can do.
-2. **All organizations are the same.** An [admin of the installation](65-two-access-levels.md#an-admin-of-the-installation) changes what is for all of them, and sees nothing in an organization where they are no member.
+2. **All organizations are the same.** An [admin of the installation](65-two-access-levels.md#an-admin-of-the-installation) changes what is for all of them, and is a person as all others in each organization.
 3. **A private project is for the members of its organization.** The two public levels are for anyone ([ADR 25](25-cloud-visibility.md)).
 4. **Each request asks two questions.** Is the sign-in good? Is the person a member of this organization? A person who is not a member gets what a person with no sign-in gets: the public links, the listed projects and the home page that shows them. For all the rest, the answer is the one of a thing that does not exist.
 
@@ -15,7 +15,7 @@ One function says in which organizations a person is, and at which level: `Serve
 
 ## How people get an organization
 
-**Each install has a first organization.** The config gives it in `seedOrg`: the server makes it at its start, and gives it its name. One person is always an admin of it, and one person is always an admin of the installation.
+**Each install has a first organization.** The config gives it in `seedOrg`: the server makes it at its start, and gives it its name. One person is always an admin of it.
 
 Two settings say how other people get one. [The install page](../cloud/install.md#the-organizations) has their values.
 
