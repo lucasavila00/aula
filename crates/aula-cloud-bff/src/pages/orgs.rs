@@ -2,8 +2,8 @@
 //! and change one.
 
 use aula_cloud_contract::{
-    AutoJoin, CreateOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgLink, OrgPath, OrgSettingsProps,
-    OrgsProps, PEOPLE, RenameOrg, Right, Role, SetAutoJoin, TransferOrg,
+    AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgLink, OrgPath,
+    OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, Right, Role, SetAutoJoin, TransferOrg,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
@@ -63,20 +63,18 @@ pub async fn create(
     Ok(page_again(root(), &errors(server, &name, &address, None).await?))
 }
 
-/// The page Settings of an organization. A part that the person cannot change is not there.
+/// The page Settings of an organization, for each member: each one but the owner can leave there. A part that the person cannot
+/// change is not there.
 pub async fn settings(
     _: WebApp,
-    (view, _): (View, Allowed),
+    view: View,
     _: Request,
     _: OrgPath,
     (): (),
 ) -> Result<OrgSettingsProps, Reply> {
     let View { server, member, settings } = &view;
-    if !server.has_org_settings(member) {
-        return Err(missing("there is no setting of the organization that you can change"));
-    }
     let org = &member.org.id;
-    let auto_join = if settings.can_auto_join {
+    let auto_join = if settings.can_auto_join && member.role.has(Right::ChangeOrgSettings) {
         let role = server.auto_join_role(org).await.map_err(Failure::from)?;
         Some(AutoJoin { role })
     } else {
@@ -129,6 +127,15 @@ pub async fn transfer(
         return Err(missing("there is no such person"));
     }
     Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q: None, cursor: None })))
+}
+
+/// Takes the person out of the organization. They then see their other organizations.
+pub async fn leave(app: WebApp, view: View, _: Request, _: LeaveOrg) -> Result<Reply, Reply> {
+    if !app.server.leave(&view.member).await? {
+        let why = "The owner cannot leave. Transfer the organization first.";
+        return Err(failure(StatusCode::FORBIDDEN, why));
+    }
+    Ok(redirect(root()))
 }
 
 /// Gives an organization its name and its main address. The page `back` shows why it cannot.

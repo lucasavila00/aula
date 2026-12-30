@@ -174,7 +174,7 @@ const {
 }: Record<"narration" | "narrationOfMember" | "narrationPlain", NarrationProps> = await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const { orgSettings }: { orgSettings: OrgSettingsProps } = await happyPath("org-settings");
-const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights" | "orgSettings"> } = await happyPath("roles");
+const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights"> } = await happyPath("roles");
 const {
   homeOfBen,
   homeWithArchived,
@@ -1524,7 +1524,7 @@ const noLog = (_: string, response: ServerResponse): void => {
 test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
   page,
 }) => {
-  const home = ["People Organization admin", "Runs Code mode", "Settings Organization admin"];
+  const home = ["People Organization admin", "Runs Code mode"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits, \d+, Code mode$/, "Runs Code mode"];
   type Tagged = [
@@ -1541,7 +1541,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     "org-issues": ["OrgIssues", orgIssues, home],
     narration: ["Narration", narration, home],
     people: ["People", people, home, "Organization admin"],
-    "org-settings": ["OrgSettings", orgSettings, home, "Organization admin"],
+    "org-settings": ["OrgSettings", orgSettings, home],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
     drafts: ["Branches", branchesCodeModeOff, project],
@@ -1598,11 +1598,11 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
   for (const role of ["admin", "writer", "reader"] as const) {
     as = { codeMode: false, ...barOf(role) };
     for (const name of regular) {
-      if (role !== "admin" && ["people", "org-settings"].includes(name)) continue;
+      if (role !== "admin" && name === "people") continue;
       await open(name);
       const [, , ofTabs, title] = pages[name] ?? [];
       const ofHome = ofTabs === home;
-      const shows = role === "admin" && ofHome ? ["People Organization admin", "Settings Organization admin"] : [];
+      const shows = role === "admin" && ofHome ? ["People Organization admin"] : [];
       await haveNames(shows, `${name}, ${role}`);
       await expect(titles, `${name}, ${role}`).toHaveText(title == null ? [] : [title]);
       if (role !== "admin") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
@@ -2431,6 +2431,109 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(field).toBeFocused();
   await expect(page.getByText("1–10 of 24")).toBeVisible();
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
+});
+
+test("an organization admin invites a person, cancels an invitation and removes a member, and a member leaves", async ({
+  page,
+}) => {
+  const [PEOPLE, SETTINGS, NEW, WRONG] = ["/acme/people", "/acme/settings", "zoe@acme.test", "zoe"];
+  const [owner, ben] = people.people.items;
+  if (owner == null || ben == null) throw new Error("no person");
+  let rows: PeopleProps["people"]["items"] = [owner, ben];
+  const listed = (): PeopleProps => ({ ...people, people: { ...people.people, items: rows, total: rows.length } });
+  const bodies: unknown[] = [];
+  const action = (change: (body: object) => object) => ({
+    component: "People",
+    url: PEOPLE,
+    props: (_: URLSearchParams, body: unknown) => {
+      bodies.push(body);
+      const errors = change(Object(body));
+      return { ...listed(), errors };
+    },
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [PEOPLE]: { component: "People", props: listed },
+      [SETTINGS]: {
+        component: "OrgSettings",
+        props: () => ({
+          ...orgSettings,
+          bar: { ...orgSettings.bar, ...barOf("reader") },
+          members: null,
+          autoJoin: null,
+        }),
+      },
+      "/acme/actions/people/invite": action((body) => {
+        const [email, role] = [String(Reflect.get(body, "email")), Reflect.get(body, "role")];
+        if (email === WRONG) return { email: "Write an email." };
+        rows = [owner, ben, { ...ben, id: null, email, role: role === "admin" ? "admin" : "reader", removable: false }];
+        return {};
+      }),
+      "/acme/actions/people/cancel-invitation": action(() => {
+        rows = [owner, ben];
+        return {};
+      }),
+      "/acme/actions/people/remove": action(() => {
+        rows = [owner];
+        return {};
+      }),
+      "/acme/actions/org/leave": action(() => ({})),
+    },
+    () => true,
+  );
+  for (const width of [1280, 390]) {
+    rows = [owner, ben];
+    bodies.length = 0;
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(new URL(PEOPLE, server.url).href);
+    const emails = page.getByRole("row").filter({ has: page.getByRole("cell") });
+    await expect(emails).toHaveCount(2);
+    // Nobody removes the owner.
+    await expect(page.getByRole("button", { name: `More about ${owner.email}` })).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Invite" }).click();
+    const dialog = page.getByRole("dialog", { name: "Invite a person" });
+    const email = dialog.getByRole("textbox", { name: "Email" });
+    await expect(email).toBeFocused();
+    await page.keyboard.type(WRONG);
+    await page.keyboard.press("Enter");
+    await expect(dialog).toContainText("Write an email.");
+    await expect(email).toBeFocused();
+    await email.fill(NEW);
+    await dialog.getByRole("button", { name: "Invite" }).click();
+    await expect(dialog).toHaveCount(0);
+    const invited = emails.filter({ hasText: NEW });
+    await expect(invited.getByText("Invited", { exact: true })).toBeVisible();
+    // The select of the row invites again, with the new role.
+    const role = page.getByRole("combobox", { name: `Role of ${NEW}` });
+    await role.click();
+    await page.getByRole("option", { name: "Admin" }).click();
+    await expect(role).toHaveText("Admin");
+
+    await page.getByRole("button", { name: `More about ${NEW}` }).click();
+    await page.getByRole("menuitem", { name: "Cancel invitation" }).click();
+    await expect(invited).toHaveCount(0);
+    await page.getByRole("button", { name: `More about ${ben.email}` }).click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    const asks = page.getByRole("alertdialog", { name: `Remove ${ben.email}?` });
+    await asks.getByRole("button", { name: "Remove" }).click();
+    await expect(asks).toHaveCount(0);
+    await expect(emails).toHaveCount(1);
+
+    await page.goto(new URL(SETTINGS, server.url).href);
+    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("alertdialog", { name: "Leave Acme?" }).getByRole("button", { name: "Leave" }).click();
+    await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
+    expect(bodies).toEqual([
+      { email: WRONG, role: "reader", q: null },
+      { email: NEW, role: "reader", q: null },
+      { email: NEW, role: "admin", q: null },
+      { email: NEW, back: PEOPLE },
+      { person: ben.id, back: PEOPLE },
+      {},
+    ]);
+  }
 });
 
 /** The page Narration with the use of `person`, and the sentences that have `q`. */

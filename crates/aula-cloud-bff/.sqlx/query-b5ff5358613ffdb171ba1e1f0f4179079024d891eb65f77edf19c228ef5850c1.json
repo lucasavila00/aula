@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO invitations (org, email, role, invited_by, invited_at) VALUES ($1, $2, $3, $4, now())\n             ON CONFLICT (org, email) DO UPDATE\n             SET role = excluded.role, invited_by = excluded.invited_by, invited_at = excluded.invited_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5ff5358613ffdb171ba1e1f0f4179079024d891eb65f77edf19c228ef5850c1"
+}

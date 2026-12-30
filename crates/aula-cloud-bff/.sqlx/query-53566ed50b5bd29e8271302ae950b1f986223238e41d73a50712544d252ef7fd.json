@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH ended AS (\n           DELETE FROM members WHERE org = $1 AND person = $2 AND role <> 'owner' RETURNING org, person\n         ), kept AS (INSERT INTO left_members (org, person) SELECT org, person FROM ended ON CONFLICT DO NOTHING)\n         SELECT person FROM ended",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "person",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "members",
+            "name": "person"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "53566ed50b5bd29e8271302ae950b1f986223238e41d73a50712544d252ef7fd"
+}

@@ -609,11 +609,13 @@ impl Tools {
         let server = &self.server;
         let page = format!("{}{}", server.config.app_url.url, root());
         let next = if server.store.settings.now().can_create_orgs {
-            "The person makes one in the web app"
+            "Or the person makes one in the web app"
         } else {
-            "Nobody can make one: an install admin can turn on People can make organizations in the Install Admin Panel. The web app shows the organizations of the person"
+            "Or an install admin can turn on People can make organizations in the Install Admin Panel. The web app shows the organizations of the person"
         };
-        format!("The person is in no organization. {next}: {page}")
+        format!(
+            "The person is in no organization. An admin of an organization can invite them on its page People. {next}: {page}"
+        )
     }
 
     /// The run with the number `number` and its project, when the person can read the project.

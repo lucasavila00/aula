@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id AS \"id?\", email AS \"email!\", role AS \"role!: RoleColumn\", set_at,\n                 (SELECT setters.email FROM people setters WHERE setters.id = set_by) AS set_by\n               FROM (\n                 SELECT id, email, role, role_by AS set_by, role_at AS set_at\n                 FROM members JOIN people ON people.id = person WHERE org = $1\n                 UNION ALL SELECT NULL, email, role, invited_by, invited_at FROM invitations WHERE org = $1\n               ) all_people\n               WHERE has_words($2, email) ORDER BY email, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "email!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "role!: RoleColumn",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "set_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "set_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6f2a3d6f0927db37031183b0a3a008384e20eb1e7a1bda1bb117b44401910a1c"
+}

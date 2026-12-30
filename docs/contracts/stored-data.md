@@ -76,7 +76,7 @@ The unique index `org_addresses_main` has `org` where `main` is true: an organiz
 
 ### `people`
 
-One row for each account. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their role, issues, comments and activity. Two accounts can have the same email, and nothing joins them.
+One row for each account. A row is never deleted. Each other table has the id of the person. Only this table, [`invitations`](#invitations) and the activity have an email. So a person whose email changes at the identity provider keeps their role, issues, comments and activity. Two accounts can have the same email, and nothing joins them.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -100,15 +100,40 @@ The primary key is (`issuer`, `subject`).
 
 ### `members`
 
-One row for each person in an organization. The person who makes an organization gets the role `owner`. A sign-in makes a row for each organization with `auto_join`, when the install has `can_auto_join`.
+One row for each person in an organization. The person who makes an organization gets the role `owner`. A sign-in makes a row for each [invitation](#invitations) of the email. Then it makes one for each organization with `auto_join`, when the install has `can_auto_join` and the person is not in [`left_members`](#left_members). A person who leaves or is removed has no row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
 | `role` | `TEXT` | No | `reader`, `writer`, `admin` or `owner` ([ADR 65](../adr/65-the-roles-in-an-organization.md)). A unique index permits one `owner` in an organization. |
-| `role_by` | `TEXT`, foreign key of `people` | Yes | The person who set the role. It is null when nobody changed the role. |
-| `role_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the role. |
+| `role_by` | `TEXT`, foreign key of `people` | Yes | The person who set the role, or who invited the member. It is null when nobody did. |
+| `role_at` | `TIMESTAMPTZ` | Yes | The time of that change or invitation. It is null when nobody did it. |
+
+The primary key is (`org`, `person`).
+
+### `invitations`
+
+One row for each email that an organization invited and that no person has yet. The next sign-in with the email deletes the row and makes one in [`members`](#members). An organization admin can delete it too.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
+| `email` | `TEXT` | No | The email, in lower case. |
+| `role` | `TEXT` | No | The role that the person gets: `reader`, `writer` or `admin`. |
+| `invited_by` | `TEXT`, foreign key of `people` | No | The person who invited, or who gave the last role. |
+| `invited_at` | `TIMESTAMPTZ` | No | The time of that. |
+
+The primary key is (`org`, `email`).
+
+### `left_members`
+
+One row for each person who left an organization or was removed from it, one time or more. `auto_join` of the organization does not add them. A row is never deleted, also when an invitation brings the person back.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
+| `person` | `TEXT`, foreign key of `people` | No | The account. |
 
 The primary key is (`org`, `person`).
 
@@ -168,7 +193,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a new name (`orgRenamed`) or a new address (`orgAddressChanged`) of the organization, and a narration URL that was made or expired. Only old rows have the two actions of a narration URL. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a new name (`orgRenamed`) or a new address (`orgAddressChanged`) of the organization, an invitation (`personInvited`), a cancelled one (`invitationCancelled`), a member who was removed (`memberRemoved`) or who left (`memberLeft`), and a narration URL that was made or expired. Only old rows have the two actions of a narration URL. |
 
 A kind and its fields are never removed, because rows have them, and a new name of one needs a migration of the rows. An action that needs other data gets a new kind, such as `projectRenamedV2`.
 

@@ -33,7 +33,8 @@ pub(crate) enum Copied {
     Main(Result<bool, String>),
 }
 
-/// The member of the organization of `project` with `email`: the newest account, when more than one has it.
+/// The person with `email` of a commit of `project`: a member of its organization, or a person who left it. When more than one
+/// account has the email, a member comes first, and then the newest one.
 pub(crate) async fn person_with(
     database: impl PgExecutor<'_>,
     project: &ProjectId,
@@ -41,8 +42,8 @@ pub(crate) async fn person_with(
 ) -> sqlx::Result<Option<PersonId>> {
     sqlx::query_scalar!(
         r#"SELECT people.id AS "id: PersonId"
-           FROM projects JOIN members USING (org) JOIN people ON people.id = members.person
-           WHERE projects.id = $1 AND email = $2 ORDER BY people.created_at DESC LIMIT 1"#,
+           FROM people LEFT JOIN members ON person = people.id AND org = (SELECT org FROM projects WHERE id = $1)
+           WHERE email = $2 ORDER BY person IS NULL, created_at DESC LIMIT 1"#,
         project.key(),
         email,
     )

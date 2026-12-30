@@ -15,9 +15,15 @@ export const orgSettings: OrgSettingsProps = {
   autoJoin: { role: "reader" },
   members: [BEN, CLARA, DIEGO].map((email) => ({ id: email, email })),
 };
-/** The page of an admin, who has only the first setting. */
+/** The page of an admin: who joins, and Leave. */
 export const orgSettingsOfAdmin: OrgSettingsProps = {
   ...orgSettings,
   bar: { ...homePage.bar, user: CLARA, ...barOf("admin") },
   members: null,
+};
+/** The page of a reader, who can only leave. */
+export const orgSettingsOfReader: OrgSettingsProps = {
+  ...orgSettingsOfAdmin,
+  bar: { ...homePage.bar, user: DIEGO, ...barOf("reader") },
+  autoJoin: null,
 };

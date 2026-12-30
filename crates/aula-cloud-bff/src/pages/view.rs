@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use aula_cloud_contract::{
     Check, CheckDetail, Info, InfoVoices, LOGIN, LinkFilePath, MCP, ORGS, OpenItems, OrgPath,
-    PageHead, ProjectHead, ProjectPath, Right, SITE_FILE, SiteFilePath, TabChapter, TabVideo,
-    TabVideos, TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
+    PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
+    TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_store::projects::{Project, ProjectId};
@@ -129,7 +129,6 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
         draft: None,
         user: person.map(|person| person.email.clone()),
         rights: member.map(|member| member.role.rights()).unwrap_or_default(),
-        org_settings: member.is_some_and(|member| server.has_org_settings(member)),
         install_admin: person.is_some_and(|person| server.opens_install_admin_panel(person)),
         code_mode: person.is_some_and(|person| person.code_mode),
         archived: false,
@@ -148,14 +147,6 @@ fn bar_of(server: &Server, of: &BarOf<'_>, up: Option<TopBarUp>) -> TopBarData {
 /// The bar of a page of `project`.
 fn of_project(bar: TopBarData, project: &Project) -> TopBarData {
     TopBarData { archived: project.archived.is_some(), ..bar }
-}
-
-impl Server {
-    /// Whether the person can change a setting of the organization: its page then has something to show.
-    pub fn has_org_settings(&self, member: &Member) -> bool {
-        let joins = self.store.settings.now().can_auto_join;
-        member.role.has(Right::RenameOrg) || (joins && member.role.has(Right::ChangeOrgSettings))
-    }
 }
 
 /// The top bar of a page below the list of the projects: a tab of a project, or an error.

@@ -1,6 +1,6 @@
 //! The actions of persons and agents: the rows of the table `activity`.
 
-use aula_cloud_contract::{Platform, Visibility};
+use aula_cloud_contract::{Platform, Role, Visibility};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgExecutor, Result};
@@ -171,6 +171,25 @@ pub enum Action {
         /// The new value.
         became: String,
     },
+    /// An invitation of an email, or a new role of one.
+    PersonInvited {
+        /// The email.
+        email: String,
+        /// The role that the person gets.
+        role: Role,
+    },
+    /// An invitation that an organization admin took back.
+    InvitationCancelled {
+        /// The email.
+        email: String,
+    },
+    /// A person who is no longer a member: an organization admin removed them.
+    MemberRemoved {
+        /// The email of the person.
+        email: String,
+    },
+    /// The person of the row is no longer a member: they left.
+    MemberLeft,
     /// A new narration URL. Only an old row has this and the next one.
     NarrationUrlMade(OnNarrationUrl),
     /// A narration URL that an organization admin expired.

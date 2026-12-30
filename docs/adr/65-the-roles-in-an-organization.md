@@ -4,7 +4,7 @@
 | --- | --- |
 | **Reader** | Watch all the videos and all the drafts, read each page of a project, connect an agent, and write issues, comments and answers. |
 | **Writer** | Also make projects, push, publish, make MP4 files, make [narration URLs](#a-narration-url), and change what other people wrote: close an issue, a comment or a draft, and change a name. |
-| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, and choose who joins. |
+| **Admin** | Also archive a project, [read an archived one](25-cloud-visibility.md#who-reads-an-archived-project), [change the visibility of a project](25-cloud-visibility.md#visibility), see the people, change a role, invite and remove people, and choose who joins. |
 | **Owner** | Also rename the organization, and transfer it to another member. |
 
 - **A role is for one whole [organization](77-organizations-own-the-projects.md).** A project has no roles. An admin of one organization is not an admin of another one.
@@ -14,11 +14,20 @@
 - An organization admin gives the roles Reader, Writer and Admin.
 - The issuer does not give the role: each company names its groups in another way.
 
+## Who joins and who goes
+
+- **An organization admin invites an email**, with the role Reader, Writer or Admin. When a person with this email is in aula-cloud, they are a member at once. If not, they become a member at their first sign-in. aula-cloud sends no email.
+- An invitation is one row for an email in an organization. A second one gives another role. The row goes away when the person joins, or when an organization admin cancels it.
+- **An organization admin removes a member, and each member can leave.** The owner does neither: they transfer the organization first.
+- **What the person made stays:** their commits, versions, issues, comments and activity.
+- **Only an invitation brings them back.** An organization that adds each person who signs in does not add them again.
+- The activity of the organization has each invitation, each cancelled one, and each person who left or was removed.
+
 ## Everyone who signs in joins
 
 An organization can add each person who signs in. Its setting **Everyone who signs in joins** has the role that they get: Reader, Writer or Admin. Its first value is **Off**. The owner and the admins change it.
 
-- A person joins at their next sign-in. A member keeps their role.
+- A person joins at their next sign-in. A member keeps their role, and an invitation gives its own role.
 - The switch **Organizations can add everyone who signs in** of the Install Admin Panel lets organizations do this. When it is off, the setting is hidden and does nothing. It keeps its value.
 
 ## An install admin

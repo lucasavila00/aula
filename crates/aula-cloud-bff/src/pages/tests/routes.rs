@@ -28,19 +28,26 @@ const OF_WRITERS: [Name; 11] = [
     Name::MOVE_RUN_TO_TOP,
 ];
 /// The rows that a writer cannot use.
-const OF_ADMINS: [Name; 6] = [
+const OF_ADMINS: [Name; 8] = [
     Name::ARCHIVE_PROJECT,
     Name::SET_VISIBILITY,
     Name::PEOPLE,
     Name::SET_ROLE,
-    Name::ORG_SETTINGS,
+    Name::INVITE,
+    Name::CANCEL_INVITATION,
+    Name::REMOVE_MEMBER,
     Name::SET_AUTO_JOIN,
 ];
 /// The rows that an admin cannot use.
 const OF_OWNERS: [Name; 2] = [Name::RENAME_ORG, Name::TRANSFER_ORG];
 /// The actions that each role can use.
-const OF_READERS: [Name; 4] =
-    [Name::WRITE_ISSUE, Name::WRITE_COMMENT, Name::ANSWER_COMMENT, Name::SET_CODE_MODE];
+const OF_READERS: [Name; 5] = [
+    Name::WRITE_ISSUE,
+    Name::WRITE_COMMENT,
+    Name::ANSWER_COMMENT,
+    Name::SET_CODE_MODE,
+    Name::LEAVE_ORG,
+];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
@@ -186,6 +193,10 @@ impl Examples<'_> {
             Name::ANSWER_COMMENT => action!(ANSWER_COMMENT),
             Name::CHANGE_COMMENT => action!(CHANGE_COMMENT),
             Name::SET_ROLE => action!(SET_ROLE),
+            Name::INVITE => action!(INVITE),
+            Name::CANCEL_INVITATION => action!(CANCEL_INVITATION),
+            Name::REMOVE_MEMBER => action!(REMOVE_MEMBER),
+            Name::LEAVE_ORG => action!(LEAVE_ORG),
             Name::SET_AUTO_JOIN => action!(SET_AUTO_JOIN),
             Name::TRANSFER_ORG => action!(TRANSFER_ORG),
             Name::RETRY_RUN => action!(RETRY_RUN),
