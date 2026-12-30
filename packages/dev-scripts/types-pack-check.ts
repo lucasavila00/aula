@@ -43,8 +43,8 @@ import {
 import { FOLDERS } from "./workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const AULA = dirname(findPackageJSON("@beff/aula", import.meta.url) ?? "");
-const KIT = dirname(findPackageJSON("example-kit", import.meta.url) ?? "");
+const AULA = dirname(realpathSync(findPackageJSON("@beff/aula", import.meta.url) ?? ""));
+const KIT = dirname(realpathSync(findPackageJSON("example-kit", import.meta.url) ?? ""));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-types-"));
 const temp = tempFolder.path;
 
