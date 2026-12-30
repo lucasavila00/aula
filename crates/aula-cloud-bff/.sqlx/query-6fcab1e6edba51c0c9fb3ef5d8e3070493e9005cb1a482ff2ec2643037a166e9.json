@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO people (id, email) SELECT person, $3 FROM identities WHERE issuer = $1 AND subject = $2\n               ON CONFLICT (id) DO UPDATE SET email = excluded.email\n               RETURNING id AS \"id: PersonId\"",
+  "query": "INSERT INTO people (id, email, signed_in_at)\n                 SELECT person, $3, now() FROM identities WHERE issuer = $1 AND subject = $2\n               ON CONFLICT (id) DO UPDATE SET email = excluded.email, signed_in_at = excluded.signed_in_at\n               RETURNING id AS \"id: PersonId\"",
   "describe": {
     "columns": [
       {
@@ -26,5 +26,5 @@
       false
     ]
   },
-  "hash": "25109b4a32fc5a762e96ebd544c27c2514a16e6f241201fe00dea19f1305bb98"
+  "hash": "6fcab1e6edba51c0c9fb3ef5d8e3070493e9005cb1a482ff2ec2643037a166e9"
 }

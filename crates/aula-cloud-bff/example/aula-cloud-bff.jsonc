@@ -1,5 +1,5 @@
 // The config of the frontend server of aula-cloud, at /etc/aula-cloud/aula-cloud-bff.jsonc of its container. The limits of
-// a person and the other settings are not here: an admin of the installation changes them in the web app.
+// a person and the other settings are not here: an install admin changes them in the Install Admin Panel.
 {
   // The URL of the app: its host name reaches the frontend server.
   "appUrl": "https://videos.example.com",
@@ -21,7 +21,9 @@
   "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "oidcClientId": "aula-cloud",
-  // The first organization, which the server makes at its start, and the first admins.
+  // The emails of the install admins, one or more. Only this list names them. They can open the Install Admin Panel.
+  "installAdmins": ["maria@example.com"],
+  // The first organization, which the server makes at its start.
   "seedOrg": {
     // The first part of each URL of the organization: https://videos.example.com/acme. Another address makes another
     // organization.
@@ -30,8 +32,6 @@
     "name": "Acme",
     // The email of the person who is always an admin of this organization.
     "orgAdminEmail": "ana@example.com",
-    // The email of the person who is always an admin of the installation. It can be the same person.
-    "installationAdminEmail": "maria@example.com",
   },
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",

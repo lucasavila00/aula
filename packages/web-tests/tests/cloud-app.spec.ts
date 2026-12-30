@@ -1215,7 +1215,7 @@ test("the search of the home page filters while a person types, and Back from a 
   await expect(projects).toHaveCount(videosManyProjects.projects.length);
 });
 
-test("an admin chooses the archived projects, and the search counts its matches in the two choices", async ({
+test("an organization admin chooses the archived projects, and the search counts its matches in the two choices", async ({
   page,
 }) => {
   const app: App = { version: "1.0.0", visits: [] };
@@ -1522,7 +1522,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     tabs: readonly (string | RegExp)[],
     title?: string | null | undefined,
   ];
-  // An admin with code mode on: the tabs with a tag, and the tag beside the title.
+  // An organization admin with code mode on: the tabs with a tag, and the tag beside the title.
   const pages: Record<string, Tagged> = {
     home: ["Videos", videosCodeModeOff, home],
     activity: ["Activity", activityFrom("mine", 0), home],

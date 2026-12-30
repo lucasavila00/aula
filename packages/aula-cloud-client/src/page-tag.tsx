@@ -1,14 +1,11 @@
-// The tag of a page that not each person sees: only an admin has it, or it is a page of code mode (ADR 41 and ADR 65). It is
-// in the tab that opens the page, and beside the title of the page. A page of each person has no tag. The pages of the
-// installation have theirs only beside the title: all their tabs are of the same admin.
+// The tag of a page that not each person sees: only an organization admin has it, or it is a page of code mode (ADR 41 and ADR 65). It is
+// in the tab that opens the page, and beside the title of the page. A page of each person has no tag, and the
+// pages of the Install Admin Panel have none: they have the title of the panel.
 import { Badge } from "@cloudflare/kumo";
 
 import type { CloudDecl } from "./app.ts";
 
 export type PageKind = "admin" | "codeMode";
-
-/** Who sees a page: those of a kind of page, or an admin of the installation. */
-type TagKind = PageKind | "installationAdmin";
 
 type Kinds = { readonly [Page in keyof CloudDecl["pages"]]?: PageKind | null | undefined };
 
@@ -31,11 +28,10 @@ export const kindOf = (to: keyof CloudDecl["pages"]): PageKind | null | undefine
 
 const TAG = {
   admin: { word: "Organization admin", variant: "info" },
-  installationAdmin: { word: "Installation admin", variant: "info" },
   codeMode: { word: "Code mode", variant: "outline" },
 } as const;
 
-export function PageTag({ kind }: { readonly kind: TagKind }) {
+export function PageTag({ kind }: { readonly kind: PageKind }) {
   const { word, variant } = TAG[kind];
   return (
     <Badge variant={variant} className="flex-none">

@@ -12,7 +12,7 @@ use std::io;
 use std::path::Path;
 
 use aula_cloud_build::{BuildFailure, Site, Work};
-use aula_cloud_contract::InstallationSetting;
+use aula_cloud_contract::InstallSetting;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;
@@ -74,7 +74,7 @@ pub async fn send(
             return Err(BuildFailure::failed(format!(
                 "the clips and the pictures of all the videos of this project have more than {most} MB together: \
                  make them smaller, or move some of the videos to another project. {}",
-                InstallationSetting::MaxProjectMediaMegabytes.place()
+                InstallSetting::MaxProjectMediaMegabytes.place()
             )));
         }
         Ok(files)

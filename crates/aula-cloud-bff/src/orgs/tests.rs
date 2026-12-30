@@ -15,17 +15,14 @@ pub fn address(text: &str) -> OrgAddress {
     OrgAddress::parse(text).unwrap()
 }
 
-/// The admin of the installation of `seed`.
+/// The install admin.
 pub const MARIA: &str = "maria@example.com";
+/// Another install admin, who is in no organization of the tests.
+pub const CARL: &str = "carl@example.com";
 
 /// The organization of most tests, `acme`.
 pub fn seed() -> Seed {
-    Seed {
-        address: address("acme"),
-        name: "ACME".to_owned(),
-        org_admin_email: ANA.to_owned(),
-        installation_admin_email: MARIA.to_owned(),
-    }
+    Seed { address: address("acme"), name: "ACME".to_owned(), org_admin_email: ANA.to_owned() }
 }
 
 impl Server {

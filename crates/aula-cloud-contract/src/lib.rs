@@ -190,7 +190,7 @@ pub struct ArchiveProject {
     pub address: String,
 }
 
-/// Sets who can watch the published videos of a project. Only an admin can.
+/// Sets who can watch the published videos of a project. Only an organization admin can.
 #[derive(Deserialize, TS)]
 pub struct SetVisibility {
     pub address: String,
@@ -352,8 +352,8 @@ pub enum SpeechResult {
     Failed,
 }
 
-/// Gives a person a level, and shows the page of the people that has the person, or the home page to an admin who takes their
-/// own level away. Only an admin can.
+/// Gives a person a level, and shows the page of the people that has the person, or the home page to an organization admin who takes their
+/// own level away. Only an organization admin can.
 #[derive(Deserialize, TS)]
 pub struct SetLevel {
     /// The id of the person.
@@ -361,20 +361,6 @@ pub struct SetLevel {
     pub level: Level,
     /// The search of the page.
     pub q: Option<String>,
-}
-
-/// Makes the person with this email an admin of the installation.
-#[derive(Deserialize, TS)]
-pub struct AddInstallationAdmin {
-    /// The text of the field.
-    pub email: String,
-}
-
-/// The person is then no longer an admin of the installation.
-#[derive(Deserialize, TS)]
-pub struct RemoveInstallationAdmin {
-    /// The id of the person.
-    pub person: String,
 }
 
 /// A way to connect an agent to the app. The settings of the install say which ones the web app shows.
@@ -387,10 +373,10 @@ pub enum AgentSetup {
     ClaudeTeam,
 }
 
-/// The name of a setting of the installation: a field of [`InstallationSettingsForm`].
+/// The name of a setting of the install: a field of [`InstallSettingsForm`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub enum InstallationSetting {
+pub enum InstallSetting {
     BuildsPerPersonPerHour,
     GitTokensPerPersonPerHour,
     McpToolCallsPerPersonPerHour,
@@ -405,7 +391,7 @@ pub enum InstallationSetting {
     AgentSetups,
 }
 
-impl InstallationSetting {
+impl InstallSetting {
     /// Each setting, in the order of the page.
     pub const ALL: [Self; 12] = [
         Self::SpeechDollarsPerPersonPerHour,
@@ -441,14 +427,14 @@ impl InstallationSetting {
         }
     }
 
-    /// The end of the error of a limit: where an admin of the installation changes it.
+    /// The end of the error of a limit: where an install admin changes it.
     #[must_use]
     pub fn place(self) -> String {
-        format!("The page Installation settings has this limit: {}.", self.label())
+        format!("The page Settings of the Install Admin Panel has this limit: {}.", self.label())
     }
 }
 
-/// What a person can do. An admin can also archive a project, make it public and change the level of a person.
+/// What a person can do. An organization admin can also archive a project, make it public and change the level of a person.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Level {
@@ -506,9 +492,10 @@ components! {
     "OrgIssues": OrgIssuesProps,
     "Narration": NarrationProps,
     "People": PeopleProps,
-    "InstallationSettings": InstallationSettingsProps,
-    "InstallationAdmins": InstallationAdminsProps,
-    "InstallationActivity": InstallationActivityProps,
+    "InstallSettings": InstallSettingsProps,
+    "InstallOrgs": InstallOrgsProps,
+    "InstallPeople": InstallPeopleProps,
+    "InstallActivity": InstallActivityProps,
     "Run": RunProps,
     "Issues": IssuesProps,
     "History": HistoryProps,
@@ -672,7 +659,7 @@ pub struct CursorQuery {
 pub struct ProjectsQuery {
     /// The text of the search. The browser searches: it has all the items.
     pub q: Option<String>,
-    /// Absent: `active`. Only an admin can see the archived ones: each other person gets the active ones.
+    /// Absent: `active`. Only an organization admin can see the archived ones: each other person gets the active ones.
     pub view: Option<ProjectView>,
     /// Only for a person with no sign-in. The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the
     /// first page.
@@ -789,7 +776,7 @@ pub struct ActivityQuery {
 pub struct NarrationQuery {
     /// The text of the search.
     pub q: Option<String>,
-    /// Only the sentences of the person with this id. An admin with no such query sees those of all the people. Each other
+    /// Only the sentences of the person with this id. An organization admin with no such query sees those of all the people. Each other
     /// person sees only their own ones, also with the id of another person here.
     pub person: Option<String>,
     /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
@@ -945,8 +932,8 @@ data! {
         pub user: Option<String>,
         /// The level of the signed-in person, or null.
         pub level: Option<Level>,
-        /// Whether the signed-in person is an admin of the installation.
-        pub installation_admin: bool,
+        /// Whether the menu of the profile has the link to the Install Admin Panel: the person is an install admin.
+        pub install_admin: bool,
         /// Whether the signed-in person sees the code of the videos: off by default.
         pub code_mode: bool,
         /// Whether the page is of an archived project: it has no control that writes.
@@ -1074,7 +1061,7 @@ data! {
         pub name: String,
         /// Who can watch its published videos.
         pub visibility: Visibility,
-        /// Who archived it. Null: it is not archived. Only an admin gets an archived project, after the others.
+        /// Who archived it. Null: it is not archived. Only an organization admin gets an archived project, after the others.
         pub archived: Option<DoneBy>,
         /// The number of the drafts that are open.
         pub open_drafts: usize,
@@ -1280,11 +1267,7 @@ data! {
         pub address: Option<String>,
     }
     /// Why the server refused the settings of the install: a text for each wrong field.
-    pub struct InstallationSettingsErrors(pub BTreeMap<InstallationSetting, String>);
-    /// Why the server refused a new admin of the installation.
-    pub struct EmailErrors {
-        pub email: String,
-    }
+    pub struct InstallSettingsErrors(pub BTreeMap<InstallSetting, String>);
     /// Why the server refused the text of an issue, of its close, of a comment or of an answer.
     pub struct TextErrors {
         pub text: String,
@@ -2173,7 +2156,7 @@ data! {
         /// The runs that ended, newest first.
         pub runs: PageAfter<RunRow>,
     }
-    /// The page of the activity: the actions in all the projects, newest first. For an admin, those of the narration
+    /// The page of the activity: the actions in all the projects, newest first. For an organization admin, those of the narration
     /// URLs too. It opens with those of the person.
     pub struct ActivityProps {
         pub bar: TopBarData,
@@ -2200,7 +2183,7 @@ data! {
         /// The time of the action, the newest one of many: `2026-12-18T14:05:00.000Z`.
         pub time: String,
     }
-    /// The page Narration: the use of the voices that cost money. A person sees their own use, and an admin that of all the
+    /// The page Narration: the use of the voices that cost money. A person sees their own use, and an organization admin that of all the
     /// people of the organization.
     pub struct NarrationProps {
         pub bar: TopBarData,
@@ -2212,7 +2195,7 @@ data! {
         pub open_items: OpenItems,
         /// What the signed-in person used in the last hour, the last day and the last week, in all the organizations.
         pub plan: Vec<PlanUse>,
-        /// The people that an admin can choose. Null: the person is no admin.
+        /// The people that an organization admin can choose. Null: the person is no organization admin.
         pub people: Option<Speakers>,
         /// The last 30 days of UTC, the oldest first.
         pub days: Vec<DayCost>,
@@ -2229,7 +2212,7 @@ data! {
         /// The time when the person can use more: `2026-12-18T14:05:00.000Z`. Null: the limit is not reached.
         pub again: Option<String>,
     }
-    /// The people whose use an admin can choose.
+    /// The people whose use an organization admin can choose.
     pub struct Speakers {
         /// The id of the admin.
         pub me: String,
@@ -2284,7 +2267,7 @@ data! {
         /// A build of an archived project that the person cannot read.
         Hidden,
     }
-    /// The page of the people, only for an admin: each person who signed in, in the order of their emails.
+    /// The page of the people, only for an organization admin: each person who signed in, in the order of their emails.
     pub struct PeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2308,40 +2291,59 @@ data! {
         /// Who set the level. Null: nobody changed it, or the server sets it.
         pub level_set: Option<DoneBy>,
     }
-    /// The tab Settings of the installation.
-    pub struct InstallationSettingsProps {
+    /// The page Settings of the Install Admin Panel.
+    pub struct InstallSettingsProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        /// The settings that the installation has.
-        pub settings: InstallationSettingsForm,
-        /// Each organization of the installation, in the order of the names.
+        /// The settings that the install has.
+        pub settings: InstallSettingsForm,
+        /// Each organization of the install, in the order of the names.
         pub orgs: Vec<OrgChoice>,
     }
-    /// The tab Admins of the installation.
-    pub struct InstallationAdminsProps {
+    /// The page Organizations of the Install Admin Panel.
+    pub struct InstallOrgsProps {
+        pub bar: TopBarData,
+        pub head: PageHead,
+        /// In the order of their names.
+        pub orgs: Page<InstallOrgRow>,
+    }
+    /// An organization of the install. It names no project: the install admin can be no member of it.
+    pub struct InstallOrgRow {
+        pub name: String,
+        pub address: String,
+        pub members: usize,
+        /// The number of its projects that are not archived.
+        pub projects: usize,
+        /// Its home page. Null: the install admin is not a member of it.
+        pub href: Option<String>,
+    }
+    /// The page People of the Install Admin Panel.
+    pub struct InstallPeopleProps {
         pub bar: TopBarData,
         pub head: PageHead,
         /// In the order of their emails.
-        pub admins: Vec<InstallationAdminRow>,
+        pub people: Page<InstallPersonRow>,
     }
-    /// An admin of the installation who signed in one time or more.
-    pub struct InstallationAdminRow {
-        /// A UUID, for `RemoveInstallationAdmin`.
+    /// A person who signed in one time or more.
+    pub struct InstallPersonRow {
+        /// A UUID.
         pub id: String,
         pub email: String,
-        /// Whether the config of the server names the person: nobody can remove them here.
-        pub forced: bool,
+        /// The names of the organizations of the person.
+        pub orgs: Vec<String>,
+        /// ISO 8601: the last sign-in, in a browser or of an agent. Null: it was before the server kept its time.
+        pub last_sign_in: Option<String>,
     }
-    /// The tab Activity of the installation: what its admins did, newest first.
-    pub struct InstallationActivityProps {
+    /// The page Activity of the Install Admin Panel: what the install admins did, newest first.
+    pub struct InstallActivityProps {
         pub bar: TopBarData,
         pub head: PageHead,
         pub activity: PageAfter<ActivityRow>,
     }
-    /// The settings of the installation in the form of the page, and what the form sends. A number is the text of its field: the
+    /// The settings of the install in the form of the page, and what the form sends. A number is the text of its field: the
     /// server reads it, and says why it is wrong.
     #[derive(Deserialize)]
-    pub struct InstallationSettingsForm {
+    pub struct InstallSettingsForm {
         /// The builds that a person starts.
         pub builds_per_person_per_hour: String,
         /// The write tokens of git that the tool `remote` gives a person.

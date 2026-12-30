@@ -53,7 +53,7 @@ A project has one or more addresses. One is the main address: aula-cloud writes 
 
 For example, the main address of a project changes from `finance` to `money`. Then `<org>/projects/finance/history` redirects to `<org>/projects/money/history`. The link of a published video has no address of a project, so it does not change.
 
-An organization has addresses too, with the same rules. An admin changes the main one with **Rename** on the page `<org>`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
+An organization has addresses too, with the same rules. An organization admin changes the main one with **Rename** on the page `<org>`. No other organization can take an old address. Each page redirects to the main address, also the page of a [public link](#video-links). The embeds, git and the MCP tools take each address, with no redirect.
 
 ## App pages
 
@@ -78,11 +78,11 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/drafts` | The open drafts of all the projects that are not archived. |
 | `<org>/issues` | The open issues of the same projects. |
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
-| `<org>/narration` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An admin sees those of all the people. Another person sees only their own ones. |
-| `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
+| `<org>/narration` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An organization admin sees those of all the people. Another person sees only their own ones. |
+| `<org>/people`                                                                 | Each person who signed in, and their level. Only for an organization admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
-| `<app>/-/settings`, `<app>/-/settings/admins`, `<app>/-/settings/activity` | The settings of the installation, its admins, and what they did. Only for an [admin of the installation](../adr/65-two-access-levels.md#an-admin-of-the-installation): another person gets `403`. |
+| `<app>/-/install-admin-panel`, `<app>/-/install-admin-panel/organizations`, `<app>/-/install-admin-panel/people`, `<app>/-/install-admin-panel/activity` | The Install Admin Panel: the settings of the install, its organizations, its people, and what the install admins did. Only for an [install admin](../adr/65-two-access-levels.md#an-install-admin): another person gets `403`. |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 
@@ -111,13 +111,13 @@ The query says which items of the page show ([ADR 48](../adr/48-each-state-has-o
 | A video of a draft | `commentsQ`, `commentsView`, for the comments on this video | `open`, `closed`. A published draft does not use it. |
 | `<org>/activity` | `q`, `view`, `cursor` | `mine`, `all` |
 | `<org>/narration` | `q`, `person`, `cursor` | `person`: all the people, or the [id](stored-data.md#people) of one |
-| `<org>/people`, `<org>/runs`, `P/runs` | `q`, `cursor` | |
+| `<org>/people`, `<org>/runs`, `P/runs`, `<app>/-/install-admin-panel/organizations`, `<app>/-/install-admin-panel/people` | `q`, `cursor` | |
 | `P/runs/<run>` | `group`, `cursor` | `group`: no open group of warnings, or the number of one |
 | `P/downloads` | `download`, `q`, `cursor` | `download`: all, or the number of one [download](stored-data.md#downloads) |
-| `P/commits/<branch>`, `<app>/-/settings/activity` | `cursor` | |
+| `P/commits/<branch>`, `<app>/-/install-admin-panel/activity` | `cursor` | |
 
 - A filter value that does not exist gets `400`. A `cursor` that is not of the list redirects to the same URL without it.
-- The query gives no right. A person who is not an admin gets the active projects with `view=archived`, and their own sentences with the `person` of another. A stranger gets the video and not its issues.
+- The query gives no right. A person who is not an organization admin gets the active projects with `view=archived`, and their own sentences with the `person` of another. A stranger gets the video and not its issues.
 - A tab that the page does not have shows the tab **Changes**: `tab=commits` and `tab=runs` with code mode off, and the tabs of a draft on the page of a version.
 
 For example, `<org>/activity?view=all&q=publish` has the actions of all the people that match "publish".

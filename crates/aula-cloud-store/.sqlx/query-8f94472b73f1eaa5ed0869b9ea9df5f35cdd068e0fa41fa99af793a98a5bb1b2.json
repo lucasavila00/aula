@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO installation_activity (at, person, action) VALUES (now(), $1, $2)",
+  "query": "INSERT INTO install_activity (at, person, action) VALUES (now(), $1, $2)",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "7650f6698da6ed07a43f3d1193c9e99302b282171d5dfe76a744355233213632"
+  "hash": "8f94472b73f1eaa5ed0869b9ea9df5f35cdd068e0fa41fa99af793a98a5bb1b2"
 }

@@ -49,9 +49,10 @@ import type {
   DraftState,
   ErrorProps,
   HistoryProps,
-  InstallationActivityProps,
-  InstallationAdminsProps,
-  InstallationSettingsProps,
+  InstallActivityProps,
+  InstallOrgsProps,
+  InstallPeopleProps,
+  InstallSettingsProps,
   IssuesProps,
   OpenItems,
   OrgDraftsProps,
@@ -132,8 +133,8 @@ import { PageAfterControls, PageControls } from "./page-controls.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import { BranchRef, CommitRef, runOfCheck, RunStateLabel, stateText, WarningBadge } from "./git-parts.tsx";
 import { CommitsTable } from "./commits-table.tsx";
-import { InstallationAdminsList } from "./installation-admins.tsx";
-import { InstallationSettingsForm } from "./installation-settings.tsx";
+import { OrgsTable, PeopleTable } from "./install-lists.tsx";
+import { InstallSettingsForm } from "./install-settings.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { MoreMenu } from "./more-menu.tsx";
@@ -299,7 +300,7 @@ const counterOf = (label: string, count: number): TabItem<HomeTab>["counter"] =>
   count === 0 ? null : { count, name: `${label}, ${String(count)} open` };
 
 /** The tabs of the home pages: Projects, Drafts and Issues with the number of their open ones, Activity and Narration, then People
- * for an admin, and Runs with code mode on. The tab of this page stays when a person turns
+ * for an organization admin, and Runs with code mode on. The tab of this page stays when a person turns
  * code mode off on it. */
 function HomeTabs({
   capabilities,
@@ -1864,10 +1865,10 @@ export function Activity({
   );
 }
 
-/** The choice of an admin that is no person. The id of a person is a UUID. */
+/** The choice of an organization admin that names no person. The id of a person is a UUID. */
 const EVERYONE = "everyone";
 
-/** The page Narration: what is left of the plan of the person, the cost of each day and of each voice, and the sentences. An admin
+/** The page Narration: what is left of the plan of the person, the cost of each day and of each voice, and the sentences. An organization admin
  * chooses whose use it shows, but the plan is always their own. */
 export function Narration({
   capabilities,
@@ -1998,35 +1999,35 @@ function PersonItem({
   );
 }
 
-type InstallationTab = "settings" | "admins" | "activity";
+type PanelTab = "settings" | "orgs" | "people" | "activity";
 
-/** A page of the installation, only for its admins: the title, the tabs, then the content of the tab. */
-function InstallationShell({
+/** A page of the Install Admin Panel, which is in no organization: the title of the panel and its tabs, as those of a project, then
+ * the content of the tab. */
+function PanelShell({
   capabilities,
   bar,
   head,
   tab,
-  title,
   children,
 }: {
   readonly capabilities: Capabilities<CloudShellCapability>;
   readonly bar: TopBarData;
   readonly head: PageHead;
-  readonly tab: InstallationTab;
-  readonly title: string;
+  readonly tab: PanelTab;
   readonly children: ReactNode;
 }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader type="Installation" title={title} tag={<PageTag kind="installationAdmin" />} />
-      <PageTabs<InstallationTab>
+      <PageHeader title="Install Admin Panel" />
+      <PageTabs<PanelTab>
         capabilities={capabilities}
-        label="Installation tabs"
+        label="Install Admin Panel tabs"
         current={tab}
         tabs={[
-          { id: "settings", link: { to: "/-/settings" }, label: "Settings" },
-          { id: "admins", link: { to: "/-/settings/admins" }, label: "Admins" },
-          { id: "activity", link: { to: "/-/settings/activity" }, label: "Activity" },
+          { id: "settings", link: { to: "/-/install-admin-panel" }, label: "Settings" },
+          { id: "orgs", link: { to: "/-/install-admin-panel/organizations" }, label: "Organizations" },
+          { id: "people", link: { to: "/-/install-admin-panel/people" }, label: "People" },
+          { id: "activity", link: { to: "/-/install-admin-panel/activity" }, label: "Activity" },
         ]}
       />
       {children}
@@ -2034,40 +2035,77 @@ function InstallationShell({
   );
 }
 
-export function InstallationSettings({
+export function InstallSettings({
   capabilities,
   bar,
   head,
   settings,
   orgs,
-}: InstallationSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: InstallSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="settings" title="Settings">
-      <InstallationSettingsForm capabilities={capabilities} settings={settings} orgs={orgs} />
-    </InstallationShell>
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="settings">
+      <InstallSettingsForm capabilities={capabilities} settings={settings} orgs={orgs} />
+    </PanelShell>
   );
 }
 
-export function InstallationAdmins({
+/** Each organization, in the order of the names. */
+export function InstallOrgs({
   capabilities,
   bar,
   head,
-  admins,
-}: InstallationAdminsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  orgs,
+}: InstallOrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search organizations",
+    views: ONE_VIEW,
+    only: ["orgs"],
+  });
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="admins" title="Admins">
-      <InstallationAdminsList capabilities={capabilities} admins={admins} />
-    </InstallationShell>
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="orgs">
+      <ListHead search={search} />
+      {orgs.items.length === 0 ? (
+        <EmptyList search={search} what="organization" title="No organization yet" />
+      ) : (
+        <OrgsTable capabilities={capabilities} orgs={orgs.items} words={search.words} />
+      )}
+      <PageControls page={orgs} onCursor={onCursor} />
+    </PanelShell>
   );
 }
 
-/** What the admins of the installation did, newest first. */
-export function InstallationActivity({
+/** Each person who signed in, in the order of their emails. */
+export function InstallPeople({
+  capabilities,
+  bar,
+  head,
+  people,
+}: InstallPeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+  const { search, onCursor } = useServerList(capabilities, {
+    name: "Search people",
+    views: ONE_VIEW,
+    only: ["people"],
+  });
+  return (
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="people">
+      <ListHead search={search} />
+      {people.items.length === 0 ? (
+        <EmptyList search={search} what="person" title="No person yet" />
+      ) : (
+        <PeopleTable capabilities={capabilities} people={people.items} words={search.words} />
+      )}
+      <PageControls page={people} onCursor={onCursor} />
+    </PanelShell>
+  );
+}
+
+/** What the install admins did, newest first. */
+export function InstallActivity({
   capabilities,
   bar,
   head,
   activity,
-}: InstallationActivityProps & {
+}: InstallActivityProps & {
   readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
 }) {
   const { search, onCursor } = useServerList(capabilities, {
@@ -2076,18 +2114,18 @@ export function InstallationActivity({
     only: ["activity"],
   });
   return (
-    <InstallationShell capabilities={capabilities} bar={bar} head={head} tab="activity" title="Activity">
+    <PanelShell capabilities={capabilities} bar={bar} head={head} tab="activity">
       {activity.items.length === 0 ? (
         <EmptyList search={search} what="action" title="No activity yet" />
       ) : (
         <ActivityDays capabilities={capabilities} rows={activity.items} words={[]} />
       )}
       <PageAfterControls page={activity} onCursor={onCursor} />
-    </InstallationShell>
+    </PanelShell>
   );
 }
 
-/** The page of the people, only for an admin: each person who signed in, in the order of their emails. */
+/** The page of the people, only for an organization admin: each person who signed in, in the order of their emails. */
 export function People({
   capabilities,
   bar,
@@ -2951,9 +2989,10 @@ export const pages = {
   ProjectRuns,
   Activity,
   Narration,
-  InstallationActivity,
-  InstallationAdmins,
-  InstallationSettings,
+  InstallActivity,
+  InstallOrgs,
+  InstallPeople,
+  InstallSettings,
   People,
   Issues,
   Run,

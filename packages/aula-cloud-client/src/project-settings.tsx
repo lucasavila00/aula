@@ -24,7 +24,7 @@ const ASKS: Readonly<
 };
 
 /** Why the control of a section is disabled. */
-const ONLY_ADMIN = "Only an admin changes this.";
+const ONLY_ADMIN = "Only an organization admin changes this.";
 
 type SectionProps = {
   /** The level of the signed-in person. */

@@ -11,7 +11,7 @@ use serde::de::DeserializeOwned;
 use super::strangers::{Answer, Finance};
 use super::*;
 
-/// A stranger, a member of `acme`, its admin, and an admin of the installation who is no member.
+/// A stranger, a member of `acme`, its admin, and an install admin who is no member.
 const PEOPLE_WHO_ASK: [&str; 4] = ["none", "bruno", "ana", "maria"];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
@@ -137,12 +137,11 @@ impl Examples<'_> {
             Name::NARRATION => page!(NARRATION, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }),
-            Name::INSTALLATION_SETTINGS => page!(INSTALLATION_SETTINGS, ()),
-            Name::INSTALLATION_ADMINS => page!(INSTALLATION_ADMINS, ()),
-            Name::INSTALLATION_ACTIVITY => page!(INSTALLATION_ACTIVITY, ()),
-            Name::SAVE_INSTALLATION_SETTINGS => action_of_app!(SAVE_INSTALLATION_SETTINGS),
-            Name::ADD_INSTALLATION_ADMIN => action_of_app!(ADD_INSTALLATION_ADMIN),
-            Name::REMOVE_INSTALLATION_ADMIN => action_of_app!(REMOVE_INSTALLATION_ADMIN),
+            Name::INSTALL_SETTINGS => page!(INSTALL_SETTINGS, ()),
+            Name::INSTALL_ORGS => page!(INSTALL_ORGS, ()),
+            Name::INSTALL_PEOPLE => page!(INSTALL_PEOPLE, ()),
+            Name::INSTALL_ACTIVITY => page!(INSTALL_ACTIVITY, ()),
+            Name::SAVE_INSTALL_SETTINGS => action_of_app!(SAVE_INSTALL_SETTINGS),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -279,7 +278,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 4] {
             [StatusCode::OK, StatusCode::SEE_OTHER, StatusCode::SEE_OTHER, StatusCode::OK]
         }
         Who::SignedIn => [SIGN_IN, passed, passed, passed],
-        Who::InstallationAdmin => [SIGN_IN, NO, NO, passed],
+        Who::InstallAdmin => [SIGN_IN, NO, NO, passed],
         Who::PersonOrStranger => [passed, passed, passed, open(public)],
         Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
             [if public { passed } else { SIGN_IN }, passed, passed, open(public)]

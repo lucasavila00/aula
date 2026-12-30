@@ -34,8 +34,8 @@ They protect the computer and the speech servers: the builds at the same time, t
 
 ## The settings
 
-- **The limits of a person are settings in Postgres.** An [admin of the installation](65-two-access-levels.md#an-admin-of-the-installation) changes them in the web app, because they change often and need no restart. [The install page](../cloud/install.md#the-settings) has them, with their first values.
+- **The limits of a person are settings in Postgres.** An [install admin](65-two-access-levels.md#an-install-admin) changes them in the Install Admin Panel, because they change often and need no restart. [The install page](../cloud/install.md#the-settings) has them, with their first values.
 - **Each server keeps the settings in its memory and reads them again each minute.** The server that saves a change uses it at once. A read of them gives all of the settings of one moment, so it never sees a part of a change. An MCP call reads them for its limit, and again in its tool. No server tells another one about a change.
-- **When two admins save at the same time, the last one wins.** There is no lock.
+- **When two install admins save at the same time, the last one wins.** There is no lock.
 - **The limits of the install are in [the config file](76-built-in-settings-only-on-a-computer.md) of the git + build server**, because they depend on its computer.
 - **There is no limit for a request with no sign-in**, because it has no person. The server does not know the proxy in front of it, so it counts no IP address. An install with an unlisted or a public project puts that limit [in its proxy](../cloud/install.md#an-install-with-a-public-project).

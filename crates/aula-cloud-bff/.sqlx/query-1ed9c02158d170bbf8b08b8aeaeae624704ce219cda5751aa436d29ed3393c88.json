@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT installation_activity.id, at, email, action AS \"action: Json<InstallationAction>\"\n               FROM installation_activity JOIN people ON people.id = person\n               WHERE $1::BIGINT IS NULL OR installation_activity.id < $1\n               ORDER BY installation_activity.id DESC LIMIT $2",
+  "query": "SELECT install_activity.id, at, email, action AS \"action: Json<InstallAction>\"\n               FROM install_activity JOIN people ON people.id = person\n               WHERE $1::BIGINT IS NULL OR install_activity.id < $1\n               ORDER BY install_activity.id DESC LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Int8",
         "origin": {
           "Table": {
-            "table": "installation_activity",
+            "table": "install_activity",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "installation_activity",
+            "table": "install_activity",
             "name": "at"
           }
         }
@@ -38,11 +38,11 @@
       },
       {
         "ordinal": 3,
-        "name": "action: Json<InstallationAction>",
+        "name": "action: Json<InstallAction>",
         "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "installation_activity",
+            "table": "install_activity",
             "name": "action"
           }
         }
@@ -61,5 +61,5 @@
       false
     ]
   },
-  "hash": "bc9aa9bfdbdb1ca0241c4bbe01cb2ffb7ef31432d2bf76a8b6e9e92807073ae1"
+  "hash": "1ed9c02158d170bbf8b08b8aeaeae624704ce219cda5751aa436d29ed3393c88"
 }

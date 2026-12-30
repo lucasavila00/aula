@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, email, signed_in_at, names AS \"names!\" FROM people CROSS JOIN LATERAL (SELECT ARRAY(\n                     SELECT name FROM members JOIN orgs ON orgs.id = org WHERE person = people.id ORDER BY name, org\n                   ) AS names) AS of_person\n                   WHERE has_words($1, email, array_to_string(names, ' ')) ORDER BY email, id LIMIT $2 OFFSET $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "signed_in_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "signed_in_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "names!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "cb934bf4db187a339c049a6b5db0e7ffb8ef77d5b513aa28402ed8f727076257"
+}

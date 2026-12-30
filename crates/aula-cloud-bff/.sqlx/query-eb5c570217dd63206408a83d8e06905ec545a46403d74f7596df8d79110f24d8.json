@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"count!\" FROM people CROSS JOIN LATERAL (SELECT ARRAY(\n                     SELECT name FROM members JOIN orgs ON orgs.id = org WHERE person = people.id ORDER BY name, org\n                   ) AS names) AS of_person\n                   WHERE has_words($1, email, array_to_string(names, ' '))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "eb5c570217dd63206408a83d8e06905ec545a46403d74f7596df8d79110f24d8"
+}

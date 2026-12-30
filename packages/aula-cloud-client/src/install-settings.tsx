@@ -1,4 +1,4 @@
-// The form of the tab Settings of the installation: one card for each group, and one Save for all of them. The server checks each
+// The form of the page Settings of the Install Admin Panel: one card for each group, and one Save for all of them. The server checks each
 // field, and a refusal shows at its field.
 import type { Capabilities } from "@beff/diy";
 import { Button, InputGroup, Select, Switch, Text } from "@cloudflare/kumo";
@@ -9,11 +9,11 @@ import { SETUPS as AGENTS } from "./agent-steps.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import {
   type AgentSetup,
-  INSTALLATION_SETTING_LABELS as LABELS,
-  type InstallationSettingsErrors,
-  type InstallationSettingsForm as Settings,
-  installationSettingsErrorsParser,
-  type InstallationSettingsProps,
+  INSTALL_SETTING_LABELS as LABELS,
+  type InstallSettingsErrors,
+  type InstallSettingsForm as Settings,
+  installSettingsErrorsParser,
+  type InstallSettingsProps,
 } from "./generated/contract.ts";
 import { Part } from "./part.tsx";
 
@@ -46,17 +46,17 @@ function Fields({ children }: { readonly children: ReactNode }) {
   );
 }
 
-export function InstallationSettingsForm({
+export function InstallSettingsForm({
   capabilities,
   settings,
   orgs,
-}: Pick<InstallationSettingsProps, "settings" | "orgs"> & {
+}: Pick<InstallSettingsProps, "settings" | "orgs"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
-  const save = useAction(capabilities, "/-/actions/settings/save", {});
+  const save = useAction(capabilities, "/-/install-admin-panel/actions/settings/save", {});
   /** What the person changed, or null while the form has the saved settings. */
   const [changed, setChanged] = useState<Settings | null | undefined>(null);
-  const [errors, setErrors] = useState<InstallationSettingsErrors>({});
+  const [errors, setErrors] = useState<InstallSettingsErrors>({});
   const [saved, setSaved] = useState(false);
   const form = changed ?? settings;
 
@@ -76,7 +76,7 @@ export function InstallationSettingsForm({
         setSaved(true);
       },
       onError: (refused) => {
-        const wrong = installationSettingsErrorsParser.parse(refused);
+        const wrong = installSettingsErrorsParser.parse(refused);
         setErrors(wrong);
         const fields = [...element.querySelectorAll<HTMLInputElement>("input[name]")];
         fields.find(({ name }) => name in wrong)?.focus();

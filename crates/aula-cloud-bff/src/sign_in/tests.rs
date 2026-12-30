@@ -6,7 +6,7 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::Owner;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use tokio::time::sleep;
 use tower::ServiceExt as _;
@@ -676,12 +676,21 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let (person, one) = bar(&session).await;
     assert_eq!((&person, &one["user"]), (&json!("ana@example.com"), &json!("ana@example.com")));
     assert_eq!(one["level"], "admin");
+    // Only a sign-in has a new time of the last sign-in: a request and a question to the issuer do not.
+    let last = async || {
+        let last = "SELECT signed_in_at FROM people";
+        let last = sqlx::query_scalar::<_, Option<DateTime<Utc>>>(last);
+        last.fetch_one(&server.store.database).await.unwrap().unwrap()
+    };
+    let first = last().await;
     server.set_code_mode(&ana(), true).await.unwrap();
 
     // The forced admin is an email, and not a person: Ana now has the level of her row.
     *issuer.email.lock().unwrap() = Some("ana.maria@example.com");
     let session = browser(server, "").await;
     let (person, two) = bar(&session).await;
+    let second = last().await;
+    assert!(second > first);
     let new = json!("ana.maria@example.com");
     assert_eq!((&person, &two["user"]), (&new, &new));
     assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
@@ -695,6 +704,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
         pass(server, 3600).await;
         assert_eq!(bar(&session).await.1["user"], json!(now));
     }
+    assert_eq!(last().await, second);
 
     // With no email, there is no sign-in: not of a browser, and not of a client.
     *issuer.email.lock().unwrap() = None;

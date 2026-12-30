@@ -54,14 +54,13 @@ aula_inertia::routes! {
         action "/actions/sign-out" => SIGN_OUT(body: SignOut);
     }
 
-    // The installation: its settings, its admins, and what they did.
-    scope who: InstallationAdmin, cache: Nobody {
-        page "/-/settings" => INSTALLATION_SETTINGS() -> InstallationSettingsProps;
-        page "/-/settings/admins" => INSTALLATION_ADMINS() -> InstallationAdminsProps;
-        page "/-/settings/activity" => INSTALLATION_ACTIVITY(query: CursorQuery) -> InstallationActivityProps;
-        action "/-/actions/settings/save" => SAVE_INSTALLATION_SETTINGS(body: InstallationSettingsForm);
-        action "/-/actions/admins/add" => ADD_INSTALLATION_ADMIN(body: AddInstallationAdmin);
-        action "/-/actions/admins/remove" => REMOVE_INSTALLATION_ADMIN(body: RemoveInstallationAdmin);
+    // The Install Admin Panel: the settings of the install, its organizations, its people, and what the install admins did.
+    scope who: InstallAdmin, cache: Nobody {
+        page "/-/install-admin-panel" => INSTALL_SETTINGS() -> InstallSettingsProps;
+        page "/-/install-admin-panel/organizations" => INSTALL_ORGS(query: ListQuery) -> InstallOrgsProps;
+        page "/-/install-admin-panel/people" => INSTALL_PEOPLE(query: ListQuery) -> InstallPeopleProps;
+        page "/-/install-admin-panel/activity" => INSTALL_ACTIVITY(query: CursorQuery) -> InstallActivityProps;
+        action "/-/install-admin-panel/actions/settings/save" => SAVE_INSTALL_SETTINGS(body: InstallSettingsForm);
     }
 
     // The home page of an organization.
@@ -149,7 +148,7 @@ aula_inertia::routes! {
         page "/{org}/narration" => NARRATION(path: OrgPath, query: NarrationQuery) -> NarrationProps;
     }
 
-    // What only an admin can do.
+    // What only an organization admin can do.
     scope who: Admin, cache: Nobody {
         action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;

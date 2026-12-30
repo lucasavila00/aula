@@ -9,7 +9,7 @@ use std::{env, fs};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{Refs, Repository};
-use aula_cloud_contract::InstallationSetting;
+use aula_cloud_contract::InstallSetting;
 use aula_cloud_s2s_contract::{CommitId, Version};
 
 /// The name of the hook: git starts the program with it.
@@ -207,7 +207,7 @@ fn verdict(
     if let Some(path) = large_file(&git, new, most)? {
         return Ok(Verdict::Refused(format!(
             "`{path}` has more than {most} MB: make it smaller, and take it out of each commit of this push. {}",
-            InstallationSetting::MaxFileMegabytes.place()
+            InstallSetting::MaxFileMegabytes.place()
         )));
     }
     Ok(Verdict::Accepted(moved))

@@ -250,16 +250,16 @@ export async function installImages(
     oidcIssuerUrl: issuer,
     oidcClientId: CLIENT_ID,
     // Keycloak gives alice's email in lower case: the server ignores the case.
+    installAdmins: ["Alice@Example.com"],
     seedOrg: {
       address: "acme",
       name: "Acme",
       orgAdminEmail: "Alice@Example.com",
-      installationAdminEmail: "Alice@Example.com",
     },
     gitBuildUrl: GIT_BUILD,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
   };
-  /** The settings of the installation. */
+  /** The settings of the install. */
   const settings = `
     UPDATE settings SET builds_per_person_per_hour = ${String(buildsPerPersonPerHour)},
       git_tokens_per_person_per_hour = ${String(gitTokensPerPersonPerHour)},

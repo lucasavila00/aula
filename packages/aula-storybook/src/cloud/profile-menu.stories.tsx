@@ -16,7 +16,7 @@ const data: TopBarProps["data"] = {
   draft: null,
   user: "alice@acme.test",
   level: "admin",
-  installationAdmin: false,
+  installAdmin: false,
   codeMode: false,
   archived: false,
   about: {
@@ -60,10 +60,10 @@ export const CodeModeOn: Story = {
   },
 };
 
-/** With the link to the settings of the installation. */
-export const InstallationAdmin: Story = {
+/** With the link to the Install Admin Panel. */
+export const InstallAdmin: Story = {
   ...CodeModeOff,
-  args: { data: { ...data, installationAdmin: true } },
+  args: { data: { ...data, installAdmin: true } },
 };
 
 /** Opens the profile menu, then About. */

@@ -43,7 +43,7 @@ In `aula-cloud-bff.jsonc`, write:
 
 1. Your host name, in `appUrl` and in `oidcIssuerUrl`.
 2. Your organization, in `address` and `name` of `seedOrg`. Its address is the first part of the URL of its projects.
-3. Your email, in `orgAdminEmail` and `installationAdminEmail`. Use it to sign in: you are then the admin of your organization and of the installation.
+3. Your email, in `installAdmins` and in `orgAdminEmail` of `seedOrg`. Use it to sign in: you are then an install admin, and the admin of your organization.
 
 The other values, and those of `aula-cloud-git-build.jsonc`, are good for this VM.
 
@@ -87,7 +87,7 @@ Now open the page of the sign-in, before you give the URL to a person:
 
 This page is Keycloak, the program of the sign-in. `admin` is only for this page.
 
-Then [invite yourself](#invite-a-person) with your email, and open the app. In the menu of your profile, select **Installation settings**, turn on **People can make organizations**, and select **Save**. Each person that you invite then makes their own organization.
+Then [invite yourself](#invite-a-person) with your email, and open the app. In the menu of your profile, select **Install Admin Panel**, turn on **People can make organizations**, and select **Save**. Each person that you invite then makes their own organization.
 
 ### 7. The backup each night
 
@@ -125,9 +125,9 @@ To remove a person, set **Enabled** to off on their page in **Users**. They lose
 
 | To do this | Do this |
 | --- | --- |
-| Use one organization for all, as a team does | In **Installation settings**, turn off **People can make organizations**, and choose your organization in **New people join**. |
-| Change the limits of a person | Open **Installation settings**: refer to [the settings](install.md#the-settings). |
-| Use aula-cloud in a team of Claude | The owner of the team adds the connector one time, and you change **Ways to connect** in **Installation settings**: refer to [A team of Claude](install.md#a-team-of-claude). |
+| Use one organization for all, as a team does | In **Install Admin Panel**, turn off **People can make organizations**, and choose your organization in **New people join**. |
+| Change the limits of a person | Open **Install Admin Panel**: refer to [the settings](install.md#the-settings). |
+| Use aula-cloud in a team of Claude | The owner of the team adds the connector one time, and you change **Ways to connect** in **Install Admin Panel**: refer to [A team of Claude](install.md#a-team-of-claude). |
 | Have more voices than `aula/george` | Add [a speech server](install.md#the-speech-server), and its name and URL to `speechServers` in `aula-cloud-git-build.jsonc`. |
 | Use another mail account | Change it in Keycloak: **Realm settings**, then **Email**. Keycloak reads the mail account of `.env` only at its first start. |
 | Change `KEYCLOAK_ADMIN_PASSWORD` | Change the password in Keycloak, in the menu of the `admin`. It also comes from `.env` only at the first start. |

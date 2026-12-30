@@ -4,12 +4,14 @@
   "appUrl": "https://videos.example.com",
   "oidcIssuerUrl": "https://auth.videos.example.com/realms/aula",
 
-  // Your own organization, and your email two times: you are its admin and the admin of the installation.
+  // Your email: you are an install admin.
+  "installAdmins": ["you@example.com"],
+
+  // Your own organization, and your email again: you are its admin.
   "seedOrg": {
     "address": "home",
     "name": "Home",
     "orgAdminEmail": "you@example.com",
-    "installationAdminEmail": "you@example.com",
   },
 
   "videoLanguage": "en",

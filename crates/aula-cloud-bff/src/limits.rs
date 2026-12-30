@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{InstallationSetting, PlanPeriod, PlanUse};
+use aula_cloud_contract::{InstallSetting, PlanPeriod, PlanUse};
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::settings::Settings;
@@ -118,9 +118,9 @@ pub async fn no_speech(
         return Ok(None);
     };
     let (period, setting) = match limit.period {
-        PlanPeriod::Hour => ("one hour", InstallationSetting::SpeechDollarsPerPersonPerHour),
-        PlanPeriod::Day => ("one day", InstallationSetting::SpeechDollarsPerPersonPerDay),
-        PlanPeriod::Week => ("one week", InstallationSetting::SpeechDollarsPerPersonPerWeek),
+        PlanPeriod::Hour => ("one hour", InstallSetting::SpeechDollarsPerPersonPerHour),
+        PlanPeriod::Day => ("one day", InstallSetting::SpeechDollarsPerPersonPerDay),
+        PlanPeriod::Week => ("one week", InstallSetting::SpeechDollarsPerPersonPerWeek),
     };
     Ok(Some(format!(
         "Speech limit reached: {} in {period}. {} used {}. Try again after {}. {}",
@@ -166,7 +166,7 @@ pub async fn no_build(
     Ok(Some(format!(
         "Build limit reached: {builds} {name} in one hour for {}. Try again after {after} UTC. {}",
         person.email,
-        InstallationSetting::BuildsPerPersonPerHour.place()
+        InstallSetting::BuildsPerPersonPerHour.place()
     )))
 }
 
@@ -183,7 +183,7 @@ pub async fn count_call(
             "Tool call limit reached: {tools} {calls} in one hour for {}.\nTry again after {}. {}",
             person.email,
             after.format("%H:%M"),
-            InstallationSetting::McpToolCallsPerPersonPerHour.place()
+            InstallSetting::McpToolCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
@@ -202,7 +202,7 @@ pub async fn count_sentence(
             "Sentence limit reached: {calls} {sentences} in one hour for {}. Try again after {}. {}",
             person.email,
             minute(after),
-            InstallationSetting::SpeechCallsPerPersonPerHour.place()
+            InstallSetting::SpeechCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
@@ -221,7 +221,7 @@ pub async fn count_token(
             "Token limit reached: {tokens} {write} in one hour for {}.\nTry again after {}. {}",
             person.email,
             after.format("%H:%M"),
-            InstallationSetting::GitTokensPerPersonPerHour.place()
+            InstallSetting::GitTokensPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))

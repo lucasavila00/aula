@@ -72,11 +72,6 @@ impl Server {
         self.seed_org == *org && self.config.seed_org.org_admin_email == email
     }
 
-    /// Whether the person with `email` is always an admin of the installation: then nobody can remove them.
-    pub fn is_forced_installation_admin(&self, email: &str) -> bool {
-        self.config.seed_org.installation_admin_email == email
-    }
-
     /// The level of the member with `email` in `org`. `kept` is the column `level` of the member.
     pub fn level_of(&self, org: &OrgId, email: &str, kept: &str) -> Level {
         let is_admin = self.is_forced_admin(org, email) || kept == column(Level::Admin);

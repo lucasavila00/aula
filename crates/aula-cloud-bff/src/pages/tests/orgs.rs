@@ -24,7 +24,7 @@ const SECRETS: [&str; 7] = [
     "acme/coupon",
 ];
 
-/// The project `finance` of `acme`, and `beta`, an organization that Carl made. Carl is also an admin of the installation. `beta` has a project `finance` too, with
+/// The project `finance` of `acme`, and `beta`, an organization that Carl made. Carl is also an install admin. `beta` has a project `finance` too, with
 /// nothing in it.
 struct Two {
     finance: Finance,
@@ -60,15 +60,14 @@ impl Two {
         let server = &install.server;
         let carl = PersonId::of("carl".to_owned());
         server.add_person("carl", "carl@example.com").await;
-        // `autoJoinOrg` puts each person in `acme`. An admin of the installation gets no more there than another person.
-        install
-            .sql(
-                "DELETE FROM members WHERE person = 'carl';
-                 UPDATE people SET installation_admin = TRUE WHERE id = 'carl'",
-            )
-            .await;
+        // Each new person joins `acme`.
+        install.sql("DELETE FROM members WHERE person = 'carl'").await;
         server.add_sign_in("carl", Some("carl")).await;
         server.add_agent("carl", "carl").await;
+        // Dora is as Carl, but the config does not name her: only Carl is an install admin.
+        server.add_person("dora", "dora@example.com").await;
+        install.sql("DELETE FROM members WHERE person = 'dora'").await;
+        server.add_sign_in("dora", Some("dora")).await;
         assert!(server.create_org(&address("beta"), "Beta", &carl).await.unwrap());
         let beta = server.org("beta").await.id;
         let address = Address::parse("finance").unwrap();
@@ -206,9 +205,15 @@ impl Two {
 /// The cookie of Carl, and that of Ana.
 const CARL: &str = "aula-session=carl";
 const ANAS: &str = "aula-session=ana";
+const DORAS: &str = "aula-session=dora";
+/// The link to the Install Admin Panel in the top bar of a page, there and not there: in JSON, and in the JSON of an HTML attribute.
+const PANEL: [[&str; 2]; 2] = [
+    [r#""installAdmin":true"#, r#""installAdmin":false"#],
+    ["&quot;installAdmin&quot;:true", "&quot;installAdmin&quot;:false"],
+];
 /// The rows of no organization. A new row here is a link that says nothing of an organization, so the test below does not ask for
 /// it: ADR 77 says why it has none.
-const OF_NO_ORG: [Name; 21] = [
+const OF_NO_ORG: [Name; 20] = [
     Name::ORGS,
     Name::CREATE_ORG,
     Name::SIGN_OUT,
@@ -224,12 +229,11 @@ const OF_NO_ORG: [Name; 21] = [
     Name::TOKEN,
     Name::MCP,
     Name::PLAYER_FILE,
-    Name::INSTALLATION_SETTINGS,
-    Name::INSTALLATION_ADMINS,
-    Name::INSTALLATION_ACTIVITY,
-    Name::SAVE_INSTALLATION_SETTINGS,
-    Name::ADD_INSTALLATION_ADMIN,
-    Name::REMOVE_INSTALLATION_ADMIN,
+    Name::INSTALL_SETTINGS,
+    Name::INSTALL_ORGS,
+    Name::INSTALL_PEOPLE,
+    Name::INSTALL_ACTIVITY,
+    Name::SAVE_INSTALL_SETTINGS,
 ];
 
 #[tokio::test(flavor = "multi_thread")]
@@ -267,6 +271,11 @@ async fn each_row_gives_a_person_only_what_is_in_their_organizations() {
                     assert!(known, "{path}: {answer:?}, {stranger:?}, {missing:?}");
                 }
             }
+            // An install admin gets what another person who is not a member gets. Only the menu of his profile has more.
+            let (carl, dora) = (asks(&acme, CARL, None).await, asks(&acme, DORAS, None).await);
+            let as_dora = carl.body.replace("carl@example.com", "dora@example.com");
+            let as_dora = PANEL.iter().fold(as_dora, |body, [on, off]| body.replace(on, off));
+            assert_eq!((carl.status, as_dora), (dora.status, dora.body), "{acme}");
             for (path, token) in [(&acme, "carl"), (&beta, "ana")] {
                 let wrong = asks(path, "", Some("wrong")).await;
                 assert_eq!(asks(path, "", Some(token)).await, wrong, "{path}: {token}");

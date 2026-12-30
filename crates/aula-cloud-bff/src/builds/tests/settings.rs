@@ -1,4 +1,4 @@
-//! A setting that an admin of the installation changes, in the two servers.
+//! A setting that an install admin changes, in the two servers.
 
 use std::fs;
 use std::path::Path;
@@ -39,18 +39,21 @@ async fn the_two_servers_use_a_change_with_no_restart() {
 
     let app = &install.server.config.app_url.url;
     let cookie = "aula-session=maria";
-    let page = install.http.get(format!("{app}/-/settings")).header("cookie", cookie);
+    let page = install.http.get(format!("{app}/-/install-admin-panel")).header("cookie", cookie);
     let page =
         page.header("x-inertia", "true").header("x-inertia-version", super::support::version());
     let page = page.send().await.unwrap().json::<serde_json::Value>().await.unwrap();
     let mut form = page["props"]["settings"].clone();
     form["maxProjectMediaMegabytes"] = json!("1");
     form["buildsPerPersonPerHour"] = json!("2");
-    let save = install.http.post(format!("{app}/-/actions/settings/save")).header("origin", app);
+    let save = install
+        .http
+        .post(format!("{app}/-/install-admin-panel/actions/settings/save"))
+        .header("origin", app);
     let save = save.header("cookie", cookie).header("x-inertia", "true").json(&form);
     let saved = save.send().await.unwrap();
     assert_eq!(saved.status(), StatusCode::SEE_OTHER);
-    assert_eq!(saved.headers()[header::LOCATION], "/-/settings");
+    assert_eq!(saved.headers()[header::LOCATION], "/-/install-admin-panel");
 
     // The git + build server.
     install.fakes.files.insert("more.txt".to_owned(), String::new());
@@ -60,7 +63,9 @@ async fn the_two_servers_use_a_change_with_no_restart() {
     assert_eq!(state, "Failed");
     assert!(error.contains("have more than 1 MB together"), "{error}");
     assert!(
-        error.contains("The page Installation settings has this limit: Media of a project."),
+        error.contains(
+            "The page Settings of the Install Admin Panel has this limit: Media of a project."
+        ),
         "{error}"
     );
     // The frontend server: it was the second build of the hour.

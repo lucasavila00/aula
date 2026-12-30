@@ -1,23 +1,22 @@
-//! The tab Settings of the installation: what an admin changes with no restart. `aula_cloud_store::settings` has the row.
+//! The page Settings of the Install Admin Panel: what an install admin changes with no restart. `aula_cloud_store::settings` has the row.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use aula_cloud_contract::{
-    AgentSetup, INSTALLATION_SETTINGS, InstallationSetting, InstallationSettingsErrors,
-    InstallationSettingsForm, InstallationSettingsProps, OrgChoice,
+    AgentSetup, INSTALL_SETTINGS, InstallSetting, InstallSettingsErrors, InstallSettingsForm,
+    InstallSettingsProps, OrgChoice,
 };
-use aula_cloud_store::installation_activity::{InstallationAction, record};
+use aula_cloud_store::install_activity::{InstallAction, record};
 use aula_cloud_store::orgs::{Org, OrgId};
 use aula_cloud_store::settings::Settings;
 use aula_contract::Dollars;
 use aula_inertia::{Reply, Request, page_again, redirect};
 
 use super::WebApp;
-use super::installation::bar_of_installation;
-use super::view::page_head;
+use super::install_admin_panel::{bar_of_install_admin_panel, head_of_install_admin_panel};
 use crate::answer::Failure;
-use crate::levels::InstallationAdmin;
+use crate::install_admin_panel::InstallAdmin;
 use crate::server::Server;
 
 /// The largest number of a field.
@@ -28,11 +27,11 @@ const CENT: Dollars = Dollars::of_micros(10_000);
 /// The page reads the database, not the memory of the server: another frontend server can have a newer change.
 pub async fn page(
     app: WebApp,
-    admin: InstallationAdmin,
+    admin: InstallAdmin,
     _: Request,
     (): (),
     (): (),
-) -> Result<InstallationSettingsProps, Reply> {
+) -> Result<InstallSettingsProps, Reply> {
     let server = &app.server;
     let settings = Settings::read(&server.store.database).await.map_err(Failure::from)?;
     let choice = |Org { id, name, address }: Org| OrgChoice {
@@ -40,9 +39,9 @@ pub async fn page(
         name,
         address: address.to_string(),
     };
-    Ok(InstallationSettingsProps {
-        bar: bar_of_installation(server, &admin),
-        head: page_head(&["Installation settings"]),
+    Ok(InstallSettingsProps {
+        bar: bar_of_install_admin_panel(server, &admin),
+        head: head_of_install_admin_panel("Settings"),
         settings: form_of(settings),
         orgs: server.all_orgs().await?.into_iter().map(choice).collect(),
     })
@@ -51,11 +50,11 @@ pub async fn page(
 /// Saves the settings. The page shows each field that is wrong, and then no setting changes.
 pub async fn save(
     app: WebApp,
-    admin: InstallationAdmin,
+    admin: InstallAdmin,
     _: Request,
-    form: InstallationSettingsForm,
+    form: InstallSettingsForm,
 ) -> Result<Reply, Reply> {
-    let back = INSTALLATION_SETTINGS.href(&(), &());
+    let back = INSTALL_SETTINGS.href(&(), &());
     let orgs = app.server.all_orgs().await?;
     match settings_of(form, &orgs) {
         Ok(settings) => {
@@ -67,8 +66,8 @@ pub async fn save(
 }
 
 /// The form with the values of `settings`.
-fn form_of(settings: Settings) -> InstallationSettingsForm {
-    InstallationSettingsForm {
+fn form_of(settings: Settings) -> InstallSettingsForm {
+    InstallSettingsForm {
         builds_per_person_per_hour: settings.builds_per_person_per_hour.to_string(),
         git_tokens_per_person_per_hour: settings.git_tokens_per_person_per_hour.to_string(),
         mcp_tool_calls_per_person_per_hour: settings.mcp_tool_calls_per_person_per_hour.to_string(),
@@ -86,11 +85,11 @@ fn form_of(settings: Settings) -> InstallationSettingsForm {
 
 /// The errors of a form, while it is read.
 #[derive(Default)]
-struct Errors(BTreeMap<InstallationSetting, String>);
+struct Errors(BTreeMap<InstallSetting, String>);
 
 impl Errors {
     /// The whole number of a field. A wrong one gives an error, and then the settings are not used.
-    fn count(&mut self, setting: InstallationSetting, text: &str) -> NonZeroU32 {
+    fn count(&mut self, setting: InstallSetting, text: &str) -> NonZeroU32 {
         let number = text.trim().parse::<NonZeroU32>().ok().filter(|number| number.get() <= MOST);
         number.unwrap_or_else(|| {
             self.0.insert(setting, "Type a whole number from 1 to 1,000,000.".to_owned());
@@ -99,7 +98,7 @@ impl Errors {
     }
 
     /// The dollars of a field, as [`Errors::count`].
-    fn dollars(&mut self, setting: InstallationSetting, text: &str) -> Dollars {
+    fn dollars(&mut self, setting: InstallSetting, text: &str) -> Dollars {
         let amount = Dollars::of_text(text.trim()).filter(|amount| *amount >= CENT);
         amount.unwrap_or_else(|| {
             self.0.insert(setting, "Type an amount from 0.01 to 1,000,000.".to_owned());
@@ -109,11 +108,8 @@ impl Errors {
 }
 
 /// The settings of a form, or the error of each wrong field.
-fn settings_of(
-    form: InstallationSettingsForm,
-    orgs: &[Org],
-) -> Result<Settings, InstallationSettingsErrors> {
-    use InstallationSetting as Of;
+fn settings_of(form: InstallSettingsForm, orgs: &[Org]) -> Result<Settings, InstallSettingsErrors> {
+    use InstallSetting as Of;
     let mut errors = Errors::default();
     let auto_join_org = form.auto_join_org.and_then(|id| {
         let org = orgs.iter().find(|org| org.id.key() == id);
@@ -149,7 +145,7 @@ fn settings_of(
         auto_join_org,
         agent_setups: form.agent_setups,
     };
-    if errors.0.is_empty() { Ok(settings) } else { Err(InstallationSettingsErrors(errors.0)) }
+    if errors.0.is_empty() { Ok(settings) } else { Err(InstallSettingsErrors(errors.0)) }
 }
 
 /// The value of a setting.
@@ -164,8 +160,8 @@ enum Value {
 }
 
 impl Value {
-    fn of(settings: &Settings, setting: InstallationSetting) -> Self {
-        use InstallationSetting as Of;
+    fn of(settings: &Settings, setting: InstallSetting) -> Self {
+        use InstallSetting as Of;
         match setting {
             Of::BuildsPerPersonPerHour => Self::Count(settings.builds_per_person_per_hour),
             Of::GitTokensPerPersonPerHour => Self::Count(settings.git_tokens_per_person_per_hour),
@@ -221,17 +217,17 @@ impl Server {
     /// other one in one minute.
     async fn save_settings(
         &self,
-        by: &InstallationAdmin,
+        by: &InstallAdmin,
         settings: Settings,
         orgs: &[Org],
     ) -> Result<(), Failure> {
         let mut change = self.store.database.begin().await?;
         let was = Settings::read(&mut *change).await?;
         settings.write(&mut change).await?;
-        for setting in InstallationSetting::ALL {
+        for setting in InstallSetting::ALL {
             let [was, became] = [&was, &settings].map(|of| Value::of(of, setting));
             if was != became {
-                let action = InstallationAction::SettingChanged {
+                let action = InstallAction::SettingChanged {
                     setting: setting.label().to_owned(),
                     was: was.text(orgs),
                     became: became.text(orgs),

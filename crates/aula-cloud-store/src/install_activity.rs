@@ -1,4 +1,4 @@
-//! The actions of the admins of the installation: the rows of the table `installation_activity`. Those in an organization are
+//! The actions of the install admins: the rows of the table `install_activity`. Those in an organization are
 //! in [`activity`](crate::activity).
 
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use crate::people::PersonId;
 /// Rows have each variant and its fields, with the rule of [`Action`](crate::activity::Action).
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum InstallationAction {
+pub enum InstallAction {
     /// A new value of a setting.
     SettingChanged {
         /// What people read of it, for example `Speech per day`.
@@ -22,26 +22,16 @@ pub enum InstallationAction {
         /// The new value.
         became: String,
     },
-    /// A person who is now an admin of the installation.
-    AdminAdded {
-        /// The email of the person.
-        email: String,
-    },
-    /// A person who is no longer an admin of the installation.
-    AdminRemoved {
-        /// The email of the person.
-        email: String,
-    },
 }
 
 /// Writes the row of an action of `by` on a page. `connection` is the transaction of the action.
 pub async fn record(
     connection: &mut PgConnection,
     by: &PersonId,
-    action: &InstallationAction,
+    action: &InstallAction,
 ) -> Result<()> {
     sqlx::query!(
-        "INSERT INTO installation_activity (at, person, action) VALUES (now(), $1, $2)",
+        "INSERT INTO install_activity (at, person, action) VALUES (now(), $1, $2)",
         by.key(),
         Json(action) as _,
     )

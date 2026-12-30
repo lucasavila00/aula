@@ -109,7 +109,8 @@ configs:
         "s3": { "endpointUrl": "http://s3:7070", "region": "us-east-1", "bucketName": "aula-cloud" },
         "oidcIssuerUrl": "http://127.0.0.1:8082/realms/aula",
         "oidcClientId": "aula-cloud",
-        "seedOrg": { "address": "acme", "name": "Acme", "orgAdminEmail": "alice@example.com", "installationAdminEmail": "alice@example.com" },
+        "installAdmins": ["alice@example.com"],
+        "seedOrg": { "address": "acme", "name": "Acme", "orgAdminEmail": "alice@example.com" },
         "gitBuildUrl": "http://127.0.0.1:8080",
         "cdnUrl": "https://aula.lucasavila.com",
       }
