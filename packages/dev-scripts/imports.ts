@@ -14,8 +14,17 @@ type Line = {
 
 /** The lines of the crates and the packages. `"all"` is a tool: it can use each package, and no line names it. */
 export const IMPORTS: Readonly<Record<string, Line | "all">> = {
+  "crates/aula-alloc": {
+    imports: [],
+  },
   "crates/aula-bench": {
-    imports: ["crates/aula-mobject", "crates/aula-render", "crates/aula-scene", "crates/aula-stage"],
+    imports: [
+      "crates/aula-alloc",
+      "crates/aula-mobject",
+      "crates/aula-render",
+      "crates/aula-scene",
+      "crates/aula-stage",
+    ],
   },
   "crates/aula-cdn": {
     imports: [],
@@ -132,6 +141,14 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   },
   "crates/aula-typescript": {
     imports: [],
+  },
+  "crates/aula-voice-g2p": {
+    imports: ["crates/aula-kernels"],
+    tests: ["crates/aula-alloc"],
+  },
+  "crates/aula-voice-tts": {
+    imports: ["crates/aula-kernels"],
+    tests: ["crates/aula-alloc"],
   },
   "crates/cached-dag": {
     imports: [],

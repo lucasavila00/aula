@@ -46,7 +46,10 @@ function withSpectrum(onnx: Uint8Array): Uint8Array {
 }
 
 const tokenizer: { model: { vocab: Readonly<Record<string, number>> } } = JSON.parse(
-  await readFile(new URL("../../dev-scripts/fixtures/kokoro-tokenizer.json", import.meta.url), "utf8"),
+  await readFile(
+    new URL("../../../crates/aula-voice-tts/tests/fixtures/kokoro-tokenizer.json", import.meta.url),
+    "utf8",
+  ),
 );
 const tokens = Array.from(PHONEMES, (symbol) => {
   const id = tokenizer.model.vocab[symbol];

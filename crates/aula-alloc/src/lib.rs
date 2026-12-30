@@ -1,4 +1,6 @@
-//! A global allocator that counts the allocations of the benchmark.
+//! A global allocator that counts the allocations of a program: how many, how many bytes, and the most bytes at the
+//! same time. The benchmark `aula-bench` shows the counts, and the tests of other crates use them to show that a hot
+//! path does not allocate.
 
 // The counter wraps the system allocator: the only unsafe code of the workspace.
 #![allow(unsafe_code)]
