@@ -24,7 +24,7 @@ export function ProjectSearch({
     onChange,
   } = usePageList(capabilities, { name: "Search projects and videos", views: ["active", "archived"] });
   const { projects: found, words } = searchProjects(projects, search.text);
-  // Only an admin gets archived projects. With none, there is nothing to choose.
+  // Only an organization admin gets archived projects. With none, there is nothing to choose.
   const hasArchived = projects.some(({ archived }) => archived != null);
   const value = hasArchived ? chosen : "active";
   const [active, archived] = [

@@ -4,8 +4,8 @@
   "appUrl": "https://videos.example.com",
   "oidcIssuerUrl": "https://auth.videos.example.com/realms/aula",
 
-  // Your email: you are the admin of the installation.
-  "installationAdmins": ["you@example.com"],
+  // Your email: you are an install admin.
+  "installAdmins": ["you@example.com"],
 
   // Your own organization, and your email again: you are its admin.
   "seedOrg": {

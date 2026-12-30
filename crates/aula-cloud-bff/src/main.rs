@@ -99,7 +99,7 @@ mod embed;
 mod git;
 mod git_build;
 mod grants;
-mod installation;
+mod install_admin_panel;
 mod issuer;
 mod issues;
 mod levels;

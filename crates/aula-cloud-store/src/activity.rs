@@ -47,7 +47,7 @@ pub fn platform(column: &str) -> Platform {
 
 /// One action, as the column `action` of `activity` has it in JSON. It has the names of the time of the
 /// action. The column `project` of `activity` is its field `project`. An action with no such field is of no
-/// project, and only an admin sees it.
+/// project, and only an organization admin sees it.
 ///
 /// Rows have each variant and its fields: none is removed, and a new name of one needs a migration of the rows. An action that needs
 /// other data gets a new variant, such as `ProjectRenamedV2`.
@@ -156,7 +156,7 @@ pub enum Action {
     CommentArchived(OnDraft),
     /// A new narration URL. Only an old row has this and the next one.
     NarrationUrlMade(OnNarrationUrl),
-    /// A narration URL that an admin expired.
+    /// A narration URL that an organization admin expired.
     NarrationUrlExpired(OnNarrationUrl),
 }
 

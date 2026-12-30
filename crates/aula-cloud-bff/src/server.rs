@@ -28,7 +28,7 @@ use crate::web_app;
 pub struct Server {
     /// What its config file says.
     pub config: Config,
-    /// The database, the bucket and the settings that an admin changes.
+    /// The database, the bucket and the settings that an install admin changes.
     pub store: Store,
     /// The organization of `seedOrg`.
     pub seed_org: OrgId,

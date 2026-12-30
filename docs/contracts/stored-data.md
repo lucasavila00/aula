@@ -157,7 +157,7 @@ The unique index `project_addresses_main` has `project` where `main` is 1: a pro
 
 ### `activity`
 
-One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an admin sees a row with no `project`. It shows the same action many times in a row on one day as one row.
+One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an organization admin sees a row with no `project`. It shows the same action many times in a row on one day as one row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -432,7 +432,7 @@ A message is written only while the draft is open. A new comment and a publish a
 
 ### `settings`
 
-One row: [the settings](../cloud/install.md#the-settings) that an admin of the installation changes. A new database has it. Each server reads it again each minute.
+One row: [the settings](../cloud/install.md#the-settings) that an install admin changes. A new database has it. Each server reads it again each minute.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -445,7 +445,7 @@ One row: [the settings](../cloud/install.md#the-settings) that an admin of the i
 | `auto_join_org` | `TEXT`, foreign key of `orgs` | Yes | The organization that each person joins at the sign-in. Null: none. |
 | `agent_setups` | `TEXT[]` | No | The ways to connect an agent, in the order of the web app: `claude` and `claudeTeam`, one or more. |
 
-### `installation_activity`
+### `install_activity`
 
 One row for each change of a setting. A row is never deleted.
 
@@ -453,8 +453,8 @@ One row for each change of a setting. A row is never deleted.
 | --- | --- | --- | --- |
 | `id` | `BIGINT`, primary key | No | A higher id is a newer action. |
 | `at` | `TIMESTAMPTZ` | No | The time of the action. |
-| `person` | `TEXT`, foreign key of `people` | No | The admin who did it. |
-| `action` | `JSONB` | No | An [`InstallationAction`](../../crates/aula-cloud-store/src/installation_activity.rs), serde JSON. |
+| `person` | `TEXT`, foreign key of `people` | No | The install admin who did it. |
+| `action` | `JSONB` | No | An [`InstallAction`](../../crates/aula-cloud-store/src/install_activity.rs), serde JSON. |
 
 ### `shared_config`
 

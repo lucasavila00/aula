@@ -15,9 +15,9 @@ pub fn address(text: &str) -> OrgAddress {
     OrgAddress::parse(text).unwrap()
 }
 
-/// The admin of the installation.
+/// The install admin.
 pub const MARIA: &str = "maria@example.com";
-/// Another admin of the installation, who is in no organization of the tests.
+/// Another install admin, who is in no organization of the tests.
 pub const CARL: &str = "carl@example.com";
 
 /// The organization of most tests, `acme`.

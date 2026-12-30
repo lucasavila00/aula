@@ -1,4 +1,4 @@
-//! The admin panel: the settings of the installation, its organizations, its people and its activity
+//! The Install Admin Panel: the settings of the install, its organizations, its people and its activity
 //! (`docs/adr/65-two-access-levels.md`). The config file names Maria and Carl. Ana is an admin of `acme`, and Bruno is a member.
 
 use std::future::pending;
@@ -13,10 +13,10 @@ use tokio::time::{sleep, timeout};
 use super::*;
 use crate::orgs::tests::{MARIA, address};
 
-const SETTINGS: &str = "/-/admin";
-const ORGS: &str = "/-/admin/organizations";
-const PEOPLE: &str = "/-/admin/people";
-const ACTIVITY: &str = "/-/admin/activity";
+const SETTINGS: &str = "/-/install-admin-panel";
+const ORGS: &str = "/-/install-admin-panel/organizations";
+const PEOPLE: &str = "/-/install-admin-panel/people";
+const ACTIVITY: &str = "/-/install-admin-panel/activity";
 
 /// The install, with Ana, Bruno and Maria.
 async fn install() -> Install {
@@ -30,7 +30,7 @@ async fn install() -> Install {
 impl Install {
     /// The answer to **Save** of the settings, for the person with the cookie `session`.
     async fn save(&self, session: &str, form: &Value) -> (StatusCode, Value) {
-        let request = Request::post("/-/admin/actions/settings/save")
+        let request = Request::post("/-/install-admin-panel/actions/settings/save")
             .header(header::HOST, "app.test")
             .header(header::ORIGIN, "http://app.test")
             .header(header::COOKIE, format!("aula-session={session}"))
@@ -52,7 +52,7 @@ impl Install {
         self.page_of("maria", SETTINGS).await.1["settings"].take()
     }
 
-    /// Each row of the activity of the installation: the person and the text.
+    /// Each row of the activity of the install: the person and the text.
     async fn log_rows(&self) -> Vec<(String, String)> {
         let (_, props) = self.page_of("maria", ACTIVITY).await;
         let rows = props["activity"]["items"].as_array().unwrap();
@@ -82,8 +82,8 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
         kept.follow(&other.store.database, Duration::from_millis(20), other.stopping.subscribe());
 
     let (component, props) = install.page_of("maria", SETTINGS).await;
-    assert_eq!(component, "InstallationSettings");
-    assert_eq!(props["bar"]["installationAdmin"], true);
+    assert_eq!(component, "InstallSettings");
+    assert_eq!(props["bar"]["installAdmin"], true);
     let form = &props["settings"];
     assert_eq!(
         (&form["buildsPerPersonPerHour"], &form["canCreateOrgs"]),
@@ -195,19 +195,19 @@ async fn only_the_people_of_the_config_file_open_the_admin_panel() {
         for path in [SETTINGS, ORGS, PEOPLE, ACTIVITY] {
             let (component, props) = install.page_of(person, path).await;
             assert_eq!(component, "Error", "{person} {path}");
-            assert_eq!(props["message"], "Only an admin of the installation can open this.");
+            assert_eq!(props["message"], "Only an install admin can open the Install Admin Panel.");
         }
         let (status, _) = install.save(person, &form).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{person}");
-        assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installationAdmin"], false);
+        assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installAdmin"], false);
     }
     assert_eq!(install.log_rows().await, []);
 
     // Each person of the list opens the panel. In an organization, they have only the level of a member.
     install.sign_in("carl").await;
     for person in ["maria", "carl"] {
-        assert_eq!(install.page_of(person, SETTINGS).await.0, "InstallationSettings");
-        assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installationAdmin"], true);
+        assert_eq!(install.page_of(person, SETTINGS).await.0, "InstallSettings");
+        assert_eq!(install.page_of(person, "/acme").await.1["bar"]["installAdmin"], true);
         assert_eq!(install.page_of(person, "/acme/people").await.0, "Error");
     }
 }
@@ -241,7 +241,7 @@ async fn the_admin_panel_lists_each_organization_and_each_person() {
         .await;
 
     let (component, props) = install.page_of("maria", ORGS).await;
-    assert_eq!(component, "InstallationOrgs");
+    assert_eq!(component, "InstallOrgs");
     let orgs =
         |props: &Value| cells(props, "orgs", &["name", "address", "members", "projects", "href"]);
     let acme = json!(["ACME", "acme", 3, 0, "/acme"]);
@@ -251,7 +251,7 @@ async fn the_admin_panel_lists_each_organization_and_each_person() {
     assert!(!props.to_string().to_lowercase().contains("secret"), "{props}");
 
     let (component, props) = install.page_of("maria", PEOPLE).await;
-    assert_eq!(component, "InstallationPeople");
+    assert_eq!(component, "InstallPeople");
     let people = |props: &Value| cells(props, "people", &["email", "orgs", "lastSignIn"]);
     let bruno = json!(["bruno@example.com", ["ACME"], null]);
     let of_ana = json!([ANA, ["ACME", "Beta", "Café"], "2026-12-18T14:05:00.000Z"]);
@@ -296,7 +296,7 @@ async fn the_admin_panel_lists_each_organization_and_each_person() {
 async fn another_list_in_the_config_file_names_other_admins() {
     let install = install().await;
     let mut config = install.config();
-    config.installation_admins = vec![ANA.to_owned()];
+    config.install_admins = vec![ANA.to_owned()];
     let next = web_app(install.folder.path(), OF_AULA);
     let next = Server::open(config, next).await.unwrap();
     let opens = async |person: &str| {
@@ -312,7 +312,7 @@ async fn another_list_in_the_config_file_names_other_admins() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_activity_of_the_installation_is_in_pages() {
+async fn the_activity_of_the_install_is_in_pages() {
     let install = install().await;
     let form = install.form().await;
     for builds in 11..23 {

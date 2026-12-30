@@ -313,7 +313,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await signInToApp(page);
     // The config file names the person. Each person then makes their own organization.
     await page.locator(".aula-top-bar").getByRole("button", { name: PERSON.user }).click();
-    await page.getByRole("menuitem", { name: "Admin panel" }).click();
+    await page.getByRole("menuitem", { name: "Install Admin Panel" }).click();
     await page.getByRole("switch", { name: "People can make organizations" }).click();
     // A wrong value shows its error at the field, and nothing changes.
     const file = page.getByRole("textbox", { name: "Largest file in a push" });
@@ -324,7 +324,7 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     await act(person, "/actions/org/create", { address: ORG, name: "Bia" });
-    // The admin panel has the new organization, and the time of the sign-in.
+    // The Install Admin Panel has the new organization, and the time of the sign-in.
     await page.getByRole("tab", { name: "Organizations" }).click();
     await page.getByRole("searchbox", { name: "Search organizations" }).fill(ORG);
     await expect(page.getByRole("link", { name: "Bia", exact: true })).toHaveAttribute("href", `/${ORG}`);

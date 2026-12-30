@@ -70,13 +70,17 @@ impl Member {
     /// `Err` is the answer 403, with a text for the right.
     pub fn allow(&self, right: Right) -> Result<Allowed, Reply> {
         let refusal = match right {
-            Right::ArchiveProject => "Only an admin can archive a project.",
-            Right::ChangeVisibility => "Only an admin can change who watches a project.",
-            Right::ChangeLevels => "Only an admin can see the people and change a level.",
+            Right::ArchiveProject => "Only an organization admin can archive a project.",
+            Right::ChangeVisibility => {
+                "Only an organization admin can change who watches a project."
+            }
+            Right::ChangeLevels => {
+                "Only an organization admin can see the people and change a level."
+            }
             Right::RenameOrg if self.in_seed_org => {
                 "The config of the server gives this organization its name and its address."
             }
-            Right::RenameOrg => "Only an admin can rename the organization.",
+            Right::RenameOrg => "Only an organization admin can rename the organization.",
         };
         if !self.has(right) {
             return Err(failure(StatusCode::FORBIDDEN, refusal));

@@ -56,7 +56,7 @@ mod downloads;
 mod faults;
 mod git;
 mod home_lists;
-mod installation;
+mod install_admin_panel;
 mod link_ids;
 mod narration;
 mod narration_urls;
@@ -103,7 +103,7 @@ fn config(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Config 
         oidc_issuer_url: "http://issuer.test".to_owned(),
         oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
-        installation_admins: vec![MARIA.to_owned(), CARL.to_owned()],
+        install_admins: vec![MARIA.to_owned(), CARL.to_owned()],
         seed_org: seed(),
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
@@ -2721,12 +2721,12 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     // Only an admin sees the people.
     let (_, props) = install.page("/acme/people").await;
     assert_eq!(props["people"]["items"], json!([ana(true), bruno("write", &json!(null))]));
-    let no_people = "Only an admin can see the people and change a level.";
+    let no_people = "Only an organization admin can see the people and change a level.";
     let (component, props) = install.page_of("bruno", "/acme/people").await;
     let said = (&*component, &props["status"], &props["message"]);
     assert_eq!(said, ("Error", &json!(403), &json!(no_people)));
     refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_people);
-    let no_archive = "Only an admin can archive a project.";
+    let no_archive = "Only an organization admin can archive a project.";
     let finance = json!({ "address": "finance" });
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
 
