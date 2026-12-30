@@ -27,7 +27,7 @@ const MAX_MEMORY: u64 = 4 << 30;
 /// The most time of a wait for a line of the log or for a message.
 const SOON: Duration = Duration::from_secs(5);
 
-/// The code on stdin is a comment with the name of the function that runs. `SCENE` is a scene file.
+/// The default export of the code on stdin is the name of the function that runs. `SCENE` is a scene file.
 const COMMANDS: &str = "
     const { setTimeout } = globalThis;
     const error = { severity: 'error', message: 'no picture', stack: [], related: [] };
@@ -41,7 +41,7 @@ const COMMANDS: &str = "
         floods: () => { for (;;) console.log('a'.repeat(1e5)); },
     };
     export const provided = {};
-    export const drawing = ({ code }) => commands[/\\w+/.exec(code.text)[0]]();";
+    export const drawing = async ({ file }, host) => commands[(await host.project.load(file)).default]();";
 
 /// The program of the commands.
 fn program() -> String {
@@ -162,7 +162,7 @@ impl Served {
                 })
                 .into(),
             umask,
-            stdin: Some(format!("// {name}")),
+            stdin: Some(format!("export default '{name}';")),
             sandbox: false,
             max_memory: MAX_MEMORY,
             speech_requests_at_once: NonZeroU32::MIN,
