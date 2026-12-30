@@ -165,11 +165,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
-    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-music-library picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults. The page reads its types, so it writes them with aula-typescript.",
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-music-library picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults. The page plays clips, and aula-media says which files are clips. The page reads its types, so it writes them with aula-typescript.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
       "crates/aula-diagnostic",
+      "crates/aula-media",
       "crates/aula-music-library",
       "crates/aula-sound",
       "crates/aula-typescript",

@@ -7,8 +7,8 @@ where its bytes come from, the HTML of each page (its title, its head, its langu
 data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
 of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files
 that a site has and the place of each. It also diffs the snapshots of two builds (`snapshot`), for aula-cloud, and writes
-the page of the sounds of `aula speak` and `aula music`. TypeScript has the types of a site from this crate
-(`src/bin/typescript.rs`).
+the page of the sounds of `aula speak` and `aula music`. TypeScript has the types of a site from this crate, and the
+constants that a page or a build script reads (`src/bin/typescript.rs`).
 
 It is a separate crate because every file and every path of a site is made here and only here.
 The CLI reads the built page, gives it here with what its project says (`site_files`), and writes

@@ -11,7 +11,7 @@ use aula_cloud_contract::{
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::stored::file_key;
 use aula_contract::Start;
-use aula_site::{View, content_type};
+use aula_site::{ViewName, content_type};
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -212,7 +212,7 @@ pub fn not_found() -> Response {
 
 /// The `localId` of the video whose page is at `path` of a site: a view of the video.
 pub fn page_of(path: &str) -> Option<&str> {
-    let folders = View::ALL.map(|view| format!("/{}", view.folder()));
+    let folders = ViewName::ALL.map(|view| format!("/{}", view.folder()));
     let mut videos = folders.iter().filter_map(|folder| path.strip_suffix(folder.as_str()));
     videos.find(|video| !video.contains('/'))
 }

@@ -9,6 +9,7 @@
 import {
   type Asset,
   AulaError,
+  DEFAULT_VOICES,
   error,
   importUserModule,
   type Location,
@@ -17,7 +18,6 @@ import {
   propertyOf,
 } from "aula-engine";
 import { type AulaChapter, isAulaChapter, type Weight } from "./engine.ts";
-import { runDefaultVoice } from "./run-engine.ts";
 import type { Rule } from "./rules.ts";
 import { theme as defaultTheme, mergeTheme, mergeThemeFiles, type Theme, type ThemeFile, type Track } from "./theme.ts";
 
@@ -223,7 +223,7 @@ function checkRules(theme: Theme, files: readonly ThemeFile[]): void {
 
 /** The video of `inputs`. */
 export function resolveVideo({ seed, themes, ...video }: VideoInputs): LazyVideo {
-  const narrator = { narration: { narrator: runDefaultVoice(video.language) } };
+  const narrator = { narration: { narrator: DEFAULT_VOICES[video.language] } };
   const theme = mergeThemeFiles(mergeTheme(defaultTheme, narrator), themes);
   checkRules(theme, themes);
   return { ...video, theme, music: seed == null ? false : { seed, track: theme.music.track } };

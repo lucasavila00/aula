@@ -4,11 +4,8 @@
 // `aula build --copy-cdn` (build-sites.ts), so it serves them from its own `aula-cdn/`. The build fills the asset cache with the product's
 // download, and the page loads each file with its own code.
 
-import { getEngine } from "aula-engine";
-import { pageEngine, voiceFiles } from "aula-engine/test";
-
-/** The origin of aula's host, from the engine. */
-export const HOSTED_ORIGIN = getEngine(await pageEngine()).site.hostedOrigin();
+import { HOSTED_ORIGIN } from "aula-engine/site";
+import { voiceFiles } from "aula-engine/test";
 
 /** The weight file of the English voice: the sites of the tests are English. */
 export const ENGLISH_WEIGHTS = voiceFiles("en").weights;

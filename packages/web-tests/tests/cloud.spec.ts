@@ -52,7 +52,7 @@ import { wrongHashes } from "checkout-program/hashed-names";
 import { copiedFixture, FIXTURES } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
 import { expectNarrator, press } from "../controls.ts";
-import { HOSTED_ORIGIN } from "../hosts.ts";
+import { HOSTED_ORIGIN } from "aula-engine/site";
 import { plays } from "../host-page.ts";
 import { rpc, showInHost } from "../mcp-host.ts";
 import { FIXTURES_SITE } from "../sites.ts";
@@ -1859,7 +1859,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         "cross-origin-resource-policy": "same-origin",
       });
     }
-    expect(await wrongHashes(served)).toEqual([]);
+    expect(wrongHashes(served)).toEqual([]);
     // Nobody keeps a page of the web app.
     const homePage = await fetch(ORG, { headers: { Cookie: `aula-session=${session}` } });
     expect(homePage.headers.get("cache-control")).toBe("private, no-store");

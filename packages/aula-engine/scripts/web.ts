@@ -3,15 +3,13 @@
 // (aula-storybook/vite.config.ts). They are the React Compiler plugin (ADR 35) and the names of the
 // built files (ADR 44). The one Tailwind entry of the repository is packages/aula-ui/src/app.css
 // (#2156).
-import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 
 import babel from "@rolldown/plugin-babel";
 import reactCompilerPlugin from "babel-plugin-react-compiler";
 
-import { getEngine } from "../src/load.ts";
-import { pageEngine } from "../test/page-engine.ts";
+import { contentOf, namedFiles } from "./bundled-names.ts";
 
 /** The React Compiler plugin of a Vite build: it compiles every `.ts` and `.tsx` file under
  * `packages/`, so a new React file or package needs no change here. It skips `node_modules` and
@@ -37,8 +35,7 @@ const replaced = (text: string, names: ReadonlyMap<string, string>): string =>
   [...names].reduce((next, [before, after]) => next.replaceAll(before, after), text);
 
 /** Gives each file that a build wrote in `folder` the hash of its content in its name, and puts the
- * last names in each file that names one: `named-files` of the engine gives a file its name after
- * each file that it names. The build must give each file the name `<name>-[hash].<ext>`: that hash
+ * last names in each file that names one (`namedFiles`). The build must give each file the name `<name>-[hash].<ext>`: that hash
  * is not of the last bytes. `slots` gives the name that the build wrote for a text of the code.
  * `readers` are the other files that name files of `folder` (the pages, the manifest). Gives the
  * last name of each file (without its folder), by the name that the build wrote. */
@@ -55,16 +52,12 @@ export async function nameFiles(
     .toSorted();
   const bundled = await Promise.all(
     paths.map(async (path) => {
-      const bytes = await fs.readFile(join(folder, path));
-      const content = /\.(js|css|json)$/.test(path)
-        ? { tag: "text" as const, val: replaced(bytes.toString("utf8"), slots) }
-        : { tag: "sha256" as const, val: createHash("sha256").update(bytes).digest("hex") };
-      return { path, content };
+      const content = contentOf(path, await fs.readFile(join(folder, path)));
+      return { path, content: typeof content === "string" ? replaced(content, slots) : content };
     }),
   );
   const names = new Map<string, string>();
-  const named = getEngine(await pageEngine()).site.namedFiles(bundled);
-  for (const [index, { path, text }] of named.entries()) {
+  for (const [index, { path, text }] of namedFiles(bundled).entries()) {
     const before = paths[index] ?? "";
     names.set(basename(before), basename(path));
     await fs.rename(join(folder, before), join(folder, path));

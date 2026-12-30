@@ -6,8 +6,8 @@
 import { link, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { getEngine } from "aula-engine";
-import { ASSET_CACHE, pageEngine, silentSpeech, storedSpeech } from "aula-engine/test";
+import { HOSTED_ORIGIN } from "aula-engine/site";
+import { ASSET_CACHE, silentSpeech, storedSpeech } from "aula-engine/test";
 
 import { installedProject } from "checkout-program/copied-fixture";
 import { serverVoices, SPEECH_COST, speechWav } from "checkout-program/speech-wav";
@@ -44,7 +44,6 @@ export async function buildHosted(
   seconds: number,
   aula: Aula,
 ): Promise<string | null | undefined> {
-  const { site: hosts } = getEngine(await pageEngine());
   await rm(site, { recursive: true, force: true });
   const project = join(site, "project");
   await installedProject(fixtures, project);
@@ -55,7 +54,7 @@ export async function buildHosted(
     if (request.url === "/voices") response.end(serverVoices());
     else response.writeHead(200, SPEECH_COST).end(speechWav("a sentence"));
   });
-  const options = ["--speech-server", server.url, "--language", "en", "--cloud", hosts.hostedOrigin()];
+  const options = ["--speech-server", server.url, "--language", "en", "--cloud", HOSTED_ORIGIN];
   const build = async (): Promise<string | null | undefined> => {
     await rm(videosOf(site), { recursive: true, force: true });
     return aula(project, ["build-cloud", videosOf(site), ...options], { AULA_CACHE: cache });
