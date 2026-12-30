@@ -557,7 +557,8 @@ mod tests {
     #[test]
     fn a_png_and_an_svg_of_the_same_picture_with_the_same_draws_have_the_same_plan() {
         let svg = Player::of(&moving(LOGO, "image/svg+xml", (80, 40), 2.0)).expect("loads");
-        let drawn = aula_scene::svg::rasterize(&aula_scene::svg::parse(LOGO).unwrap(), (320, 160));
+        let drawn =
+            aula_texture::svg::rasterize(&aula_texture::svg::parse(LOGO).unwrap(), (320, 160));
         let mut big = Pixmap::new(320, 160);
         big.data_as_u8_slice_mut().copy_from_slice(drawn.data());
         let png = big.into_png().expect("encodes");
@@ -588,7 +589,7 @@ mod tests {
     #[test]
     fn an_svg_at_scale_4_is_an_exact_rasterization_at_that_size() {
         // The diagram at 4 times its size, at its place: the frame is resvg's picture at that size.
-        let tree = aula_scene::svg::parse(DIAGRAM).unwrap();
+        let tree = aula_texture::svg::parse(DIAGRAM).unwrap();
         let size = tree.size();
         let own = (size.width() as u32, size.height() as u32);
         let frame = (own.0 * 4, own.1 * 4);
@@ -596,7 +597,7 @@ mod tests {
             .expect("loads")
             .frame(0)
             .to_vec();
-        let exact = aula_scene::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
+        let exact = aula_texture::svg::rasterize(&tree, (frame.0 as u16, frame.1 as u16));
         // The exact picture over the black frame.
         let over: Vec<u8> =
             exact.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2], 255]).collect();

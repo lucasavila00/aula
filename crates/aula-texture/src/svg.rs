@@ -1,7 +1,6 @@
-//! The SVG pictures of a scene (`m.Image("logo.svg")`), with the feature `svg`. An SVG file is
-//! one picture. The engine parses it when `m.Image` makes it, so `aula check` reports a file
-//! that resvg cannot draw, and the textures of the pictures (crates/aula-texture) draw it with
-//! resvg at their size, with the same parser.
+//! The SVG pictures of a scene (`m.Image("logo.svg")`). An SVG file is one picture. The engine
+//! parses it when `m.Image` makes it, so `aula check` reports a file that resvg cannot draw. The
+//! textures draw it with resvg at their size, with the same parser.
 
 pub use resvg::tiny_skia::Pixmap;
 pub use resvg::usvg::Tree;

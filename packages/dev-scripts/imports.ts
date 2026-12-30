@@ -88,7 +88,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-render": {
-    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame, and draws an SVG file. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one, to have a scene to draw (aula-stage).",
+    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one, to have a scene to draw (aula-stage).",
     imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-texture"],
     tests: ["crates/aula-stage"],
   },
@@ -99,6 +99,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
     imports: [],
+  },
+  "crates/aula-texture": {
+    why: "It reads the picture files of a scene, SVG too, and gives their pixels at the size on the screen, for the player and for the export. The scene has the largest size at which each picture shows, and aula-scene reads it: a picture is then made one time, before playback. A smaller picture is the mean of the pixels in linear light. aula-mobject has the colours of aula, with the change from sRGB to linear light that the contrast of a text uses too.",
+    imports: ["crates/aula-mobject", "crates/aula-scene"],
   },
   "crates/aula-typescript": {
     why: "It writes Rust types as a TypeScript file. Each crate with such types gives them to it in a small program of its own. If it named these crates, no crate could write its types without all the others.",
