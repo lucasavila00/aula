@@ -19,14 +19,14 @@ const here = (): number => {
   return Number(line ?? 0);
 };
 
-const FIXTURE = new URL("../../../fixtures/embed-clip/", import.meta.url);
-const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
+const example = (name: string): Uint8Array =>
+  new Uint8Array(readFileSync(new URL(`fixtures/${name}`, import.meta.url)));
 
 /** The files of the host, by their names. */
 const files = new Map<string, Uint8Array>([
-  ["clips/demo.mp4", example("clips/demo.mp4")],
-  ["samples/tone.wav", example("samples/tone.wav")],
-  ["samples/tone.png", example("samples/tone.png")],
+  ["clips/demo.mp4", example("demo.mp4")],
+  ["samples/tone.wav", example("tone.wav")],
+  ["samples/tone.png", example("tone.png")],
   ["clips/cut.mp4", new Uint8Array(8)],
   ["notes.txt", new TextEncoder().encode("not a clip")],
 ]);

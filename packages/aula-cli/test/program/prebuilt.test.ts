@@ -11,11 +11,11 @@ import { expect, test } from "vitest";
 import { wrongHashes } from "checkout-program/hashed-names";
 import { decodePng } from "checkout-program/png";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { AS_ROOT, SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "checkout-program/run";
+import { AS_ROOT, SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "checkout-program/run";
 
 /** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
 async function liveFiles(): Promise<string[]> {
-  const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");
+  const list = new URL(import.meta.resolve("@beff/aula-player/site/.player.json"));
   const { live }: { live: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
   return live;
 }
@@ -229,7 +229,7 @@ test(
   async () => {
     await using made = await narrating();
     // Two chapters show one picture.
-    const picture = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
+    const picture = await fs.readFile(new URL(import.meta.resolve("fixture-videos/image-scene/pictures/photo.png")));
     await fs.writeFile(path.join(made.cwd, "photo.png"), picture);
     const chapter = await fs.readFile(path.join(made.cwd, "a-cup-shrinks.ts"), "utf8");
     const shows = `import photo from "./photo.png";\n${chapter.replace("s.play(m.Grow", "s.add(m.Image(photo, { height: 1 }).moveTo([-4, -2]));\n      s.play(m.Grow")}`;
@@ -244,7 +244,10 @@ test(
         .replace(/^ {4}\}\),$/m, "    }),\n    say`A tone plays.`,\n    embed`a tone plays`(tone, { image: green }),"),
     );
     for (const file of ["tone.wav", "tone.png"]) {
-      await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples", file), path.join(made.cwd, file));
+      await fs.copyFile(
+        new URL(import.meta.resolve(`fixture-videos/embed-clip/samples/${file}`)),
+        path.join(made.cwd, file),
+      );
     }
     const json = path.join(made.cwd, "aula.json");
     const text = await fs.readFile(json, "utf8");

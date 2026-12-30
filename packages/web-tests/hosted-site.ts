@@ -36,7 +36,7 @@ async function shareHosted(to: string): Promise<void> {
   }
 }
 
-/** Makes the folder `site` of a host with the videos of the project `fixtures` of this repository: a word takes `seconds`. It
+/** Makes the folder `site` of a host with the videos of the project in the folder `fixtures`: a word takes `seconds`. It
  * gives null, or the reason of a failure. */
 export async function buildHosted(
   fixtures: string,

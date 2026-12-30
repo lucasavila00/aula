@@ -38,7 +38,6 @@ use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
-use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::RunVideo;
 use aula_site::stems;
@@ -317,7 +316,7 @@ impl Checking {
             let ListedVideo { local_id, narrator, prebuilt_voices } = listed;
             let place = &self.project.video(local_id).map_err(problems)?.place;
             let voices =
-                catalog::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
+                aula_voices::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
             loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
             Ok(loaded)
         };

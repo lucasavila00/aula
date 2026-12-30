@@ -1,4 +1,4 @@
-// Writes the output of ONNX Runtime that crates/aula-site/tests/voice_releases.rs compares the engine with:
+// Writes the output of ONNX Runtime that crates/aula-voices/tests/voice_releases.rs compares the engine with:
 // `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the English
 // voice, commit the new file and delete the old one:
 //
@@ -93,5 +93,5 @@ if (!(audio instanceof Float32Array) || !(durations instanceof BigInt64Array) ||
 const lengths = Array.from(durations, Number);
 const hop = audio.length / lengths.reduce((sum, frames) => sum + frames, 0);
 const values = [ids.length, ...ids, ...lengths, ...levels(spectrum, hop), ...audio];
-const file = new URL(`../../../crates/aula-site/tests/${RELEASE}.f32`, import.meta.url);
+const file = new URL(`../../../crates/aula-voices/tests/${RELEASE}.f32`, import.meta.url);
 await writeFile(file, new Uint8Array(Float32Array.from(values).buffer));

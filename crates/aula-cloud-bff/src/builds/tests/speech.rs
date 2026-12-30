@@ -2,7 +2,7 @@
 
 use aula_cloud_contract::Right;
 use aula_contract::{ServerVoice, ServerVoices, WordSounds};
-use aula_site::catalog::own_voices;
+use aula_voices::own_voices;
 
 use aula_cloud_store::tasks::TaskId;
 use chrono::Utc;

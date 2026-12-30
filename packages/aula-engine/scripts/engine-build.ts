@@ -8,10 +8,10 @@
 // generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
 // of five crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts,
-// crates/aula-site gives generated/site.ts, crates/aula-narration gives generated/narration.ts, crates/aula-check gives generated/check.ts, and crates/aula-cloud-contract gives packages/aula-cloud-client/src/generated/contract.ts. Beff then makes the
+// crates/aula-site gives generated/site.ts, crates/aula-narration gives generated/narration.ts, crates/aula-check gives generated/check.ts, and crates/aula-cloud-contract gives generated/cloud-contract.txt, which aula-cloud-client copies (its scripts/contract.ts). Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
-// texts of the Rust crates in the wasm files: generated/rust-crates-LICENSES.txt
-// (rust-licenses.ts).
+// texts of the Rust crates in the wasm files, generated/rust-crates-LICENSES.txt
+// (rust-licenses.ts), and the files of the crates that another package reads (built-files.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
 import { spawnSync } from "node:child_process";
@@ -20,14 +20,15 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { COMPONENT_OUTPUTS } from "./components.ts";
+import { copyCrateFiles } from "./built-files.ts";
+import { COMPONENTS } from "./components.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The folder of the engine component. */
-const ENGINE = join(ROOT, COMPONENT_OUTPUTS.engine);
+const ENGINE = join(ROOT, COMPONENTS);
 
 // No path of the build machine in the shipped wasm (the panic locations): the crates of the
 // registry, of the checkout and of the standard library (its sources, when the toolchain has the
@@ -493,9 +494,7 @@ function writeTypes(): void {
   writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
   writeFileSync(join(ENGINE, "narration.ts"), printed("aula-narration", "narration-types"));
   writeFileSync(join(ENGINE, "check.ts"), printed("aula-check", "check-types"));
-  const cloud = join(ROOT, COMPONENT_OUTPUTS.cloud);
-  mkdirSync(cloud, { recursive: true });
-  writeFileSync(join(cloud, "contract.ts"), printed("aula-cloud-contract", "aula-cloud-contract"));
+  writeFileSync(join(ENGINE, "cloud-contract.txt"), printed("aula-cloud-contract", "aula-cloud-contract"));
   const beff = spawnSync(join(ROOT, "node_modules/.bin/beff"), ["-p", "beff.json"], {
     cwd: join(ROOT, "packages/aula-engine"),
     stdio: "inherit",
@@ -510,3 +509,4 @@ writeTypes();
 buildCoreModules();
 // The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);
+copyCrateFiles(ROOT);

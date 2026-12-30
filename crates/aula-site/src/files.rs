@@ -7,20 +7,21 @@
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
 use crate::markdown;
+use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
-use aula_contract::{MIX_FOLDER, PinnedFile, PlayerVideo};
+use aula_contract::{MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
 use aula_diagnostic::Diagnostic;
+use aula_voices::voice_files;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
-use crate::catalog::{self, NarrationLanguage};
 use crate::code::sha256;
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, bed_mix};
 use crate::stems;
-use crate::{HostedFile, SiteOptions, hosted_file, site_paths};
+use crate::{SiteOptions, site_paths};
 
 /// Where the bytes of a file of a site come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -253,7 +254,7 @@ fn hosted_files(
     projects: &[SiteSourceVideo],
     language: NarrationLanguage,
 ) -> Result<(Vec<PinnedFile>, PinnedFile), Diagnostic> {
-    let mut files = catalog::voice_files(language);
+    let mut files = voice_files(language);
     let weights = files.first().cloned().ok_or_else(|| {
         Diagnostic::error(format!("the default voice of {} has no weight file", language.tag()))
             .code("site-page")

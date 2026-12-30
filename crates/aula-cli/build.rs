@@ -1,5 +1,5 @@
-//! Lists the files of `dist/` for `src/release.rs`, and gives the program the commit of its build and the version of the
-//! TypeScript next to it. A build with no `dist/` or no git is an error.
+//! Lists the files of the release for `src/release.rs`, and gives the program the commit of its build and the version of the
+//! TypeScript next to it. A build with no such files or no git is an error.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -15,21 +15,24 @@ fn main() {
     }
 }
 
-/// Writes `files.rs`: the path of each file in `dist/`, and its bytes.
+/// Writes `files.rs`: the path of each file of the release, and its bytes.
 fn files() -> Result<(), String> {
-    println!("cargo::rerun-if-changed=dist");
-    let dist = Path::new(&variable("CARGO_MANIFEST_DIR")).join("dist");
+    let release =
+        Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/release");
+    println!("cargo::rerun-if-changed={}", release.display());
     // `build:bare` writes this file last.
-    if !dist.join("package.json").is_file() {
-        let dist = dist.display();
-        return Err(format!("{dist} does not have the JavaScript of aula: run `pnpm build:bare`"));
+    if !release.join("package.json").is_file() {
+        let release = release.display();
+        return Err(format!(
+            "{release} does not have the JavaScript of aula: run `pnpm build:bare`"
+        ));
     }
     let mut found = Vec::new();
-    walk(&dist, &mut found).map_err(|error| format!("{}: {error}", dist.display()))?;
+    walk(&release, &mut found).map_err(|error| format!("{}: {error}", release.display()))?;
     found.sort();
     let mut table = format!("static FILES: [(&str, &[u8]); {}] = [\n", found.len());
     for file in &found {
-        let name = file.strip_prefix(&dist).expect("a file of the folder");
+        let name = file.strip_prefix(&release).expect("a file of the folder");
         writeln!(table, "    ({name:?}, include_bytes!({file:?})),").expect("a text grows");
     }
     table.push_str("];\n");

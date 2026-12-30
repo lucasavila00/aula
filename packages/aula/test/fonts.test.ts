@@ -1,6 +1,6 @@
 // Fonts: the font files of a theme (`theme.picture.fonts`), the `font` option of `m.Text` and
 // the theme's `headingFont`, `bodyFont` and `monoFont`. The font files are the subsets of Noto Serif in
-// `fixtures/video-fonts/fonts/` (SIL OFL, `OFL.txt` beside them).
+// `test/fixtures/` (SIL OFL, `OFL.txt` beside them).
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -32,7 +32,7 @@ import { pageEngine } from "aula-engine/test";
 /** The root bag of the tests. */
 const tested = await pageEngine();
 
-const FONTS = new URL("../../../fixtures/video-fonts/fonts/", import.meta.url);
+const FONTS = new URL("fixtures/", import.meta.url);
 const fontFile = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FONTS)));
 
 /** The files of the host, by their names. */

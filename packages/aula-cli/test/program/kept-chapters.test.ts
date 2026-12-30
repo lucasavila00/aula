@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aulaJson, ONE } from "checkout-program/aula-json";
-import { aula, cachesWith, type Ran, ROOT, temporary, writeFiles } from "checkout-program/run";
+import { aula, cachesWith, type Ran, temporary, writeFiles } from "checkout-program/run";
 import { CHAPTER, NO_THEME, thumbnailWith } from "checkout-program/written";
 
 const newCache = await cachesWith("en");
@@ -105,11 +105,11 @@ export default AulaChapter({
 const themeText = (version: number, font: string): string =>
   `${font}export default { picture: { ${font === "" ? "accent" : 'bodyFont: "Own", fonts: [{ family: "Own", file: own }], ink'}: "#ffff${(16 + version).toString(16)}" } };\n`;
 
-const bytesOf = (file: string): Promise<Buffer> => fs.readFile(path.join(ROOT, "fixtures", file));
-const REGULAR = await bytesOf("video-fonts/fonts/NotoSerif-Regular.ttf");
-const BOLD = await bytesOf("video-fonts/fonts/NotoSerif-Bold.ttf");
-const PHOTO = await bytesOf("image-scene/pictures/photo.png");
-const GREEN = await bytesOf("embed-clip/samples/tone.png");
+const bytesOf = (file: string): Promise<Buffer> => fs.readFile(new URL(file));
+const REGULAR = await bytesOf(import.meta.resolve("fixture-videos/video-fonts/fonts/NotoSerif-Regular.ttf"));
+const BOLD = await bytesOf(import.meta.resolve("fixture-videos/video-fonts/fonts/NotoSerif-Bold.ttf"));
+const PHOTO = await bytesOf(import.meta.resolve("fixture-videos/image-scene/pictures/photo.png"));
+const GREEN = await bytesOf(import.meta.resolve("fixture-videos/embed-clip/samples/tone.png"));
 
 /** The text of the `aula.json` of `videos`, with one value on each line. */
 const jsonOf = (videos: readonly Video[]): string => {

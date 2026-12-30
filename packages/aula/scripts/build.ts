@@ -113,22 +113,18 @@ function exportAllTypes(index: string): void {
 }
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
-const ENGINE = join(PACKAGE, "../aula-engine");
 const DIST = join(PACKAGE, "dist");
 
-for (const folder of [DIST, join(ENGINE, "dist")]) rmSync(folder, { recursive: true, force: true });
+rmSync(DIST, { recursive: true, force: true });
 
-execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: ENGINE, stdio: "inherit" });
-// tsc does not copy the declarations that jco generates.
-cpSync(join(ENGINE, "src/generated"), join(ENGINE, "dist/generated"), {
-  recursive: true,
-  filter: (from) => statSync(from).isDirectory() || from.endsWith(".d.ts"),
-});
+execFileSync("pnpm", ["--filter", "aula-engine", "build:types"], { cwd: PACKAGE, stdio: "inherit" });
+/** The folder of the declarations of aula-engine. */
+const ENGINE_TYPES = dirname(fileURLToPath(import.meta.resolve("aula-engine/types")));
 
 // One .d.ts for each module of src/ (tsc), and the declarations of aula-engine
 // in dist/engine/, which the "aula-engine" imports name.
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
-cpSync(join(ENGINE, "dist"), join(DIST, "engine"), { recursive: true });
+cpSync(ENGINE_TYPES, join(DIST, "engine"), { recursive: true });
 for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
   const at = join(DIST, file);

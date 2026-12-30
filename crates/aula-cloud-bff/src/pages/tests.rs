@@ -10,7 +10,8 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
-use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
+use aula_cloud_git_values::{CommitId, RepositoryId};
+use aula_cloud_s2s_contract::OneCommit;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Project, ProjectId, lock};

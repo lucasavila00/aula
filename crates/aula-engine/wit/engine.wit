@@ -39,7 +39,7 @@ interface types {
   /// One `say`: the next words of the narration. `text` is as written (the screen, the word
   /// times, the script), and `parts` are its parts, which the narrator reads (`aula-narration`).
   record say { place: location, text: string, parts: list<say-part> }
-  /// A narration language (the registry of crates/aula-site): `en` (British and American
+  /// A narration language (the table of crates/aula-voices): `en` (British and American
   /// English), `pt-BR` (Brazilian Portuguese) and `es` (Spanish). Every call that reads a `say`
   /// or a cue takes it.
   enum narration-language { en, pt-BR, es }

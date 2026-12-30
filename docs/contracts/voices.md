@@ -19,7 +19,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 
 ## The voice id
 
-- A voice of the family `aula` is of aula. Its row is in the catalogue, `crates/aula-site/src/voices.rs`. Each other voice is of a speech server, and only that server has its name and its description.
+- A voice of the family `aula` is of aula. Its row is in the catalogue, `crates/aula-voices/src/voices.rs`. Each other voice is of a speech server, and only that server has its name and its description.
 - The id stays when the model of the voice changes. The [version](../adr/59-speech-is-one-sentence.md#the-version-of-a-voice) of the voice then changes. A new speaker gets a new id. An id is never used again for another voice.
 - The name of a stored speech includes the voice id and the version ([ADR 59](../adr/59-speech-is-one-sentence.md#the-name-of-a-speech)).
 

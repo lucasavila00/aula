@@ -11,7 +11,7 @@
 // `pnpm build:aula <target>` builds it for that target of cargo and leaves it in `target/<target>/release/`
 // (packages/dev-scripts/pack-program.sh). On Linux, cargo-zigbuild and Zig build and sign the program for macOS
 // (.github/actions/macos-linker). The linker reads the names of the functions of each library of macOS: Zig
-// has those of libSystem, and crates/aula-cli/macos-sdk has those of the frameworks. We write that folder; it
+// has those of libSystem, and packages/aula-cli/macos-sdk has those of the frameworks. We write that folder; it
 // has nothing from the SDK of Apple, whose licence permits its use only on a Mac. When a crate calls a new
 // function of a framework, the linker says `undefined symbol`: add the name to the file of the framework.
 import { spawnSync } from "node:child_process";
@@ -21,14 +21,15 @@ import { fileURLToPath } from "node:url";
 
 import { PROGRAM, PROGRAM_TARGET } from "checkout-program/program-file";
 
+import { RELEASE } from "./build-bare.ts";
 import { writeTypescript } from "./typescript.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const target = process.argv[2] ?? PROGRAM_TARGET;
 const cross = target === "aarch64-apple-darwin" && process.platform !== "darwin";
-const env = cross ? { ...process.env, SDKROOT: path.join(root, "crates/aula-cli/macos-sdk") } : process.env;
+const env = cross ? { ...process.env, SDKROOT: path.join(import.meta.dirname, "../macos-sdk") } : process.env;
 const crate = ["--release", "--locked", "-p", "aula-cli", "--target", target];
-const module = path.join(root, "crates/aula-cli/dist/dist/src/run.js");
+const module = path.join(RELEASE, "dist/src/run.js");
 const commands: readonly (readonly [string, readonly string[]])[] = [
   ["pnpm", ["--silent", "build:bare"]],
   ...(cross ? [] : [["cargo", ["run", ...crate, "--example", "aula-compile", "--", module]] as const]),

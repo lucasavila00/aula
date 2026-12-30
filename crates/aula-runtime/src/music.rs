@@ -4,11 +4,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use aula_cdn::{hosted_file, pinned_file};
 use aula_command::Command;
 use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
 use aula_site::stems::{self, CREDIT, LICENSE, Track, pick, tracks};
-use aula_site::{SoundFile, SoundList, catalog::pinned_file, hosted_file, paths::resolve};
+use aula_site::{SoundFile, SoundList, paths::resolve};
 use aula_sound::music::{MAJOR_107, RATE};
 use serde::Serialize;
 

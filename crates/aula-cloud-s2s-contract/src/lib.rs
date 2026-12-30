@@ -1,8 +1,8 @@
 //! The s2s contract of aula-cloud: the calls of the frontend server (`aula-cloud-bff`) to the git + build server
 //! (`aula-cloud-git-build`). `docs/adr/46-cloud-server.md` says what each of the two servers has.
 //!
-//! It is a separate crate because the two programs do not depend on each other: they share the types of the calls, and
-//! the plain values of git that the pages show.
+//! It is a separate crate because the two programs do not depend on each other: they share the types of the calls.
+//! The values of git in a call are those of `aula-cloud-git-values`.
 //!
 //! | Call | What it is |
 //! | --- | --- |
@@ -18,21 +18,16 @@
 mod calls;
 mod contract;
 mod exchange;
-mod git;
-mod ids;
 mod speech;
 
 use std::fmt;
 
-pub use aula_cloud_contract::CommitId;
 pub use calls::{
     BaseOf, BranchOf, Call, ChangesOf, CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish,
     READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;
 pub use exchange::{Exchange, Service, Step};
-pub use git::{Commit, Entry, Signature, Version, not_in_draft, text_of};
-pub use ids::{RepositoryId, is_name};
 pub use speech::{ASK_SPEECH, AskSpeech, SpeechAnswer, SpeechRefusal, answered};
 
 /// The header with the `contract()` of the server that asks.

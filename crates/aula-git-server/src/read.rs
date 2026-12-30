@@ -8,8 +8,9 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, io};
 
-use aula_cloud_contract::{CodeEntryKind, Squashed};
-use aula_cloud_s2s_contract::{Commit, CommitId, Entry, RepositoryId, Signature, Version};
+use aula_cloud_git_values::{
+    CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed, Version,
+};
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
 use gix::objs::{CommitRef, TreeRef};

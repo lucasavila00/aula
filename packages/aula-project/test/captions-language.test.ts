@@ -27,7 +27,6 @@ import {
   type SentenceSpeech,
 } from "aula-engine/test";
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const tested = await pageEngine();
 /** The root bag of the tests. */
 const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
@@ -46,9 +45,9 @@ const speak = ({ words }: Sentence): SentenceSpeech => {
   };
 };
 
-/** The lines of each caption block of chapter 1 of the fixture `folder`. */
-async function chapterLines(folder: string): Promise<string[][]> {
-  const { video: resolved, host } = await loadFixture(capabilities, path.join(ROOT, folder));
+/** The lines of each caption block of chapter 1 of the project of `json`, the URL of its `aula.json`. */
+async function chapterLines(json: string): Promise<string[][]> {
+  const { video: resolved, host } = await loadFixture(capabilities, path.dirname(fileURLToPath(json)));
   const script = narrationScript(resolved.language, videoText(resolved, texts(resolved, host), host));
   const speeches = await Promise.all(
     script.map((cues) => Promise.all(cues.map((cue) => cueSpeech(cue, (one) => Promise.resolve(speak(one)))))),
@@ -67,14 +66,14 @@ async function chapterLines(folder: string): Promise<string[][]> {
 // after the first place where both lines fit.
 test("the captions of a pt-BR video break at the grammatical boundaries", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(capabilities);
-  const lines = await chapterLines("fixtures/language-pt-br");
+  const lines = await chapterLines(import.meta.resolve("fixture-videos/language-pt-br/aula.json"));
   expect(lines).toContainEqual(["Em 2024, o coração da manhã", "guarda cada arquivo com carinho."]);
   expect(lines).toContainEqual(["O filho caminha pela terra", "e sonha com o ferro do carro."]);
 });
 
 test("the captions of an es video break at the grammatical boundaries", { timeout: 10_000 }, async () => {
   await using _run = await videoRun(capabilities);
-  const lines = await chapterLines("fixtures/language-es");
+  const lines = await chapterLines(import.meta.resolve("fixture-videos/language-es/aula.json"));
   expect(lines).toContainEqual(["En 2024, el corazón de la mañana", "guarda cada archivo con cariño."]);
   expect(lines).toContainEqual(["La narración lee cada palabra", "con la voz de su idioma."]);
 });
