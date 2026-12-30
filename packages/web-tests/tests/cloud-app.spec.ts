@@ -694,7 +694,7 @@ test("each kind of change: what the page says, in order", { tag: "@chromium" }, 
 });
 
 test("each title of a page and of its changes is a heading, with the level of its place", async ({ page }) => {
-  const { VideoMoved, NotReady } = changesPages;
+  const { OneVideoChanged, NotReady } = changesPages;
   const pages = {
     "/authorize": {
       component: "Authorize",
@@ -705,7 +705,7 @@ test("each title of a page and of its changes is a heading, with the level of it
       props: { ...branchChanges, bar: { ...branchChanges.bar, codeMode: true } },
     },
     "/acme/not-ready": { component: "Branch", props: NotReady?.props ?? {} },
-    "/acme/one-video": { component: "VideoDiff", props: VideoMoved?.props ?? {} },
+    "/acme/one-video": { component: "VideoDiff", props: OneVideoChanged?.props ?? {} },
   };
   await using server = await appServer(
     { version: "1.0.0", visits: [] },

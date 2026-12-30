@@ -941,8 +941,8 @@ const plugin = {
         JSXOpeningElement: (node: Node) => {
           if (Reflect.get(Object(node.name), "name") !== "Text") return;
           const valueOf = (name: string): Node | null | undefined => {
-            const attribute = node.attributes?.find((each) => Reflect.get(Object(each.name), "name") === name);
-            return attribute == null ? null : (attribute.value as Node | null | undefined);
+            const value = node.attributes?.find((each) => Reflect.get(Object(each.name), "name") === name)?.value;
+            return isNode(value) ? value : null;
           };
           const variant = valueOf("variant");
           const text = variant?.type === "JSXExpressionContainer" ? variant.expression : variant;
