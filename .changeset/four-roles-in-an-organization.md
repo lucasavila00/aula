@@ -17,6 +17,8 @@ An archived project refuses four things only: a push, a new issue, a new comment
 
 The config names no organization. A new install has none: an install admin turns on **People can make organizations** in the Install Admin Panel, and makes the first one in the web app.
 
+This release changes the tables of the database: stop all the old servers first, then start the new ones.
+
 After the update:
 
 - **Nobody joins an organization at the sign-in.** If `autoJoinOrg` had an organization, turn on **Organizations can add everyone who signs in** in the Install Admin Panel. Then set **Everyone who signs in joins** on the page **Settings** of the organization. The members of now stay members.
