@@ -8,7 +8,7 @@ worker of the web app loads it and speaks one sentence at a time.
 `aula build` saves the tokens of each sentence, the length and the word of each token, and where the sound starts and
 ends. So this module guesses no word, and it samples no length: the speech has exactly as many
 samples as the times of the video have for it. The build measured it with the same model in native code, whose sound is
-near this one, not equal (`packages/tts-tests/test/native.test.ts` has the limits).
+near this one, not equal (`packages/aula-cli/test/voice/native.test.ts` has the limits).
 
 The exports, in the order of use:
 

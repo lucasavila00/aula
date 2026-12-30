@@ -6,7 +6,7 @@
 //! - with the float32 file of the English voice, the engine gives the durations of ONNX Runtime and nearly its audio. This
 //!   file has no equalizer here: the ONNX graph gives the sound before it.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
-//!   `packages/tts-tests/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
+//!   `packages/aula-cli/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
 //!   a language model and the levels of the highs. So one voice is enough;
 //! - the hosted file of each voice gives the length of the float32 file, and nearly the average level of each band. In int8
 //!   the pitch moves by some cents and a few tokens by some frames, so the frames of the two files are not compared.

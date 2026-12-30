@@ -11,7 +11,7 @@ It is a separate crate so that these kernels have one home: two copies of a kern
 kernels have two forms of one body. The portable form gives the same bits on every target, and WebAssembly has only
 this one. The wide form is for a CPU with AVX2 and FMA, or with NEON: it is faster and its last bits are other ones,
 so the speech of the `aula` program is near that of a page, not equal
-(`packages/tts-tests/test/native.test.ts` has the limits). `aula-voice-tts`,
+(`packages/aula-cli/test/voice/native.test.ts` has the limits). `aula-voice-tts`,
 `aula-voice-g2p` and `aula-sound` call this crate. Do not copy its functions back into one of them.
 
 With the feature `test-support`, `allocations` counts the allocations of a program. The tests of the two models show

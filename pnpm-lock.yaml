@@ -135,6 +135,9 @@ importers:
       fixture-videos:
         specifier: workspace:*
         version: link:../../fixtures
+      onnxruntime-web:
+        specifier: ^1.31.1
+        version: 1.31.1
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -492,19 +495,6 @@ importers:
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
-
-  packages/tts-tests:
-    dependencies:
-      '@beff/aula-cli':
-        specifier: workspace:*
-        version: link:../aula-cli
-      aula-engine:
-        specifier: workspace:*
-        version: link:../aula-engine
-    devDependencies:
-      onnxruntime-web:
-        specifier: ^1.31.1
-        version: 1.31.1
 
   packages/web-tests:
     dependencies:

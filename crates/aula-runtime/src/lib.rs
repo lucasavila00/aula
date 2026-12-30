@@ -364,7 +364,7 @@
 //! ## Work on this crate
 //!
 //! `pnpm test rust` runs the tests. It needs `pnpm install` and `pnpm build:aula`. The test of the voice is
-//! `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
+//! `packages/aula-cli/test/voice/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod alone;

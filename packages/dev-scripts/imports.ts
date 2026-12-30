@@ -318,10 +318,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
-  "packages/tts-tests": {
-    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program with the helpers of aula-cli. No package uses it.",
-    imports: "all",
-  },
   "packages/web-tests": {
     why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the program of aula-cli, and shows the pages of aula-storybook. A page can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
