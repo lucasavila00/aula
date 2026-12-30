@@ -14,7 +14,6 @@
 // of that path (the same scenes as `aula export`) is packages/aula-player/test/build/fonts.test.ts.
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { Capabilities } from "@beff/diy";
 import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
@@ -32,14 +31,12 @@ import {
 import { expect, test } from "vitest";
 
 import { texts } from "./texts.ts";
-import { loadFixture } from "./loaded-fixture.ts";
+import { FIXTURES, loadFixture } from "./loaded-fixture.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const FIXTURE = path.join(ROOT, "fixtures/video-fonts");
 const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
   {
     ...tested,
@@ -130,7 +127,7 @@ test(
   { timeout: 10_000 },
   async () => {
     await using _run = await videoRun(await pageEngine());
-    const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
+    const loaded = await loadFixture(capabilities, FIXTURES, "video-fonts");
     const video = loaded.video;
     const disk = loaded.host;
 
@@ -157,7 +154,7 @@ test(
 
 test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { timeout: 10_000 }, async () => {
   await using _opened = await videoRun(await pageEngine());
-  const loaded = await loadFixture(capabilities, path.join(ROOT, "fixtures"), "video-fonts");
+  const loaded = await loadFixture(capabilities, FIXTURES, "video-fonts");
   const video = loaded.video;
   const disk = loaded.host;
   const everyKind = await loadEveryKind();
@@ -165,7 +162,7 @@ test("fixtures/video-fonts: no kind of text has a glyph of a built-in face", { t
   // The third font: Noto Sans Mono for each role and each face. Its glyphs are not the glyphs of
   // a built-in face.
   // The asset of the file, as its import gives it.
-  const mono = fileAsset(path.join(FIXTURE, "fonts/NotoSansMono-Regular.ttf"));
+  const mono = fileAsset(path.join(FIXTURES, "video-fonts/fonts/NotoSansMono-Regular.ttf"));
   const third = withPicture(video, {
     fonts: [
       { family: "Third", file: mono },

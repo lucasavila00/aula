@@ -1,5 +1,5 @@
 // The chunks of the player build (vite.ts), from its manifest (`.vite/manifest.json` in
-// packages/aula-cli/web/site/, which `pnpm install` builds): only a page whose browser speaks
+// dist/site/, which `pnpm install` builds): only a page whose browser speaks
 // loads the voice, and the list of its files is complete. And the names of the built files:
 // the two pages of the player for a host and the licenses have the hash of their bytes. The files of
 // `aula-npm/assets/` are in the test of the names of a site (packages/aula-cli/test/build.test.ts).
@@ -17,7 +17,7 @@ interface Chunk {
   dynamicImports?: readonly string[] | null | undefined;
 }
 
-const SITE = fileURLToPath(new URL("../../aula-cli/web/site/", import.meta.url));
+const SITE = fileURLToPath(new URL("../dist/site/", import.meta.url));
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the manifest of the build of this package
 const manifest = JSON.parse(readFileSync(join(SITE, ".vite/manifest.json"), "utf8")) as Record<string, Chunk>;

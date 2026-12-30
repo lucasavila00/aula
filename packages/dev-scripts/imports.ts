@@ -131,14 +131,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. It has no page and no player: the program copies their finished files.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests take pictures, sounds and videos of the fixtures.",
     imports: [
       "packages/aula",
       "packages/aula-engine",
       "packages/aula-method",
+      "packages/aula-player",
       "packages/aula-project",
       "packages/checkout-program",
     ],
+    tests: ["fixtures"],
   },
   "packages/aula-engine": {
     why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
@@ -156,7 +158,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "packages/aula-player": {
     why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
     imports: ["packages/aula-engine", "packages/aula-ui"],
-    tests: ["packages/aula", "packages/aula-project"],
+    tests: ["fixtures", "packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
     why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. A test takes one of each kind of text from the fixtures.",
@@ -172,8 +174,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/checkout-program": {
-    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. aula-cli uses it, so it cannot use aula-cli.",
-    imports: ["packages/aula-engine"],
+    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. The projects that it makes are copies of the fixtures, with the two packages that a fixture imports: the example kit and @beff/aula-method. aula-cli uses it, so it cannot use aula-cli.",
+    imports: ["examples", "fixtures", "packages/aula-engine", "packages/aula-method"],
   },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",

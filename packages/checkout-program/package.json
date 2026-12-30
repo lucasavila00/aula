@@ -21,6 +21,9 @@
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
   },
   "dependencies": {
-    "aula-engine": "workspace:*"
+    "@beff/aula-method": "workspace:*",
+    "aula-engine": "workspace:*",
+    "example-kit": "workspace:*",
+    "fixture-videos": "workspace:*"
   }
 }

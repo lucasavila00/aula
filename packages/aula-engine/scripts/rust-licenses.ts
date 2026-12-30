@@ -12,7 +12,7 @@
 // someone checks its license again. Any other crate with no license file stops the build.
 // - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
 //   always matches the wasm; the player copies it.
-// - program-licenses.ts of dev-scripts writes the file of the program into its release archive.
+// - program-licenses.ts of aula-cli writes the file of the program into its release archive.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";

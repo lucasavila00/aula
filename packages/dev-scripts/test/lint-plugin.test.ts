@@ -915,7 +915,7 @@ test("an import by a path into another package is reported, in each form", async
     'export * from "../../aula/src/d.ts";',
     `type E = import("${AULA_SRC}/e.ts").E;`,
     `await import("${AULA_SRC}/f.ts");`,
-    'import.meta.resolve("../../aula/src/g.ts");',
+    `import.meta.resolve("${AULA_SRC}/g.ts");`,
     'import.meta.glob(["./*.ts", "../../aula/src/*.ts"]);',
     'require("../../aula/src/h.ts");',
   ];

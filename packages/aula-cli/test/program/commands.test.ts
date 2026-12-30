@@ -7,7 +7,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { aulaJson, videoIn } from "checkout-program/aula-json";
-import { copiedFixture } from "checkout-program/copied-fixture";
+import { copiedFixture, FIXTURES } from "checkout-program/copied-fixture";
 import { decodePng, diff } from "checkout-program/png";
 import { buildCloud, startCloud } from "./cloud.ts";
 import {
@@ -16,7 +16,6 @@ import {
   GOOD,
   NO_PROGRAMS,
   ownDaemon,
-  ROOT,
   ROUNDING,
   projectIn,
   temporary,
@@ -313,7 +312,10 @@ export default {
 } satisfies m.ThemePart;
 `);
     const { cwd, out } = files;
-    await fs.copyFile(path.join(ROOT, "fixtures/video-fonts/fonts/NotoSerif-Regular.ttf"), path.join(cwd, "serif.ttf"));
+    await fs.copyFile(
+      new URL(import.meta.resolve("fixture-videos/video-fonts/fonts/NotoSerif-Regular.ttf")),
+      path.join(cwd, "serif.ttf"),
+    );
     await writeFiles(cwd, {
       "aula.json": aulaJson({ one: videoIn(".", "chapter.ts") }, {}),
       // The square on the right is behind the other objects, and over the background.
@@ -391,10 +393,9 @@ test(
 // copy `<out>/<chapter>/stills/L*.png` to `m-gallery/stills/<chapter>.png`.
 test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_000 }, async () => {
   await using temp = await temporary();
-  const fixtures = path.join(ROOT, "fixtures");
   const out = temp.at("out");
   const args = ["preview", out, "--video", "m-gallery", "--no-guides"];
-  const drawn = await aula(args, { cwd: fixtures, out, input: "", env: NO_PROGRAMS });
+  const drawn = await aula(args, { cwd: FIXTURES, out, input: "", env: NO_PROGRAMS });
   expect(drawn).toMatchObject({ code: 0, stderr: "" });
   const stills = new Map<string, Buffer>(
     [...drawn.files].flatMap(([file, bytes]) => {
@@ -402,7 +403,7 @@ test("preview draws the stills of m-gallery", { tags: ["program"], timeout: 30_0
       return chapter == null ? [] : [[`${chapter}.png`, bytes] as const];
     }),
   );
-  const folder = path.join(fixtures, "m-gallery/stills");
+  const folder = path.join(FIXTURES, "m-gallery/stills");
   const expected = (await fs.readdir(folder)).toSorted();
   expect([...stills.keys()].toSorted()).toEqual(expected);
   const changed: string[] = [];

@@ -2,10 +2,10 @@ import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { describe, expect, test } from "vitest";
 
+import { FIXTURES } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
 import { aulaJson, ONE } from "checkout-program/aula-json";
 import { aula, NO_PROGRAMS } from "checkout-program/run";
@@ -72,7 +72,7 @@ describe("aula CLI", () => {
     async () => {
       // As `aula timeline --video first-video | head -0` in fixtures: the reader closes stdout before the first line.
       const child = spawn(AULA, ["timeline", "--video", "first-video"], {
-        cwd: fileURLToPath(new URL("../../../fixtures", import.meta.url)),
+        cwd: FIXTURES,
         stdio: ["ignore", "pipe", "pipe"],
       });
       child.stdout.destroy();

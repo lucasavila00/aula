@@ -12,7 +12,7 @@ import type { NarrationLanguage } from "aula-engine";
 import { onTestFinished } from "vitest";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 
-import { copiedFixture } from "./copied-fixture.ts";
+import { copiedFixture, FIXTURES } from "./copied-fixture.ts";
 import { aulaJson, LINK_ID } from "./aula-json.ts";
 import { AULA } from "./program.ts";
 
@@ -57,7 +57,7 @@ export const SHORT = "one-frame-streak";
 /** The `aula.json` of the project of `projectIn` whose video is `localId`, with `fields`. */
 export function fixtureJson(localId: string, fields: Readonly<Record<string, unknown>>): string {
   const { playlists }: { playlists: { videos: ({ localId: string } & Parameters<typeof aulaJson>[0][string])[] }[] } =
-    JSON.parse(readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"));
+    JSON.parse(readFileSync(path.join(FIXTURES, "aula.json"), "utf8"));
   const video = playlists.flatMap(({ videos }) => videos).find((one) => one.localId === localId);
   if (video == null) throw new Error(`fixtures/aula.json has no video ${localId}`);
   const own = (file: string): string => path.posix.relative(localId, file);
@@ -81,7 +81,7 @@ export async function projectIn(folder: string, kind: "good" | "broken" | "undra
   const text = await fs.readFile(chapter, "utf8");
   if (kind === "broken") await fs.writeFile(chapter, text.replace("say`it owes deposits.`", "say``"));
   if (kind === "undrawable") {
-    const photo = await fs.readFile(path.join(ROOT, "fixtures/image-scene/pictures/photo.png"));
+    const photo = await fs.readFile(new URL(import.meta.resolve("fixture-videos/image-scene/pictures/photo.png")));
     await fs.writeFile(path.join(folder, "photo.png"), photo.subarray(0, photo.length / 2));
     const drawn = text.replace("s.add(sheet);", "s.add(sheet, m.Image(photo, { height: 1 }));");
     await fs.writeFile(chapter, `import photo from "./photo.png";\n${drawn}`);

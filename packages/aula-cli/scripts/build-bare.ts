@@ -1,11 +1,11 @@
 // Makes the JavaScript of the `aula` program: the code that runs a project (`serve`, src/bare/serve.ts, and `drawing`,
 // src/bare/drawing.ts) and the packages that the videos import. `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
-// crates/aula-cli/dist, for the `aula` program. It is a package folder as npm has it (its dist/ mirrors
+// `release/`, for the `aula` program (crates/aula-cli). It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
 // - `dist/src/types/node_modules/`: the declarations of the packages that aula gives to the videos, for the check of
 //   the types;
-// - `dist/src/generated/`: the engine and the G2P data;
+// - `dist/src/generated/`: the engine;
 // - `dist/web/site/`: the player, for the site;
 // - `dist/web/sounds/`: the page of `aula speak` and of `aula music`;
 // - `package.json`: the version.
@@ -17,14 +17,18 @@
 // bundler drops the function and the import. An import of Node that stays stops this script.
 import { execFileSync } from "node:child_process";
 import { isAscii } from "node:buffer";
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join, sep } from "node:path";
+import { cpSync, readFileSync, rmSync } from "node:fs";
+import { findPackageJSON } from "node:module";
+import { basename, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { wasmFiles } from "aula-engine/built-files";
 import { build, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
-const ENGINE = join(PACKAGE, "../aula-engine/src/generated");
+
+/** The files of the program. */
+export const RELEASE = join(PACKAGE, "release");
 
 /** The globals that the module takes when it starts. The program then removes them (`end_start` of
  * crates/aula-runtime/src/web.rs), before the code of a project runs. */
@@ -99,11 +103,13 @@ export async function bundleBare(outfile: string): Promise<string[]> {
 
 /** Writes the declarations of the packages that aula gives to the videos into `out`. */
 function writeTypes(out: string): void {
-  for (const name of ["aula", "aula-method"]) {
-    execFileSync("pnpm", ["--silent", "build"], { cwd: join(PACKAGE, "..", name), stdio: "inherit" });
-    const to = join(out, "node_modules/@beff", name);
-    cpSync(join(PACKAGE, "..", name, "dist"), join(to, "dist"), { recursive: true });
-    cpSync(join(PACKAGE, "..", name, "package.publish.json"), join(to, "package.json"));
+  for (const name of ["@beff/aula", "@beff/aula-method"]) {
+    execFileSync("pnpm", ["--silent", "--filter", name, "build"], { cwd: PACKAGE, stdio: "inherit" });
+    const manifest = findPackageJSON(name, import.meta.url);
+    if (manifest == null) throw new Error(`the package ${name} is not there: run pnpm install`);
+    const to = join(out, "node_modules", name);
+    cpSync(join(dirname(manifest), "dist"), join(to, "dist"), { recursive: true });
+    cpSync(join(dirname(manifest), "package.publish.json"), join(to, "package.json"));
   }
   const diy = fileURLToPath(new URL("../..", import.meta.resolve("@beff/diy")));
   const to = join(out, "node_modules/@beff/diy");
@@ -120,21 +126,18 @@ async function writeBare(out: string): Promise<void> {
   await bundleBare(join(src, "run.js"));
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
-  mkdirSync(join(src, "generated"), { recursive: true });
-  for (const name of readdirSync(ENGINE)) {
-    if (/\.(wasm|bin)$/.test(name)) copy(join(ENGINE, name), join("dist/src/generated", name));
-  }
-  cpSync(join(PACKAGE, "web/site"), join(out, "dist/web/site"), {
+  for (const file of wasmFiles()) copy(file, join("dist/src/generated", basename(file)));
+  const folderOf = (file: string): string => dirname(fileURLToPath(file));
+  cpSync(folderOf(import.meta.resolve("@beff/aula-player/site/index.html")), join(out, "dist/web/site"), {
     recursive: true,
     filter: (from) => !from.split(sep).includes(".vite"),
   });
-  copy(join(PACKAGE, "web/sounds"), "dist/web/sounds");
+  copy(folderOf(import.meta.resolve("@beff/aula-player/sounds.html")), "dist/web/sounds");
   // Last: a folder that has it is complete (crates/aula-cli/build.rs).
   copy(join(PACKAGE, "package.json"), "package.json");
 }
 
 if (import.meta.main) {
-  const out = join(PACKAGE, "../../crates/aula-cli/dist");
-  rmSync(out, { recursive: true, force: true });
-  await writeBare(out);
+  rmSync(RELEASE, { recursive: true, force: true });
+  await writeBare(RELEASE);
 }

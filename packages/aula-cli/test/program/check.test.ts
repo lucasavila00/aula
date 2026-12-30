@@ -1,6 +1,7 @@
 // `aula check` and `aula timeline`: the findings of a project. short-output.test.ts has the text of a timeline
 // with no error. snapshot.test.ts has the errors of a command, the snapshot of a build.
 import * as fs from "node:fs/promises";
+import { findPackageJSON } from "node:module";
 import path from "node:path";
 
 import { expect, test } from "vitest";
@@ -625,7 +626,9 @@ test(
   "the code of a video has the names that the reference gives, and no name that it says is not there",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const page = await fs.readFile(path.join(ROOT, "packages/aula-method/reference/runtime.md"), "utf8");
+    // The page is in the npm package of aula-method.
+    const method = findPackageJSON("@beff/aula-method", import.meta.url) ?? "";
+    const page = await fs.readFile(path.join(path.dirname(method), "reference/runtime.md"), "utf8");
     const words = new Set(["await", "timeline"]);
     const there = runtimeNames(page, "What is there", 2).filter((name) => !words.has(name));
     const gone = runtimeNames(page, "What is not there", 1);
