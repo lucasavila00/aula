@@ -29,6 +29,8 @@ import {
   videoNoIssue,
   videoOfDraft,
   videoOfOldRevision,
+  videoOfPublished,
+  videoWithOtherComments,
   withClosed,
 } from "../happy-path/data.ts";
 import { closedOfVideo } from "../happy-path/issues.ts";
@@ -71,6 +73,9 @@ const withVideo = (
   ...more,
 });
 const CLOSED = "/?view=closed";
+const CLOSED_COMMENTS = "/?commentsView=closed";
+const WIDE = { viewport: { value: "desktop1920", isRotated: false } };
+const PHONE = { viewport: { value: "phone375", isRotated: false } };
 /** The closed issues: one that a person closed, and two that a draft fixed. */
 export const ClosedIssues = withVideo(withClosed(video, closedOfVideo), null, CLOSED);
 /** The first page of 120 closed issues. */
@@ -92,8 +97,16 @@ export const WentToParagraph = withVideo(videoManyIssues, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The lists below the video of a draft: the comments on the draft, then the issues that the draft closes. */
+/** The lists below the video of a draft: the comments on this video, by chapter, then the issues that the draft closes. The
+ * sentence of the first comment is not in the revision. */
 export const WritingOnDraft = withVideo(videoOfDraft);
+/** The other videos and the draft have open comments too: one line goes to them. */
+export const CommentsOnDraft = withVideo(videoWithOtherComments, { globals: WIDE });
+export const CommentsOnDraftPhone = withVideo(videoWithOtherComments, { globals: PHONE });
+/** The closed comments on the video. */
+export const ClosedCommentsOnDraft = withVideo(videoWithOtherComments, null, CLOSED_COMMENTS);
+/** The comments on the video of a published draft are one list. */
+export const CommentsOnPublishedDraft = withVideo(videoOfPublished);
 /** An older revision, while the newest one is ready, is being prepared, waits for its turn, or could not be prepared. */
 export const OldRevision = withVideo(videoOfOldRevision("passed"));
 export const OldRevisionPreparing = withVideo(videoOfOldRevision("running"));

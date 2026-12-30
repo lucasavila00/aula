@@ -177,7 +177,7 @@ function BelowTheVideo({ chapters }: { readonly chapters: boolean }) {
   const list = {
     codeMode: false,
     rows,
-    video: { paragraphs: PARAGRAPHS, narrator: NARRATOR, way } satisfies BelowVideo,
+    video: { paragraphs: PARAGRAPHS, narrator: NARRATOR, way, row: "issue" } satisfies BelowVideo,
   };
   return chapters ? (
     <FeedbackByChapter capabilities={storyCapabilities} {...list} lost="Lost its sentence" />

@@ -341,13 +341,17 @@ async fn video_page(
     let page = SiteFilePath { org: org.clone(), site: id, path: format!("{local_id}/") };
     let takes = takes(project, of.draft()).writing();
     let draft = of.draft().map(|draft| draft.branch.clone());
-    let comments = match of {
+    let all = match of {
         VideoOf::Revision { draft, revision } => {
             let shown = Some((revision.number, &site));
             server.comments(project, &draft.branch, shown, None).await?
         }
         VideoOf::Published(_) | VideoOf::Version(_) => Vec::new(),
     };
+    let (comments, others): (Vec<_>, Vec<_>) = all.into_iter().partition(|comment| {
+        comment.place.as_ref().is_some_and(|place| place.link_id == known.link_id)
+    });
+    let other_open_comments = others.iter().filter(|comment| comment.open).count();
     let (issues, draft_issues, closed) = match of {
         VideoOf::Revision { draft, revision } => {
             let versions = server.store.versions(&project.id).await?;
@@ -391,6 +395,7 @@ async fn video_page(
         draft_issues,
         closed,
         comments,
+        other_open_comments,
         takes,
         draft,
         bar,

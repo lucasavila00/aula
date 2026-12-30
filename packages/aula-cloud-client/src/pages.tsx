@@ -1471,9 +1471,8 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch, commit, comments, takesComment }}
+              draft={{ org, address, branch, commit, state, comments, takesComment }}
               revision={shown}
-              belowVideo={false}
             />
           ) : view === "issues" ? (
             <DraftIssues capabilities={capabilities} codeMode={bar.codeMode} draft={{ org, address, state, issues }} />
@@ -2308,8 +2307,8 @@ function DraftLine({
 }
 
 /** The page of a video link: the app's top bar with the next video of the playlist, then the player of the one
- * video in a frame, then its issues and, on a draft, first its comments. Each video gets a new frame. The address
- * bar keeps the app's URL. */
+ * video in a frame, then its issues or, on a draft, the comments on it and the issues that the draft closes. Each
+ * video gets a new frame. The address bar keeps the app's URL. */
 export function Video({
   capabilities,
   bar,
@@ -2320,6 +2319,7 @@ export function Video({
   draftIssues,
   closed,
   comments,
+  otherOpenComments,
   takes,
   share,
   ...video
@@ -2334,6 +2334,7 @@ export function Video({
   const way = useWayBack();
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
+  const above = { paragraphs, narrator, way };
   const project = quoted(bar.up?.project ?? address);
   // The link to share is that of the published video. A video of a draft or of a version is at a commit.
   const names = {
@@ -2392,7 +2393,7 @@ export function Video({
       }}
       below={
         <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
-          {draft == null ? (
+          {draft == null || bar.draft == null ? (
             <VideoIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
@@ -2401,16 +2402,24 @@ export function Video({
               archived={bar.archived}
               issues={issues}
               closed={closed}
-              video={{ paragraphs, narrator, way }}
+              video={{ ...above, row: "issue" }}
             />
           ) : (
             <div className="flex flex-col gap-8">
               <DraftComments
                 capabilities={capabilities}
                 codeMode={bar.codeMode}
-                draft={{ org, address, branch: draft, commit: video.commit, comments, takesComment: takes != null }}
-                revision={bar.draft?.revision?.number}
-                belowVideo
+                draft={{
+                  org,
+                  address,
+                  branch: draft,
+                  commit: video.commit,
+                  state: bar.draft.state,
+                  comments,
+                  takesComment: takes != null,
+                }}
+                revision={bar.draft.revision.number}
+                below={{ video: { ...above, row: "comment" }, otherOpen: otherOpenComments }}
               />
               <DraftVideoIssues
                 capabilities={capabilities}
@@ -2418,7 +2427,7 @@ export function Video({
                 org={org}
                 address={address}
                 issues={draftIssues}
-                video={{ paragraphs, narrator, way }}
+                video={{ ...above, row: "issue" }}
               />
             </div>
           )}

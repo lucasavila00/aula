@@ -32,8 +32,8 @@ export interface Sent {
  * video again. */
 export const ONLY_ISSUES = { only: ["issues"], preserveScroll: true, preserveState: true };
 /** The options of a post about a comment on a draft, from the page of the draft or of its video. An open comment
- * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video does not have it. */
-export const ONLY_COMMENTS = { ...ONLY_ISSUES, only: ["comments", "notPublishable"] };
+ * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video has `otherOpenComments`. */
+export const ONLY_COMMENTS = { ...ONLY_ISSUES, only: ["comments", "otherOpenComments", "notPublishable"] };
 
 /** The form with the text box. It starts with the text that the browser keeps for `textKey`, and then it has its own text.
  * The key in the storage stays the same while the dialog is open: the page can load again with a new address of the

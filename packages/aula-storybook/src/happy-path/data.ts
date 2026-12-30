@@ -528,6 +528,7 @@ export const video = (frame: string): VideoProps => ({
   draftIssues: [],
   closed: { ...closedOfVideo, page: null },
   comments: [],
+  otherOpenComments: 0,
   takes: "issue",
 });
 export const videoNoIssue = (frame: string): VideoProps => ({ ...video(frame), issues: [], closed: NO_CLOSED });
@@ -563,8 +564,22 @@ export const videoOfDraft = (frame: string): VideoProps => {
     issues: [],
     draftIssues: issuesOfPage(draftLink(VIDEO)),
     closed: NO_CLOSED,
-    comments: review(draftLink(VIDEO)),
+    comments: review(draftLink(VIDEO)).filter(({ place }) => place?.linkId === VIDEO),
     takes: "comment",
+  };
+};
+
+/** Three open comments are not on this video. */
+export const videoWithOtherComments = (frame: string): VideoProps => ({ ...videoOfDraft(frame), otherOpenComments: 3 });
+/** The same page after the publish: each comment is closed. */
+export const videoOfPublished = (frame: string): VideoProps => {
+  const open = videoOfDraft(frame);
+  const ofDraft = open.bar.draft;
+  return {
+    ...open,
+    bar: { ...open.bar, draft: ofDraft && { ...ofDraft, state: "published" } },
+    comments: finishedReview(draftLink(VIDEO)).filter(({ place }) => place?.linkId === VIDEO),
+    takes: null,
   };
 };
 

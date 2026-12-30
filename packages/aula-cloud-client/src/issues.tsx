@@ -268,7 +268,7 @@ export function DraftVideoIssues({
   const heading = "Issues that the draft closes";
   return (
     <section aria-label={heading} className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
-      <ListHead heading={heading}>{video.way.button}</ListHead>
+      <ListHead heading={heading} />
       <FeedbackInOrder
         capabilities={capabilities}
         codeMode={codeMode}

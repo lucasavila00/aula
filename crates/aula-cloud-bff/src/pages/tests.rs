@@ -1557,7 +1557,11 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     );
     assert_eq!(from_video("Say who speaks.").await, (SEE, json!(video)));
     let third = comments().await[2]["id"].clone();
-    assert_eq!(install.page(&video).await.1["comments"].as_array().unwrap().len(), 3);
+    // Below the video there is only the comment on it: the two others are on the whole draft, and closed.
+    let below = install.page(&video).await.1;
+    let ids: Vec<_> = below["comments"].as_array().unwrap().iter().map(|one| &one["id"]).collect();
+    assert_eq!(ids, [&third]);
+    assert_eq!(below["otherOpenComments"], 0);
     assert_eq!(write(&third, "Done.", json!("close")).await, done);
     let shown = comments().await;
 
@@ -1715,6 +1719,12 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     // Revision 2 is not ready: the page and the tool compare with revision 1.
     assert_eq!(comment["place"], place(says(7.5, 1)));
     assert_eq!(on_page(&video(1)).await, comment);
+    let below = async |revision: i64| {
+        let page = install.page(&video(revision)).await.1;
+        (page["comments"].as_array().unwrap().len(), page["otherOpenComments"].clone())
+    };
+    // The fourth comment is on the whole draft.
+    assert_eq!(below(1).await, (3, json!(1)));
     assert_eq!(of_agent(json!(null)).await, comment);
     assert_eq!(of_agent(json!("dora")).await["place"], place(says(3.75, 1)));
     // By the agent, each comment has the same data.
@@ -1755,6 +1765,13 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     assert_ne!(closed["isError"], true, "{closed}");
     let answers = on_page(PAGE).await["answers"].take();
     assert_eq!(json!([answers[0]["did"], answers[0]["revision"]]), json!(["close", 3]));
+
+    // The page of another video has none of them. Three are open.
+    assert_eq!(below(3).await, (3, json!(1)));
+    install
+        .edits_site(&third, |site| "bG9hbnMtbG9hbnMtbG9hbg".clone_into(&mut site.videos[0].link_id))
+        .await;
+    assert_eq!(below(3).await, (0, json!(3)));
 }
 
 /// The agent of Ana writes comments for her, and archives one that was a mistake. It cannot archive a comment

@@ -65,7 +65,7 @@ function inOrder({ paragraphs }: BelowVideo, rows: readonly FeedbackAt[]) {
 function Sentences({
   capabilities,
   sentences,
-  video: { narrator, way },
+  video: { narrator, way, row: kind },
   ...row
 }: ListProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
@@ -84,7 +84,7 @@ function Sentences({
               type="button"
               aria-label={`Go to ${placeOf(paragraph, narrator)}`}
               className="-my-3 flex w-15 flex-none cursor-pointer items-start border-0 bg-transparent py-3 pl-4 text-left text-accent tabular-nums hover:underline focus-visible:-outline-offset-4"
-              onClick={(event) => way.go(event, paragraph)}
+              onClick={(event) => way.go(event, paragraph, kind)}
             >
               {startOf(paragraph, narrator) ?? <PlayIcon aria-hidden="true" size={16} className="my-0.5" />}
             </button>

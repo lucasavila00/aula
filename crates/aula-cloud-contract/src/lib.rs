@@ -2272,8 +2272,10 @@ data! {
         pub draft_issues: Vec<DraftIssue>,
         /// The closed issues of the video. None on the page of a draft.
         pub closed: ClosedIssues,
-        /// The comments on the draft of the page, the oldest first. None without a draft.
+        /// On the page of a draft: the comments on this video, the oldest first.
         pub comments: Vec<Comment>,
+        /// On the page of a draft: the number of the open comments on its other videos and on the whole draft.
+        pub other_open_comments: usize,
         /// What a person can write on the video: an issue on a published video, or a comment on an open draft. Null:
         /// nothing.
         pub takes: Option<Writing>,

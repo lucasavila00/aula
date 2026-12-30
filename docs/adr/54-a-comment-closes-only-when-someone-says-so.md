@@ -32,4 +32,5 @@ A comment on a draft is the talk about a change that is not published. It keeps 
 - **The place is data.** A page or an agent names the video, the sentence and the revision. The server reads the sentence from that revision and stores it. The text has only the words of the person.
 - **The revision is the one that the person watched,** also when the draft has a newer one.
 - **Nothing is stored again for a later revision.** Each page finds the sentence in the revision that it shows: the same sentence, another sentence in its place, or none. The page of the draft and the tools use the newest revision that is ready.
+- **The tab Comments of a draft has all its comments.** Below a video of the draft there are only the comments on this video, in the order of the video, and the number of the open ones on the other parts of the draft.
 - **Nothing closes a comment by itself:** not a revision that changes or removes its sentence, and not the close of the draft. Nobody writes on a closed draft. A push opens the draft again, with its open comments.

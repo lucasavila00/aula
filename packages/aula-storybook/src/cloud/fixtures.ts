@@ -1156,6 +1156,7 @@ export const videoTypical: VideoProps = {
   draftIssues: [],
   closed: NO_CLOSED,
   comments: [],
+  otherOpenComments: 0,
   takes: "issue",
 };
 /** The same video in an unlisted project. */
@@ -1292,6 +1293,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   draftIssues: [],
   closed: NO_CLOSED,
   comments: [],
+  otherOpenComments: 0,
   takes: state === "open" ? "comment" : null,
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
@@ -1329,6 +1331,7 @@ export const videoLongNames: VideoProps = {
   draftIssues: [],
   closed: NO_CLOSED,
   comments: [],
+  otherOpenComments: 0,
   takes: "issue",
 };
 
