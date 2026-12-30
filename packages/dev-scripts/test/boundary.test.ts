@@ -39,7 +39,7 @@ const EDGES = edges();
 const LIST = "IMPORTS (packages/dev-scripts/imports.ts)";
 
 /** Whether the package `folder` is a tool: it can use each package. */
-const isTool = (folder: string): boolean => IMPORTS[folder] === "all";
+const isTool = (folder: string): boolean => IMPORTS[folder]?.imports === "all";
 
 /** One use of a crate or a package by another: by its code (`imports`), or only by its tests (`tests`). */
 type Use = { from: string; to: string; part: "imports" | "tests"; where: string };
@@ -119,7 +119,7 @@ test("JS and TS code lives only in packages/, examples/, fixtures/ and projects/
 test("each line of IMPORTS names folders that exist", () => {
   const folders = [...CRATES.keys(), ...FOLDERS];
   const bad = Object.entries(IMPORTS).flatMap(([from, line]) => {
-    const names = line === "all" ? [] : [...line.imports, ...(line.tests ?? [])];
+    const names = line.imports === "all" ? [] : [...line.imports, ...(line.tests ?? [])];
     return [
       ...(folders.includes(from) ? [] : [`${LIST}: ${from} has a line, but no such folder exists. Delete the line.`]),
       ...names
@@ -138,18 +138,17 @@ test("each line of IMPORTS names folders that exist", () => {
 test("a crate or a package with a line in IMPORTS uses only the names of its line", () => {
   const bad = USES.flatMap(({ from, to, part, where }) => {
     const line = IMPORTS[from];
-    if (line == null || line === "all") return [];
-    if (line.imports.includes(to)) return [];
+    if (line == null || line.imports === "all" || line.imports.includes(to)) return [];
     const kind = CRATES.has(from) ? "crate" : "package";
     if (line.tests?.includes(to) !== true) {
       return [
-        `${where}: ${from} uses ${to}, but its line in ${LIST} does not name it. Remove the dependency, or move the shared code to a ${kind} that the line names. Add the name only if this use belongs to the job of ${from}, and say why in the pull request.`,
+        `${where}: ${from} uses ${to}, but its line in ${LIST} does not name it. Remove the dependency, or move the shared code to a ${kind} that the line names. Add the name only if this use belongs to the job of ${from}, and give the reason in the "why" of the line.`,
       ];
     }
     return part === "tests"
       ? []
       : [
-          `${where}: ${from} uses ${to} outside its tests, but its line in ${LIST} names it only in "tests". Remove the use, or move the name to "imports" if this use belongs to the job of ${from}, and say why in the pull request.`,
+          `${where}: ${from} uses ${to} outside its tests, but its line in ${LIST} names it only in "tests". Remove the use, or move the name to "imports" if this use belongs to the job of ${from}, and give the reason in the "why" of the line.`,
         ];
   });
   expect(bad).toEqual([]);
@@ -157,12 +156,13 @@ test("a crate or a package with a line in IMPORTS uses only the names of its lin
 
 test("each name of a line in IMPORTS is used, in the part that names it", () => {
   const bad = Object.entries(IMPORTS).flatMap(([from, line]) => {
-    if (line === "all") return [];
+    const { imports, tests: named } = line;
+    if (imports === "all") return [];
     const used = USES.filter((use) => use.from === from);
     const code = used.filter(({ part }) => part === "imports").map(({ to }) => to);
     const all = used.map(({ to }) => to);
-    const tests = line.tests ?? [];
-    const names = [...line.imports, ...tests];
+    const tests = named ?? [];
+    const names = [...imports, ...tests];
     const unused = (part: string, of: readonly string[], uses: readonly string[], move: string): string[] =>
       of
         .filter((name) => !uses.includes(name))
@@ -171,7 +171,7 @@ test("each name of a line in IMPORTS is used, in the part that names it", () => 
             `${LIST}: the line of ${from} names ${name} in "${part}", but nothing there uses it. Delete the name.${move}`,
         );
     return [
-      ...unused("imports", line.imports, code, ' If only the tests use it, move it to "tests".'),
+      ...unused("imports", imports, code, ' If only the tests use it, move it to "tests".'),
       ...unused("tests", tests, all, ""),
       ...names
         .filter((name, i) => names.indexOf(name) !== i)
