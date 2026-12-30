@@ -26,6 +26,7 @@
     "./local-time": "./src/local-time.tsx",
     "./link-row": "./src/link-row.tsx",
     "./more-menu": "./src/more-menu.tsx",
+    "./page-link": "./src/page-link.tsx",
     "./page-tabs": "./src/page-tabs.tsx",
     "./save-select": "./src/save-select.tsx",
     "./share": "./src/share.tsx",

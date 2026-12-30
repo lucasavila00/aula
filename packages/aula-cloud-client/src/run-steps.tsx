@@ -164,7 +164,7 @@ export function RunSteps({
       level={2}
       title="Steps"
       action={
-        <LinkButton variant="ghost" size="sm" href={run.rawLog} target="_blank">
+        <LinkButton variant="ghost" size="sm" href={run.rawLog} external>
           Raw log
         </LinkButton>
       }

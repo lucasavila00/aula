@@ -2131,6 +2131,79 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
   await expect(page).toHaveURL(at(LARGE_FILE));
 });
 
+test("each place of the row of an organization opens it, and a row with no page has no link", async ({
+  page,
+  context,
+}) => {
+  const row = { address: "acme", members: 2, projects: 3 };
+  const items = [
+    { ...row, name: "Acme", href: "/acme" },
+    { ...row, name: "Design team", address: "design", href: null },
+  ];
+  const onePage = { items, total: 2, start: 0, size: 10, previousCursor: null, nextCursor: null };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/": { component: "Orgs", props: () => orgs },
+      "/-/install-admin-panel/organizations": {
+        component: "InstallOrgs",
+        props: () => ({ bar: orgs.bar, head: orgs.head, orgs: onePage }),
+      },
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  for (const [path, role] of [
+    ["/", "listitem"],
+    ["/-/install-admin-panel/organizations", "row"],
+  ] as const) {
+    await page.goto(at(path));
+    const acme = page.getByRole("main").getByRole(role).filter({ hasText: "Acme" });
+    const { width = 0, height = 0 } = (await acme.boundingBox()) ?? {};
+    const end = { x: width - 8, y: height / 2 };
+    const tab = context.waitForEvent("page", { timeout: 5000 });
+    await acme.click({ position: end, button: "middle" });
+    const opened = await tab;
+    await expect(opened, path).toHaveURL(at("/acme"));
+    await opened.close();
+    await acme.click({ position: end });
+    await expect(page, path).toHaveURL(at("/acme"));
+  }
+  await page.goto(at("/-/install-admin-panel/organizations"));
+  await expect(page.getByRole("row").filter({ hasText: "Design team" }).getByRole("link")).toHaveCount(0);
+});
+
+test("the bar gives the full name of a project and of a draft that it cuts", async ({ page }) => {
+  const project = "International division onboarding and compliance training videos for new employees";
+  const draft = "Add the docs page, its screenshots and the narration of each chapter in three languages";
+  const commits = commitsFrom(0);
+  const withUp = (up: TopBarData["up"]) => ({
+    component: "Commits",
+    props: () => ({ ...commits, bar: { ...commits.bar, up } }),
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/acme/one": withUp({ project, href: "/acme", level: null }),
+      "/acme/two": withUp({ project, href: "/acme", level: { title: draft, href: "/acme/draft" } }),
+    },
+    () => true,
+  );
+  await page.setViewportSize({ width: 800, height: 700 });
+  for (const [path, names] of [
+    ["/acme/one", [project]],
+    ["/acme/two", [project, draft]],
+  ] as const) {
+    await page.goto(new URL(path, server.url).href);
+    for (const name of names) {
+      const cut = page.getByRole("banner").getByTitle(name, { exact: true });
+      await expect(cut).toBeVisible();
+      expect(await cut.evaluate((element) => element.scrollWidth > element.clientWidth), name).toBe(true);
+    }
+  }
+});
+
 test("the tab Runs has the runs of builds and of downloads", async ({ page }) => {
   const path = "/acme/runs";
   const runs: RunsProps = {

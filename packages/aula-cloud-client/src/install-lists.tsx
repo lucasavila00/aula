@@ -1,12 +1,12 @@
 // The tables of the Install Admin Panel: the organizations and the people of the install. They only show. On a phone, the facts of
 // a row are below its name.
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, Link, Table } from "@cloudflare/kumo";
-import { InertiaLink } from "./inertia/react.tsx";
+import { LayerCard, Table } from "@cloudflare/kumo";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Face } from "./face.tsx";
 import type { InstallOrgRow, InstallPersonRow } from "./generated/contract.ts";
+import { LinkRow, RowLink } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { plural } from "./page-texts.ts";
@@ -49,12 +49,14 @@ export function OrgsTable({
           {orgs.map(({ name, address, members, projects, href }) => {
             const title = <Marked text={name} words={words} />;
             return (
-              <Table.Row key={address}>
-                <Table.Cell className="font-semibold wrap-anywhere text-kumo-strong">
+              <LinkRow key={address} as="tr">
+                <Table.Cell className="font-medium wrap-anywhere text-kumo-strong">
                   {href == null ? (
                     title
                   ) : (
-                    <Link render={<InertiaLink capabilities={capabilities} href={href} />}>{title}</Link>
+                    <RowLink capabilities={capabilities} href={href}>
+                      {title}
+                    </RowLink>
                   )}
                   <div className={`${BELOW} font-normal text-kumo-default`}>
                     <Marked text={address} words={words} />
@@ -68,7 +70,7 @@ export function OrgsTable({
                 </Table.Cell>
                 <Table.Cell className={`text-right tabular-nums ${FACT}`}>{members.toLocaleString("en")}</Table.Cell>
                 <Table.Cell className={`text-right tabular-nums ${FACT}`}>{projects.toLocaleString("en")}</Table.Cell>
-              </Table.Row>
+              </LinkRow>
             );
           })}
         </Table.Body>

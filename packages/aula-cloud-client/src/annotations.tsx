@@ -1,9 +1,8 @@
 // The errors and the warnings of a run, in the form of the annotations of GitHub Actions: each one has its place, what is
 // wrong, how to correct it, its file and its line in the log.
 import type { Capabilities } from "@beff/diy";
-import { Button, Collapsible, Link } from "@cloudflare/kumo";
+import { Button, Collapsible } from "@cloudflare/kumo";
 import { CaretRightIcon, WarningIcon } from "@phosphor-icons/react";
-import { InertiaLink } from "./inertia/react.tsx";
 import type { ReactNode } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
@@ -12,6 +11,7 @@ import { StateIcon } from "./git-parts.tsx";
 import { PageControls } from "./page-controls.tsx";
 import { codeLink, findingFile, findingPlace, plural } from "./page-texts.ts";
 import { RowsPart } from "./part.tsx";
+import { PageLink } from "./page-link.tsx";
 import { useServerList } from "./use-list-search.ts";
 
 const ROWS = "m-0 list-none p-0";
@@ -39,13 +39,13 @@ function FileLink({
   // The project has no packages.
   if (file.startsWith("node_modules/")) return <span className="font-mono text-[13px]">{text}</span>;
   return (
-    <Link
-      variant="plain"
+    <PageLink
+      capabilities={capabilities}
+      {...codeLink({ org, address }, { ref: commit, file })}
       className="font-mono text-[13px]"
-      render={<InertiaLink capabilities={capabilities} {...codeLink({ org, address }, { ref: commit, file })} />}
     >
       {text}
-    </Link>
+    </PageLink>
   );
 }
 
@@ -219,18 +219,13 @@ export function DraftErrors({
       <ErrorRows capabilities={capabilities} run={run} errors={errors.slice(0, MOST_ERRORS)} />
       {errors.length > MOST_ERRORS && (
         <p className="m-0 border-t border-kumo-hairline px-4 py-3">
-          <Link
-            variant="plain"
-            render={
-              <InertiaLink
-                capabilities={capabilities}
-                to="/{org}/projects/{address}/runs/{run}"
-                params={{ org, address, run: run.run }}
-              />
-            }
+          <PageLink
+            capabilities={capabilities}
+            to="/{org}/projects/{address}/runs/{run}"
+            params={{ org, address, run: run.run }}
           >
             All {String(errors.length)} errors in the run
-          </Link>
+          </PageLink>
         </p>
       )}
     </RowsPart>

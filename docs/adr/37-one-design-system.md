@@ -46,13 +46,15 @@ The player and the aula-cloud web app look and behave as one product.
 
 | In the web app of aula-cloud | Component |
 | --- | --- |
-| A link to a page | `InertiaLink` |
+| A link in a text to a page | `PageLink` |
 | A link to a page that looks as a button | `PageButton` |
 | A row of a table or of a list that opens a page | `LinkRow`. Its `RowLink` is the one link that covers the row. Each other link, button and menu of the row is in a `RowPart`, above that link. |
+| A link to a page with a look of its own: a thumbnail, a tab, the bar | `InertiaLink` |
 | A link to an address that is no page of the app: a file, the sign-in | Kumo's `LinkButton`, or `DropdownMenu.LinkItem` in a menu |
 
 - A plain click on a link to a page is a visit. Each other click is for the browser. `plainClick` of `aula-ui` is the one place with this rule.
-- The lint refuses each other way: an `<a>`, a visit from code, `window.open`, and `onClick` on what is no button, link or menu item. `oxlint.config.ts` has the few files that visit a page from code.
+- A name that the bar cuts shows in full under the mouse.
+- The lint refuses each other way: an `<a>`, Kumo's `Link` (only About has one, to another site), a visit from code, `window.open`, and `onClick` on what is no button, link or menu item. `oxlint.config.ts` has the few files that visit a page from code.
 
 ## Times
 

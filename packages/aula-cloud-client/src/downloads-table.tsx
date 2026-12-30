@@ -1,9 +1,8 @@
 // The downloads of a project, which are the MP4 files of its videos: the list of the Downloads tab.
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
+import { LayerCard, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink } from "./inertia/react.tsx";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
@@ -17,6 +16,7 @@ import { downloadPrompt } from "./prompts.ts";
 import { actorOf, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
+import { PageLink } from "./page-link.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
 
 type ListCapability = CloudInertiaCapability | CalendarCapability | ClipboardCapability;
@@ -118,13 +118,9 @@ function DownloadItem({
   return (
     <Table.Row className="align-top">
       <Table.Cell className="wrap-anywhere">
-        <Link
-          variant="plain"
-          className="font-medium text-kumo-strong"
-          render={<InertiaLink capabilities={capabilities} href={row.link} />}
-        >
+        <PageLink capabilities={capabilities} href={row.link} className="font-medium text-kumo-strong">
           <Marked text={row.title} words={words} />
-        </Link>
+        </PageLink>
         {codeMode && <span className="block text-kumo-subtle">Download {row.id}</span>}
         <span className="mt-1 hidden flex-col gap-0.5 text-kumo-subtle upto640:flex">
           <span>{version}</span>
@@ -165,13 +161,9 @@ function OneDownload({
 }) {
   return (
     <p className="m-0 flex flex-wrap gap-x-3 gap-y-1">
-      <Link
-        render={
-          <InertiaLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }} />
-        }
-      >
+      <PageLink capabilities={capabilities} to="/{org}/projects/{address}/downloads" params={{ org, address }}>
         Show all the downloads
-      </Link>
+      </PageLink>
     </p>
   );
 }

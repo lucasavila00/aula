@@ -205,7 +205,7 @@ const CLICKS = {
 
 /** A move to a page of the web app of aula-cloud is a link (ADR 37). */
 const PAGE_LINK_MESSAGE =
-  "A move to a page is a link: an InertiaLink, a PageButton (packages/aula-cloud-client/src/page-button.tsx) or a RowLink (link-row.tsx), or the LinkButton of Kumo for an address that is no page of the app (ADR 37).";
+  "A move to a page is a link: a PageLink, an InertiaLink, a PageButton (packages/aula-cloud-client/src/page-button.tsx) or a RowLink (link-row.tsx), or the LinkButton of Kumo for an address that is no page of the app (ADR 37).";
 
 /** The elements that no file of the web app of aula-cloud draws itself (ADR 37). */
 const PAGE_LINK = { element: "a", message: PAGE_LINK_MESSAGE };
@@ -217,6 +217,20 @@ const LOCAL_TIME = {
 const ASKS = {
   element: "LayerDialog.Alert",
   message: "A dialog that asks before an action is AskDialog (packages/aula-cloud-client/src/ask-dialog.tsx, ADR 37).",
+};
+
+/** Kumo's `Link` has a look and no click: only `PageLink` joins it to the click of a page. */
+const KUMO_LINK = {
+  name: "@cloudflare/kumo",
+  importNames: ["Link"],
+  message:
+    "A link in a text to a page is a PageLink (packages/aula-cloud-client/src/page-link.tsx). A row that opens a page has a RowLink (link-row.tsx, ADR 37).",
+};
+/** The visits from code. */
+const VISITS = {
+  name: "./inertia/react.tsx",
+  importNames: ["navigate", "visitLink"],
+  message: PAGE_LINK_MESSAGE,
 };
 
 /** The properties that no file of the web app of aula-cloud uses: those of `REACT`, and the ways to open an address with no
@@ -689,12 +703,7 @@ export default defineConfig({
         "no-restricted-imports": [
           "error",
           {
-            paths: [
-              NO_REACT_EFFECTS,
-              NO_REACT_CONTEXT,
-              NO_MANUAL_MEMO,
-              { name: "./inertia/react.tsx", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
-            ],
+            paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, VISITS, KUMO_LINK],
           },
         ],
         "no-restricted-properties": [
@@ -720,7 +729,16 @@ export default defineConfig({
       files: ["page-button.tsx", "code.tsx", "listed.tsx", "project.tsx"].map(
         (file) => `packages/aula-cloud-client/src/${file}`,
       ),
-      rules: { "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO] }] },
+      rules: {
+        "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, KUMO_LINK] }],
+      },
+    },
+    // The link in a text to a page, and that of About to another site.
+    {
+      files: ["page-link.tsx", "about-dialog.tsx"].map((file) => `packages/aula-cloud-client/src/${file}`),
+      rules: {
+        "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO, VISITS] }],
+      },
     },
     // The entry loads the page again when a chunk of an old build is gone.
     {

@@ -6,10 +6,9 @@
 // The page has the text of each closed part (`hiddenUntilFound`), so the find of the browser opens the part. Such a panel has
 // no layout class of its own: a `display` or a padding would show while it is closed.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Collapsible, Link, Text } from "@cloudflare/kumo";
+import { Badge, Collapsible, Text } from "@cloudflare/kumo";
 import { MinusIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
-import { InertiaLink } from "./inertia/react.tsx";
 import { clockOf } from "aula-ui/clock";
 
 import type {
@@ -28,6 +27,7 @@ import { chapterLine, PLAYLIST_PART, playlistLine, plural, VIDEO_PART, videoRowL
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
 import { Marked } from "./marked.tsx";
+import { PageLink } from "./page-link.tsx";
 import { ClosedRowsPart, RowsPart } from "./part.tsx";
 
 const KIND = {
@@ -141,13 +141,9 @@ function Watch({
   children?: string | null | undefined;
 }) {
   return (
-    <Link
-      variant="plain"
-      className="flex-none text-sm pointer-coarse:min-h-10"
-      render={<InertiaLink capabilities={capabilities} href={link} />}
-    >
+    <PageLink capabilities={capabilities} href={link} className="flex-none text-sm pointer-coarse:min-h-10">
       {children ?? "Watch"}
-    </Link>
+    </PageLink>
   );
 }
 
@@ -211,9 +207,9 @@ function Said({
   return (
     <>
       {link != null ? (
-        <InertiaLink capabilities={capabilities} href={link} className="w-10 shrink-0 text-kumo-subtle hover:underline">
+        <PageLink capabilities={capabilities} href={link} className="w-10 shrink-0 text-kumo-subtle">
           {time}
-        </InertiaLink>
+        </PageLink>
       ) : (
         <span className="w-10 shrink-0 text-kumo-subtle">{time}</span>
       )}
@@ -457,13 +453,9 @@ function VideoRow({
               {video.href == null ? (
                 <span className={NAME}>{video.title}</span>
               ) : (
-                <Link
-                  variant="plain"
-                  className="min-w-0 font-medium wrap-anywhere"
-                  render={<InertiaLink capabilities={capabilities} href={video.href} />}
-                >
+                <PageLink capabilities={capabilities} href={video.href} className="min-w-0 font-medium wrap-anywhere">
                   {video.title}
-                </Link>
+                </PageLink>
               )}
               <Collapsible.DefaultTrigger className="relative -m-1.5 flex-none gap-0 p-1.5">
                 <span className="sr-only">{`${open ? "Hide" : "Show"} ${video.title}`}</span>
