@@ -15,6 +15,7 @@
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
     "./parsers": "./src/parsers.ts",
+    "./project": "./src/generated/project.ts",
     "./site": "./src/generated/site.ts",
     "./test": "./test/page-engine.ts",
     "./lazy": "./src/lazy.ts",

@@ -390,7 +390,7 @@ pub fn constants() -> serde_json::Value {
             "MED_LARGE_BUFF": defaults::MED_LARGE_BUFF,
             "LARGE_BUFF": defaults::LARGE_BUFF,
             "PURE_YELLOW": hex(PURE_YELLOW),
-            "TRACKS": aula_site::stems::TRACKS.map(|track| track.id),
+            "TRACKS": aula_music_library::TRACKS.map(|track| track.id),
             "FILE_USES": FileUse::ALL.map(|used| {
                 json!({ "use": used.name(), "extensions": used.extensions() })
             }),

@@ -10,7 +10,7 @@ use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open
 use aula_cloud_store::stored::{SITES, SiteFile};
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
-use aula_site::link_id;
+use aula_project_rules::link_id;
 use sqlx::{PgConnection, Result};
 
 use crate::GitBuild;

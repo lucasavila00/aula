@@ -3,7 +3,7 @@
 
 import { videoRun } from "@beff/aula";
 import { memoryStorage } from "aula-engine";
-import type { RunProject } from "aula-engine/site";
+import type { RunProject } from "aula-engine/project";
 
 import { projectSteps, type Steps } from "../steps.ts";
 import { bagOf } from "./bag.ts";
