@@ -1,12 +1,13 @@
-// The settings of the frontend server of aula-cloud, at /etc/aula-cloud/aula-cloud-bff.jsonc of its container.
+// The config of the frontend server of aula-cloud, at /etc/aula-cloud/aula-cloud-bff.jsonc of its container. The limits of
+// a person and the other settings are not here: an admin of the installation changes them in the web app.
 {
-  // aula-cloud-git-build.jsonc has these settings too: give the two files the same values.
   // The URL of the app: its host name reaches the frontend server.
   "appUrl": "https://videos.example.com",
   // The language of the projects that the app builds. aula-cloud supports only English for now.
   "videoLanguage": "en",
-  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. The servers make a
-  // database that is not there, when the user can make one. They find each other's rows and token there.
+  // The database: Postgres 18. Its password is the environment variable DATABASE_PASSWORD. aula-cloud-git-build.jsonc
+  // has the same database: the two servers find each other's rows and token there. They make a
+  // database that is not there, when the user can make one.
   "databaseUrl": "postgres://aula@postgres/aula-cloud-054",
   // The S3 bucket of the files that the viewers load. It must be there. Its access key is in the environment variables
   // AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY. Make a backup of it.
@@ -16,40 +17,24 @@
     "bucketName": "aula-cloud",
   },
 
-  // Only this file has these settings.
+  // The issuer of the sign-in.
   "oidcIssuerUrl": "https://keycloak.example.com/realms/videos",
   // The client of the app at the issuer. Its secret is the environment variable OIDC_CLIENT_SECRET.
   "oidcClientId": "aula-cloud",
-  // Optional: an organization that the server makes at its start. The address is the first part of each of its URLs:
-  // https://videos.example.com/acme. The person with adminEmail is always an admin of it. To change
-  // the name, write another one here and start the server again. Another address makes another organization.
-  "seedOrg": { "address": "acme", "name": "Acme", "adminEmail": "ana@example.com" },
-  // Optional: the address of the organization that each person joins when they sign in.
-  "autoJoinOrg": "acme",
-  // Whether people can make organizations.
-  "canCreateOrgs": false,
-  // The ways to connect an agent: "claude", "claudeTeam". The web app shows them in the order of this list. Set
-  // "claudeTeam" after the owner of the team of Claude added the connector.
-  "agentSetups": ["claude"],
+  // The first organization, which the server makes at its start, and the first admins.
+  "seedOrg": {
+    // The first part of each URL of the organization: https://videos.example.com/acme. Another address makes another
+    // organization.
+    "address": "acme",
+    // To change the name, write another one here and start the server again.
+    "name": "Acme",
+    // The email of the person who is always an admin of this organization.
+    "orgAdminEmail": "ana@example.com",
+    // The email of the person who is always an admin of the installation. It can be the same person.
+    "installationAdminEmail": "maria@example.com",
+  },
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
   // aula's CDN: the voice files and the music.
   "cdnUrl": "https://aula.lucasavila.com",
-
-  "limits": {
-    // The builds that one person starts in one hour, retries too. Over it, a push and a retry are refused.
-    "buildsPerPersonPerHour": 30,
-    // The write tokens of git that the tool remote gives one person in one hour.
-    "gitTokensPerPersonPerHour": 30,
-    // The MCP tool calls of one person in one hour.
-    "mcpToolCallsPerPersonPerHour": 600,
-    // The sentences of one person in one hour with narration URLs, those of the voices of aula too. Over it, a sentence of a
-    // narration URL is refused.
-    "speechCallsPerPersonPerHour": 3000,
-    // The most US dollars for the speech of one person in one hour, 24 hours and 7 days. Over one of them, a push, a retry
-    // of a build and a sentence of a narration URL are refused.
-    "speechDollarsPerPersonPerHour": 4,
-    "speechDollarsPerPersonPerDay": 10,
-    "speechDollarsPerPersonPerWeek": 30,
-  },
 }

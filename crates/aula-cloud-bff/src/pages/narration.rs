@@ -30,7 +30,7 @@ pub async fn narration(
     let calls = server.speech_calls(&seen, &words_of(q.as_deref()), cursor.as_deref()).await?;
     let calls = at_url(&request, calls, |page| page.previous_cursor.as_ref())?;
     let cost = server.speech_cost(&seen).await?;
-    let plan = speech_use(server, &view.member.person.id).await?;
+    let plan = speech_use(server, &view.settings, &view.member.person.id).await?;
     Ok(NarrationProps {
         bar: view.bar_of_home(),
         head: page_head(&["Narration"]),

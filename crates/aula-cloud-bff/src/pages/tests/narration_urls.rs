@@ -7,7 +7,7 @@ use super::*;
 #[tokio::test(flavor = "multi_thread")]
 async fn each_member_makes_a_narration_url_and_nothing_keeps_it() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;

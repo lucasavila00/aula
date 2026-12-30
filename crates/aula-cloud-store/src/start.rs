@@ -1,4 +1,4 @@
-//! The start of a server: it waits for Postgres and for the bucket.
+//! The start of a server: it waits for Postgres, for the bucket, and the git + build server for the frontend server.
 
 use std::time::Duration;
 
@@ -6,7 +6,7 @@ use tokio::time::{Instant, sleep};
 
 use crate::Failure;
 
-/// The longest wait of a server, for the two together.
+/// The longest wait of a server for one of them.
 pub(crate) const LONGEST: Duration = Duration::from_mins(5);
 /// The time between two tries.
 const PAUSE: Duration = Duration::from_secs(2);

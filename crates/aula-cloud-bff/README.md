@@ -16,19 +16,19 @@ version that a project pins.
 
 ## Run it
 
-`aula-cloud-bff <settings file>`, with the secret of the client at the issuer in
+`aula-cloud-bff <config file>`, with the secret of the client at the issuer in
 `OIDC_CLIENT_SECRET`, the secret of the install in `TOKEN_SIGNING_SECRET` (32 characters or more: make it with
 `openssl rand -base64 32`), the password of the database in `DATABASE_PASSWORD`, and the access key of the bucket in
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Its database is Postgres 18, and its bucket is
 one of any S3 server.
 The keys of the sign-ins, the MCP clients, the cards, the narration URLs and the links of the MP4 files come from
-`TOKEN_SIGNING_SECRET`: [the install page](../../docs/cloud/install.md#the-settings) says what a change of it does.
+`TOKEN_SIGNING_SECRET`: [the install page](../../docs/cloud/install.md#the-config-files) says what a change of it does.
 It listens on the port 8787. It ships only as a Docker image: `pnpm build:cloud-images`.
 
 A release publishes the images: [the install page](../../docs/cloud/install.md) is for the person who
 runs them.
 
-`example/aula-cloud-bff.jsonc` has each setting. aula-cloud supports only English for now: the server does
+`example/aula-cloud-bff.jsonc` has each value. aula-cloud supports only English for now: the server does
 not start with another `videoLanguage`. `appUrl` is the one origin of the install: the web app, the videos,
 MCP and git. A proxy in front of the server must keep the `Host` header.
 

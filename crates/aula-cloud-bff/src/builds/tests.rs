@@ -17,15 +17,16 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_contract::AgentSetup;
-use aula_cloud_git_build::settings as git_build;
+use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
+use aula_cloud_store::config::{Origin, Secrets};
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
-use aula_cloud_store::settings::{Origin, Secrets};
+use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
@@ -40,11 +41,11 @@ use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 use url::Url;
 
+use crate::config::{Config, Seed};
 use crate::grants::card_url;
 use crate::orgs::tests::seed;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
-use crate::settings::{Limits, Seed, Settings};
 use crate::stores::bucket::{TestBucket, key, place};
 use crate::stores::database::{Databases, password};
 use crate::web_app::WebApp;
@@ -75,7 +76,7 @@ pub struct Install {
     pub server: Arc<Server>,
     pub git_build: Arc<GitBuild>,
     pub fakes: support::Server,
-    /// The speech servers of the settings, by their names.
+    /// The speech servers of the config, by their names.
     speech: BTreeMap<String, Url>,
     pub databases: Databases,
     pub bucket: TestBucket,
@@ -100,16 +101,23 @@ fn count(page: &Value) -> usize {
     page["items"].as_array().unwrap().len()
 }
 
-/// The limits of a test, with `hourly` builds of a person in one hour.
-pub fn limits(hourly: u32) -> Limits {
-    Limits {
-        git_tokens_per_person_per_hour: 1.try_into().unwrap(),
-        mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
-        builds_per_person_per_hour: hourly.try_into().unwrap(),
-        speech_calls_per_person_per_hour: 100.try_into().unwrap(),
-        speech_dollars_per_person_per_hour: 4.0.try_into().unwrap(),
-        speech_dollars_per_person_per_day: 10.0.try_into().unwrap(),
-        speech_dollars_per_person_per_week: 30.0.try_into().unwrap(),
+/// Gives the settings the values of a test, with `hourly` builds of a person in one hour.
+pub fn limits(hourly: u32) -> impl FnOnce(&mut Settings) {
+    move |settings| {
+        *settings = Settings {
+            git_tokens_per_person_per_hour: 1.try_into().unwrap(),
+            mcp_tool_calls_per_person_per_hour: 5.try_into().unwrap(),
+            builds_per_person_per_hour: hourly.try_into().unwrap(),
+            speech_calls_per_person_per_hour: 100.try_into().unwrap(),
+            speech_dollars_per_person_per_hour: 4.0.try_into().unwrap(),
+            speech_dollars_per_person_per_day: 10.0.try_into().unwrap(),
+            speech_dollars_per_person_per_week: 30.0.try_into().unwrap(),
+            max_file_megabytes: 50.try_into().unwrap(),
+            max_project_media_megabytes: 500.try_into().unwrap(),
+            can_create_orgs: false,
+            auto_join_org: settings.auto_join_org.take(),
+            agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
+        }
     }
 }
 
@@ -120,8 +128,6 @@ pub fn git_limits() -> git_build::Limits {
         max_memory_gigabytes: 4.0.try_into().unwrap(),
         speech_requests_at_once: 8.try_into().unwrap(),
         download_days: 3.try_into().unwrap(),
-        max_project_media_megabytes: 500.try_into().unwrap(),
-        max_file_megabytes: 50.try_into().unwrap(),
     }
 }
 
@@ -130,28 +136,22 @@ pub fn secrets() -> Secrets {
     Secrets { password: password(), key: key() }
 }
 
-/// The settings of the git + build server of an install in `folder`, for the app at `port`, with the names of the release
-/// `names` in `data`. npm and the speech are at `fakes`. `database_url` is of the same release.
-/// `bucket` is the name of the bucket.
-pub fn git_settings(
+/// The config of the git + build server of an install in `folder`, with the names of the release `names` in `data`. npm and
+/// the speech are at `fakes`. `database_url` is of the same release.
+pub fn git_config(
     folder: &Path,
     fakes: &Url,
     limits: git_build::Limits,
     names: &str,
-    port: u16,
     database_url: Url,
-    bucket: &str,
-) -> git_build::Settings {
-    git_build::Settings {
-        app_url: origin(&format!("http://127.0.0.1:{port}")),
+) -> git_build::Config {
+    git_build::Config {
         data_folder: folder.join("data"),
         database_url,
-        s3: place(bucket),
         secrets: secrets(),
         repositories_folder_name: format!("repositories-{names}"),
         builds_folder: folder.join("builds"),
         cache: CloudLimits { results: BUILT_IN, packages: BUILT_IN.sound },
-        video_language: NarrationLanguage::En,
         speech_servers: at_fakes(fakes),
         limits,
         npm_registry_url: fakes.join("registry/").unwrap(),
@@ -161,13 +161,6 @@ pub fn git_settings(
 /// The one speech server of an install, which is at `fakes`.
 fn at_fakes(fakes: &Url) -> BTreeMap<String, Url> {
     BTreeMap::from([("acme".to_owned(), fakes.clone())])
-}
-
-/// `git_build` listens at a free port: its URL.
-pub async fn listens(app: axum::Router) -> (Url, JoinHandle<std::io::Result<()>>) {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let url = Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
-    (url, tokio::spawn(async move { axum::serve(listener, app).await }))
 }
 
 /// A socket that listens at a free port.
@@ -189,7 +182,7 @@ impl Install {
     }
 
     /// An install that listens, with a project at `finance`.
-    async fn with(limits: Limits, of_git: git_build::Limits) -> Self {
+    async fn with(limits: impl FnOnce(&mut Settings), of_git: git_build::Limits) -> Self {
         let place = PLACES.acquire().await.unwrap();
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
@@ -211,7 +204,7 @@ impl Install {
                 .unwrap()
         );
         fakes.files = {
-            let mut files = support::project(Some(&server.settings.app_url.url));
+            let mut files = support::project(Some(&server.config.app_url.url));
             for name in ["package.json", "package-lock.json"] {
                 files.insert(name.to_owned(), fakes.files[name].clone());
             }
@@ -241,7 +234,7 @@ impl Install {
         fakes: &support::Server,
         databases: &Databases,
         bucket: &TestBucket,
-        (limits, limits_of_git): (Limits, git_build::Limits),
+        (limits, limits_of_git): (impl FnOnce(&mut Settings), git_build::Limits),
         speech: &BTreeMap<String, Url>,
         names: &str,
         [app_socket, git_socket]: &[Socket; 2],
@@ -251,34 +244,29 @@ impl Install {
         let database = databases.url(names);
         let folder = fakes.at("");
         let app = &fakes.install.app;
-        let mut git =
-            git_settings(&folder, app, limits_of_git, names, port, database.clone(), &bucket.0);
-        git.speech_servers = speech.clone();
         let git_listener = on(git_socket);
         let of_git = git_listener.local_addr().unwrap();
-        let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
-        let url = Url::parse(&format!("http://{of_git}")).unwrap();
-        let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
-        let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
-        let settings = Settings {
+        let config = Config {
             app_url: origin(&format!("http://127.0.0.1:{port}")),
             oidc_issuer_url: "http://issuer.test".to_owned(),
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
-            auto_join_org: Some(seed().address),
-            seed_org: Some(Seed { admin_email: ANA.to_owned(), ..seed() }),
-            can_create_orgs: false,
-            agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
+            seed_org: Seed { org_admin_email: ANA.to_owned(), ..seed() },
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
-            database_url: database,
+            database_url: database.clone(),
             s3: place(&bucket.0),
             secrets: secrets(),
-            git_build_url: url,
-            limits,
+            git_build_url: Url::parse(&format!("http://{of_git}")).unwrap(),
             cdn_url: app.clone(),
         };
-        let server = Server::open(settings, web_app(&folder)).await.unwrap();
+        let server = Server::open(config, web_app(&folder)).await.unwrap();
+        server.starts_with(limits).await;
+        let mut git = git_config(&folder, app, limits_of_git, names, database);
+        git.speech_servers = speech.clone();
+        let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
+        let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
+        let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
         server.add_person("ana", ANA).await;
         // The program of this checkout is in no release.
         let programs = &git_build.install.programs;
@@ -402,7 +390,7 @@ impl Install {
     async fn commit(&self) -> String {
         let (repository, commit) = self.fakes.commit(|_| ());
         let bare = format!("{}.git", self.finance().await.key());
-        let bare = self.git_build.settings.repositories().join(bare);
+        let bare = self.git_build.config.repositories().join(bare);
         let refs = format!("{commit}:refs/heads/draft");
         let pushed = Command::new("git")
             .args(["--git-dir", repository.to_str().unwrap(), "push", "--quiet"])
@@ -620,7 +608,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let site = &*build.site.unwrap();
 
     // Only a person who signed in to the app opens the page of the video and its files.
-    let app = install.server.settings.app_url.url.clone();
+    let app = install.server.config.app_url.url.clone();
     let page = format!("{app}/acme/s/{site}/one/");
     let (status, _, body) = install.get(&page, &[]).await;
     assert_eq!((status, &*body), (StatusCode::FORBIDDEN, &b"sign in to watch this video\n"[..]));
@@ -719,7 +707,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
         assert_eq!(install.get(&url, &[]).await.0, StatusCode::FORBIDDEN);
     }
     for speech in
-        fs::read_dir(install.git_build.settings.builds_folder.join("cache/aula-speech")).unwrap()
+        fs::read_dir(install.git_build.config.builds_folder.join("cache/aula-speech")).unwrap()
     {
         let speech = speech.unwrap().file_name().into_string().unwrap();
         let (status, ..) = install.get(&format!("{page}{speech}"), &cookie).await;
@@ -858,7 +846,7 @@ async fn a_build_that_does_not_end_keeps_the_speech_that_it_made() {
     let commit = install.push().await;
     // The cache gets the two other sentences while the last one has no answer. A file with the name of a hash is
     // complete. Each sentence also has the speech of the voice of aula, which gives the times of its words.
-    let cache = install.git_build.settings.builds_folder.join("cache/aula-speech");
+    let cache = install.git_build.config.builds_folder.join("cache/aula-speech");
     let count = || {
         let speech = fs::read_dir(&cache).into_iter().flatten().flatten();
         speech.filter(|file| file.file_name().len() == 64).count()
@@ -1070,7 +1058,7 @@ async fn a_person_over_the_limit_of_builds_cannot_push_or_retry() {
         sqlx::query_scalar("SELECT COUNT(*) FROM runs").fetch_one(&database).await.unwrap()
     };
 
-    let url = format!("{}/acme/git/finance.git", install.server.settings.app_url.url);
+    let url = format!("{}/acme/git/finance.git", install.server.config.app_url.url);
     let token = install.server.git_token(&install.project().await, CHAT).await.unwrap();
     let header = format!("http.extraHeader=Authorization: Bearer {token}");
     let clone = install.fakes.at("clone");
@@ -1126,7 +1114,7 @@ impl Install {
     /// The same, for the person with the cookie `cookie`.
     async fn act_as(&self, cookie: &str, path: &str, mut body: Value) -> (StatusCode, Value) {
         crate::pages::tests::from_its_page(path, &mut body);
-        let app = &self.server.settings.app_url.url;
+        let app = &self.server.config.app_url.url;
         let request = self.http.post(format!("{app}/acme/actions/{path}"));
         let session = format!("aula-session={cookie}");
         let request = request.header("origin", app).header("cookie", session);
@@ -1148,7 +1136,7 @@ impl Install {
 
     /// The same for the agent of the person `name`.
     async fn mcp_of(&self, name: &str, method: &str, params: Value) -> (StatusCode, Value) {
-        let request = self.http.post(format!("{}/mcp", self.server.settings.app_url.url));
+        let request = self.http.post(format!("{}/mcp", self.server.config.app_url.url));
         let request = request
             .header("authorization", format!("Bearer {name}"))
             .header("accept", "application/json, text/event-stream")
@@ -1169,14 +1157,14 @@ impl Install {
             ("x-inertia", "true"),
             ("x-inertia-version", version.as_str()),
         ];
-        let url = format!("{}{path}", self.server.settings.app_url.url);
+        let url = format!("{}{path}", self.server.config.app_url.url);
         let (_, _, page) = self.get(&url, &headers).await;
         serde_json::from_slice::<Value>(&page).unwrap()["props"].take()
     }
 
     /// The lines of the log of `build` after `next`, as its page gets them.
     async fn lines(&self, build: &str, next: u64) -> Value {
-        let url = format!("{}{build}/log?after={next}", self.server.settings.app_url.url);
+        let url = format!("{}{build}/log?after={next}", self.server.config.app_url.url);
         let (status, headers, log) = self.get(&url, &[("cookie", "aula-session=ana")]).await;
         assert_eq!(
             (status, &headers["x-content-type-options"]),
@@ -1300,7 +1288,7 @@ console.log("\u001b[31m<script>alert(1)</script>\u001b[0m");"#;
     assert!(install.server.store.build(id).await.unwrap().unwrap().state.is_active());
 
     // Only who can open the page gets the log.
-    let app = &install.server.settings.app_url.url;
+    let app = &install.server.config.app_url.url;
     for path in ["", "/log.txt", "/log?after=0"] {
         let url = format!("{app}{page}{path}");
         for headers in [&[][..], &[("cookie", "aula-session=other")]] {
@@ -1371,7 +1359,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     const DRAFT: &str = "/acme/projects/finance/drafts/draft";
     let mut install = Install::new(10).await;
     let server = &install.server.clone();
-    let app = server.settings.app_url.url.clone();
+    let app = server.config.app_url.url.clone();
     install.sign_in().await;
 
     // Before the build passed.
@@ -1474,7 +1462,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let view = &view["contents"][0];
     assert_eq!(view["text"], "<p>the cards</p>");
     assert_eq!(view["mimeType"], "text/html;profile=mcp-app");
-    let origin = [&server.settings.app_url.url];
+    let origin = [&server.config.app_url.url];
     let csp = json!({ "resourceDomains": origin, "connectDomains": origin });
     assert_eq!(view["_meta"]["ui"]["csp"], csp);
 
@@ -1502,7 +1490,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     assert_eq!(install.get(&page, &[]).await.0, StatusCode::OK, "{page}");
     // A browser can ask if the card may send a range. The answer does not check the token: the request for the file does.
     let (_, rest) = page.split_once("/card/").unwrap().1.split_once('/').unwrap();
-    let wrong = format!("{}/acme/card/wrong/{rest}", server.settings.app_url.url);
+    let wrong = format!("{}/acme/card/wrong/{rest}", server.config.app_url.url);
     for url in [&page, &wrong] {
         let ask = install.http.request(reqwest::Method::OPTIONS, url);
         let ask = ask.header("origin", "null").header("access-control-request-method", "GET");
@@ -1578,7 +1566,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert!(now["content"][0]["text"].as_str().unwrap().contains(&state), "{now}");
     // The server starts the build by itself: the card and the page of the video wait, and Publish refuses.
     let of_video = "/acme/projects/finance/revisions/1/videos/one/draft";
-    let link = format!("{}{of_video}", server.settings.app_url.url);
+    let link = format!("{}{of_video}", server.config.app_url.url);
     let (_, card) = install.tool("show", json!({ "links": [link] })).await;
     assert_eq!(card["structuredContent"]["cards"][0]["link"], link, "{card}");
     let (_, watched) = install.tool("watch", json!({ "link": link })).await;
@@ -1610,7 +1598,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
     // This push started no build.
     let told = install.pushed("bruno", &commit).await.unwrap();
-    let page = format!("  {}{DRAFT}", server.settings.app_url.url);
+    let page = format!("  {}{DRAFT}", server.config.app_url.url);
     assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&commit).await, 1);
@@ -1676,7 +1664,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
         .and_then(Owner::open)
         .unwrap();
     let bare = format!("{}.git", project.id.key());
-    fs::remove_dir_all(install.git_build.settings.repositories().join(bare)).unwrap();
+    fs::remove_dir_all(install.git_build.config.repositories().join(bare)).unwrap();
     install
         .sql("DELETE FROM speech_calls; DELETE FROM versions; DELETE FROM tasks; DELETE FROM revisions; DELETE FROM drafts; DELETE FROM activity")
         .await;
@@ -1781,7 +1769,7 @@ async fn push_draft(
         .and_then(Owner::open)
         .unwrap();
     let bare = format!("{}.git", project.id.key());
-    let bare = install.git_build.settings.repositories().join(bare);
+    let bare = install.git_build.config.repositories().join(bare);
     let git = |folder: &Path, args: &[&str]| {
         let ran = Command::new("git").arg("-C").arg(folder).args(args).status();
         assert!(ran.unwrap().success(), "{args:?}");
@@ -1818,7 +1806,7 @@ async fn drafts(install: &Install, address: &str, draft: &str, main: Option<&str
 async fn a_link_comes_from_the_code_and_is_of_one_project() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    let app = install.server.settings.app_url.url.clone();
+    let app = install.server.config.app_url.url.clone();
     let publish = async |install: &Install, draft: Value| {
         let (status, page) = install.act("draft/publish", draft).await;
         (status == StatusCode::SEE_OTHER, page["props"]["refused"].clone())
@@ -1959,12 +1947,12 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
 
     // Back to the old names, and the volume `builds` is lost: the version plays with no new build.
     install.stop().await;
-    fs::remove_dir_all(&install.git_build.settings.builds_folder).unwrap();
+    fs::remove_dir_all(&install.git_build.config.builds_folder).unwrap();
     install.start("052").await;
     assert_eq!(install.main().await, main);
     let id = install.build(&main, 1).await;
     assert_eq!(install.ended(id).await.0, "Passed");
-    let app = install.server.settings.app_url.url.clone();
+    let app = install.server.config.app_url.url.clone();
     let person = [("cookie", "aula-session=ana")];
     let page = async |path: &str| install.get(&format!("{app}{path}"), &person).await;
     for path in ["/acme", "/acme/projects/finance", "/acme/projects/finance/drafts/draft", LINK] {
@@ -1986,7 +1974,7 @@ async fn new_names_are_a_reset_and_the_old_names_have_the_old_videos() {
 async fn git_and_the_tools_take_an_old_address() {
     let install = Install::new(10).await;
     install.sign_in().await;
-    let app = &install.server.settings.app_url.url;
+    let app = &install.server.config.app_url.url;
     let project = install.project().await;
     let renamed = install.server.rename_project(&project, "Money", &address("money"), &ana()).await;
     assert!(renamed.unwrap());

@@ -35,7 +35,7 @@ fn bad(message: &str) -> Reply {
 
 /// The errors of the name `name`, and of `address` for the project `of` (`None` for a new one).
 async fn project_errors(
-    View { server, member }: &View,
+    View { server, member, .. }: &View,
     name: &str,
     address: &Result<Address, String>,
     of: Option<&ProjectId>,
@@ -61,7 +61,7 @@ fn text_refused(back: String, text: String) -> Reply {
 
 /// The path and the query of the page `back` of the app.
 pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
-    let root = &app.server.settings.app_url.root;
+    let root = &app.server.config.app_url.root;
     let page = root.join(back).ok().filter(|page| page.origin() == root.origin());
     // A path of no page can be `//other.test/`, which a browser reads as another site.
     let page = page.filter(|page| is_page(page.path()));
@@ -368,7 +368,7 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<R
     let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
     let (task, person) = (&found.run.task, &view.member.person);
     if let TaskKind::Build(_) = task.kind
-        && let Some(why) = no_build(server, person).await?
+        && let Some(why) = no_build(server, &view.settings, person).await?
     {
         return Ok(text_refused(back.unwrap_or_else(|| run_href(&project, found.run.id)), why));
     }
@@ -409,7 +409,7 @@ async fn refused(
     back: &str,
     why: String,
 ) -> Result<Reply, Reply> {
-    let url = view.server.settings.app_url.root.join(back).map_err(Failure::from)?;
+    let url = view.server.config.app_url.root.join(back).map_err(Failure::from)?;
     let path =
         BranchPath { org: project.org.to_string(), address: project.address.to_string(), branch };
     let page = draft_page(view, request, &path, Some(why)).await?;

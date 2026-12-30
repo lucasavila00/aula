@@ -7,7 +7,9 @@
 //!
 //! | Module | What it has |
 //! | --- | --- |
-//! | `settings` | What the settings files of the two servers have in common |
+//! | `config` | What the reads of the config files of the two servers have in common |
+//! | `shared_config` | The config of the frontend server that the git + build server needs too |
+//! | `settings` | The settings that an admin changes in the web app |
 //! | `start` | Waits for Postgres and the bucket at the start of a server |
 //! | `database` | Opens Postgres, and makes the tables |
 //! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
@@ -56,8 +58,10 @@ use url::Url;
 
 pub mod activity;
 pub mod bucket;
+pub mod config;
 pub mod database;
 pub mod downloads;
+pub mod installation_activity;
 mod issue_link_ids;
 pub mod log;
 pub mod orgs;
@@ -68,14 +72,15 @@ pub mod records;
 pub mod runs;
 mod secrets;
 pub mod settings;
+pub mod shared_config;
 mod start;
 pub mod stored;
 pub mod tasks;
 mod time;
 
-use crate::bucket::{Bucket, Place};
+use crate::bucket::{Bucket, Key, Place};
 pub use crate::secrets::{random, random_bytes};
-use crate::settings::Secrets;
+use crate::settings::Kept;
 pub use crate::start::Refused;
 use crate::start::{LONGEST, wait};
 pub use crate::time::{iso, time_of};
@@ -90,25 +95,34 @@ pub struct Store {
     pub database: PgPool,
     /// The files that never change: all that a build makes, and the files of the web app.
     pub bucket: Bucket,
+    /// The settings that an admin changes in the web app.
+    pub settings: Kept,
+}
+
+/// Opens the database, with its tables. It waits for it, for 5 minutes at most.
+///
+/// # Errors
+///
+/// It is wrong, or it did not open in this time.
+pub async fn open_database(url: &Url, password: &str) -> Result<PgPool, Failure> {
+    let what = format!("the database {url}");
+    wait(&what, Instant::now() + LONGEST, async || database::open(url, password).await).await
 }
 
 impl Store {
-    /// Opens the database, with its tables, and the bucket. It waits for the two, for 5 minutes at most.
+    /// The store of `database`, after it opens the bucket. It waits for the bucket, for 5 minutes at most.
     ///
     /// # Errors
     ///
-    /// One of the two is wrong, or it did not open in this time.
-    pub async fn open(database_url: &Url, s3: &Place, secrets: &Secrets) -> Result<Self, Failure> {
-        let end = Instant::now() + LONGEST;
-        let what = format!("the database {database_url}");
-        let database =
-            wait(&what, end, async || database::open(database_url, &secrets.password).await)
-                .await?;
+    /// The bucket is wrong, or it did not open in this time.
+    pub async fn open(database: PgPool, s3: &Place, key: &Key) -> Result<Self, Failure> {
         let server = s3.endpoint_url.as_str().trim_end_matches('/');
         let what = format!("the S3 bucket {} at {server}", s3.bucket_name);
-        let bucket = wait(&what, end, async || Bucket::open(s3, &secrets.key).await).await?;
+        let end = Instant::now() + LONGEST;
+        let bucket = wait(&what, end, async || Bucket::open(s3, key).await).await?;
         issue_link_ids::write(&database, &bucket).await?;
-        Ok(Self { database, bucket })
+        let settings = Kept::open(&database).await?;
+        Ok(Self { database, bucket, settings })
     }
 
     /// The token of the requests from the frontend server to the git + build server. The tables file made it.

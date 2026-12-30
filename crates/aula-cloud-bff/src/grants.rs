@@ -89,7 +89,7 @@ pub fn card_url(
     let site = site.to_owned();
     let token = sign(server, &Claims::Card { site: site.clone(), sign_in })?;
     let file = CARD_FILE.href(&CardFilePath { org, token, site, path: path.to_owned() });
-    Ok(format!("{}{file}", server.settings.app_url.url))
+    Ok(format!("{}{file}", server.config.app_url.url))
 }
 
 /// The access of a card with `token` to `site` in `org`.
@@ -117,7 +117,7 @@ pub fn download_url(
     let claims = Claims::Download { id, ends: ends.timestamp() };
     let link = DOWNLOAD_LINK
         .href(&DownloadLinkPath { org: project.org.to_string(), token: sign(server, &claims)? });
-    Ok(format!("{}{link}", server.settings.app_url.url))
+    Ok(format!("{}{link}", server.config.app_url.url))
 }
 
 /// What the download token `token` opens now.
@@ -137,7 +137,7 @@ pub fn narration_url(
 ) -> Result<String, Failure> {
     let (org, sign_in) = (member.org.id.key().to_owned(), member.person.sign_in);
     let token = sign(server, &Claims::Speech { org, sign_in, ends: ends.timestamp() })?;
-    let app = &server.settings.app_url.url;
+    let app = &server.config.app_url.url;
     Ok(format!("{app}/{}/speech/{token}", member.org.address))
 }
 
@@ -190,7 +190,7 @@ pub async fn access(
 }
 
 fn mac(server: &Server, payload: &str) -> Result<Hmac<Sha256>, Failure> {
-    let mut mac = Hmac::<Sha256>::new_from_slice(server.settings.token_signing_secret.as_bytes())?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(server.config.token_signing_secret.as_bytes())?;
     mac.update(payload.as_bytes());
     Ok(mac)
 }

@@ -1,12 +1,11 @@
 //! The tools `list`, `project` and `draft`: the whole text of each.
 
-use std::num::NonZeroU32;
-
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::TEXTS;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
+use super::MANY;
 use super::{ANA, Install, chapter};
 
 const DAY: &str = "2026-12-01T10:00:00.000Z";
@@ -68,8 +67,8 @@ impl Install {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_run_of_a_build_names_the_tool_that_shows_that_build() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
-        settings.limits.builds_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
+        settings.builds_per_person_per_hour = MANY;
     })
     .await;
     install.finance().await;
@@ -114,7 +113,7 @@ async fn a_new_run_of_a_build_names_the_tool_that_shows_that_build() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_finds_a_project_and_reads_what_a_draft_changes() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.finance().await;

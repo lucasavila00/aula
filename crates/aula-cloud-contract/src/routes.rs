@@ -54,6 +54,16 @@ aula_inertia::routes! {
         action "/actions/sign-out" => SIGN_OUT(body: SignOut);
     }
 
+    // The installation: its settings, its admins, and what they did.
+    scope who: InstallationAdmin, cache: Nobody {
+        page "/-/settings" => INSTALLATION_SETTINGS() -> InstallationSettingsProps;
+        page "/-/settings/admins" => INSTALLATION_ADMINS() -> InstallationAdminsProps;
+        page "/-/settings/activity" => INSTALLATION_ACTIVITY(query: CursorQuery) -> InstallationActivityProps;
+        action "/-/actions/settings/save" => SAVE_INSTALLATION_SETTINGS(body: InstallationSettingsForm);
+        action "/-/actions/admins/add" => ADD_INSTALLATION_ADMIN(body: AddInstallationAdmin);
+        action "/-/actions/admins/remove" => REMOVE_INSTALLATION_ADMIN(body: RemoveInstallationAdmin);
+    }
+
     // The home page of an organization.
     scope who: PersonOrStranger, cache: Nobody {
         page "/{org}" => VIDEOS(path: OrgPath, query: ProjectsQuery) -> VideosProps;

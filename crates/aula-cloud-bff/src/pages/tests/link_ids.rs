@@ -65,7 +65,7 @@ impl Install {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_issue_follows_the_link_id_of_its_video() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -246,7 +246,7 @@ async fn a_publish_waits_for_a_build_that_takes_its_link_ids() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_issue_with_no_link_id_is_of_a_video_that_is_gone() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -342,7 +342,7 @@ async fn the_changes_of_a_video_are_at_its_link_id() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_exports_the_video_of_a_link() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;

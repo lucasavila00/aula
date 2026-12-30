@@ -1,4 +1,4 @@
-//! The settings of the git + build server: its settings file, and three variables of the environment.
+//! The config of the git + build server: its config file, and three variables of the environment.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -6,49 +6,34 @@ use std::num::{NonZeroU16, NonZeroU32};
 use std::path::{Path, PathBuf};
 
 use aula_cloud_store::Failure;
-use aula_cloud_store::bucket::Place;
-use aula_cloud_store::settings::{self, OfOther, Origin, Secrets, wrong};
-use aula_contract::{MaxMemoryGigabytes, NarrationLanguage};
+use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Secrets, wrong};
+use aula_contract::MaxMemoryGigabytes;
 use aula_results::CloudLimits;
 use serde::Deserialize;
 use url::Url;
 
-/// The settings that only the frontend server has.
-pub const OF_BFF: OfOther = OfOther {
-    file: "aula-cloud-bff.jsonc",
-    settings: &[
-        "agentSetups",
-        "autoJoinOrg",
-        "canCreateOrgs",
+/// What only the config file of the frontend server has.
+pub const OF_BFF: Elsewhere = Elsewhere {
+    place: "aula-cloud-bff.jsonc",
+    names: &[
+        "appUrl",
         "cdnUrl",
         "gitBuildUrl",
-        "limits.buildsPerPersonPerHour",
-        "limits.gitTokensPerPersonPerHour",
-        "limits.mcpToolCallsPerPersonPerHour",
-        "limits.speechCallsPerPersonPerHour",
-        "limits.speechDollarsPerPersonPerDay",
-        "limits.speechDollarsPerPersonPerHour",
-        "limits.speechDollarsPerPersonPerWeek",
         "oidcClientId",
         "oidcIssuerUrl",
+        "s3",
         "seedOrg",
+        "videoLanguage",
     ],
 };
 
-/// The settings file, and the secrets, which are not in it. `example/aula-cloud-git-build.jsonc` has each setting.
+/// The config file, and the secrets, which are not in it. `example/aula-cloud-git-build.jsonc` has each value.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Settings {
-    /// The origin of the app: a push shows the page of its draft, and a build gets the CDN files from it.
-    pub app_url: Origin,
-    /// The language of the projects that the app builds.
-    #[serde(deserialize_with = "settings::video_language")]
-    pub video_language: NarrationLanguage,
+pub struct Config {
     /// The Postgres database, with no password.
-    #[serde(deserialize_with = "settings::database_url")]
+    #[serde(deserialize_with = "config::database_url")]
     pub database_url: Url,
-    /// The bucket of the files that the viewers load.
-    pub s3: Place,
     /// The volume of the git repositories.
     pub data_folder: PathBuf,
     /// The name of the folder of the git repositories, in `data_folder`.
@@ -82,50 +67,41 @@ pub struct Limits {
     pub speech_requests_at_once: NonZeroU32,
     /// The days that people can download an MP4 file.
     pub download_days: NonZeroU16,
-    /// The clips and the pictures of all the videos of a project together, in 10^6 bytes.
-    pub max_project_media_megabytes: NonZeroU32,
-    /// The largest file in a push, in 10^6 bytes.
-    pub max_file_megabytes: NonZeroU32,
 }
 
-impl Settings {
-    /// The settings of the file at `path`, and of the variables that `variable` gives. `memory` is that of the server or of its
+impl Config {
+    /// The config of the file at `path`, and of the variables that `variable` gives. `memory` is that of the server or of its
     /// container, in bytes.
     ///
     /// # Errors
     ///
-    /// A setting is wrong or missing, or the builds need more than `memory`. The error says which setting.
+    /// A value is wrong or missing, or the builds need more than `memory`. The error says which one.
     pub fn read(
         path: &Path,
         variable: impl Fn(&str) -> Option<String>,
         memory: u64,
     ) -> Result<Self, Failure> {
-        let settings: Self = settings::read(path, &OF_BFF)?;
-        let name = &settings.repositories_folder_name;
+        let config: Self = config::read(path, &[OF_BFF, ON_THE_PAGE])?;
+        let name = &config.repositories_folder_name;
         if Path::new(name).file_name() != Some(OsStr::new(name)) {
             let reason = format!(
                 "repositoriesFolderName is \"{name}\", but it must be one name in dataFolder, with no / and not \"..\""
             );
             return Err(wrong(path, reason));
         }
-        settings.cache.check().map_err(|reason| wrong(path, reason))?;
-        builds_fit(&settings.limits, memory).map_err(|reason| wrong(path, reason))?;
-        let registry = &settings.npm_registry_url;
+        config.cache.check().map_err(|reason| wrong(path, reason))?;
+        builds_fit(&config.limits, memory).map_err(|reason| wrong(path, reason))?;
+        let registry = &config.npm_registry_url;
         if !registry.path().ends_with('/') {
             let reason = format!("npmRegistryUrl is {registry}, but it must end with /");
             return Err(wrong(path, reason));
         }
-        Ok(Self { secrets: Secrets::read(&variable)?, ..settings })
+        Ok(Self { secrets: Secrets::read(&variable)?, ..config })
     }
 
     /// The folder of the git repositories.
     pub fn repositories(&self) -> PathBuf {
         self.data_folder.join(&self.repositories_folder_name)
-    }
-
-    /// The values of the settings that the frontend server has too.
-    pub fn shared(&self) -> BTreeMap<String, String> {
-        settings::shared(&self.app_url, self.video_language, &self.database_url, &self.s3)
     }
 }
 
@@ -163,7 +139,7 @@ mod tests {
         let refused = |text: &str| {
             fs::write(&path, text).unwrap();
             let set = |_: &str| Some("set".to_owned());
-            Settings::read(&path, set, SERVER).err().map(|error| error.to_string())
+            Config::read(&path, set, SERVER).err().map(|error| error.to_string())
         };
         assert_eq!(refused(example), None);
         for other in ["", ".", "..", "../data", "a/b", "a/", "/data"] {
@@ -237,7 +213,7 @@ mod tests {
         ] {
             assert!(example.contains(from));
             fs::write(&path, example.replace(from, to)).unwrap();
-            let error = Settings::read(&path, |_| Some("set".to_owned()), SERVER).err().unwrap();
+            let error = Config::read(&path, |_| Some("set".to_owned()), SERVER).err().unwrap();
             assert!(error.to_string().contains(says), "{error}");
         }
     }
@@ -251,7 +227,7 @@ mod tests {
             let read = |builds: &str| {
                 let text = example.replace("\"buildsAtOnce\": 2", builds);
                 fs::write(&path, text).unwrap();
-                Settings::read(&path, |_| Some("set".to_owned()), SERVER).map(|_| ())
+                Config::read(&path, |_| Some("set".to_owned()), SERVER).map(|_| ())
             };
             read("\"buildsAtOnce\": 2").unwrap();
             let error = read("\"buildsAtOnce\": 4").unwrap_err().to_string();

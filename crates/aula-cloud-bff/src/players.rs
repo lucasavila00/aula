@@ -45,7 +45,7 @@ pub async fn page(
         None => after.to_owned(),
     };
     let folder = PlayerPath { version: version.to_owned(), path: String::new() };
-    let folder = format!("{}{}", server.settings.app_url.url, PLAYER_FILE.href(&folder));
+    let folder = format!("{}{}", server.config.app_url.url, PLAYER_FILE.href(&folder));
     Ok(Html(format!(
         "{before}<head><base href=\"{}\"><script id=\"{START_ID}\" type=\"application/json\">{start}</script>{after}",
         escape_html(&folder),

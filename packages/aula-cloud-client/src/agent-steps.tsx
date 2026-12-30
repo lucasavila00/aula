@@ -107,7 +107,7 @@ function ConnectClaudeTeam() {
 }
 
 /** The name of the tab and the step 1 of each way to connect. */
-const SETUPS: Readonly<
+export const SETUPS: Readonly<
   Record<AgentSetup, { readonly name: string; readonly Connect: (props: Pick<AgentProps, "connector">) => ReactNode }>
 > = {
   claude: { name: "Claude", Connect: ConnectClaude },

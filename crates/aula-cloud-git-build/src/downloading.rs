@@ -42,7 +42,7 @@ pub struct Downloading {
 struct Made {
     /// The bytes of the file.
     size: i64,
-    /// `downloadDays` of the settings.
+    /// `downloadDays` of the config.
     days: i32,
 }
 
@@ -112,7 +112,7 @@ impl Downloading {
         bucket.put_file(&downloads::file(self.id), &film).await.map_err(lost)?;
         self.made = Some(Made {
             size: i64::try_from(size).map_err(BuildFailure::stopped)?,
-            days: server.settings.limits.download_days.get().into(),
+            days: server.config.limits.download_days.get().into(),
         });
         Ok(())
     }

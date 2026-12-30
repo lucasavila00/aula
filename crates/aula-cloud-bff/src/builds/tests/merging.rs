@@ -12,7 +12,7 @@ use super::{ANA, Install, drafts, push_draft};
 impl Install {
     /// The files of a project with the videos `videos`: the id and the link id of each.
     fn videos(&mut self, videos: &[(&str, &str)]) {
-        let app = self.server.settings.app_url.url.clone();
+        let app = self.server.config.app_url.url.clone();
         let chapter = self.fakes.files["chapter.ts"].clone();
         let mut entries = Vec::new();
         for (id, link_id) in videos {

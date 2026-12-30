@@ -226,7 +226,7 @@ pub async fn send(server: &Arc<Server>, request: Request<Body>) -> Got {
     Got {
         status: parts.status,
         location: parts.headers.get(header::LOCATION).map(|to| {
-            let app = &server.settings.app_url.root;
+            let app = &server.config.app_url.root;
             app.join(to.to_str().unwrap()).unwrap()
         }),
         cookies: cookies.join("; "),
@@ -295,7 +295,7 @@ pub fn callback_url(allowed: &Got, code: &str) -> String {
 }
 
 pub async fn install(issuer: &Provider) -> Install {
-    Install::with(|settings| settings.oidc_issuer_url.clone_from(&issuer.url)).await
+    Install::with_config(|config| config.oidc_issuer_url.clone_from(&issuer.url), |_| ()).await
 }
 
 /// Each row of each table.
@@ -428,7 +428,7 @@ async fn a_sealed_value_is_of_one_browser_one_step_and_one_time() {
     let issuer = Provider::start().await;
     let install = install(&issuer).await;
     let server = &install.server;
-    let secret = &server.settings.token_signing_secret;
+    let secret = &server.config.token_signing_secret;
     let client = register(server).await;
     let changed = |text: &str, at: usize| {
         let other = if &text[at..=at] == "A" { "B" } else { "A" };

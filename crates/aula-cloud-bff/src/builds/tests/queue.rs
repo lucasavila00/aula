@@ -21,7 +21,9 @@ use tokio::time::sleep;
 use url::Url;
 
 use super::support::{BUILT, SOON, processes, until, video_theme};
-use super::{ANA, Install, Limits, git_build, git_limits, git_settings, limits};
+use aula_cloud_store::settings::Settings;
+
+use super::{ANA, Install, git_build, git_config, git_limits, limits};
 use crate::pages::tests::ana;
 
 /// The variable that gives `a_server_to_stop` its install.
@@ -72,7 +74,7 @@ impl Install {
     /// `other_server` with the variable `PATH` `path`.
     fn other_server_with(&self, path: &OsStr) -> Other {
         self.git_build._data_lock.unlock().unwrap();
-        let port = self.server.settings.app_url.root.port().unwrap();
+        let port = self.server.config.app_url.root.port().unwrap();
         let database = self.databases.url("052");
         let fakes = &self.fakes.install.app;
         let install = (self.fakes.at(""), fakes, port, database, &self.bucket.0);
@@ -112,7 +114,7 @@ impl Install {
 
     /// The folder of the work folders. A server that starts removes it and makes it again: with no folder, no process runs in it.
     fn work(&self) -> PathBuf {
-        self.git_build.settings.builds_folder.canonicalize().unwrap().join("tmp")
+        self.git_build.config.builds_folder.canonicalize().unwrap().join("tmp")
     }
 
     /// Waits until the build `n` of `commit` runs the code of its video.
@@ -155,12 +157,11 @@ impl Install {
 #[ignore = "other_server starts it"]
 async fn a_server_to_stop() {
     let install = env::var(INSTALL).expect("the test that starts it gives the install");
-    let (folder, fakes, port, database, bucket): (PathBuf, Url, u16, Url, String) =
-        serde_json::from_str(&install).unwrap();
+    let (folder, fakes, database): (PathBuf, Url, Url) = serde_json::from_str(&install).unwrap();
     // The test asks it nothing. Its builds ask it for the speech.
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let settings = git_settings(&folder, &fakes, git_limits(), "052", port, database, &bucket);
-    let server = GitBuild::open(settings, listener.local_addr().unwrap().port()).await.unwrap();
+    let config = git_config(&folder, &fakes, git_limits(), "052", database);
+    let server = GitBuild::open(config, listener.local_addr().unwrap().port()).await.unwrap();
     let checked = server.follow_git(None).await.unwrap();
     serve(&server, checked, listener).await.unwrap();
 }
@@ -597,7 +598,10 @@ async fn a_person_stops_and_retries_a_build() {
 async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let calls = 20.try_into().unwrap();
     let mut install = Install::with(
-        Limits { mcp_tool_calls_per_person_per_hour: calls, ..limits(4) },
+        |settings: &mut Settings| {
+            limits(4)(settings);
+            settings.mcp_tool_calls_per_person_per_hour = calls;
+        },
         git_limits(),
     )
     .await;
@@ -616,7 +620,7 @@ async fn an_agent_stops_a_run_that_hangs_and_retries_it() {
     let other = install.other_server_with(&path);
 
     // The export: `aula`, its `ffmpeg`, and the program that `ffmpeg` started.
-    let app = &install.server.settings.app_url.url;
+    let app = &install.server.config.app_url.url;
     let link = format!("{app}/acme/projects/finance/revisions/1/videos/one/draft");
     let options = json!({ "link": link });
     let asked = install.agent("export", options.clone()).await;

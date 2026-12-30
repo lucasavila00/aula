@@ -243,7 +243,7 @@ pub fn watch_href(project: &Project, link_id: &str) -> String {
 impl Server {
     /// The link of the published video of `project` with the link id `link_id`.
     pub fn watch_link(&self, project: &Project, link_id: &str) -> String {
-        format!("{}{}", self.settings.app_url.url, watch_href(project, link_id))
+        format!("{}{}", self.config.app_url.url, watch_href(project, link_id))
     }
 
     /// The link of the video `video` of the revision `revision` of the draft `branch`.
@@ -255,12 +255,12 @@ impl Server {
         video: &str,
     ) -> String {
         let href = revision_href(project, branch, revision, video);
-        format!("{}{href}", self.settings.app_url.url)
+        format!("{}{href}", self.config.app_url.url)
     }
 
     /// The link of the video `video` of the version `version`.
     pub fn version_link(&self, project: &Project, version: i64, video: &str) -> String {
-        format!("{}{}", self.settings.app_url.url, version_href(project, version, video))
+        format!("{}{}", self.config.app_url.url, version_href(project, version, video))
     }
 }
 
@@ -299,7 +299,7 @@ async fn page_of_stranger(
         site: hash,
         path: format!("{}/", video.id),
     };
-    let frame = format!("{}{}", server.settings.app_url.url, WATCH_FILE.href(&file));
+    let frame = format!("{}{}", server.config.app_url.url, WATCH_FILE.href(&file));
     let (mut up, mut next) = (None, None);
     if project.visibility == Visibility::PublicListed {
         let (name, href) = (Some(project.name.clone()), project_href(&project));
@@ -387,7 +387,7 @@ async fn video_page(
         local_id: local_id.clone(),
         link_id: known.link_id.clone(),
         title: known.title.clone(),
-        frame: format!("{}{}{start}", server.settings.app_url.url, SITE_FILE.href(&page)),
+        frame: format!("{}{}{start}", server.config.app_url.url, SITE_FILE.href(&page)),
         next,
         share: shared.then(|| share_of(server, project, known)),
         paragraphs: paragraphs_of(&said),

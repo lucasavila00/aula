@@ -275,7 +275,7 @@ async fn each_key_gets_each_answer_of_the_issuer() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let down = format!("{} is down: try again", server.settings.oidc_issuer_url);
+    let down = format!("{} is down: try again", server.config.oidc_issuer_url);
     let log = "aula-cloud failed: its log has the error";
 
     for key in KEYS {
@@ -531,7 +531,7 @@ async fn only_a_sign_in_that_the_server_started_asks_the_issuer() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let secret = &server.settings.token_signing_secret;
+    let secret = &server.config.token_signing_secret;
     let login = open(server, "/login?next=%2Fv%2F3q2-7wAAECk0NTY3ODkxMg%3Fat%3Dloans.2", "").await;
     let url = callback_url(&login, "a");
     let state = login.parameter("state").unwrap();
@@ -562,7 +562,7 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     let issuer = Provider::start().await;
     let install = start(&issuer).await;
     let server = &install.server;
-    let again = format!("{} is down: try again", server.settings.oidc_issuer_url);
+    let again = format!("{} is down: try again", server.config.oidc_issuer_url);
     let session = browser(server, "").await;
     let login = open(server, "/login", "").await;
     let client = register(server).await;
@@ -598,9 +598,10 @@ async fn each_step_says_to_try_again_when_the_issuer_is_down() {
     }
 
     // A wrong issuer in the settings is not down.
-    let wrong = format!("{}/wrong", server.settings.oidc_issuer_url);
+    let wrong = format!("{}/wrong", server.config.oidc_issuer_url);
     let install =
-        crate::pages::tests::Install::with(|settings| settings.oidc_issuer_url = wrong).await;
+        crate::pages::tests::Install::with_config(|config| config.oidc_issuer_url = wrong, |_| ())
+            .await;
     let failed = open(&install.server, "/login", "").await;
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
 }

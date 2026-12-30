@@ -48,7 +48,7 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
         site: hash,
         path: String::new(),
     };
-    let app = server.settings.app_url.url.clone();
+    let app = server.config.app_url.url.clone();
     let page = server.watch_link(&project, link_id);
     let start = Start {
         files: format!("{app}{}", WATCH_FILE.href(&folder)),
@@ -74,7 +74,7 @@ pub fn code(server: &Server, project: &Project, link_id: &str, title: &str) -> S
         "<iframe src=\"{}{}\" title=\"{}\" loading=\"lazy\" \
          style=\"width:100%;aspect-ratio:16/9;border:0;background:#111\" \
          allow=\"autoplay *; fullscreen *\" allowfullscreen></iframe>",
-        server.settings.app_url.url,
+        server.config.app_url.url,
         EMBED.href(&WatchPath { org: project.org.to_string(), link_id: link_id.to_owned() }),
         escape_html(title),
     )

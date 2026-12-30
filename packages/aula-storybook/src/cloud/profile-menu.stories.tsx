@@ -16,6 +16,7 @@ const data: TopBarProps["data"] = {
   draft: null,
   user: "alice@acme.test",
   level: "admin",
+  installationAdmin: false,
   codeMode: false,
   archived: false,
   about: {
@@ -57,6 +58,12 @@ export const CodeModeOn: Story = {
     const button = canvasElement.querySelector<HTMLButtonElement>("button[aria-label='alice@acme.test']");
     button?.click();
   },
+};
+
+/** With the link to the settings of the installation. */
+export const InstallationAdmin: Story = {
+  ...CodeModeOff,
+  args: { data: { ...data, installationAdmin: true } },
 };
 
 /** Opens the profile menu, then About. */

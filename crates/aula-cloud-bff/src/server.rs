@@ -3,33 +3,35 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_store::{Store, database};
+use aula_cloud_store::orgs::OrgId;
+use aula_cloud_store::{Store, database, open_database};
 use aula_diagnostic::causes;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::StatusCode;
 use axum::response::Response;
 use reqwest::redirect::Policy;
 use reqwest::{Client, ClientBuilder};
 use tokio::sync::watch;
 
 use crate::answer::{Failure, text};
+use crate::config::Config;
 use crate::git_build::GitBuild;
 use crate::issuer::Discovery;
 use crate::memory::Memory;
-use crate::orgs::SetOrgs;
+use crate::orgs::seed_org;
 use crate::pages::WebApp;
 use crate::routes::Routes;
-use crate::settings::Settings;
 use crate::web_app;
 
 /// What a route needs of the install.
 pub struct Server {
-    pub settings: Settings,
-    /// The database and the bucket.
+    /// What its config file says.
+    pub config: Config,
+    /// The database, the bucket and the settings that an admin changes.
     pub store: Store,
-    /// The organizations that the settings file names.
-    pub orgs: SetOrgs,
+    /// The organization of `seedOrg`.
+    pub seed_org: OrgId,
     /// The JSON files of the builds that it read.
     pub memory: Memory,
     /// The git + build server.
@@ -46,23 +48,24 @@ pub struct Server {
 }
 
 impl Server {
-    /// The server of `settings`, after it put the files of `web_app` in the bucket. It starts also when the git + build server does not answer.
-    pub async fn open(settings: Settings, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
-        let store = Store::open(&settings.database_url, &settings.s3, &settings.secrets).await?;
+    /// The server of `config`, after it put the files of `web_app` in the bucket. It starts also when the git + build server does not answer.
+    pub async fn open(config: Config, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
+        let database = open_database(&config.database_url, &config.secrets.password).await?;
+        config.shared().write(&database).await?;
+        let store = Store::open(database, &config.s3, &config.secrets.key).await?;
         web_app.store(&store.bucket).await?;
         let git = GitBuild {
             http: client()
                 .redirect(Policy::none())
                 .connect_timeout(Duration::from_secs(5))
                 .build()?,
-            url: settings.git_build_url.clone(),
+            url: config.git_build_url.clone(),
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
-            settings: HeaderValue::from_bytes(&serde_json::to_vec(&settings.shared())?)?,
         };
         Ok(Arc::new(Self {
-            orgs: SetOrgs::open(&store, &settings).await?,
-            settings,
+            seed_org: seed_org(&store, &config.seed_org).await?,
+            config,
             store,
             memory: Memory::default(),
             git,

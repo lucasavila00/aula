@@ -29,6 +29,8 @@ pub struct Person {
     pub email: String,
     /// Whether the person turned on code mode.
     pub code_mode: bool,
+    /// Whether the person is an admin of the installation. This gives no right in an organization.
+    pub installation_admin: bool,
 }
 
 /// What a key of a sign-in gives.
@@ -88,8 +90,7 @@ impl Server {
         if let Some(down) = row.unknown {
             return self.unknown(down);
         }
-        let (issuer, secret) =
-            (&self.settings.oidc_issuer_url, &self.settings.token_signing_secret);
+        let (issuer, secret) = (&self.config.oidc_issuer_url, &self.config.token_signing_secret);
         let upstream = sealed::open(secret, Use::Refresh, &row.subject, &row.upstream);
         let Some(upstream) = upstream.and_then(|token| String::from_utf8(token).ok()) else {
             // `TOKEN_SIGNING_SECRET` changed.
@@ -146,7 +147,7 @@ impl Server {
         if down {
             Ok(Renewed::Unavailable)
         } else {
-            Err(format!("{} refused a request of this app", self.settings.oidc_issuer_url).into())
+            Err(format!("{} refused a request of this app", self.config.oidc_issuer_url).into())
         }
     }
 
@@ -157,13 +158,13 @@ impl Server {
         id: i64,
     ) -> Result<Option<Row>, Failure> {
         let row = sqlx::query!(
-            r#"SELECT person AS "person: PersonId", subject, email, code_mode, upstream,
+            r#"SELECT person AS "person: PersonId", subject, email, code_mode, installation_admin, upstream,
                  EXTRACT(EPOCH FROM now() - confirmed_at)::BIGINT AS "age!",
                  CASE WHEN unknown_at > clock_timestamp() - interval '5 seconds' THEN unknown_down END AS unknown
                FROM sign_ins JOIN identities USING (issuer, subject) JOIN people ON people.id = person
                WHERE sign_ins.id = $1 AND issuer = $2 AND confirmed_at > now() - interval '90 days'"#,
             id,
-            self.settings.oidc_issuer_url,
+            self.config.oidc_issuer_url,
         )
         .fetch_optional(database)
         .await?;
@@ -171,6 +172,8 @@ impl Server {
             person: Person {
                 sign_in: id,
                 id: row.person,
+                installation_admin: row.installation_admin
+                    || self.is_forced_installation_admin(&row.email),
                 email: row.email,
                 code_mode: row.code_mode,
             },
@@ -188,7 +191,7 @@ impl Server {
         code: String,
         pending: Pending,
     ) -> Result<Result<Started, Refused>, Failure> {
-        let settings = &self.settings;
+        let settings = &self.config;
         let tokens = match Issuer::discover(self).await?.tokens(code, pending).await? {
             Ok(tokens) => tokens,
             Err(refused) => return Ok(Err(refused)),
@@ -221,7 +224,7 @@ impl Server {
 
     /// What a person reads when the issuer is down.
     pub fn try_again(&self) -> impl fmt::Display {
-        format!("{} is down: try again", self.settings.oidc_issuer_url)
+        format!("{} is down: try again", self.config.oidc_issuer_url)
     }
 }
 
@@ -245,7 +248,7 @@ impl Started {
         )
         .execute(&mut *database)
         .await?;
-        let (issuer, new) = (&server.settings.oidc_issuer_url, PersonId::new());
+        let (issuer, new) = (&server.config.oidc_issuer_url, PersonId::new());
         // The identity comes first: another first sign-in at the same time waits for its row, and makes no account.
         sqlx::query!(
             "INSERT INTO identities (issuer, subject, person) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",

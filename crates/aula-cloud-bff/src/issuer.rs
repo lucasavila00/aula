@@ -24,8 +24,8 @@ use tokio::time::{Instant, sleep_until, timeout};
 use url::Url;
 
 use crate::answer::{Down, Failure};
+use crate::config::Config;
 use crate::server::Server;
-use crate::settings::Settings;
 
 /// The app, as the client of the issuer.
 type Client = CoreClient<
@@ -82,7 +82,7 @@ pub enum Answer {
     No(String),
     /// The issuer did not say yes or no: it is down or busy, or another server answered in its place.
     Down(String),
-    /// The issuer refuses the app, or does not understand it: the settings of the install are wrong.
+    /// The issuer refuses the app, or does not understand it: the config of the install are wrong.
     Failed(String),
 }
 
@@ -148,7 +148,7 @@ struct Read {
 /// Why the issuer gave no answer that the server can use.
 #[derive(Clone)]
 struct Unread {
-    /// The issuer is down. Another error is a wrong issuer in the settings, or a defect.
+    /// The issuer is down. Another error is a wrong issuer in the config, or a defect.
     down: bool,
     causes: String,
 }
@@ -210,7 +210,7 @@ impl Discovery {
         mut last: OwnedMutexGuard<Option<Read>>,
         server: &Server,
     ) -> Result<Arc<ProviderMetadataWithLogout>, Unread> {
-        let (http, issuer) = (server.http.clone(), server.settings.oidc_issuer_url.clone());
+        let (http, issuer) = (server.http.clone(), server.config.oidc_issuer_url.clone());
         // A browser that goes away does not stop the read: the next one has its result.
         let read = tokio::spawn(async move {
             let result = timeout(READ_TIME, discovered(http, issuer)).await;
@@ -244,7 +244,7 @@ async fn discovered(
 /// A sign-in at the issuer.
 pub struct Issuer<'a> {
     server: &'a Server,
-    settings: &'a Settings,
+    config: &'a Config,
     metadata: Arc<ProviderMetadataWithLogout>,
     client: Client,
 }
@@ -260,17 +260,17 @@ impl<'a> Issuer<'a> {
     }
 
     fn of(server: &'a Server, metadata: Arc<ProviderMetadataWithLogout>) -> Result<Self, Unread> {
-        let settings = &server.settings;
-        let redirect = RedirectUrl::new(format!("{}{}", settings.app_url.url, CALLBACK.href(&())))
+        let config = &server.config;
+        let redirect = RedirectUrl::new(format!("{}{}", config.app_url.url, CALLBACK.href(&())))
             .map_err(|error| Unread { down: false, causes: causes(&error) })?;
         let client = CoreClient::from_provider_metadata(
             (*metadata).clone(),
-            ClientId::new(settings.oidc_client_id.clone()),
-            Some(ClientSecret::new(settings.client_secret.clone())),
+            ClientId::new(config.oidc_client_id.clone()),
+            Some(ClientSecret::new(config.client_secret.clone())),
         )
         .set_auth_type(AuthType::RequestBody)
         .set_redirect_uri(redirect);
-        Ok(Self { server, settings, metadata, client })
+        Ok(Self { server, config, metadata, client })
     }
 
     /// A new sign-in, with its own `state`, nonce and PKCE verifier.
@@ -297,8 +297,8 @@ impl<'a> Issuer<'a> {
         let end = self.metadata.additional_metadata().end_session_endpoint.as_ref()?;
         let mut url = end.url().clone();
         url.query_pairs_mut()
-            .append_pair("client_id", &self.settings.oidc_client_id)
-            .append_pair("post_logout_redirect_uri", &format!("{}/", self.settings.app_url.url));
+            .append_pair("client_id", &self.config.oidc_client_id)
+            .append_pair("post_logout_redirect_uri", &format!("{}/", self.config.app_url.url));
         Some(url)
     }
 
@@ -323,7 +323,7 @@ impl<'a> Issuer<'a> {
                 };
             }
         };
-        let issuer = &self.settings.oidc_issuer_url;
+        let issuer = &self.config.oidc_issuer_url;
         let Some(token) = tokens.id_token() else {
             return Ok(Err(Refused(format!("{issuer} gave no ID token"))));
         };
@@ -415,7 +415,7 @@ impl<'a> Issuer<'a> {
 }
 
 /// Whether the discovery failed because the issuer is down: it gave a 5xx or a 429, or no answer. Another error
-/// is a wrong issuer in the settings, or a defect.
+/// is a wrong issuer in the config, or a defect.
 fn is_down(error: &DiscoveryError<reqwest::Error>) -> bool {
     match error {
         DiscoveryError::Request(error) => is_unanswered(error),

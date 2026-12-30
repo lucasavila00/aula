@@ -109,7 +109,7 @@ impl GitBuild {
         };
         lines.push(format!(
             "  {}{}",
-            self.settings.app_url.url,
+            self.shared.app_url.url,
             DRAFT.href(&page, &DraftQuery::default())
         ));
         Ok(lines)

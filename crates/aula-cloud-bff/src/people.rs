@@ -84,7 +84,7 @@ impl Server {
         let person =
             person.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such person"))?;
         if self.is_forced_admin(&by.org.id, &person.email) {
-            let why = "The server sets the level of this person (adminEmail).";
+            let why = "The server sets the level of this person (orgAdminEmail).";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }
         let others = rows.iter().filter(|row| row.id != id);

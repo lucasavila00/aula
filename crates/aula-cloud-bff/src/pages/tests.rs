@@ -8,12 +8,12 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
-use aula_cloud_contract::AgentSetup;
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
 use aula_git_server::Publish;
@@ -26,17 +26,16 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
+use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tower::ServiceExt as _;
 use url::Url;
 
 use crate::builds::tests::support::{SOON, until};
-use crate::builds::tests::{
-    ended, git_limits, git_settings, limits, listens, origin, run_of, secrets,
-};
+use crate::builds::tests::{ended, git_config, git_limits, limits, origin, run_of, secrets};
+use crate::config::Config;
 use crate::orgs::tests::seed;
 use crate::server::{Server, router};
-use crate::settings::{Limits, Settings};
 use crate::stores::bucket::{TestBucket, place};
 use crate::stores::database::Databases;
 use crate::web_app::WebApp;
@@ -94,23 +93,22 @@ const OF_AULA: &str = "1.10.0";
 /// A file of the web app.
 const OF_APP: &str = "app-01234567.js";
 
-fn settings(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Settings {
-    Settings {
+/// More than each test uses.
+const MANY: NonZeroU32 = NonZeroU32::new(1_000_000).unwrap();
+
+fn config(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Config {
+    Config {
         app_url: origin("http://app.test"),
         oidc_issuer_url: "http://issuer.test".to_owned(),
         oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
-        auto_join_org: Some(seed().address),
-        seed_org: Some(seed()),
-        can_create_orgs: false,
-        agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
+        seed_org: seed(),
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
         database_url,
         s3: place(&bucket.0),
         secrets: secrets(),
         git_build_url,
-        limits: Limits { mcp_tool_calls_per_person_per_hour: NonZeroU32::MIN, ..limits(10) },
         cdn_url: Url::parse(aula_cdn::HOSTED_ORIGIN).unwrap(),
     }
 }
@@ -144,22 +142,33 @@ impl Install {
 
     /// An install whose settings `change` changed.
     pub async fn with(change: impl FnOnce(&mut Settings)) -> Self {
+        Self::with_config(|_| (), change).await
+    }
+
+    /// An install whose config `of_file` changed, and whose settings `change` changed.
+    pub async fn with_config(
+        of_file: impl FnOnce(&mut Config),
+        change: impl FnOnce(&mut Settings),
+    ) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         fs::create_dir(folder.path().join("work")).unwrap();
         // Nothing asks it for a build that needs the network.
         let fakes = Url::parse("http://fakes.test").unwrap();
         let database = databases.url("054");
-        let mut of_git = git_settings(
-            folder.path(),
-            &fakes,
-            git_limits(),
-            "054",
-            80,
-            database.clone(),
-            &bucket.0,
-        );
-        of_git.app_url = origin("http://app.test");
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let url = Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let mut config = config(database.clone(), &bucket, url);
+        of_file(&mut config);
+        let server = Server::open(config, web_app(folder.path(), OF_AULA)).await.unwrap();
+        server
+            .starts_with(|settings| {
+                limits(10)(settings);
+                settings.mcp_tool_calls_per_person_per_hour = NonZeroU32::MIN;
+                change(settings);
+            })
+            .await;
+        let of_git = git_config(folder.path(), &fakes, git_limits(), "054", database);
         let git_build = GitBuild::open(of_git, 0).await.unwrap();
         let calls = Arc::<Mutex<Vec<String>>>::default();
         let log = calls.clone();
@@ -168,10 +177,7 @@ impl Install {
             ready(request)
         });
         let app = aula_cloud_git_build::router(&git_build).unwrap().layer(writes);
-        let (url, git_listens) = listens(app).await;
-        let mut settings = settings(database, &bucket, url);
-        change(&mut settings);
-        let server = Server::open(settings, web_app(folder.path(), OF_AULA)).await.unwrap();
+        let git_listens = tokio::spawn(async move { axum::serve(listener, app).await });
         let install = Self {
             server,
             git_build,
@@ -192,10 +198,10 @@ impl Install {
         install
     }
 
-    /// The settings of the tests, for another start of the server of this install.
-    fn settings(&self) -> Settings {
-        let git_build_url = self.server.settings.git_build_url.clone();
-        settings(self._databases.url("054"), &self._bucket, git_build_url)
+    /// The config of the tests, for another start of the server of this install.
+    fn config(&self) -> Config {
+        let git_build_url = self.server.config.git_build_url.clone();
+        config(self._databases.url("054"), &self._bucket, git_build_url)
     }
 
     async fn sql(&self, text: &'static str) {
@@ -285,7 +291,7 @@ impl Install {
     async fn clone_of(&self, address: &str) {
         self.git(&["init", "-q", "-b", "work"]);
         let bare = format!("{}.git", self.id(address).await.key());
-        let bare = self.git_build.settings.repositories().join(bare);
+        let bare = self.git_build.config.repositories().join(bare);
         self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
     }
 
@@ -925,7 +931,7 @@ fn spans(same: &str, changed: &str) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -1023,7 +1029,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     const FAST: &str = "Now the same thing happens each year.";
     const NEW: &str = "The bank pays interest on 110.";
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -1346,7 +1352,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
 async fn an_open_comment_on_a_draft_stops_the_publish() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.finance().await;
@@ -1637,7 +1643,7 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
 async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/edit";
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -1822,7 +1828,7 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
 async fn an_agent_archives_only_the_comments_that_it_wrote() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/homework";
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -1931,7 +1937,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     const PAYS: &str = "The bank pays interest on 100.";
     const AGAIN: &str = "The bank pays interest on 110.";
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.agent().await;
@@ -2394,7 +2400,7 @@ async fn the_addresses_of_a_project() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_address_has_one_project() {
     let install = Install::new().await;
-    let folders = || fs::read_dir(install.git_build.settings.repositories()).unwrap();
+    let folders = || fs::read_dir(install.git_build.config.repositories()).unwrap();
     let made = tokio::join!(
         install.create("finance"),
         install.create("finance"),
@@ -2723,7 +2729,7 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
 
     // Nobody changes the level of the forced admin.
-    let forced = "The server sets the level of this person (adminEmail).";
+    let forced = "The server sets the level of this person (orgAdminEmail).";
     refused(install.act("people/level", set("ana", "write")).await, forced);
     assert_eq!(install.act("people/level", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
 
@@ -2815,7 +2821,7 @@ async fn a_push_gives_the_draft_its_own_time_and_person() {
 async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     const DRAFT: &str = "/acme/projects/finance/drafts/ana/bonds";
     let install = Install::with(|settings| {
-        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+        settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
     .await;
     install.finance().await;

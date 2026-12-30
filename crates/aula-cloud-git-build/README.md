@@ -12,9 +12,9 @@ reach it. The library is only for the tests of the frontend server, which start 
 
 ## Run it
 
-`aula-cloud-git-build <settings file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
+`aula-cloud-git-build <config file>`, with the password of the database in `DATABASE_PASSWORD`, and the access key
 of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `example/aula-cloud-git-build.jsonc`
-has each setting. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
+has each value. It listens on the port 8080. It ships only as a Docker image: `pnpm build:cloud-images`.
 
 The image has the `ffmpeg` of Alpine Linux for the MP4 files: a separate program with the license GPL 3.
 `docs/cloud/install.md` has the links to its source and to the text of its license.
@@ -22,7 +22,7 @@ The image has the `ffmpeg` of Alpine Linux for the MP4 files: a separate program
 ## The two volumes
 
 `data` has what nobody can make again: back it up with the database. `builds` has what a build can make again: it
-needs no backup. `databaseUrl` and `repositoriesFolderName` are settings: with new names, the server starts with no data,
+needs no backup. `databaseUrl` and `repositoriesFolderName` are in the config file: with new names, the server starts with no data,
 and the old data stays.
 
 [`docs/contracts/stored-data.md`](../../docs/contracts/stored-data.md#the-places) has each folder of the two.

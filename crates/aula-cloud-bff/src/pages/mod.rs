@@ -12,6 +12,8 @@ pub mod code;
 pub mod downloads;
 pub mod drafts;
 pub mod history;
+pub mod installation;
+pub mod installation_settings;
 pub mod issues;
 mod listed;
 pub mod narration;
@@ -94,7 +96,7 @@ impl WebApp {
         if let Some(person) = &person
             && let Some(member) = self.server.member(&org, person).await?
         {
-            return Ok(Ok(Visitor::Person(View { server: self.server.clone(), member })));
+            return Ok(Ok(Visitor::Person(View::new(&self.server, member))));
         }
         Ok(Ok(Visitor::Stranger(Stranger { org, person }, ())))
     }
@@ -153,7 +155,7 @@ impl App for WebApp {
     }
 
     fn url(&self) -> &Url {
-        &self.server.settings.app_url.root
+        &self.server.config.app_url.root
     }
 
     fn document(&self, page: &str) -> String {
@@ -192,7 +194,7 @@ impl App for WebApp {
         }
         let bar = match member {
             Some(member) => {
-                let view = View { server: self.server.clone(), member };
+                let view = View::new(&self.server, member);
                 let bar = bar_of_error(&view, request.url.path()).await.ok().flatten();
                 bar.unwrap_or_else(|| bar_below_projects(&self.server, &view.member))
             }

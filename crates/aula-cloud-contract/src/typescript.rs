@@ -7,7 +7,10 @@ use std::fmt::Write as _;
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
-use crate::{NameErrors, RunLog, Shown, TextErrors, Watched, write_components};
+use crate::{
+    EmailErrors, InstallationSettingsErrors, NameErrors, RunLog, Shown, TextErrors, Watched,
+    write_components,
+};
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
 #[must_use]
@@ -22,6 +25,8 @@ pub fn typescript() -> String {
     let run_log = file.parser::<RunLog>();
     let name_errors = file.parser::<NameErrors>();
     let text_errors = file.parser::<TextErrors>();
+    let settings_errors = file.parser::<InstallationSettingsErrors>();
+    let email_errors = file.parser::<EmailErrors>();
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
     format!(
@@ -35,6 +40,10 @@ pub fn typescript() -> String {
          export const nameErrorsParser = {name_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\
          export const textErrorsParser = {text_errors};\n\n\
+         /** The parser of the errors of the form of the page Installation settings. */\n\
+         export const installationSettingsErrorsParser = {settings_errors};\n\n\
+         /** The parser of the errors of the form of a new admin of the installation. */\n\
+         export const emailErrorsParser = {email_errors};\n\n\
          /** The declaration of the web app: the props of each component, each page and each action. */\n\
          export const declaration = {{\n{}}} as const;\n",
         file.types

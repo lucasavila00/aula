@@ -36,8 +36,8 @@ pub async fn open(url: &Url, password: &str) -> Result<PgPool, Refused> {
         Ok(()) => Ok(database),
         Err(error @ MigrateError::VersionMismatch(_)) => Err(Refused::Wrong(
             format!(
-                "the database {url} is of another version of aula-cloud: write a new name of a database in the setting \
-                 `databaseUrl`, and a new name in `repositoriesFolderName`. The servers then \
+                "the database {url} is of another version of aula-cloud: write a new name of a database in \
+                 `databaseUrl` of the two config files, and a new name in `repositoriesFolderName`. The servers then \
                  start with no data, and the old data stays ({error})"
             )
             .into(),

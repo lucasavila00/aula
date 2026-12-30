@@ -339,14 +339,14 @@ async fn new_tokens(
         "expires_in": ACCESS_SECONDS,
         "refresh_token": refresh,
         "scope": scope,
-        "resource": format!("{}{}", server.settings.app_url.url, MCP.href(&())),
+        "resource": format!("{}{}", server.config.app_url.url, MCP.href(&())),
     }))
 }
 
 impl Server {
     /// Whether each `resource` of a form or of a query is the MCP server of the app (RFC 8707).
     pub fn asks_for_mcp(&self, form: &[u8]) -> bool {
-        let app = &self.settings.app_url.root;
+        let app = &self.config.app_url.root;
         let mut resources = form_urlencoded::parse(form)
             .filter(|(name, value)| name == "resource" && !value.is_empty());
         resources.all(|(_, resource)| {

@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
+use aula_cloud_store::config::Secrets;
 use aula_cloud_store::database::open;
-use aula_cloud_store::settings::Secrets;
 use aula_cloud_store::stored::SITES;
-use aula_cloud_store::{Refused, Store};
+use aula_cloud_store::{Failure, Refused, Store, open_database};
 use serde_json::json;
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
@@ -208,7 +208,7 @@ async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
     sqlx::raw_sql(AssertSqlSafe(rows)).execute(&mut old).await.unwrap();
     old.close().await.unwrap();
 
-    let open = || Store::open(&url, &place, &secrets);
+    let open = || open_store(&url, &place, &secrets);
     let (one, two) = tokio::join!(open(), open());
     one.and(two).unwrap();
     let database = open().await.unwrap().database;
@@ -228,6 +228,12 @@ async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
     );
     let left = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM issues_with_id");
     assert_eq!(left.fetch_one(&database).await.unwrap(), 0);
+}
+
+/// Opens the database and the bucket, as a server does.
+async fn open_store(url: &Url, place: &Place, secrets: &Secrets) -> Result<Store, Failure> {
+    let database = open_database(url, &secrets.password).await?;
+    Store::open(database, place, &secrets.key).await
 }
 
 /// Makes the database `url` with no table.
@@ -278,7 +284,7 @@ async fn a_server_waits_for_a_database_that_its_user_cannot_make() {
         let make = AssertSqlSafe(format!(r#"CREATE DATABASE "{name}" OWNER "{user}""#));
         sqlx::raw_sql(make).execute(&mut postgres).await.unwrap();
     };
-    let (store, ()) = tokio::join!(Store::open(&url, &place, &secrets), make);
+    let (store, ()) = tokio::join!(open_store(&url, &place, &secrets), make);
     store.unwrap().s2s_token().await.unwrap();
 }
 
@@ -286,7 +292,7 @@ async fn a_server_waits_for_a_database_that_its_user_cannot_make() {
 async fn two_servers_make_a_new_database_at_the_same_time() {
     let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
     let (url, place, secrets) = (databases.url("054"), place(&bucket.0), secrets());
-    let open = || Store::open(&url, &place, &secrets);
+    let open = || open_store(&url, &place, &secrets);
     let (one, two) = tokio::join!(open(), open());
     assert_eq!(one.unwrap().s2s_token().await.unwrap(), two.unwrap().s2s_token().await.unwrap());
 }

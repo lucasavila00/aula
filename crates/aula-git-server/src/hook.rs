@@ -205,7 +205,7 @@ fn verdict(
     }
     if let Some(path) = large_file(&git, new, most)? {
         return Ok(Verdict::Refused(format!(
-            "`{path}` has more than {most} MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push."
+            "`{path}` has more than {most} MB: make it smaller, and take it out of each commit of this push. The page Installation settings has this limit."
         )));
     }
     Ok(Verdict::Accepted(moved))

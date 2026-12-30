@@ -646,7 +646,7 @@ fn agrees(name: &str, answer: &Value) {
 /// An install with a person who has code mode on.
 async fn install() -> Install {
     let install = Install::with(|settings| {
-        settings.limits.builds_per_person_per_hour = NonZeroU32::MAX;
+        settings.builds_per_person_per_hour = MANY;
     })
     .await;
     install.sign_in(CODER).await;

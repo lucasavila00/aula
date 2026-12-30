@@ -11,7 +11,8 @@ use serde::de::DeserializeOwned;
 use super::strangers::{Answer, Finance};
 use super::*;
 
-const PEOPLE_WHO_ASK: [&str; 3] = ["none", "bruno", "ana"];
+/// A stranger, a member of `acme`, its admin, and an admin of the installation who is no member.
+const PEOPLE_WHO_ASK: [&str; 4] = ["none", "bruno", "ana", "maria"];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
@@ -136,6 +137,12 @@ impl Examples<'_> {
             Name::NARRATION => page!(NARRATION, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }),
+            Name::INSTALLATION_SETTINGS => page!(INSTALLATION_SETTINGS, ()),
+            Name::INSTALLATION_ADMINS => page!(INSTALLATION_ADMINS, ()),
+            Name::INSTALLATION_ACTIVITY => page!(INSTALLATION_ACTIVITY, ()),
+            Name::SAVE_INSTALLATION_SETTINGS => action_of_app!(SAVE_INSTALLATION_SETTINGS),
+            Name::ADD_INSTALLATION_ADMIN => action_of_app!(ADD_INSTALLATION_ADMIN),
+            Name::REMOVE_INSTALLATION_ADMIN => action_of_app!(REMOVE_INSTALLATION_ADMIN),
             Name::CREATE_ORG => action_of_app!(CREATE_ORG),
             Name::RENAME_ORG => action!(RENAME_ORG),
             Name::CREATE_PROJECT => action!(CREATE_PROJECT),
@@ -250,10 +257,11 @@ impl Install {
     }
 }
 
-/// The answers to a stranger, to a person and to an admin. `public`: the project is listed.
-fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
+/// The answers to `PEOPLE_WHO_ASK`. `public`: the project is listed.
+fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 4] {
     const SIGN_IN: StatusCode = StatusCode::FOUND;
     const NO: StatusCode = StatusCode::FORBIDDEN;
+    const NONE: StatusCode = StatusCode::NOT_FOUND;
     let passed = match route.kind {
         Kind::Page | Kind::Endpoint => StatusCode::OK,
         Kind::Action => StatusCode::BAD_REQUEST,
@@ -262,38 +270,41 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 3] {
     match route.who {
         Who::Anyone => match route.name {
             // The install of the test has no issuer.
-            Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 3],
-            Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 3],
-            _ => [passed; 3],
+            Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 4],
+            Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 4],
+            _ => [passed; 4],
         },
         // A person who cannot make an organization, and has one, goes to it.
-        Who::SignedInOrStranger => [StatusCode::OK, StatusCode::SEE_OTHER, StatusCode::SEE_OTHER],
-        Who::SignedIn => [SIGN_IN, passed, passed],
-        Who::PersonOrStranger => [passed; 3],
-        Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
-            [if public { passed } else { SIGN_IN }, passed, passed]
+        Who::SignedInOrStranger => {
+            [StatusCode::OK, StatusCode::SEE_OTHER, StatusCode::SEE_OTHER, StatusCode::OK]
         }
-        Who::Person => [SIGN_IN, passed, passed],
-        // `acme` is the organization of `seedOrg`: the settings of the install give its name.
-        Who::Admin(Right::RenameOrg) => [SIGN_IN, NO, NO],
-        Who::Admin(_) => [SIGN_IN, NO, passed],
+        Who::SignedIn => [SIGN_IN, passed, passed, passed],
+        Who::InstallationAdmin => [SIGN_IN, NO, NO, passed],
+        Who::PersonOrStranger => [passed, passed, passed, open(public)],
+        Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
+            [if public { passed } else { SIGN_IN }, passed, passed, open(public)]
+        }
+        Who::Person => [SIGN_IN, passed, passed, NONE],
+        // `acme` is the organization of `seedOrg`: the config gives its name.
+        Who::Admin(Right::RenameOrg) => [SIGN_IN, NO, NO, NONE],
+        Who::Admin(_) => [SIGN_IN, NO, passed, NONE],
         Who::CredentialHolder(Credential::LinkId)
-        | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 3],
+        | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 4],
         Who::CredentialHolder(Credential::Session)
-        | Who::CredentialHolderInOrg(Credential::Session) => [NO, passed, passed],
+        | Who::CredentialHolderInOrg(Credential::Session) => [NO, passed, passed, NONE],
         Who::CredentialHolder(Credential::CardToken)
-        | Who::CredentialHolderInOrg(Credential::CardToken) => [NO; 3],
+        | Who::CredentialHolderInOrg(Credential::CardToken) => [NO; 4],
         Who::CredentialHolder(Credential::NarrationUrl | Credential::DownloadToken)
         | Who::CredentialHolderInOrg(Credential::NarrationUrl | Credential::DownloadToken) => {
-            [StatusCode::NOT_FOUND; 3]
+            [StatusCode::NOT_FOUND; 4]
         }
         Who::CredentialHolder(Credential::Bearer)
-        | Who::CredentialHolderInOrg(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 3],
+        | Who::CredentialHolderInOrg(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 4],
         // Git reads the refusal in the body.
         Who::CredentialHolder(Credential::GitToken)
-        | Who::CredentialHolderInOrg(Credential::GitToken) => [StatusCode::OK; 3],
+        | Who::CredentialHolderInOrg(Credential::GitToken) => [StatusCode::OK; 4],
         Who::CredentialHolder(Credential::ClientSecret)
-        | Who::CredentialHolderInOrg(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 3],
+        | Who::CredentialHolderInOrg(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 4],
     }
 }
 
@@ -308,6 +319,8 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     assert_eq!(of(Cache::CdnAndBrowser).collect::<Vec<_>>(), KEPT_BY_ANYONE);
     assert_eq!(of(Cache::BrowserOnly).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
     install.sign_in("bruno").await;
+    install.sign_in("maria").await;
+    install.sql("DELETE FROM members WHERE person = 'maria'").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
     let examples = Examples {
