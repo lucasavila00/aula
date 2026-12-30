@@ -36,9 +36,9 @@ const SETUP_ITEMS = Object.fromEntries(
   SETUPS.map((setups) => [setups.join(" "), setups.map((setup) => AGENTS[setup].name).join(", then ")]),
 );
 
-/** Fields beside each other: as many as `className` says, and one on a phone. */
-function Fields({ className, children }: { readonly className: string; readonly children: ReactNode }) {
-  return <div className={`grid items-start gap-4 upto640:grid-cols-1 ${className}`}>{children}</div>;
+/** Three fields beside each other, and one on a phone. */
+function Fields({ children }: { readonly children: ReactNode }) {
+  return <div className="grid grid-cols-3 items-start gap-4 upto640:grid-cols-1">{children}</div>;
 }
 
 export function InstallationSettingsForm({
@@ -99,20 +99,18 @@ export function InstallationSettingsForm({
   return (
     <form noValidate onSubmit={submit} className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
       <Part title="Speech of each person">
-        <Fields className="grid-cols-3">
+        <Fields>
           {field("speechDollarsPerPersonPerHour", "Cost in one hour", DOLLARS)}
           {field("speechDollarsPerPersonPerDay", "Cost in one day", DOLLARS)}
           {field("speechDollarsPerPersonPerWeek", "Cost in one week", DOLLARS)}
+          {field("speechCallsPerPersonPerHour", "Sentences", "per hour")}
         </Fields>
-        <Fields className="grid-cols-3">{field("speechCallsPerPersonPerHour", "Sentences", "per hour")}</Fields>
       </Part>
       <Part title="Builds and git">
-        <Fields className="grid-cols-3">
+        <Fields>
           {field("buildsPerPersonPerHour", "Builds of a person", "per hour")}
           {field("gitTokensPerPersonPerHour", "Git tokens of a person", "per hour")}
           {field("mcpToolCallsPerPersonPerHour", "Tool calls of a person", "per hour")}
-        </Fields>
-        <Fields className="grid-cols-3">
           {field("maxFileMegabytes", "Largest file in a push", "MB")}
           {field("maxProjectMediaMegabytes", "Media of a project", "MB")}
         </Fields>

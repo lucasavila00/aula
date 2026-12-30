@@ -74,6 +74,7 @@ function AdminItem({
           <Button
             size="sm"
             variant="secondary"
+            className="ml-auto"
             aria-label={`Remove ${email}`}
             loading={remove.pending}
             onClick={() => void remove.submit({ person: id }, { preserveScroll: true })}
