@@ -46,7 +46,7 @@ The servers must reach these addresses:
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the email of its admin. In `installationAdmins`, write your email: you are then [an admin of the installation](#the-admins-of-the-installation).
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the email of its admin. In `installAdmins`, write your email: you are then [an install admin](#the-install-admins).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -73,7 +73,7 @@ The servers must reach these addresses:
    | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
    | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
-Then sign in with an email of `installationAdmins`, and look at [the settings](#the-settings): select **Admin panel** in the menu of your profile.
+Then sign in with an email of `installAdmins`, and look at [the settings](#the-settings): select **Install Admin Panel** in the menu of your profile.
 
 At its start, each server waits for Postgres, for 5 minutes at most. The frontend server then waits for the bucket, for 5 minutes at most. The git + build server waits for the frontend server for the same time: it gets a part of its config from it, through the database. It then waits for the bucket for only 30 seconds. After a stop, `--restart` starts it again, and it reads this config again. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
 
@@ -111,7 +111,7 @@ In a team of Claude, the owner of the team adds aula-cloud one time. Then each m
 2. Write the URL of the app and `/mcp`, for example `https://videos.example.com/mcp`.
 3. Write the name **aula-cloud**, because the steps for the members use this name. Then select **Add**.
 
-Then an admin of the installation sets **Ways to connect** to the one of a team in [the settings](#the-settings). When some people have their own account of Claude, choose the two ways.
+Then an install admin sets **Ways to connect** to the one of a team in [the settings](#the-settings). When some people have their own account of Claude, choose the two ways.
 
 ## The organizations
 
@@ -135,7 +135,7 @@ Two installs that are possible:
 
 An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
 
-An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work.
+An organization admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work.
 
 The organization of `seedOrg` has no **Rename**: only the config gives it its name and its address. To change the name, write another `seedOrg.name` and start the server again. Another `seedOrg.address` makes another organization.
 
@@ -182,22 +182,22 @@ With another `oidcIssuerUrl`, each person gets a new account: aula-cloud does no
 
 ## The levels
 
-A member of an organization can use each page and each tool of it, but not those of an admin. A level decides these:
+A member of an organization can use each page and each tool of it, but not those of an organization admin. A level decides these:
 
 | Level | Archive a project | Read an archived project | Make a project public | See the people of the organization, and change a level |
 | --- | --- | --- | --- | --- |
 | `Write` | No | No | No | No |
 | `Admin` | Yes | Yes | Yes | Yes |
 
-A level is for one organization: an admin of an organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
+A level is for one organization: an admin of one organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An organization admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
 In each organization, nobody can take the level of the last admin.
 
-### The admins of the installation
+### The install admins
 
-`installationAdmins` of the config names them: one email or more. Capital letters make no difference. To add or remove an admin, change the list and start the frontend server again.
+`installAdmins` of the config names them: one email or more. Capital letters make no difference. To add or remove one, change the list and start the frontend server again.
 
-An admin of the installation has **Admin panel** in the menu of their profile. It opens `<app>/-/admin`:
+An install admin has **Install Admin Panel** in the menu of their profile. It opens `<app>/-/install-admin-panel`:
 
 | Page | What it shows |
 | --- | --- |
@@ -206,7 +206,7 @@ An admin of the installation has **Admin panel** in the menu of their profile. I
 | **People** | Each person who signed in: their email, their organizations and their last sign-in |
 | **Activity** | Each change of a setting: who did it, and when |
 
-The right opens only this panel. It is not a level of an organization: an admin of an organization cannot open the panel, and an admin of the installation sees no private project of an organization where they are not a member.
+The right opens only this panel. It is not a level of an organization: an organization admin cannot open the panel, and an install admin sees no private project of an organization where they are not a member.
 
 ### The admin of the first organization
 
@@ -214,7 +214,7 @@ The right opens only this panel. It is not a level of an organization: an admin 
 
 ## The settings
 
-An admin of the installation changes the settings on the page **Settings** of [the admin panel](#the-admins-of-the-installation). Each server uses a change in one minute at most, with no restart.
+An install admin changes the settings on the page **Settings** of [the Install Admin Panel](#the-install-admins). Each server uses a change in one minute at most, with no restart.
 
 | Setting | The first value | What it is |
 | --- | --- | --- |
@@ -239,7 +239,7 @@ Each server has its own file, with only what it uses. It reads the file one time
 | The frontend server | `aula-cloud-bff.jsonc` |
 | The git + build server | `aula-cloud-git-build.jsonc` |
 
-Each value is necessary, but not `speechServers`. A server does not start when a value is missing or wrong, or when its file has one of the other server or a setting of the admin panel. The error names the value and its place.
+Each value is necessary, but not `speechServers`. A server does not start when a value is missing or wrong, or when its file has one of the other server or a setting of the Install Admin Panel. The error names the value and its place.
 
 `databaseUrl` is in the two files: give it the same value. With two different databases, [what needs git does not work](#install-it).
 
@@ -263,7 +263,7 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
 | `seedOrg.address`, `seedOrg.name` | The frontend server | The first [organization](#the-organizations). |
 | `seedOrg.orgAdminEmail` | The frontend server | [The admin of the first organization](#the-admin-of-the-first-organization). |
-| `installationAdmins` | The frontend server | The emails of [the admins of the installation](#the-admins-of-the-installation), for example `["maria@example.com"]`. |
+| `installAdmins` | The frontend server | The emails of [the install admins](#the-install-admins), for example `["maria@example.com"]`. |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
@@ -483,7 +483,7 @@ The speech server says what each new sentence costs. aula-cloud adds the costs o
 
 When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
 
-The page **Narration** of the web app shows a person how much of each limit they used, and what each of their sentences cost. An admin sees the sentences of all the people. The MCP tool `voices` says how many dollars the person has left.
+The page **Narration** of the web app shows a person how much of each limit they used, and what each of their sentences cost. An organization admin sees the sentences of all the people. The MCP tool `voices` says how many dollars the person has left.
 
 ### Move from one speech server to another
 
@@ -607,7 +607,7 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. An admin can read it: choose **Archived** on the page **Projects**. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your config, `<org>` is the address of the organization, and `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. An organization admin can read it: choose **Archived** on the page **Projects**. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your config, `<org>` is the address of the organization, and `<address>` is an address of the project:
 
 ```bash
 docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
@@ -621,7 +621,7 @@ Update the install first, then the projects: an install does not have the files 
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). An update keeps the data. Until aula v1, a release with a big change can need [a start with no data](#start-with-no-data): its notes say it.
 3. Compare your two config files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a value that is missing or that it does not know.
-4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
+4. Stop and remove the two containers. Then start the new version with the commands of [the install](#install-it), and the same volumes:
 
    ```bash
    docker stop aula-cloud-bff aula-cloud-git-build

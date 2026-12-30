@@ -11,7 +11,7 @@
     "user": "lucas@example.com",
     "level": "admin",
     "codeMode": false,
-    "installationAdmin": false,
+    "installAdmin": false,
     "archived": false,
     "about": {
       "name": "aula-cloud",

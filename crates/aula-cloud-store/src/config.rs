@@ -26,9 +26,9 @@ pub struct Elsewhere {
     pub names: &'static [&'static str],
 }
 
-/// The settings: what an admin changes in the web app (`crate::settings::Settings`).
+/// The settings: what an install admin changes in the web app (`crate::settings::Settings`).
 pub const ON_THE_PAGE: Elsewhere = Elsewhere {
-    place: "the page Settings of the admin panel",
+    place: "the page Settings of the Install Admin Panel",
     names: &[
         "agentSetups",
         "autoJoinOrg",

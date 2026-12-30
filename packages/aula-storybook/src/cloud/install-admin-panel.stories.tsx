@@ -1,17 +1,17 @@
-// The admin panel of the aula-cloud web app: the page Settings (with a wrong field, a save that waits for the server, and a
+// The Install Admin Panel of the aula-cloud web app: the page Settings (with a wrong field, a save that waits for the server, and a
 // refused save), and the pages Organizations, People and Activity. Look at each at 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
 import type {
   ActivityRow,
-  InstallationActivityProps,
-  InstallationOrgRow,
-  InstallationOrgsProps,
-  InstallationPeopleProps,
-  InstallationPersonRow,
-  InstallationSettingsErrors,
-  InstallationSettingsProps,
+  InstallActivityProps,
+  InstallOrgRow,
+  InstallOrgsProps,
+  InstallPeopleProps,
+  InstallPersonRow,
+  InstallSettingsErrors,
+  InstallSettingsProps,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import * as pages from "../../../aula-cloud-client/src/pages.tsx";
 import { homePage } from "../happy-path/data.ts";
@@ -19,7 +19,7 @@ import { ANA, BEN, CLARA, DIEGO } from "../happy-path/team.ts";
 
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
-const meta = { title: "Cloud/Admin panel", parameters: { layout: "fullscreen" } } satisfies Meta;
+const meta = { title: "Cloud/Install Admin Panel", parameters: { layout: "fullscreen" } } satisfies Meta;
 
 export default meta;
 
@@ -27,18 +27,18 @@ type Story = StoryObj<typeof meta>;
 type Post = typeof storyCapabilities.inertia.post;
 
 const bag = { capabilities: storyCapabilities };
-const bar: InstallationSettingsProps["bar"] = {
+const bar: InstallSettingsProps["bar"] = {
   ...homePage.bar,
   org: null,
   level: null,
-  installationAdmin: true,
+  installAdmin: true,
   up: { project: null, href: "/", level: null },
 };
 const ACME = "0b8f2f0e-3f43-4c55-9d0c-6a5b7d1f0a11";
 
-const settings: InstallationSettingsProps = {
+const settings: InstallSettingsProps = {
   bar,
-  head: { title: "Settings · Admin panel · aula-cloud", description: null },
+  head: { title: "Settings · Install Admin Panel · aula-cloud", description: null },
   settings: {
     buildsPerPersonPerHour: "30",
     gitTokensPerPersonPerHour: "30",
@@ -58,13 +58,7 @@ const settings: InstallationSettingsProps = {
     { id: "5e1c9d5c-7a0e-4f0b-8f0a-2f4f6c3f9b22", name: "Design team", address: "design" },
   ],
 };
-const org = (
-  name: string,
-  address: string,
-  members: number,
-  projects: number,
-  isMember: boolean,
-): InstallationOrgRow => ({
+const org = (name: string, address: string, members: number, projects: number, isMember: boolean): InstallOrgRow => ({
   name,
   address,
   members,
@@ -72,9 +66,9 @@ const org = (
   href: isMember ? `/${address}` : null,
 });
 /** Ana is a member of the first one only. */
-const orgs: InstallationOrgsProps = {
+const orgs: InstallOrgsProps = {
   bar,
-  head: { title: "Organizations · Admin panel · aula-cloud", description: null },
+  head: { title: "Organizations · Install Admin Panel · aula-cloud", description: null },
   orgs: {
     items: [
       org("Acme", "acme", 24, 12, true),
@@ -95,15 +89,15 @@ const orgs: InstallationOrgsProps = {
     nextCursor: null,
   },
 };
-const signedIn = (email: string, names: string[], lastSignIn: string | null | undefined): InstallationPersonRow => ({
+const signedIn = (email: string, names: string[], lastSignIn: string | null | undefined): InstallPersonRow => ({
   id: email,
   email,
   orgs: names,
   lastSignIn,
 });
-const people: InstallationPeopleProps = {
+const people: InstallPeopleProps = {
   bar,
-  head: { title: "People · Admin panel · aula-cloud", description: null },
+  head: { title: "People · Install Admin Panel · aula-cloud", description: null },
   people: {
     items: [
       signedIn("alexandra.vandenberg-oliveira@international-division.acme-corporation.test", ["Acme"], null),
@@ -128,23 +122,15 @@ const did = (person: string, time: string, text: string): ActivityRow => ({
   href: null,
   time,
 });
-const activity: InstallationActivityProps = {
+const activity: InstallActivityProps = {
   bar,
-  head: { title: "Activity · Admin panel · aula-cloud", description: null },
+  head: { title: "Activity · Install Admin Panel · aula-cloud", description: null },
   activity: {
     items: [
       did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “Speech per day” from $10 to $12"),
       did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “People can make organizations” from off to on"),
-      did(
-        ANA,
-        "2026-12-21T18:02:00.000Z",
-        `changed the setting “${CLARA} is an admin of the installation” from on to off`,
-      ),
-      did(
-        ANA,
-        "2026-12-21T12:40:00.000Z",
-        `changed the setting “${BEN} is an admin of the installation” from off to on`,
-      ),
+      did(ANA, "2026-12-21T18:02:00.000Z", `changed the setting “${CLARA} is an install admin” from on to off`),
+      did(ANA, "2026-12-21T12:40:00.000Z", `changed the setting “${BEN} is an install admin” from off to on`),
     ],
     previousCursor: null,
     nextCursor: null,
@@ -153,7 +139,7 @@ const activity: InstallationActivityProps = {
 
 /** The server refuses the action with `errors`. */
 const refuses =
-  (errors: InstallationSettingsErrors): Post =>
+  (errors: InstallSettingsErrors): Post =>
   async (_action, _params, _body, options) => {
     options?.onError?.({ ...errors });
   };
@@ -162,12 +148,7 @@ const refuses =
 const settingsWith = (post?: Post | null | undefined): NonNullable<Story["render"]> =>
   function SettingsTab() {
     return (
-      <PageStory
-        component={pages.InstallationSettings}
-        name="InstallationSettings"
-        props={{ ...settings, ...bag }}
-        post={post}
-      />
+      <PageStory component={pages.InstallSettings} name="InstallSettings" props={{ ...settings, ...bag }} post={post} />
     );
   };
 /** Types `text` in the limit of the speech per day, and saves. */
@@ -198,37 +179,29 @@ export const SettingsRefused: Story = {
   play: save("12"),
 };
 export const Organizations: Story = {
-  render: () => <PageStory component={pages.InstallationOrgs} name="InstallationOrgs" props={{ ...orgs, ...bag }} />,
+  render: () => <PageStory component={pages.InstallOrgs} name="InstallOrgs" props={{ ...orgs, ...bag }} />,
 };
 export const OrganizationsEmpty: Story = {
   render: () => (
-    <PageStory component={pages.InstallationOrgs} name="InstallationOrgs" props={{ ...orgs, orgs: NO_ROWS, ...bag }} />
+    <PageStory component={pages.InstallOrgs} name="InstallOrgs" props={{ ...orgs, orgs: NO_ROWS, ...bag }} />
   ),
 };
 export const People: Story = {
-  render: () => (
-    <PageStory component={pages.InstallationPeople} name="InstallationPeople" props={{ ...people, ...bag }} />
-  ),
+  render: () => <PageStory component={pages.InstallPeople} name="InstallPeople" props={{ ...people, ...bag }} />,
 };
 export const PeopleEmpty: Story = {
   render: () => (
-    <PageStory
-      component={pages.InstallationPeople}
-      name="InstallationPeople"
-      props={{ ...people, people: NO_ROWS, ...bag }}
-    />
+    <PageStory component={pages.InstallPeople} name="InstallPeople" props={{ ...people, people: NO_ROWS, ...bag }} />
   ),
 };
 export const Activity: Story = {
-  render: () => (
-    <PageStory component={pages.InstallationActivity} name="InstallationActivity" props={{ ...activity, ...bag }} />
-  ),
+  render: () => <PageStory component={pages.InstallActivity} name="InstallActivity" props={{ ...activity, ...bag }} />,
 };
 export const ActivityEmpty: Story = {
   render: () => (
     <PageStory
-      component={pages.InstallationActivity}
-      name="InstallationActivity"
+      component={pages.InstallActivity}
+      name="InstallActivity"
       props={{ ...activity, activity: { items: [], previousCursor: null, nextCursor: null }, ...bag }}
     />
   ),

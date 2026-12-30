@@ -13,7 +13,7 @@ crate with the macros `builds`, `drafts` and `versions`.
 | --- | --- |
 | `config` | What the reads of the config files of the two servers have in common |
 | `shared_config` | The config of the frontend server that the git + build server needs too |
-| `settings` | The settings that an admin changes in the web app |
+| `settings` | The settings that an install admin changes in the web app |
 | `start` | Waits for Postgres and the bucket at the start of a server |
 | `database` | Opens Postgres, and makes the tables |
 | `bucket` | The files that never change: all that a build makes, and the files of the web app |

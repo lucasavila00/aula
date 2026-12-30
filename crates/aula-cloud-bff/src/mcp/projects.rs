@@ -38,7 +38,7 @@ enum Of {
 }
 
 impl Tools {
-    /// One line for each project of the organizations of the person. For an admin, the archived ones too, last.
+    /// One line for each project of the organizations of the person. For an organization admin, the archived ones too, last.
     pub(super) async fn list(&self, person: &Person) -> Answer {
         let server = &self.server;
         let members = server.memberships(person).await?;

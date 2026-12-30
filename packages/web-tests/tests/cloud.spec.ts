@@ -2098,8 +2098,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(menu).toContainText("alice@example.com");
     const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
-    // Alice is the admin of the installation.
-    const panel = menu.getByRole("menuitem", { name: "Admin panel" });
+    // Alice is the install admin.
+    const panel = menu.getByRole("menuitem", { name: "Install Admin Panel" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -3704,7 +3704,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(archived[0]?.["email"]).toBe("alice@example.com");
     expect(String(archived[0]?.["archived_at"])).not.toBe("");
 
-    // Its pages and links open for an admin, and so does the tool show. The tool remote and Publish refuse it.
+    // Its pages and links open for an organization admin, and so does the tool show. The tool remote and Publish refuse it.
     for (const link of [
       `${ORG}/projects/onboarding`,
       publishedOf("onboarding", "two-columns-short"),
@@ -3744,7 +3744,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     expect(await duplicate.text()).toContain("An archived project has this address. Change it.");
   });
 
-  await step("an admin chooses the archived projects, and plays a video of one", async () => {
+  await step("an organization admin chooses the archived projects, and plays a video of one", async () => {
     await page.goto(ORG);
     const choice = page.getByRole("tablist", { name: "Which projects" });
     await choice.getByRole("tab", { name: /^Archived/ }).click();
@@ -3782,277 +3782,286 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("an admin makes a project public, and a person with no sign-in watches a video by its link", async () => {
-    await page.goto(`${ORG}/projects/finance`);
-    const name = await page.getByRole("heading", { level: 1 }).innerText();
-    /** Sets **Visibility** to `value`. */
-    const setVisibility = async (value: "Private" | "Unlisted" | "Public"): Promise<void> => {
-      await page.goto(`${ORG}/projects/finance/settings`);
-      const select = page.getByRole("combobox", { name: "Visibility" });
-      await select.click();
-      await page.getByRole("option", { name: value, exact: true }).click();
-      if (value !== "Private") {
-        const word = value.toLowerCase();
-        const [question, yes] = [`Make ${name} ${word}?`, `Make ${word}`];
-        const asks = page.getByRole("alertdialog", { name: question });
-        await asks.getByRole("button", { name: yes }).click();
-        await expect(asks).toBeHidden();
-      }
-      await expect(select).toHaveText(value);
-    };
-    await setVisibility("Unlisted");
-    await page.goto(`${ORG}/projects/finance`);
-    await expect(page.getByText("Unlisted", { exact: true })).toBeVisible();
-    await page.goto(published("two-columns"));
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    const share = page.getByRole("dialog", { name: /^Share / });
-    await expect(share).toContainText("Anyone with the link can watch.");
-    const link = new URL(published("two-columns")).pathname;
-    expect(link).toMatch(/^\/acme\/v\/[\w-]{22}$/);
-    await expect(share).toContainText(`${APP}${link}`);
+  await step(
+    "an organization admin makes a project public, and a person with no sign-in watches a video by its link",
+    async () => {
+      await page.goto(`${ORG}/projects/finance`);
+      const name = await page.getByRole("heading", { level: 1 }).innerText();
+      /** Sets **Visibility** to `value`. */
+      const setVisibility = async (value: "Private" | "Unlisted" | "Public"): Promise<void> => {
+        await page.goto(`${ORG}/projects/finance/settings`);
+        const select = page.getByRole("combobox", { name: "Visibility" });
+        await select.click();
+        await page.getByRole("option", { name: value, exact: true }).click();
+        if (value !== "Private") {
+          const word = value.toLowerCase();
+          const [question, yes] = [`Make ${name} ${word}?`, `Make ${word}`];
+          const asks = page.getByRole("alertdialog", { name: question });
+          await asks.getByRole("button", { name: yes }).click();
+          await expect(asks).toBeHidden();
+        }
+        await expect(select).toHaveText(value);
+      };
+      await setVisibility("Unlisted");
+      await page.goto(`${ORG}/projects/finance`);
+      await expect(page.getByText("Unlisted", { exact: true })).toBeVisible();
+      await page.goto(published("two-columns"));
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      const share = page.getByRole("dialog", { name: /^Share / });
+      await expect(share).toContainText("Anyone with the link can watch.");
+      const link = new URL(published("two-columns")).pathname;
+      expect(link).toMatch(/^\/acme\/v\/[\w-]{22}$/);
+      await expect(share).toContainText(`${APP}${link}`);
 
-    const context = await browser.newContext();
-    await using stranger = { page: await context.newPage(), [Symbol.asyncDispose]: () => context.close() };
-    const failed: string[] = [];
-    stranger.page.on("response", (answer) => {
-      if (answer.status() >= 400) failed.push(`${String(answer.status())} ${answer.url()}`);
-    });
-    await stranger.page.goto(`${APP}${link}`);
-    await expect(stranger.page.locator("iframe")).toBeVisible();
-    await plays(stranger.page);
-    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
-    await expect(stranger.page.locator(`a[href*="/acme/projects/"]`)).toHaveCount(0);
-    await expect(
-      stranger.page.frameLocator("iframe").getByRole("button", { name: "New issue", exact: true }),
-    ).toHaveCount(0);
-    expect(await stranger.page.content()).not.toContain("@example.com");
-    expect(await context.cookies()).toEqual([]);
-    expect(failed).toEqual([]);
+      const context = await browser.newContext();
+      await using stranger = { page: await context.newPage(), [Symbol.asyncDispose]: () => context.close() };
+      const failed: string[] = [];
+      stranger.page.on("response", (answer) => {
+        if (answer.status() >= 400) failed.push(`${String(answer.status())} ${answer.url()}`);
+      });
+      await stranger.page.goto(`${APP}${link}`);
+      await expect(stranger.page.locator("iframe")).toBeVisible();
+      await plays(stranger.page);
+      await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+      await expect(stranger.page.locator(`a[href*="/acme/projects/"]`)).toHaveCount(0);
+      await expect(
+        stranger.page.frameLocator("iframe").getByRole("button", { name: "New issue", exact: true }),
+      ).toHaveCount(0);
+      expect(await stranger.page.content()).not.toContain("@example.com");
+      expect(await context.cookies()).toEqual([]);
+      expect(failed).toEqual([]);
 
-    // The code of **Share** shows the player in a page of another site.
-    const code = /<iframe .*<\/iframe>/s.exec(await share.innerText())?.[0] ?? "";
-    expect(code).toContain(`src="${ORG}/embed/${link.slice("/acme/v/".length)}"`);
-    const another = createServer((_request, response) => {
-      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(`<!doctype html><title>Another site</title>${code}`);
-    });
-    await using elsewhere = await listening(another);
-    // The page of the player comes late: its box is dark. Then its scripts come late: the picture of the video shows.
-    const html = Promise.withResolvers<undefined>();
-    const scripts = Promise.withResolvers<undefined>();
-    await context.route(`${ORG}/embed/**`, async (route) => {
-      await html.promise;
-      await route.continue();
-    });
-    await context.route(/\/aula-npm\/.*\.js$/, async (route) => {
-      await scripts.promise;
-      await route.continue();
-    });
-    await stranger.page.goto(elsewhere.url, { waitUntil: "commit" });
-    const box = stranger.page.locator("iframe");
-    await expect(box).toHaveCSS("background-color", "rgb(17, 17, 17)");
-    const size = await box.boundingBox();
-    html.resolve(undefined);
-    const embedded = stranger.page.frameLocator("iframe");
-    const picture = embedded.locator(".splash-still img");
-    await expect(picture).toBeVisible();
-    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    expect(await box.boundingBox()).toEqual(size);
-    scripts.resolve(undefined);
-    await plays(stranger.page);
-    await expect(picture).toHaveCount(0);
-    await expect(embedded.getByRole("button", { name: "New issue", exact: true })).toHaveCount(0);
-    expect(await embedded.locator("html").evaluate(() => window.origin)).toBe("null");
-    await embedded.locator("main .fullscreen").click();
-    await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);
-    await stranger.page.evaluate(() => document.exitFullscreen());
-    // The player fills the frame, and its aula button opens the page of the full video in a new window. From there, the aula button goes
-    // to the homepage of aula.
-    const edges = await embedded.locator(".player").evaluate((player) => {
-      const { left, top, right, bottom } = player.getBoundingClientRect();
-      return [left, top, window.innerWidth - right, window.innerHeight - bottom];
-    });
-    expect(edges).toEqual([0, 0, 0, 0]);
-    await context.route("https://lucasavila00.github.io/**", (route) => route.fulfill({ body: "aula" }));
-    const opened = context.waitForEvent("page");
-    await embedded.locator(".player").hover();
-    await embedded.getByRole("link", { name: "Open the full video" }).click();
-    const full = await opened;
-    await expect(full).toHaveURL(`${APP}${link}`);
-    await expect(full.locator("iframe")).toBeVisible();
-    await plays(full);
-    const homepage = context.waitForEvent("page");
-    await full.frameLocator("iframe").locator(".player").hover();
-    await full.frameLocator("iframe").getByRole("link", { name: "aula", exact: true }).click();
-    const website = await homepage;
-    await expect(website.locator("body")).toHaveText("aula");
-    await website.close();
-    await full.close();
+      // The code of **Share** shows the player in a page of another site.
+      const code = /<iframe .*<\/iframe>/s.exec(await share.innerText())?.[0] ?? "";
+      expect(code).toContain(`src="${ORG}/embed/${link.slice("/acme/v/".length)}"`);
+      const another = createServer((_request, response) => {
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><title>Another site</title>${code}`);
+      });
+      await using elsewhere = await listening(another);
+      // The page of the player comes late: its box is dark. Then its scripts come late: the picture of the video shows.
+      const html = Promise.withResolvers<undefined>();
+      const scripts = Promise.withResolvers<undefined>();
+      await context.route(`${ORG}/embed/**`, async (route) => {
+        await html.promise;
+        await route.continue();
+      });
+      await context.route(/\/aula-npm\/.*\.js$/, async (route) => {
+        await scripts.promise;
+        await route.continue();
+      });
+      await stranger.page.goto(elsewhere.url, { waitUntil: "commit" });
+      const box = stranger.page.locator("iframe");
+      await expect(box).toHaveCSS("background-color", "rgb(17, 17, 17)");
+      const size = await box.boundingBox();
+      html.resolve(undefined);
+      const embedded = stranger.page.frameLocator("iframe");
+      const picture = embedded.locator(".splash-still img");
+      await expect(picture).toBeVisible();
+      await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      expect(await box.boundingBox()).toEqual(size);
+      scripts.resolve(undefined);
+      await plays(stranger.page);
+      await expect(picture).toHaveCount(0);
+      await expect(embedded.getByRole("button", { name: "New issue", exact: true })).toHaveCount(0);
+      expect(await embedded.locator("html").evaluate(() => window.origin)).toBe("null");
+      await embedded.locator("main .fullscreen").click();
+      await expect.poll(() => embedded.locator("html").evaluate(() => document.fullscreenElement != null)).toBe(true);
+      await stranger.page.evaluate(() => document.exitFullscreen());
+      // The player fills the frame, and its aula button opens the page of the full video in a new window. From there, the aula button goes
+      // to the homepage of aula.
+      const edges = await embedded.locator(".player").evaluate((player) => {
+        const { left, top, right, bottom } = player.getBoundingClientRect();
+        return [left, top, window.innerWidth - right, window.innerHeight - bottom];
+      });
+      expect(edges).toEqual([0, 0, 0, 0]);
+      await context.route("https://lucasavila00.github.io/**", (route) => route.fulfill({ body: "aula" }));
+      const opened = context.waitForEvent("page");
+      await embedded.locator(".player").hover();
+      await embedded.getByRole("link", { name: "Open the full video" }).click();
+      const full = await opened;
+      await expect(full).toHaveURL(`${APP}${link}`);
+      await expect(full.locator("iframe")).toBeVisible();
+      await plays(full);
+      const homepage = context.waitForEvent("page");
+      await full.frameLocator("iframe").locator(".player").hover();
+      await full.frameLocator("iframe").getByRole("link", { name: "aula", exact: true }).click();
+      const website = await homepage;
+      await expect(website.locator("body")).toHaveText("aula");
+      await website.close();
+      await full.close();
 
-    // The page of the other site chooses the chapter, in the URL of the frame and with a message.
-    type Asked = { chapter: string } | { chapterNumber: number };
-    const seek = embedded.getByRole("slider", { name: "Seek" });
-    const position = () => seek.inputValue().then(Number);
-    const opens = async (query: string, atLoad: Asked | null | undefined) => {
-      await box.evaluate(
-        (old: HTMLIFrameElement, [src, message]) => {
-          const frame = document.createElement("iframe");
-          frame.style.cssText = old.style.cssText;
-          if (message != null)
-            frame.addEventListener("load", () => {
-              frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
-            });
-          frame.src = src;
-          old.replaceWith(frame);
-        },
-        [`${ORG}/embed/${link.slice("/acme/v/".length)}${query}`, atLoad] as const,
-      );
-      await expect(embedded.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+      // The page of the other site chooses the chapter, in the URL of the frame and with a message.
+      type Asked = { chapter: string } | { chapterNumber: number };
+      const seek = embedded.getByRole("slider", { name: "Seek" });
+      const position = () => seek.inputValue().then(Number);
+      const opens = async (query: string, atLoad: Asked | null | undefined) => {
+        await box.evaluate(
+          (old: HTMLIFrameElement, [src, message]) => {
+            const frame = document.createElement("iframe");
+            frame.style.cssText = old.style.cssText;
+            if (message != null)
+              frame.addEventListener("load", () => {
+                frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
+              });
+            frame.src = src;
+            old.replaceWith(frame);
+          },
+          [`${ORG}/embed/${link.slice("/acme/v/".length)}${query}`, atLoad] as const,
+        );
+        await expect(embedded.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
+        await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
+      };
+      const moves = (chosen: Asked) =>
+        box.evaluate((frame: HTMLIFrameElement, message) => {
+          frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
+        }, chosen);
+      await opens("?chapter=a-bank-in-two-columns", null);
+      await expect.poll(position).toBeGreaterThan(0);
+      const chapterStart = await position();
+      await moves({ chapterNumber: 0 });
+      await expect.poll(position).toBe(0);
+      await moves({ chapter: "a-bank-in-two-columns" });
+      await expect.poll(position).toBe(chapterStart);
+      // The messages come in order: when the last one moved the video, the ones before it did nothing.
+      await moves({ chapterNumber: 0 });
+      await moves({ chapter: "no-such-chapter" });
+      await moves({ chapterNumber: 2 });
+      await expect.poll(position).toBe(0);
+      await moves({ chapterNumber: 1 });
+      await expect.poll(position).toBe(chapterStart);
       await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
-    };
-    const moves = (chosen: Asked) =>
-      box.evaluate((frame: HTMLIFrameElement, message) => {
-        frame.contentWindow?.postMessage({ type: "aula-chapter", ...message }, "*");
-      }, chosen);
-    await opens("?chapter=a-bank-in-two-columns", null);
-    await expect.poll(position).toBeGreaterThan(0);
-    const chapterStart = await position();
-    await moves({ chapterNumber: 0 });
-    await expect.poll(position).toBe(0);
-    await moves({ chapter: "a-bank-in-two-columns" });
-    await expect.poll(position).toBe(chapterStart);
-    // The messages come in order: when the last one moved the video, the ones before it did nothing.
-    await moves({ chapterNumber: 0 });
-    await moves({ chapter: "no-such-chapter" });
-    await moves({ chapterNumber: 2 });
-    await expect.poll(position).toBe(0);
-    await moves({ chapterNumber: 1 });
-    await expect.poll(position).toBe(chapterStart);
-    await expect(embedded.locator("main")).toHaveAttribute("data-playback", "paused");
-    await opens("?chapterNumber=1", null);
-    await expect.poll(position).toBe(chapterStart);
-    // The `load` event is enough, and the message wins over the query.
-    await opens("?chapterNumber=0", { chapter: "a-bank-in-two-columns" });
-    await expect.poll(position).toBe(chapterStart);
-    for (const query of ["?chapter=no-such-chapter", "?chapterNumber=2", "?chapterNumber=0"]) {
-      await opens(query, null);
-      expect(await position(), query).toBe(0);
-    }
-    expect(await context.cookies()).toEqual([]);
-    expect(failed).toEqual([]);
+      await opens("?chapterNumber=1", null);
+      await expect.poll(position).toBe(chapterStart);
+      // The `load` event is enough, and the message wins over the query.
+      await opens("?chapterNumber=0", { chapter: "a-bank-in-two-columns" });
+      await expect.poll(position).toBe(chapterStart);
+      for (const query of ["?chapter=no-such-chapter", "?chapterNumber=2", "?chapterNumber=0"]) {
+        await opens(query, null);
+        expect(await position(), query).toBe(0);
+      }
+      expect(await context.cookies()).toEqual([]);
+      expect(failed).toEqual([]);
 
-    // The links with an address sign in.
-    for (const closed of [`${ORG}/projects/finance`, preview("maria/two-columns", "two-columns")]) {
-      const answer = await fetch(closed, { redirect: "manual" });
-      expect(answer.status, closed).toBe(302);
-      expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
-    }
+      // The links with an address sign in.
+      for (const closed of [`${ORG}/projects/finance`, preview("maria/two-columns", "two-columns")]) {
+        const answer = await fetch(closed, { redirect: "manual" });
+        expect(answer.status, closed).toBe(302);
+        expect(answer.headers.get("location"), closed).toMatch(/^\/login\?next=/);
+      }
 
-    // Private closes the link: it signs in, as the link of a key that does not exist.
-    await setVisibility("Private");
-    for (const path of [link, "/acme/v/no-such-key"]) {
-      const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
-      expect([answer.status, answer.headers.get("location")]).toEqual([302, `/login?next=${encodeURIComponent(path)}`]);
-    }
+      // Private closes the link: it signs in, as the link of a key that does not exist.
+      await setVisibility("Private");
+      for (const path of [link, "/acme/v/no-such-key"]) {
+        const answer = await fetch(`${APP}${path}`, { redirect: "manual" });
+        expect([answer.status, answer.headers.get("location")]).toEqual([
+          302,
+          `/login?next=${encodeURIComponent(path)}`,
+        ]);
+      }
 
-    // Public: the same link, from the page of the project.
-    await setVisibility("Public");
-    await page.getByRole("button", { name: "Share", exact: true }).click();
-    const shareProject = page.getByRole("dialog", { name: /^Share / });
-    await expect(shareProject).toContainText("Anyone can find and watch the published videos.");
-    await expect(shareProject).toContainText(`${ORG}/projects/finance`);
-    await stranger.page.goto(ORG);
-    const panel = stranger.page.getByRole("listitem", { name: `Project ${name}`, exact: true });
-    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
-    await panel.locator(`a[href="${link}"]`).first().click();
-    await expect(stranger.page).toHaveURL(`${APP}${link}`);
-    await plays(stranger.page);
-    await stranger.page.goto(ORG);
-    await panel.getByRole("link", { name, exact: true }).click();
-    await expect(stranger.page).toHaveURL(`${ORG}/projects/finance`);
-    await expect(stranger.page.getByRole("heading", { level: 1, name })).toBeVisible();
-    await expect(stranger.page).toHaveTitle(name);
-    await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
-    await expect(stranger.page.locator(`a[href="${link}"]`).first()).toBeVisible();
-    const still = stranger.page.locator(`img[src^="${link}/"]`).first();
-    await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-    await stranger.page.locator(`a[href="${link}"]`).first().click();
-    await expect(stranger.page).toHaveURL(`${APP}${link}`);
-    await plays(stranger.page);
-    await expect(stranger.page.getByRole("link", { name: `Project ${name}`, exact: true })).toHaveAttribute(
-      "href",
-      "/acme/projects/finance",
-    );
-    await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
-    expect(await context.cookies()).toEqual([]);
-    expect(failed).toEqual([]);
+      // Public: the same link, from the page of the project.
+      await setVisibility("Public");
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      const shareProject = page.getByRole("dialog", { name: /^Share / });
+      await expect(shareProject).toContainText("Anyone can find and watch the published videos.");
+      await expect(shareProject).toContainText(`${ORG}/projects/finance`);
+      await stranger.page.goto(ORG);
+      const panel = stranger.page.getByRole("listitem", { name: `Project ${name}`, exact: true });
+      await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+      await panel.locator(`a[href="${link}"]`).first().click();
+      await expect(stranger.page).toHaveURL(`${APP}${link}`);
+      await plays(stranger.page);
+      await stranger.page.goto(ORG);
+      await panel.getByRole("link", { name, exact: true }).click();
+      await expect(stranger.page).toHaveURL(`${ORG}/projects/finance`);
+      await expect(stranger.page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await expect(stranger.page).toHaveTitle(name);
+      await expect(stranger.page.getByRole("button", { name: /^More about / })).toHaveCount(0);
+      await expect(stranger.page.locator(`a[href="${link}"]`).first()).toBeVisible();
+      const still = stranger.page.locator(`img[src^="${link}/"]`).first();
+      await expect.poll(() => still.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      await stranger.page.locator(`a[href="${link}"]`).first().click();
+      await expect(stranger.page).toHaveURL(`${APP}${link}`);
+      await plays(stranger.page);
+      await expect(stranger.page.getByRole("link", { name: `Project ${name}`, exact: true })).toHaveAttribute(
+        "href",
+        "/acme/projects/finance",
+      );
+      await expect(stranger.page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+      expect(await context.cookies()).toEqual([]);
+      expect(failed).toEqual([]);
 
-    await setVisibility("Private");
-    const closed = await fetch(`${ORG}/projects/finance`, { redirect: "manual" });
-    expect(closed.headers.get("location")).toMatch(/^\/login\?next=/);
-  });
+      await setVisibility("Private");
+      const closed = await fetch(`${ORG}/projects/finance`, { redirect: "manual" });
+      expect(closed.headers.get("location")).toMatch(/^\/login\?next=/);
+    },
+  );
 
-  await step("an admin makes a person an admin, who archives a project, and takes the level back", async () => {
-    // Bob signs in before he is an admin, and his browser stays open.
-    const other = await browser.newContext();
-    await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
-    const bobSession = await webSession(other, "bob");
-    const [alice, bob] = [await personId("alice@example.com"), await personId("bob@example.com")];
-    const project = { address: "first-tries", name: "First tries" };
-    expect((await actionAs(bobSession, "/acme/actions/project/create", "POST", project)).status).toBe(303);
-    const bobPage = await other.newPage();
+  await step(
+    "an organization admin makes a person an organization admin, who archives a project, and takes the level back",
+    async () => {
+      // Bob signs in before he is an organization admin, and his browser stays open.
+      const other = await browser.newContext();
+      await using _closeOther = { [Symbol.asyncDispose]: () => other.close() };
+      const bobSession = await webSession(other, "bob");
+      const [alice, bob] = [await personId("alice@example.com"), await personId("bob@example.com")];
+      const project = { address: "first-tries", name: "First tries" };
+      expect((await actionAs(bobSession, "/acme/actions/project/create", "POST", project)).status).toBe(303);
+      const bobPage = await other.newPage();
 
-    // With the level write, he has no tab People, and the server refuses the page.
-    const noPeople = "Only an admin can see the people and change a level.";
-    await bobPage.goto(ORG);
-    const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
-    await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration"]);
-    expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
-    await expect(bobPage.getByText(noPeople)).toBeVisible();
-    // On the settings of a project he sees the controls and why he cannot use them.
-    await bobPage.goto(`${ORG}/projects/first-tries/settings`);
-    const archive = bobPage.getByRole("button", { name: "Archive project" });
-    await expect(archive).toBeDisabled();
-    await expect(archive).toHaveAccessibleDescription(/Only an admin changes this\.$/);
-    await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
-    const setLevel = (as: string, person: string, level: string) =>
-      actionAs(as, "/acme/actions/people/level", "POST", { person, level });
-    const refusedArchive = async () => {
-      const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
-      expect(answer.status).toBe(403);
-      expect(await answer.text()).toContain("Only an admin can archive a project.");
-    };
-    await refusedArchive();
-    const refusedLevel = await setLevel(bobSession, bob, "admin");
-    expect(refusedLevel.status).toBe(403);
-    expect(await refusedLevel.text()).toContain(noPeople);
+      // With the level write, he has no tab People, and the server refuses the page.
+      const noPeople = "Only an organization admin can see the people and change a level.";
+      await bobPage.goto(ORG);
+      const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
+      await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration"]);
+      expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
+      await expect(bobPage.getByText(noPeople)).toBeVisible();
+      // On the settings of a project he sees the controls and why he cannot use them.
+      await bobPage.goto(`${ORG}/projects/first-tries/settings`);
+      const archive = bobPage.getByRole("button", { name: "Archive project" });
+      await expect(archive).toBeDisabled();
+      await expect(archive).toHaveAccessibleDescription(/Only an organization admin changes this\.$/);
+      await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
+      const setLevel = (as: string, person: string, level: string) =>
+        actionAs(as, "/acme/actions/people/level", "POST", { person, level });
+      const refusedArchive = async () => {
+        const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
+        expect(answer.status).toBe(403);
+        expect(await answer.text()).toContain("Only an organization admin can archive a project.");
+      };
+      await refusedArchive();
+      const refusedLevel = await setLevel(bobSession, bob, "admin");
+      expect(refusedLevel.status).toBe(403);
+      expect(await refusedLevel.text()).toContain(noPeople);
 
-    // Alice is the forced admin: nobody changes her level. She makes Bob an admin.
-    await page.goto(ORG);
-    await page.getByRole("tab", { name: "People Organization admin", exact: true }).click();
-    await page.waitForURL(`${ORG}/people`);
-    await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
-    await expect(levelOf(page, "alice@example.com")).toBeDisabled();
-    await expect(page.getByText("Set by the server")).toHaveCount(1);
-    expect((await setLevel(session, alice, "write")).status).toBe(403);
-    await levelOf(page, "bob@example.com").click();
-    await page.getByRole("option", { name: "Admin", exact: true }).click();
-    await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
+      // Alice is the forced admin: nobody changes her level. She makes Bob an organization admin.
+      await page.goto(ORG);
+      await page.getByRole("tab", { name: "People Organization admin", exact: true }).click();
+      await page.waitForURL(`${ORG}/people`);
+      await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
+      await expect(levelOf(page, "alice@example.com")).toBeDisabled();
+      await expect(page.getByText("Set by the server")).toHaveCount(1);
+      expect((await setLevel(session, alice, "write")).status).toBe(403);
+      await levelOf(page, "bob@example.com").click();
+      await page.getByRole("option", { name: "Admin", exact: true }).click();
+      await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
 
-    // The browser of Bob archives a project with no new sign-in.
-    await bobPage.goto(`${ORG}/projects/first-tries/settings`);
-    await archive.click();
-    const dialog = bobPage.getByRole("alertdialog");
-    await dialog.getByRole("textbox").fill("First tries");
-    await dialog.getByRole("button", { name: "Archive project" }).click();
-    await bobPage.waitForURL(ORG);
-    await expect(bobPage.getByRole("listitem", { name: "Project First tries", exact: true })).toHaveCount(0);
+      // The browser of Bob archives a project with no new sign-in.
+      await bobPage.goto(`${ORG}/projects/first-tries/settings`);
+      await archive.click();
+      const dialog = bobPage.getByRole("alertdialog");
+      await dialog.getByRole("textbox").fill("First tries");
+      await dialog.getByRole("button", { name: "Archive project" }).click();
+      await bobPage.waitForURL(ORG);
+      await expect(bobPage.getByRole("listitem", { name: "Project First tries", exact: true })).toHaveCount(0);
 
-    await levelOf(page, "bob@example.com").click();
-    await page.getByRole("option", { name: "Write", exact: true }).click();
-    await expect(levelOf(page, "bob@example.com")).toHaveText("Write");
-    await refusedArchive();
-  });
+      await levelOf(page, "bob@example.com").click();
+      await page.getByRole("option", { name: "Write", exact: true }).click();
+      await expect(levelOf(page, "bob@example.com")).toHaveText("Write");
+      await refusedArchive();
+    },
+  );
 
   await step(
     "limits: a push and a retry over the limit are refused, the same push under it builds, and a token over the limit is refused",
@@ -4075,7 +4084,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
       const reached = new RegExp(
-        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Settings of the admin panel has this limit: Builds per hour\\.`,
+        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Settings of the Install Admin Panel has this limit: Builds per hour\\.`,
       );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.

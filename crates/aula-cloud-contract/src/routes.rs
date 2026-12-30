@@ -54,13 +54,13 @@ aula_inertia::routes! {
         action "/actions/sign-out" => SIGN_OUT(body: SignOut);
     }
 
-    // The admin panel: the settings of the installation, its organizations, its people, and what its admins did.
-    scope who: InstallationAdmin, cache: Nobody {
-        page "/-/admin" => INSTALLATION_SETTINGS() -> InstallationSettingsProps;
-        page "/-/admin/organizations" => INSTALLATION_ORGS(query: ListQuery) -> InstallationOrgsProps;
-        page "/-/admin/people" => INSTALLATION_PEOPLE(query: ListQuery) -> InstallationPeopleProps;
-        page "/-/admin/activity" => INSTALLATION_ACTIVITY(query: CursorQuery) -> InstallationActivityProps;
-        action "/-/admin/actions/settings/save" => SAVE_INSTALLATION_SETTINGS(body: InstallationSettingsForm);
+    // The Install Admin Panel: the settings of the install, its organizations, its people, and what the install admins did.
+    scope who: InstallAdmin, cache: Nobody {
+        page "/-/install-admin-panel" => INSTALL_SETTINGS() -> InstallSettingsProps;
+        page "/-/install-admin-panel/organizations" => INSTALL_ORGS(query: ListQuery) -> InstallOrgsProps;
+        page "/-/install-admin-panel/people" => INSTALL_PEOPLE(query: ListQuery) -> InstallPeopleProps;
+        page "/-/install-admin-panel/activity" => INSTALL_ACTIVITY(query: CursorQuery) -> InstallActivityProps;
+        action "/-/install-admin-panel/actions/settings/save" => SAVE_INSTALL_SETTINGS(body: InstallSettingsForm);
     }
 
     // The home page of an organization.

@@ -253,7 +253,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
     level: options?.level ?? "admin",
-    installationAdmin: false,
+    installAdmin: false,
     codeMode: options?.codeMode ?? true,
     archived: false,
     about: {

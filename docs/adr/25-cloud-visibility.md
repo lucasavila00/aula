@@ -1,6 +1,6 @@
 # ADR 25: Who can see a project of aula-cloud
 
-A member of an [organization](77-organizations-own-the-projects.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An admin can change [its visibility](#visibility).
+A member of an [organization](77-organizations-own-the-projects.md) has access to all its projects, and to nothing of another organization. A new project is private: each of its links needs a sign-in. An organization admin can change [its visibility](#visibility).
 
 [The table of the routes](../../crates/aula-cloud-contract/src/routes.rs) says who can ask for each path. A path is closed to a person with no sign-in, unless the scope of its row opens it. [The contract of the URLs](../contracts/public-urls.md#who-can-open-what) has the answers.
 
@@ -43,11 +43,11 @@ Each member sees the visibility beside the name of the project. Other people do 
 
 ## Archive
 
-Only an admin archives a project, in the web app. No MCP tool does it. An archive hides the project from each person who is not an admin, and closes it for all. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
+Only an organization admin archives a project, in the web app. No MCP tool does it. An archive hides the project from each person who is not an organization admin, and closes it for all. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
 
 - Each write is refused, and a clone too, because it is the start of a push. Only **Stop** and **Move to top** of [a build](39-cloud-build-states.md) stay.
 
 ### Who reads an archived project
 
-- Each admin, in the web app and in a chat. On the page **Projects**, an admin chooses **Archived**.
+- Each organization admin, in the web app and in a chat. On the page **Projects**, an organization admin chooses **Archived**.
 - Nobody else. They get the answer of a project that does not exist, and git gives [one answer](../contracts/git.md#a-push) to each address with no valid token.

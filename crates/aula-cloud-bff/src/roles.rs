@@ -1,17 +1,19 @@
-//! What the level of a member lets them do in their organization: `docs/adr/65-the-roles-in-an-organization.md`. `orgs.rs` says who is
-//! a member, and makes each [`Member`].
+//! What the role of a member lets them do in their organization: `docs/adr/65-the-roles-in-an-organization.md`. `Right::role` of
+//! `aula_cloud_contract` says which role has a right, and `orgs.rs` who is a member.
 //!
-//! An action that needs a right takes an [`Allowed`], not a member. Only [`Member::allow`] makes one, so the
-//! action cannot run without the check. The guard calls it with the right of the row (`routes.rs`).
+//! What a reader cannot do takes an [`Allowed`], not a member. Only [`Member::allow`] makes one, so it cannot run without the
+//! check. The guard calls it with the right of the row (`routes.rs`), and each MCP tool and the push of git with their own.
 //!
 //! A read takes a [`Reader`]: only a [`Member`] makes one, so the read of a project cannot forget who asks, and in which organization.
 
-pub use aula_cloud_contract::Level;
-use aula_cloud_contract::Right;
+use aula_cloud_contract::{Right, Role};
+use aula_cloud_store::activity::Actor;
 use aula_cloud_store::orgs::{Org, OrgId};
-use aula_cloud_store::people::PersonId;
-use aula_inertia::{Reply, failure};
-use axum::http::StatusCode;
+use serde::Deserialize as _;
+use serde::de::value::{self, StrDeserializer};
+use sqlx::error::BoxDynError;
+use sqlx::postgres::{PgTypeInfo, PgValueRef};
+use sqlx::{Decode, Postgres, Type};
 
 use crate::sign_in::Person;
 
@@ -19,22 +21,32 @@ use crate::sign_in::Person;
 pub struct Member {
     pub person: Person,
     pub org: Org,
-    pub level: Level,
-    /// Whether `org` is the organization of `seedOrg`.
-    pub in_seed_org: bool,
+    pub role: Role,
 }
 
 /// The proof of a check. Only [`Member::allow`] makes it.
 pub struct Allowed {
-    pub person: PersonId,
+    pub person: Person,
     /// The right is only in this organization.
     pub org: Org,
     /// Private, so that no other file makes the proof.
     _checked: (),
 }
 
-/// What a person can read in an organization. The level is that of this request: a person who is no longer an admin reads no archived
-/// project at the next one.
+impl Allowed {
+    /// The person in the web app, for the activity.
+    pub const fn in_web_app(&self) -> Actor<'_> {
+        Actor::web(&self.person.id)
+    }
+
+    /// The agent of the person, for the activity.
+    pub const fn through_agent(&self) -> Actor<'_> {
+        Actor::agent(&self.person.id)
+    }
+}
+
+/// What a person can read in an organization. The role is that of this request: a person who is no longer an organization admin reads no
+/// archived project at the next one.
 pub struct Reader {
     org: OrgId,
     archived: bool,
@@ -53,42 +65,42 @@ impl Reader {
 }
 
 impl Member {
-    /// What the person reads, in the web app and through an agent: only an admin reads the archived projects.
+    /// What the person reads, in the web app and through an agent.
     pub fn reader(&self) -> Reader {
-        Reader { org: self.org.id.clone(), archived: self.level == Level::Admin }
+        Reader { org: self.org.id.clone(), archived: self.role.has(Right::ReadArchived) }
     }
 
-    /// Whether the person has the right in the organization.
-    pub fn has(&self, right: Right) -> bool {
-        self.level == Level::Admin
-            && match right {
-                Right::RenameOrg => !self.in_seed_org,
-                Right::ArchiveProject | Right::ChangeVisibility | Right::ChangeLevels => true,
-            }
-    }
-
-    /// `Err` is the answer 403, with a text for the right.
-    pub fn allow(&self, right: Right) -> Result<Allowed, Reply> {
-        let refusal = match right {
-            Right::ArchiveProject => "Only an admin can archive a project.",
-            Right::ChangeVisibility => "Only an admin can change who watches a project.",
-            Right::ChangeLevels => "Only an admin can see the people and change a level.",
-            Right::RenameOrg if self.in_seed_org => {
-                "The config of the server gives this organization its name and its address."
-            }
-            Right::RenameOrg => "Only an admin can rename the organization.",
-        };
-        if !self.has(right) {
-            return Err(failure(StatusCode::FORBIDDEN, refusal));
+    /// The proof that the person has the right, or why not.
+    pub fn allow(&self, right: Right) -> Result<Allowed, String> {
+        if !self.role.has(right) {
+            return Err(right.refusal());
         }
-        Ok(Allowed { person: self.person.id.clone(), org: self.org.clone(), _checked: () })
+        Ok(Allowed { person: self.person.clone(), org: self.org.clone(), _checked: () })
     }
 }
 
-/// The text of the column `level`.
-pub const fn column(level: Level) -> &'static str {
-    match level {
-        Level::Write => "write",
-        Level::Admin => "admin",
+/// The text of the column `role`.
+pub const fn column(role: Role) -> &'static str {
+    match role {
+        Role::Reader => "reader",
+        Role::Writer => "writer",
+        Role::Admin => "admin",
+        Role::Owner => "owner",
+    }
+}
+
+/// The column `role` of `members`, and `auto_join` of `orgs`: the text of a [`Role`].
+pub struct RoleColumn(pub Role);
+
+impl Type<Postgres> for RoleColumn {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
+    }
+}
+
+impl<'r> Decode<'r, Postgres> for RoleColumn {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let text = <&str as Decode<Postgres>>::decode(value)?;
+        Ok(Self(Role::deserialize::<StrDeserializer<value::Error>>(StrDeserializer::new(text))?))
     }
 }

@@ -1,6 +1,6 @@
-// The tag of a page that not each person sees: only an admin has it, or it is a page of code mode (ADR 41 and ADR 65). It is
+// The tag of a page that not each person sees: only an organization admin has it, or it is a page of code mode (ADR 41 and ADR 65). It is
 // in the tab that opens the page, and beside the title of the page. A page of each person has no tag, and the
-// pages of the admin panel have none: they have the title of the panel.
+// pages of the Install Admin Panel have none: they have the title of the panel.
 import { Badge } from "@cloudflare/kumo";
 
 import type { CloudDecl } from "./app.ts";

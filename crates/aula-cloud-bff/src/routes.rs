@@ -20,14 +20,14 @@ use axum::response::{IntoResponse as _, Response};
 use percent_encoding::percent_decode_str;
 
 use crate::answer::{Failure, SAME_ORIGIN};
-use crate::installation::InstallationAdmin;
+use crate::install_admin_panel::InstallAdmin;
 use crate::levels::Allowed;
 use crate::media::UNLISTED;
 use crate::pages::view::View;
 use crate::pages::{
     Visitor, WebApp, actions, activity, closed, closed_home, code, downloads, drafts, history,
-    installation, installation_settings, issues, narration, orgs, people, projects, run_log, runs,
-    video,
+    install_admin_panel, install_settings, issues, narration, orgs, people, projects, run_log,
+    runs, video,
 };
 use crate::server::{Server, health};
 use crate::sign_in::Person;
@@ -86,11 +86,11 @@ impl Routes {
             WRITE_COMMENT: action_handler(actions::write_comment),
             ANSWER_COMMENT: action_handler(actions::answer_comment),
             SET_LEVEL: action_handler(actions::set_level),
-            INSTALLATION_SETTINGS: page_handler(installation_settings::page),
-            INSTALLATION_ORGS: page_handler(installation::orgs),
-            INSTALLATION_PEOPLE: page_handler(installation::people),
-            INSTALLATION_ACTIVITY: page_handler(installation::activity),
-            SAVE_INSTALLATION_SETTINGS: action_handler(installation_settings::save),
+            INSTALL_SETTINGS: page_handler(install_settings::page),
+            INSTALL_ORGS: page_handler(install_admin_panel::orgs),
+            INSTALL_PEOPLE: page_handler(install_admin_panel::people),
+            INSTALL_ACTIVITY: page_handler(install_admin_panel::activity),
+            SAVE_INSTALL_SETTINGS: action_handler(install_settings::save),
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),
@@ -198,17 +198,17 @@ impl Lets<who::SignedIn> for WebApp {
     }
 }
 
-impl Lets<who::InstallationAdmin> for WebApp {
-    type Asker = InstallationAdmin;
+impl Lets<who::InstallAdmin> for WebApp {
+    type Asker = InstallAdmin;
 
     async fn let_in(
         &self,
-        _: &who::InstallationAdmin,
+        _: &who::InstallAdmin,
         request: &Request,
         _: &Params,
-    ) -> Result<Let<InstallationAdmin>, Reply> {
+    ) -> Result<Let<InstallAdmin>, Reply> {
         let person = self.person(request).await?.ok_or_else(|| closed(None, request))?;
-        Ok(Let::new(InstallationAdmin::check(&self.server, person)?))
+        Ok(Let::new(InstallAdmin::check(&self.server, person)?))
     }
 }
 

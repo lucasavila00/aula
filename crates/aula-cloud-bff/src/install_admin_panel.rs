@@ -1,12 +1,12 @@
-//! The admins of the installation, and what the admin panel lists: the organizations, the people, and what the admins did
+//! The install admins, and what the Install Admin Panel lists: the organizations, the people, and what the install admins did
 //! (`docs/adr/65-the-roles-in-an-organization.md`). Each read takes the proof that the person is an admin.
 //!
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 
 use aula_cloud_contract::{
-    ActivityRow, InstallationOrgRow, InstallationPersonRow, Page, PageAfter, Platform,
+    ActivityRow, InstallOrgRow, InstallPersonRow, Page, PageAfter, Platform,
 };
-use aula_cloud_store::installation_activity::InstallationAction;
+use aula_cloud_store::install_activity::InstallAction;
 use aula_cloud_store::iso;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_inertia::{Reply, failure};
@@ -22,19 +22,19 @@ use crate::sign_in::Person;
 /// The most rows that a page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
 
-/// An admin of the installation, for one request of the admin panel: the proof of the check. Only [`InstallationAdmin::check`]
+/// An install admin, for one request of the Install Admin Panel: the proof of the check. Only [`InstallAdmin::check`]
 /// makes it, for the guard of the panel (`routes.rs`).
-pub struct InstallationAdmin {
+pub struct InstallAdmin {
     pub person: Person,
     /// Private, so that no other file makes the proof.
     _checked: (),
 }
 
-impl InstallationAdmin {
+impl InstallAdmin {
     /// `Err` is the answer 403.
     pub fn check(server: &Server, person: Person) -> Result<Self, Reply> {
-        if !server.opens_panel(&person) {
-            let why = "Only an admin of the installation can open this.";
+        if !server.opens_install_admin_panel(&person) {
+            let why = "Only an install admin can open the Install Admin Panel.";
             return Err(failure(StatusCode::FORBIDDEN, why));
         }
         Ok(Self { person, _checked: () })
@@ -70,20 +70,20 @@ macro_rules! people {
 }
 
 impl Server {
-    /// Whether the config names the person as an admin of the installation. Only the guard of the panel, and the link to it in
+    /// Whether the config names the person as an install admin. Only the guard of the panel, and the link to it in
     /// the menu of the profile, ask this.
-    pub fn opens_panel(&self, person: &Person) -> bool {
-        self.config.installation_admins.contains(&person.email)
+    pub fn opens_install_admin_panel(&self, person: &Person) -> bool {
+        self.config.install_admins.contains(&person.email)
     }
 
     /// The page at `cursor` of the organizations whose name or address has `words`, in the order of the names, or why there
     /// is none.
-    pub async fn installation_orgs(
+    pub async fn install_orgs(
         &self,
-        by: &InstallationAdmin,
+        by: &InstallAdmin,
         words: &[String],
         cursor: Option<&str>,
-    ) -> Result<Result<Page<InstallationOrgRow>, String>, Failure> {
+    ) -> Result<Result<Page<InstallOrgRow>, String>, Failure> {
         let database = &self.store.database;
         let all = orgs!(r#"SELECT count(*) AS "count!""#, "", words).fetch_one(database).await?;
         let page = match page(cursor, ROWS_OF_PAGE, all.count.try_into()?, |_| Vec::<()>::new()) {
@@ -105,7 +105,7 @@ impl Server {
         .await?;
         let mut items = Vec::new();
         for row in rows {
-            items.push(InstallationOrgRow {
+            items.push(InstallOrgRow {
                 href: row.is_member.then(|| home(&row.address)),
                 name: row.name,
                 address: row.address.to_string(),
@@ -118,12 +118,12 @@ impl Server {
 
     /// The page at `cursor` of the people whose email or organizations have `words`, in the order of the emails, or why there
     /// is none.
-    pub async fn installation_people(
+    pub async fn install_people(
         &self,
-        _: &InstallationAdmin,
+        _: &InstallAdmin,
         words: &[String],
         cursor: Option<&str>,
-    ) -> Result<Result<Page<InstallationPersonRow>, String>, Failure> {
+    ) -> Result<Result<Page<InstallPersonRow>, String>, Failure> {
         let database = &self.store.database;
         let all = people!(r#"SELECT count(*) AS "count!""#, "", words).fetch_one(database).await?;
         let page = match page(cursor, ROWS_OF_PAGE, all.count.try_into()?, |_| Vec::<()>::new()) {
@@ -139,7 +139,7 @@ impl Server {
         )
         .fetch_all(database)
         .await?;
-        let items = rows.into_iter().map(|row| InstallationPersonRow {
+        let items = rows.into_iter().map(|row| InstallPersonRow {
             id: row.id,
             email: row.email,
             orgs: row.names,
@@ -148,30 +148,31 @@ impl Server {
         Ok(Ok(page.map(|_| items.collect())))
     }
 
-    /// The page at `cursor` of what the admins of the installation did, newest first, or why there is none.
-    pub async fn installation_activity(
+    /// The page at `cursor` of what the install admins did, newest first, or why there is none.
+    pub async fn install_activity(
         &self,
-        _: &InstallationAdmin,
+        _: &InstallAdmin,
         cursor: Option<&str>,
     ) -> Result<Result<PageAfter<ActivityRow>, String>, Failure> {
-        let after = match asked::<i64>(cursor) {
-            Ok(Asked::First) => None,
-            Ok(Asked::After(row)) => Some(row),
-            // The row that is right before that page. `None`: it is the first page.
-            Ok(Asked::Before(row)) => sqlx::query_scalar!(
-                "SELECT id FROM installation_activity WHERE id > $1 ORDER BY id LIMIT 1 OFFSET $2",
-                row,
-                i64::try_from(ROWS_OF_PAGE)?,
-            )
-            .fetch_optional(&self.store.database)
-            .await?,
-            Err(why) => return Ok(Err(why)),
-        };
+        let after =
+            match asked::<i64>(cursor) {
+                Ok(Asked::First) => None,
+                Ok(Asked::After(row)) => Some(row),
+                // The row that is right before that page. `None`: it is the first page.
+                Ok(Asked::Before(row)) => sqlx::query_scalar!(
+                    "SELECT id FROM install_activity WHERE id > $1 ORDER BY id LIMIT 1 OFFSET $2",
+                    row,
+                    i64::try_from(ROWS_OF_PAGE)?,
+                )
+                .fetch_optional(&self.store.database)
+                .await?,
+                Err(why) => return Ok(Err(why)),
+            };
         let rows = sqlx::query!(
-            r#"SELECT installation_activity.id, at, email, action AS "action: Json<InstallationAction>"
-               FROM installation_activity JOIN people ON people.id = person
-               WHERE $1::BIGINT IS NULL OR installation_activity.id < $1
-               ORDER BY installation_activity.id DESC LIMIT $2"#,
+            r#"SELECT install_activity.id, at, email, action AS "action: Json<InstallAction>"
+               FROM install_activity JOIN people ON people.id = person
+               WHERE $1::BIGINT IS NULL OR install_activity.id < $1
+               ORDER BY install_activity.id DESC LIMIT $2"#,
             after,
             i64::try_from(ROWS_OF_PAGE + 1)?,
         )
@@ -195,9 +196,9 @@ impl Server {
 }
 
 /// What the page shows after the person.
-fn text(action: InstallationAction) -> String {
+fn text(action: InstallAction) -> String {
     match action {
-        InstallationAction::SettingChanged { setting, was, became } => {
+        InstallAction::SettingChanged { setting, was, became } => {
             format!("changed the setting \u{201c}{setting}\u{201d} from {was} to {became}")
         }
     }

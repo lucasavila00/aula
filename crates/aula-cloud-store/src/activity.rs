@@ -173,7 +173,7 @@ pub enum Action {
     },
     /// A new narration URL. Only an old row has this and the next one.
     NarrationUrlMade(OnNarrationUrl),
-    /// A narration URL that an admin expired.
+    /// A narration URL that an organization admin expired.
     NarrationUrlExpired(OnNarrationUrl),
 }
 

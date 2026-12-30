@@ -8,7 +8,7 @@ use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::config::Secrets;
 use aula_cloud_store::database::open;
-use aula_cloud_store::installation_activity::InstallationAction;
+use aula_cloud_store::install_activity::InstallAction;
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::stored::SITES;
@@ -338,7 +338,7 @@ fn secrets() -> Secrets {
 
 /// A changed setting, and an admin that another one added and removed.
 #[tokio::test]
-async fn the_activity_of_the_installation_keeps_the_admins_that_it_named() {
+async fn the_activity_of_the_install_keeps_the_admins_that_it_named() {
     let databases = Databases::new().await;
     let url = databases.url("059");
     let mut old = empty_database(&url).await;
@@ -354,19 +354,19 @@ async fn the_activity_of_the_installation_keeps_the_admins_that_it_named() {
     old.close().await.unwrap();
 
     let database = open(&url, &password()).await.unwrap();
-    let actions = "SELECT action FROM installation_activity ORDER BY id";
-    let actions: Vec<Json<InstallationAction>> =
+    let actions = "SELECT action FROM install_activity ORDER BY id";
+    let actions: Vec<Json<InstallAction>> =
         sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
-    let text = |Json(action): &Json<InstallationAction>| {
-        let InstallationAction::SettingChanged { setting, was, became } = action;
+    let text = |Json(action): &Json<InstallAction>| {
+        let InstallAction::SettingChanged { setting, was, became } = action;
         format!("{setting}: {was}, {became}")
     };
     assert_eq!(
         actions.iter().map(text).collect::<Vec<_>>(),
         [
             "Builds per hour: 30, 40",
-            "bruno@example.com is an admin of the installation: off, on",
-            "bruno@example.com is an admin of the installation: on, off",
+            "bruno@example.com is an install admin: off, on",
+            "bruno@example.com is an install admin: on, off",
         ]
     );
     // Nobody knows when Ana signed in.
