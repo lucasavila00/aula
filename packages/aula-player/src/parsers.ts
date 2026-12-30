@@ -3,8 +3,7 @@
 // (src/settings.ts). Each shape is an
 // object, and a parser ignores the fields that it does not know.
 
-import type { Captions } from "@beff/aula";
-import type { BedMix } from "aula-engine";
+import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
 import type { PageMode } from "aula-engine/contract";
 
 import parse from "../generated/parser.js";
@@ -14,15 +13,15 @@ export interface KeptNarrator {
   narrator: string;
 }
 
-/** The kept captions: shown or not, and their size (a value of the captions of a theme). */
+/** The kept captions: shown or not, and their size. */
 export interface KeptCaptions {
-  on: Captions["on"];
-  size: Captions["size"];
+  on: boolean;
+  size: CaptionSize;
 }
 
 /** The kept colours of the captions (#1159): a preset of the colour of the text and of the box. */
 export interface KeptCaptionColors {
-  colors: Captions["colors"];
+  colors: CaptionColors;
 }
 
 /** The kept mark of the spoken word in the captions on the video (#1198): on or off. */

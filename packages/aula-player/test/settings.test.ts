@@ -1,4 +1,4 @@
-import type { NarrationLanguage } from "@beff/aula";
+import type { NarrationLanguage } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { memory } from "./fixtures/settings.ts";

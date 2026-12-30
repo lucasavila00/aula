@@ -118,6 +118,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula"],
     tests: ["packages/aula-engine"],
   },
+  "packages/aula-player": {
+    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
+    imports: ["packages/aula-engine", "packages/aula-ui"],
+    tests: ["packages/aula", "packages/aula-project"],
+  },
   "packages/aula-project": {
     why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns.",
     imports: ["packages/aula", "packages/aula-engine"],

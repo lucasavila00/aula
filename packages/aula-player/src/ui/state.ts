@@ -3,10 +3,9 @@
 // render (render.ts) shows a state, and the loop (ui.ts) runs the effects through the edge
 // (edge.ts). No field of the state is read back from the DOM.
 
-import type { NarrationLanguage } from "@beff/aula";
 import { uiStrings } from "../ui-catalog/index.ts";
 
-import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
+import type { BedMix, CaptionColors, CaptionSize, NarrationLanguage } from "aula-engine";
 import type { PageMode, PlayerVoice } from "aula-engine/contract";
 import type { PlayerPage } from "../capabilities.ts";
 import type { Offered } from "../page-start.ts";

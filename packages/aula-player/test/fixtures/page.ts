@@ -7,8 +7,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { flushSync } from "react-dom";
 import type { Root } from "react-dom/client";
 
-import type { NarrationLanguage } from "@beff/aula";
-import type { Listing } from "aula-engine";
+import type { Listing, NarrationLanguage } from "aula-engine";
 import { uiStrings } from "../../src/ui-catalog/index.ts";
 
 import { markup } from "../../src/markup.ts";
