@@ -109,23 +109,24 @@ export const countLine = (playlists: number, videos: number): string =>
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The day of a time (ISO 8601) as `18 Dec`. */
-export const day = (time: string): string =>
-  `${String(Number(time.slice(8, 10)))} ${MONTHS[Number(time.slice(5, 7)) - 1] ?? ""}`;
-
-/** The hour of a time (ISO 8601) as `14:05`. */
-export const hour = (time: string): string => time.slice(11, 16);
-
-/** The day `date` (`2026-12-18`) as a person says it now: "Today", "Yesterday" or "18 Dec". */
-export function dayName(date: string, { today, yesterday }: ReturnType<Calendar["days"]>): string {
-  if (date === today) return "Today";
-  return date === yesterday ? "Yesterday" : day(date);
+/** The day of a time in the zone of the person (`2026-12-18T14:05`) as `18 Dec`, or as `18 Dec 2025` when it is of another
+ * year than today. */
+export function day(local: string, { today }: Pick<ReturnType<Calendar["days"]>, "today">): string {
+  const year = local.slice(0, 4);
+  const date = `${String(Number(local.slice(8, 10)))} ${MONTHS[Number(local.slice(5, 7)) - 1] ?? ""}`;
+  return today.startsWith(year) ? date : `${date} ${year}`;
 }
 
-/** A time (ISO 8601, UTC) as `18 Dec, 14:05`. */
-export const dayTime = (time: string): string => `${day(time)}, ${hour(time)}`;
+/** The hour of a time in the zone of the person (`2026-12-18T14:05`) as `14:05`. */
+export const hour = (local: string): string => local.slice(11, 16);
 
-/** A time of git (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
+/** The day of a time in the zone of the person as they say it now: "Today", "Yesterday", or as `day`. */
+export function dayName(local: string, days: ReturnType<Calendar["days"]>): string {
+  if (local.startsWith(days.today)) return "Today";
+  return local.startsWith(days.yesterday) ? "Yesterday" : day(local, days);
+}
+
+/** A time (ISO 8601, UTC) as `2026-12-18 14:05 UTC`. */
 export const shortTime = (time: string): string => `${time.slice(0, 16).replace("T", " ")} UTC`;
 
 /** The part of a video that is not the same. */

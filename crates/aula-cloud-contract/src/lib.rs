@@ -1004,8 +1004,6 @@ data! {
         pub platform: Platform,
         /// ISO 8601.
         pub asked_at: String,
-        /// `asked_at` as relative text: `5 min ago`.
-        pub time: String,
         pub state: DownloadState,
     }
     /// The state of a download: that of its newest run, or that of its file when the run passed.
@@ -1286,7 +1284,7 @@ data! {
     }
 
     /// A draft of a project: its name, its id (the branch), its state, its check, and the person and the time of its
-    /// newest push. `updated` is that time as relative text ("12 min ago").
+    /// newest push.
     pub struct BranchRow {
         /// The main address of the project.
         pub address: String,
@@ -1303,8 +1301,8 @@ data! {
         pub check: Option<Check>,
         /// The email of the person who pushed the newest commit.
         pub author: String,
+        /// ISO 8601.
         pub time: String,
-        pub updated: String,
     }
     /// One commit of a branch's history, with the state of its build.
     pub struct CommitRow {

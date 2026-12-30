@@ -49,7 +49,8 @@ export function NarrationChart({
   }
   const starts = days.map(({ day }) => ({ day, start: capabilities.calendar.startOf(day) }));
   /** The day of a place on the axis. */
-  const dayAt = (time: number): string => dayText(starts.findLast(({ start }) => start <= time)?.day ?? "");
+  const dayAt = (time: number): string =>
+    dayText(starts.findLast(({ start }) => start <= time)?.day ?? "", capabilities.calendar.days());
   const data = parts.map((part) => ({
     name: part.name,
     color: part.color,

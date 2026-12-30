@@ -17,7 +17,7 @@ use axum::response::Response;
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 
 use super::WebApp;
-use super::view::{View, missing, page_head, path_of, relative_time};
+use super::view::{View, missing, page_head, path_of};
 use crate::answer::{Failure, text};
 use crate::downloads::Download;
 use crate::grants::{self, Opens};
@@ -106,7 +106,6 @@ async fn row(
         person: download.person.clone(),
         platform: platform(&download.platform),
         asked_at: iso(download.created_at),
-        time: relative_time(download.created_at),
         state: server.state_of(project, download).await?,
     })
 }

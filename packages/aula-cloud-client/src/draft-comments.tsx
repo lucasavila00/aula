@@ -7,7 +7,12 @@ import { usePage } from "@inertiajs/react";
 import { InertiaLink, useAction } from "./inertia/react.tsx";
 import { useRef, useState } from "react";
 
-import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
+import type {
+  CalendarCapability,
+  ClipboardCapability,
+  CloudInertiaCapability,
+  TextsCapability,
+} from "./capabilities.ts";
 import { ISSUE_VIEWS } from "./closed-issues.tsx";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackList } from "./feedback-list.tsx";
@@ -47,7 +52,7 @@ const DIALOGS = {
 
 /** The dialog that answers a comment, closes it or opens it again, and the function that opens it. */
 function useWriting(
-  capabilities: Capabilities<CloudInertiaCapability | TextsCapability>,
+  capabilities: Capabilities<CloudInertiaCapability | TextsCapability | CalendarCapability>,
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   /** What gets the focus when the "…" button of the comment is not on the page any more. */
   instead: () => HTMLElement | null | undefined,
@@ -190,7 +195,9 @@ export function DraftComments({
   draft: { org, address, branch, commentCommit, state, comments, archived },
   below,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
+  readonly capabilities: Capabilities<
+    CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
+  >;
   readonly codeMode: boolean;
   readonly rights: readonly Right[];
   readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commentCommit" | "state" | "comments"> & {

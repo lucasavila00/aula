@@ -2,7 +2,12 @@
 // open ones of all the projects. The server gives each list in pages (ADR 52).
 import type { Capabilities } from "@beff/diy";
 
-import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
+import type {
+  CalendarCapability,
+  ClipboardCapability,
+  CloudInertiaCapability,
+  TextsCapability,
+} from "./capabilities.ts";
 import { answerOf, ISSUE_VIEWS } from "./closed-issues.tsx";
 import type { Feedback } from "./feedback-item.tsx";
 import { FeedbackList } from "./feedback-list.tsx";
@@ -37,7 +42,9 @@ export function ProjectIssues({
   counts,
   issues,
 }: Pick<IssuesProps, "issues"> & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
+  readonly capabilities: Capabilities<
+    CloudInertiaCapability | ClipboardCapability | TextsCapability | CalendarCapability
+  >;
   readonly codeMode: boolean;
   readonly org: string;
   /** The project of the list. Null: the list has the open issues of all the projects. */

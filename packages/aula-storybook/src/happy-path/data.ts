@@ -475,7 +475,6 @@ export const drafts: BranchesProps = {
       check: PASSED,
       author: ANA,
       time: TIME,
-      updated: "1 h ago",
     },
     {
       address: ADDRESS,
@@ -487,7 +486,6 @@ export const drafts: BranchesProps = {
       check: PASSED,
       author: BEN,
       time: "2026-12-17T10:00:00Z",
-      updated: "2 d ago",
     },
     {
       address: ADDRESS,
@@ -499,7 +497,6 @@ export const drafts: BranchesProps = {
       check: PASSED,
       author: ANA,
       time: "2026-12-12T10:00:00Z",
-      updated: "7 d ago",
     },
   ],
 };

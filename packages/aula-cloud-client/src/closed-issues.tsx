@@ -1,7 +1,7 @@
 // The closed issues of a video: each has what closed it. The list only shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { FeedbackAnswer } from "./feedback-item.tsx";
 import { FeedbackList } from "./feedback-list.tsx";
 import type { ClosedIssue, ClosedIssues, IssueAnswer, IssueView } from "./generated/contract.ts";
@@ -64,7 +64,7 @@ export function ClosedList({
   closed,
   video,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;

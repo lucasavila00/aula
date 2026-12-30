@@ -4,6 +4,7 @@ The player and the aula-cloud web app look and behave as one product.
 
 - **`aula-ui` is the one component library**, and its `app.css` is the one stylesheet. A component that both apps show is there. The build of each app compiles `app.css` for the classes of its own files and of `aula-ui`: no app has a CSS file.
 - **Kumo of Cloudflare is the design system** of the aula-cloud web app and of the pages of the player around the video. A component uses Kumo when Kumo has it.
+- **A behaviour that two places need is a component of the design system, with a story in the Storybook.** A place gives only its data. A component that only the web app shows is in `aula-cloud-client`.
 
 | Place | Kumo |
 | --- | --- |
@@ -48,3 +49,16 @@ The player and the aula-cloud web app look and behave as one product.
 
 - A plain click on a link to a page is a visit. Each other click is for the browser. `plainClick` of `aula-ui` is the one place with this rule.
 - The lint refuses each other way: an `<a>`, a visit from code, `window.open`, and `onClick` on what is no button, link or menu item. `oxlint.config.ts` has the few files that visit a page from code.
+
+## Times
+
+**A time on a page is in the time zone of the person.** The server gives each time in UTC. The mouse over a time shows it in UTC.
+
+| What a place needs | Component | Example |
+| --- | --- | --- |
+| The day and the hour | `LocalTime` | `Today, 14:05` or `18 Dec, 14:05` |
+| The date | `LocalDay` | `18 Dec` |
+| The hour, below a heading with the day | `LocalHour` | `14:05` |
+
+- A day of another year has its year: `18 Dec 2025`.
+- The lint refuses a `<time>` in each other file of the web app.

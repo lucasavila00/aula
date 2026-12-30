@@ -9,11 +9,12 @@ import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } 
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
 import { EmptyList } from "./list-head.tsx";
+import { LocalDay, LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { PageAfterControls } from "./page-controls.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { downloadPrompt } from "./prompts.ts";
-import { actorOf, day, isActive, shortTime } from "./page-texts.ts";
+import { actorOf, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { inQuery, type ListSearch, type useServerList } from "./use-list-search.ts";
@@ -68,9 +69,9 @@ function DownloadStateCell({
           >
             Download
           </LinkButton>
-          <time className="text-kumo-subtle" dateTime={state.until} title={shortTime(state.until)}>
-            until {day(capabilities.calendar.local(state.until))}
-          </time>
+          <span className="text-kumo-subtle">
+            until <LocalDay capabilities={capabilities} time={state.until} />
+          </span>
         </span>
       )}
       {!isWaiting(row) && state.kind !== "ready" && rights.includes("export") && (
@@ -110,11 +111,7 @@ function DownloadItem({
   readonly words: ListSearch["words"];
   readonly row: DownloadRow;
 }) {
-  const time = (
-    <time dateTime={row.askedAt} title={shortTime(row.askedAt)}>
-      {row.time}
-    </time>
-  );
+  const time = <LocalTime capabilities={capabilities} time={row.askedAt} />;
   const version = <Marked text={row.version} words={words} />;
   const options = <Marked text={row.options} words={words} />;
   const person = <Marked text={actorOf(row)} words={words} />;

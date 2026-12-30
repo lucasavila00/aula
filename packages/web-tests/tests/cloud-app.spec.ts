@@ -2963,6 +2963,32 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
     await expect(hours("21 Dec")).toHaveText(["23:59"]);
     await expect(hours("20 Dec")).toHaveText(["18:06"]);
   });
+
+  test("one push has the same day and hour on the page of its draft and on the page of its commit", async ({
+    page,
+  }) => {
+    const [DRAFT, COMMIT] = [
+      "/acme/projects/demo-videos/drafts/a",
+      `/acme/projects/demo-videos/commit/${RUNNING.commit}`,
+    ];
+    // It is 22 December in UTC, and 0:30 on 23 December in Tokyo.
+    const time = "2026-12-22T15:30:00.000Z";
+    const draft: BranchProps = { ...branchChanges, newest: { ...branchChanges.newest, time } };
+    const commit: CommitProps = { ...commitPage, commit: { ...commitPage.commit, time } };
+    await using server = await appServer(
+      { version: "1.0.0", visits: [] },
+      {
+        [DRAFT]: { component: "Branch", props: () => draft },
+        [COMMIT]: { component: "Commit", props: () => commit },
+      },
+      () => true,
+    );
+    await page.clock.setFixedTime("2026-12-22T17:00:00Z");
+    for (const path of [DRAFT, COMMIT]) {
+      await page.goto(new URL(path, server.url).href);
+      await expect(page.locator(`time[datetime="${time}"]`)).toHaveText("Today, 00:30");
+    }
+  });
 });
 
 test("Activity opens with the actions of the person, and All has those of the other people", async ({ page }) => {

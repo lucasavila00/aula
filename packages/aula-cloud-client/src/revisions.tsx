@@ -3,14 +3,15 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, LayerCard } from "@cloudflare/kumo";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Person } from "./done-by.tsx";
 import { FactsLine } from "./facts-line.tsx";
 import type { BranchProps, Check, Revision, ShownRevision } from "./generated/contract.ts";
 import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
+import { LocalTime } from "./local-time.tsx";
 import { RowPart } from "./link-row.tsx";
 import { PageButton } from "./page-button.tsx";
-import { buildState, dayTime, isActive, shortTime } from "./page-texts.ts";
+import { buildState, isActive } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { NOT_READY, StateBanner } from "./state-banner.tsx";
 
@@ -67,7 +68,7 @@ export function Revisions({
   draft: { org, address, newest, older },
   ended,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
   readonly draft: Pick<BranchProps, "org" | "address" | "newest" | "older">;
   /** The draft is closed. */
@@ -100,11 +101,7 @@ export function Revisions({
                 { id: "author", fact: <Person email={author} /> },
                 {
                   id: "time",
-                  fact: (
-                    <time dateTime={time} title={shortTime(time)}>
-                      {dayTime(time)}
-                    </time>
-                  ),
+                  fact: <LocalTime capabilities={capabilities} time={time} />,
                 },
                 ...(commit == null
                   ? []

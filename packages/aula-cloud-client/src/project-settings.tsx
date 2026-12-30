@@ -6,7 +6,7 @@ import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useId, useState } from "react";
 
-import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import type { ProjectHead, Right, Visibility } from "./generated/contract.ts";
 import { DeleteDialog } from "./kumo/artifacts/artifacts-actions.tsx";
@@ -53,7 +53,7 @@ function General({
 function WhoCanWatch({
   capabilities,
   project: { org, address, name, visibility, visibilitySet },
-}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
+}: SectionProps & { readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability> }) {
   const { url } = usePage();
   const change = useAction(capabilities, "/{org}/actions/project/visibility", { org });
   const [asks, setAsks] = useState(false);
@@ -88,7 +88,7 @@ function WhoCanWatch({
       />
       <Text variant="secondary" id={about}>
         {VISIBILITY_MEANS[visibility]}
-        {visibilitySet != null && <DoneByLine what="Set" by={visibilitySet} />}
+        {visibilitySet != null && <DoneByLine capabilities={capabilities} what="Set" by={visibilitySet} />}
       </Text>
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
         <LayerDialog.Content size="sm">
@@ -139,7 +139,7 @@ export function SettingsSections({
   rights,
   project,
 }: SectionProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly app: string;
   readonly rights: readonly Right[];
 }) {

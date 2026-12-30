@@ -126,7 +126,7 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
         "link": "http://app.test/acme/projects/finance/history/1/videos/bonds",
         "version": "v1", "narrator": "nova", "height": 1080, "fps": 60, "captions": "track",
         "options": "Nova, 1080p, 60 fps", "person": ANA, "platform": "mcp",
-        "askedAt": files[0]["askedAt"], "time": files[0]["time"],
+        "askedAt": files[0]["askedAt"],
         "state": { "kind": "run", "state": "queued", "place": 1, "percent": null },
     });
     assert_eq!(files, [row]);

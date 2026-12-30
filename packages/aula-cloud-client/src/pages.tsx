@@ -73,18 +73,7 @@ import type {
   OrgSettingsProps,
   Right,
 } from "./generated/contract.ts";
-import {
-  actorOf,
-  buildState,
-  codeLink,
-  dayName,
-  dayTime,
-  hour,
-  isActive,
-  plural,
-  shortTime,
-  videoRowLine,
-} from "./page-texts.ts";
+import { actorOf, buildState, codeLink, dayName, isActive, plural, videoRowLine } from "./page-texts.ts";
 import { DraftErrors } from "./annotations.tsx";
 import { DoneByLine, Person } from "./done-by.tsx";
 import { DownloadsList } from "./downloads-table.tsx";
@@ -125,7 +114,7 @@ import { CommitsTable } from "./commits-table.tsx";
 import { OrgsTable, PeopleTable } from "./install-lists.tsx";
 import { InstallSettingsForm } from "./install-settings.tsx";
 import { ItemHead } from "./item-head.tsx";
-import { LocalTime } from "./local-time.tsx";
+import { LocalHour, LocalTime } from "./local-time.tsx";
 import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
@@ -401,7 +390,7 @@ function ProjectShell({
   tab,
   children,
 }: {
-  readonly capabilities: Capabilities<CloudShellCapability>;
+  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability>;
   readonly bar: TopBarData;
   readonly head: PageHead;
   readonly project: ProjectHead;
@@ -442,7 +431,14 @@ function ProjectShell({
         // Nobody watches an archived project with no sign-in, whatever its visibility was.
         tag={bar.archived ? <ArchivedBadge /> : <VisibilityBadge visibility={visibility} />}
         below={
-          <ProjectCountsLine codeMode={bar.codeMode} org={org} address={address} counts={counts} archived={archived} />
+          <ProjectCountsLine
+            capabilities={capabilities}
+            codeMode={bar.codeMode}
+            org={org}
+            address={address}
+            counts={counts}
+            archived={archived}
+          />
         }
       >
         {share == null ? null : <ShareButton title={name} share={share} large />}
@@ -503,7 +499,7 @@ export function Videos({
   connector,
   agentSetups,
   projects,
-}: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: VideosProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const [creating, setCreating] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const button = bar.rights.includes("makeProject") && (
@@ -554,7 +550,7 @@ export function ListedHome({
   bar,
   head,
   projects,
-}: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ListedHomeProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { onCursor } = useServerList(capabilities, { name: "Projects", views: ONE_VIEW, only: ["projects"] });
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
@@ -650,7 +646,7 @@ export function Project({
   connector,
   agentSetups,
   playlists,
-}: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ProjectProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address, name } = project;
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="videos">
@@ -694,7 +690,7 @@ function DraftsList({
   address,
   branches,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly bar: TopBarData;
   readonly org: string;
   /** The project of the list. Null: the list has the open drafts of all the projects. */
@@ -823,9 +819,7 @@ function DraftsList({
                       </span>
                     </Table.Cell>
                     <Table.Cell>
-                      <time className="whitespace-nowrap" dateTime={draft.time} title={shortTime(draft.time)}>
-                        {draft.updated}
-                      </time>
+                      <LocalTime capabilities={capabilities} time={draft.time} />
                     </Table.Cell>
                   </LinkRow>
                 );
@@ -849,7 +843,7 @@ export function Branches({
   head,
   project,
   branches,
-}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: BranchesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="branches">
       <DraftsList
@@ -872,7 +866,7 @@ export function OrgDrafts({
   orgName,
   openItems,
   branches,
-}: OrgDraftsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: OrgDraftsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -898,7 +892,7 @@ export function Issues({
   open,
   closed,
   ...list
-}: IssuesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: IssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="issues">
       <ProjectIssues
@@ -924,7 +918,7 @@ export function OrgIssues({
   orgName,
   openItems,
   issues,
-}: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: OrgIssuesProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <HomeHead
@@ -1339,11 +1333,6 @@ export function Branch({
   const view = shownTab(url, tabs);
   const views = useRef<HTMLDivElement>(null);
   const toViews = (): void => views.current?.focus();
-  const when = (
-    <time dateTime={time} title={shortTime(time)}>
-      {dayTime(time)}
-    </time>
-  );
   return (
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
@@ -1352,7 +1341,7 @@ export function Branch({
             Draft{" "}
             <DraftBadge state={state}>
               {closed != null ? (
-                <DoneByLine what="Closed" by={closed} />
+                <DoneByLine capabilities={capabilities} what="Closed" by={closed} />
               ) : version == null ? null : (
                 <>
                   Published as{" "}
@@ -1396,7 +1385,7 @@ export function Branch({
                 },
                 ...(bar.codeMode ? gitFacts(capabilities, { org, address, commit, branch }) : []),
                 { id: "author", fact: <Person email={author} /> },
-                { id: "time", fact: when },
+                { id: "time", fact: <LocalTime capabilities={capabilities} time={time} /> },
               ]}
             />
             {state !== "published" && (
@@ -1498,7 +1487,7 @@ export function Code({
   branches,
   tree,
   file,
-}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: CodeProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="code">
       {location == null ? (
@@ -1722,21 +1711,18 @@ export function Commit({
 function ActivityItem({
   capabilities,
   row,
-  local,
   words,
 }: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly row: ActivityRow;
   readonly words: readonly string[];
-  /** The time of the row in the zone of the person. */
-  readonly local: string;
 }) {
   const box = "block px-4 py-3 wrap-anywhere";
   const content = (
     <>
-      <time className="mr-2 text-kumo-subtle tabular-nums" dateTime={row.time} title={shortTime(row.time)}>
-        {hour(local)}
-      </time>{" "}
+      <span className="mr-2 text-kumo-subtle tabular-nums">
+        <LocalHour capabilities={capabilities} time={row.time} />
+      </span>{" "}
       <strong className="font-semibold text-kumo-strong">
         <Marked text={actorOf(row)} words={words} />
       </strong>{" "}
@@ -1788,8 +1774,8 @@ function ActivityDays({
       <LayerCard render={<ul aria-label={`Activity, ${name}`} />}>
         {items
           .filter(({ local }) => local.startsWith(date))
-          .map(({ row, local }, at) => (
-            <ActivityItem key={at} capabilities={capabilities} row={row} local={local} words={words} />
+          .map(({ row }, at) => (
+            <ActivityItem key={at} capabilities={capabilities} row={row} words={words} />
           ))}
       </LayerCard>
     </section>
@@ -2065,7 +2051,7 @@ export function People({
   orgName,
   openItems,
   people,
-}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
     views: ONE_VIEW,
@@ -2312,7 +2298,7 @@ export function ListedProject({
   bar,
   head,
   project,
-}: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ListedProjectProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address, name, playlists } = project;
   const counts = {
     playlists: playlists.length,
@@ -2322,7 +2308,9 @@ export function ListedProject({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <PageHeader
         title={name}
-        below={<ProjectCountsLine codeMode={false} org={org} address={address} counts={counts} />}
+        below={
+          <ProjectCountsLine capabilities={capabilities} codeMode={false} org={org} address={address} counts={counts} />
+        }
       />
       {playlists.length === 0 ? (
         <Empty title="No video yet" />
@@ -2413,7 +2401,7 @@ export function Video({
   takes,
   share,
   ...video
-}: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { url } = usePage();
   const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
@@ -2557,7 +2545,7 @@ export function History({
   head,
   project,
   versions,
-}: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: HistoryProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   const { org, address } = project;
   const { search } = usePageList(capabilities, { name: "Search versions", views: ONE_VIEW });
   const { words } = search;
@@ -2588,10 +2576,7 @@ export function History({
                 </RowLink>
                 <span className="text-kumo-subtle">
                   <Marked text={version.publishedBy} words={words} /> published it ·{" "}
-                  <time dateTime={version.date} title={shortTime(version.date)}>
-                    {dayTime(version.date)}
-                  </time>{" "}
-                  · from the draft{" "}
+                  <LocalTime capabilities={capabilities} time={version.date} /> · from the draft{" "}
                   <span className="text-kumo-default">
                     <Marked text={version.draftName} words={words} />
                   </span>
@@ -2646,7 +2631,7 @@ export function ProjectSettings({
   head,
   project,
   app,
-}: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
+}: ProjectSettingsProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="settings">
       <SettingsSections capabilities={capabilities} app={app} rights={bar.rights} project={project} />
@@ -2709,11 +2694,7 @@ export function Version({
               { id: "author", fact: `${version.publishedBy} published it` },
               {
                 id: "time",
-                fact: (
-                  <time dateTime={version.date} title={shortTime(version.date)}>
-                    {dayTime(version.date)}
-                  </time>
-                ),
+                fact: <LocalTime capabilities={capabilities} time={version.date} />,
               },
               {
                 id: "draft",
