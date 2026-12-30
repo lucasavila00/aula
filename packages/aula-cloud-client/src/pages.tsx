@@ -143,7 +143,7 @@ import { ProjectIssues } from "./project-issues.tsx";
 import { AskAgent } from "./prompt-dialog.tsx";
 import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
-import { NewThreadDialog } from "./new-thread-dialog.tsx";
+import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
@@ -1320,7 +1320,7 @@ export function Branch({
   notPublishable,
   refused,
   issues,
-  threads,
+  comments,
   takesComment,
   info,
 }: BranchProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
@@ -1328,7 +1328,7 @@ export function Branch({
   const ended = bar.archived || state === "closed";
   const { author, time, check } = newest;
   const build = buildState(check, ended);
-  const openComments = threads.filter((thread) => thread.open).length;
+  const openComments = comments.filter((comment) => comment.open).length;
   const tabs = viewTabs(url, bar.codeMode, commitCount, [
     { id: "revisions", label: "Revisions" },
     {
@@ -1472,7 +1472,8 @@ export function Branch({
             <DraftComments
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, branch, threads, takesComment }}
+              draft={{ org, address, branch, commit, comments, takesComment }}
+              revision={shown}
               belowVideo={false}
             />
           ) : view === "issues" ? (
@@ -2324,7 +2325,7 @@ export function Video({
   issues,
   draftIssues,
   closed,
-  threads,
+  comments,
   takes,
   share,
   ...video
@@ -2415,7 +2416,8 @@ export function Video({
               <DraftComments
                 capabilities={capabilities}
                 codeMode={bar.codeMode}
-                draft={{ org, address, branch: draft, threads, takesComment: takes != null }}
+                draft={{ org, address, branch: draft, commit: video.commit, comments, takesComment: takes != null }}
+                revision={bar.draft?.revision?.number}
                 belowVideo
               />
               <DraftVideoIssues
@@ -2443,14 +2445,18 @@ export function Video({
           onOpenChange={setWriting}
         />
       ) : (
-        <NewThreadDialog
+        <NewCommentDialog
           capabilities={capabilities}
-          org={org}
-          address={address}
-          branch={draft}
-          linkId={video.linkId}
-          place={`Video "${title}", chapter "${paragraph?.title ?? ""}": "${paragraph?.text ?? ""}"`}
-          field={field}
+          draft={{ org, address, branch: draft, commit: video.commit }}
+          on={
+            paragraph && {
+              localId: video.localId,
+              linkId: video.linkId,
+              paragraph,
+              field,
+              picker: <p className="m-0">“{paragraph.text}”</p>,
+            }
+          }
           open={writing}
           onOpenChange={setWriting}
         />

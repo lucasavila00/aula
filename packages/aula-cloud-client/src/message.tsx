@@ -1,9 +1,9 @@
-// The one look of what a person wrote: an issue on a video, and a message of a thread. The text is first. The
+// The one look of what a person wrote: an issue on a video, and a comment on a draft. The text is first. The
 // person and the day are below it, small and grey. The "…" menu with the actions is at the end of the row.
 import type { ReactNode } from "react";
 
 import { Person } from "./done-by.tsx";
-import type { Message } from "./generated/contract.ts";
+import type { CommentAnswer } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { day, shortTime } from "./page-texts.ts";
 import { CodeId } from "./videos.tsx";
@@ -24,8 +24,8 @@ export function Byline({
   words,
 }: {
   /** With a revision, it is a comment on a draft. */
-  readonly said: Pick<Message, "person" | "platform" | "time"> & Partial<Pick<Message, "revision">>;
-  /** The id of the issue or of the thread, in code mode. */
+  readonly said: Pick<CommentAnswer, "person" | "platform" | "time"> & Partial<Pick<CommentAnswer, "revision">>;
+  /** The id of the issue or of the comment, in code mode. */
   readonly id?: string | null | undefined;
   readonly did?: ReactNode | null | undefined;
   readonly mark?: ReactNode | null | undefined;
