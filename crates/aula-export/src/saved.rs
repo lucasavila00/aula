@@ -3,15 +3,14 @@
 
 use aula_caption::{Block, CaptionedVideo};
 use aula_contract::{ClipKind, ClipTimes, VideoSample, VideoTimes};
-use aula_sound::music::RATE;
 use aula_timing::timeline::{Time, Video, VideoChapter, VideoClip, scene_frames, spans};
-use aula_timing::{Clock, EmbedKind};
+use aula_timing::{Clock, EmbedKind, SAMPLE_RATE};
 
 /// The timeline of the video with the times `times` at `fps` video frames a second. `frames` has the number of the frames of
 /// the scene of each chapter.
 #[must_use]
 pub fn saved_video(times: &VideoTimes, frames: &[usize], fps: u32) -> CaptionedVideo {
-    let clock = Clock { rate: RATE, fps: f64::from(fps) };
+    let clock = Clock { rate: SAMPLE_RATE, fps: f64::from(fps) };
     let time = |sample: VideoSample| Time::at(&clock, i64::from(sample.in_chapter(0)));
     let clip = |clip: &ClipTimes| VideoClip {
         path: clip.file.clone(),

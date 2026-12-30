@@ -22,6 +22,7 @@ use aula_sound::mix::{ChapterMix, Sound};
 use aula_sound::music::{self, Bed, Chapter, Ducks, Mix};
 use aula_sound::opus::encode;
 use aula_speech::{Models, SENTENCE_MEMORY, Voice};
+use aula_timing::SAMPLE_RATE;
 use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
@@ -47,7 +48,7 @@ const CLIP: &str = "AULA_TEST_CLIP";
 const PEAK: &str = "peak: ";
 
 /// The samples of a minute.
-const MINUTE: u32 = 60 * music::RATE as u32;
+const MINUTE: u32 = 60 * SAMPLE_RATE as u32;
 
 fn format_of(height: u32) -> VideoFormat {
     VideoFormat::new(Some(height), Some(30))
@@ -132,14 +133,14 @@ fn sentence() -> u64 {
 /// The final sound of a chapter with music and speech.
 fn mix(minutes: u32) -> u64 {
     let track = music::track("major-125").expect("a track");
-    let stem = |_: &_| (0..20 * music::RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
+    let stem = |_: &_| (0..20 * SAMPLE_RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
     let stems = track.instruments.iter().map(stem).map(music::Take::new).collect();
     let bed = Bed::of(track.id, stems, Mix::DEFAULT, &Ducks::DEFAULT).expect("a bed");
     let length = minutes * MINUTE;
     peak(|| {
         let speech: Vec<f32> = (0..length).map(|i| (i % 997) as f32 / 997.0).collect();
         let chapter = Chapter {
-            sample_rate: music::RATE,
+            sample_rate: SAMPLE_RATE,
             length,
             index: 1,
             count: 3,

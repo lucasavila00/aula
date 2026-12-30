@@ -26,8 +26,8 @@
 use std::cell::RefCell;
 
 use aula_script::pace::{SentenceSound, cut_sentence};
-use aula_sound::music::RATE;
 use aula_sound::resample::resampled;
+use aula_timing::SAMPLE_RATE;
 use aula_voice_tts::{Engine, Options};
 
 /// The voice, the staged bytes, and what the last call gave.
@@ -69,11 +69,11 @@ fn speech(voice: &mut Engine, list: &[u32]) -> Result<Vec<f32>, String> {
     let options = Options { durations: Some(frames), text: &text, words };
     let spoken = voice.speak(ids, &options).map_err(|error| error.to_string())?;
     let rate = voice.rate().hertz();
-    let to_model = |sample: u32| i64::from(sample) * i64::from(rate) / RATE as i64;
+    let to_model = |sample: u32| i64::from(sample) * i64::from(rate) / SAMPLE_RATE as i64;
     let sound = SentenceSound { start: to_model(*start), end: to_model(*end) };
     let mut samples = cut_sentence(&spoken.audio, sound, rate.into());
     voice.equalize(&mut samples);
-    resampled(samples, rate, RATE as u32)
+    resampled(samples, rate, SAMPLE_RATE as u32)
 }
 
 /// The address of `len` bytes for the next call.

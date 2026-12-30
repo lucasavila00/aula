@@ -1,5 +1,5 @@
 //! The resampler of aula. It changes the sound of each source (a voice of aula, a speech server and the
-//! files of the music) to the rate of the video ([`crate::music::RATE`]), one time. The player also changes the mix
+//! files of the music) to the rate of the video ([`aula_timing::SAMPLE_RATE`]), one time. The player also changes the mix
 //! to the rate of its audio context (the rate of the device), so that neither the browser nor the
 //! system resamples the sound (issue #1110).
 //!

@@ -5,11 +5,12 @@
 use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_sound::resample::resampled;
+use aula_timing::SAMPLE_RATE;
 use aula_voices::live_voice;
 use serde::Serialize;
 
 use crate::cue::MeasuredCue;
-use crate::speech::{RATE, SentenceSpeech};
+use crate::speech::SentenceSpeech;
 
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -40,7 +41,7 @@ impl SpeechKey {
         version: String,
         voice: String,
     ) -> Self {
-        Self { rate: RATE as u32, language, sentence: sentence.clone(), version, voice }
+        Self { rate: SAMPLE_RATE as u32, language, sentence: sentence.clone(), version, voice }
     }
 
     /// That of `sentence` by the live voice of `language`.
@@ -72,7 +73,7 @@ fn pcm(speech: &SentenceSpeech) -> impl Iterator<Item = i16> {
 /// The WAV file of `speech`, with the samples of its stored speech ([`bytes`]).
 #[must_use]
 pub fn wav(speech: &SentenceSpeech) -> Vec<u8> {
-    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), RATE as u32, 1)
+    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), SAMPLE_RATE as u32, 1)
 }
 
 /// The speech of `bytes` ([`bytes`]).
@@ -120,7 +121,7 @@ impl MeasuredCue {
 /// `wav` is not a WAV file of speech.
 pub fn speech_wav(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
     let (rate, samples) = aula_media::speech_samples(wav).map_err(Diagnostic::error)?;
-    resampled(samples, rate, RATE as u32).map_err(Diagnostic::error)
+    resampled(samples, rate, SAMPLE_RATE as u32).map_err(Diagnostic::error)
 }
 
 #[cfg(test)]
@@ -131,7 +132,7 @@ mod tests {
     fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_video() {
         let samples: Vec<f32> = (0..1000).map(|i| (i as f32 / 10.0).sin() / 4.0).collect();
         assert_eq!(speech_wav(&aula_media::float_wav(&samples, 24_000)).unwrap().len(), 2000);
-        let same = aula_media::float_wav(&samples, RATE as u32);
+        let same = aula_media::float_wav(&samples, SAMPLE_RATE as u32);
         assert_eq!(speech_wav(&same).unwrap(), samples);
         assert!(speech_wav(&[0; 10]).is_err());
     }

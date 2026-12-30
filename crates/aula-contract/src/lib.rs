@@ -50,8 +50,6 @@ pub use max_memory::MaxMemoryGigabytes;
 ///
 /// [ADR 27]: ../../docs/adr/27-cloud-reset-before-v1.md
 pub const CONTRACT: u64 = 1;
-/// The command that installs and updates aula in a project.
-pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
 pub const START_ID: &str = "aula-start";
 /// The empty place for the picture of the video in the loading screen of a player page. The host puts an `<img>` in it, so

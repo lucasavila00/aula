@@ -19,9 +19,8 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
 use aula_project_rules::paths::resolve;
-use aula_sound::music::RATE;
 use aula_sounds_page::{SoundFile, SoundList};
-use aula_timing::ChapterText;
+use aula_timing::{ChapterText, SAMPLE_RATE};
 use aula_voices::{
     default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,
     voice_problem, voice_problems,
@@ -173,7 +172,7 @@ impl Speaker {
                 };
                 let speech = voice.sentence(&spoken)?;
                 write_in(files, &out, &file, &stored::wav(&speech))?;
-                let seconds = speech.samples.len() as f64 / RATE;
+                let seconds = speech.samples.len() as f64 / SAMPLE_RATE;
                 let from = place.as_ref().map(Location::to_string);
                 let path = out.join(&file).display().to_string();
                 let line =

@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use aula_command::CommandName;
-use aula_contract::INSTALL_COMMAND;
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,6 +17,9 @@ use crate::host::{Scope, is_there, write_whole};
 use crate::network::Request;
 use crate::outside;
 use crate::run::State;
+
+/// The command that installs and updates aula in a project.
+pub const INSTALL_COMMAND: &str = "npx -y @beff/aula-cli@latest install";
 
 /// The answer of npm for the latest version of aula.
 const LATEST: &str = "https://registry.npmjs.org/@beff/aula-cli/latest";

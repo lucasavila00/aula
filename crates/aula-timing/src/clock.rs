@@ -6,6 +6,11 @@ use serde::Serialize;
 
 /// Frames per second of a chapter run and of its scene.
 pub const FPS: f64 = 60.0;
+/// Samples per second of the sound of a video: the narration, the music, the mix, the saved sound and the MP4 file have it
+/// ([ADR 80]). Each source has its own rate, and its sound changes to this one when it comes in.
+///
+/// [ADR 80]: ../../../docs/adr/80-the-sound-has-48-khz.md
+pub const SAMPLE_RATE: f64 = 48_000.0;
 
 /// The audio rate of a narration and the frame rate of its picture.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
