@@ -20,6 +20,7 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
+import { afterVideo, paintNextPicture } from "./after-video.ts";
 import { type PageStart, videoOf } from "./page-start.ts";
 import { BUILD_FACTS } from "./build-facts.ts";
 import type { PageIo } from "./capabilities.ts";
@@ -32,7 +33,7 @@ import { markup } from "./markup.ts";
 import type { LoadReact } from "./shell.ts";
 import type { Paragraph, ShownView, Writing } from "aula-contract";
 import { playerBugReport } from "./report.ts";
-import type { Place, Router } from "./route.ts";
+import { type Place, type Router, siteRoot } from "./route.ts";
 import { createPlayer } from "./player.ts";
 import { playerEvents } from "./player-events.ts";
 import { getSplashMemoized } from "./splash/splash.ts";
@@ -89,6 +90,8 @@ const NO_VIDEOS: Listing = { title: "", description: null, playlists: [], pages:
 export function pageApp(capabilities: PageCapabilities, site: PageStart, loadReact: LoadReact): App {
   const strings: UiStrings = uiStrings(site.language);
   const splash = getSplashMemoized(capabilities);
+  /** The root of a static site: the URL of the page changes later. */
+  const root = siteRoot(capabilities.document);
   const { fullVideo } = capabilities.page;
   // The app's markup goes beside the loading screen, which covers it until the page shows its content.
   capabilities.document.body.insertAdjacentHTML("afterbegin", markup(strings, fullVideo));
@@ -208,6 +211,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         videos.voice(setting(page.ui.state, "narrator"), player.place());
         if (site.live != null) void getVoiceStartedMemoized(capabilities, site.live);
         page.pick(effect.name);
+        if (state.kind === "open" && state.list.kind === "listed" && state.list.listing.pages)
+          page.after(afterVideo(site, state.list.listing, root, effect.name));
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
         return;
@@ -270,6 +275,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     void checkVideo();
   };
   const { webApp, card } = capabilities.page;
+  webApp?.onAfter((after) => {
+    page.after(after);
+  });
   const around = webApp ?? card;
   if (around != null) {
     const takes = (what: Writing): void =>
@@ -385,6 +393,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
+    nextPicture: (canvas, video, painted) => paintNextPicture(capabilities, canvas, video, painted),
     splash: {
       settled: () => {
         splash.end();

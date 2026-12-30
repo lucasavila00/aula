@@ -26,6 +26,7 @@
 //!    not agree with the change.
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
+mod after_video;
 pub mod aula_json;
 mod dollars;
 mod drawn_frames;
@@ -44,6 +45,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
+pub use after_video::{AfterVideo, NextVideo};
 pub use dollars::{Dollars, SPEECH_COST};
 pub use drawn_frames::DrawnFrames;
 pub use max_memory::MaxMemoryGigabytes;
@@ -1064,6 +1066,11 @@ pub enum PageMessage {
     AulaTakes {
         /// What the person writes.
         what: Writing,
+    },
+    /// What comes after the video: the player shows it at the end. Without this message, it shows nothing there.
+    AulaAfter {
+        /// The next video, or the end of the only playlist.
+        after: AfterVideo<NextVideo>,
     },
 }
 

@@ -17,6 +17,7 @@ export const ENGLISH_CATALOG = {
     forward10: "Forward 10 seconds",
     play: "Play",
     pause: "Pause",
+    watchAgain: "Watch again",
     seek: "Seek",
     mute: "Mute",
     volume: "Volume",
@@ -126,6 +127,11 @@ export const ENGLISH_CATALOG = {
     chapters: "Chapters",
     transcript: "Transcript",
     playFrom: "Play from {clock}",
+  },
+  end: {
+    next: "Next",
+    congratulations: "Congratulations!",
+    lastOf: "That was the last video of",
   },
   slides: {
     previous: "Previous slide",

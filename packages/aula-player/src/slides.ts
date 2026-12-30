@@ -30,7 +30,7 @@ import { once } from "aula-engine";
 import { settled, type Either } from "aula-contract/either";
 import type { ParagraphTimes } from "aula-contract";
 
-import { SLIDE_MOVE_SECONDS, slideMoveTime, slideRefs, type SlideRef } from "./slide-list.ts";
+import { END_SLIDE, SLIDE_MOVE_SECONDS, slideMoveTime, slidesOf, type SlideRef } from "./slide-list.ts";
 import { getSideMemoized } from "./page-views.ts";
 import { DELAY } from "./playback.ts";
 import { paintSlide } from "./render/client.ts";
@@ -139,7 +139,7 @@ type Shown = { slide: SlideRef; seconds: number; key: string; textSeconds: numbe
 
 /** The slides of the videos, made on their first use: the paint worker loads a chapter's slides
  * on demand (saved/client.ts), and its slide task paints the current slide
- * live. The slides are the `slideRefs` of the `paragraphs` of the side column (view.ts). A move
+ * live. The slides are the `slidesOf` of the side column (view.ts). A move
  * between slides is timed by the animation frames (`page.frame`). A slide that settled
  * ends the loading splash. */
 export function getSlidesMemoized(capabilities: SlidesCapabilities): Slides {
@@ -192,9 +192,9 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
   const view = (): Window | null | undefined => canvasNow?.ownerDocument.defaultView;
   /** The video of the URL, when the side column has it loaded, and its slides. */
   const loaded = (video: string | null | undefined): { video: string; slides: SlideRef[] } | null | undefined => {
-    const { chapters: titles, paragraphs, chosen } = getSideMemoized(capabilities).get();
+    const { chapters: titles, paragraphs, chosen, after } = getSideMemoized(capabilities).get();
     if (video == null || chosen !== video || titles.length === 0 || paragraphs.length !== titles.length) return null;
-    return { video, slides: slideRefs(paragraphs.map((paragraph) => paragraph.length)) };
+    return { video, slides: slidesOf({ paragraphs, after }) };
   };
 
   /** Stops the indicator delay of the navigation `seq` started, and hides the indicator. */
@@ -324,6 +324,13 @@ function videoSlides(capabilities: SlidesCapabilities): Slides {
     const index = slides.findIndex((slide) => slide.id === dest.id);
     last = { video, index };
     set({ at: index });
+    // The end screen is over the canvas, which keeps its picture.
+    if (dest.id === END_SLIDE) {
+      endWaiting(seq);
+      set({ settled: dest.id });
+      getSplashMemoized(capabilities).end();
+      return;
+    }
     if (from == null || from.key !== slideChapterKey(video, dest.chapter)) {
       startWaiting(seq, dest.chapter);
     } else {

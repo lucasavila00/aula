@@ -1139,6 +1139,26 @@ const VIDEO_DATA = {
   ]),
 };
 
+/** The next video of the playlist. The stories have no player, so nothing reads `player`. */
+export const comesNext = (title: string, link: string): NonNullable<VideoProps["after"]> => ({
+  type: "video",
+  number: 2,
+  next: {
+    title,
+    link,
+    files: `${APP}/files/`,
+    player: {
+      localId: "publishing",
+      title,
+      language: "en",
+      narrator: "aula/george",
+      voices: [],
+      thumbnail: { scene: { name: "thumbnail", bytes: 1 }, pictures: [] },
+      times: {},
+    },
+  },
+});
+
 // The Video page: a video link stays on the app, with the video in a frame.
 export const videoTypical: VideoProps = {
   ...page(inVideos("demo-videos"), { codeMode: false }),
@@ -1148,7 +1168,7 @@ export const videoTypical: VideoProps = {
   address: "demo-videos",
   title: "Introducing the video catalog",
   frame: "about:blank",
-  next: { title: "Publish a video", link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
+  after: comesNext("Publish a video", "/acme/v/3q2-7wAAECk0NTY3ODkxMw"),
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
@@ -1196,18 +1216,18 @@ export const watchTypical: WatchProps = {
     description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
   },
   frame: "about:blank",
-  next: null,
+  after: null,
 };
 /** The same page of a listed project. */
 export const watchListed: WatchProps = {
   ...watchTypical,
   bar: { ...watchTypical.bar, up: inVideos("demo-videos") },
-  next: { title: "Publish a video", link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
+  after: comesNext("Publish a video", "/acme/v/3q2-7wAAECk0NTY3ODkxMw"),
 };
 export const watchLongNames: WatchProps = {
   ...watchListed,
   bar: { ...watchTypical.bar, up: inVideos(LONG_ADDRESS) },
-  next: { title: longTitle, link: "/acme/v/3q2-7wAAECk0NTY3ODkxMw" },
+  after: comesNext(longTitle, "/acme/v/3q2-7wAAECk0NTY3ODkxMw"),
 };
 /** The page of a listed project, for a person with no sign-in. */
 export const listedProject: ListedProjectProps = {
@@ -1285,7 +1305,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   address: "demo-videos",
   title: "Review a branch before publishing",
   frame: "about:blank",
-  next: { title: "Publish a video", link: revisionLink("demo-videos", "feature/add-docs", 2, "publishing") },
+  after: comesNext("Publish a video", revisionLink("demo-videos", "feature/add-docs", 2, "publishing")),
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
@@ -1294,8 +1314,8 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   takes: state === "open" ? "comment" : null,
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
-/** The last video of its playlist. */
-export const videoLast: VideoProps = { ...videoTypical, next: null };
+/** The last video of the only playlist. */
+export const videoLast: VideoProps = { ...videoTypical, after: { type: "end", playlist: "Getting started" } };
 /** A video of a version. */
 export const videoOfVersion: VideoProps = {
   ...videoTypical,
@@ -1311,7 +1331,7 @@ export const videoOfVersion: VideoProps = {
     { codeMode: false },
   ),
   share: null,
-  next: { title: "Publish a video", link: versionLink("demo-videos", 2, "publishing") },
+  after: comesNext("Publish a video", versionLink("demo-videos", 2, "publishing")),
 };
 export const videoOfPublishedDraft: VideoProps = videoOfDraft("published");
 export const videoOfClosedDraft: VideoProps = videoOfDraft("closed");
@@ -1323,7 +1343,7 @@ export const videoLongNames: VideoProps = {
   address: LONG_ADDRESS,
   title: longTitle,
   frame: "about:blank",
-  next: { title: longTitle, link: revisionLink(LONG_ADDRESS, LONG_BRANCH, 2, "publishing") },
+  after: comesNext(longTitle, revisionLink(LONG_ADDRESS, LONG_BRANCH, 2, "publishing")),
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,

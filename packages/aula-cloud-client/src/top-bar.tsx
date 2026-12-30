@@ -37,7 +37,7 @@ export interface TopBarProps {
   /** When true, the bar fills the window. The side padding is the margin of the player. */
   readonly full?: boolean | null | undefined;
   /** The video after the one of the page, in its playlist. */
-  readonly next?: NextVideo | null | undefined;
+  readonly next?: Pick<NextVideo, "title" | "link"> | null | undefined;
   /** What the page adds before the avatar. */
   readonly children?: ReactNode | null | undefined;
 }

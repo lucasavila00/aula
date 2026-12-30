@@ -29,7 +29,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-client/contract";
-import { NO_CLOSED } from "../cloud/fixtures.ts";
+import { comesNext, NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";
 import explainers from "./explainers.json" with { type: "json" };
@@ -506,9 +506,9 @@ export const drafts: BranchesProps = {
 };
 
 /** The video after `VIDEO` in the first playlist. */
-const nextWith = (linkOf: (localId: string) => string): VideoProps["next"] => {
+const nextWith = (linkOf: (localId: string) => string): VideoProps["after"] => {
   const next = EXPLAINERS[0]?.videos[1];
-  return next && { title: next.title, link: linkOf(next.localId) };
+  return next && comesNext(next.title, linkOf(next.localId));
 };
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
@@ -521,7 +521,7 @@ export const video = (frame: string): VideoProps => ({
   linkId: linkIdOf(ADDRESS, VIDEO),
   title: VIDEO_TITLE,
   frame,
-  next: nextWith(videoLink),
+  after: nextWith(videoLink),
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   paragraphs: PARAGRAPHS,
   issues,
@@ -560,7 +560,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
     commit: HEAD,
     draft: BRANCH,
     share: null,
-    next: nextWith(draftLink),
+    after: nextWith(draftLink),
     issues: [],
     draftIssues: issuesOfPage(draftLink(VIDEO)),
     closed: NO_CLOSED,
@@ -593,7 +593,7 @@ export const videoOfOldRevision =
     return {
       ...newest,
       commit: SECOND_COMMIT,
-      next: nextWith((localId) => revisionLinkOf(2, localId)),
+      after: nextWith((localId) => revisionLinkOf(2, localId)),
       bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
     };
   };

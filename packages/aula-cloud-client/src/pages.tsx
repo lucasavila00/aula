@@ -138,7 +138,7 @@ import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
-import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendMode, sendTakes } from "./player-messages.ts";
+import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendAfter, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
 import { ProjectSearch } from "./project-search.tsx";
@@ -461,6 +461,7 @@ function VideoFrame({
   title,
   src,
   takes,
+  after,
   onWrite,
   onNarrator,
   onView,
@@ -470,6 +471,8 @@ function VideoFrame({
   src: string;
   /** What a person can write: the player shows its write button. */
   takes?: VideoProps["takes"] | null | undefined;
+  /** What comes after the video: the player shows it at the end. */
+  after: VideoProps["after"];
 }) {
   const { subscribe, mode } = capabilities.appearance;
   return (
@@ -482,6 +485,7 @@ function VideoFrame({
       onLoad={({ currentTarget: frame }) => {
         sendMode(frame, mode());
         if (takes != null) sendTakes(frame, takes);
+        if (after != null) sendAfter(frame, after);
       }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className="block h-full w-full border-0"
@@ -2404,7 +2408,7 @@ export function Video({
   bar,
   head,
   frame,
-  next,
+  after,
   issues,
   draftIssues,
   closed,
@@ -2441,7 +2445,7 @@ export function Video({
             capabilities={capabilities}
             full
             data={bar}
-            next={next}
+            next={after?.type === "video" ? after.next : null}
             {...profileActions(capabilities, bar, url)}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           >
@@ -2468,7 +2472,7 @@ export function Video({
         title,
         src: frame,
         takes,
-
+        after,
         onWrite: ({ chapterNumber, number }) => {
           if (takes == null) return;
           // The frame can send a false paragraph.
@@ -2840,7 +2844,7 @@ export function Watch({
   bar,
   head,
   frame,
-  next,
+  after,
 }: WatchProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
 }) {
@@ -2855,12 +2859,12 @@ export function Watch({
             capabilities={capabilities}
             full
             data={bar}
-            next={next}
+            next={after?.type === "video" ? after.next : null}
             onCopy={(text) => capabilities.clipboard.writeText(text)}
           />
         </>
       }
-      frame={{ title, src: frame }}
+      frame={{ title, src: frame, after }}
       below={
         <div className="max-w-[960px] px-4 py-4 medium:px-aula-6 wide:px-aula-3">
           <PageHeader

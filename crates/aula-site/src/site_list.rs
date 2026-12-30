@@ -6,6 +6,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use aula_cdn::HostedFile;
+use aula_contract::AfterVideo;
 
 /// A video in the site list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
@@ -21,6 +22,10 @@ pub struct SiteListVideo {
     pub chapters: u32,
     /// The path of the PNG file of its thumbnail, from the root of the site.
     pub thumbnail: String,
+    /// What comes after it: the `localId` of the next video.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub after: Option<AfterVideo<String>>,
 }
 
 /// A playlist in the site list.

@@ -33,7 +33,9 @@ use aula_cloud_values::{
     AgentSetup, Captions, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState,
     SpeechResult, Visibility,
 };
-use aula_contract::{ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, Start, Writing};
+use aula_contract::{
+    AfterVideo, ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, NextVideo, Start, Writing,
+};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -2309,8 +2311,8 @@ data! {
         pub title: String,
         /// The URL of the frame.
         pub frame: String,
-        /// The next video of the playlist, in the same revision or version. Null when there is none.
-        pub next: Option<NextVideo>,
+        /// What comes after the video, in the same revision or version.
+        pub after: Option<AfterVideo<NextVideo>>,
         /// The link to share. Null on the page of a video of a draft or of a version.
         pub share: Option<Share>,
         /// The paragraphs of the video, in order.
@@ -2354,13 +2356,8 @@ data! {
         pub head: PageHead,
         /// The URL of the frame.
         pub frame: String,
-        /// The next video of the playlist. Null when there is none, and when the project is not listed.
-        pub next: Option<NextVideo>,
-    }
-    /// The video after the one of the page.
-    pub struct NextVideo {
-        pub title: String,
-        pub link: String,
+        /// What comes after the video. Null when the project is not listed.
+        pub after: Option<AfterVideo<NextVideo>>,
     }
     /// The home page of a person with no sign-in, when a listed project has a published video.
     pub struct ListedHomeProps {

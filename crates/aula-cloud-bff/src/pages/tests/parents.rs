@@ -45,7 +45,7 @@ async fn the_arrow_of_a_video_goes_to_the_parent_that_its_url_names() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn next_goes_through_the_playlist_in_the_same_revision_or_version() {
+async fn after_a_video_comes_the_next_one_of_the_same_revision_or_version() {
     let finance = Finance::new().await;
     let install = &finance.install;
     let (bonds, loans) = (finance.link_id("bonds").await, finance.link_id("loans").await);
@@ -58,8 +58,15 @@ async fn next_goes_through_the_playlist_in_the_same_revision_or_version() {
         (format!("/acme/v/{bonds}"), format!("/acme/v/{loans}")),
     ] {
         let (_, props) = install.page(&first).await;
-        assert_eq!(props["next"], json!({ "title": "How loans work", "link": second }));
-        assert_eq!(install.page(&second).await.1["next"], json!(null));
+        let after = &props["after"];
+        assert_eq!((&after["type"], &after["number"]), (&json!("video"), &json!(2)));
+        let next = &after["next"];
+        assert_eq!((&next["title"], &next["link"]), (&json!("How loans work"), &json!(second)));
+        // The player paints the picture of the next video from its files.
+        let (_, of_next) = install.page(&second).await;
+        assert_eq!(next["files"], of_next["frame"]);
+        assert_eq!(next["player"], json!({ "of the player": "loans" }));
+        assert_eq!(of_next["after"], json!({ "type": "end", "playlist": "Money" }));
     }
 }
 

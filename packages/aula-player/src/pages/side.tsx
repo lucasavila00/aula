@@ -30,7 +30,7 @@ import { fill, type UiStrings } from "../ui-catalog/index.ts";
 import type { Shell } from "../shell.ts";
 import type { Transcribed } from "../player.ts";
 import { type ListPanel, showsMarkdown, TABS, type UiState } from "../ui/state.ts";
-import { slideRefs } from "../slide-list.ts";
+import { slidesOf } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
@@ -435,8 +435,12 @@ function ArticleChapters({ shell, video }: { shell: Pick<Shell, "side" | "string
 function SlideChapters({ shell }: { shell: Pick<Shell, "side" | "slides" | "strings"> }) {
   const show = shell.slides();
   const at = useSelector(show.state, (now) => now.at);
-  const paragraphs = useSelector(shell.side, (side) => side.paragraphs);
-  const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
+  const { paragraphs, after } = useSelector(
+    shell.side,
+    (side) => ({ paragraphs: side.paragraphs, after: side.after }),
+    { compare: shallow },
+  );
+  const slides = slidesOf({ paragraphs, after });
   return (
     <ViewChapters
       shell={shell}

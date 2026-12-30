@@ -22,7 +22,7 @@ import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-contract";
 
 import { assetResponse, type AssetStore, checkedFile } from "../asset-cache.ts";
-import { getScenesMemoized, slideChapter, paintStill } from "../render/render-task.ts";
+import { getScenesMemoized, paintPicture, paintStill, slideChapter } from "../render/render-task.ts";
 import { type PageStart, videoOf } from "../page-start.ts";
 import type { BitmapsCapability } from "../render/bitmaps.ts";
 import type { ScreenCapability } from "../render/screen-gate.ts";
@@ -278,6 +278,15 @@ export function videosHost(
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
 
+  /** The thumbnail of the next video, for the end of this one. */
+  const picture = async ({ id, files, thumbnail, width }: Extract<ToVideos, { kind: "picture" }>): Promise<void> => {
+    const scene = await once(capabilities, `next:${files}${thumbnail.scene.name}`, () =>
+      readScene(capabilities, files, thumbnail),
+    );
+    const next = await paintPicture(capabilities, scene, width);
+    post({ kind: "pictured", id, next }, [next.picture]);
+  };
+
   /** Loads the scene of the thumbnail of the watched video `name`, and keeps it for the next watch. */
   const loadCover = async (name: string): Promise<void> => {
     const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(start, name).thumbnail));
@@ -329,6 +338,9 @@ export function videosHost(
         return;
       case "slides":
         void slides(message);
+        return;
+      case "picture":
+        void picture(message);
         return;
       case "mix":
         mix = message.mix;

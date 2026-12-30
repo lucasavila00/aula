@@ -36,7 +36,8 @@ import type { BitmapsCapability } from "./bitmaps.ts";
 import { LIMITS } from "./limits.ts";
 import { clearBars, fitOf, type Fit, paint, type PaintedScene, rowsOf, type Tools } from "./paint.ts";
 import { hiddenCanvas, hiddenCanvases, stagePainter } from "./stage.ts";
-import { paintStills, type StillSurface } from "./still.ts";
+import type { NextPicture } from "../saved/protocol.ts";
+import { paintStills, STILL_SIZE, type StillSurface } from "./still.ts";
 import {
   type CaptionPicture,
   PAINT_TIMES,
@@ -81,21 +82,26 @@ function close(levels: readonly Image[] | undefined | null): void {
   for (const level of levels ?? []) if ("close" in level) level.close();
 }
 
-/** The canvases of the worker and the bitmaps of the textures, for the stills of the articles: a PNG blob each, for an
- * `img` with its alt text. */
-const STILLS: StillSurface<Path2D, Image, Blob> = {
+/** The canvases of the worker and the bitmaps of the textures. `picture` gives the picture of a canvas. */
+const surfaceOf = <O>(picture: (canvas: OffscreenCanvas) => Promise<O>): StillSurface<Path2D, Image, O> => ({
   makeCanvas: (width, height) => {
     const made = new OffscreenCanvas(width, height);
     const found = made.getContext("2d");
     if (found == null) throw new Error("the worker has no Canvas 2D");
-    return { context: found, image: made, picture: () => made.convertToBlob({ type: "image/png" }) };
+    return { context: found, image: made, picture: () => picture(made) };
   },
   newPath: () => new Path2D(),
   bitmap: (level) => createImageBitmap(new ImageData(level.pixels, level.width, level.height)),
   close: (image) => {
     if (image instanceof ImageBitmap) image.close();
   },
-};
+});
+
+/** The stills of the articles: a PNG blob each, for an `img` with its alt text. */
+const STILLS = surfaceOf((canvas) => canvas.convertToBlob({ type: "image/png" }));
+
+/** The pictures of the end of a video: a bitmap each, for a canvas of the page. */
+const PICTURES = surfaceOf((canvas) => Promise.resolve(canvas.transferToImageBitmap()));
 
 /** The scenes of the player by their numbers: those of the last state that the videos sent to the page. */
 export const getScenesMemoized = (capabilities: Capabilities<RunStorageCapability>): Map<number, SceneFile> =>
@@ -107,8 +113,23 @@ export async function paintStill(
   scene: SceneFile,
   seconds: number,
 ): Promise<Blob> {
-  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [seconds], STILLS);
+  const [picture] = await paintStills(await getSamplerMemoized(capabilities), scene, [seconds], STILLS, STILL_SIZE);
   return picture ?? fault("the still has no picture", "report it");
+}
+
+/** Paints the thumbnail `scene`, `width` pixels wide, and gives its background too. */
+export async function paintPicture(
+  capabilities: Capabilities<AssetsCapability | RunStorageCapability>,
+  scene: SceneFile,
+  width: number,
+): Promise<NextPicture> {
+  const module = await getSamplerMemoized(capabilities);
+  const size = { width, height: Math.round((width * 9) / 16) };
+  const sampler = module.load(scene);
+  const { background } = sampler.info;
+  sampler.release();
+  const [picture] = await paintStills(module, scene, [0], PICTURES, size);
+  return { picture: picture ?? fault("the thumbnail has no picture", "report it"), background };
 }
 
 /** The worker's state of the render task, for the run of the worker: the canvas of the stage and

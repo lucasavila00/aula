@@ -132,6 +132,11 @@
   /* A part that shows after a short wait: a state that ends sooner does not flash it. Nothing moves. */
   --animate-late: late 0.15s;
 
+  /* The screen at the end of a video comes one time: its background, then its picture and its text. */
+  --animate-end-show: end-show 0.2s linear both;
+  --animate-end-picture: end-picture 0.6s 0.08s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+  --animate-end-text: end-text 0.45s 0.22s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+
   /* The fonts of the page, the app and the code. */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-app: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -167,6 +172,26 @@
   @keyframes making {
     to {
       background-position: 11.32px 0;
+    }
+  }
+
+  @keyframes end-show {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes end-picture {
+    from {
+      opacity: 0;
+      transform: translateX(64px);
+    }
+  }
+
+  @keyframes end-text {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
     }
   }
 

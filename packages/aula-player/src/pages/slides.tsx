@@ -14,7 +14,8 @@
 // change with it (ADR 48), so Back leaves the slides. The player hides and pauses here, and `main`
 // has `data-view="slides"`. The controls are the carousel's own — Previous/Next and the
 // progress dots, grouped by chapter, on one row under the frame, the Left/Right/Home/End
-// keys and swipe — never the player's.
+// keys and swipe — never the player's. After the last slide, the end screen (end-screen.tsx) is one more slide, with its
+// own dot.
 //
 // The navigation is the app's (`Slides` of src/slides.ts, #1526): this view reads its state,
 // gives it the canvas with a ref callback, and calls `go` and `step` from the buttons, the dots
@@ -31,9 +32,10 @@ import { useRef } from "react";
 
 import { PAGE_PART } from "../focus.ts";
 import { SLIDES, SLIDES_BUTTONS, SLIDES_FRAME, SLIDES_PLACE } from "../layout.ts";
-import { type SlideRef, slideRefs } from "../slide-list.ts";
+import { END_SLIDE, type SlideRef, slidesOf } from "../slide-list.ts";
 
 import { waitText } from "../view.ts";
+import { EndScreen, type EndScreenShell } from "./end-screen.tsx";
 
 import type { Shell } from "../shell.ts";
 
@@ -41,21 +43,21 @@ import type { Shell } from "../shell.ts";
 const SWIPE_PX = 40;
 
 /** What the slides view uses. */
-export type SlidesViewShell = "side" | "slides" | "strings";
+export type SlidesViewShell = "side" | "slides" | "strings" | EndScreenShell;
 
 export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   const show = shell.slides();
   const video = useParams({ strict: false }).video;
-  const { chapters, paragraphs, chosen } = useSelector(
+  const { chapters, paragraphs, chosen, after } = useSelector(
     shell.side,
-    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen }),
+    (side) => ({ chapters: side.chapters, paragraphs: side.paragraphs, chosen: side.chosen, after: side.after }),
     { compare: shallow },
   );
   const { at, settled, info, waiting, showWaiting } = useSelector(show.state, (now) => now, {
     compare: shallow,
   });
   const ready = video != null && chosen === video && chapters.length > 0 && paragraphs.length === chapters.length;
-  const slides = slideRefs(paragraphs.map((paragraph) => paragraph.length));
+  const slides = slidesOf({ paragraphs, after });
   const touch = useRef<{ x: number; y: number } | null | undefined>(null);
   const current = slides[Math.min(at, slides.length - 1)] ?? slides[0];
   const { go, step, canvas } = show;
@@ -65,29 +67,40 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
   const here = info != null && info.chapter === current.chapter ? info : null;
   const paragraph = current.paragraph == null ? null : here?.paragraphs[current.paragraph];
   const alt = paragraph?.alt ?? "";
+  const ended = current.id === END_SLIDE;
   const name =
     current.paragraph == null
       ? (chapters[current.chapter]?.title ?? title)
       : (paragraphs[current.chapter]?.[current.paragraph] ?? "");
   const index = slides.findIndex((slide) => slide.id === current.id);
   const embed = paragraph?.embed ?? false;
+  /** The name of the end screen: the title of the next video, or the message. */
+  const endName =
+    after == null || after.type === "end"
+      ? shell.strings.end.congratulations
+      : `${shell.strings.end.next}: ${after.next.title}`;
   /** The name of a slide for assistive tools: its chapter title, or its paragraph text. */
-  const nameOf = (slide: SlideRef): string =>
-    slide.paragraph == null
+  const nameOf = (slide: SlideRef): string => {
+    if (slide.id === END_SLIDE) return endName;
+    return slide.paragraph == null
       ? (chapters[slide.chapter]?.title ?? title)
       : (paragraphs[slide.chapter]?.[slide.paragraph] ?? "");
+  };
+  /** The group of the dot of a slide: its chapter. The end screen has its own group after the last chapter. */
+  const groupOf = (slide: SlideRef): number => (slide.id === END_SLIDE ? chapters.length : slide.chapter);
+  const currentAt = groupOf(current);
   // The dots, grouped by chapter in slide order.
   const groups: { chapter: number; items: { slide: SlideRef; position: number }[] }[] = [];
   slides.forEach((slide, position) => {
-    const group = groups.find((one) => one.chapter === slide.chapter);
+    const group = groups.find((one) => one.chapter === groupOf(slide));
     if (group) group.items.push({ slide, position });
-    else groups.push({ chapter: slide.chapter, items: [{ slide, position }] });
+    else groups.push({ chapter: groupOf(slide), items: [{ slide, position }] });
   });
   // On a phone only the current chapter's dots show, flanked by the numbers of the chapter
   // before and the chapter after it.
   const groupChapters = groups.map((group) => group.chapter);
-  const beforeChapter = groupChapters.filter((chapter) => chapter < current.chapter).at(-1);
-  const afterChapter = groupChapters.find((chapter) => chapter > current.chapter);
+  const beforeChapter = groupChapters.filter((chapter) => chapter < currentAt).at(-1);
+  const afterChapter = groupChapters.find((chapter) => chapter > currentAt && chapter < chapters.length);
   return (
     <div className={`${SLIDES_PLACE} ${PAGE_PART}`}>
       <section
@@ -113,10 +126,12 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
           <canvas
             ref={canvas}
             role="img"
+            aria-hidden={ended ? true : undefined}
             aria-label={name}
             aria-describedby={alt === "" ? undefined : "slide-alt"}
             className="block size-full"
           />
+          {ended ? <EndScreen shell={shell} place="slides" /> : null}
           {/* The player's loading indicator (#1324): the same `.waits` box, `.busy` status
               line and ring as the player's, in the middle of the frame while the
               target's chapter draws. Empty — and hidden — when nothing waits, or the wait
@@ -131,12 +146,12 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
             </p>
           </div>
         </div>
-        {alt === "" ? null : (
+        {ended || alt === "" ? null : (
           <span id="slide-alt" className="sr-only">
             {alt}
           </span>
         )}
-        {embed ? (
+        {embed && !ended ? (
           <p className="embed-note m-0 text-kumo-subtle max-medium:px-4">{shell.strings.slides.embedNote}</p>
         ) : null}
         <div className={`slides-controls ${SLIDES_BUTTONS}`}>
@@ -161,7 +176,7 @@ export function Slides({ shell }: { shell: Pick<Shell, SlidesViewShell> }) {
               </span>
             )}
             {groups.map((group, groupIndex) => {
-              const currentGroup = group.chapter === current.chapter;
+              const currentGroup = group.chapter === currentAt;
               return (
                 <span
                   key={group.chapter}
