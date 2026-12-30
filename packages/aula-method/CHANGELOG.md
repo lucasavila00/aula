@@ -1,5 +1,127 @@
 # @beff/aula-method
 
+## 0.58.0
+
+### Minor Changes
+
+- 3d1a9ea: The `id` of a video is only a local reference for the work on its files. aula-cloud finds a video again only by its `linkId`, and a publish deletes the `linkId`s that the project does not use.
+
+  **Before:** the link of a video used the `linkId` of `aula.json`, but the issues used the `id`. A video with a new `id` lost its issues, and a new video with an old `id` got the issues of another video. A `linkId` that a build used one time belonged to its project forever.
+
+  **Now:** a video with a new `id` and the same `linkId` keeps its link and its issues. A video with a new `linkId` is another video: the issues do not go to it, and the tab **Issues** says that their video is gone. A publish deletes each `linkId` that is not in the new version and not in the newest build that passed of an open draft. Another project of the organization can then use it.
+
+  aula-cloud also adds a new version to an open draft by itself when the version changed only the `id` of a video that the draft did not change. It does not do so when the version changed a `linkId`.
+
+  The MCP tools and the web app use the `linkId` too:
+
+  | Part                                 | Before                                          | Now                                                                                                                                                                                    |
+  | ------------------------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The tool `export`                    | Takes `address`, `video` (an `id`) and `commit` | Takes `link`, the link of the video that `project` or `draft` gives. The link of a published video gives the published version, and the link of a video of a draft gives that revision |
+  | The tool `issues`                    | Gives the `id` of the video in `video`          | Gives its `linkId`: find the video in `aula.json` by it                                                                                                                                |
+  | The page of the changes of one video | Its URL has the `id`                            | Its URL has the `linkId`. So a removed video and an added video with the same `id` each have a page                                                                                    |
+
+  On a site of `aula build`, a video with a new `id` has a new URL in the next build, and the old URL opens nothing.
+
+  When you update the server: the first start writes the `linkId` of each issue in the database, from the build that the person watched. It reads the bucket for this. An issue whose build is not there stays, and the tab **Issues** says that its video is gone. The log names each one. Stop the old servers before you start the new ones: the old ones cannot read the issues after the update.
+
+- bbf1349: `aula speak` writes the sentences of a video, or of a phrase, as sound files, and `aula music` lists the music and mixes a file of each track. Both write a page that plays the files.
+
+  **Before:** the only way to hear a voice, a sentence or a music track was a video.
+
+  **Now:** an agent makes the sounds, and a person listens and chooses.
+
+  ```sh
+  aula speak ../speech --video banks 2:131                # one sentence of a video
+  aula speak ../speech --text "A bank owes deposits."     # a phrase, with no video
+  aula music                                              # the tracks, and what each one is good for
+  aula music ../music --seed banks                        # a mix of each track
+  ```
+
+  A sentence has the sound of the final video and stays in the asset cache: `aula export` does not make it, or pay for it, again. The page **Narration** of aula-cloud has the button **Ask your agent**, with the texts to give to an agent.
+
+- 370ded9: A speech server gives the price of each voice and the cost of each sentence.
+
+  **Before:** a speech server, the HTTP server that speaks the voices that are not of aula, said nothing about money.
+
+  **Now:** each voice of `GET /voices` has `dollarsPerMinute`, and each sound of `POST /speech` has the header `Speech-Cost-Dollars`. The two are required, and a free server gives `0`. `aula export` and `aula build --prebuilt` with `--speech-server` print the new sentences and their cost at the end: `12 new sentences, $0.05`. The MCP tool `voices` of aula-cloud gives the price of each voice. After the new status `402`, the person is over a limit of speech: the command stops, shows the text of the server, and does not ask again.
+
+- 4f9ab8d: The field `id` of a video in `aula.json` is now `localId`.
+
+  **Before:**
+
+  ```json
+  {
+    "id": "first-week",
+    "linkId": "3q2-7wAAECk0NTY3ODkxMg",
+    "title": "The First Week"
+  }
+  ```
+
+  **Now:**
+
+  ```json
+  {
+    "localId": "first-week",
+    "linkId": "3q2-7wAAECk0NTY3ODkxMg",
+    "title": "The First Week"
+  }
+  ```
+
+  The `localId` is a local reference for the work on the files. The stable reference to a video is its `linkId`.
+
+  When you update a project: change `id` to `localId` in each video of `aula.json`. A playlist keeps its `id`. Until then, each command says `unknown field id` with the line, and shows the new form. The option `--video` has the same values.
+
+  The other places with the new name:
+
+  - `aula check --json`: the field `video` of a finding and of a note is `localId`.
+  - `aula timeline --json`: the field `name` of the video is `localId`.
+  - A rule of a theme: `VideoFacts.id` is `VideoFacts.localId`.
+  - The MCP tools `project` and `draft` say `localId`. The tool `warnings` keeps the field `video`, which has the `localId`.
+
+  When you update the server: the old builds, their links and their pages stay the same. An open draft whose `aula.json` still has `id` does not get a new version by itself: change the field in the draft.
+
+### Patch Changes
+
+- e07975c: The lowest effort level of the video skill is now `quick`, not `fast`.
+
+  **Before:** "a draft" in a request selected this level.
+
+  **Now:** "quick", "fast" or "rough" selects it. A draft is a draft of aula-cloud, and says nothing about the level.
+
+- f2a53a2: A reading of a word is its exact sounds in the International Phonetic Alphabet (IPA), and each speech server gets them.
+
+  **Before:** you corrected how a voice says a word with another spelling: `pronounce("nginx", { say: "engine x" })`. Some sounds and stresses have no spelling. A speech server got only a text, with that spelling in it.
+
+  **Now:** you write the sounds: `pronounce("nginx", { ipa: "ˈɛndʒɪn ˈɛks" })`, and the same in `theme.narration.lexicon`. `{ say }` is an error. `aula check` gives an error for a sound that the language does not have. The page Narration of the method has the sounds of each language.
+
+  `POST /speech` has the new list `ipa`: the place of each word with exact sounds, and its sounds. The words come from the author and from the lexicon of aula. The text keeps the normal spelling. **A speech server must read `ipa`.** The name of a kept sentence includes `ipa`, so aula and aula-cloud make each sentence again one time, and a server that costs money takes the money again.
+
+  The `'s` directly after a word of `pronounce` is spoken too: before, the voice left it out.
+
+- 58d332e: Each member of an organization makes a narration URL for one hour, and speaks with each voice.
+
+  **Before:** only an admin of one organization made a narration URL, with a name and a number of days. The server kept a row for each URL, and the web app had the page **Narration URLs**.
+
+  **Now:** the MCP tool `make_narration_url` has one input, the address of the organization. Each member can call it. The URL works for one hour, while its person is signed in and is a member. It opens the voices of aula too, and the speech counts for its person. The server keeps nothing. The tools `narration_urls` and `expire_narration_url`, and the page **Narration URLs**, are gone.
+
+  `aula-cloud-bff.jsonc` must have one new setting in `limits`: `speechCallsPerPersonPerHour`, the sentences that one person can ask for in one hour with narration URLs.
+
+  `aula build --prebuilt` and `aula export` ask for the list of the voices again when the server is busy, for at most 2 minutes. A restart of the server does not stop them.
+
+- 6800660: The focus of the camera changes with a softer curve and has a weaker blur. When the play has no `rateFunc`, a change of the focus follows `easeInOutSine` (before: `smooth`). This is for `s.camera.autoFocus`, `s.camera.focus.animate` and `m.Restore(s.camera.focus)`. The start value of `blur` is 0.35 (before: 0.5).
+- 68d3613: `aula speak` keeps the sounds that are made, and a finding of a picture does not stop it.
+
+  **Before:** an `embed` or a `show` with an error stopped the command. One chapter with an error stopped all the chapters. When the speech server refused one sentence, the command wrote no file, although the other sentences were spoken and paid.
+
+  **Now:** the command speaks each chapter whose text can be read. An error of the text stops only its chapter. The sentences that are spoken get their files and their page. Then the command prints the errors, and the exit code is 1. After a type error, `speak`, `export` and `build` say what the new sentences cost.
+
+  An error of a `show` or of an `embed` does not stop the read of the chapter: `aula check` gives all the errors of these items at one time.
+
+  With `--isolation sandbox`, the error of a path outside the current folder says which folder the command can use, and how to go on.
+
+- 6013777: `aula timeline --words` prints only the spoken words: the number and the heading of each chapter, then the text of each paragraph of the script. It has no notes, times, sources or findings.
+- b342fa7: The speech server of aula-cloud speaks the voices of aula too, for example `aula/george`. So a program that knows only the contract of the speech server can use each voice of the install. The `aula` program still speaks its own voices itself, and ignores them in the list of a speech server.
+
 ## 0.57.2
 
 ## 0.57.1

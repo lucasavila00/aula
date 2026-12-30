@@ -1,5 +1,229 @@
 # @beff/aula-cli
 
+## 0.58.0
+
+### Minor Changes
+
+- dde33de: A comment and an issue in aula-cloud are a card with a clear order: who, their words, the place in the video, and the answers.
+
+  **Before:** a comment was some lines of small text. The person, the words, the sentence of the video and the answers looked the same. Grey text had low contrast. A changed sentence did not show which words changed.
+
+  **Now:** a card starts with the picture and the name of the person. An agent has a robot. Their words are the largest text. The place in the video is a box with one link: a play mark, the time and the title. A changed sentence shows its changed words, as on the tab **Changes**. The answers are on a line, and "Closed" and "Opened again" are steps with an icon. A long sentence is cut, and **Show all** shows the rest.
+
+- 27518b9: aula-cloud says first which videos a draft adds, removes and changes.
+
+  **Before:** the tab **Changes** had one list, and some of its texts were false. A draft that replaced a video said "Every video changed".
+
+  **Now:** the tab starts with a line such as "1 video added, 1 removed, 7 unchanged." Then it has a group for each kind, and each changed video says what is not the same. `aula build-cloud` writes `settings` for each video: a hash of its title card, of its music and of its captions. The number and the heading of the default chapter card are not in the picture hash of a chapter any more.
+
+- dde33de: A comment on a draft of aula-cloud keeps its sentence and its revision as data, as an issue does.
+
+  **Before:** the server had only one text for a comment: a line such as `Video "…", chapter "…": "…"`, then the words of the person. The tools called a comment a thread.
+
+  **Now:** the text has only the words of the person. The server reads the sentence from the revision that the person watched. When the draft changes or removes the sentence, the comment shows it. The dialog **Comment on the draft** selects the sentence with arrows, as **New issue** does.
+
+  The prompt of **Ask agent** has the words, the sentence and the video. A comment that you write in a card of a chat has the time and the voice too. A comment that its agent took back is in no list.
+
+  | MCP tool before        | Now                                                                                                                                                                                                                           |
+  | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `threads`              | `comments`: each comment has `text`, `revision`, `place` and `answers`. `place.says` has the number of the newest revision that is ready, and what it says there. A changed sentence is in parts, with the words that changed |
+  | `start_thread`         | `write_comment`: it takes the `link` of a video of the draft with `sentence` or `seconds`. With no `link`, the comment is on the whole draft                                                                                  |
+  | `answer` with `thread` | `answer` with `comment`                                                                                                                                                                                                       |
+
+  When you update the server: the first start changes the names of two tables, and keeps each comment, its answers and its activity. An old comment is on the whole draft, and its text keeps the line with the sentence. It gets the newest revision of the draft at the time of the comment. Stop the old servers before you start the new ones: the old ones cannot read the comments after the update.
+
+- dde33de: Below a video of a draft in aula-cloud, the comments are those on this video, in the order of the video.
+
+  **Before:** the list had the comments on all the videos of the draft, the newest first. A comment had no way to its sentence in the video above it. The tab **Comments** of a published draft started with an empty list.
+
+  **Now:** the list **Comments on the draft** has a part for each chapter. A click on the time of a comment moves the video there. The comments whose sentence is not in the revision are first. When other videos or the draft itself have open comments, a line such as "3 open comments on other parts of the draft" goes to the tab **Comments**. A published draft shows all its comments in one list. The speech balloon of the player says "Comment on the draft".
+
+- b655bd5: The pages of a draft in aula-cloud show only the issues that the publish of the draft closes.
+
+  **Before:** the pages of a draft also listed open issues that the draft does not close, with a search, a choice between the open and the closed ones, and a menu.
+
+  **Now:** the tab **Issues** of a draft, and the list below each of its videos, have only the issues that the publish closes. A row of the tab plays the draft at the sentence of the issue. The tool `draft` still warns about an open issue whose sentence the draft removes.
+
+- 3d1a9ea: The `id` of a video is only a local reference for the work on its files. aula-cloud finds a video again only by its `linkId`, and a publish deletes the `linkId`s that the project does not use.
+
+  **Before:** the link of a video used the `linkId` of `aula.json`, but the issues used the `id`. A video with a new `id` lost its issues, and a new video with an old `id` got the issues of another video. A `linkId` that a build used one time belonged to its project forever.
+
+  **Now:** a video with a new `id` and the same `linkId` keeps its link and its issues. A video with a new `linkId` is another video: the issues do not go to it, and the tab **Issues** says that their video is gone. A publish deletes each `linkId` that is not in the new version and not in the newest build that passed of an open draft. Another project of the organization can then use it.
+
+  aula-cloud also adds a new version to an open draft by itself when the version changed only the `id` of a video that the draft did not change. It does not do so when the version changed a `linkId`.
+
+  The MCP tools and the web app use the `linkId` too:
+
+  | Part                                 | Before                                          | Now                                                                                                                                                                                    |
+  | ------------------------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The tool `export`                    | Takes `address`, `video` (an `id`) and `commit` | Takes `link`, the link of the video that `project` or `draft` gives. The link of a published video gives the published version, and the link of a video of a draft gives that revision |
+  | The tool `issues`                    | Gives the `id` of the video in `video`          | Gives its `linkId`: find the video in `aula.json` by it                                                                                                                                |
+  | The page of the changes of one video | Its URL has the `id`                            | Its URL has the `linkId`. So a removed video and an added video with the same `id` each have a page                                                                                    |
+
+  On a site of `aula build`, a video with a new `id` has a new URL in the next build, and the old URL opens nothing.
+
+  When you update the server: the first start writes the `linkId` of each issue in the database, from the build that the person watched. It reads the bucket for this. An issue whose build is not there stays, and the tab **Issues** says that its video is gone. The log names each one. Stop the old servers before you start the new ones: the old ones cannot read the issues after the update.
+
+- 587945f: aula-cloud has the page **Narration**: each sentence of a voice, its cost, and what is left of the plan.
+
+  **Before:** a person saw the limits only when a request was refused, or with the MCP tool `voices`.
+
+  **Now:** each member opens **Narration** of an organization. Three bars have what the person used in the last hour, day and week. A chart has the cost of each of the last 30 days, and a list has each sentence with its voice, its build, its result and its cost. A member sees only their own sentences. An admin sees those of all the people, or of one person.
+
+- 58d332e: Each member of an organization makes a narration URL for one hour, and speaks with each voice.
+
+  **Before:** only an admin of one organization made a narration URL, with a name and a number of days. The server kept a row for each URL, and the web app had the page **Narration URLs**.
+
+  **Now:** the MCP tool `make_narration_url` has one input, the address of the organization. Each member can call it. The URL works for one hour, while its person is signed in and is a member. It opens the voices of aula too, and the speech counts for its person. The server keeps nothing. The tools `narration_urls` and `expire_narration_url`, and the page **Narration URLs**, are gone.
+
+  `aula-cloud-bff.jsonc` must have one new setting in `limits`: `speechCallsPerPersonPerHour`, the sentences that one person can ask for in one hour with narration URLs.
+
+  `aula build --prebuilt` and `aula export` ask for the list of the voices again when the server is busy, for at most 2 minutes. A restart of the server does not stop them.
+
+- bbf1349: `aula speak` writes the sentences of a video, or of a phrase, as sound files, and `aula music` lists the music and mixes a file of each track. Both write a page that plays the files.
+
+  **Before:** the only way to hear a voice, a sentence or a music track was a video.
+
+  **Now:** an agent makes the sounds, and a person listens and chooses.
+
+  ```sh
+  aula speak ../speech --video banks 2:131                # one sentence of a video
+  aula speak ../speech --text "A bank owes deposits."     # a phrase, with no video
+  aula music                                              # the tracks, and what each one is good for
+  aula music ../music --seed banks                        # a mix of each track
+  ```
+
+  A sentence has the sound of the final video and stays in the asset cache: `aula export` does not make it, or pay for it, again. The page **Narration** of aula-cloud has the button **Ask your agent**, with the texts to give to an agent.
+
+- 26d2c6f: aula-cloud counts what the speech of each person costs, and has a limit in US dollars.
+
+  **Before:** aula-cloud counted new sentences and their characters. It did not know what a person spent, and nothing stopped a person who spent too much.
+
+  **Now:** each sentence that aula-cloud answers has a row with its person and its cost. When a person reaches the limit of an hour, a day or a week, aula-cloud refuses their next push, their next retry of a build, and the next sentence of a narration URL that they made. The voices of aula are free and always speak. The page of a commit shows what its new sentences cost. The MCP tool `voices` now gives an object: `voices` has the list, and `dollarsLeft` has what the person can still spend.
+
+  `aula-cloud-bff.jsonc` must have three new settings in `limits`: `speechDollarsPerPersonPerHour`, `speechDollarsPerPersonPerDay` and `speechDollarsPerPersonPerWeek`.
+
+- 370ded9: A speech server gives the price of each voice and the cost of each sentence.
+
+  **Before:** a speech server, the HTTP server that speaks the voices that are not of aula, said nothing about money.
+
+  **Now:** each voice of `GET /voices` has `dollarsPerMinute`, and each sound of `POST /speech` has the header `Speech-Cost-Dollars`. The two are required, and a free server gives `0`. `aula export` and `aula build --prebuilt` with `--speech-server` print the new sentences and their cost at the end: `12 new sentences, $0.05`. The MCP tool `voices` of aula-cloud gives the price of each voice. After the new status `402`, the person is over a limit of speech: the command stops, shows the text of the server, and does not ask again.
+
+- 7236fd8: The search, the filter, the page and the tab of each list of aula-cloud are in the URL.
+
+  **Before:** a reload kept the text of a search, and lost the filter, the page of the list and the open tab. A link could not have them.
+
+  **Now:** a reload, Back and a link show the same items, for example `/acme/activity?view=all&q=publish` and `/acme/projects/finance/drafts/maria-edit?tab=comments`. Each page of a list is a GET of its URL. Each tab of a draft and of a version is a link, so a middle click opens it in a new tab.
+
+- 2470830: The text of a comment or an issue that a person did not send stays in the browser.
+
+  **Before:** a page of aula-cloud that loaded again deleted the text in the dialog. An open tab loads in full after each update of the server. A comment that the server refused on the page of a draft stopped the web app.
+
+  **Now:** `localStorage` keeps the text of each dialog of an issue, a comment and an answer. The dialog starts with it. The text goes away when the server takes it, when the person signs out, and after 30 days. The page of a draft shows why the server refused a comment.
+
+- 4f9ab8d: The field `id` of a video in `aula.json` is now `localId`.
+
+  **Before:**
+
+  ```json
+  {
+    "id": "first-week",
+    "linkId": "3q2-7wAAECk0NTY3ODkxMg",
+    "title": "The First Week"
+  }
+  ```
+
+  **Now:**
+
+  ```json
+  {
+    "localId": "first-week",
+    "linkId": "3q2-7wAAECk0NTY3ODkxMg",
+    "title": "The First Week"
+  }
+  ```
+
+  The `localId` is a local reference for the work on the files. The stable reference to a video is its `linkId`.
+
+  When you update a project: change `id` to `localId` in each video of `aula.json`. A playlist keeps its `id`. Until then, each command says `unknown field id` with the line, and shows the new form. The option `--video` has the same values.
+
+  The other places with the new name:
+
+  - `aula check --json`: the field `video` of a finding and of a note is `localId`.
+  - `aula timeline --json`: the field `name` of the video is `localId`.
+  - A rule of a theme: `VideoFacts.id` is `VideoFacts.localId`.
+  - The MCP tools `project` and `draft` say `localId`. The tool `warnings` keeps the field `video`, which has the `localId`.
+
+  When you update the server: the old builds, their links and their pages stay the same. An open draft whose `aula.json` still has `id` does not get a new version by itself: change the field in the draft.
+
+- 60cb31c: aula-cloud shows on each project if it is **Private**, **Unlisted** or **Public**.
+
+  **Before:** the list of projects and the page of a video did not say who can watch.
+
+  **Now:** the label is in the list, on each tab of a project, on the page of a published video and in **Share**.
+
+### Patch Changes
+
+- 6a0b2e8: The setting **Highlight spoken word** of the player makes the spoken word bold and gives it the other colour of the captions. The other words are not darker.
+- 83dbfca: The page Narration of aula-cloud tells a screen reader that its chart loads.
+
+  **Before:** while the file of the chart loaded, its place was empty, and nothing said that a part was to come.
+
+  **Now:** the place of the chart has `aria-busy` until the chart is there. The page looks the same.
+
+- c5d8ac9: The log of the background process says why the process ends before a command can see the end.
+
+  **Before:** a command that met two background processes at their end could print `the aula daemon ended two times at its start` and a log with only `started`. Nothing said why.
+
+  **Now:** the error says that the process was at its end and did not run the command. The log in the error has the reason, for example `takes no new command: a command has another limits.maxMemoryGigabytes`.
+
+- 3c6d0e8: The background process of aula keeps one voice model for all asset caches, and it starts ffmpeg without a copy of its own memory tables.
+
+  **Before:** the process read the voice again for each asset cache and kept each copy. It also copied its memory tables at each start of ffmpeg, so `aula export` was slower when the process was larger.
+
+  **Now:** the process keeps one copy of the voice, and the start of ffmpeg does not depend on the size of the process.
+
+- e3c1c86: **Before:** the sound of George, the English voice of aula, came from 4,000 training steps with critics (aula-voice v0.0.19-george).
+
+  **Now:** it comes from 24,000 steps of the same training (aula-voice v0.0.20-george). His rhythm and his pitch do not change, and his voice file has the same size. aula makes the English speech again one time.
+
+- eb4018b: aula-cloud refuses a push of a person who started the most builds of the hour, before anything changes in git. Git shows the limit, its setting and the time to push again. A retry of a build gets the same answer. Before, the push passed and its build waited for hours. The setting `limits.buildsPerPersonPerHour` is only in the settings file of the frontend server: remove it from `aula-cloud-git-build.jsonc`.
+- f2a53a2: A reading of a word is its exact sounds in the International Phonetic Alphabet (IPA), and each speech server gets them.
+
+  **Before:** you corrected how a voice says a word with another spelling: `pronounce("nginx", { say: "engine x" })`. Some sounds and stresses have no spelling. A speech server got only a text, with that spelling in it.
+
+  **Now:** you write the sounds: `pronounce("nginx", { ipa: "ˈɛndʒɪn ˈɛks" })`, and the same in `theme.narration.lexicon`. `{ say }` is an error. `aula check` gives an error for a sound that the language does not have. The page Narration of the method has the sounds of each language.
+
+  `POST /speech` has the new list `ipa`: the place of each word with exact sounds, and its sounds. The words come from the author and from the lexicon of aula. The text keeps the normal spelling. **A speech server must read `ipa`.** The name of a kept sentence includes `ipa`, so aula and aula-cloud make each sentence again one time, and a server that costs money takes the money again.
+
+  The `'s` directly after a word of `pronounce` is spoken too: before, the voice left it out.
+
+- 5ae3180: aula-cloud keeps the place of a video page when a person goes Back to it and reloads at once.
+
+  **Before:** a scroll at the moment of Back put its place in the history of the video page. For 0.1 s after the video page came, a reload opened that page at the wrong place, for example at its top.
+
+  **Now:** the history has the right place as soon as the video page is there.
+
+- 6800660: The focus of the camera changes with a softer curve and has a weaker blur. When the play has no `rateFunc`, a change of the focus follows `easeInOutSine` (before: `smooth`). This is for `s.camera.autoFocus`, `s.camera.focus.animate` and `m.Restore(s.camera.focus)`. The start value of `blur` is 0.35 (before: 0.5).
+- f680c5f: The narrator keeps the spaces beside a word with exact sounds.
+
+  **Before:** a word with exact sounds, from `pronounce` or the lexicon, could be joined to the words next to it. In "From A C++ B it goes", with the sounds `ˈtuː` for `C++`, the narrator read "A", "to" and "B" as one word.
+
+  **Now:** when the text has a space beside such a word, the narrator reads it as a word of its own.
+
+- 68d3613: `aula speak` keeps the sounds that are made, and a finding of a picture does not stop it.
+
+  **Before:** an `embed` or a `show` with an error stopped the command. One chapter with an error stopped all the chapters. When the speech server refused one sentence, the command wrote no file, although the other sentences were spoken and paid.
+
+  **Now:** the command speaks each chapter whose text can be read. An error of the text stops only its chapter. The sentences that are spoken get their files and their page. Then the command prints the errors, and the exit code is 1. After a type error, `speak`, `export` and `build` say what the new sentences cost.
+
+  An error of a `show` or of an `embed` does not stop the read of the chapter: `aula check` gives all the errors of these items at one time.
+
+  With `--isolation sandbox`, the error of a path outside the current folder says which folder the command can use, and how to go on.
+
+- 6013777: `aula timeline --words` prints only the spoken words: the number and the heading of each chapter, then the text of each paragraph of the script. It has no notes, times, sources or findings.
+- b342fa7: The speech server of aula-cloud speaks the voices of aula too, for example `aula/george`. So a program that knows only the contract of the speech server can use each voice of the install. The `aula` program still speaks its own voices itself, and ignores them in the list of a speech server.
+
 ## 0.57.2
 
 ### Patch Changes
