@@ -43,10 +43,14 @@ const STAND_IN: &str = "total";
 const BREAKS: &str = " -;:,.!?—…\"()“”¿¡";
 
 /// The most slots of one sentence: the size of the work space of the model. A sentence in capitals has
-/// about 2,800 slots at the limits of `aula check` (22 words and 250 phonemes). A paragraph that
+/// about 2,800 slots at the limit of `aula check` (250 phonemes). A paragraph that
 /// the G2P does not cut (for example, each sentence ends in a quote) can have more: this is about 250
 /// usual words.
 const MAX_SLOTS: usize = 4096;
+
+/// A sentence is too large for the work space of the model. It has more phonemes than a voice speaks in one call too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TooLarge;
 
 /// How many symbols a character can give, as the model was trained: "7" is "seven", "W" is
 /// "double-u", and a point can be " dot " and the names of the letters after it.
@@ -498,7 +502,7 @@ impl NeuralG2p {
 
     /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
     /// `[word](/phonemes/)` has its phonemes.
-    pub fn read(&mut self, text: &str) -> Result<Reading, String> {
+    pub fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
         let mut out = Reading::default();
         for key in cut(text, self.model.language) {
             let kept = self.model.kept().get(&key).cloned();
@@ -527,7 +531,7 @@ impl NeuralG2p {
 
     /// The reading of the characters of one sentence, with the given phonemes of some of its
     /// characters: `[first, last)` of each.
-    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<Reading, String> {
+    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<Reading, TooLarge> {
         if chars.is_empty() {
             return Ok(Reading::default());
         }
@@ -560,17 +564,14 @@ impl NeuralG2p {
 
     /// One inference: the log chance of each symbol in each slot of the sentence `chars`, in the work
     /// space. It allocates nothing. A sentence with too many slots for the work space is an error.
-    pub fn infer(&mut self, chars: &[char]) -> Result<&[f32], String> {
+    pub fn infer(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
         let model = &*self.model;
         let Work { stack: work, ids, edges, x, hidden, scores, .. } = &mut self.work;
         let id = |c: &char| model.characters.get(c).copied().unwrap_or(BLANK);
         let width = |c: &char| if id(c) == BLANK { 1 } else { slots(*c) };
         let total: usize = chars.iter().map(width).sum();
         if total > MAX_SLOTS {
-            return Err(format!(
-                "a sentence of {} characters is too long for the G2P",
-                chars.len()
-            ));
+            return Err(TooLarge);
         }
         ids.clear();
         ids.extend(chars.iter().map(id));

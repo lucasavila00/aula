@@ -59,7 +59,7 @@ paragraph`the bank owes more than it holds.`({ sources: [REPORT], paragraphPause
 
 The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space.
 
-A sentence has at most 22 spoken words and at most 250 sounds and marks, for every voice (`sentence-too-long`). A sentence of long words can be too long with fewer than 22 words. Write it as two sentences: aula never cuts a sentence.
+A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
 Write math as words in `say`, and draw the formula with `m.MathTex`. A `say` with LaTeX is an error.
 

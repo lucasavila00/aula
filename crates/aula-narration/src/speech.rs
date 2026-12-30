@@ -155,11 +155,11 @@ struct Read {
     call: Call,
 }
 
-/// The number of `phonemes`, the phonemes of a sentence, when they are more than one call of the
-/// model takes ([`MAX_CALL_PHONEMES`]).
-pub(crate) fn over_limit(phonemes: &str) -> Option<usize> {
+/// The error of the sentence `text` when `phonemes`, those that the voice knows, are more than one call of the model takes
+/// ([`MAX_CALL_PHONEMES`]).
+pub(crate) fn over_limit(text: &str, phonemes: &str) -> Option<Diagnostic> {
     let count = phonemes.chars().count();
-    (count > MAX_CALL_PHONEMES).then_some(count)
+    (count > MAX_CALL_PHONEMES).then(|| crate::text::sentence_too_long(text, &count.to_string()))
 }
 
 /// What the model reads of `sentence`, or `NoPhonemes` or `NoSpoken`. A sentence that is too long for one call of the model
@@ -170,10 +170,8 @@ fn read(
 ) -> Result<Result<Read, SentenceTime>, Diagnostic> {
     let text = sentence.words.join(" ");
     let (call, phonemes) = Call::of(&reader.read(&text)?);
-    if let Some(count) = over_limit(&phonemes) {
-        let written = crate::lexicon::written_words(&text);
-        let written = aula_timing::words(&written);
-        return Err(crate::text::too_many_phonemes(&written, count));
+    if let Some(error) = over_limit(&text, &phonemes) {
+        return Err(error);
     }
     if phonemes.is_empty() {
         return Ok(Err(SentenceTime::NoPhonemes));
@@ -368,6 +366,8 @@ pub fn token_batches(
 mod tests {
     use super::*;
 
+    use aula_voice_g2p::neural::TooLarge;
+
     use crate::lexicon::FrontEnd;
     use crate::text::G2p;
 
@@ -375,7 +375,7 @@ mod tests {
     struct Letters;
 
     impl G2p for Letters {
-        fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
+        fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
             let words = text.chars().map(|c| u32::from(c != ' ')).collect();
             Ok(Reading { phonemes: text.to_lowercase(), text: text.into(), words, guesses: vec![] })
         }
@@ -441,7 +441,7 @@ mod tests {
         assert_eq!(error.code.as_deref(), Some("sentence-too-long"));
         assert_eq!(
             error.message,
-            "this sentence is too long to narrate: \"a word word word word word word word…\" has 252 sounds and marks; a sentence has at most 250 sounds and marks"
+            "this sentence is too long to narrate: \"a word word word word word word word…\" has 252 sounds and marks in 51 words; a sentence has at most 250 sounds and marks"
         );
     }
 

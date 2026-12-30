@@ -12,7 +12,6 @@
 //! | `chapters` | The steps of the work on a chapter: what each one takes and gives |
 //! | `cue` | The sentences of a cue one after the other, with their pauses |
 //! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
-//! | `sentences` | The longest sentence for each voice |
 //! | `voice` | The voices of aula in native code: their models, and the speech of a sentence with its file |
 //!
 //! It is a separate crate because the `aula` program and the git + build server of aula-cloud use it, and that server does
@@ -30,7 +29,6 @@ pub mod cue;
 pub mod lexicon;
 mod say;
 pub mod script;
-pub mod sentences;
 pub mod speech;
 pub mod stored;
 pub mod text;

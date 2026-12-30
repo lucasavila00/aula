@@ -73,7 +73,7 @@ export default AulaChapter({
           s.play(m.FadeIn(rule, { shift: [-1.5, 0] }), { runTime: 0.8 });
         },
       ),
-      say`One rule says that a sentence has at most twenty-two words.`,
+      say`One rule says that a sentence has at most two hundred and fifty sounds.`,
       show`the ruler moves down behind the rows; the third row is longer than the ruler, and a red cross comes up at its end``90%`(
         (s) => {
           s.play(m.Wait(0.5));

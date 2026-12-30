@@ -21,10 +21,6 @@ use aula_contract::{
     Dollars, Gender, NarrationLanguage, PinnedFile, PlayerVoice, ServerVoice, ServerVoices,
 };
 
-/// The most words of one sentence, for each voice (ADR 22). The model of a speech server can have a limit, for example 200
-/// tokens, with 9 tokens for the longest word. A voice of aula has none.
-pub const SENTENCE_WORDS: usize = 22;
-
 /// A narration language: its enum value, the ISO 639-2 code of its subtitle track in an MP4, and the id
 /// of its default voice.
 #[derive(Clone, Copy, Debug)]
