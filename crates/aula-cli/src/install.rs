@@ -6,9 +6,8 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use aula_contract::INSTALL_COMMAND;
 use aula_diagnostic::Diagnostic;
-use aula_runtime::{Disk, Files, Kind, TSCONFIG};
+use aula_runtime::{Disk, Files, INSTALL_COMMAND, Kind, TSCONFIG};
 
 /// The disk, with the umask of the person.
 const DISK: Disk = Disk { umask: 0 };

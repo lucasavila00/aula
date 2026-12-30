@@ -1,6 +1,6 @@
 //! The file of a final sound: Opus packets, one after the other, with no header and no container.
 //!
-//! The sound has one channel and [`RATE`] samples a second. Each packet has 20 ms ([`PACKET`]), and the bitrate is constant, so
+//! The sound has one channel and [`SAMPLE_RATE`] samples a second. Each packet has 20 ms ([`PACKET`]), and the bitrate is constant, so
 //! each packet has [`BYTES`] bytes: packet `n` starts at byte `n × BYTES`. No index is necessary.
 //!
 //! An Opus encoder delays the sound: the first [`LEAD`] decoded samples are not of the sound (the pre-skip). So packet `n` has
@@ -19,7 +19,7 @@
 
 use kodecs_opus::{Application, Encoder, Error, Mapping};
 
-use crate::music::RATE;
+use aula_timing::SAMPLE_RATE;
 
 /// The bits of a second of a final sound.
 const BITRATE: u32 = 96_000;
@@ -28,7 +28,7 @@ pub const SECOND: u32 = BITRATE / 8;
 /// The packets in a second.
 const PACKETS: u32 = 50;
 /// The samples of a packet.
-pub const PACKET: usize = RATE as usize / PACKETS as usize;
+pub const PACKET: usize = SAMPLE_RATE as usize / PACKETS as usize;
 /// The bytes of a packet.
 pub const BYTES: usize = (SECOND / PACKETS) as usize;
 /// The decoded samples before the first sample of the sound.
@@ -46,7 +46,7 @@ pub fn packets(samples: usize) -> usize {
 /// The bytes of the file of `samples`.
 pub fn encode(samples: &[f32]) -> Result<Vec<u8>, String> {
     let fail = |error| format!("the sound cannot be encoded: {error}");
-    let mut encoder = Encoder::new(RATE as u32, 1, Application::Audio).map_err(fail)?;
+    let mut encoder = Encoder::new(SAMPLE_RATE as u32, 1, Application::Audio).map_err(fail)?;
     encoder.set_bitrate(BITRATE).map_err(fail)?;
     let count = packets(samples.len());
     let mut input: Vec<f32> = samples.iter().map(|sample| sample.clamp(-1.0, 1.0)).collect();
@@ -104,7 +104,7 @@ impl Decoder {
     /// A decoder that has read no packet.
     pub fn new() -> Result<Decoder, String> {
         let mono = Mapping::family0(1).map_err(wrong)?;
-        kodecs_opus::Decoder::new(RATE as u32, &mono).map(Decoder).map_err(wrong)
+        kodecs_opus::Decoder::new(SAMPLE_RATE as u32, &mono).map(Decoder).map_err(wrong)
     }
 
     /// The samples of the next `packets`: [`PACKET`] for each one.
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn the_silence_of_a_sound_is_zeros() {
-        let second = RATE as usize;
+        let second = SAMPLE_RATE as usize;
         let tone = (0..second).map(|at| 0.3 * (at as f32 * 0.03).sin());
         let sound: Vec<f32> = tone.chain(std::iter::repeat_n(0.0, second)).collect();
         for sound in [&sound[second..], &sound] {

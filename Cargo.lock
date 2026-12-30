@@ -215,6 +215,7 @@ version = "0.1.0"
 dependencies = [
  "aula-script",
  "aula-sound",
+ "aula-timing",
  "aula-voice-tts",
 ]
 
@@ -264,7 +265,6 @@ name = "aula-cli"
 version = "0.1.0"
 dependencies = [
  "aula-command",
- "aula-contract",
  "aula-daemon",
  "aula-daemon-contract",
  "aula-diagnostic",
@@ -524,7 +524,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-mobject",
  "aula-project-rules",
- "aula-sound",
  "aula-timing",
  "aula-voices",
  "serde",

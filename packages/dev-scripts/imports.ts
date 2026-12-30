@@ -34,8 +34,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-browser-voice": {
-    why: "It is the voice in the browser: the model of aula-voice-tts as a WebAssembly module for the page. The page has the times of the video before the voice speaks, so each sentence must have exactly the samples of its place: aula-script cuts the sound of the model as the build does, and aula-sound gives it the rate of the video. It gets the phonemes from the build, so it needs no text model.",
-    imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-voice-tts"],
+    why: "It is the voice in the browser: the model of aula-voice-tts as a WebAssembly module for the page. The page has the times of the video before the voice speaks, so each sentence must have exactly the samples of its place: aula-script cuts the sound of the model as the build does, and aula-sound changes it to the rate of the video, which aula-timing has. It gets the phonemes from the build, so it needs no text model.",
+    imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-timing", "crates/aula-voice-tts"],
   },
   "crates/aula-caption": {
     why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
@@ -64,6 +64,18 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-script",
       "crates/aula-timing",
       "crates/aula-typescript",
+    ],
+  },
+  "crates/aula-cli": {
+    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, in the messages of aula-daemon-contract, so that each command runs in the same way. The same program is that daemon too, and its limits and the settings of the computer are in aula-daemon. A command in the process of the program itself must know the cores and the memory, and aula-machine asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
+    imports: [
+      "crates/aula-command",
+      "crates/aula-daemon",
+      "crates/aula-daemon-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-machine",
+      "crates/aula-project-rules",
+      "crates/aula-runtime",
     ],
   },
   "crates/aula-cloud-build": {
@@ -126,7 +138,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-export": {
-    why: "It plans the MP4 file of a video: what each frame shows, and the arguments of each ffmpeg. It starts from the times that a build saved, in the form of aula-contract, and makes the timeline of aula-timing from them. These times are in samples, and aula-sound has their rate. A person chooses with an option if the captions are a track, a file or a part of the picture, and aula-command has this option. aula-caption makes the text of the captions and draws them. A track of captions has a code for its language, which is in the table of the languages of aula-voices. A clip must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. The output path starts at the folder of the command: aula-project-rules makes it absolute, and a path that is not of an MP4 file is a problem of aula-diagnostic. It draws no scene and runs no chapter.",
+    why: "It plans the MP4 file of a video: what each frame shows, and the arguments of each ffmpeg. It starts from the times that a build saved, in the form of aula-contract, and makes the timeline of aula-timing from them. A person chooses with an option if the captions are a track, a file or a part of the picture, and aula-command has this option. aula-caption makes the text of the captions and draws them. A track of captions has a code for its language, which is in the table of the languages of aula-voices. A clip must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. The output path starts at the folder of the command: aula-project-rules makes it absolute, and a path that is not of an MP4 file is a problem of aula-diagnostic. It draws no scene and runs no chapter.",
     imports: [
       "crates/aula-caption",
       "crates/aula-command",
@@ -134,7 +146,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-diagnostic",
       "crates/aula-mobject",
       "crates/aula-project-rules",
-      "crates/aula-sound",
       "crates/aula-timing",
       "crates/aula-voices",
     ],
@@ -171,6 +182,23 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is the list of the tracks of aula's music, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form. An instrument must have the rate and the length of its track: aula-sound has these numbers, because the mix needs them too, and aula-media reads the file. The mix gets samples and also runs in the page, so aula-sound must not know the files, and this list is a crate of its own. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
     imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-media", "crates/aula-sound"],
     tests: ["crates/aula-voices"],
+  },
+  "crates/aula-narration": {
+    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words and reads the IPA of an author. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input and reads their answer, so it needs their forms, and the caller runs them. aula-voices has the limit of a sentence, and the voice whose version is in the name of a stored speech. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages, a sentence and the start of a stored speech are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line (aula-diagnostic). The loaded project is in JavaScript and gives the text, so aula-typescript writes the types. The tests speak with the real models from aula's host (aula-cdn), and mix the speech with the tracks of aula-music-library.",
+    imports: [
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-media",
+      "crates/aula-script",
+      "crates/aula-sound",
+      "crates/aula-spoken",
+      "crates/aula-timing",
+      "crates/aula-typescript",
+      "crates/aula-voice-g2p",
+      "crates/aula-voice-tts",
+      "crates/aula-voices",
+    ],
+    tests: ["crates/aula-cdn", "crates/aula-music-library"],
   },
   "crates/aula-project-rules": {
     why: "It says what is right in a project: the fields of its `aula.json`, the link id of each video, and the files that its code can import. aula-contract has the form of `aula.json`, because a host of the videos reads this file too. A mistake is a problem at its line, so it is a report of aula-diagnostic. The code can import a picture, a clip or a font, and aula-media knows these files by their names. The JavaScript that loads the project gets the list of its modules, so aula-typescript writes the type of this list. Each command on a project needs these rules, also one that makes no site, no sound and no picture, so it knows none of these.",

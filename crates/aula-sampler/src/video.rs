@@ -149,7 +149,8 @@ impl Video {
 #[cfg(test)]
 mod tests {
     use aula_sound::mix::{ChapterMix, Part, join};
-    use aula_sound::music::{Chapter, Ducks, RATE, Span, SpanKind, TRACKS};
+    use aula_sound::music::{Chapter, Ducks, Span, SpanKind, TRACKS};
+    use aula_timing::SAMPLE_RATE;
     use serde_json::{Value, json};
 
     use super::*;
@@ -185,7 +186,7 @@ mod tests {
         let stems = (0..4).map(stem).collect();
         let bed = Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).unwrap();
         video.saved.bed(bed.clone());
-        video.saved.rate(RATE as u32).unwrap();
+        video.saved.rate(SAMPLE_RATE as u32).unwrap();
         // The sound waits for the scene, which has 1 byte.
         for request in video.saved.plan().start {
             video.saved.put(request.id, &[0]).unwrap();
@@ -197,7 +198,7 @@ mod tests {
         // The sound of the export: each chapter has its own times.
         let mix = |(index, spans, lights): (u32, Vec<Span>, Vec<Span>)| {
             let chapter = Chapter {
-                sample_rate: RATE,
+                sample_rate: SAMPLE_RATE,
                 length: SAMPLES,
                 index,
                 count: 2,

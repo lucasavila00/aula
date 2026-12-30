@@ -12,13 +12,11 @@ use aula_narration::speech::{Call, Frames, Said, speak};
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_sound::loudness::levels;
 use aula_sound::mix::{ChapterMix, Sound};
-use aula_sound::music::{
-    BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, RATE, Span, SpanKind, Take, Voice,
-};
+use aula_sound::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Take, Voice};
 use aula_sound::resample::resampled;
 use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
-use aula_timing::{Clock, FPS};
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_tts::Engine;
 use aula_voices::voice_files;
 use serde_json::{Value, json};
@@ -51,7 +49,7 @@ fn filtered(samples: &[f64], b: [f64; 3], a: [f64; 2]) -> Vec<f64> {
 /// 100 ms, a gate at -70 LUFS and a gate 10 LU under the mean.
 fn loudness(samples: &[f32]) -> f64 {
     let samples: Vec<f64> = samples.iter().map(|&x| x.into()).collect();
-    let (k, q) = ((PI * 1681.974450955533 / RATE).tan(), 0.7071752369554196);
+    let (k, q) = ((PI * 1681.974450955533 / SAMPLE_RATE).tan(), 0.7071752369554196);
     let high = 10f64.powf(3.999843853973347 / 20.0);
     let band = high.powf(0.4996667741545416);
     let a0 = 1.0 + k / q + k * k;
@@ -61,11 +59,11 @@ fn loudness(samples: &[f32]) -> f64 {
             .map(|b| b / a0),
         [2.0 * (k * k - 1.0), 1.0 - k / q + k * k].map(|a| a / a0),
     );
-    let (k, q) = ((PI * 38.13547087602444 / RATE).tan(), 0.5003270373238773);
+    let (k, q) = ((PI * 38.13547087602444 / SAMPLE_RATE).tan(), 0.5003270373238773);
     let a0 = 1.0 + k / q + k * k;
     let a = [2.0 * (k * k - 1.0), 1.0 - k / q + k * k].map(|a| a / a0);
     let weighted = filtered(&shelf, [1.0, -2.0, 1.0], a);
-    let (block, step) = ((0.4 * RATE) as usize, (0.1 * RATE) as usize);
+    let (block, step) = ((0.4 * SAMPLE_RATE) as usize, (0.1 * SAMPLE_RATE) as usize);
     let powers = weighted.windows(block).step_by(step);
     let powers = powers.map(|w| w.iter().map(|x| x * x).sum::<f64>() / block as f64);
     let lufs = |power: f64| -0.691 + 10.0 * power.log10();
@@ -151,13 +149,13 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
         spoken: None,
     };
     let spoken: Vec<_> = speeches.iter().map(spoken).collect();
-    let narration = narration(&cues, &spoken, RATE).unwrap();
+    let narration = narration(&cues, &spoken, SAMPLE_RATE).unwrap();
     let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
         CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
     };
     ChapterTimeline {
-        clock: Clock { rate: RATE, fps: FPS },
+        clock: Clock { rate: SAMPLE_RATE, fps: FPS },
         samples: narration.end_frame,
         frames: 0,
         cues: narration.cues.iter().map(place).collect(),
@@ -231,7 +229,8 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     silent.cues.iter_mut().for_each(|cue| cue.pieces.clear());
     let beds = aula_music_library::TRACKS.map(|track| (track.id, bed(track.id)));
     // The sound of each paragraph, with no margin: the bed is low under the margins too, but they are not voice.
-    let (lead, trail) = ((LEAD_MARGIN * RATE) as usize, (TRAIL_MARGIN * RATE) as usize);
+    let (lead, trail) =
+        ((LEAD_MARGIN * SAMPLE_RATE) as usize, (TRAIL_MARGIN * SAMPLE_RATE) as usize);
     let spans: Vec<_> =
         drawn.cues.iter().map(|cue| cue.at as usize..(cue.at + cue.samples) as usize).collect();
     let said = |samples: &[f32]| -> Vec<f32> {
@@ -264,7 +263,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
                 Levels {
                     under: voice - loudness(&said(&ducked)),
                     // The first 2 seconds are the crossfade.
-                    full: voice - loudness(&full[2 * RATE as usize..narration.len()]),
+                    full: voice - loudness(&full[2 * SAMPLE_RATE as usize..narration.len()]),
                     swell: heading - between[between.len() / 2],
                 }
             });
@@ -298,7 +297,7 @@ fn pass(samples: &[f64], hz: f64, high: bool) -> Vec<f64> {
 /// `samples` at [`BAND_RATE`]. The music has no sound above it. The slope of a filter depends on the rate, and the measures of
 /// the bands are those of this rate.
 fn measured(samples: &[f32]) -> Vec<f32> {
-    resampled(samples.to_vec(), RATE as u32, BAND_RATE as u32).unwrap()
+    resampled(samples.to_vec(), SAMPLE_RATE as u32, BAND_RATE as u32).unwrap()
 }
 
 /// [`measured`] samples in the mids (500 to 2,000 Hz) or in the highs (over 4,800 Hz).
@@ -340,7 +339,7 @@ fn darker(samples: &[f32], db: f64) -> Vec<f32> {
     high.reverse();
     let cut = 1.0 - 10f64.powf(-db / 20.0);
     let dark = own.iter().zip(high).map(|(x, high)| (x - high * cut) as f32).collect();
-    resampled(dark, BAND_RATE as u32, RATE as u32).unwrap()
+    resampled(dark, BAND_RATE as u32, SAMPLE_RATE as u32).unwrap()
 }
 
 /// The music under a voice of each language, and under the same voice with lower highs. The music is a loop of 30 s or more
@@ -364,15 +363,15 @@ fn no_band_of_the_music_is_near_the_voice() {
         let dark = darker(&speech, 3.0);
         for (track, bed) in &beds {
             let music = |speech: &[f32]| {
-                let length = 40 * RATE as u32;
+                let length = 40 * SAMPLE_RATE as u32;
                 let (samples, levels) = (speech.len() as u32, levels(speech));
                 let span = Span { start: 0, end: length, kind: SpanKind::Speech };
                 let voices = vec![Voice { at: 0, samples, levels }];
                 let (spans, lights) = (vec![span], vec![]);
-                let (index, count, sample_rate) = (4, 8, RATE);
+                let (index, count, sample_rate) = (4, 8, SAMPLE_RATE);
                 let chapter = Chapter { sample_rate, length, index, count, spans, lights, voices };
                 // The first 2 seconds are the crossfade.
-                bed.chapter(&chapter).unwrap()[2 * RATE as usize..].to_vec()
+                bed.chapter(&chapter).unwrap()[2 * SAMPLE_RATE as usize..].to_vec()
             };
             let (under, under_dark) = (music(&speech), music(&dark));
             let distances = [
@@ -421,7 +420,7 @@ fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
     let sounds = sounds.map(|(cue, one)| Sound { at: cue.at as u32, samples: &one.samples });
     let mix = music.mix(&sounds.collect::<Vec<_>>()).unwrap();
     let peak = true_peak(&mix);
-    println!("{:.1} s, {:.1} LUFS, {peak:.2} dBTP", mix.len() as f64 / RATE, loudness(&mix));
-    assert!(mix.len() as f64 > 15.0 * RATE);
+    println!("{:.1} s, {:.1} LUFS, {peak:.2} dBTP", mix.len() as f64 / SAMPLE_RATE, loudness(&mix));
+    assert!(mix.len() as f64 > 15.0 * SAMPLE_RATE);
     assert!(peak <= -1.0, "{peak} dBTP");
 }

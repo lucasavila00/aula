@@ -13,20 +13,20 @@ use std::f64::consts::FRAC_1_SQRT_2;
 
 use aula_kernels::{Biquad, Filter, Shape, decibels};
 
-use crate::music::RATE;
+use aula_timing::SAMPLE_RATE;
 
-/// The first stage of the K-weighting at [`RATE`]: a high shelf. The coefficients of both stages
+/// The first stage of the K-weighting at [`SAMPLE_RATE`]: a high shelf. The coefficients of both stages
 /// come from the analog prototype of BS.1770, as in libebur128.
 const SHELF: Biquad = Biquad {
     b: [1.535_124_859_586_970_2, -2.691_696_189_406_380_7, 1.198_392_810_852_85],
     a: [-1.690_659_293_182_410_3, 0.732_480_774_215_850_1],
 };
-/// The second stage of the K-weighting at [`RATE`]: a high-pass.
+/// The second stage of the K-weighting at [`SAMPLE_RATE`]: a high-pass.
 const HIGH_PASS: Biquad =
     Biquad { b: [1.0, -2.0, 1.0], a: [-1.990_047_454_833_979_7, 0.990_072_250_366_209_9] };
 
 /// The samples between the starts of two blocks: 100 ms.
-const STEP: usize = (RATE / 10.0) as usize;
+const STEP: usize = (SAMPLE_RATE / 10.0) as usize;
 /// The steps of a block: 400 ms.
 const STEPS: usize = 4;
 /// The loudness of the mean square 1, in LUFS.
@@ -35,7 +35,7 @@ const OFFSET: f64 = -0.691;
 const GATE: f64 = -70.0;
 
 /// The samples of a piece of a speech, for its typical level: 20 ms.
-const PIECE: usize = (RATE / 50.0) as usize;
+const PIECE: usize = (SAMPLE_RATE / 50.0) as usize;
 /// A piece of a speech with less than this part of its mean power is a pause: 20 dB under it.
 const PAUSE: f64 = 0.01;
 /// The lowest level of a band under the loudness, in decibels.
@@ -56,16 +56,16 @@ pub struct Levels {
 /// highs, over 4,800 Hz. A band is a sound that goes two times through its filters.
 ///
 /// The numbers of the highs give the curve that a Butterworth filter at 4,800 Hz has at 24,000 samples a second: it is
-/// steeper than one at [`RATE`], and [`crate::music::BAND_UNDER_VOICE`] comes from it.
+/// steeper than one at [`SAMPLE_RATE`], and [`crate::music::BAND_UNDER_VOICE`] comes from it.
 pub(crate) fn bands() -> [Vec<Biquad>; 2] {
-    let filter = |shape, hz| Biquad::new(shape, hz, RATE);
+    let filter = |shape, hz| Biquad::new(shape, hz, SAMPLE_RATE);
     let (above, below) =
         (Shape::HighPass { q: FRAC_1_SQRT_2 }, Shape::LowPass { q: FRAC_1_SQRT_2 });
     let highs = filter(Shape::HighPass { q: 0.78 }, 5_250.0);
     [vec![filter(above, 500.0), filter(below, 2_000.0)], vec![highs]]
 }
 
-/// The [`Levels`] of mono `samples` at [`RATE`].
+/// The [`Levels`] of mono `samples` at [`SAMPLE_RATE`].
 ///
 /// The typical level of a band is the median of its pieces of 20 ms, without the pauses. The mean is no measure of how near
 /// the music is: the few loud "s" sounds of a voice are nearly all of the power of its highs.
@@ -99,7 +99,7 @@ pub(crate) fn mean_decibels(power: f64) -> f64 {
     power_decibels(power.max(1e-14))
 }
 
-/// The integrated loudness of mono `samples` at [`RATE`], in LUFS. Minus infinity when no block of
+/// The integrated loudness of mono `samples` at [`SAMPLE_RATE`], in LUFS. Minus infinity when no block of
 /// 400 ms is over −70 LUFS.
 pub fn loudness(samples: &[f32]) -> f64 {
     let (mut shelf, mut high_pass) = (Filter::new(SHELF), Filter::new(HIGH_PASS));

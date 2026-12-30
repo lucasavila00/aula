@@ -16,7 +16,7 @@ use aula_export::plan::{
     export_sync, heard_clips, mp4_file, sound_args,
 };
 use aula_sound::mix::{Part, join};
-use aula_sound::music;
+use aula_timing::SAMPLE_RATE;
 use cached_dag::{both, in_order};
 use serde::Serialize;
 
@@ -242,7 +242,7 @@ impl SoundToEncode {
             let parts = sounds.iter().map(|(samples, length)| Part { samples, length: *length });
             join(&parts.collect::<Vec<_>>())
         };
-        write(&*folder.files, Path::new(wav), &aula_media::float_wav(&sound, music::RATE as u32))?;
+        write(&*folder.files, Path::new(wav), &aula_media::float_wav(&sound, SAMPLE_RATE as u32))?;
         drop(sound);
         let path = folder.path.to_string_lossy();
         let mut with_sound = Vec::new();

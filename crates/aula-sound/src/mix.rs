@@ -110,10 +110,19 @@ pub fn join(parts: &[Part]) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::music::{Mix, RATE, Span, SpanKind, Stem, TAIL, Take};
+    use crate::music::{Mix, Span, SpanKind, Stem, TAIL, Take};
+    use aula_timing::SAMPLE_RATE;
 
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, index, count, spans, lights: vec![], voices: vec![] }
+        Chapter {
+            sample_rate: SAMPLE_RATE,
+            length,
+            index,
+            count,
+            spans,
+            lights: vec![],
+            voices: vec![],
+        }
     }
 
     fn bed() -> Bed {
@@ -155,7 +164,7 @@ mod tests {
         let mix = ChapterMix::new(&bed, &timeline).unwrap();
         let speech: Vec<f32> = (0..100).map(|i| i as f32 / 200.0).collect();
         let out = mix.mix(&[Sound { at: 50, samples: &speech }]).unwrap();
-        assert_eq!(out.len(), 300 + (TAIL * RATE) as usize);
+        assert_eq!(out.len(), 300 + (TAIL * SAMPLE_RATE) as usize);
         for (n, value) in out.iter().enumerate() {
             let sum = if (50..150).contains(&n) { music[n] + speech[n - 50] } else { music[n] };
             let want = sum * decibels(GAIN_DB) as f32;

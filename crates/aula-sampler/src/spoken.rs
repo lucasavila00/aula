@@ -14,8 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
+use aula_sound::music::{Bed, Channel, Chapter, SpanKind, Voice, lights, spans};
 use aula_sound::resample::Resampler;
+use aula_timing::SAMPLE_RATE;
 use aula_timing::timeline::{Piece, sound_start};
 
 /// A cue: the title, a heading or a paragraph.
@@ -204,7 +205,7 @@ impl Spoken {
         };
         let end = start + out.len();
         let begin = |chapter: usize| match self.starts.get(chapter) {
-            Some(&start) => sound_start(start as i64, RATE, rate.into(), speed) as usize,
+            Some(&start) => sound_start(start as i64, SAMPLE_RATE, rate.into(), speed) as usize,
             None => usize::MAX,
         };
         for index in 0..self.chapters.len() {
@@ -247,7 +248,7 @@ impl Spoken {
             levels: cue.levels,
         });
         Chapter {
-            sample_rate: RATE,
+            sample_rate: SAMPLE_RATE,
             length: chapter.samples as u32,
             index: index as u32,
             count: self.chapters.len() as u32,
@@ -386,10 +387,10 @@ mod tests {
         };
         let samples = samples as i64;
         let timeline = ChapterTimeline {
-            clock: Clock { rate: RATE, fps: FPS },
+            clock: Clock { rate: SAMPLE_RATE, fps: FPS },
             samples,
             frames: 0,
-            narration: Narration { sample_rate: RATE, end_frame: samples, cues: vec![] },
+            narration: Narration { sample_rate: SAMPLE_RATE, end_frame: samples, cues: vec![] },
             cues: cues.into_iter().map(place).collect(),
             clips: clips.into_iter().map(clip).collect(),
             moves: vec![],
@@ -419,10 +420,10 @@ mod tests {
         let mixes: Vec<_> = mixes.collect();
         let parts = mixes.iter().map(|(samples, length)| Part { samples, length: *length });
         let sound = join(&parts.collect::<Vec<_>>());
-        if f64::from(rate) == RATE {
+        if f64::from(rate) == SAMPLE_RATE {
             return sound;
         }
-        let resampler = Resampler::new(RATE as u32, rate).unwrap();
+        let resampler = Resampler::new(SAMPLE_RATE as u32, rate).unwrap();
         resampler.resample(&sound, 0, 0, resampler.length(sound.len()))
     }
 
