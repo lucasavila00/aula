@@ -484,7 +484,6 @@ name = "aula-engine"
 version = "0.1.0"
 dependencies = [
  "aula-caption",
- "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
@@ -492,7 +491,6 @@ dependencies = [
  "aula-narration",
  "aula-scene",
  "aula-script",
- "aula-site",
  "aula-stage",
  "aula-texture",
  "aula-timing",

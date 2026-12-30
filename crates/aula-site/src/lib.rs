@@ -5,7 +5,7 @@
 //! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
 //! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
 //! of two builds (`snapshot`), for aula-cloud. It has the modules of a project with the
-//! rules of its imports (`modules`). TypeScript has the types of a site and of the modules from this crate (`src/bin/typescript.rs`).
+//! rules of its imports (`modules`). TypeScript has the types of a site and of the modules, and the constants that a page or a build script reads, from this crate (`src/bin/typescript.rs`).
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
@@ -36,10 +36,9 @@ pub mod text_models;
 mod voices;
 
 use aula_contract::PinnedFile;
-pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
     PageData, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSourceVideo,
-    VIDEO_PAGE_MARK, View, content_type, escape_html, site_files,
+    VIDEO_PAGE_MARK, ViewName, content_type, escape_html, site_files,
 };
 pub use out::SiteRemoval;
 use serde::Serialize;
@@ -144,7 +143,7 @@ pub(crate) struct PagePath {
 pub(crate) struct SitePaths {
     /// The page of each playlist.
     pub playlists: Vec<PagePath>,
-    /// The page of each view of each video, in the order of `View::ALL`.
+    /// The page of each view of each video, in the order of `ViewName::ALL`.
     pub videos: Vec<Vec<PagePath>>,
     /// Each hosted file that the page can load, where it loads it from.
     pub hosted: Vec<HostedFile>,
@@ -186,7 +185,7 @@ pub(crate) fn site_paths(videos: &[String], options: &SiteOptions) -> SitePaths 
         playlists: options.playlists.iter().map(|id| page(id, "")).collect(),
         videos: videos
             .iter()
-            .map(|id| View::ALL.iter().map(|view| page(id, view.folder())).collect())
+            .map(|id| ViewName::ALL.iter().map(|view| page(id, view.folder())).collect())
             .collect(),
         hosted: options
             .hosted

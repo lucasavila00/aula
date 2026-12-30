@@ -2,7 +2,6 @@
 // complete default theme (`m.theme`), the part that a kit, a playlist and a video give
 // (`m.ThemePart`), the one rule that lays the parts over each other (`m.mergeTheme`), and the
 // check of a part.
-import { runDefaultVoice } from "./run-engine.ts";
 import {
   isAsset,
   notAsset,
@@ -10,6 +9,7 @@ import {
   type Diagnostic,
   type Lexicon,
   AulaError,
+  DEFAULT_VOICES,
   fault,
   runUserCode,
   TRACKS,
@@ -183,9 +183,7 @@ export const theme: Theme = {
     notice: false,
   },
   narration: {
-    get narrator() {
-      return runDefaultVoice("en");
-    },
+    narrator: DEFAULT_VOICES.en,
     paragraphPauseSeconds: 2.0,
     sentencePauseSeconds: 1.0,
     lexicon: {},

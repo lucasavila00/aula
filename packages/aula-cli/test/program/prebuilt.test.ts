@@ -297,7 +297,7 @@ test(
         "aula-npm/assets/sampler.wasm",
       ]),
     );
-    expect(await wrongHashes(new Map(named))).toEqual([]);
+    expect(wrongHashes(new Map(named))).toEqual([]);
     const page = String(copied.files.get(`site/${SHORT}/index.html`));
     expect(page).not.toContain("data-aula-voice");
     expect(page).not.toContain('"live":');

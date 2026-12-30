@@ -6,7 +6,7 @@
 // - `<root>/<playlist>/`: the page of a playlist of a library. It is the route of the player of a
 //   video: a playlist and a video share the one namespace of the ids, and the list of the site
 //   tells which one an id is (`useListPage` of library.tsx);
-// - `<root>/<video>/<path>` for each view of `VIEWS` (the engine, the one list of the views
+// - `<root>/<video>/<path>` for each view of `VIEWS` (crates/aula-site, the one list of the views
 //   and their paths, which `aula build` reads too): the player at `<video>/`, the
 //   article at `<video>/article/`, the slides at `<video>/slides/`. The data of each route is the name of its view. A view reads
 //   the loaded video, as the player does (#1283): no route reads a file of its own.
