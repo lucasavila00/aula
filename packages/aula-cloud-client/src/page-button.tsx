@@ -2,7 +2,7 @@
 // and "Copy link address" work (ADR 37).
 import type { Capabilities } from "@beff/diy";
 import { LinkButton, type LinkButtonProps } from "@cloudflare/kumo";
-import { pushLink, type Target, visitLink } from "aula-inertia/react";
+import { pushLink, type Target, visitLink } from "./inertia/react.tsx";
 
 import type { CloudDecl } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";

@@ -11,7 +11,7 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 
 import { Marked } from "./marked.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";

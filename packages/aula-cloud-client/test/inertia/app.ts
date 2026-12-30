@@ -1,6 +1,6 @@
 // The small app of the tests: parsers from `b.Object` of `@beff/client`, and from the runtypes that Beff
 // generates for an optional field.
-import { b } from "@beff/client";
+import { b, type BeffParser } from "@beff/client";
 import {
   AnyOfRuntype,
   buildParserFromRuntype,
@@ -10,7 +10,7 @@ import {
   TypeofRuntype,
 } from "@beff/client/runtime";
 
-import { type BeffParser, defineApp } from "../src/index.ts";
+import { defineApp } from "../../src/inertia/index.ts";
 
 const HomeProps = b.Object({ title: b.String() });
 const BranchProps = b.Object({ project: b.String(), branch: b.String() });

@@ -5,7 +5,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Collapsible, LayerCard, Text } from "@cloudflare/kumo";
 import { PlayIcon } from "@phosphor-icons/react";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 import { clockOf } from "aula-ui/clock";
 import { type ReactNode, useState } from "react";
 

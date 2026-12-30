@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
-import type { BodyOf } from "../src/index.ts";
+import type { BodyOf } from "../../src/inertia/index.ts";
 import {
   type Inertia,
   type InertiaCapability,
@@ -15,7 +15,7 @@ import {
   resolve,
   type InertiaRouter,
   useAction,
-} from "../src/react.tsx";
+} from "../../src/inertia/react.tsx";
 
 import { app } from "./app.ts";
 

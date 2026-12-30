@@ -1,7 +1,7 @@
 // The card General of the tab Settings of a project and of an organization: the name and the address. The server checks both: each
 // refusal shows at its field.
 import { Button, Text } from "@cloudflare/kumo";
-import type { useAction } from "aula-inertia/react";
+import type { useAction } from "./inertia/react.tsx";
 import { type FormEvent, useState } from "react";
 
 import { nameErrorsParser } from "./generated/contract.ts";

@@ -2,7 +2,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, Combobox, LayerDialog, Select } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "aula-inertia/react";
+import { useAction } from "./inertia/react.tsx";
 import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";

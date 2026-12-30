@@ -1,7 +1,7 @@
 // The crates and the workspace packages whose imports are right today, each with all that it can use. The boundary test
 // (test/boundary.test.ts) fails on every other use, and on a name here that nothing uses. A crate or a package with no
-// line is not checked: correct its imports, then add its line. A name is a folder: `aula-cli`, `aula-engine` and
-// `aula-inertia` are each a crate and a package. Add a name to a line only when the use belongs to the job of that
+// line is not checked: correct its imports, then add its line. A name is a folder: `aula-cli`, `aula-contract` and
+// `aula-engine` are each a crate and a package. Add a name to a line only when the use belongs to the job of that
 // crate or package. Each line needs its reason (`why`), and a line whose reason nobody can write does not go in.
 
 /** What one crate or package uses. */
@@ -382,14 +382,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["fixtures"],
   },
   "packages/aula-cloud-client": {
-    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-inertia gives a page its data and sends its actions. aula-ui gives it the parts that look the same in the player. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so bundle-tools makes them. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
-    imports: [
-      "packages/aula",
-      "packages/aula-contract",
-      "packages/aula-inertia",
-      "packages/aula-ui",
-      "packages/bundle-tools",
-    ],
+    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-ui gives it the parts that look the same in the player, and the one rule for a plain click on a link, which the links of Inertia need too. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so bundle-tools makes them. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
+    imports: ["packages/aula", "packages/aula-contract", "packages/aula-ui", "packages/bundle-tools"],
   },
   "packages/aula-contract": {
     why: "It is the TypeScript of the two contracts of Rust programs with web pages: that of aula with a host and with a page, and that of the server of aula-cloud with its web app. The two sides are separate programs, so neither can own the types. A record comes from the other program and can be wrong: the readers refuse it in one line. A failure that a caller handles is a value (`Either`), for bad JSON and for a promise that fails. The type is here because the web pages and the packages of the engine all need it, and this package needs none of them. It must not know the engine, because a host shows a player and draws no video.",
@@ -401,10 +395,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   },
   "packages/aula-homepage": {
     why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
-    imports: ["packages/aula-ui"],
-  },
-  "packages/aula-inertia": {
-    why: "It is the browser half of the Inertia protocol: it declares the pages and the actions of a web app one time, with their types, and gives React what follows a link and what sends an action. It is for any web app, so the pages come from the app that uses it, and it knows nothing of aula-cloud. A link goes to the next page with no new load only on a plain click, and not with a key held. aula-ui has the one rule for this click, because its own links need it too.",
     imports: ["packages/aula-ui"],
   },
   "packages/aula-method": {

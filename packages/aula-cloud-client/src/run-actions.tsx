@@ -2,7 +2,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, DropdownMenu } from "@cloudflare/kumo";
 import { ArrowLineUpIcon, type Icon, StopIcon } from "@phosphor-icons/react";
-import { useAction } from "aula-inertia/react";
+import { useAction } from "./inertia/react.tsx";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { RunRow } from "./generated/contract.ts";

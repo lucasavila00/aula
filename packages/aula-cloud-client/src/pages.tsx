@@ -8,7 +8,7 @@
 //
 // Each move between pages of the app is an Inertia visit (#2246), through the `inertia` capability
 // of the bag (capabilities.ts) that each page gets as its `capabilities` prop and passes down: a
-// `InertiaLink` of aula-inertia, a button that is a link (page-button.tsx), a row that is a link (link-row.tsx), `navigate`
+// `InertiaLink` of inertia/react.tsx, a button that is a link (page-button.tsx), a row that is a link (link-row.tsx), `navigate`
 // (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
@@ -16,7 +16,7 @@ import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
-import { InertiaLink, type Target, useAction } from "aula-inertia/react";
+import { InertiaLink, type Target, useAction } from "./inertia/react.tsx";
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
