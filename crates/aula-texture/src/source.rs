@@ -3,9 +3,8 @@
 
 use std::io::Cursor;
 
-use aula_scene::svg;
-
 use crate::level::Level;
+use crate::svg;
 
 /// A decoded picture file.
 pub enum Source {

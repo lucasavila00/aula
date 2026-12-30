@@ -493,6 +493,7 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
+ "aula-texture",
  "glob-match",
  "serde_json",
  "wit-bindgen",
@@ -678,7 +679,6 @@ dependencies = [
  "aula-mobject",
  "aula-stage",
  "flate2",
- "resvg",
  "sha2 0.10.9",
 ]
 
@@ -749,6 +749,7 @@ dependencies = [
  "image-webp",
  "jpeg-decoder",
  "png",
+ "resvg",
 ]
 
 [[package]]
