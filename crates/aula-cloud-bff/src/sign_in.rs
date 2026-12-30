@@ -56,7 +56,7 @@ struct Row {
     upstream: Vec<u8>,
     /// The seconds since the last yes.
     age: i64,
-    /// The issuer said no yes and no no some seconds ago. `true`: it was down. Another cause is in the settings of the
+    /// The issuer said no yes and no no some seconds ago. `true`: it was down. Another cause is in the config of the
     /// install.
     unknown: Option<bool>,
 }
@@ -151,7 +151,7 @@ impl Server {
         }
     }
 
-    /// The row of a sign-in at the issuer of the settings. One that nobody used for 90 days ended.
+    /// The row of a sign-in at the issuer of the config. One that nobody used for 90 days ended.
     async fn sign_in(
         &self,
         database: impl PgExecutor<'_>,
@@ -191,7 +191,7 @@ impl Server {
         code: String,
         pending: Pending,
     ) -> Result<Result<Started, Refused>, Failure> {
-        let settings = &self.config;
+        let config = &self.config;
         let tokens = match Issuer::discover(self).await?.tokens(code, pending).await? {
             Ok(tokens) => tokens,
             Err(refused) => return Ok(Err(refused)),
@@ -199,17 +199,17 @@ impl Server {
         let Some(upstream) = tokens.refresh else {
             return Ok(Err(Refused(format!(
                 "{} gave no refresh token: turn on the refresh tokens of the client {}",
-                settings.oidc_issuer_url, settings.oidc_client_id
+                config.oidc_issuer_url, config.oidc_client_id
             ))));
         };
         let person = tokens.person;
         let Some(email) = person.email else {
             return Ok(Err(Refused(format!(
                 "{} gave no email for this person: give the person an email, and put the claim email in the ID token of the client {}",
-                settings.oidc_issuer_url, settings.oidc_client_id
+                config.oidc_issuer_url, config.oidc_client_id
             ))));
         };
-        let secret = &settings.token_signing_secret;
+        let secret = &config.token_signing_secret;
         Ok(Ok(Started {
             upstream: sealed::seal(secret, Use::Refresh, &person.subject, upstream.as_bytes())?,
             subject: person.subject,

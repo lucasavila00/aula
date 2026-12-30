@@ -82,7 +82,7 @@ pub enum Answer {
     No(String),
     /// The issuer did not say yes or no: it is down or busy, or another server answered in its place.
     Down(String),
-    /// The issuer refuses the app, or does not understand it: the config of the install are wrong.
+    /// The issuer refuses the app, or does not understand it: the config of the install is wrong.
     Failed(String),
 }
 

@@ -12,4 +12,6 @@ After the update:
 | `aula-cloud-bff.jsonc` | Remove `autoJoinOrg`, `canCreateOrgs`, `agentSetups` and `limits`. |
 | `aula-cloud-git-build.jsonc` | Remove `appUrl`, `videoLanguage`, `s3`, `limits.maxProjectMediaMegabytes` and `limits.maxFileMegabytes`. |
 
+If your install had no `seedOrg`, write the address of the organization that it has now. Another address makes a second, empty organization. The person of `orgAdminEmail` becomes a member of the organization at their next sign-in.
+
 Then open **Installation settings** in the menu of your profile. It starts with the values of the example files, nobody joins an organization at the sign-in, and only the server makes organizations. If your install had other values, set them there.

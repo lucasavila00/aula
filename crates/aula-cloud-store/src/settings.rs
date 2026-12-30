@@ -1,7 +1,7 @@
 //! The settings of the install that an admin changes on the page Installation settings: the row of the table `settings`.
 //!
-//! Each server keeps them in its memory ([`Kept`]) and reads them again each minute. A request takes them one time, so it never
-//! sees a part of a change.
+//! Each server keeps them in its memory ([`Kept`]) and reads them again each minute. A read of them gives all of
+//! the settings of one moment, so it never sees a part of a change.
 
 use std::num::NonZeroU32;
 use std::sync::{Arc, PoisonError, RwLock};

@@ -50,10 +50,11 @@
 // The macros of `records` name the types of this crate by its name: sqlx takes no `$crate` in a query.
 extern crate self as aula_cloud_store;
 
+use std::time::Duration;
+
 use std::error::Error;
 
 use sqlx::PgPool;
-use tokio::time::Instant;
 use url::Url;
 
 pub mod activity;
@@ -81,8 +82,9 @@ mod time;
 use crate::bucket::{Bucket, Key, Place};
 pub use crate::secrets::{random, random_bytes};
 use crate::settings::Kept;
+pub use crate::start::LONGEST;
 pub use crate::start::Refused;
-use crate::start::{LONGEST, wait};
+use crate::start::wait;
 pub use crate::time::{iso, time_of};
 
 /// An error of the store. `aula_diagnostic::causes` gives its text with its causes.
@@ -106,20 +108,24 @@ pub struct Store {
 /// It is wrong, or it did not open in this time.
 pub async fn open_database(url: &Url, password: &str) -> Result<PgPool, Failure> {
     let what = format!("the database {url}");
-    wait(&what, Instant::now() + LONGEST, async || database::open(url, password).await).await
+    wait(&what, LONGEST, async || database::open(url, password).await).await
 }
 
 impl Store {
-    /// The store of `database`, after it opens the bucket. It waits for the bucket, for 5 minutes at most.
+    /// The store of `database`, after it opens the bucket. It waits for the bucket, for the time `longest` at most.
     ///
     /// # Errors
     ///
     /// The bucket is wrong, or it did not open in this time.
-    pub async fn open(database: PgPool, s3: &Place, key: &Key) -> Result<Self, Failure> {
+    pub async fn open(
+        database: PgPool,
+        s3: &Place,
+        key: &Key,
+        longest: Duration,
+    ) -> Result<Self, Failure> {
         let server = s3.endpoint_url.as_str().trim_end_matches('/');
         let what = format!("the S3 bucket {} at {server}", s3.bucket_name);
-        let end = Instant::now() + LONGEST;
-        let bucket = wait(&what, end, async || Bucket::open(s3, key).await).await?;
+        let bucket = wait(&what, longest, async || Bucket::open(s3, key).await).await?;
         issue_link_ids::write(&database, &bucket).await?;
         let settings = Kept::open(&database).await?;
         Ok(Self { database, bucket, settings })

@@ -14,7 +14,7 @@ const MICROS: u64 = 1_000_000;
 const MOST: f64 = 1_000_000.0;
 
 /// An amount of US dollars, in whole millionths of a dollar. In JSON it is a number of dollars, for example `0.072`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
 #[serde(try_from = "f64", into = "f64")]
 #[ts(type = "number")]
 pub struct Dollars {
@@ -54,6 +54,15 @@ impl Dollars {
         format!("${}.{:02}", cents / 100, cents % 100)
     }
 
+    /// The amount of a plain decimal number of dollars, or `None`.
+    #[must_use]
+    pub fn of_text(text: &str) -> Option<Self> {
+        // `f64` also reads `1e3`, `inf` and a sign.
+        let is_plain = text.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
+        let number = text.parse::<f64>().ok().filter(|_| is_plain)?;
+        Self::try_from(number).ok()
+    }
+
     /// The cost in `header`, the value of [`SPEECH_COST`] in an answer.
     ///
     /// # Errors
@@ -64,10 +73,7 @@ impl Dollars {
             return Err("the answer has no header Speech-Cost-Dollars".to_owned());
         };
         let text = String::from_utf8_lossy(header);
-        // `f64` also reads `1e3`, `inf` and a sign.
-        let is_plain = text.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
-        let number = text.parse::<f64>().ok().filter(|_| is_plain);
-        number.and_then(|number| Self::try_from(number).ok()).ok_or_else(|| {
+        Self::of_text(&text).ok_or_else(|| {
             format!("the header Speech-Cost-Dollars is \"{text}\", and not a number of dollars like 0.0041")
         })
     }

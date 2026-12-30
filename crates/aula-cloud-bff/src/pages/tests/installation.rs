@@ -1,12 +1,17 @@
 //! The settings of the installation, its admins and its activity (`docs/adr/65-two-access-levels.md`). Maria is the admin of
 //! the config file. Ana is an admin of `acme`, and Bruno is a member.
 
+use std::future::pending;
 use std::time::Duration;
 
+use aula_cloud_git_build::serve_until;
+use aula_cloud_s2s_contract::{CONTRACT, READ_FILE};
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
 
 use super::*;
-use crate::orgs::tests::MARIA;
+use crate::orgs::tests::{MARIA, address};
 
 const SETTINGS: &str = "/-/settings";
 const ADMINS: &str = "/-/settings/admins";
@@ -134,12 +139,12 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
         install.log_rows().await,
         [
             of_maria(
-                "changed the setting “ways to connect an agent” from Claude, Claude Team to Claude Team"
+                "changed the setting “Ways to connect” from Claude, then Claude Team to Claude Team"
             ),
-            of_maria("changed the setting “new people join” from ACME to none"),
-            of_maria("changed the setting “people make organizations” from no to yes"),
-            of_maria("changed the setting “tool calls of a person in one hour” from 1 to 2"),
-            of_maria("changed the setting “speech of a person in one day” from $10 to $12.5"),
+            of_maria("changed the setting “New people join” from ACME (acme) to No organization"),
+            of_maria("changed the setting “People can make organizations” from off to on"),
+            of_maria("changed the setting “Tool calls per hour” from 1 to 2"),
+            of_maria("changed the setting “Speech per day” from $10 to $12.5"),
         ]
     );
     install.installation_act("maria", "settings/save", &form).await;
@@ -243,6 +248,9 @@ async fn only_an_admin_of_the_installation_opens_its_pages_and_adds_or_removes_a
     assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     let nobody = install.installation_act("bruno", "admins/remove", &remove("nobody")).await;
     assert_eq!(nobody.0, StatusCode::NOT_FOUND);
+    // Ana is no admin of the installation: nothing changes, and the activity has no row.
+    let ana = install.installation_act("bruno", "admins/remove", &remove("ana")).await;
+    assert_eq!(ana.0, StatusCode::NOT_FOUND);
     assert_eq!(admins("maria").await.len(), 2);
     let home = (StatusCode::SEE_OTHER, json!("/"));
     assert_eq!(install.installation_act("bruno", "admins/remove", &remove("bruno")).await, home);
@@ -302,8 +310,67 @@ async fn the_activity_of_the_installation_is_in_pages() {
     assert_eq!(texts(&first).len(), 10);
     let next = first["activity"]["nextCursor"].as_str().unwrap();
     let (_, last) = install.page_of("maria", &format!("{ACTIVITY}?cursor={next}")).await;
-    let changed = |from: u32| {
-        format!("changed the setting “builds of a person in one hour” from {from} to {}", from + 1)
-    };
+    let changed =
+        |from: u32| format!("changed the setting “Builds per hour” from {from} to {}", from + 1);
     assert_eq!(texts(&last), [changed(11), changed(10)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_activity_says_which_of_two_organizations_with_one_name_new_people_join() {
+    let install = install().await;
+    assert!(install.server.create_org(&address("other"), "ACME", &ana()).await.unwrap());
+    let (_, props) = install.page_of("maria", SETTINGS).await;
+    let orgs = props["orgs"].as_array().unwrap();
+    let id = &orgs.iter().find(|org| org["address"] == "other").unwrap()["id"];
+    let form = with(&props["settings"], &json!({ "autoJoinOrg": id }));
+    install.installation_act("maria", "settings/save", &form).await;
+    let text = "changed the setting “New people join” from ACME (acme) to ACME (other)";
+    assert_eq!(install.log_rows().await, [(MARIA.to_owned(), text.to_owned())]);
+}
+
+/// The other bucket of the config does not exist.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_frontend_server_that_does_not_start_changes_no_config_of_the_git_and_build_server() {
+    let install = install().await;
+    let mut config = install.config();
+    config.s3.bucket_name = "not-there".to_owned();
+    let next = Server::open(config, web_app(install.folder.path(), OF_AULA));
+    assert!(timeout(Duration::from_secs(1), next).await.is_err());
+    let bucket = "SELECT s3_bucket_name FROM shared_config";
+    let database = &install.server.store.database;
+    let bucket: String = sqlx::query_scalar(bucket).fetch_one(database).await.unwrap();
+    assert_eq!(bucket, install.server.config.s3.bucket_name);
+}
+
+/// The request sends no body, so it never ends.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slow_request_does_not_keep_a_git_and_build_server_with_an_old_config() {
+    let install = install().await;
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let git = install.git_build.clone();
+    let checked = git.follow_git(None).await.unwrap();
+    let longest_stop = Duration::from_millis(500);
+    let mut runs = tokio::spawn(async move {
+        let every = Duration::from_millis(20);
+        let ended = serve_until(pending(), &git, checked, listener, every, longest_stop).await;
+        ended.map_err(|error| error.to_string())
+    });
+    let mut slow = TcpStream::connect(address).await.unwrap();
+    let (token, contract) = (&install.server.git.token, &install.server.git.contract);
+    let request = format!(
+        "POST {READ_FILE} HTTP/1.1\r\nHost: git\r\nAuthorization: Bearer {token}\r\n{CONTRACT}: {contract}\r\n\
+         Content-Type: application/json\r\nContent-Length: 9\r\n\r\n"
+    );
+    slow.write_all(request.as_bytes()).await.unwrap();
+    // It runs while the config is the same.
+    assert!(timeout(Duration::from_millis(200), &mut runs).await.is_err());
+
+    let mut config = install.config();
+    config.app_url = origin("http://films.test");
+    config.shared().write(&install.server.store.database).await.unwrap();
+    // It waits for the request, but not longer than `longest_stop`.
+    assert!(timeout(Duration::from_millis(300), &mut runs).await.is_err());
+    let ended = timeout(Duration::from_secs(5), runs).await.unwrap().unwrap();
+    assert!(ended.unwrap_err().starts_with("aula-cloud-bff has other values of appUrl"));
 }

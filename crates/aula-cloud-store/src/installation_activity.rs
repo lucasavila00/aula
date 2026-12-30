@@ -15,7 +15,7 @@ use crate::people::PersonId;
 pub enum InstallationAction {
     /// A new value of a setting.
     SettingChanged {
-        /// What people read of it, for example `speech of a person in one day`.
+        /// What people read of it, for example `Speech per day`.
         setting: String,
         /// The old value, for example `$10`.
         was: String,

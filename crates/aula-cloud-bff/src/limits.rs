@@ -3,7 +3,7 @@
 
 use std::fmt::Display;
 
-use aula_cloud_contract::{PlanPeriod, PlanUse};
+use aula_cloud_contract::{InstallationSetting, PlanPeriod, PlanUse};
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::settings::Settings;
@@ -13,9 +13,6 @@ use chrono::{DateTime, TimeDelta, Utc};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sign_in::Person;
-
-/// Where a person finds the value of a limit.
-const PLACE: &str = "The page Installation settings has this limit.";
 
 /// The most dollars for speech of one person in a period that ends now.
 struct SpeechLimit {
@@ -120,17 +117,18 @@ pub async fn no_speech(
     else {
         return Ok(None);
     };
-    let period = match limit.period {
-        PlanPeriod::Hour => "one hour",
-        PlanPeriod::Day => "one day",
-        PlanPeriod::Week => "one week",
+    let (period, setting) = match limit.period {
+        PlanPeriod::Hour => ("one hour", InstallationSetting::SpeechDollarsPerPersonPerHour),
+        PlanPeriod::Day => ("one day", InstallationSetting::SpeechDollarsPerPersonPerDay),
+        PlanPeriod::Week => ("one week", InstallationSetting::SpeechDollarsPerPersonPerWeek),
     };
     Ok(Some(format!(
-        "Speech limit reached: {} in {period}. {} used {}. Try again after {}. {PLACE}",
+        "Speech limit reached: {} in {period}. {} used {}. Try again after {}. {}",
         limit.most.for_person(),
         person.email,
         used.for_person(),
         minute(again),
+        setting.place(),
     )))
 }
 
@@ -166,8 +164,9 @@ pub async fn no_build(
     let after = (oldest + TimeDelta::hours(1)).format("%H:%M");
     let name = if builds.get() == 1 { "build" } else { "builds" };
     Ok(Some(format!(
-        "Build limit reached: {builds} {name} in one hour for {}. Try again after {after} UTC. {PLACE}",
-        person.email
+        "Build limit reached: {builds} {name} in one hour for {}. Try again after {after} UTC. {}",
+        person.email,
+        InstallationSetting::BuildsPerPersonPerHour.place()
     )))
 }
 
@@ -181,9 +180,10 @@ pub async fn count_call(
     if let Some(after) = over(server, "tool", &person.id, tools.get()).await? {
         let calls = if tools.get() == 1 { "MCP tool call" } else { "MCP tool calls" };
         return Ok(Err(format!(
-            "Tool call limit reached: {tools} {calls} in one hour for {}.\nTry again after {}. {PLACE}",
+            "Tool call limit reached: {tools} {calls} in one hour for {}.\nTry again after {}. {}",
             person.email,
-            after.format("%H:%M")
+            after.format("%H:%M"),
+            InstallationSetting::McpToolCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
@@ -199,9 +199,10 @@ pub async fn count_sentence(
     if let Some(after) = over(server, "sentence", &person.id, calls.get()).await? {
         let sentences = if calls.get() == 1 { "sentence" } else { "sentences" };
         return Ok(Err(format!(
-            "Sentence limit reached: {calls} {sentences} in one hour for {}. Try again after {}. {PLACE}",
+            "Sentence limit reached: {calls} {sentences} in one hour for {}. Try again after {}. {}",
             person.email,
             minute(after),
+            InstallationSetting::SpeechCallsPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))
@@ -217,9 +218,10 @@ pub async fn count_token(
     if let Some(after) = over(server, "token", &person.id, tokens.get()).await? {
         let write = if tokens.get() == 1 { "write token" } else { "write tokens" };
         return Ok(Err(format!(
-            "Token limit reached: {tokens} {write} in one hour for {}.\nTry again after {}. {PLACE}",
+            "Token limit reached: {tokens} {write} in one hour for {}.\nTry again after {}. {}",
             person.email,
-            after.format("%H:%M")
+            after.format("%H:%M"),
+            InstallationSetting::GitTokensPerPersonPerHour.place()
         )));
     }
     Ok(Ok(()))

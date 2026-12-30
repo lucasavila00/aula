@@ -72,19 +72,23 @@ impl Server {
         id: &str,
     ) -> Result<(), Reply> {
         let mut change = self.store.database.begin().await.map_err(Failure::from)?;
+        let email = sqlx::query_scalar!("SELECT email FROM people WHERE id = $1", id)
+            .fetch_optional(&mut *change)
+            .await
+            .map_err(Failure::from)?;
+        if email.is_some_and(|email| self.is_forced_installation_admin(&email)) {
+            let why = "The config of the server names this admin (installationAdminEmail).";
+            return Err(failure(StatusCode::FORBIDDEN, why));
+        }
         let email = sqlx::query_scalar!(
-            "UPDATE people SET installation_admin = FALSE WHERE id = $1 RETURNING email",
+            "UPDATE people SET installation_admin = FALSE WHERE id = $1 AND installation_admin RETURNING email",
             id,
         )
         .fetch_optional(&mut *change)
         .await
         .map_err(Failure::from)?;
         let email =
-            email.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such person"))?;
-        if self.is_forced_installation_admin(&email) {
-            let why = "The config of the server names this admin (installationAdminEmail).";
-            return Err(failure(StatusCode::FORBIDDEN, why));
-        }
+            email.ok_or_else(|| failure(StatusCode::NOT_FOUND, "there is no such admin"))?;
         let action = InstallationAction::AdminRemoved { email };
         record(&mut change, &by.person.id, &action).await.map_err(Failure::from)?;
         change.commit().await.map_err(Failure::from)?;

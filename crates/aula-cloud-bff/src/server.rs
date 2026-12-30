@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::{Store, database, open_database};
+use aula_cloud_store::{LONGEST, Store, database, open_database};
 use aula_diagnostic::causes;
 use axum::Router;
 use axum::extract::Request;
@@ -51,8 +51,7 @@ impl Server {
     /// The server of `config`, after it put the files of `web_app` in the bucket. It starts also when the git + build server does not answer.
     pub async fn open(config: Config, web_app: web_app::WebApp) -> Result<Arc<Self>, Failure> {
         let database = open_database(&config.database_url, &config.secrets.password).await?;
-        config.shared().write(&database).await?;
-        let store = Store::open(database, &config.s3, &config.secrets.key).await?;
+        let store = Store::open(database, &config.s3, &config.secrets.key, LONGEST).await?;
         web_app.store(&store.bucket).await?;
         let git = GitBuild {
             http: client()
@@ -63,8 +62,11 @@ impl Server {
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
         };
+        let seed_org = seed_org(&store, &config.seed_org).await?;
+        // The last step: a server that cannot start does not change the config of the git + build server.
+        config.shared().write(&store.database).await?;
         Ok(Arc::new(Self {
-            seed_org: seed_org(&store, &config.seed_org).await?,
+            seed_org,
             config,
             store,
             memory: Memory::default(),

@@ -11,7 +11,7 @@ use aula_cloud_store::database::open;
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::stored::SITES;
-use aula_cloud_store::{Failure, Refused, Store, open_database};
+use aula_cloud_store::{Failure, LONGEST, Refused, Store, open_database};
 use aula_contract::NarrationLanguage;
 use serde_json::json;
 use sqlx::types::Json;
@@ -235,7 +235,7 @@ async fn the_first_start_gives_each_old_issue_the_link_id_of_its_video() {
 /// Opens the database and the bucket, as a server does.
 async fn open_store(url: &Url, place: &Place, secrets: &Secrets) -> Result<Store, Failure> {
     let database = open_database(url, &secrets.password).await?;
-    Store::open(database, place, &secrets.key).await
+    Store::open(database, place, &secrets.key, LONGEST).await
 }
 
 /// Makes the database `url` with no table.

@@ -7,7 +7,7 @@ use tokio::time::{Instant, sleep};
 use crate::Failure;
 
 /// The longest wait of a server for one of them.
-pub(crate) const LONGEST: Duration = Duration::from_mins(5);
+pub const LONGEST: Duration = Duration::from_mins(5);
 /// The time between two tries.
 const PAUSE: Duration = Duration::from_secs(2);
 /// The longest wait for the answer of one try.
@@ -29,23 +29,27 @@ impl Refused {
     }
 }
 
-/// Tries `open` each 2 seconds until it opens, it is wrong, or the time is `end`. The log says why it waits for `what`.
+/// Tries `open` each 2 seconds until it opens, it is wrong, or the time `longest` ends. The log says why it waits for `what`.
 pub(crate) async fn wait<T>(
     what: &str,
-    end: Instant,
+    longest: Duration,
     open: impl AsyncFnMut() -> Result<T, Refused>,
 ) -> Result<T, Failure> {
-    wait_and_say(what, end, open, |line| eprintln!("{line}")).await
+    wait_and_say(what, longest, open, |line| eprintln!("{line}")).await
 }
 
 /// As [`wait`]. `say` gets each line of the log.
 async fn wait_and_say<T>(
     what: &str,
-    end: Instant,
+    longest: Duration,
     mut open: impl AsyncFnMut() -> Result<T, Refused>,
     mut say: impl FnMut(String),
 ) -> Result<T, Failure> {
-    let minutes = LONGEST.as_secs() / 60;
+    let end = Instant::now() + longest;
+    let time = match longest.as_secs() {
+        seconds @ ..60 => format!("{seconds} seconds"),
+        seconds => format!("{} minutes", seconds / 60),
+    };
     let mut said = None;
     loop {
         let reason = match open().await {
@@ -54,10 +58,10 @@ async fn wait_and_say<T>(
             Err(Refused::NotYet(reason)) => reason,
         };
         if Instant::now() >= end {
-            return Err(format!("{what} was not ready after {minutes} minutes: {reason}").into());
+            return Err(format!("{what} was not ready after {time}: {reason}").into());
         }
         if said.as_ref() != Some(&reason) {
-            say(format!("aula-cloud waits for {what}, for {minutes} minutes at most: {reason}"));
+            say(format!("aula-cloud waits for {what}, for {time} at most: {reason}"));
             said = Some(reason);
         }
         sleep(PAUSE).await;

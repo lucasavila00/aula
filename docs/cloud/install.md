@@ -75,13 +75,13 @@ The servers must reach these addresses:
 
 Then sign in with the email of `installationAdminEmail`, and look at [the settings](#the-settings) in the menu of your profile.
 
-At its start, each server waits for Postgres and for the bucket, for 5 minutes at most. The git + build server also waits for the frontend server, which gives it a part of its config through the database. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
+At its start, each server waits for Postgres, for 5 minutes at most. The frontend server then waits for the bucket, for 5 minutes at most. The git + build server waits for the frontend server for the same time: it gets a part of its config from it, through the database. It then waits for the bucket for only 30 seconds. After a stop, `--restart` starts it again, and it reads this config again. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
 
 ```text
 aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 minutes at most: HTTP 503
 ```
 
-A wrong host in `databaseUrl`, a wrong `s3.endpointUrl` or a wrong `s3.bucketName` makes the server wait too: the reason is in this line. After 5 minutes, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.
+A wrong host in `databaseUrl`, a wrong `s3.endpointUrl` or a wrong `s3.bucketName` makes the server wait too: the reason is in this line. After this time, the server stops, and the log has the last reason. A wrong password of Postgres or a wrong access key of the bucket stops it at once.
 
 The frontend server also runs when it cannot use the git + build server: the videos and the lists work, and what needs git says "Try again after 30 seconds." Its log says why, for example that their releases have different calls, or that they have different databases.
 
@@ -216,17 +216,17 @@ An admin of the installation changes the settings in the web app, with **Install
 
 | Setting | The first value | What it is |
 | --- | --- | --- |
-| **Cost in one hour**, **Cost in one day** and **Cost in one week** | $4, $10 and $30 | The most US dollars for the speech of one person, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
-| **Sentences** | 3000 per hour | The sentences that one person asks for with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. |
-| **Builds of a person** | 30 per hour | The runs of builds that one person starts, with a push or a retry. A run of an MP4 file does not count. |
-| **Git tokens of a person** | 30 per hour | The git write tokens that one person gets, from the MCP tool `remote`. |
-| **Tool calls of a person** | 600 per hour | The MCP tool calls of one person. |
+| **Speech per hour**, **Speech per day** and **Speech per week** | $4, $10 and $30 | The most US dollars for the speech of one person, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
+| **Sentences per hour** | 3000 | The sentences that one person asks for with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. |
+| **Builds per hour** | 30 | The runs of builds that one person starts, with a push or a retry. A run of an MP4 file does not count. |
+| **Git tokens per hour** | 30 | The git write tokens that one person gets, from the MCP tool `remote`. |
+| **Tool calls per hour** | 600 | The MCP tool calls of one person. |
 | **Largest file in a push** | 50 MB | The largest file in a push. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
 | **Media of a project** | 500 MB | The clips and the pictures of all the videos of one project together. A build with more fails. |
 | **People can make organizations** and **New people join** | Off, and no organization | [The organizations](#the-organizations). |
 | **Ways to connect** | Claude | The steps that **Connect your agent** shows: each person adds the connector, or the owner of [a team of Claude](#a-team-of-claude) added it. With two, each one has a tab, in this order. |
 
-Over a limit of a person, the request is refused. The answer has the time to try again.
+Each value per hour, day or week is a limit of each person. Over it, the request is refused. The answer has the time to try again.
 
 ## The config files
 
@@ -241,7 +241,9 @@ Each value is necessary, but not `speechServers`. A server does not start when a
 
 `databaseUrl` is in the two files: give it the same value. With two different databases, [what needs git does not work](#install-it).
 
-The git + build server gets `appUrl`, `videoLanguage` and `s3` from the frontend server, through the database. When you change one of them, start the frontend server again. In one minute at most, the git + build server stops, and `--restart` starts it with the new values.
+The git + build server gets `appUrl`, `videoLanguage` and `s3` from the frontend server, through the database. When you change one of them, start the frontend server again. In one minute at most, the git + build server sees the change. It stops in 30 seconds at most, and `--restart` starts it with the new values.
+
+Before you change `s3`, stop the git + build server. Start it again after the frontend server. If it runs, a build that ends before it sees the change writes its files to the old bucket.
 
 | Value | Which file has it | What it is |
 | --- | --- | --- |
@@ -538,7 +540,7 @@ The videos that have a build that passed play: their files are in the bucket.
 | `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
 | `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
-| Settings file | A `ConfigMap`, at `/etc/aula-cloud/aula-cloud-bff.jsonc` | Another `ConfigMap`, at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
+| Config file | A `ConfigMap`, at `/etc/aula-cloud/aula-cloud-bff.jsonc` | Another `ConfigMap`, at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
 | Readiness probe | `GET /health` on the port 8787 | `GET /health` on the port 8080 |
 | Liveness probe | None | None |
 

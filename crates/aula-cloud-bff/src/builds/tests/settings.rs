@@ -59,7 +59,10 @@ async fn the_two_servers_use_a_change_with_no_restart() {
     let (state, error) = install.ended(run).await;
     assert_eq!(state, "Failed");
     assert!(error.contains("have more than 1 MB together"), "{error}");
-    assert!(error.contains("The page Installation settings has this limit"), "{error}");
+    assert!(
+        error.contains("The page Installation settings has this limit: Media of a project."),
+        "{error}"
+    );
     // The frontend server: it was the second build of the hour.
     let back = "/acme/projects/finance/drafts/draft";
     let (_, page) = install.act("run/retry", json!({ "run": run, "back": back })).await;

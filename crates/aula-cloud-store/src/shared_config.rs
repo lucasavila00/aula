@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use aula_site::catalog::NarrationLanguage;
 use sqlx::PgPool;
-use tokio::time::{Instant, sleep};
+use tokio::time::sleep;
 use url::Url;
 
 use crate::Failure;
@@ -70,7 +70,7 @@ impl SharedConfig {
     ///
     /// No frontend server wrote it in this time, or the database gives no answer.
     pub async fn wait(database: &PgPool) -> Result<Self, Failure> {
-        wait("the frontend server", Instant::now() + LONGEST, async || {
+        wait("the frontend server", LONGEST, async || {
             let read = Self::read(database).await.map_err(Refused::Wrong)?;
             read.ok_or_else(|| {
                 let why = "aula-cloud-bff writes appUrl, videoLanguage and s3 to the database when it \

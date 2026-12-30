@@ -9,6 +9,7 @@ import { SETUPS as AGENTS } from "./agent-steps.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import {
   type AgentSetup,
+  INSTALLATION_SETTING_LABELS as LABELS,
   type InstallationSettingsErrors,
   type InstallationSettingsForm as Settings,
   installationSettingsErrorsParser,
@@ -36,9 +37,13 @@ const SETUP_ITEMS = Object.fromEntries(
   SETUPS.map((setups) => [setups.join(" "), setups.map((setup) => AGENTS[setup].name).join(", then ")]),
 );
 
-/** Three fields beside each other, and one on a phone. */
+/** Four fields beside each other, two on a small screen, and one on a phone. */
 function Fields({ children }: { readonly children: ReactNode }) {
-  return <div className="grid grid-cols-3 items-start gap-4 upto640:grid-cols-1">{children}</div>;
+  return (
+    <div className="grid grid-cols-4 items-start gap-x-4 gap-y-5 upto900:grid-cols-2 upto640:grid-cols-1">
+      {children}
+    </div>
+  );
 }
 
 export function InstallationSettingsForm({
@@ -78,10 +83,10 @@ export function InstallationSettingsForm({
       },
     });
   };
-  /** A field with a number. `unit` is after it. */
-  const field = (name: Typed, label: string, unit: string): ReactNode => (
+  /** A field with a number. `unit` is after it, when its label does not say it. */
+  const field = (name: Typed, unit?: string | null | undefined): ReactNode => (
     <InputGroup
-      label={label}
+      label={LABELS[name]}
       className="w-full"
       {...(errors[name] == null ? {} : { error: { message: errors[name], match: true } })}
     >
@@ -93,51 +98,53 @@ export function InstallationSettingsForm({
         autoComplete="off"
         readOnly={save.pending}
       />
-      <InputGroup.Addon align="end">{unit}</InputGroup.Addon>
+      {unit != null && <InputGroup.Addon align="end">{unit}</InputGroup.Addon>}
     </InputGroup>
   );
   return (
-    <form noValidate onSubmit={submit} className="flex max-w-[720px] flex-col gap-6 upto640:gap-4">
-      <Part title="Speech of each person">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-6 upto640:gap-4">
+      <Part title="Limits of each person">
         <Fields>
-          {field("speechDollarsPerPersonPerHour", "Cost in one hour", DOLLARS)}
-          {field("speechDollarsPerPersonPerDay", "Cost in one day", DOLLARS)}
-          {field("speechDollarsPerPersonPerWeek", "Cost in one week", DOLLARS)}
-          {field("speechCallsPerPersonPerHour", "Sentences", "per hour")}
+          {field("speechDollarsPerPersonPerHour", DOLLARS)}
+          {field("speechDollarsPerPersonPerDay", DOLLARS)}
+          {field("speechDollarsPerPersonPerWeek", DOLLARS)}
+          {field("speechCallsPerPersonPerHour")}
+          {field("buildsPerPersonPerHour")}
+          {field("gitTokensPerPersonPerHour")}
+          {field("mcpToolCallsPerPersonPerHour")}
         </Fields>
       </Part>
-      <Part title="Builds and git">
+      <Part title="Limits of a project">
         <Fields>
-          {field("buildsPerPersonPerHour", "Builds of a person", "per hour")}
-          {field("gitTokensPerPersonPerHour", "Git tokens of a person", "per hour")}
-          {field("mcpToolCallsPerPersonPerHour", "Tool calls of a person", "per hour")}
-          {field("maxFileMegabytes", "Largest file in a push", "MB")}
-          {field("maxProjectMediaMegabytes", "Media of a project", "MB")}
+          {field("maxFileMegabytes", "MB")}
+          {field("maxProjectMediaMegabytes", "MB")}
         </Fields>
       </Part>
       <Part title="Organizations">
-        <Switch
-          label="People can make organizations"
-          checked={form.canCreateOrgs}
-          disabled={save.pending}
-          onCheckedChange={(canCreateOrgs) => change({ canCreateOrgs })}
-        />
-        <Select
-          label="New people join"
-          className="w-full"
-          items={{
-            [NO_ORG]: "No organization",
-            ...Object.fromEntries(orgs.map(({ id, name, address }) => [id, `${name} (${address})`])),
-          }}
-          value={form.autoJoinOrg ?? NO_ORG}
-          disabled={save.pending}
-          onValueChange={(id) => change({ autoJoinOrg: id === NO_ORG ? null : id })}
-          {...(errors.autoJoinOrg == null ? {} : { error: errors.autoJoinOrg })}
-        />
+        <div className="flex flex-col gap-6">
+          <Switch
+            label={LABELS.canCreateOrgs}
+            checked={form.canCreateOrgs}
+            disabled={save.pending}
+            onCheckedChange={(canCreateOrgs) => change({ canCreateOrgs })}
+          />
+          <Select
+            label={LABELS.autoJoinOrg}
+            className="w-full"
+            items={{
+              [NO_ORG]: "No organization",
+              ...Object.fromEntries(orgs.map(({ id, name, address }) => [id, `${name} (${address})`])),
+            }}
+            value={form.autoJoinOrg ?? NO_ORG}
+            disabled={save.pending}
+            onValueChange={(id) => change({ autoJoinOrg: id === NO_ORG ? null : id })}
+            {...(errors.autoJoinOrg == null ? {} : { error: errors.autoJoinOrg })}
+          />
+        </div>
       </Part>
       <Part title="Agents">
         <Select
-          label="Ways to connect"
+          label={LABELS.agentSetups}
           className="w-full"
           items={SETUP_ITEMS}
           value={form.agentSetups.join(" ")}

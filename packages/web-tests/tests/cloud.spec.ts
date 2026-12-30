@@ -4075,7 +4075,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
          SELECT id, '${alice}', 'mcp', 'failed', 'none', now(), now(), now() FROM task`,
       );
       const reached = new RegExp(
-        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Installation settings has this limit\\.`,
+        `Build limit reached: ${String(limit)} builds in one hour for ${email}\\. Try again after \\d\\d:\\d\\d UTC\\. The page Installation settings has this limit: Builds per hour\\.`,
       );
       // A push over the limit changes nothing in git, and a fetch has no limit. From the commit of portuguese: under the
       // limit, its build runs and fails at once.

@@ -1,15 +1,15 @@
 //! The contract as one TypeScript file.
 
 use std::any::TypeId;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    EmailErrors, InstallationSettingsErrors, NameErrors, RunLog, Shown, TextErrors, Watched,
-    write_components,
+    EmailErrors, InstallationSetting, InstallationSettingsErrors, NameErrors, RunLog, Shown,
+    TextErrors, Watched, write_components,
 };
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
@@ -27,6 +27,13 @@ pub fn typescript() -> String {
     let text_errors = file.parser::<TextErrors>();
     let settings_errors = file.parser::<InstallationSettingsErrors>();
     let email_errors = file.parser::<EmailErrors>();
+    let labels: BTreeMap<_, _> =
+        InstallationSetting::ALL.into_iter().map(|setting| (setting, setting.label())).collect();
+    file.types.constant(
+        "INSTALLATION_SETTING_LABELS",
+        "The name that people read of each setting of the installation.",
+        &labels,
+    );
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
     format!(

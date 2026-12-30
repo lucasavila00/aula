@@ -1054,7 +1054,7 @@ async fn a_person_over_the_limit_of_builds_cannot_push_or_retry() {
         "SELECT to_char((queued_at + interval '1 hour') AT TIME ZONE 'UTC', 'HH24:MI') FROM runs";
     let after: String = sqlx::query_scalar(after).fetch_one(&database).await.unwrap();
     let why = format!(
-        "Build limit reached: 1 build in one hour for {ANA}. Try again after {after} UTC. The page Installation settings has this limit."
+        "Build limit reached: 1 build in one hour for {ANA}. Try again after {after} UTC. The page Installation settings has this limit: Builds per hour."
     );
     let runs = async || -> i64 {
         sqlx::query_scalar("SELECT COUNT(*) FROM runs").fetch_one(&database).await.unwrap()
@@ -1515,15 +1515,22 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     // The limits: 1 token and 5 calls of a tool. The second `remote` is the fifth call.
     let remote = json!({ "address": "acme/finance" });
     assert_eq!(install.tool("remote", remote.clone()).await.0, StatusCode::OK);
-    for limit in [
-        "Token limit reached: 1 write token in one hour for ana@acme.com.\nTry again after ",
-        "Tool call limit reached: 5 MCP tool calls in one hour for ana@acme.com.\nTry again after ",
+    for (limit, setting) in [
+        (
+            "Token limit reached: 1 write token in one hour for ana@acme.com.\nTry again after ",
+            "Git tokens per hour",
+        ),
+        (
+            "Tool call limit reached: 5 MCP tool calls in one hour for ana@acme.com.\nTry again after ",
+            "Tool calls per hour",
+        ),
     ] {
         let (status, refused) = install.tool("remote", remote.clone()).await;
         assert_eq!((status, &refused["isError"]), (StatusCode::OK, &json!(true)));
         let text = refused["content"][0]["text"].as_str().unwrap();
         assert!(text.starts_with(limit), "{text}");
-        assert!(text.ends_with(" The page Installation settings has this limit."), "{text}");
+        let place = format!(" The page Installation settings has this limit: {setting}.");
+        assert!(text.ends_with(&place), "{text}");
     }
 }
 

@@ -60,8 +60,9 @@ use aula_git_server::Repositories;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::{oneshot, watch};
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
+use tokio::time::sleep;
 
 pub mod checks;
 pub mod cleaning;
@@ -95,6 +96,12 @@ pub use versions::take_link_ids;
 
 /// Why a project that was archived a moment ago does not change.
 const ARCHIVED: &str = "the project is archived";
+
+/// The longest wait for the bucket. The frontend server opened it before it wrote its config, so a longer wait is for a
+/// config that can be another one now: the next start reads it again.
+const LONGEST_FOR_BUCKET: Duration = Duration::from_secs(30);
+/// The longest stop after another config of the frontend server, as that of Docker after a signal.
+const LONGEST_STOP: Duration = Duration::from_secs(30);
 
 /// What git and the builds need of the install.
 pub struct GitBuild {
@@ -140,7 +147,8 @@ impl GitBuild {
         let data_lock = lock(&config.data_folder)?;
         let database = open_database(&config.database_url, &config.secrets.password).await?;
         let shared = SharedConfig::wait(&database).await?;
-        let store = Store::open(database, &shared.s3, &config.secrets.key).await?;
+        let store =
+            Store::open(database, &shared.s3, &config.secrets.key, LONGEST_FOR_BUCKET).await?;
         let token = store.s2s_token().await?;
         let pending = config.builds_folder.join("tmp");
         // A crash leaves the folders of its builds.
@@ -212,31 +220,65 @@ pub async fn serve(
 ) -> Result<(), Failure> {
     let mut stop = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
+    let signal = async move {
+        tokio::select! {
+            _ = stop.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+    };
+    serve_until(signal, server, checked, listener, EVERY, LONGEST_STOP).await
+}
+
+/// As [`serve`], until `signal` ends. It reads the settings and the config of the frontend server with the time `every`
+/// between two reads. After another config, the requests and the builds have the time `longest_stop` to end.
+///
+/// # Errors
+///
+/// As [`serve`].
+pub async fn serve_until(
+    signal: impl Future<Output = ()> + Send + 'static,
+    server: &Arc<GitBuild>,
+    checked: Round,
+    listener: TcpListener,
+    every: Duration,
+    longest_stop: Duration,
+) -> Result<(), Failure> {
     let app = router(server)?;
     let queue = queue::start(server);
     let checks = checks::start(server, checked, checks::EVERY);
-    let settings = server.follow_settings(EVERY);
+    let settings = server.follow_settings(every);
     let cleaning = cleaning::start(server, cached_dag::CLEAN_EVERY, SystemTime::now);
-    let stopped = server.clone();
-    let (tell, mut changed) = oneshot::channel();
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            tokio::select! {
-                _ = stop.recv() => {}
-                _ = interrupt.recv() => {}
-                () = stopped.shared.changed(&stopped.store.database, EVERY) => {
-                    let _ = tell.send(());
+    let has_changed = watch::Sender::new(false);
+    let (stopped, tell) = (server.clone(), has_changed.clone());
+    let ends = async {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async move {
+                tokio::select! {
+                    () = signal => {}
+                    () = stopped.shared.changed(&stopped.store.database, every) => {
+                        tell.send_replace(true);
+                    }
                 }
-            }
-            stopped.stopping.send_replace(true);
-        })
-        .await?;
-    queue.await?;
-    checks.await?;
-    cleaning.await?;
-    settings.await?;
-    server.store.database.close().await;
-    if changed.try_recv().is_ok() {
+                stopped.stopping.send_replace(true);
+            })
+            .await?;
+        queue.await?;
+        checks.await?;
+        cleaning.await?;
+        settings.await?;
+        server.store.database.close().await;
+        Ok::<_, Failure>(())
+    };
+    // Docker and Kubernetes stop a server that is too slow after a signal. Nothing else stops it after a change.
+    let too_late = async {
+        let _ = has_changed.subscribe().wait_for(|changed| *changed).await;
+        sleep(longest_stop).await;
+    };
+    tokio::select! {
+        ended = ends => ended?,
+        () = too_late => {}
+    }
+    if *has_changed.borrow() {
         return Err("aula-cloud-bff has other values of appUrl, videoLanguage or s3 now: this server stopped, and it must \
                     start again to use them"
             .into());

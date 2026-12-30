@@ -25,7 +25,7 @@ People share some links of aula-cloud, and other programs keep some of its paths
 
 | Term             | Meaning                                                                                                    | Example                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `<app>`          | The origin of the web app: the setting `appUrl` of the install.                                            | `https://videos.example.com`                  |
+| `<app>`          | The origin of the web app: `appUrl` of the config.                                            | `https://videos.example.com`                  |
 | `<org address>` | An address of an organization ([Addresses](#addresses)). | `acme` |
 | `<org>`        | The URL of an organization: `<app>/<org address>`.                                                               | `https://videos.example.com/acme`             |
 | `<address>`      | An address of a project ([Addresses](#addresses)).                                                         | `finance`                                     |

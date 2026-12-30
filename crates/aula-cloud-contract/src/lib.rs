@@ -405,6 +405,49 @@ pub enum InstallationSetting {
     AgentSetups,
 }
 
+impl InstallationSetting {
+    /// Each setting, in the order of the page.
+    pub const ALL: [Self; 12] = [
+        Self::SpeechDollarsPerPersonPerHour,
+        Self::SpeechDollarsPerPersonPerDay,
+        Self::SpeechDollarsPerPersonPerWeek,
+        Self::SpeechCallsPerPersonPerHour,
+        Self::BuildsPerPersonPerHour,
+        Self::GitTokensPerPersonPerHour,
+        Self::McpToolCallsPerPersonPerHour,
+        Self::MaxFileMegabytes,
+        Self::MaxProjectMediaMegabytes,
+        Self::CanCreateOrgs,
+        Self::AutoJoinOrg,
+        Self::AgentSetups,
+    ];
+
+    /// The name that people read: on the page, in the activity and in the error of a limit.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::SpeechDollarsPerPersonPerHour => "Speech per hour",
+            Self::SpeechDollarsPerPersonPerDay => "Speech per day",
+            Self::SpeechDollarsPerPersonPerWeek => "Speech per week",
+            Self::SpeechCallsPerPersonPerHour => "Sentences per hour",
+            Self::BuildsPerPersonPerHour => "Builds per hour",
+            Self::GitTokensPerPersonPerHour => "Git tokens per hour",
+            Self::McpToolCallsPerPersonPerHour => "Tool calls per hour",
+            Self::MaxFileMegabytes => "Largest file in a push",
+            Self::MaxProjectMediaMegabytes => "Media of a project",
+            Self::CanCreateOrgs => "People can make organizations",
+            Self::AutoJoinOrg => "New people join",
+            Self::AgentSetups => "Ways to connect",
+        }
+    }
+
+    /// The end of the error of a limit: where an admin of the installation changes it.
+    #[must_use]
+    pub fn place(self) -> String {
+        format!("The page Installation settings has this limit: {}.", self.label())
+    }
+}
+
 /// What a person can do. An admin can also archive a project, make it public and change the level of a person.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

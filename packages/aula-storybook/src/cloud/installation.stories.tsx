@@ -78,8 +78,8 @@ const activity: InstallationActivityProps = {
   head: { title: "Installation activity · aula-cloud", description: null },
   activity: {
     items: [
-      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “speech of a person in one day” from $10 to $12"),
-      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “people make organizations” from no to yes"),
+      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “Speech per day” from $10 to $12"),
+      did(BEN, "2026-12-22T14:20:00.000Z", "changed the setting “People can make organizations” from off to on"),
       did(ANA, "2026-12-21T18:02:00.000Z", `removed ${CLARA} from the admins of the installation`),
       did(ANA, "2026-12-21T12:40:00.000Z", `made ${BEN} an admin of the installation`),
     ],
@@ -107,12 +107,12 @@ const settingsWith = (post?: Post | null | undefined): NonNullable<Story["render
       />
     );
   };
-/** Types `text` in the cost of one day, and saves. */
+/** Types `text` in the limit of the speech per day, and saves. */
 const save =
   (text: string): NonNullable<Story["play"]> =>
   async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const day = canvas.getByRole("textbox", { name: "Cost in one day" });
+    const day = canvas.getByRole("textbox", { name: "Speech per day" });
     await userEvent.clear(day);
     await userEvent.type(day, text);
     await userEvent.click(canvas.getByRole("button", { name: "Save" }));

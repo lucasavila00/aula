@@ -22,6 +22,8 @@ use crate::server::Server;
 
 /// The largest number of a field.
 const MOST: u32 = 1_000_000;
+/// The least money of a field.
+const CENT: Dollars = Dollars::of_micros(10_000);
 
 /// The page reads the database, not the memory of the server: another frontend server can have a newer change.
 pub async fn page(
@@ -98,11 +100,8 @@ impl Errors {
 
     /// The dollars of a field, as [`Errors::count`].
     fn dollars(&mut self, setting: InstallationSetting, text: &str) -> Dollars {
-        let text = text.trim();
-        // `f64` also reads `1e3`, `inf` and a sign.
-        let is_plain = text.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.');
-        let number = text.parse::<f64>().ok().filter(|number| is_plain && *number >= 0.01);
-        number.and_then(|number| Dollars::try_from(number).ok()).unwrap_or_else(|| {
+        let amount = Dollars::of_text(text.trim()).filter(|amount| *amount >= CENT);
+        amount.unwrap_or_else(|| {
             self.0.insert(setting, "Type an amount from 0.01 to 1,000,000.".to_owned());
             Dollars::ZERO
         })
@@ -153,44 +152,68 @@ fn settings_of(
     if errors.0.is_empty() { Ok(settings) } else { Err(InstallationSettingsErrors(errors.0)) }
 }
 
-/// Each setting as the activity shows it: its name and its value.
-fn shown(settings: &Settings, orgs: &[Org]) -> [(&'static str, String); 12] {
-    let org_of = |id: &OrgId| {
-        let org = orgs.iter().find(|org| org.id == *id);
-        org.map_or_else(|| id.key().to_owned(), |org| org.name.clone())
-    };
-    let setup = |setup: &AgentSetup| match setup {
-        AgentSetup::Claude => "Claude",
-        AgentSetup::ClaudeTeam => "Claude Team",
-    };
-    let setups: Vec<_> = settings.agent_setups.iter().map(setup).collect();
-    // Not rounded to cents: each change shows.
-    let dollars = |amount: Dollars| format!("${amount}");
-    let megabytes = |number: NonZeroU32| format!("{number} MB");
-    let auto_join = settings.auto_join_org.as_ref();
-    [
-        ("speech of a person in one hour", dollars(settings.speech_dollars_per_person_per_hour)),
-        ("speech of a person in one day", dollars(settings.speech_dollars_per_person_per_day)),
-        ("speech of a person in one week", dollars(settings.speech_dollars_per_person_per_week)),
-        (
-            "sentences of a person in one hour",
-            settings.speech_calls_per_person_per_hour.to_string(),
-        ),
-        ("builds of a person in one hour", settings.builds_per_person_per_hour.to_string()),
-        ("git tokens of a person in one hour", settings.git_tokens_per_person_per_hour.to_string()),
-        (
-            "tool calls of a person in one hour",
-            settings.mcp_tool_calls_per_person_per_hour.to_string(),
-        ),
-        ("largest file", megabytes(settings.max_file_megabytes)),
-        ("media of a project", megabytes(settings.max_project_media_megabytes)),
-        (
-            "people make organizations",
-            if settings.can_create_orgs { "yes" } else { "no" }.to_owned(),
-        ),
-        ("new people join", auto_join.map_or_else(|| "none".to_owned(), org_of)),
-        ("ways to connect an agent", setups.join(", ")),
-    ]
+/// The value of a setting.
+#[derive(PartialEq)]
+enum Value {
+    Count(NonZeroU32),
+    Megabytes(NonZeroU32),
+    Dollars(Dollars),
+    Switch(bool),
+    Org(Option<OrgId>),
+    Setups(Vec<AgentSetup>),
+}
+
+impl Value {
+    fn of(settings: &Settings, setting: InstallationSetting) -> Self {
+        use InstallationSetting as Of;
+        match setting {
+            Of::BuildsPerPersonPerHour => Self::Count(settings.builds_per_person_per_hour),
+            Of::GitTokensPerPersonPerHour => Self::Count(settings.git_tokens_per_person_per_hour),
+            Of::McpToolCallsPerPersonPerHour => {
+                Self::Count(settings.mcp_tool_calls_per_person_per_hour)
+            }
+            Of::SpeechCallsPerPersonPerHour => {
+                Self::Count(settings.speech_calls_per_person_per_hour)
+            }
+            Of::SpeechDollarsPerPersonPerHour => {
+                Self::Dollars(settings.speech_dollars_per_person_per_hour)
+            }
+            Of::SpeechDollarsPerPersonPerDay => {
+                Self::Dollars(settings.speech_dollars_per_person_per_day)
+            }
+            Of::SpeechDollarsPerPersonPerWeek => {
+                Self::Dollars(settings.speech_dollars_per_person_per_week)
+            }
+            Of::MaxFileMegabytes => Self::Megabytes(settings.max_file_megabytes),
+            Of::MaxProjectMediaMegabytes => Self::Megabytes(settings.max_project_media_megabytes),
+            Of::CanCreateOrgs => Self::Switch(settings.can_create_orgs),
+            Of::AutoJoinOrg => Self::Org(settings.auto_join_org.clone()),
+            Of::AgentSetups => Self::Setups(settings.agent_setups.clone()),
+        }
+    }
+
+    /// The text of the activity.
+    fn text(&self, orgs: &[Org]) -> String {
+        match self {
+            Self::Count(number) => number.to_string(),
+            Self::Megabytes(number) => format!("{number} MB"),
+            // Not rounded to cents: each change shows.
+            Self::Dollars(amount) => format!("${amount}"),
+            Self::Switch(is_on) => if *is_on { "on" } else { "off" }.to_owned(),
+            Self::Org(None) => "No organization".to_owned(),
+            Self::Org(Some(id)) => orgs.iter().find(|org| org.id == *id).map_or_else(
+                || id.key().to_owned(),
+                |org| format!("{} ({})", org.name, org.address),
+            ),
+            Self::Setups(setups) => {
+                let name = |setup: &AgentSetup| match setup {
+                    AgentSetup::Claude => "Claude",
+                    AgentSetup::ClaudeTeam => "Claude Team",
+                };
+                setups.iter().map(name).collect::<Vec<_>>().join(", then ")
+            }
+        }
+    }
 }
 
 impl Server {
@@ -205,12 +228,14 @@ impl Server {
         let mut change = self.store.database.begin().await?;
         let was = Settings::read(&mut *change).await?;
         settings.write(&mut change).await?;
-        for ((setting, was), (_, became)) in
-            shown(&was, orgs).into_iter().zip(shown(&settings, orgs))
-        {
+        for setting in InstallationSetting::ALL {
+            let [was, became] = [&was, &settings].map(|of| Value::of(of, setting));
             if was != became {
-                let action =
-                    InstallationAction::SettingChanged { setting: setting.to_owned(), was, became };
+                let action = InstallationAction::SettingChanged {
+                    setting: setting.label().to_owned(),
+                    was: was.text(orgs),
+                    became: became.text(orgs),
+                };
                 record(&mut change, &by.person.id, &action).await?;
             }
         }

@@ -92,7 +92,7 @@ export function InstallationAdminsList({
   admins,
 }: Pick<InstallationAdminsProps, "admins"> & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
   return (
-    <div className="flex max-w-[720px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <AddAdmin capabilities={capabilities} />
       <LayerCard>
         <Table layout="fixed">

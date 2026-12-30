@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE people SET installation_admin = FALSE WHERE id = $1 RETURNING email",
+  "query": "SELECT email FROM people WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "476c526242e998aabe15276540172696d589d97481cef2761470dff3712c002e"
+  "hash": "80fe839b0a57191c73b5de9e25ac9ebe34a908f530e4234cbf0900480c77c538"
 }
