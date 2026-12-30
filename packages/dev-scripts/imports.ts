@@ -39,6 +39,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is the list of the files on aula's host, with the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them.",
     imports: [],
   },
+  "crates/aula-cloud-build": {
+    why: "It makes the site of a commit: it installs the packages of the project, runs the `aula` program of the version that the project pins, and reads what the program wrote. That result and the folder of the kept packages have their form in aula-contract. Two builds can need the same package at the same moment, and cached-dag makes a kept file one time for the two. The runner itself downloads from npm. When a connection fails, the build has this problem as its error, and a person must see the cause (for example a refused connection), so aula-diagnostic writes the error with its causes, as in each other part of aula.",
+    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/cached-dag"],
+  },
   "crates/aula-cloud-contract": {
     why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes.",
     imports: ["crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
