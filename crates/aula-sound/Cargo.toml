@@ -1,0 +1,20 @@
+[package]
+name = "aula-sound"
+description = "What a person hears in a video: the music, its mix with the voice, and the file of the final sound."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# The test helpers of the crate: tests turn this on.
+test-support = []
+
+[dependencies]
+aula-kernels.workspace = true
+aula-timing.workspace = true
+kodecs-opus.workspace = true
+
+[lints]
+workspace = true

@@ -4,7 +4,7 @@
 
 use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_stage::resample::resampled;
+use aula_sound::resample::resampled;
 use aula_voices::live_voice;
 use serde::Serialize;
 

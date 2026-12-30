@@ -595,8 +595,7 @@ impl Checking {
         let texts: Vec<_> = std::iter::once(vec![]).chain(text.paragraphs()).collect();
         let look = &loaded.look;
         let chapters: Vec<_> = titles.iter().cloned().zip(texts.iter().cloned()).skip(1).collect();
-        let markdown =
-            aula_stage::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
+        let markdown = aula_site::markdown::video(&loaded.title, &chapters, look.notice.as_deref());
         let live = [aula_voices::default_voice(language).to_owned()];
         let (voices, narrator, music) = match (speech, &look.music) {
             (Speech::Stored { .. }, _) => (voices, &look.narrator, None),

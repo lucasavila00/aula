@@ -10,7 +10,7 @@ use aula_contract::PinnedFile;
 use aula_diagnostic::Diagnostic;
 use aula_site::stems::{self, CREDIT, LICENSE, Track, pick, tracks};
 use aula_site::{SoundFile, SoundList, paths::resolve};
-use aula_stage::music::{MAJOR_107, RATE};
+use aula_sound::music::{MAJOR_107, RATE};
 use serde::Serialize;
 
 use crate::chapters::Failed;

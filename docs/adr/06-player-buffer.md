@@ -6,7 +6,7 @@ These rules are for [a dynamic and a prebuilt sound](64-a-player-is-dynamic-or-p
 2. **An error stops the page.** When a file does not load or the voice stops, the page shows the error screen. It does not try again, and it never waits with no end. Only [a new version of the site](43-a-new-version-loads-in-full.md) loads the page again.
 3. **One exception: a clip.** When a clip of a video does not load, its video shows a line with the name of the file, and the page continues.
 4. **The player loads 60 seconds after the position, and keeps 60 seconds before it.**
-5. The numbers are constants, not settings. [`aula-stage`](../../crates/aula-stage/src/loader.rs) has them.
+5. The numbers are constants, not settings. [`aula-sampler`](../../crates/aula-sampler/src/loader.rs) has them.
 
 ## A prebuilt sound
 

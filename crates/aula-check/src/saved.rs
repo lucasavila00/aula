@@ -3,7 +3,7 @@
 
 use aula_contract::{ClipKind, ClipTimes, VideoSample, VideoTimes};
 use aula_narration::captions::{Block, CaptionedVideo};
-use aula_stage::music::RATE;
+use aula_sound::music::RATE;
 use aula_timing::timeline::{Time, Video, VideoChapter, VideoClip, scene_frames, spans};
 use aula_timing::{Clock, EmbedKind};
 

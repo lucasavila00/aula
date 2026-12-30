@@ -1,4 +1,4 @@
-// The saved video of the page (crates/aula-stage/src/saved.rs), in the module of the sampler
+// The saved video of the page (crates/aula-sampler/src/saved.rs), in the module of the sampler
 // (crates/aula-sampler): which files to load at a position, and the sound of the player from the loaded parts. This file
 // only moves the values in and out of the memory of the module.
 

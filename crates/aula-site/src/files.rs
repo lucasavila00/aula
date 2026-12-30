@@ -6,11 +6,11 @@
 //! (`{{aula:data}}`, the JSON of the page's data element). The page carries the text of each
 //! language, and shows the text of its `lang`: no host gives a string. Another slot is an error.
 
+use crate::markdown;
 use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
 use aula_contract::{MIX_FOLDER, NarrationLanguage, PinnedFile, PlayerVideo};
 use aula_diagnostic::Diagnostic;
-use aula_stage::markdown;
 use aula_voices::voice_files;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

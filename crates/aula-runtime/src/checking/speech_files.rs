@@ -20,7 +20,7 @@ use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
 use aula_site::paths::resolve;
 use aula_site::{SoundFile, SoundList};
-use aula_stage::music::RATE;
+use aula_sound::music::RATE;
 use aula_timing::ChapterText;
 use aula_voices::{
     default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,

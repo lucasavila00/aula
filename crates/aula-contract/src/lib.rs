@@ -65,7 +65,7 @@ pub const PLAYER_LIST: &str = "player.json";
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:
 ///
-/// - The final sound of a chapter by a prebuilt voice: the speech and the music, as Opus packets (`aula_stage::sound`). When
+/// - The final sound of a chapter by a prebuilt voice: the speech and the music, as Opus packets (`aula_sound::opus`). When
 ///   the music goes on in the next chapter, the sound is 2 seconds longer than the chapter.
 /// - The scene of a chapter, of the texts of its slides, or of a thumbnail, with gzip. Only the sampler of the same
 ///   build of aula reads it. It has the SHA-256 of each of its pictures, and not their bytes.

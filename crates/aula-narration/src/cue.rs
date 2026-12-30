@@ -3,7 +3,7 @@
 use aula_contract::SpeechSentence;
 use aula_script::narration::Spoken;
 use aula_script::pace::{self, SentenceClock};
-use aula_stage::loudness::{Levels, levels};
+use aula_sound::loudness::{Levels, levels};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

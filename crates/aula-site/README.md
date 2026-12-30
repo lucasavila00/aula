@@ -4,7 +4,7 @@
 
 The files of a site of `aula build`: every file of a site and
 where its bytes come from, the HTML of each page (its title, its head, its language and its
-data), the site list (`site-<hash>.json`) and `llms.txt` as text, the paths
+data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
 of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the music stem library (`stems`). It checks the link ids of the videos (`link_id`). It diffs the snapshots
 of two builds (`snapshot`), for aula-cloud. It has the modules of a project with the
 rules of its imports (`modules`). TypeScript has the types of a site and of the modules from this crate (`src/bin/typescript.rs`).

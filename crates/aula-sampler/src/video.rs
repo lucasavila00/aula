@@ -1,15 +1,15 @@
-//! The saved video of the staged JSON of its times (`VideoTimes` of the contract), as `aula_stage::saved` takes it.
+//! The saved video of the staged JSON of its times (`VideoTimes` of the contract), as [`crate::saved`] takes it.
 
 use std::sync::Arc;
 
+use crate::loader::Kind;
+use crate::saved::{Chapter, File, SavedVideo};
+use crate::spoken::{Cue, Script, Sentence};
 use aula_contract::{
     ChapterSound, ChapterTimes, ClipTimes, SavedFile, SpokenCue, VideoMusic, VideoTimes,
 };
-use aula_stage::loader::Kind;
-use aula_stage::loudness::Levels;
-use aula_stage::music::{Bed, Ducks, Mix, STEM_RATE, Take, track};
-use aula_stage::saved::{Chapter, File, SavedVideo};
-use aula_stage::spoken::{Cue, Script, Sentence};
+use aula_sound::loudness::Levels;
+use aula_sound::music::{Bed, Ducks, Mix, STEM_RATE, Take, track};
 use aula_timing::timeline::Piece;
 
 /// An open video.
@@ -148,8 +148,8 @@ impl Video {
 
 #[cfg(test)]
 mod tests {
-    use aula_stage::mix::{ChapterMix, Part, join};
-    use aula_stage::music::{Chapter, Ducks, RATE, Span, SpanKind, TRACKS};
+    use aula_sound::mix::{ChapterMix, Part, join};
+    use aula_sound::music::{Chapter, Ducks, RATE, Span, SpanKind, TRACKS};
     use serde_json::{Value, json};
 
     use super::*;

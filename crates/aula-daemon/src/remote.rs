@@ -7,7 +7,7 @@ use std::{env, io};
 
 use aula_command::CommandName;
 use aula_daemon_contract::{Answer, Run, Stream};
-use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg};
+use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg, hosted_origin};
 use rustix::fs::{Access, access};
 
 use crate::Permissions;
@@ -29,10 +29,6 @@ pub struct Remote {
 /// The host of the command `run` of `client`, and the memory of its computer: all that the command has from its client is
 /// here.
 pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, u64)> {
-    let permissions = run.sandbox.then(|| {
-        let origin = run.cloud.clone().unwrap_or_else(|| aula_cdn::HOSTED_ORIGIN.to_owned());
-        Permissions { origins: vec![origin] }
-    });
     // The sandbox of the client gives its real path.
     let out =
         run.command.positional.first().filter(|_| run.command.name == CommandName::BuildCloud);
@@ -45,6 +41,8 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         variables: run.variables,
         cloud: run.cloud,
     };
+    let permissions =
+        run.sandbox.then(|| Permissions { origins: vec![hosted_origin(&env).to_owned()] });
     let (files, own_files): (Arc<dyn Files>, Arc<dyn Files>) = match &permissions {
         Some(_) => (Permissions::files(&env)?, Permissions::own_files(&env, out.as_deref())?),
         None => {

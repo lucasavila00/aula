@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::sound::SECOND;
+use aula_sound::opus::SECOND;
 
 /// The seconds of the video after the position that the player loads.
 pub const AHEAD: f64 = 60.0;
