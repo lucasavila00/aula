@@ -14,6 +14,7 @@
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `PlayerList` | `aula player` | The host |
+//! | `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 //! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 //!
 //! # Change a record
@@ -28,6 +29,7 @@ mod dollars;
 mod drawn_frames;
 mod max_memory;
 pub mod settings_file;
+mod sound_list;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -42,6 +44,7 @@ use ts_rs::TS;
 pub use dollars::{Dollars, SPEECH_COST};
 pub use drawn_frames::DrawnFrames;
 pub use max_memory::MaxMemoryGigabytes;
+pub use sound_list::{SOUNDS_ID, SoundFile, SoundList};
 
 /// The number of the contract of a build: it is in [`BuildJson`]. A host accepts only its own number.
 /// What a player and its host exchange has no number.

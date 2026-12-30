@@ -18,6 +18,7 @@ gives it to the others, and also has the readers of the records.
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
 | `PlayerList` | `aula player` | The host |
+| `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 
 ## Change a record

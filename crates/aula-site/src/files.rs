@@ -17,6 +17,8 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
+use html_escape::encode_double_quoted_attribute;
+
 use crate::code::sha256;
 use crate::out::list_name;
 use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, bed_mix};
@@ -166,11 +168,6 @@ pub fn content_type(path: &str) -> &'static str {
         .map_or("application/octet-stream", |(_, kind)| kind)
 }
 
-/// `text` with `&`, `<`, `>` and `"` escaped, for HTML.
-pub fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
-}
-
 /// `value` as JSON.
 fn json(value: &(impl Serialize + ?Sized)) -> String {
     serde_json::to_string(value).unwrap_or_default()
@@ -216,16 +213,16 @@ impl Template {
         head: &str,
     ) -> String {
         let mark = if video { format!(" {VIDEO_PAGE_MARK}") } else { String::new() };
-        let html = format!(r#"<html{mark} lang="{}">"#, escape_html(language));
+        let html = format!(r#"<html{mark} lang="{}">"#, encode_double_quoted_attribute(language));
         let page = self.0.replacen(HTML_SLOT, &html, 1).replacen(
             TITLE_SLOT,
-            &format!("<title>{}</title>{head}", escape_html(title)),
+            &format!("<title>{}</title>{head}", encode_double_quoted_attribute(title)),
             1,
         );
         match base {
             Some(base) => page.replacen(
                 HEAD,
-                &format!("{HEAD}\n    <base href=\"{}\" />", escape_html(base)),
+                &format!("{HEAD}\n    <base href=\"{}\" />", encode_double_quoted_attribute(base)),
                 1,
             ),
             None => page,
@@ -236,12 +233,14 @@ impl Template {
 /// The tags of the head of a page after its title: its Open Graph tags (its title and,
 /// when it has one, its description).
 fn head_tags(title: &str, description: Option<&str>) -> String {
-    let mut head =
-        format!("\n    <meta property=\"og:title\" content=\"{}\" />", escape_html(title));
+    let mut head = format!(
+        "\n    <meta property=\"og:title\" content=\"{}\" />",
+        encode_double_quoted_attribute(title)
+    );
     if let Some(description) = description {
         head.push_str(&format!(
             "\n    <meta property=\"og:description\" content=\"{}\" />",
-            escape_html(description)
+            encode_double_quoted_attribute(description)
         ));
     }
     head

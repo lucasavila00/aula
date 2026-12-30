@@ -4,8 +4,8 @@ use aula_cloud_contract::{PLAYER_FILE, PlayerPath};
 use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::players::{key, list};
 use aula_contract::{PlayerList, START_ID, STILL_PLACE, Start};
-use aula_site::escape_html;
 use axum::response::Html;
+use html_escape::encode_double_quoted_attribute;
 
 use crate::answer::Failure;
 use crate::server::Server;
@@ -32,8 +32,12 @@ pub async fn page(
     still: Option<Still<'_>>,
 ) -> Result<Html<String>, Failure> {
     let image = still.map(|Still { picture, title }| {
-        let url = escape_html(&format!("{}{picture}", start.files));
-        format!(r#"<div class="splash-still"><img src="{url}" alt="{}"></div>"#, escape_html(title))
+        let url = format!("{}{picture}", start.files);
+        let url = encode_double_quoted_attribute(&url);
+        format!(
+            r#"<div class="splash-still"><img src="{url}" alt="{}"></div>"#,
+            encode_double_quoted_attribute(title)
+        )
     });
     // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
     let start = serde_json::to_string(start)?.replace('<', "\\u003c");
@@ -48,6 +52,6 @@ pub async fn page(
     let folder = format!("{}{}", server.config.app_url.url, PLAYER_FILE.href(&folder));
     Ok(Html(format!(
         "{before}<head><base href=\"{}\"><script id=\"{START_ID}\" type=\"application/json\">{start}</script>{after}",
-        escape_html(&folder),
+        encode_double_quoted_attribute(&folder),
     )))
 }
