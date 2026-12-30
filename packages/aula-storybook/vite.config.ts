@@ -1,32 +1,33 @@
-// The Vite configuration of the Storybook: the one Tailwind build of the repository
-// (generated/app.css of aula-ui, #2156) copied as aula-app.css, and the shared React Compiler
+// The Vite configuration of the Storybook: its stylesheet aula-app.css, with the
+// classes of the player, of the aula-cloud web app and of the stories, and the shared React Compiler
 // plugin (ADR 35) for the Storybook's React source, the aula-cloud client pages it renders and
 // aula-ui. Vendored Kumo is not compiled.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
+import { CLASSES as PLAYER_CLASSES } from "@beff/aula-player/classes";
+import { CLASSES as CLOUD_CLASSES } from "aula-cloud-client/classes";
 import { reactCompiler } from "aula-engine/web";
+import { stylesheet } from "aula-ui/stylesheet";
 import { defineConfig, type Plugin } from "vite";
 
-const STYLESHEET = fileURLToPath(import.meta.resolve("aula-ui/app.css"));
-const read = (): string => readFileSync(STYLESHEET, "utf8");
+const CLASSES = { folder: import.meta.dirname, files: ["src", ".storybook"] };
+const styles = (): Promise<string> => stylesheet(CLASSES, PLAYER_CLASSES, CLOUD_CLASSES);
 
-/** Serves the one stylesheet in the dev server, and copies it into the static build. */
-function stylesheet(): Plugin {
+/** Serves the stylesheet in the dev server, and writes it into the static build. */
+function appStyles(): Plugin {
   return {
     name: "aula-storybook-stylesheet",
-    configureServer(server) {
+    async configureServer(server) {
+      const css = await styles();
       server.middlewares.use("/aula-app.css", (_request, response) => {
         response.setHeader("Content-Type", "text/css; charset=utf-8");
-        response.end(read());
+        response.end(css);
       });
     },
-    generateBundle() {
-      this.emitFile({ type: "asset", fileName: "aula-app.css", source: read() });
+    async generateBundle() {
+      this.emitFile({ type: "asset", fileName: "aula-app.css", source: await styles() });
     },
   };
 }
 
 export default defineConfig({
-  plugins: [reactCompiler(), stylesheet()],
+  plugins: [reactCompiler(), appStyles()],
 });

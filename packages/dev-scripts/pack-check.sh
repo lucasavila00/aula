@@ -37,8 +37,6 @@ cd "$root"
 pnpm --filter @beff/aula build
 pnpm --filter @beff/aula-cli build
 pnpm --filter @beff/aula-method build
-# The web app of aula-cloud, for the stylesheet check of CI.
-pnpm --filter aula-cloud-client build
 packages="aula aula-cli aula-method"
 for package in $packages; do
   pnpm --dir "packages/$package" pack --out "$out/$package.tgz"

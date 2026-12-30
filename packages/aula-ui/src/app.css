@@ -1,25 +1,13 @@
-/* The one Tailwind entry of the repository (#2156): the player, the aula-cloud web app and its MCP
- * card, the homepage and the Storybook all ship this stylesheet. `pnpm install` builds it into
- * generated/app.css with `node scripts/css.ts`; the apps copy that file, and none runs Tailwind
- * itself. The file holds only `@import`, `@source`, `@theme` and `@custom-variant`: the styles of
+/* The one Tailwind entry of the repository (ADR 37): the player, the aula-cloud web app and its MCP card, the homepage and
+ * the Storybook all have their styles from it. `stylesheet` of scripts/stylesheet.ts compiles it for one app, with the
+ * files of that app that have classes. It holds only `@import`, `@source`, `@theme` and `@custom-variant`: the styles of
  * the components are Tailwind classes in their markup. */
 @import "tailwindcss";
 @import "@cloudflare/kumo/styles/kumo-binding";
 
-/* Every package with classes. The MCP card is in aula-cloud-client too, and the Kumo components
- * of the cloud app are in its node_modules. */
+/* The classes that each app has: those of this package and of the Kumo components. */
 @source "./";
-@source "../../aula-player/src";
-@source "../../aula-player/index.html";
-@source "../../aula-player/sounds.html";
-@source "../../aula-cloud-client/src";
-@source "../../aula-cloud-client/node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
-@source "../../dev-scripts/build-cloud-images.ts";
-@source "../../aula-homepage/*.html";
-@source "../../aula-homepage/docs/*.html";
-@source "../../aula-homepage/build.ts";
-@source "../../aula-storybook/src";
-@source "../../aula-storybook/.storybook";
+@source "../node_modules/@cloudflare/kumo/dist/**/*.{js,jsx,ts,tsx}";
 
 /* The `dark:` classes of Kumo's components: the mode is `data-mode` of the root, not the one of the
  * computer. */

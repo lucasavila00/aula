@@ -74,4 +74,4 @@ article, the slides, all videos and a playlist.
 - Each kept `localStorage` key has one shape. The player ignores a value that it cannot parse, and keeps the key. Until aula v1, a changed shape changes in place. From aula v1, a new shape gets a new key: the players of many releases on one origin share the keys.
 - The build lowers the syntax to the browser list of `packages/aula-player/browsers.ts` and adds core-js polyfills (`virtual:polyfills`). Web APIs get no polyfill. `pnpm check:bundles` runs es-check on the build. `tests/no-dispose.spec.ts` covers a browser with no `Symbol.dispose`.
 - Build it with `pnpm --filter @beff/aula-player build` (`pnpm install` does it too). `aula build` (`crates/aula-runtime/src/checking/building.rs`) writes the files of a site from the list of `crates/aula-site`; `player_page` of that crate fills each page.
-- The build copies the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`) as `assets/app-<hash>.css`; it runs no Tailwind itself.
+- The build makes `assets/app-<hash>.css` with `stylesheet` of `aula-ui`, from the classes of the files that `classes.ts` names.
