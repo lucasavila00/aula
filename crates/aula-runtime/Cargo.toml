@@ -19,6 +19,7 @@ aula-command.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
+aula-export.workspace = true
 aula-highlight.workspace = true
 aula-media.workspace = true
 aula-music-library.workspace = true
