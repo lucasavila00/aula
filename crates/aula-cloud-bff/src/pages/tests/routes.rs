@@ -11,8 +11,36 @@ use serde::de::DeserializeOwned;
 use super::strangers::{Answer, Finance};
 use super::*;
 
-/// A stranger, a member of `acme`, its admin, and an install admin who is no member.
-const PEOPLE_WHO_ASK: [&str; 4] = ["none", "bruno", "ana", "maria"];
+/// A stranger, a member of `acme` with each role, and an install admin who is no member.
+const PEOPLE_WHO_ASK: [&str; 6] = ["none", "rita", "bruno", "dora", "ana", "maria"];
+/// The rows that a reader cannot use. A new row for a right is here, or the test fails.
+const OF_WRITERS: [Name; 11] = [
+    Name::PROJECT_SETTINGS,
+    Name::CREATE_PROJECT,
+    Name::RENAME_PROJECT,
+    Name::RENAME_DRAFT,
+    Name::PUBLISH_DRAFT,
+    Name::CLOSE_DRAFT,
+    Name::CLOSE_ISSUE,
+    Name::CHANGE_COMMENT,
+    Name::RETRY_RUN,
+    Name::STOP_RUN,
+    Name::MOVE_RUN_TO_TOP,
+];
+/// The rows that a writer cannot use.
+const OF_ADMINS: [Name; 6] = [
+    Name::ARCHIVE_PROJECT,
+    Name::SET_VISIBILITY,
+    Name::PEOPLE,
+    Name::SET_ROLE,
+    Name::ORG_SETTINGS,
+    Name::SET_AUTO_JOIN,
+];
+/// The rows that an admin cannot use.
+const OF_OWNERS: [Name; 2] = [Name::RENAME_ORG, Name::TRANSFER_ORG];
+/// The actions that each role can use.
+const OF_READERS: [Name; 4] =
+    [Name::WRITE_ISSUE, Name::WRITE_COMMENT, Name::ANSWER_COMMENT, Name::SET_CODE_MODE];
 /// The page of each action.
 const FROM: &str = "http://app.test/acme/people";
 const TO_SIGN_IN: &str = "/login?next=";
@@ -136,6 +164,7 @@ impl Examples<'_> {
             Name::ORG_ISSUES => page!(ORG_ISSUES, of_org()),
             Name::NARRATION => page!(NARRATION, of_org()),
             Name::PEOPLE => page!(PEOPLE, of_org()),
+            Name::ORG_SETTINGS => page!(ORG_SETTINGS, of_org()),
             Name::WATCH => page!(WATCH, WatchPath { org, link_id }),
             Name::INSTALL_SETTINGS => page!(INSTALL_SETTINGS, ()),
             Name::INSTALL_ORGS => page!(INSTALL_ORGS, ()),
@@ -155,7 +184,10 @@ impl Examples<'_> {
             Name::CLOSE_ISSUE => action!(CLOSE_ISSUE),
             Name::WRITE_COMMENT => action!(WRITE_COMMENT),
             Name::ANSWER_COMMENT => action!(ANSWER_COMMENT),
-            Name::SET_LEVEL => action!(SET_LEVEL),
+            Name::CHANGE_COMMENT => action!(CHANGE_COMMENT),
+            Name::SET_ROLE => action!(SET_ROLE),
+            Name::SET_AUTO_JOIN => action!(SET_AUTO_JOIN),
+            Name::TRANSFER_ORG => action!(TRANSFER_ORG),
             Name::RETRY_RUN => action!(RETRY_RUN),
             Name::STOP_RUN => action!(STOP_RUN),
             Name::MOVE_RUN_TO_TOP => action!(MOVE_RUN_TO_TOP),
@@ -257,7 +289,7 @@ impl Install {
 }
 
 /// The answers to `PEOPLE_WHO_ASK`. `public`: the project is listed.
-fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 4] {
+fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 6] {
     const SIGN_IN: StatusCode = StatusCode::FOUND;
     const NO: StatusCode = StatusCode::FORBIDDEN;
     const NONE: StatusCode = StatusCode::NOT_FOUND;
@@ -269,41 +301,55 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 4] {
     match route.who {
         Who::Anyone => match route.name {
             // The install of the test has no issuer.
-            Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 4],
-            Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 4],
-            _ => [passed; 4],
+            Name::LOGIN => [StatusCode::SERVICE_UNAVAILABLE; 6],
+            Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 6],
+            _ => [passed; 6],
         },
         // A person who cannot make an organization, and has one, goes to it.
         Who::SignedInOrStranger => {
-            [StatusCode::OK, StatusCode::SEE_OTHER, StatusCode::SEE_OTHER, StatusCode::OK]
+            let home = StatusCode::SEE_OTHER;
+            [StatusCode::OK, home, home, home, home, StatusCode::OK]
         }
-        Who::SignedIn => [SIGN_IN, passed, passed, passed],
-        Who::InstallAdmin => [SIGN_IN, NO, NO, passed],
-        Who::PersonOrStranger => [passed, passed, passed, open(public)],
+        Who::SignedIn => [SIGN_IN, passed, passed, passed, passed, passed],
+        Who::InstallAdmin => [SIGN_IN, NO, NO, NO, NO, passed],
+        Who::PersonOrStranger => [passed, passed, passed, passed, passed, open(public)],
         Who::PersonOrStrangerIfListed | Who::PersonOrStrangerIfPublic => {
-            [if public { passed } else { SIGN_IN }, passed, passed, open(public)]
+            let stranger = if public { passed } else { SIGN_IN };
+            [stranger, passed, passed, passed, passed, open(public)]
         }
-        Who::Person => [SIGN_IN, passed, passed, NONE],
-        // `acme` is the organization of `seedOrg`: the config gives its name.
-        Who::Admin(Right::RenameOrg) => [SIGN_IN, NO, NO, NONE],
-        Who::Admin(_) => [SIGN_IN, NO, passed, NONE],
+        Who::Person => {
+            assert_eq!(route.kind, Kind::Page, "{:?}", route.name);
+            [SIGN_IN, passed, passed, passed, passed, NONE]
+        }
+        Who::EachRole => {
+            assert!(OF_READERS.contains(&route.name), "{:?}", route.name);
+            [SIGN_IN, passed, passed, passed, passed, NONE]
+        }
+        Who::With(_) if OF_WRITERS.contains(&route.name) => {
+            [SIGN_IN, NO, passed, passed, passed, NONE]
+        }
+        Who::With(_) if OF_ADMINS.contains(&route.name) => [SIGN_IN, NO, NO, passed, passed, NONE],
+        Who::With(_) if OF_OWNERS.contains(&route.name) => [SIGN_IN, NO, NO, NO, passed, NONE],
+        Who::With(_) => panic!("write which role can use {:?}", route.name),
         Who::CredentialHolder(Credential::LinkId)
-        | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 4],
+        | Who::CredentialHolderInOrg(Credential::LinkId) => [open(public); 6],
         Who::CredentialHolder(Credential::Session)
-        | Who::CredentialHolderInOrg(Credential::Session) => [NO, passed, passed, NONE],
+        | Who::CredentialHolderInOrg(Credential::Session) => {
+            [NO, passed, passed, passed, passed, NONE]
+        }
         Who::CredentialHolder(Credential::CardToken)
-        | Who::CredentialHolderInOrg(Credential::CardToken) => [NO; 4],
+        | Who::CredentialHolderInOrg(Credential::CardToken) => [NO; 6],
         Who::CredentialHolder(Credential::NarrationUrl | Credential::DownloadToken)
         | Who::CredentialHolderInOrg(Credential::NarrationUrl | Credential::DownloadToken) => {
-            [StatusCode::NOT_FOUND; 4]
+            [StatusCode::NOT_FOUND; 6]
         }
         Who::CredentialHolder(Credential::Bearer)
-        | Who::CredentialHolderInOrg(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 4],
+        | Who::CredentialHolderInOrg(Credential::Bearer) => [StatusCode::UNAUTHORIZED; 6],
         // Git reads the refusal in the body.
         Who::CredentialHolder(Credential::GitToken)
-        | Who::CredentialHolderInOrg(Credential::GitToken) => [StatusCode::OK; 4],
+        | Who::CredentialHolderInOrg(Credential::GitToken) => [StatusCode::OK; 6],
         Who::CredentialHolder(Credential::ClientSecret)
-        | Who::CredentialHolderInOrg(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 4],
+        | Who::CredentialHolderInOrg(Credential::ClientSecret) => [StatusCode::BAD_REQUEST; 6],
     }
 }
 
@@ -317,8 +363,15 @@ async fn each_row_says_who_can_ask_and_who_can_keep_the_answer() {
     let of = |cache| ROUTES.iter().filter(move |row| row.cache == cache).map(|row| row.name);
     assert_eq!(of(Cache::CdnAndBrowser).collect::<Vec<_>>(), KEPT_BY_ANYONE);
     assert_eq!(of(Cache::BrowserOnly).collect::<Vec<_>>(), KEPT_BY_THE_BROWSER);
-    install.sign_in("bruno").await;
-    install.sign_in("maria").await;
+    for (person, role) in [
+        ("rita", Role::Reader),
+        ("bruno", Role::Writer),
+        ("dora", Role::Admin),
+        ("maria", Role::Admin),
+    ] {
+        install.sign_in(person).await;
+        install.server.gives(person, role).await;
+    }
     install.sql("DELETE FROM members WHERE person = 'maria'").await;
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
@@ -481,7 +534,8 @@ async fn an_old_address_goes_to_the_main_one_after_the_guard() {
     let install = &finance.install;
     let project = install.project("finance").await;
     let money = Address::parse("money").unwrap();
-    install.server.rename_project(&project, "finance", &money, &ana()).await.unwrap();
+    let by = install.server.allowed(1, Right::RenameProject).await;
+    install.server.rename_project(&project, "finance", &money, &by).await.unwrap();
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
     let old = Examples {

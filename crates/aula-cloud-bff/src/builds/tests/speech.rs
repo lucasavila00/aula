@@ -1,5 +1,6 @@
 //! The speech server in front of the real one: the new sentences of the builds and of the narration URLs.
 
+use aula_cloud_contract::Right;
 use aula_contract::{ServerVoice, ServerVoices, WordSounds};
 use aula_site::catalog::own_voices;
 
@@ -94,7 +95,8 @@ impl Install {
 
     /// A narration URL of Ana that ended now.
     async fn ended_url(&self) -> String {
-        narration_url(&self.server, &self.server.member_of(CHAT).await, Utc::now()).unwrap()
+        let ana = self.server.allowed(CHAT, Right::UseNarrationUrl).await;
+        narration_url(&self.server, &ana, Utc::now()).unwrap()
     }
 
     /// The two requests of the narration URL `url`, which does not work, get this answer.
@@ -167,7 +169,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         (call["result"].as_str().unwrap(), call["cost"].as_f64().unwrap())
     });
     assert_eq!(rows.collect::<Vec<_>>(), [("cached", 0.0), ("cached", 0.0), ("new", 0.0041)]);
-    // The same sentence for a person with the level `write`, in another organization than that of `seedOrg`.
+    // The same sentence for a writer in another organization.
     let server = &install.server;
     server.add_person("ben", "ben@acme.com").await;
     server.add_agent("ben", "ben").await;
@@ -463,7 +465,10 @@ async fn a_build_over_the_limit_in_dollars_ends_and_the_next_push_and_retry_are_
     install.used(3, 30).await;
     install.sql("UPDATE speech_calls SET cost_microdollars = 3999000").await;
     let server = &install.server;
-    let token = server.git_token(&install.project().await, CHAT).await.unwrap();
+    let token = server
+        .git_token(&server.allowed(CHAT, Right::Push).await, &install.project().await)
+        .await
+        .unwrap();
     let push = async || {
         let refs = "/acme/git/finance.git/info/refs?service=git-receive-pack";
         let refs = install.http.get(format!("{}{refs}", server.config.app_url.url));

@@ -1,5 +1,6 @@
 //! Each key of a sign-in, with each answer of the issuer. The refresh tokens of this issuer work one time.
 
+use aula_cloud_contract::Right;
 use std::time::Duration;
 
 use aula_cloud_store::activity::Actor;
@@ -146,12 +147,17 @@ impl Keys {
             session,
             card: path_of(&card_url(server, &server.member_of(mcp).await, &site, PICTURE).unwrap()),
             speech: path_of(
-                &narration_url(server, &server.member_of(mcp).await, Utc::now() + SPEECH).unwrap(),
+                &narration_url(
+                    server,
+                    &server.allowed(mcp, Right::UseNarrationUrl).await,
+                    Utc::now() + SPEECH,
+                )
+                .unwrap(),
             ),
             client,
             access,
             refresh,
-            git: server.git_token(&finance, mcp).await.unwrap(),
+            git: server.git_token(&server.allowed(mcp, Right::Push).await, &finance).await.unwrap(),
             site,
         }
     }

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use aula_cloud_contract::{Name, ROUTES};
+use aula_cloud_contract::{Name, ROUTES, Role};
 use axum::http::Method;
 
 use super::downloads::Film;
@@ -185,11 +185,49 @@ impl Two {
                 "?view=closed"
             }
             Name::ACTIVITY => "?view=all",
-            // Carl is the admin of `beta`, so the filter of a person works for him.
+            // Carl is the owner of `beta`, so the filter of a person works for him.
             Name::NARRATION => "?person=ana",
             _ => "",
         };
         format!("{path}{query}")
+    }
+
+    /// Arguments for each tool, about the things of `acme`.
+    fn inputs(&self) -> Vec<(&'static str, Value)> {
+        let of_project = json!({ "address": "acme/finance" });
+        let of_draft = |more: Value| {
+            let mut input = json!({ "address": "acme/finance", "branch": DRAFT });
+            input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            input
+        };
+        let link = format!("http://app.test/acme/v/{}", self.link_id);
+        let revision =
+            "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds";
+        vec![
+            ("list", json!({})),
+            ("voices", json!({})),
+            ("project", of_project.clone()),
+            ("draft", of_draft(json!({}))),
+            ("remote", of_project.clone()),
+            ("show", json!({ "links": [link, revision] })),
+            ("watch", json!({ "link": link })),
+            ("retry", json!({ "run": self.build })),
+            ("stop", json!({ "run": self.build })),
+            ("run", json!({ "run": self.build })),
+            ("stop", json!({ "run": self.film.run })),
+            ("errors", json!({ "run": self.build })),
+            ("warnings", json!({ "run": self.build })),
+            ("export", json!({ "link": link })),
+            ("download", json!({ "id": self.film.id })),
+            ("issues", of_project),
+            ("fixes", of_draft(json!({ "issues": [self.issue] }))),
+            ("comments", of_draft(json!({}))),
+            ("answer", of_draft(json!({ "comment": self.comment, "text": "Done." }))),
+            ("write_comment", of_draft(json!({ "text": "Say it again." }))),
+            ("write_issue", json!({ "link": link, "text": "Slow.", "seconds": 3 })),
+            ("archive", json!({ "address": "acme/finance", "id": self.issue })),
+            ("make_narration_url", json!({ "org": "acme" })),
+        ]
     }
 
     /// The JSON-RPC answer of the MCP server to Carl.
@@ -366,11 +404,17 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
         ),
         (
             "comment/answer",
+            of_draft(json!({ "comment": two.comment, "text": "Done.", "back": back })),
+        ),
+        (
+            "comment/change",
             of_draft(
-                json!({ "comment": two.comment, "text": "Done.", "does": null, "back": back }),
+                json!({ "comment": two.comment, "text": "Done.", "does": "close", "back": back }),
             ),
         ),
-        ("people/level", json!({ "person": "ana", "level": "write" })),
+        ("people/role", json!({ "person": "ana", "role": "writer" })),
+        ("org/transfer", json!({ "person": "ana" })),
+        ("org/auto-join", json!({ "role": "reader" })),
         ("run/retry", of_run.clone()),
         ("run/stop", of_run.clone()),
         ("run/move-to-top", of_run),
@@ -410,39 +454,7 @@ async fn no_action_reads_or_changes_a_thing_of_another_organization() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
     let two = Two::new().await;
-    let of_project = json!({ "address": "acme/finance" });
-    let of_draft = |more: Value| {
-        let mut input = json!({ "address": "acme/finance", "branch": DRAFT });
-        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        input
-    };
-    let link = format!("http://app.test/acme/v/{}", two.link_id);
-    let revision = "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/more-bonds";
-    let inputs = [
-        ("list", json!({})),
-        ("voices", json!({})),
-        ("project", of_project.clone()),
-        ("draft", of_draft(json!({}))),
-        ("remote", of_project.clone()),
-        ("show", json!({ "links": [link, revision] })),
-        ("watch", json!({ "link": link })),
-        ("retry", json!({ "run": two.build })),
-        ("stop", json!({ "run": two.build })),
-        ("run", json!({ "run": two.build })),
-        ("stop", json!({ "run": two.film.run })),
-        ("errors", json!({ "run": two.build })),
-        ("warnings", json!({ "run": two.build })),
-        ("export", json!({ "link": link })),
-        ("download", json!({ "id": two.film.id })),
-        ("issues", of_project),
-        ("fixes", of_draft(json!({ "issues": [two.issue] }))),
-        ("comments", of_draft(json!({}))),
-        ("answer", of_draft(json!({ "comment": two.comment, "text": "Done." }))),
-        ("write_comment", of_draft(json!({ "text": "Say it again." }))),
-        ("write_issue", json!({ "link": link, "text": "Slow.", "seconds": 3 })),
-        ("archive", json!({ "address": "acme/finance", "id": two.issue })),
-        ("make_narration_url", json!({ "org": "acme" })),
-    ];
+    let inputs = two.inputs();
     let list = two.calls("tools/list", &json!({})).await;
     let list = list.lines().map(|line| line.strip_prefix("data: ").unwrap_or(line));
     let list = list.filter_map(|line| serde_json::from_str::<Value>(line).ok()).next_back();
@@ -472,7 +484,7 @@ async fn no_tool_reads_or_changes_a_thing_of_another_organization() {
     assert_eq!(two.rows().await, before);
 }
 
-/// A person in two organizations has one account, with a level in each one.
+/// A person in two organizations has one account, with a role in each one.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_can_be_in_two_organizations() {
     let finance = Finance::new().await;
@@ -485,7 +497,7 @@ async fn a_person_can_be_in_two_organizations() {
             .await
             .unwrap()
     );
-    install.sql("INSERT INTO members (org, person) SELECT org, 'ana' FROM org_addresses WHERE address = 'beta'").await;
+    install.sql("INSERT INTO members (org, person, role) SELECT org, 'ana', 'writer' FROM org_addresses WHERE address = 'beta'").await;
     // A link id is of one project of an organization, so the same one opens a video in each organization.
     let link_id = finance.link_id("bonds").await;
     let copy = finance.copies("beta", "finance", |_| None).await;
@@ -494,7 +506,7 @@ async fn a_person_can_be_in_two_organizations() {
         assert_eq!(props["frame"], format!("http://app.test/{org}/s/{site}/bonds/"));
     }
 
-    // Ana is an admin only in the first one.
+    // Ana is the owner of the first one, and a writer in the other.
     let private = json!({ "address": "finance", "visibility": "private", "back": "/" }).to_string();
     for (org, status) in [("acme", StatusCode::SEE_OTHER), ("beta", StatusCode::FORBIDDEN)] {
         let request = Request::post(format!("/{org}/actions/project/visibility"))
@@ -530,12 +542,6 @@ async fn a_person_can_be_in_two_organizations() {
     }
 }
 
-/// An install with no person of a test in the organization of `seedOrg`.
-fn other_seed(config: &mut Config) {
-    config.seed_org.address = address("owners");
-    config.seed_org.org_admin_email = "owner@example.com".to_owned();
-}
-
 /// The install of a team, and one where each person makes an organization.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_person_joins_the_organization_or_makes_one() {
@@ -564,13 +570,9 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     team.sql("DELETE FROM members").await;
     let answer = team.tool("list", json!({})).await;
     let text = answer["content"][0]["text"].as_str().unwrap();
-    assert!(
-        text.contains("Only the person who runs this aula-cloud can add them to one."),
-        "{text}"
-    );
+    assert!(text.contains("an install admin can turn on People can make organizations"), "{text}");
 
-    let open = Install::with_config(other_seed, |settings| {
-        settings.auto_join_org = None;
+    let open = Install::with_no_org(|settings| {
         settings.can_create_orgs = true;
         settings.mcp_tool_calls_per_person_per_hour = MANY;
     })
@@ -597,7 +599,7 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
     let made = asks(&open, "ana", "/beta/actions/project/create", Some(project)).await;
     assert_eq!(moves(&made).as_deref(), Some("/beta/projects/finance"), "{made:?}");
     let (_, props) = open.page("/beta").await;
-    assert_eq!((&props["orgName"], &props["bar"]["level"]), (&json!("Beta"), &json!("admin")));
+    assert_eq!((&props["orgName"], &props["bar"]["orgSettings"]), (&json!("Beta"), &json!(true)));
     // A narration URL is only for a member.
     for (person, refused) in [("ana", false), ("bruno", true)] {
         let answer = open.tool_of(person, "make_narration_url", json!({ "org": "beta" })).await;
@@ -608,58 +610,18 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_organization_keeps_an_admin() {
-    let install = Install::with_config(other_seed, |settings| {
-        settings.auto_join_org = None;
-    })
-    .await;
-    install.sign_in("bruno").await;
-    assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
-    install.sql("INSERT INTO members (org, person) SELECT org, 'bruno' FROM org_addresses WHERE address = 'acme'").await;
-    let changes = async |by: &str, person: &str, level: &str| {
-        let (status, page) =
-            install.act_of(by, "people/level", json!({ "person": person, "level": level })).await;
-        (status, page["props"]["message"].clone())
-    };
-    let done = (StatusCode::SEE_OTHER, json!(null));
-    let refused = (
-        StatusCode::FORBIDDEN,
-        json!("An organization has one admin or more. Make another person an admin first."),
-    );
-    let (_, props) = install.page("/acme/people").await;
-    assert_eq!(props["people"]["items"][0]["lastAdmin"], json!(true));
-    assert_eq!(changes("ana", "ana", "write").await, refused);
-    assert_eq!(changes("ana", "bruno", "admin").await, done);
-
-    // Two admins take the level of each other at the same time: only one change is made.
-    let (one, two) =
-        tokio::join!(changes("ana", "bruno", "write"), changes("bruno", "ana", "write"));
-    assert_eq!(
-        [&one, &two].into_iter().filter(|answer| answer.0 == done.0).count(),
-        1,
-        "{one:?}, {two:?}"
-    );
-    let admins = "SELECT count(*) FROM members WHERE level = 'admin'";
-    let admins: i64 =
-        sqlx::query_scalar(admins).fetch_one(&install.server.store.database).await.unwrap();
-    assert_eq!(admins, 1);
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn each_old_address_of_an_organization_works() {
-    let install = Install::with_config(other_seed, |settings| {
-        settings.auto_join_org = None;
+    let install = Install::with_no_org(|settings| {
         settings.mcp_tool_calls_per_person_per_hour = MANY;
         settings.git_tokens_per_person_per_hour = MANY;
     })
     .await;
     install.sign_in("bruno").await;
     assert!(install.server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
-    install.sql("INSERT INTO members (org, person) SELECT org, 'bruno' FROM org_addresses WHERE address = 'acme'").await;
+    install.sql("INSERT INTO members (org, person, role) SELECT org, 'bruno', 'writer' FROM org_addresses WHERE address = 'acme'").await;
     let finance = Finance::of(install).await;
     let install = &finance.install;
     install.agent().await;
-    assert_eq!(install.page("/acme").await.1["canRename"], json!(true));
     finance.set("public-listed").await;
     let link_id = finance.link_id("bonds").await;
     let rename = |address: &str| json!({ "address": address, "name": "Videos", "back": "/acme" });
@@ -713,44 +675,235 @@ async fn each_old_address_of_an_organization_works() {
     assert_eq!(read("/videos", ANAS).await.header("location"), Some("/acme"));
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn only_the_config_names_the_organization_of_seed_org() {
-    let mut install = Install::new().await;
-    install.sign_in("bruno").await;
-    install.finance().await;
-    let kept = async |install: &Install| {
-        let (org, rows) = (install.server.org("acme").await, "SELECT count(*) FROM");
-        let count = async |table: &str| {
-            let count = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("{rows} {table}")));
-            count.fetch_one(&install.server.store.database).await.unwrap()
-        };
-        let counts: [i64; 4] = [
-            count("orgs").await,
-            count("org_addresses").await,
-            count("projects").await,
-            count("members").await,
-        ];
-        (org.id, counts)
-    };
-    let before = kept(&install).await;
-    let (_, props) = install.page("/acme").await;
-    assert_eq!((&props["bar"]["level"], &props["canRename"]), (&json!("admin"), &json!(false)));
-    for (address, name) in [("acme", "Videos"), ("videos", "ACME")] {
-        let body = json!({ "address": address, "name": name, "back": "/acme" });
-        let (status, page) = install.act("org/rename", body).await;
-        let why = "The config of the server gives this organization its name and its address.";
-        assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
-    }
-    assert_eq!(kept(&install).await, before);
-    assert_eq!(install.page("/acme").await.1["orgName"], json!("ACME"));
+/// The tools that a reader cannot use.
+const OF_WRITERS: [&str; 6] = ["remote", "retry", "stop", "export", "fixes", "make_narration_url"];
+/// The other tools. A new tool is in one of the two lists, or the test fails.
+const OF_READERS: [&str; 15] = [
+    "list",
+    "voices",
+    "project",
+    "draft",
+    "show",
+    "watch",
+    "run",
+    "errors",
+    "warnings",
+    "download",
+    "issues",
+    "comments",
+    "write_comment",
+    "write_issue",
+    "archive",
+];
 
-    let mut next = install.config();
-    next.seed_org.name = "Acme Videos".to_owned();
-    install.server = Server::open(next, web_app(install.folder.path(), OF_AULA)).await.unwrap();
-    let (_, props) = install.page("/acme").await;
-    assert_eq!(
-        (&props["orgName"], &props["projects"][0]["address"]),
-        (&json!("Acme Videos"), &json!("finance"))
+#[tokio::test(flavor = "multi_thread")]
+async fn each_tool_refuses_a_role_that_cannot_use_it() {
+    let two = Two::new().await;
+    let install = &two.finance.install;
+    let commit = json!({ "address": "acme/finance", "branch": DRAFT, "comment": two.comment,
+        "text": "Done.", "commit": two.finance.draft });
+    for role in [Role::Reader, Role::Writer, Role::Admin, Role::Owner] {
+        install.server.gives("bruno", role).await;
+        // To answer a comment is for each role. To close it with a commit is not.
+        let more = [("answer", commit.clone(), true)];
+        let all = two.inputs().into_iter().map(|(tool, input)| {
+            assert!(tool == "answer" || OF_READERS.contains(&tool) != OF_WRITERS.contains(&tool));
+            (tool, input, OF_WRITERS.contains(&tool))
+        });
+        for (tool, input, writes) in all.chain(more) {
+            let answer = install.tool_of("bruno", tool, input).await;
+            let text = answer["content"][0]["text"].as_str().unwrap();
+            let refused = text.contains("The role Writer is necessary to")
+                && text.contains("An organization admin can give it.");
+            assert_eq!(refused, writes && role == Role::Reader, "{tool}, {role:?}: {text}");
+            assert!(!text.contains("The role Admin"), "{tool}, {role:?}: {text}");
+        }
+    }
+}
+
+/// The keys of a writer work until an organization admin makes them a reader, with no new sign-in.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_who_becomes_a_reader_stops_to_push_and_to_speak() {
+    let finance = Finance::new().await;
+    let install = &finance.install;
+    install.agent().await;
+    install.server.sets(|settings| settings.mcp_tool_calls_per_person_per_hour = MANY).await;
+    let said = async |tool: &str, input: Value| {
+        let answer = install.tool_of("bruno", tool, input).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let remote = said("remote", json!({ "address": "acme/finance" })).await;
+    let token = remote.split_once("Bearer ").unwrap().1.split_once('"').unwrap().0;
+    let url = said("make_narration_url", json!({ "org": "acme" })).await;
+    let voices = url.lines().next().unwrap().strip_prefix("http://app.test").unwrap();
+    let voices = format!("{voices}/voices");
+    let asks = async |path: &str| {
+        let request = Request::get(path)
+            .header(header::HOST, "app.test")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"));
+        install.answered(request.body(Body::empty()).unwrap()).await
+    };
+    let service = |name: &str| format!("/acme/git/finance.git/info/refs?service=git-{name}-pack");
+
+    assert!(asks(&service("receive")).await.body.starts_with("001f# service=git-receive-pack"));
+    assert_eq!(asks(&voices).await.status, StatusCode::OK);
+    install.server.gives("bruno", Role::Reader).await;
+    let push = asks(&service("receive")).await;
+    assert!(
+        push.body.contains("ERR The role Writer is necessary to push to a project."),
+        "{push:?}"
     );
-    assert_eq!(kept(&install).await, before);
+    // A reader still clones.
+    assert!(asks(&service("upload")).await.body.starts_with("001e# service=git-upload-pack"));
+    let voices = asks(&voices).await;
+    assert_eq!(voices.status, StatusCode::GONE, "{voices:?}");
+    assert!(voices.body.contains("The role Writer is necessary to use a narration URL."));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transfer_makes_another_member_the_owner() {
+    let install = Install::new().await;
+    install.sign_in("bruno").await;
+    install.sign_in("carl").await;
+    install.sql("DELETE FROM members WHERE person = 'carl'").await;
+    let give = async |by: &str, to: &str| {
+        install.act_of(by, "org/transfer", json!({ "person": to })).await
+    };
+    let roles = async || -> Vec<(String, String, Option<String>)> {
+        let rows = sqlx::query_as("SELECT person, role, role_by FROM members ORDER BY person");
+        rows.fetch_all(&install.server.store.database).await.unwrap()
+    };
+    let row = |person: &str, role: &str, by: Option<&str>| {
+        (person.to_owned(), role.to_owned(), by.map(str::to_owned))
+    };
+    let before = roles().await;
+    let (_, props) = install.page("/acme/settings").await;
+    assert_eq!(props["members"], json!([{ "id": "bruno", "email": BRUNO }]));
+    // Not to herself, to a person who is not a member, or by a person who is not the owner.
+    for (by, to, status) in [
+        ("ana", "ana", StatusCode::NOT_FOUND),
+        ("ana", "carl", StatusCode::NOT_FOUND),
+        ("ana", "nobody", StatusCode::NOT_FOUND),
+        ("bruno", "bruno", StatusCode::FORBIDDEN),
+    ] {
+        assert_eq!(give(by, to).await.0, status, "{by} to {to}");
+        assert_eq!(roles().await, before);
+    }
+    assert_eq!(give("ana", "bruno").await, (StatusCode::SEE_OTHER, json!("/acme/people")));
+    let after = [row("ana", "admin", Some("ana")), row("bruno", "owner", Some("ana"))];
+    assert_eq!(roles().await, after);
+    let (status, page) = give("ana", "ana").await;
+    let why = "The role Owner is necessary to transfer the organization. The owner of the organization can transfer it.";
+    assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
+
+    // The database has one owner of an organization, whatever the code does.
+    let two = sqlx::raw_sql("UPDATE members SET role = 'owner' WHERE person = 'ana'");
+    let two = two.execute(&install.server.store.database).await.unwrap_err();
+    assert!(two.to_string().contains("members_owner"), "{two}");
+
+    // Two transfers at the same time: one is made.
+    install.sign_in("eve").await;
+    let (one, two) = tokio::join!(give("bruno", "ana"), give("bruno", "eve"));
+    let done = [&one, &two].into_iter().filter(|answer| answer.0 == StatusCode::SEE_OTHER).count();
+    assert_eq!(done, 1, "{one:?}, {two:?}");
+    let owners = roles().await.into_iter().filter(|(_, role, _)| role == "owner").count();
+    assert_eq!(owners, 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_person_who_signs_in_gets_the_role_of_the_setting() {
+    let install = Install::with_no_org(|settings| settings.can_create_orgs = true).await;
+    let server = &install.server;
+    assert!(server.create_org(&address("acme"), "Acme", &ana()).await.unwrap());
+    let role_of = async |person: &str| -> Option<String> {
+        sqlx::query_scalar("SELECT role FROM members WHERE person = $1")
+            .bind(person)
+            .fetch_optional(&server.store.database)
+            .await
+            .unwrap()
+    };
+    let set = async |by: &str, role: Value| {
+        install.act_of(by, "org/auto-join", json!({ "role": role })).await
+    };
+
+    // The install does not let organizations do it: the page has no such setting, and nobody sets it.
+    let (_, props) = install.page("/acme/settings").await;
+    assert_eq!(props["autoJoin"], json!(null));
+    assert_eq!(set("ana", json!("reader")).await.0, StatusCode::FORBIDDEN);
+    server.sets(|settings| settings.can_auto_join = true).await;
+    let (_, props) = install.page("/acme/settings").await;
+    assert_eq!(props["autoJoin"], json!({ "role": null }));
+    install.sign_in("bruno").await;
+    assert_eq!(role_of("bruno").await, None);
+
+    let there = (StatusCode::SEE_OTHER, json!("/acme/settings"));
+    for (person, role) in [("bruno", "reader"), ("carl", "writer"), ("dora", "admin")] {
+        assert_eq!(set("ana", json!(role)).await, there);
+        install.sign_in(person).await;
+        assert_eq!(role_of(person).await.as_deref(), Some(role));
+    }
+    // A member keeps their role.
+    install.sign_in("bruno").await;
+    assert_eq!(role_of("bruno").await.as_deref(), Some("reader"));
+    assert_eq!(role_of("ana").await.as_deref(), Some("owner"));
+    // Nobody joins as the owner. An organization admin changes the setting, and a writer does not.
+    assert_eq!(set("ana", json!("owner")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(set("carl", json!("admin")).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(set("dora", json!("writer")).await, there);
+
+    // The install turns it off: nobody joins, and an admin has no page Settings. The setting keeps its value.
+    server.sets(|settings| settings.can_auto_join = false).await;
+    install.sign_in("eve").await;
+    assert_eq!(role_of("eve").await, None);
+    let (component, props) = install.page_of("dora", "/acme/settings").await;
+    assert_eq!((&*component, &props["status"]), ("Error", &json!(404)));
+    server.sets(|settings| settings.can_auto_join = true).await;
+    install.sign_in("eve").await;
+    assert_eq!(role_of("eve").await.as_deref(), Some("writer"));
+}
+
+/// The activity has a new name and a new address of the organization, as those of a project.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_of_an_organization_is_in_the_activity() {
+    let install = Install::new().await;
+    install.sign_in("bruno").await;
+    let rename = async |address: &str, name: &str| {
+        let body = json!({ "address": address, "name": name, "back": "/acme" });
+        assert_eq!(install.act("org/rename", body).await.0, StatusCode::SEE_OTHER);
+    };
+    rename("acme", "ACME").await;
+    rename("acme", "Videos").await;
+    rename("videos", "Videos").await;
+    let (_, props) = install.page_of("bruno", "/videos/activity?view=all").await;
+    let items = props["activity"]["items"].as_array().unwrap();
+    let rows: Vec<_> =
+        items.iter().map(|row| (&row["person"], row["text"].as_str().unwrap())).collect();
+    let who = &json!(ANA);
+    assert_eq!(
+        rows,
+        [
+            (who, "changed the address of the organization Videos from acme to videos"),
+            (who, "renamed the organization ACME to Videos"),
+        ]
+    );
+}
+
+/// A new install has no organization. The switch **People can make organizations** has no exception, also not for an install admin.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_install_has_no_organization() {
+    let install = Install::with_no_org(|_| ()).await;
+    install.sign_in("maria").await;
+    for person in ["ana", "maria"] {
+        let (component, props) = install.page_of(person, "/").await;
+        let shown = (&*component, &props["orgs"], &props["canCreate"]);
+        assert_eq!(shown, ("Orgs", &json!([]), &json!(false)));
+        let request = Request::post("/actions/org/create")
+            .header(header::HOST, "app.test")
+            .header(header::ORIGIN, "http://app.test")
+            .header(header::COOKIE, format!("aula-session={person}"))
+            .header(header::CONTENT_TYPE, "application/json");
+        let body = json!({ "address": "beta", "name": "Beta" }).to_string();
+        let answer = install.answered(request.body(Body::from(body)).unwrap()).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{person}: {answer:?}");
+    }
 }

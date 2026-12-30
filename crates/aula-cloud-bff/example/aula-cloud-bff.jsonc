@@ -23,16 +23,6 @@
   "oidcClientId": "aula-cloud",
   // The emails of the install admins, one or more. Only this list names them. They can open the Install Admin Panel.
   "installAdmins": ["maria@example.com"],
-  // The first organization, which the server makes at its start.
-  "seedOrg": {
-    // The first part of each URL of the organization: https://videos.example.com/acme. Another address makes another
-    // organization.
-    "address": "acme",
-    // To change the name, write another one here and start the server again.
-    "name": "Acme",
-    // The email of the person who is always an admin of this organization.
-    "orgAdminEmail": "ana@example.com",
-  },
   // The git + build server. Only the frontend server reaches it.
   "gitBuildUrl": "http://aula-cloud-git-build:8080",
   // aula's CDN: the voice files and the music.

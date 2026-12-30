@@ -251,15 +251,10 @@ export async function installImages(
     oidcClientId: CLIENT_ID,
     // Keycloak gives alice's email in lower case: the server ignores the case.
     installAdmins: ["Alice@Example.com"],
-    seedOrg: {
-      address: "acme",
-      name: "Acme",
-      orgAdminEmail: "Alice@Example.com",
-    },
     gitBuildUrl: GIT_BUILD,
     cdnUrl: fakes?.host.url ?? HOSTED_ORIGIN,
   };
-  /** The settings of the install. */
+  /** The settings of the install, and its organization. */
   const settings = `
     UPDATE settings SET builds_per_person_per_hour = ${String(buildsPerPersonPerHour)},
       git_tokens_per_person_per_hour = ${String(gitTokensPerPersonPerHour)},
@@ -270,8 +265,14 @@ export async function installImages(
       speech_microdollars_per_person_per_week = ${String(speechDollarsPerPersonPerWeek * 1_000_000)},
       max_file_megabytes = ${String(maxFileMegabytes)},
       max_project_media_megabytes = ${String(maxProjectMediaMegabytes)},
-      auto_join_org = (SELECT org FROM org_addresses WHERE address = 'acme'),
-      agent_setups = ARRAY['claude', 'claudeTeam']`;
+      can_auto_join = TRUE,
+      agent_setups = ARRAY['claude', 'claudeTeam'];
+    -- Alice owns the organization of the tests before her first sign-in. Each other person joins it as a writer.
+    INSERT INTO orgs (id, name, auto_join) VALUES ('acme', 'Acme', 'writer');
+    INSERT INTO org_addresses (address, org, main) VALUES ('acme', 'acme', TRUE);
+    INSERT INTO people (id, email) VALUES ('alice', 'alice@example.com');
+    INSERT INTO identities (issuer, subject, person) VALUES ('${issuer}', 'alice', 'alice');
+    INSERT INTO members (org, person, role) VALUES ('acme', 'alice', 'owner')`;
   const gitBuildConfig = {
     databaseUrl,
     dataFolder: "/data",

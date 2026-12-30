@@ -123,9 +123,7 @@ impl Right {
         let role = self.role();
         let who = match role {
             Role::Owner => "The owner of the organization can transfer it.",
-            Role::Reader | Role::Writer | Role::Admin => {
-                "An admin of the organization can give it."
-            }
+            Role::Reader | Role::Writer | Role::Admin => "An organization admin can give it.",
         };
         format!("The role {} is necessary to {}. {who}", role.name(), self.does())
     }

@@ -119,11 +119,7 @@ function Archive({
         The videos of the project stop playing, and nobody can change it.
       </Text>
       <div>
-        <Button
-          variant="secondary-destructive"
-          aria-describedby={about}
-          onClick={() => setOpen(true)}
-        >
+        <Button variant="secondary-destructive" aria-describedby={about} onClick={() => setOpen(true)}>
           Archive project
         </Button>
       </div>

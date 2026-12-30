@@ -6,7 +6,7 @@ import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } fro
 import { answerOf, ISSUE_VIEWS } from "./closed-issues.tsx";
 import type { Feedback } from "./feedback-item.tsx";
 import { FeedbackList } from "./feedback-list.tsx";
-import type { IssuesProps, ListedIssue } from "./generated/contract.ts";
+import type { IssuesProps, ListedIssue, Right } from "./generated/contract.ts";
 import { feedbackOf, useClosing } from "./issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageControls } from "./page-controls.tsx";

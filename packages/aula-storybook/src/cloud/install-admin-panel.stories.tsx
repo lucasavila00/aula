@@ -18,6 +18,7 @@ import { homePage } from "../happy-path/data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "../happy-path/team.ts";
 
 import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { NO_RIGHTS } from "../happy-path/roles.ts";
 
 const meta = { title: "Cloud/Install Admin Panel", parameters: { layout: "fullscreen" } } satisfies Meta;
 
@@ -30,11 +31,10 @@ const bag = { capabilities: storyCapabilities };
 const bar: InstallSettingsProps["bar"] = {
   ...homePage.bar,
   org: null,
-  level: null,
+  ...NO_RIGHTS,
   installAdmin: true,
   up: { project: null, href: "/", level: null },
 };
-const ACME = "0b8f2f0e-3f43-4c55-9d0c-6a5b7d1f0a11";
 
 const settings: InstallSettingsProps = {
   bar,
@@ -50,13 +50,9 @@ const settings: InstallSettingsProps = {
     maxFileMegabytes: "50",
     maxProjectMediaMegabytes: "500",
     canCreateOrgs: false,
-    autoJoinOrg: ACME,
+    canAutoJoin: true,
     agentSetups: ["claude"],
   },
-  orgs: [
-    { id: ACME, name: "Acme", address: "acme" },
-    { id: "5e1c9d5c-7a0e-4f0b-8f0a-2f4f6c3f9b22", name: "Design team", address: "design" },
-  ],
 };
 const org = (name: string, address: string, members: number, projects: number, isMember: boolean): InstallOrgRow => ({
   name,
@@ -172,7 +168,7 @@ export const SettingsSaving: Story = { render: settingsWith(() => new Promise(()
 export const SettingsRefused: Story = {
   render: settingsWith(
     refuses({
-      autoJoinOrg: "There is no such organization.",
+      speechDollarsPerPersonPerDay: "Type an amount from 0.01 to 1,000,000.",
       maxFileMegabytes: "Type a whole number from 1 to 1,000,000.",
     }),
   ),

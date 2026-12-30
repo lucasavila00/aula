@@ -7,7 +7,7 @@ import { InertiaLink } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { QueuedRun, RunRow, RunsProps } from "./generated/contract.ts";
+import type { QueuedRun, RunRow, RunsProps, Right } from "./generated/contract.ts";
 import { BranchRef, RunStateLabel, StateIcon, stateText, WarningBadge } from "./git-parts.tsx";
 import { LinkRow, RowLink, RowPart } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";

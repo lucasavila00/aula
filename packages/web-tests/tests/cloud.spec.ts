@@ -155,8 +155,8 @@ const actionAs = (session: string | null | undefined, path: string, method: stri
     ...(body == null ? {} : { body: JSON.stringify(body) }),
   });
 
-/** The select of the level of a person, on the page **People**. */
-const levelOf = (at: Page, email: string) => at.getByRole("combobox", { name: `Level of ${email}` });
+/** The select of the role of a person, on the page **People**. */
+const roleOf = (at: Page, email: string) => at.getByRole("combobox", { name: `Role of ${email}` });
 
 /** The button of the page of a draft: it names the revision. */
 const PUBLISH = /^Publish revision \d+$/;
@@ -1884,6 +1884,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Activity",
       "Narration",
       "People Organization admin",
+      "Settings Organization admin",
     ]);
     await section("finance")
       .getByRole("link", { name: /^finance/ })
@@ -2175,6 +2176,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "Narration",
       "People Organization admin",
       "Runs Code mode",
+      "Settings Organization admin",
     ]);
     expect(loads).toBe(loaded);
   });
@@ -3999,7 +4001,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step(
-    "an organization admin makes a person an organization admin, who archives a project, and takes the level back",
+    "an organization admin makes a person an organization admin, who archives a project, and takes the role back",
     async () => {
       // Bob signs in before he is an organization admin, and his browser stays open.
       const other = await browser.newContext();
@@ -4010,42 +4012,42 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect((await actionAs(bobSession, "/acme/actions/project/create", "POST", project)).status).toBe(303);
       const bobPage = await other.newPage();
 
-      // With the level write, he has no tab People, and the server refuses the page.
-      const noPeople = "Only an organization admin can see the people and change a level.";
+      // As a writer, he has no tab People, and the server refuses the page.
+      const noPeople =
+        "The role Admin is necessary to see the people and change a role. An organization admin can give it.";
       await bobPage.goto(ORG);
       const bobTabs = bobPage.getByRole("tablist", { name: "Home tabs" }).getByRole("tab");
       await expect(bobTabs).toHaveText(["Projects", /^Drafts/, /^Issues/, "Activity", "Narration"]);
       expect((await bobPage.goto(`${ORG}/people`))?.status()).toBe(403);
       await expect(bobPage.getByText(noPeople)).toBeVisible();
-      // On the settings of a project he sees the controls and why he cannot use them.
+      // On the settings of a project he sees only what he can change.
       await bobPage.goto(`${ORG}/projects/first-tries/settings`);
       const archive = bobPage.getByRole("button", { name: "Archive project" });
-      await expect(archive).toBeDisabled();
-      await expect(archive).toHaveAccessibleDescription(/Only an organization admin changes this\.$/);
-      await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toBeDisabled();
-      const setLevel = (as: string, person: string, level: string) =>
-        actionAs(as, "/acme/actions/people/level", "POST", { person, level });
+      await expect(bobPage.getByRole("textbox", { name: "Address" })).toBeVisible();
+      await expect(archive).toHaveCount(0);
+      await expect(bobPage.getByRole("combobox", { name: "Visibility" })).toHaveCount(0);
+      const setRole = (as: string, person: string, role: string) =>
+        actionAs(as, "/acme/actions/people/role", "POST", { person, role });
       const refusedArchive = async () => {
         const answer = await actionAs(bobSession, "/acme/actions/project/archive", "POST", { address: "finance" });
         expect(answer.status).toBe(403);
-        expect(await answer.text()).toContain("Only an organization admin can archive a project.");
+        expect(await answer.text()).toContain("The role Admin is necessary to archive a project.");
       };
       await refusedArchive();
-      const refusedLevel = await setLevel(bobSession, bob, "admin");
-      expect(refusedLevel.status).toBe(403);
-      expect(await refusedLevel.text()).toContain(noPeople);
+      const refusedRole = await setRole(bobSession, bob, "admin");
+      expect(refusedRole.status).toBe(403);
+      expect(await refusedRole.text()).toContain(noPeople);
 
-      // Alice is the forced admin: nobody changes her level. She makes Bob an organization admin.
+      // Alice is the owner: only a transfer changes her role. She makes Bob an organization admin.
       await page.goto(ORG);
       await page.getByRole("tab", { name: "People Organization admin", exact: true }).click();
       await page.waitForURL(`${ORG}/people`);
-      await expect(levelOf(page, "alice@example.com")).toHaveText("Admin");
-      await expect(levelOf(page, "alice@example.com")).toBeDisabled();
-      await expect(page.getByText("Set by the server")).toHaveCount(1);
-      expect((await setLevel(session, alice, "write")).status).toBe(403);
-      await levelOf(page, "bob@example.com").click();
+      await expect(page.getByRole("row").filter({ hasText: "alice@example.com" })).toContainText("Owner");
+      await expect(roleOf(page, "alice@example.com")).toHaveCount(0);
+      expect((await setRole(session, alice, "writer")).status).toBe(403);
+      await roleOf(page, "bob@example.com").click();
       await page.getByRole("option", { name: "Admin", exact: true }).click();
-      await expect(levelOf(page, "bob@example.com")).toHaveText("Admin");
+      await expect(roleOf(page, "bob@example.com")).toHaveText("Admin");
 
       // The browser of Bob archives a project with no new sign-in.
       await bobPage.goto(`${ORG}/projects/first-tries/settings`);
@@ -4056,9 +4058,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await bobPage.waitForURL(ORG);
       await expect(bobPage.getByRole("listitem", { name: "Project First tries", exact: true })).toHaveCount(0);
 
-      await levelOf(page, "bob@example.com").click();
-      await page.getByRole("option", { name: "Write", exact: true }).click();
-      await expect(levelOf(page, "bob@example.com")).toHaveText("Write");
+      await roleOf(page, "bob@example.com").click();
+      await page.getByRole("option", { name: "Writer", exact: true }).click();
+      await expect(roleOf(page, "bob@example.com")).toHaveText("Writer");
       await refusedArchive();
     },
   );

@@ -1243,7 +1243,7 @@ export const draftManyRevisions = draftPage(passedLast);
 /** A draft of an archived project: nobody changes it. */
 export const draftArchivedPlain: BranchProps = {
   ...draftManyRevisionsPlain,
-  bar: { ...draftManyRevisionsPlain.bar, archived: true },
+  bar: { ...draftManyRevisionsPlain.bar, archived: true, rights: [] },
   takesComment: false,
 };
 export const draftWarningsPlain = plainDraft(draftManyWarnings);

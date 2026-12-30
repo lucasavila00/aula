@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE members SET role = 'admin', role_by = $2, role_at = now()\n             WHERE org = $1 AND person = $2 AND person <> $3 AND role = 'owner'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb03446407bdc940661afbb5638d26d1a22cd8319d901ac8fc2916b06395aa8e"
+}

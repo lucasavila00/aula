@@ -9,6 +9,7 @@ import type {
 import { drafts, home, homePage, openItems } from "./data.ts";
 import { openIssuesOfAll } from "./issues.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";
+import { barOf } from "./roles.ts";
 
 type Project = VideosProps["projects"][number];
 
@@ -43,8 +44,7 @@ export const homeAllArchived: VideosProps = { ...home, projects: archived };
 /** The home page of a person who is not an admin. The server gives no archived project. */
 export const homeOfBen: VideosProps = {
   ...home,
-  canRename: false,
-  bar: { ...home.bar, user: BEN, level: "write" },
+  bar: { ...home.bar, user: BEN, ...barOf("writer") },
 };
 
 const [first] = drafts.branches;

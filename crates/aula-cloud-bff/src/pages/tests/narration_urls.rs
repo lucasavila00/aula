@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// Bruno has the level `write`.
+/// Bruno is a writer.
 #[tokio::test(flavor = "multi_thread")]
 async fn each_member_makes_a_narration_url_and_nothing_keeps_it() {
     let install = Install::with(|settings| {

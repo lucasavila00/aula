@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE orgs SET name = $1 WHERE id = $2",
+  "query": "INSERT INTO members (org, person, role) VALUES ($1, $2, 'owner')",
   "describe": {
     "columns": [],
     "parameters": {
@@ -11,5 +11,5 @@
     },
     "nullable": []
   },
-  "hash": "bd3215efc5ffc22791d8f0415a939c81d065a2c66b0a2f816be340429a11f59e"
+  "hash": "ef59c2a61bb30cbf078d12c0a364c71ab2e7d16f9037ebddff2a62bbe0303b61"
 }

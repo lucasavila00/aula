@@ -17,6 +17,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_contract::AgentSetup;
+use aula_cloud_contract::Right;
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
 use aula_cloud_s2s_contract::{CommitId, Log};
@@ -41,9 +42,9 @@ use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 use url::Url;
 
-use crate::config::{Config, Seed};
+use crate::config::Config;
 use crate::grants::card_url;
-use crate::orgs::tests::{MARIA, seed};
+use crate::orgs::tests::MARIA;
 use crate::pages::tests::ana;
 use crate::server::{Server, router};
 use crate::stores::bucket::{TestBucket, key, place};
@@ -117,7 +118,7 @@ pub fn limits(hourly: u32) -> impl FnOnce(&mut Settings) {
             max_file_megabytes: 50.try_into().unwrap(),
             max_project_media_megabytes: 500.try_into().unwrap(),
             can_create_orgs: false,
-            auto_join_org: settings.auto_join_org.take(),
+            can_auto_join: settings.can_auto_join,
             agent_setups: vec![AgentSetup::Claude, AgentSetup::ClaudeTeam],
         }
     }
@@ -254,7 +255,6 @@ impl Install {
             oidc_client_id: "aula".to_owned(),
             client_secret: "secret".to_owned(),
             install_admins: vec![MARIA.to_owned()],
-            seed_org: Seed { org_admin_email: ANA.to_owned(), ..seed() },
             token_signing_secret: "the signing secret of the tests!".to_owned(),
             video_language: NarrationLanguage::En,
             database_url: database.clone(),
@@ -264,13 +264,15 @@ impl Install {
             cdn_url: app.clone(),
         };
         let server = Server::open(config, web_app(&folder)).await.unwrap();
-        server.starts_with(limits).await;
+        server.sets(limits).await;
+        if server.store.org("acme").await.unwrap().is_none() {
+            server.add_acme(ANA).await;
+        }
         let mut git = git_config(&folder, app, limits_of_git, names, database);
         git.speech_servers = speech.clone();
         let git_build = GitBuild::open(git, of_git.port()).await.unwrap();
         let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
         let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
-        server.add_person("ana", ANA).await;
         // The program of this checkout is in no release.
         let programs = &git_build.install.programs;
         if !programs.join(format!("aula-{}", support::version())).exists() {
@@ -1062,7 +1064,8 @@ async fn a_person_over_the_limit_of_builds_cannot_push_or_retry() {
     };
 
     let url = format!("{}/acme/git/finance.git", install.server.config.app_url.url);
-    let token = install.server.git_token(&install.project().await, CHAT).await.unwrap();
+    let push = install.server.allowed(CHAT, Right::Push).await;
+    let token = install.server.git_token(&push, &install.project().await).await.unwrap();
     let header = format!("http.extraHeader=Authorization: Bearer {token}");
     let clone = install.fakes.at("clone");
     let git = async |args: &[&str]| {
@@ -1988,7 +1991,8 @@ async fn git_and_the_tools_take_an_old_address() {
     install.sign_in().await;
     let app = &install.server.config.app_url.url;
     let project = install.project().await;
-    let renamed = install.server.rename_project(&project, "Money", &address("money"), &ana()).await;
+    let by = install.server.allowed(CHAT, Right::RenameProject).await;
+    let renamed = install.server.rename_project(&project, "Money", &address("money"), &by).await;
     assert!(renamed.unwrap());
 
     // The tool remote gives the main address, and makes no second project.

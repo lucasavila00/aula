@@ -190,9 +190,7 @@ function Draft({
     <div className="flex flex-none items-center gap-2">
       {state}
       <PageButton capabilities={capabilities} variant="primary" className={BAR_BUTTON} href={draft.href}>
-        <span>
-          Review{publishes && <span className="upto640:sr-only"> and publish</span>}
-        </span>
+        <span>Review{publishes && <span className="upto640:sr-only"> and publish</span>}</span>
       </PageButton>
     </div>
   );
@@ -331,7 +329,14 @@ export function TopBar({
               </span>
             )}
           </nav>
-          {draft != null && <Draft capabilities={capabilities} draft={draft} archived={archived} publishes={data.rights.includes("publishDraft")} />}
+          {draft != null && (
+            <Draft
+              capabilities={capabilities}
+              draft={draft}
+              archived={archived}
+              publishes={data.rights.includes("publishDraft")}
+            />
+          )}
           {next != null && (
             <PageButton
               capabilities={capabilities}

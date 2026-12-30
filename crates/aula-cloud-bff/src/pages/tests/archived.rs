@@ -1,5 +1,5 @@
 //! Who reads an archived project, and that nobody changes it: each page, link, file, tool and action, through the
-//! router. Ana is an admin, and Bruno has the level `write`.
+//! router. Ana is the owner, and Bruno is a writer.
 
 use super::strangers::{Answer, Finance, actions};
 use super::*;
@@ -193,11 +193,11 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     install.agent().await;
     install.sign_in("bruno").await;
     // Bruno is an admin at first.
-    let level = async |level: &str| {
-        let body = json!({ "person": "bruno", "level": level });
-        assert_eq!(install.act("people/level", body).await.0, StatusCode::SEE_OTHER);
+    let role = async |role: &str| {
+        let body = json!({ "person": "bruno", "role": role });
+        assert_eq!(install.act("people/role", body).await.0, StatusCode::SEE_OTHER);
     };
-    level("admin").await;
+    role("admin").await;
     let frame = install.frame("bruno").await;
     let card = install.card("bruno").await;
     let video = |card: &str| format!("{card}a1");
@@ -212,7 +212,7 @@ async fn a_key_of_a_video_stops_when_the_person_cannot_read_the_project() {
     assert_eq!(install.plays(&video(&new_card), "nobody").await.status, StatusCode::OK);
 
     // Bruno is no admin now. His keys are not at their end, and the next request is closed.
-    level("write").await;
+    role("writer").await;
     let closed = install.plays(&frame, "bruno").await;
     assert_eq!((closed.status, &*closed.body), (StatusCode::NOT_FOUND, NO_FRAME));
     let first = video(&card);
@@ -362,9 +362,10 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             "comment/write",
             with(json!({ "commit": draft, "place": null, "text": "Say it again.", "back": "/" })),
         ),
+        ("comment/answer", with(json!({ "comment": comment, "text": "Done.", "back": "/" }))),
         (
-            "comment/answer",
-            with(json!({ "comment": comment, "text": "Done.", "does": null, "back": "/" })),
+            "comment/change",
+            with(json!({ "comment": comment, "text": "Done.", "does": "close", "back": "/" })),
         ),
         ("run/retry", json!({ "run": build })),
     ];
@@ -373,9 +374,11 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         // The two work on a run of an archived project, which has a place in the queue.
         "run/stop",
         "run/move-to-top",
-        "people/level",
+        "people/role",
         "code-mode",
         "org/rename",
+        "org/auto-join",
+        "org/transfer",
     ];
     let mut known: Vec<_> = writes.iter().map(|(action, _)| *action).chain(others).collect();
     let mut all = actions();

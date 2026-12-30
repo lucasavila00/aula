@@ -2,14 +2,12 @@
 
 use std::sync::Arc;
 
+use aula_cloud_contract::Right;
 use aula_cloud_store::settings::Settings;
 
 use super::*;
 use crate::session::id_of;
 use crate::sign_in::Renewed;
-
-/// The admin of `seed`.
-pub const ANA: &str = "ana@example.com";
 
 pub fn address(text: &str) -> OrgAddress {
     OrgAddress::parse(text).unwrap()
@@ -19,11 +17,6 @@ pub fn address(text: &str) -> OrgAddress {
 pub const MARIA: &str = "maria@example.com";
 /// Another install admin, who is in no organization of the tests.
 pub const CARL: &str = "carl@example.com";
-
-/// The organization of most tests, `acme`.
-pub fn seed() -> Seed {
-    Seed { address: address("acme"), name: "ACME".to_owned(), org_admin_email: ANA.to_owned() }
-}
 
 impl Server {
     /// Changes the settings in the database and in the memory of this server.
@@ -35,13 +28,38 @@ impl Server {
         self.store.settings.set(settings);
     }
 
-    /// Gives a new install the settings of a test: each person joins the organization of `seedOrg`.
-    pub async fn starts_with(&self, change: impl FnOnce(&mut Settings)) {
-        self.sets(|settings| {
-            settings.auto_join_org = Some(self.seed_org.clone());
-            change(settings);
-        })
-        .await;
+    /// Makes `acme`, the organization of most tests. Ana owns it, with the email `ana`. Each other person joins it as a writer.
+    pub async fn add_acme(&self, ana: &str) {
+        self.sets(|settings| settings.can_auto_join = true).await;
+        self.add_person("ana", ana).await;
+        let owner = PersonId::of("ana".to_owned());
+        assert!(self.create_org(&address("acme"), "ACME", &owner).await.unwrap());
+        sqlx::raw_sql("UPDATE orgs SET auto_join = 'writer'")
+            .execute(&self.store.database)
+            .await
+            .unwrap();
+    }
+
+    /// Gives the person `name` a role in `acme`. When it is that of the owner, the old one becomes an admin.
+    pub async fn gives(&self, name: &str, role: Role) {
+        if role == Role::Owner {
+            sqlx::raw_sql("UPDATE members SET role = 'admin' WHERE role = 'owner'")
+                .execute(&self.store.database)
+                .await
+                .unwrap();
+        }
+        sqlx::query("UPDATE members SET role = $1 WHERE person = $2 AND org = $3")
+            .bind(column(role))
+            .bind(name)
+            .bind(self.acme().await.key())
+            .execute(&self.store.database)
+            .await
+            .unwrap();
+    }
+
+    /// The proof that the person of a sign-in has `right` in `acme`.
+    pub async fn allowed(self: &Arc<Self>, sign_in: i64, right: Right) -> Allowed {
+        self.member_of(sign_in).await.allow(right).unwrap()
     }
 
     pub async fn org(&self, address: &str) -> Org {
@@ -68,7 +86,7 @@ impl Server {
     }
 
     /// Makes the account `name`, whose name is also the subject at the issuer. As at a sign-in, the person joins the
-    /// organizations of the settings. A person who is there stays.
+    /// organizations that add everyone. A person who is there stays.
     pub async fn add_person(&self, name: &str, email: &str) {
         let issuer = &self.config.oidc_issuer_url;
         let rows = format!(
@@ -78,7 +96,7 @@ impl Server {
         let mut database = self.store.database.acquire().await.unwrap();
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&mut *database).await.unwrap();
-        self.join_set_orgs(&mut database, &PersonId::of(name.to_owned()), email).await.unwrap();
+        self.auto_join(&mut database, &PersonId::of(name.to_owned())).await.unwrap();
     }
 
     /// Signs in the person `name` of `add_person`. `cookie` is the value of the cookie. The issuer said yes at a later time

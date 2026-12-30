@@ -6,7 +6,7 @@ import { usePage } from "@inertiajs/react";
 import { InertiaLink } from "aula-inertia/react";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
-import type { DownloadRow, DownloadsProps } from "./generated/contract.ts";
+import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";
 import { READY_WORDS, RunLink, RunStateLabel, StateIcon, StateLabel } from "./git-parts.tsx";
 import { EmptyList } from "./list-head.tsx";
 import { Marked } from "./marked.tsx";

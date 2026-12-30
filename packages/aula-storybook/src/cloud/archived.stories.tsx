@@ -25,7 +25,7 @@ const bag = { capabilities: storyCapabilities };
 /** The props of a page when its project is archived. */
 const archived = <P extends { readonly bar: TopBarData }>(props: P): P => ({
   ...props,
-  bar: { ...props.bar, archived: true },
+  bar: { ...props.bar, archived: true, rights: [] },
 });
 
 export const ProjectPage: Story = {

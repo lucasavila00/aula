@@ -29,7 +29,7 @@ import { MODE_FRAME, type ShownView } from "aula-engine/contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
 import { InertiaLink, type Target, useAction } from "aula-inertia/react";
-import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { cloudApp, type CloudDecl } from "./app.ts";
 import { CodeBrowser, CodeDiff } from "./code.tsx";
@@ -57,7 +57,6 @@ import type {
   OpenItems,
   OrgDraftsProps,
   OrgIssuesProps,
-  Level,
   NarrationProps,
   PageTab,
   PeopleProps,
@@ -84,6 +83,9 @@ import type {
   PageHead,
   ListedProjectProps,
   VideosProps,
+  OrgSettingsProps,
+  Right,
+  Role,
 } from "./generated/contract.ts";
 import {
   actorOf,
@@ -121,7 +123,7 @@ import { DraftComments } from "./draft-comments.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { PageButton } from "./page-button.tsx";
-import { CreateOrgDialog, NewProjectDialog, RenameOrgDialog } from "./name-dialog.tsx";
+import { CreateOrgDialog, NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
@@ -137,7 +139,6 @@ import { OrgsTable, PeopleTable } from "./install-lists.tsx";
 import { InstallSettingsForm } from "./install-settings.tsx";
 import { ItemHead } from "./item-head.tsx";
 import { LocalTime } from "./local-time.tsx";
-import { MoreMenu } from "./more-menu.tsx";
 import { CallsTable, CostOfDays, Plan } from "./narration.tsx";
 import { RetryButton } from "./retry-button.tsx";
 import { RunButtons } from "./run-actions.tsx";
@@ -1018,7 +1019,9 @@ function NotReadyBanner({
   const params = { org, address };
   const action =
     ended || isActive({ state }) ? null : state === "failed" ? (
-      rights.includes("push") && <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of)} place="state" />
+      rights.includes("push") && (
+        <AskAgent capabilities={capabilities} prompt={notReadyPrompt(params, of)} place="state" />
+      )
     ) : retry == null || !rights.includes("retryRun") ? null : (
       <RetryButton capabilities={capabilities} org={org} run={retry} back={url} />
     );
@@ -2222,7 +2225,7 @@ export function Runs({
         title="Runs"
         tag={<PageTag kind={PAGE_KIND["/{org}/runs"]} />}
       />
-      <RunsList capabilities={capabilities} address={null} list={list} queue={queue} runs={runs} />
+      <RunsList capabilities={capabilities} rights={bar.rights} address={null} list={list} queue={queue} runs={runs} />
     </Shell>
   );
 }
@@ -2240,7 +2243,14 @@ export function ProjectRuns({
   const list = useServerList(capabilities, { name: "Search runs", views: ONE_VIEW, only: ["queue", "runs"] });
   return (
     <ProjectShell capabilities={capabilities} bar={bar} head={head} project={project} tab="runs">
-      <RunsList capabilities={capabilities} address={address} list={list} queue={queue} runs={runs} />
+      <RunsList
+        capabilities={capabilities}
+        rights={bar.rights}
+        address={address}
+        list={list}
+        queue={queue}
+        runs={runs}
+      />
     </ProjectShell>
   );
 }
@@ -2303,7 +2313,9 @@ export function Run({
             {bar.rights.includes("push") && state === "failed" && (
               <AskAgent capabilities={capabilities} prompt={runPrompt(run, errors)} place="page" />
             )}
-            {bar.rights.includes("stopRun") && isActive(run) && <RunButtons capabilities={capabilities} run={run} back={url} />}
+            {bar.rights.includes("stopRun") && isActive(run) && (
+              <RunButtons capabilities={capabilities} run={run} back={url} />
+            )}
             {retryable && bar.rights.includes("retryRun") && (
               <RetryButton
                 capabilities={capabilities}
@@ -3012,6 +3024,7 @@ export const pages = {
   InstallPeople,
   InstallSettings,
   People,
+  OrgSettings,
   Issues,
   Run,
   History,

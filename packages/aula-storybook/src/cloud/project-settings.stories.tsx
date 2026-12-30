@@ -1,4 +1,4 @@
-// The Settings tab of a project of the aula-cloud web app: for a person with the level `write`, a refused address, a
+// The Settings tab of a project of the aula-cloud web app: for a person with the role Writer, a refused address, a
 // long name, and the dialogs before a project gets unlisted or public. The page for an admin is in the aula-cloud happy path. Look
 // at each at 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -7,7 +7,7 @@ import { screen, userEvent, within } from "storybook/test";
 import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { ProjectSettings } from "../../../aula-cloud-client/src/pages.tsx";
 
-import { settingsLongName, settingsOfLevelWrite, settingsPrivate, settingsUnlisted } from "./fixtures.ts";
+import { settingsLongName, settingsOfWriter, settingsPrivate, settingsUnlisted } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -22,7 +22,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Write: Story = { args: settingsOfLevelWrite };
+export const Writer: Story = { args: settingsOfWriter };
 export const LongName: Story = { args: settingsLongName };
 
 /** Types `text` in the field `field`, and saves. */

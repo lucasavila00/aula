@@ -394,7 +394,7 @@ async fn an_install_starts_with_the_settings_of_the_migration() {
         max_file_megabytes: count(50),
         max_project_media_megabytes: count(500),
         can_create_orgs: false,
-        auto_join_org: None,
+        can_auto_join: false,
         agent_setups: vec![AgentSetup::Claude],
     };
     assert_eq!(*store.settings.now(), first);

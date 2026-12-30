@@ -26,7 +26,10 @@ import type {
   OrgIssuesProps,
   OrgsProps,
   NarrationProps,
+  OrgSettingsProps,
   PeopleProps,
+  Role,
+  TopBarData,
   ProjectProps,
   ProjectRunsProps,
   ProjectSettingsProps,
@@ -169,6 +172,8 @@ const {
   narrationPlain,
 }: Record<"narration" | "narrationOfMember" | "narrationPlain", NarrationProps> = await happyPath("narration");
 const { people }: { people: PeopleProps } = await happyPath("people");
+const { orgSettings }: { orgSettings: OrgSettingsProps } = await happyPath("org-settings");
+const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights" | "orgSettings"> } = await happyPath("roles");
 const {
   homeOfBen,
   homeWithArchived,
@@ -185,7 +190,11 @@ const { card: publishedCard }: { card: Card } = await import(
 );
 
 /** The page of a video of an archived project. */
-const videoArchived: VideoProps = { ...videoTypical, share: null, bar: { ...videoTypical.bar, archived: true } };
+const videoArchived: VideoProps = {
+  ...videoTypical,
+  share: null,
+  bar: { ...videoTypical.bar, archived: true, rights: [] },
+};
 
 /** The page with an issue on the last paragraph of the second chapter. */
 const WITH_ISSUE = videoTypical.paragraphs.findLast((one) => one.chapterNumber === 2);
@@ -924,16 +933,16 @@ test("each member sees on a project if it is private, unlisted or public, and no
 
   // Each tab of a project has it beside its title, and it is no link.
   const beside = page.getByRole("heading", { level: 1 }).locator("..");
-  for (const level of ["admin", "write"] as const)
+  for (const role of ["owner", "writer", "reader"] as const)
     for (const visibility of ["private", "public-unlisted", "public-listed"] as const) {
       const [word] = WORDS[visibility];
-      shown = { ...projectCodeModeOff, bar: { ...bar, level }, project: { ...project, visibility } };
+      shown = { ...projectCodeModeOff, bar: { ...bar, ...barOf(role) }, project: { ...project, visibility } };
       await open("/acme/projects/demo-videos");
       await expect(beside.getByText(word, { exact: true })).toBeVisible();
       await expect(labels).toHaveCount(1);
       await expect(page.locator("a").getByText(ofAny)).toHaveCount(0);
     }
-  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true }, project: { ...project, archived } };
+  shown = { ...projectCodeModeOff, bar: { ...bar, archived: true, rights: [] }, project: { ...project, archived } };
   await open("/acme/projects/demo-videos");
   await expect(beside.getByText("Archived", { exact: true })).toBeVisible();
   await expect(labels).toHaveCount(0);
@@ -1513,7 +1522,7 @@ const noLog = (_: string, response: ServerResponse): void => {
 test("a page that not each person sees has a tag, in its tab and beside its title, and no other page has one", async ({
   page,
 }) => {
-  const home = ["People Organization admin", "Runs Code mode"];
+  const home = ["People Organization admin", "Runs Code mode", "Settings Organization admin"];
   const project = ["Runs Code mode", "Code Code mode"];
   const views = [/^Commits\s*\d+ Code mode$/, "Runs Code mode"];
   type Tagged = [
@@ -1530,6 +1539,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     "org-issues": ["OrgIssues", orgIssues, home],
     narration: ["Narration", narration, home],
     people: ["People", people, home, "Organization admin"],
+    "org-settings": ["OrgSettings", orgSettings, home, "Organization admin"],
     runs: ["Runs", allRuns, home, "Code mode"],
     project: ["Project", projectCodeModeOff, project],
     drafts: ["Branches", branchesCodeModeOff, project],
@@ -1565,7 +1575,7 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     await expect(main).toBeVisible();
   };
 
-  as = { codeMode: true, level: "admin" };
+  as = { codeMode: true, ...barOf("admin") };
   for (const [name, [, , ofTabs, title]] of Object.entries(pages)) {
     await open(name);
     await expect(tabs, name).toHaveText([...ofTabs]);
@@ -1575,16 +1585,17 @@ test("a page that not each person sees has a tag, in its tab and beside its titl
     await expect(main.getByText("Code mode", { exact: true }), name).toHaveCount(count);
   }
   const regular = Object.keys(pages).filter((name) => !codePages.includes(name));
-  for (const level of ["admin", "write"] as const) {
-    as = { codeMode: false, level };
+  for (const role of ["admin", "writer", "reader"] as const) {
+    as = { codeMode: false, ...barOf(role) };
     for (const name of regular) {
-      if (level === "write" && name === "people") continue;
+      if (role !== "admin" && ["people", "org-settings"].includes(name)) continue;
       await open(name);
-      const ofHome = pages[name]?.[2] === home;
-      const shows = level === "admin" && ofHome ? ["People Organization admin"] : [];
-      await expect(tabs, `${name}, ${level}`).toHaveText(shows);
-      await expect(titles, `${name}, ${level}`).toHaveText(name === "people" ? ["Organization admin"] : []);
-      if (level === "write") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
+      const [, , ofTabs, title] = pages[name] ?? [];
+      const ofHome = ofTabs === home;
+      const shows = role === "admin" && ofHome ? ["People Organization admin", "Settings Organization admin"] : [];
+      await expect(tabs, `${name}, ${role}`).toHaveText(shows);
+      await expect(titles, `${name}, ${role}`).toHaveText(title == null ? [] : [title]);
+      if (role !== "admin") await expect(main.getByRole("tab", { name: /^People/ }), name).toHaveCount(0);
     }
   }
 });

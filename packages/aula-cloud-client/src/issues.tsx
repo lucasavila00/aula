@@ -11,7 +11,7 @@ import { ClosedList, useVideoIssues } from "./closed-issues.tsx";
 import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "./feedback-list.tsx";
 import type { FeedbackSentence } from "./feedback-place.tsx";
-import type { BranchProps, DraftIssue, OpenIssue, VideoProps } from "./generated/contract.ts";
+import type { BranchProps, DraftIssue, OpenIssue, VideoProps, Right } from "./generated/contract.ts";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageButton } from "./page-button.tsx";
 import { type Issue, plural } from "./page-texts.ts";

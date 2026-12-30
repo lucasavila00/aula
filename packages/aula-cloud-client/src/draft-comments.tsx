@@ -80,7 +80,9 @@ function useWriting(
           const { writing } = about;
           const body = { address, branch, comment: about.comment.id, text, back: url };
           const options = { ...ONLY_COMMENTS, ...sent };
-          void (writing === "answer" ? answer.submit(body, options) : change.submit({ ...body, does: writing }, options));
+          void (writing === "answer"
+            ? answer.submit(body, options)
+            : change.submit({ ...body, does: writing }, options));
         }}
       >
         {last != null && (

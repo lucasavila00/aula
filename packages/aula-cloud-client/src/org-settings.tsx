@@ -7,24 +7,34 @@ import { useAction } from "aula-inertia/react";
 import { useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { OrgMember, OrgSettingsProps, SetAutoJoin } from "./generated/contract.ts";
+import type { OrgMember, OrgSettingsProps, Role, SetAutoJoin } from "./generated/contract.ts";
 import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
 
 type OrgProps = {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
   /** The address of the organization. */
   readonly org: string;
 };
 
-/** The id of the choice of no role. */
-const OFF = "off";
-
 /** The choices of the role of each person who signs in, in the order of the select. */
-const JOINS = { [OFF]: "Off", reader: "As Reader", writer: "As Writer", admin: "As Admin" } as const;
+const JOINS: readonly { readonly value: Role | null | undefined; readonly label: string }[] = [
+  { value: null, label: "Off" },
+  { value: "reader", label: "As Reader" },
+  { value: "writer", label: "As Writer" },
+  { value: "admin", label: "As Admin" },
+];
 
-function General({ capabilities, org, name, app }: OrgProps & { readonly name: string; readonly app: string }) {
+function General({
+  capabilities,
+  org,
+  name,
+  app,
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly name: string;
+  readonly app: string;
+}) {
   const { url } = usePage();
   const { pending, submit } = useAction(capabilities, "/{org}/actions/org/rename", { org });
   return (
@@ -38,20 +48,22 @@ function General({ capabilities, org, name, app }: OrgProps & { readonly name: s
   );
 }
 
-function EveryoneJoins({ capabilities, org, role }: OrgProps & { readonly role: SetAutoJoin["role"] }) {
+function EveryoneJoins({
+  capabilities,
+  org,
+  role,
+}: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability>; readonly role: SetAutoJoin["role"] }) {
   const change = useAction(capabilities, "/{org}/actions/org/auto-join", { org });
-  const value = role == null || role === "owner" ? OFF : role;
   return (
     <Part title="Everyone who signs in joins">
       <Select
         aria-label="Everyone who signs in joins"
         className="w-full"
         items={JOINS}
-        value={value}
+        value={role}
         disabled={change.pending}
         onValueChange={(next) => {
-          if (next == null || next === value) return;
-          void change.submit({ role: next === OFF ? null : next }, { preserveScroll: true, preserveState: true });
+          if (next !== role) void change.submit({ role: next }, { preserveScroll: true, preserveState: true });
         }}
       />
     </Part>
@@ -64,7 +76,11 @@ function Owner({
   org,
   name,
   members,
-}: OrgProps & { readonly name: string; readonly members: readonly OrgMember[] }) {
+}: OrgProps & {
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly name: string;
+  readonly members: readonly OrgMember[];
+}) {
   const transfer = useAction(capabilities, "/{org}/actions/org/transfer", { org });
   const [chosen, setChosen] = useState<OrgMember | null | undefined>(null);
   const [asks, setAsks] = useState(false);
@@ -72,8 +88,8 @@ function Owner({
     <Part title="Transfer the organization">
       <Combobox
         items={members}
-        value={chosen ?? null}
-        onValueChange={(next: OrgMember | null) => setChosen(next)}
+        value={chosen}
+        onValueChange={(next: OrgMember | null | undefined) => setChosen(next)}
         itemToStringLabel={({ email }: OrgMember) => email}
         isItemEqualToValue={(one: OrgMember, other: OrgMember) => one.id === other.id}
       >
@@ -97,8 +113,9 @@ function Owner({
       <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={transfer.pending}>
         <LayerDialog.Content size="sm">
           <LayerDialog.Title>Transfer {name}?</LayerDialog.Title>
-          <LayerDialog.Description className="wrap-anywhere">
-            {chosen?.email} becomes the owner, and you become an admin. Only the new owner can transfer it back.
+          <LayerDialog.Description>
+            <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin. Only the
+            new owner can transfer it back.
           </LayerDialog.Description>
           <LayerDialog.Actions dismissLabel="Cancel">
             <LayerDialog.Action
@@ -127,6 +144,7 @@ export function OrgSettingsSections({
   members,
 }: OrgProps &
   Pick<OrgSettingsProps, "orgName" | "app" | "autoJoin" | "members"> & {
+    readonly capabilities: Capabilities<CloudInertiaCapability>;
     /** Whether the person can change the name and the address. */
     readonly rename: boolean;
   }) {

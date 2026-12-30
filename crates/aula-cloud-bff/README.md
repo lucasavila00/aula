@@ -56,7 +56,7 @@ the head of the draft, so its build is the build of that head.
 `src/sign_in.rs` says who has a sign-in, and `src/orgs.rs` in which organizations this person is. Only the guard in
 `src/routes.rs` and the MCP tools ask the two: `docs/adr/77-organizations-own-the-projects.md`.
 
-`src/people.rs` has the members of an organization, and `src/levels.rs` what the level of a person lets them do.
+`src/people.rs` has the members of an organization, and `src/roles.rs` what the role of a person lets them do.
 
 `src/narrator.rs` has the narration URLs: a member makes one with their agent, and aula speaks with it.
 `src/speech_calls.rs` reads the sentences and their cost for the page Narration.

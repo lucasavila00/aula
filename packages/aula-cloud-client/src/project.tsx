@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
-import type { ProjectCounts, ProjectRow, Video, Visibility } from "./generated/contract.ts";
+import type { ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";

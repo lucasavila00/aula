@@ -902,12 +902,13 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
 
     // Another address.
+    let by = install.server.allowed(1, Right::RenameProject).await;
     let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&renamed, "Money", &money, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "Money", &money, &by).await.unwrap();
     assert_eq!(finance.link_id("bonds").await, link_id);
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
     let finance_again = Address::parse("finance").unwrap();
-    install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &finance_again, &by).await.unwrap();
 
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
@@ -1014,8 +1015,9 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
 
     // An old address goes to the main one.
+    let by = install.server.allowed(1, Right::RenameProject).await;
     let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&renamed, "finance", &money, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &money, &by).await.unwrap();
     let answer = install.read(project).await;
     let main = Some("/acme/projects/money");
     assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
@@ -1023,7 +1025,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     install.closed(project).await;
     finance.set("public-listed").await;
     let address = Address::parse("finance").unwrap();
-    install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &address, &by).await.unwrap();
 
     // The next version has no `bonds`.
     let draft = install.commit("ana/no-bonds", "third").await;

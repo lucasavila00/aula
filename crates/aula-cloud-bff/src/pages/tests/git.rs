@@ -1,5 +1,6 @@
 //! Git through the app, and the app with no git + build server, or with one that has other calls.
 
+use aula_cloud_contract::Right;
 use aula_cloud_s2s_contract::Log;
 
 use super::*;
@@ -32,7 +33,13 @@ impl Install {
     /// The `Authorization` header of a new token of the project `finance`.
     async fn token(&self) -> String {
         let project = self.project("finance").await;
-        format!("Bearer {}", self.server.git_token(&project, 2).await.unwrap())
+        format!(
+            "Bearer {}",
+            self.server
+                .git_token(&self.server.allowed(2, Right::Push).await, &project)
+                .await
+                .unwrap()
+        )
     }
 }
 
@@ -85,7 +92,10 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
     let server = &install.server;
     let token = async |address: &str, sign_in: i64| {
         let project = install.project(address).await;
-        format!("Bearer {}", server.git_token(&project, sign_in).await.unwrap())
+        format!(
+            "Bearer {}",
+            server.git_token(&server.allowed(sign_in, Right::Push).await, &project).await.unwrap()
+        )
     };
     // Ana is an admin, and Bruno is not.
     let (ana, bruno) = (token("private", 2).await, token("private", 3).await);
