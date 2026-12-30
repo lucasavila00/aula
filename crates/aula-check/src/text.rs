@@ -118,20 +118,23 @@ fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
 }
 
 /// The lines of the report of a check run of `videos` (the checked videos, in order) and the
-/// findings `playlist` that no video has, which are first. A clean video prints no line, and the last count line gives the
+/// findings of the playlist checks. The findings of the types, `types`, are first. A clean video prints no line, and the last count line gives the
 /// totals of the project `label` with the videos `local_ids`. A run that is not clean ends with one `next:` line, unless
 /// it is the report of `aula build`.
 pub(crate) fn check_report(
     label: &str,
     local_ids: &[String],
+    types: &[Diagnostic],
     videos: &[CheckedVideo],
     playlist: &[Diagnostic],
     site: bool,
 ) -> Vec<String> {
     let mut seen_fixes = HashSet::new();
-    let entries: Vec<Entry> = playlist.iter().map(Entry::from).collect();
-    let mut lines = report::lines(&entries, None, &mut seen_fixes);
-    let (mut errors, mut warnings) = count(playlist);
+    let of_no_video = |findings: &[Diagnostic], seen_fixes: &mut HashSet<String>| {
+        report::lines(&findings.iter().map(Entry::from).collect::<Vec<_>>(), None, seen_fixes)
+    };
+    let mut lines = of_no_video(types, &mut seen_fixes);
+    let (mut errors, mut warnings) = count(&[types, playlist].concat());
     let mut notes_count = 0u32;
     let mut first_non_clean: Option<&str> = None;
     let mut first_wrong: Option<&str> = None;
@@ -150,9 +153,10 @@ pub(crate) fn check_report(
         lines.extend(report::lines(&video_entries(v), Some(&v.local_id), &mut seen_fixes));
         lines.push(format!("{}: {}", v.local_id, counts(v.errors, v.warnings, count)));
     }
+    lines.extend(of_no_video(playlist, &mut seen_fixes));
     let counts = counts(errors, warnings, notes_count);
     lines.push(format!("{label}: {}, {counts}", plural(local_ids.len(), "video", "videos")));
-    if !site && (first_non_clean.is_some() || !playlist.is_empty()) {
+    if !site && (first_non_clean.is_some() || !types.is_empty() || !playlist.is_empty()) {
         let first = first_non_clean.or(local_ids.first().map(String::as_str)).unwrap_or(label);
         lines.push(match first_wrong.or((local_ids.len() == 1).then_some(first)) {
             _ if errors == 0 => format!("next: aula timeline --video {first}"),

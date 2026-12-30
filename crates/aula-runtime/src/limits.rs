@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use aula_command::CommandName;
+
 use crate::speech_server::Turns;
 use crate::types::found::Found;
 use crate::{Program, RunError, RunStop, lock, platform};
@@ -47,8 +49,8 @@ pub struct Own {
 }
 
 impl Own {
-    /// Those of the code of a run of `program`, which starts now.
-    pub fn new(program: &Program<'_>) -> Self {
+    /// Those of the code of a run of `program` with the command `name`, which starts now.
+    pub fn new(program: &Program<'_>, name: CommandName) -> Self {
         Self {
             run: program.kept.new_run(),
             memory: program.memory,
@@ -57,7 +59,7 @@ impl Own {
             over: Arc::default(),
             stop: Arc::default(),
             printed: Arc::default(),
-            types: Arc::default(),
+            types: Arc::new(Found::of(name)),
             run_stop: program.stop.clone(),
         }
     }

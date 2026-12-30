@@ -673,7 +673,7 @@ From aula v1, the type of a stored JSON gets only new fields that can be absent 
 
 | The run ended in | `errors` |
 | --- | --- |
-| The check | Each error, with the fields that aula knows. A type error has its file and its line, and no video: aula checks the types before it knows the videos. |
+| The check | Each error, with the fields that aula knows. A type error is in `warnings`, with its file and its line and with no video: many videos can import the file. With `warningsAreErrors`, it is here. |
 | Another step, for example `npm ci` | One error with only `message`: the end of the output of the step |
 | A stop | One error with only `message`: why |
 

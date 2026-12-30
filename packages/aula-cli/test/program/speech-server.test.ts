@@ -230,18 +230,13 @@ test(
   },
 );
 
-test("the cost of the speech is told after a type error", { tags: ["program"], timeout: 20_000 }, async () => {
+test("speak shows a type error as a warning, and speaks", { tags: ["program"], timeout: 20_000 }, async () => {
   await using made = await speaking(SERVER_VOICE);
-  // The types of this file take longer than the start of the speech, and the code of the chapter never loads it.
-  const types = Array.from({ length: 200 }, (_, i) => `export type T${String(i)} = Count<${String(700 + i)}>;`);
-  const count =
-    "type Count<N, All extends 0[] = []> = All['length'] extends N ? All['length'] : Count<N, [...All, 0]>;";
-  await fs.writeFile(made.at("project/slow.ts"), [count, ...types, ""].join("\n"));
-  const wrong = 'import type { T0 } from "./slow.ts";\nexport const wrong: T0 = "a";\n';
-  await changeChapter(made.at("project/a-cup-shrinks.ts"), wrong, "");
+  await changeChapter(made.at("project/a-cup-shrinks.ts"), "export const wrong: string = 1;\n", "");
   const { code, stdout, stderr, files, asked } = await made.speak(made.url, "--video", SHORT);
-  expect([code, stdout, files.size, asked.length]).toEqual([1, "", 0, 5]);
-  expect(stderr).toMatch(/error\[TS2322\][^]*\n4 new sentences, \$0\.02\n$/);
+  expect([code, files.size, asked.length]).toEqual([0, 5, 5]);
+  expect(stderr).toMatch(/^a-cup-shrinks\.ts\n {2}1:14 warning\[TS2322\]: [^\n]+\n$/);
+  expect(stdout).toMatch(/\n4 new sentences, \$0\.02\n$/);
 });
 
 test(

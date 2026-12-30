@@ -2,13 +2,15 @@
 
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
-use aula_diagnostic::Diagnostic;
+use aula_command::CommandName;
+use aula_diagnostic::{Diagnostic, Severity};
 
 use crate::limits::Own;
 use crate::lock;
 
-#[derive(Default)]
 pub struct Found {
+    /// Whether a type error is an error of the command, and not a warning.
+    errors: bool,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -21,6 +23,15 @@ struct State {
 }
 
 impl Found {
+    /// Those of a run of the command `name`: a type error blocks only `aula check`.
+    pub fn of(name: CommandName) -> Self {
+        Self {
+            errors: name == CommandName::Check,
+            state: Mutex::default(),
+            changed: Condvar::default(),
+        }
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         lock(&self.state)
     }
@@ -49,10 +60,16 @@ impl Found {
     }
 
     /// Waits for the end of the check, or until the caller stops the run: the thread that looks at the isolate then calls
-    /// `wake`. Gives each finding one time.
-    pub fn take(&self, own: &Own) -> Vec<Diagnostic> {
+    /// `wake`. Gives each finding one time, with its level in the command. `None`: the caller stopped the run.
+    pub fn take(&self, own: &Own) -> Option<Vec<Diagnostic>> {
         let wait = |state: &mut State| state.open && !own.stopped();
         let state = self.changed.wait_while(self.state(), wait);
-        std::mem::take(&mut state.unwrap_or_else(PoisonError::into_inner).findings)
+        let mut found = std::mem::take(&mut state.unwrap_or_else(PoisonError::into_inner).findings);
+        if self.errors {
+            for one in &mut found {
+                one.severity = Severity::Error;
+            }
+        }
+        (!own.stopped()).then_some(found)
     }
 }

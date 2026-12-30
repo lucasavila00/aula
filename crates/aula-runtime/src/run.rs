@@ -87,12 +87,13 @@ impl State {
         value
     }
 
-    /// Waits for the check of the types: its findings that no part of the command took yet.
-    pub fn types(&mut self) -> Vec<Diagnostic> {
+    /// Waits for the check of the types: its findings that no part of the command took yet. An error: the caller stopped the
+    /// run.
+    pub fn types(&mut self) -> Result<Vec<Diagnostic>, String> {
         self.step.pause();
         let found = self.own.types.take(&self.own);
         self.step.go_on();
-        found
+        found.ok_or_else(String::new)
     }
 
     /// Writes `text` to the output, or to the messages with `message`.
@@ -213,7 +214,7 @@ pub fn in_isolate<T>(
 
 /// Runs `program`.
 pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Result<i32, RunError> {
-    let own = Own::new(program);
+    let own = Own::new(program, command.name);
     let project = Arc::default();
     let first = Start {
         modules: Modules::new(program.modules, program.entry),

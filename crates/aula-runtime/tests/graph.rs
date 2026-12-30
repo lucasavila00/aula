@@ -295,13 +295,13 @@ impl Project {
         found
     }
 
-    /// Checks the chapters `given`, or all of them: what their modules did, or the messages when there is a type error. The
+    /// Checks the chapters `given`, or all of them: what their modules did, the output, and the files that it read. The
     /// command starts in the folder `cwd`. No file of code is read two times.
-    fn check(&self, given: Option<usize>, cwd: &str) -> (Result<Loaded, String>, BTreeSet<String>) {
+    fn check(&self, given: Option<usize>, cwd: &str) -> (Loaded, String, BTreeSet<String>) {
         let reads = Arc::<Mutex<Vec<PathBuf>>>::default();
         let seen = Arc::clone(&reads);
         let read = move |path: &Path| seen.lock().expect("no panic").push(path.to_owned());
-        let ran = if self.server {
+        let (loaded, messages) = if self.server {
             let files = Folders::open([&self.root]).expect("the folder opens");
             self.check_on(Seen { files, read }, given, cwd)
         } else {
@@ -313,7 +313,7 @@ impl Project {
             let many = name == "aula.json" || name.ends_with(".mp4");
             assert!(found.insert(name.clone()) || many, "a second read of {name}");
         }
-        (ran, found)
+        (loaded, messages, found)
     }
 
     fn check_on(
@@ -321,7 +321,7 @@ impl Project {
         files: impl Files + 'static,
         given: Option<usize>,
         cwd: &str,
-    ) -> Result<Loaded, String> {
+    ) -> (Loaded, String) {
         let chapters: Vec<_> = given.map_or_else(|| (0..CHAPTERS).collect(), |one| vec![one]);
         let modules = steps::modules(&format!(
             "export const serve = (declared, {{ project }}) => {{
@@ -349,8 +349,10 @@ impl Project {
         let ran = support::program(&modules).run(&command, host);
         assert_eq!(ran, Ok(1));
         let messages = output.stderr.take() + &output.stdout.take();
-        let Some((_, loaded)) = messages.split_once("error[step]: ") else { return Err(messages) };
-        Ok(serde_json::from_str(loaded.lines().next().unwrap_or_default()).expect("JSON"))
+        let (_, loaded) =
+            messages.split_once("error[step]: ").unwrap_or_else(|| panic!("{messages}"));
+        let loaded = serde_json::from_str(loaded.lines().next().unwrap_or_default());
+        (loaded.expect("JSON"), messages)
     }
 
     /// Asserts that `loaded` has the right files. `clip` gives the number in the text of a clip.
@@ -392,7 +394,7 @@ fn each_project(test: impl Fn(&Project, &mut Random)) {
 #[test]
 fn each_file_runs_one_time_and_each_import_gets_its_file() {
     each_project(|project, _| {
-        let ran = |cwd: &str| project.check(None, cwd).0.unwrap_or_else(|error| panic!("{error}"));
+        let ran = |cwd: &str| project.check(None, cwd).0;
         project.assert_right(&ran(COURSE), |clip| clip);
         // The ids are the same from another folder, and with the imports in another order.
         project.write_modules(true);
@@ -423,15 +425,11 @@ fn a_type_error_shows_for_each_chapter_that_reaches_its_file() {
         project.write(id, &project.modules[wrong].text(wrong, false, more));
         for chapter in 0..CHAPTERS {
             let reached = project.reach(chapter, true);
-            let (ran, read) = project.check(Some(chapter), COURSE);
-            match ran {
-                Ok(_) => assert!(!reached.contains(&wrong), "no error in {id}"),
-                Err(error) => {
-                    assert!(reached.contains(&wrong), "chapter {chapter}: {error}");
-                    assert_eq!(error.matches("error[").count(), 1, "{error}");
-                    assert!(error.contains("error[TS2322]") && error.contains(id), "{error}");
-                }
-            }
+            let (_, messages, read) = project.check(Some(chapter), COURSE);
+            let shown = messages.matches("error[TS2322]").count();
+            assert_eq!(shown, usize::from(reached.contains(&wrong)), "{id}: {messages}");
+            assert!(!messages.contains("warning["), "{messages}");
+            assert!(shown == 0 || messages.contains(id), "{id}: {messages}");
             // The check reads the modules of the project that the chapter reaches, and no other one.
             let own = |at: &usize| project.modules[*at].package.is_none();
             let expected = reached.iter().filter(|at| own(at)).map(|at| &project.modules[*at].id);

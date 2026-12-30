@@ -829,6 +829,7 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let run = |warnings_are_errors, json| CheckRun {
         label: "videos".into(),
         local_ids: vec!["v".into(), "w".into()],
+        types: vec![finding(Severity::Warning, "TS2322", "a type", None)],
         videos: vec![
             VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
             VideoOutcome::Failed { local_id: "w".into(), findings: vec![warning("stopped", 3)] },
@@ -841,11 +842,11 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let text = end(run(false, false));
     assert!(!text.ok);
     assert_eq!(text.lines.last().unwrap(), "next: aula timeline --video w");
-    assert!(text.lines.contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 notes".into()));
+    assert!(text.lines.contains(&"videos: 2 videos, 0 errors, 3 warnings, 0 notes".into()));
     let json = end(run(true, true));
     let json: serde_json::Value = serde_json::from_str(&json.lines.join("\n")).unwrap();
-    assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &2.into()));
+    assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &3.into()));
     let found = json["findings"].as_array().unwrap().iter();
     let found: Vec<_> = found.map(|one| (one["localId"].as_str(), one["code"].as_str())).collect();
-    assert_eq!(found, [(None, Some("music")), (Some("w"), Some("test"))]);
+    assert_eq!(found, [(None, Some("TS2322")), (Some("w"), Some("test")), (None, Some("music"))]);
 }

@@ -126,7 +126,7 @@ impl Checking {
                 }
             }
         }
-        preview_end(local_id, self.types().await, loaded.findings, passes, timing, written)
+        preview_end(local_id, self.types().await?, loaded.findings, passes, timing, written)
             .map_err(|error| Failed::Isolate(format!("the text of a chapter: {error}")))
     }
 }

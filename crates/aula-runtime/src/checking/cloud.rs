@@ -178,7 +178,7 @@ impl Checking {
         let (ProjectChecked { findings, videos, texts, .. }, saved) = match ran {
             Ok(ran) => ran,
             Err(NotSaved::Refused(problems)) => {
-                let problems: Vec<_> = self.types().await.into_iter().chain(problems).collect();
+                let problems: Vec<_> = self.types().await?.into_iter().chain(problems).collect();
                 let printed = self.take_printed();
                 let refused = self
                     .first

@@ -151,7 +151,7 @@ struct Written {
 /// What the check of a project gives.
 struct ProjectChecked {
     end: CheckEnd,
-    /// The findings of the project, those of the types first, then those of the videos in their order.
+    /// The findings of the types, those of the videos in their order, then those of the project.
     findings: Vec<(Severity, Finding)>,
     selected: Selected,
     /// The videos, for a build whose check found no error.
@@ -374,8 +374,8 @@ impl Checking {
     }
 
     /// The findings of the check of the types, for the report of the command. What no report takes is in the messages.
-    async fn types(&self) -> Vec<Diagnostic> {
-        self.first.ask(|scope| State::of(scope).types()).await
+    async fn types(&self) -> Result<Vec<Diagnostic>, Failed> {
+        self.first.ask(|scope| State::of(scope).types()).await.map_err(Failed::Isolate)
     }
 
     /// What the code of the chapters wrote since the last call.
@@ -426,7 +426,7 @@ impl Checking {
         if let Some(words) = command.words.then(|| words_text(&model, &numbers)).flatten() {
             return Ok(CheckEnd { lines: vec![words], ok: true });
         }
-        let CheckEnd { lines, ok } = timeline_end(model, self.types().await, command.json);
+        let CheckEnd { lines, ok } = timeline_end(model, self.types().await?, command.json);
         Ok(CheckEnd { lines, ok: ok && !command.words })
     }
 
@@ -642,11 +642,14 @@ impl Checking {
                 }
             }
         }
-        let rules = if stopped { vec![] } else { self.rules(&selected, beds, whole).await? };
-        let mut playlist = self.types().await;
-        playlist.extend(selected.failed.iter().cloned().chain(rules));
-        let mut findings = findings_of(None, None, &playlist);
+        let mut playlist = selected.failed.clone();
+        if !stopped {
+            playlist.extend(self.rules(&selected, beds, whole).await?);
+        }
+        let types = self.types().await?;
+        let mut findings = findings_of(None, None, &types);
         findings.extend(videos.iter().flat_map(findings_of_outcome));
+        findings.extend(findings_of(None, None, &playlist));
         if warnings_are_errors {
             for (severity, _) in &mut findings {
                 *severity = Severity::Error;
@@ -655,6 +658,7 @@ impl Checking {
         let end = end(CheckRun {
             label: base_name(&declared.folder).to_owned(),
             local_ids: selected.local_ids.clone(),
+            types,
             videos,
             playlist,
             json,
@@ -744,7 +748,7 @@ fn run_command(
     let state = State::of(scope);
     let failed = |failure: Failure| failure.message;
     // Those that no report has. They are above the error of the code.
-    let mut found = state.types();
+    let mut found = state.types()?;
     let (made, printed) = match made {
         Ok(ended) => ended,
         Err(error) => {

@@ -42,7 +42,7 @@ pub fn run(
     let folder = resolve(&cwd, command.project.as_deref().unwrap_or("."));
     let drawn = draw(scope, entry, command, &folder, &out);
     let state = State::of(scope);
-    let mut found = state.types();
+    let mut found = state.types()?;
     let written = drawn.map(|drawn| {
         drawn.and_then(|png| write_whole(&*state.files, Path::new(&out), &png).map_err(problems))
     });
@@ -54,7 +54,7 @@ pub fn run(
         }
         Err(error) => Err(error),
     };
-    // The warnings of the types are above the error of the code.
+    // The type errors are above the error of the code.
     let failed = |failure: Failure| failure.message;
     state.say(&report::text(&found), true).map_err(failed)?;
     state.say(&made?, false).map_err(failed)?;

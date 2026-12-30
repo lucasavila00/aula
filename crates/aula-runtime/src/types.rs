@@ -176,7 +176,7 @@ impl Check {
         Ok(base)
     }
 
-    /// The warnings of the types of the files of the command. None when the types are correct.
+    /// The type errors of the files of the command. None when the types are correct.
     pub fn findings(&mut self) -> Result<Vec<Diagnostic>, String> {
         let project = Arc::clone(&self.project);
         let graph = &project.graph;

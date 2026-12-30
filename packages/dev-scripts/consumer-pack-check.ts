@@ -290,8 +290,8 @@ if (typeof parsed !== "object" || parsed == null) throw new Error("check --json 
 if (!("findings" in parsed) && !("errors" in parsed) && !("warnings" in parsed)) {
   throw new Error("check --json missing findings/errors/warnings");
 }
-if (/"code":\s*"(asset|import)-/.test(check.stdout ?? "")) {
-  throw new Error(`aula check found a problem of the imported picture:\n${check.stdout ?? ""}`);
+if (/"code":\s*"(asset-|import-|TS\d)/.test(check.stdout ?? "")) {
+  throw new Error(`aula check found a problem of the types or of the imported picture:\n${check.stdout ?? ""}`);
 }
 // The packed CLI loads MathJax at the formula of the chapter.
 if (/MathJax|MathTex/.test(check.stdout ?? "")) {

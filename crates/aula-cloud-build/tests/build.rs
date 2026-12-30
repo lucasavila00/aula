@@ -562,20 +562,33 @@ async fn each_error_of_the_check_has_its_fields() {
     // The place is only in the fields.
     assert_eq!(failure.errors[1].message, "Object(...).FadeIn is not a function");
 
-    // The check of the types is before that of the videos: it knows the file, and not the video.
+    // A type error is a warning of the build that failed. The check of the types knows the file, and not the video.
     let mut server = Server::start().await;
     server.keep_program();
     server.files.insert("chapter.ts".into(), good.replace("m.Square()", "m.Sqare()"));
-    let failure = server.build(&server.commit(|_| ()), "work").await.result.unwrap_err();
+    let report = server.build(&server.commit(|_| ()), "work").await;
     let message = "Property 'Sqare' does not exist on type 'typeof import(\"@beff/aula\")'. Did you mean 'Square'?";
-    let expected = Finding {
-        rule: Some("TS2551".into()),
+    assert_eq!(report.warnings, [type_error("TS2551", 10, message)]);
+    let errors = report.result.unwrap_err().errors;
+    let rules: Vec<_> = errors.iter().map(|error| (error.rule.as_deref(), error.line)).collect();
+    assert_eq!(rules, [(Some("type-error"), Some(10))]);
+
+    // A build with only a type error passes.
+    server.files.insert("chapter.ts".into(), format!("export const side: string = 1;\n{good}"));
+    let report = server.build(&server.commit(|_| ()), "more").await;
+    assert!(report.result.is_ok());
+    let message = "Type 'number' is not assignable to type 'string'.";
+    assert_eq!(report.warnings, [type_error("TS2322", 1, message)]);
+}
+
+/// The warning of a type error at the line `line` of the chapter.
+fn type_error(code: &str, line: u32, message: &str) -> Finding {
+    Finding {
+        rule: Some(code.into()),
         file: Some("chapter.ts".into()),
-        line: Some(10),
+        line: Some(line),
         ..Finding::text(message)
-    };
-    // The log has the lines of the program, so the server does not add the error to it.
-    assert_eq!(failure, BuildFailure { printed: true, ..BuildFailure::check(vec![expected]) });
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -47,7 +47,7 @@ When a newer aula is on npm, `check`, `timeline`, `preview`, `export` and `build
 | `title` | Yes | The title of the project, on the first page of the site. |
 | `description` | No | What the project is about. |
 | `playlists` | Yes | One playlist or more, in the order of the site. |
-| `warningsAreErrors` | No | `true` makes each warning of each video an error ([Exit codes](#exit-codes)). |
+| `warningsAreErrors` | No | `true` makes each warning of `check`, `export` and `build` an error ([Exit codes](#exit-codes)). |
 | `cloud` | No | The address of an aula-cloud install, for example `"https://videos.example.com"`. aula downloads the voice files from it, and the pages of a site load them from it. A build of the install uses the address of the install and not this value. |
 
 A playlist:
@@ -349,7 +349,7 @@ EOF
 - The code is a module. Its default export is an [`AulaDrawing`](./api.md#a-drawing), as in the module of a thumbnail.
 - The code can import the files of the videos and the kit. A path starts at the current folder.
 - The picture is a full frame with the theme of the project (`theme` of `aula.json`), so each object has its real size. The part of a theme that a video or a playlist adds is not in it.
-- It needs no script and no narration, and it loads no video. It checks the types of the code. An error names the file `<stdin>.ts`, with the line of the code.
+- It needs no script and no narration, and it loads no video. It checks the types of the code: a [type error](#the-types) is a warning on stderr, and the command draws the picture. An error or a warning names the file `<stdin>.ts`, with the line of the code.
 - It prints the path of the picture. It writes no other file, and does not change the code of the video.
 - `<<'EOF'`, with the quotes, keeps each backtick and each `$` of the code. A file works too, also the module of a thumbnail. Run the command in the folder of the file when it imports other files: `cd bikes`, then `npx aula draw /tmp/thumbnail.png --project .. < thumbnail.ts`.
 - A default export that is not an `AulaDrawing` is the error [`drawing-invalid`](./api.md#a-drawing).
@@ -512,7 +512,7 @@ double-the-side.ts
 - A note is a finding with the severity `note`.
 - A fix prints as `fix:` below the first finding that has it. A later finding with the same fix does not print it again.
 - A video prints at most 5 lines of each code, then one line with a count such as `… 12 more layout-frame: aula check --video <id> --json gives all`. `--json` has no cap.
-- Fix the first error first. A later error can come from it.
+- Fix the first error first. A later error can come from it. A type error is above the others, also when it is a warning, and it often gives the cause.
 - A chapter whose code runs for 60 s ends the command. Only this text prints, with no place, and the exit code is 1:
 
 ```text
@@ -531,13 +531,33 @@ error: the aula daemon ended while it ran this command
 
 ### The types
 
-`check`, `timeline`, `preview`, `speak`, `export` and `build` check the types of the files that they use. The code runs at the same time, and nothing is printed or written before its types are correct. A type error stops the command, and the exit code is 1.
+`check`, `timeline`, `preview`, `speak`, `export` and `build` check the types of the files that they use. The code runs with a type error too, and the command gives all its results.
 
-- aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. A type error in another chapter or in another video does not stop `aula check --video <id> <chapter>`. `aula check` with no chapter and no `--video` finds them all.
+| Command | A type error is |
+| --- | --- |
+| `check` | An error `TS<number>`: the exit code is 1 |
+| Each other command, and `draw` | A warning `TS<number>` |
+
+An example of `aula preview`:
+
+```text
+shared/roads.ts
+  3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+bridges/the-bridge.ts
+  12:16 error[type-error]: m.Sqare is not a function
+```
+
+- Correct each type error before a video is complete. aula ignores an option that does not exist, so its picture is wrong with no other message.
+- The type errors are the first findings of the command. When the code fails too, they are above its error.
+- A type error shows one time in a command, also when many chapters import its file.
+- `"warningsAreErrors": true` makes it an error of `export` and `build` too ([Exit codes](#exit-codes)).
+- A file that is not correct TypeScript, for example with a missing bracket, is an error of each command (`module-error`). aula does not check the types of that file.
+- An import that is only for a type, and that aula cannot use, has the code of the import, for example `import-missing`. Its level is that of a type error.
+- aula checks the TypeScript files that the command loads: the themes, the videos and the chapters of the command, and each file that they import. `aula check --video <id> <chapter>` does not show a type error of another chapter or of another video. `aula check` with no chapter and no `--video` finds them all.
 - It does not check a package in `node_modules` or a JavaScript file.
 - The settings are fixed. aula does not read the `tsconfig.json` of the project.
 - There is nothing to install. The types of `@beff/aula` and `@beff/aula-method` are those of the `aula` program.
-- [The runtime of a video](./runtime.md) gives the names that the code can use. Each other name is an error.
+- [The runtime of a video](./runtime.md) gives the names that the code can use. Each other name is a type error.
 
 ### Finding codes
 
