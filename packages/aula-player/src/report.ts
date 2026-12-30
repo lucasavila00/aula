@@ -31,9 +31,9 @@ export interface PlayerReportFacts {
 export function playerBugReport(facts: PlayerReportFacts): string {
   return bugReport({
     facts: [
-      ...factsOf(uiStrings("en"), facts.voice, facts.build).map(
-        ([name, value]) => [name.toLowerCase(), value] as const,
-      ),
+      ...factsOf(uiStrings("en"), facts.voice, facts.build)
+        .flat()
+        .map(([name, value]) => [name.toLowerCase(), value] as const),
       ["page", facts.url],
       ["browser", facts.browser],
     ],

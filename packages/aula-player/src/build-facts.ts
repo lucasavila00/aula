@@ -19,22 +19,30 @@ export const BUILD_FACTS: BuildFacts = {
   commit: String(import.meta.env["AULA_COMMIT"] ?? ""),
 };
 
-/** The facts to show, in order: a name and a value. The facts of the voice are not there when the page has no video yet, and
- * the provider is not there when the speech server gave none. */
+/** A fact to show: its name and its value. */
+type Fact = readonly [name: string, value: string];
+
+/** The facts to show, in two groups: those of the voice, and those of the page. The first group is not there when the page has
+ * no video yet, and its provider is not there when the speech server gave none. */
 export function factsOf(
   { menu }: UiStrings,
   voice: PlayerVoice | null | undefined,
   { aula, commit }: BuildFacts,
-): readonly (readonly [string, string])[] {
-  const ofVoice =
-    voice == null
-      ? []
-      : ([
-          [menu.narrator, voice.name],
-          [menu.voice, voice.id],
-          [menu.voiceVersion, voice.version],
-          ...(voice.provider == null ? [] : ([[menu.provider, voice.provider]] as const)),
-          [menu.language, voice.locale],
-        ] as const);
-  return [...ofVoice, ["aula", aula], [menu.commit, commit]];
+): readonly (readonly Fact[])[] {
+  const ofPage: readonly Fact[] = [
+    ["aula", aula],
+    [menu.commit, commit],
+  ];
+  if (voice == null) return [ofPage];
+  const provider: readonly Fact[] = voice.provider == null ? [] : [[menu.provider, voice.provider]];
+  return [
+    [
+      [menu.narrator, voice.name],
+      [menu.voice, voice.id],
+      [menu.voiceVersion, voice.version],
+      ...provider,
+      [menu.language, voice.locale],
+    ],
+    ofPage,
+  ];
 }

@@ -159,12 +159,13 @@ type DialogState = ReturnType<typeof shownOf>;
 /** What the dialogs use. */
 export type DialogsShell = "mounts" | "ui" | "strings" | "build";
 
-/** One row of the Info dialog. */
-function Fact({ name, value }: { name: string; value: string }) {
+/** One row of the Info dialog. The first row of a second group has a space above it. */
+function Fact({ name, value, spaced }: { name: string; value: string; spaced: boolean }) {
+  const space = spaced ? "pt-4" : "";
   return (
     <>
-      <dt className="text-kumo-subtle">{name}</dt>
-      <dd className="m-0 select-text">{value}</dd>
+      <dt className={`text-kumo-subtle ${space}`}>{name}</dt>
+      <dd className={`m-0 select-text ${space}`}>{value}</dd>
     </>
   );
 }
@@ -210,9 +211,11 @@ export function Dialogs({ shell }: { shell: Pick<Shell, DialogsShell> }) {
           <LayerDialog.Title>{strings.menu.info}</LayerDialog.Title>
           <LayerDialog.Body>
             <dl className="build-facts m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 wrap-anywhere">
-              {factsOf(strings, state.voice, { ...build, commit: build.commit.slice(0, 9) }).map(([name, value]) => (
-                <Fact key={name} name={name} value={value} />
-              ))}
+              {factsOf(strings, state.voice, { ...build, commit: build.commit.slice(0, 9) }).map((group, at) =>
+                group.map(([name, value], index) => (
+                  <Fact key={name} name={name} value={value} spaced={at > 0 && index === 0} />
+                )),
+              )}
             </dl>
           </LayerDialog.Body>
         </LayerDialog.Content>
