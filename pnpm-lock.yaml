@@ -341,6 +341,9 @@ importers:
       '@inertiajs/react':
         specifier: 3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@phosphor-icons/react':
+        specifier: 2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
