@@ -19,7 +19,6 @@ aula-command.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
-aula-highlight.workspace = true
 aula-media.workspace = true
 aula-mobject.workspace = true
 aula-music-library.workspace = true
@@ -45,6 +44,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
+# bat's syntaxes and themes for syntect, with Oniguruma, the regex engine of bat. It is a C library that the build compiles.
+# An engine in pure Rust (regex-fancy) takes about 17 times longer to compile a grammar.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig", "dump-load"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256

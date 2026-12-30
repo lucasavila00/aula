@@ -545,15 +545,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-highlight"
-version = "0.1.0"
-dependencies = [
- "serde",
- "syntect",
- "two-face",
-]
-
-[[package]]
 name = "aula-inertia"
 version = "0.1.0"
 dependencies = [
@@ -680,7 +671,6 @@ dependencies = [
  "aula-command",
  "aula-contract",
  "aula-diagnostic",
- "aula-highlight",
  "aula-media",
  "aula-mobject",
  "aula-music-library",
@@ -708,8 +698,10 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "syntect",
  "tempfile",
  "tokio",
+ "two-face",
  "url",
  "v8",
  "webpki-roots",

@@ -183,10 +183,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of aula-cloud-git-values. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the settings: the server that uses it gives it the limit of a file and the drafts.",
     imports: ["crates/aula-cloud-git-values", "crates/aula-cloud-s2s-contract"],
   },
-  "crates/aula-highlight": {
-    why: "It gives the colours of source code: text goes in, and coloured lines come out. How the lines become a picture is the job of `m.Code` and of the engine, so it knows no object of aula.",
-    imports: [],
-  },
   "crates/aula-inertia": {
     why: "It is the server half of the Inertia protocol, for any web app. The pages, the actions and the rights come from the app that uses it, so it must know nothing of aula-cloud.",
     imports: [],
@@ -243,7 +239,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/cached-dag"],
   },
   "crates/aula-runtime": {
-    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter, aula-voices says which voice speaks it, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file, and aula-highlight gives `m.Code` its colours. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. It also plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names.",
+    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter, aula-voices says which voice speaks it, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. It also plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names.",
     imports: [
       "crates/aula-caption",
       "crates/aula-cdn",
@@ -251,7 +247,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-command",
       "crates/aula-contract",
       "crates/aula-diagnostic",
-      "crates/aula-highlight",
       "crates/aula-media",
       "crates/aula-mobject",
       "crates/aula-music-library",

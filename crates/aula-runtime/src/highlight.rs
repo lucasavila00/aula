@@ -1,11 +1,13 @@
-//! `host.highlight`: the colours of the source code of `m.Code`, from `aula-highlight`. The compiled grammars are
-//! statics of that crate, so all the isolates of the process share them.
+//! `host.highlight`: the colours of the source code of `m.Code`, from `syntax`. The compiled grammars are
+//! statics of that module, so all the isolates of the process share them.
 
 use aula_diagnostic::Diagnostic;
-use aula_highlight::{Rgb, Style};
 use serde::{Deserialize, Serialize};
 
+use self::syntax::{Rgb, Style};
 use crate::host::Either;
+
+mod syntax;
 
 /// The argument of `host.highlight`.
 #[derive(Deserialize)]
@@ -34,12 +36,12 @@ pub fn highlight(source: &Source) -> Either<Diagnostic, Highlighted> {
     let style = source.style;
     let language = match source.language.as_deref() {
         None => None,
-        Some(name) => match aula_highlight::language(name) {
+        Some(name) => match syntax::language(name) {
             Some(language) => Some(language),
             None => return Either::Left { left: no_grammar(name) },
         },
     };
-    let lines = aula_highlight::highlight(&source.code, language, style)
+    let lines = syntax::highlight(&source.code, language, style)
         .into_iter()
         .map(|runs| runs.into_iter().map(|(text, color)| (text, hex(color))).collect())
         .collect();
@@ -58,6 +60,6 @@ fn no_grammar(name: &str) -> Diagnostic {
         .code("code-no-grammar")
         .hint(format!(
             "give the name or a file extension of one of these grammars, or no language for plain text: {}",
-            aula_highlight::languages().join(", ")
+            syntax::languages().join(", ")
         ))
 }
