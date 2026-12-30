@@ -2,7 +2,7 @@
 // `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the English
 // voice with the path of the new file, commit the new file and delete the old one:
 //
-//   node packages/tts-tests/scripts/onnx-output.ts crates/aula-voices/tests/<release>.f32
+//   node packages/aula-cli/scripts/onnx-output.ts crates/aula-voices/tests/<release>.f32
 //
 // First set the tag of the release and the SHA-256 of its `model.onnx`. ONNX Runtime needs about
 // a minute to open the model: no test does it.
@@ -14,7 +14,7 @@ import { writeFile } from "node:fs/promises";
 
 import * as ort from "onnxruntime-web";
 
-import { levels } from "../src/mel.ts";
+import { levels } from "../test/voice/mel.ts";
 
 const RELEASE = "v0.0.21-george";
 /** The SHA-256 of the ONNX export of the release. */

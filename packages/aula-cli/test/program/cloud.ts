@@ -7,9 +7,9 @@ import { HOSTED_LIST } from "aula-engine/built-files";
 import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-contract";
 import { hostedFile } from "aula-engine/test";
 
-import { serverVoices, SPEECH_COST, speechWav } from "checkout-program/speech-wav";
-import { aula, NO_PROGRAMS } from "checkout-program/run";
-import { startServer, type TestServer } from "checkout-program/server";
+import { serverVoices, SPEECH_COST, speechWav } from "../support/speech-wav.ts";
+import { aula, NO_PROGRAMS } from "../support/run.ts";
+import { startServer, type TestServer } from "../support/server.ts";
 
 /** What the server does with a request of a file: it gives the file, other bytes, an error, or 404 as an install of an older
  * version (`old`). */

@@ -19,6 +19,19 @@ aula's own work on data has no such layer. The voice, the drawing and the colour
 - A page has small WebAssembly modules for the drawing and for the voice. It has no engine.
 - A page checks no video. It does not decide how a word sounds: the build gives it the sounds and their lengths.
 
+## When code is its own crate or package
+
+One of these must be true:
+
+1. It is a program, a WebAssembly module, a bundle or a published package.
+2. Two programs or modules need it, and one of them must not get the rest. For example, a page must not get a second model, and the frontend server of aula-cloud must not get a voice model.
+3. `pnpm install` runs it to write TypeScript types, and its other home would build V8.
+4. It has about 2,000 lines or more, and in one crate with its neighbour a small change would compile all of both again.
+
+If none is true, it is a module (a file or a folder). "It has another job" is a reason for a module, not for a crate.
+
+[`separate.ts`](../../packages/dev-scripts/separate.ts) has the reason of each crate and each package, and why the boundary is at that place. CI fails for one with no reason there.
+
 ## Shared types
 
 - The engine has a WIT file, which is its whole interface. The TypeScript types come from it.

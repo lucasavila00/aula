@@ -16,8 +16,8 @@ import { promisify } from "node:util";
 
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
-import { aulaJson, videoIn } from "checkout-program/aula-json";
-import { FIXTURES } from "checkout-program/copied-fixture";
+import { aulaJson, videoIn } from "@beff/aula-cli/test/aula-json";
+import { FIXTURES } from "@beff/aula-cli/test/copied-fixture";
 import {
   fakeHost,
   fakeNpm,

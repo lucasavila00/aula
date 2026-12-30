@@ -7,9 +7,9 @@ import path from "node:path";
 import type { SnapshotVideo } from "aula-contract";
 import { expect, test } from "vitest";
 
-import { copiedFixture } from "checkout-program/copied-fixture";
+import { copiedFixture } from "../support/copied-fixture.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID, listed, ONE, videoIn } from "checkout-program/aula-json";
+import { aulaJson, LINK_ID, listed, ONE, videoIn } from "../support/aula-json.ts";
 import {
   fixtureJson,
   aula,
@@ -20,8 +20,8 @@ import {
   said,
   temporary,
   writeFiles,
-} from "checkout-program/run";
-import { CHAPTER, NO_THEME, writtenProject } from "checkout-program/written";
+} from "../support/run.ts";
+import { CHAPTER, NO_THEME, writtenProject } from "../support/written.ts";
 
 const newCache = await cachesWith("en");
 

@@ -48,9 +48,9 @@ import {
 } from "../cloud-setup.ts";
 import type { VideoProps } from "aula-cloud-client/contract";
 import { voiceFiles } from "aula-engine/test";
-import { wrongHashes } from "checkout-program/hashed-names";
-import { copiedFixture, FIXTURES } from "checkout-program/copied-fixture";
-import { AULA } from "checkout-program/program";
+import { wrongHashes } from "@beff/aula-cli/test/hashed-names";
+import { copiedFixture, FIXTURES } from "@beff/aula-cli/test/copied-fixture";
+import { AULA } from "@beff/aula-cli/test/program";
 import { expectNarrator, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 import { plays } from "../host-page.ts";

@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 
 import type { SceneFile } from "aula-engine";
 
-import type { Bitmap } from "checkout-program/png";
-import { PROGRAM_TARGET } from "checkout-program/program-file";
+import type { Bitmap } from "@beff/aula-cli/test/png";
+import { PROGRAM_TARGET } from "@beff/aula-cli/program-file";
 
 import { RUST_TESTS } from "../program-target.ts";
 

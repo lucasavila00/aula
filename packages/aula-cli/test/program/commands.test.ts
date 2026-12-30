@@ -6,9 +6,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aulaJson, videoIn } from "checkout-program/aula-json";
-import { copiedFixture, FIXTURES } from "checkout-program/copied-fixture";
-import { decodePng, diff } from "checkout-program/png";
+import { aulaJson, videoIn } from "../support/aula-json.ts";
+import { copiedFixture, FIXTURES } from "../support/copied-fixture.ts";
+import { decodePng, diff } from "../support/png.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
 import {
   aula,
@@ -20,7 +20,7 @@ import {
   projectIn,
   temporary,
   writeFiles,
-} from "checkout-program/run";
+} from "../support/run.ts";
 
 const { version }: { version: string } = JSON.parse(
   await fs.readFile(new URL("../../package.json", import.meta.url), "utf8"),

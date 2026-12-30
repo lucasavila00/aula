@@ -8,7 +8,7 @@
 //! | `timeline` | Where each speech, each clip and each chapter is in the video. |
 //! | `pace` | How fast the narrator speaks, and how long the silences and the still pictures are. |
 //!
-//! It is a separate crate because most of its users run no chapter. The captions, the sound and the
+//! Most of its users run no chapter. The captions, the sound and the
 //! texts of the commands need only the words and their times. The crate that runs a chapter
 //! (`aula-stage`) fills these types. It has no picture, no sound and no I/O.
 

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import { contentOf, namedFiles } from "bundle-tools/bundled-names";
+import { contentOf, namedFiles } from "aula-ui/bundled-names";
 
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 

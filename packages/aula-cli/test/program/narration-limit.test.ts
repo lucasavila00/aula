@@ -4,9 +4,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { SERVER_VOICE } from "checkout-program/speech-wav";
+import { SERVER_VOICE } from "../support/speech-wav.ts";
 import { SECRET, startCloud } from "./cloud.ts";
-import { aula, cachesWith, projectIn, said, SHORT, temporary } from "checkout-program/run";
+import { aula, cachesWith, projectIn, said, SHORT, temporary } from "../support/run.ts";
 
 const newCache = await cachesWith("en");
 

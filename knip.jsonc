@@ -54,10 +54,6 @@
       // The site of offline.spec.ts: `aula build` makes it by its folder path.
       "entry": ["offline-site/*.ts"],
     },
-    "packages/tts-tests": {
-      // Scripts that a person runs by their paths, on the model files.
-      "entry": ["scripts/*.ts"],
-    },
     "packages/aula-method": {
       // `aula check` loads the fixtures by their folder paths; no module imports them.
       "entry": ["test/fixture/fixture/*.ts", "test/fixture/theme.ts"],
@@ -85,6 +81,8 @@
         "src/proxy.ts",
         // The JavaScript of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{drawing,serve}.ts",
+        // A person runs it by its path, on the model file of a new release of the voice.
+        "scripts/onnx-output.ts",
         // packages/dev-scripts/pack-program.sh runs it by its path.
         "scripts/program-licenses.ts",
         // The projects that the tests of test/program/ give to the program by their paths.

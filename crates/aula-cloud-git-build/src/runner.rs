@@ -14,8 +14,8 @@
 //! | `export` | The MP4 file of a video, from its saved files |
 //!
 //! ```no_run
-//! use crate::runner::{Commit, Event, Install, Work, build, player};
-//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), crate::runner::BuildFailure> {
+//! use aula_cloud_git_build::runner::{Commit, Event, Install, Work, build, player};
+//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_git_build::runner::BuildFailure> {
 //! let work = Work::new(tempfile::tempdir()?)?;
 //! let report = build(&install, commit, &work, |event| match event {
 //!     Event::Started(step) => println!("{}", step.name()),

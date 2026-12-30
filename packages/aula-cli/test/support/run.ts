@@ -16,7 +16,7 @@ import { copiedFixture, FIXTURES } from "./copied-fixture.ts";
 import { aulaJson, LINK_ID } from "./aula-json.ts";
 import { AULA } from "./program.ts";
 
-export const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
 
 /** `PATH` is a folder that is not there: the program needs no Node and no other program. */
 export const NO_PROGRAMS = { PATH: "/nonexistent" };

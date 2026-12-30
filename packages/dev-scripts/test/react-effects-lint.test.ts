@@ -158,7 +158,7 @@ test(
   },
 );
 
-/** The files that the React Compiler compiles (bundle-tools/web): every file of packages/. */
+/** The files that the React Compiler compiles (aula-ui/web-build): every file of packages/. */
 const COMPILED = new Set([...FILES, DOM_EFFECTS].filter((file) => file.startsWith("packages/")));
 
 test(

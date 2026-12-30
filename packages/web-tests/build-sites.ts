@@ -12,8 +12,8 @@ import { execFile, spawn } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { FIXTURES } from "checkout-program/copied-fixture";
-import { AULA } from "checkout-program/program";
+import { FIXTURES } from "@beff/aula-cli/test/copied-fixture";
+import { AULA } from "@beff/aula-cli/test/program";
 import { selectedGroups } from "./groups.ts";
 import { buildHosted } from "./hosted-site.ts";
 import {

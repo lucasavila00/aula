@@ -14,6 +14,9 @@ colours, and aula's mark.
 | `src/crash.ts`, `src/crash-screen.tsx`, `src/report.ts` | The entries `./crash`, `./crash-screen` and `./report`: the error screen of the player and of the aula-cloud web app (#2266). `crashOf` gives the `Crash` of an error that no code handled (its message with one `caused by:` line for each cause, its place and its stack). `CrashScreen` shows it with **Reload**, **Copy a bug report** and the report in a closed block. `bugReport` writes the report in Markdown from the facts that the host gives. Each host passes its text, its facts and its actions.                                                                                                                                                                                                               |
 | `src/app.css` | The one Tailwind entry of the repository: `@import "tailwindcss"`, the Kumo binding, the `@source` lines of this package and of Kumo, the one `@theme` with the tokens of every app, and the `@custom-variant` rules. It has no selector rules. |
 | `scripts/stylesheet.ts` | The entry `./stylesheet`, for the build of an app. `stylesheet` compiles `src/app.css` for the classes of the files that the app names. `earlyStyles` gives only the classes that a page needs before it loads its stylesheet: the player has them for its skeletons. |
+| `scripts/web-build.ts` | The entry `./web-build`, for the Vite build of an app: `reactCompiler`, the plugin of the React Compiler ([ADR 35](../../docs/adr/35-one-react-approach.md)), and `nameFiles`, which puts the hash of each file in its name ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)). |
+| `scripts/bundled-names.ts` | The entry `./bundled-names`: `namedFiles`, the rule of these names. The tests check a finished site with it. |
+| `scripts/npm-licenses.ts` | The entry `./npm-licenses`: `inlinedPackages`, the licenses of the npm packages in a bundle. The web app of aula-cloud and the `aula` program use it. |
 
 ## The page colours and the mark
 
@@ -29,7 +32,7 @@ These entries import no React, so a build script can use them alone.
 
 ## Work on it
 
-- The package imports React, `@beff/client` and `@cloudflare/kumo` (its
+- `src/` imports React, `@beff/client` and `@cloudflare/kumo` (its
   binding in the entry). It imports no shell (`aula-player`, `aula-cloud-client`), no other core
   package and no app stylesheet.
 - Add an icon as one more entry of `ICONS` in `src/icon-html.ts`: copy its path from Phosphor when

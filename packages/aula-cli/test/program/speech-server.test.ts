@@ -6,9 +6,9 @@ import path from "node:path";
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
-import { SERVER_VOICE, tonesWav } from "checkout-program/speech-wav";
+import { SERVER_VOICE, tonesWav } from "../support/speech-wav.ts";
 import { EXPIRED, SECRET, startCloud } from "./cloud.ts";
-import { SHORT, aula, cachesWith, projectIn, said, temporary } from "checkout-program/run";
+import { SHORT, aula, cachesWith, projectIn, said, temporary } from "../support/run.ts";
 
 const newCache = await cachesWith("en");
 

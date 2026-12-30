@@ -6,8 +6,8 @@ import path from "node:path";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, said, temporary } from "checkout-program/run";
-import { startServer } from "checkout-program/server";
+import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, said, temporary } from "../support/run.ts";
+import { startServer } from "../support/server.ts";
 
 /** Each test starts the program some times. */
 const LIMITS = { tags: ["program"], timeout: 10_000 };

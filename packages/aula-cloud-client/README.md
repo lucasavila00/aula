@@ -38,7 +38,7 @@ The web app and the MCP card of aula-cloud. It is private: `pnpm build:cloud-ima
 
 - `pnpm build` writes `dist/app/`, `dist/card.html` and `dist/licenses/`. `dist/app/app-<hash>.css` and the `<style>` of `dist/card.html` are the same stylesheet.
 - `scripts/documents.ts` (the entry `./documents`) has the HTML documents of the server. `pnpm build:cloud-images` puts them in the image.
-- It imports `aula-ui`, the contract of a player and its host (`aula-contract`), and `bundle-tools` for its build. It draws no video, so it imports no engine.
+- It imports `aula-ui`, also for its build, and the contract of a player and its host (`aula-contract`). It draws no video, so it imports no engine.
 - Its pages and card are in `packages/aula-storybook`: `pnpm storybook` shows each page and state without a server or a release.
 - Its tests are the group `cloud` of [`web-tests`](../web-tests/README.md), on the Docker image of the server.
 

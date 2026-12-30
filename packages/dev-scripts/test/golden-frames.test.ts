@@ -36,7 +36,7 @@ import { expect, test } from "vitest";
 
 import { FRAMES, GOLDEN, type Golden } from "web-tests/golden-frames";
 import { drawFrame } from "./draw-frames.ts";
-import { type Bitmap, decodePng, diff, encodePng } from "checkout-program/png";
+import { type Bitmap, decodePng, diff, encodePng } from "@beff/aula-cli/test/png";
 import {
   cueSpeech,
   narratedChapter,

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@beff/aula": "workspace:*",
+    "@beff/aula-cli": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula-player": "workspace:*",
     "@beff/diy": "^0.0.39",
@@ -15,7 +16,6 @@
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
     "aula-ui": "workspace:*",
-    "checkout-program": "workspace:*",
     "es-check": "^9.9.1",
     "example-kit": "workspace:*",
     "fixture-videos": "workspace:*",

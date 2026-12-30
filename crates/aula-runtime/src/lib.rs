@@ -358,13 +358,13 @@
 //! ## Systems
 //!
 //! The crate works on Linux (x64 and arm64) and macOS (arm64): V8 has a prebuilt library for each
-//! one. On Linux its target is musl (`packages/checkout-program/src/program-file.ts`). The frames of two
+//! one. On Linux its target is musl (`packages/aula-cli/scripts/program-file.ts`). The frames of two
 //! systems can differ by the rounding of a colour.
 //!
 //! ## Work on this crate
 //!
 //! `pnpm test rust` runs the tests. It needs `pnpm install` and `pnpm build:aula`. The test of the voice is
-//! `packages/tts-tests/test/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
+//! `packages/aula-cli/test/voice/native.test.ts`, and the tests of the commands are in `packages/aula-cli/test/program/`. Cargo downloads the
 //! prebuilt library of V8 (40 MB) on the first build.
 
 mod alone;

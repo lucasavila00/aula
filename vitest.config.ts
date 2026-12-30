@@ -76,10 +76,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       test: {
         ...CI_WORKERS,
         name: "node",
-        include:
-          only == null
-            ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts"]
-            : [`${only}/**/*.test.ts`],
+        include: only == null ? ["packages/*/**/*.test.ts", "projects/**/*.test.ts"] : [`${only}/**/*.test.ts`],
         exclude: [...EXCLUDE, ...DOM_TESTS, ...NARRATION_TESTS],
       },
     },
@@ -113,7 +110,7 @@ export function testsIn(folder?: string): ViteUserConfig {
       // The aula program must not read the settings of the person who runs the tests.
       env: { XDG_CONFIG_HOME: "/nonexistent" },
       tags: [
-        { name: "program", description: "Starts aula as a program (packages/checkout-program/src/program.ts)." },
+        { name: "program", description: "Starts aula as a program (packages/aula-cli/test/support/program.ts)." },
         {
           name: "rust",
           description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts).",

@@ -7,8 +7,8 @@ import { HOSTED_LIST } from "aula-engine/built-files";
 import { ASSET_CACHE, hostedFile } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { AULA } from "checkout-program/program";
-import { aula, said, temporary } from "checkout-program/run";
+import { AULA } from "../support/program.ts";
+import { aula, said, temporary } from "../support/run.ts";
 
 /** What `aula music --json` prints (reference/cli.md of the method). */
 interface Library {
