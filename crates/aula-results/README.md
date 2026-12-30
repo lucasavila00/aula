@@ -5,9 +5,9 @@
 The results that aula keeps on the disk, so that the next command does not make them again: where each kind is, and
 how large its folder can be. `crates/cached-dag` has the rest: the lock of a result, and the cleaning of the folders.
 
-It is a separate crate because two programs clean the folders: the background process of `aula`
-(`crates/aula-daemon`), and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does not have
-the runtime of the commands.
+It is a separate crate because more than one program writes and cleans the folders: `aula`, whose background process
+(`crates/aula-daemon`) cleans them, and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does
+not have the runtime of the commands. Each crate that writes a result takes the name of its folder from here.
 
 ## The layers
 

@@ -324,6 +324,7 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
+ "aula-results",
  "axum",
  "cached-dag",
  "cap-std",
@@ -612,7 +613,6 @@ dependencies = [
 name = "aula-results"
 version = "0.1.0"
 dependencies = [
- "aula-contract",
  "cached-dag",
  "serde",
 ]
@@ -717,6 +717,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-narration",
+ "aula-results",
  "aula-script",
  "aula-site",
  "aula-voice-g2p",

@@ -6,7 +6,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_contract::{MEASURED_FOLDER, NarrationLanguage, SpokenSentence};
+use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MEASURES, MeasuredCue, measured, time};
 use aula_narration::lexicon::FrontEnd;
@@ -14,6 +14,7 @@ use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
 use aula_narration::stored::SpeechKey;
 use aula_narration::text::Reader;
+use aula_results::MEASURED_FOLDER;
 use aula_site::HostedFile;
 use aula_speech::{Voice, g2p_file, new_g2p, weight_file};
 use cached_dag::{Claim, LockFiles, claim, in_order, kept_file};

@@ -61,27 +61,6 @@ pub const STILL_PLACE: &str = r#"<div class="splash-still"></div>"#;
 pub const PLAYER_FOLDER: &str = "aula-npm/";
 /// The file of the [`PlayerList`], in the folder that `aula player` writes.
 pub const PLAYER_LIST: &str = "player.json";
-/// The folder of the speech in the asset cache. A file is the speech of a sentence. No page reads it.
-pub const SPEECH_FOLDER: &str = "aula-speech/";
-
-/// The folder of the measured speech of the cues in the asset cache.
-pub const MEASURED_FOLDER: &str = "aula-measured/";
-
-/// The folder of the asset cache with what each step of the check of a chapter gave.
-pub const CHECK_FOLDER: &str = "aula-check/";
-/// The folder of the asset cache with the drawing of each chapter and of the texts of the slides of each video.
-pub const DRAW_FOLDER: &str = "aula-draw/";
-/// The folder of the asset cache with the final sound of each chapter by each prebuilt voice. No page reads it.
-pub const CACHED_MIX_FOLDER: &str = "aula-mix/";
-
-/// The folder of the videos of the chapters of the MP4 files in the asset cache.
-pub const RENDER_FOLDER: &str = "aula-render/";
-
-/// The folder of the sounds of the MP4 files in the asset cache.
-pub const SOUND_FOLDER: &str = "aula-sound/";
-
-/// The folder of the npm packages of the projects in the asset cache of aula-cloud. A computer does not have it.
-pub const PACKAGES_FOLDER: &str = "aula-packages/";
 /// The folder of the files of the videos in the site of `aula build`. The name of a file is the SHA-256 of
 /// its bytes, in lowercase hex ([`file_name`]). A clip and a PNG file have their extension after it, because a file host
 /// gives the type of a file by its extension. A file is one of these:

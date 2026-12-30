@@ -9,9 +9,10 @@ use std::time::Duration;
 
 use aula_check::steps::ListedVideo;
 use aula_command::Command;
-use aula_contract::{NarrationLanguage, PlayerVoice, SPEECH_FOLDER, ServerVoice, SpokenSentence};
+use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
 use aula_narration::speech::warped;
 use aula_narration::stored::{SpeechKey, bytes, speech_wav};
+use aula_results::SPEECH_FOLDER;
 use aula_site::catalog::{default_voice, needs_speech_server, not_on_server, voices_of_run};
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
