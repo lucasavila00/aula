@@ -29,8 +29,6 @@ use std::ops::Range;
 
 use aula_kernels::decibels;
 
-use crate::chapter::FPS;
-use crate::clock::Clock;
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
 use crate::mix::GAIN_DB;
 use crate::music::{Bed, RATE};
@@ -38,7 +36,8 @@ use crate::resample::Resampler;
 use crate::sound::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
 use crate::spoken::{Script, Sentence, Spoken};
 use crate::stretch::Stretch;
-use crate::timeline::spans;
+use aula_timing::timeline::spans;
+use aula_timing::{Clock, FPS};
 
 /// The clock of the times and of the final sounds of a saved video.
 pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };

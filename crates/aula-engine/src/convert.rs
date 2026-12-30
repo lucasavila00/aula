@@ -3,9 +3,9 @@
 use aula_diagnostic as d;
 use aula_mobject::camera_effect::{CameraEffect, Change};
 use aula_narration::captions::{Block, CaptionedVideo};
-use aula_stage::narration as n;
-use aula_stage::text as t;
-use aula_stage::timeline as tl;
+use aula_timing::narration as n;
+use aula_timing::text as t;
+use aula_timing::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
     ChapterText, Diagnostic, Embed, EmbedKind, Frame, Location, Move, Note, ParagraphText, Related,
@@ -415,10 +415,10 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
 
 /// The WIT form of the pace of a chapter or of a video, with its derived numbers.
 pub(crate) fn pace_record(
-    x: &aula_stage::Pace,
+    x: &aula_timing::Pace,
 ) -> crate::bindings::exports::aula::engine::engine::Pace {
     use crate::bindings::exports::aula::engine::engine::{Pace, PaceParagraph, PaceStretch};
-    let stretch = |s: &aula_stage::pace::Stretch| PaceStretch {
+    let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {
         seconds: s.seconds,
         at: s.at,
         place: s.place.as_ref().map(location),
@@ -495,7 +495,7 @@ pub(crate) fn timeline_record(x: tl::ChapterTimeline) -> w::DrawnTimeline {
 pub(crate) fn timeline(x: w::DrawnTimeline) -> tl::ChapterTimeline {
     let i = i64::from;
     tl::ChapterTimeline {
-        clock: aula_stage::Clock { rate: x.sample_rate, fps: aula_stage::chapter::FPS },
+        clock: aula_timing::Clock { rate: x.sample_rate, fps: aula_timing::FPS },
         samples: i(x.samples),
         frames: i(x.frames),
         narration: narration(x.narration),

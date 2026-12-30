@@ -4,8 +4,8 @@ use aula_command::Captions;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::captions::{CaptionedVideo, srt};
-use aula_stage::timeline::{Video, VideoChapter};
-use aula_stage::{Clock, EmbedKind};
+use aula_timing::timeline::{Video, VideoChapter};
+use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
 
 use crate::types::SnapshotLook;
@@ -416,14 +416,14 @@ pub fn stopped_line(local_id: &str) -> String {
 #[must_use]
 pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -> String {
     let music = music.map(|track| format!(", music {track}")).unwrap_or_default();
-    format!("{file}: {}, voice {voice}{music}", aula_stage::numbers::duration_text(seconds))
+    format!("{file}: {}, voice {voice}{music}", crate::numbers::duration_text(seconds))
 }
 
 #[cfg(test)]
 mod tests {
     use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
     use aula_narration::captions::Block;
-    use aula_stage::timeline::{Time, VideoClip};
+    use aula_timing::timeline::{Time, VideoClip};
 
     use super::*;
 

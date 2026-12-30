@@ -13,15 +13,14 @@ use aula_script::narration::Spoken;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
 use aula_site::catalog::voice_files;
 use aula_site::stems;
-use aula_stage::Clock;
-use aula_stage::chapter::FPS;
 use aula_stage::loudness::levels;
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{
     BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, RATE, Span, SpanKind, Take, Voice,
 };
 use aula_stage::resample::resampled;
-use aula_stage::timeline::{ChapterTimeline, CuePlace, Piece};
+use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
+use aula_timing::{Clock, FPS};
 use aula_voice_tts::Engine;
 use serde_json::{Value, json};
 
@@ -154,7 +153,7 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     };
     let spoken: Vec<_> = speeches.iter().map(spoken).collect();
     let narration = narration(&cues, &spoken, RATE).unwrap();
-    let place = |cue: &aula_stage::narration::Cue| {
+    let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
         CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
     };

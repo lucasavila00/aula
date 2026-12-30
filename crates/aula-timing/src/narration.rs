@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::clock::{Clock, FPS};
 use crate::text::word_spans;
 
 /// One spoken word of a cue. Word i of a cue is word i of its text ([`crate::words`]).
@@ -66,8 +67,8 @@ pub struct Narration {
 
 impl Narration {
     /// The clock of the narration and of its picture.
-    pub fn clock(&self) -> crate::clock::Clock {
-        crate::clock::Clock { rate: self.sample_rate, fps: crate::chapter::FPS }
+    pub fn clock(&self) -> Clock {
+        Clock { rate: self.sample_rate, fps: FPS }
     }
 
     /// The narration with silence in it: `waits` are `(sample, samples)`, each `samples` of

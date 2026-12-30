@@ -3,7 +3,7 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::VideoText;
-use aula_stage::timeline::ChapterTimeline;
+use aula_timing::timeline::ChapterTimeline;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

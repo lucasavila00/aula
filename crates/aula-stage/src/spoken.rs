@@ -16,7 +16,7 @@ use std::ops::Range;
 use crate::loudness::Levels;
 use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
 use crate::resample::Resampler;
-use crate::timeline::{Piece, sound_start};
+use aula_timing::timeline::{Piece, sound_start};
 
 /// A cue: the title, a heading or a paragraph.
 #[derive(Clone, Debug, PartialEq)]
@@ -269,11 +269,11 @@ mod tests {
     use crate::loudness::levels;
     use crate::mix::{ChapterMix, Part, Sound, join};
     use crate::music::{Ducks, Mix, TRACKS, Take};
-    use crate::narration::Narration;
     use crate::saved::SavedVideo;
     use crate::stretch::stretch;
-    use crate::timeline::{ChapterTimeline, Clip, CuePlace};
-    use crate::{Clock, chapter::FPS, text::EmbedKind};
+    use aula_timing::narration::Narration;
+    use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace};
+    use aula_timing::{Clock, FPS, text::EmbedKind};
 
     /// Noise from -0.5 to 0.5.
     fn noise(seed: u32, samples: usize) -> Vec<f32> {

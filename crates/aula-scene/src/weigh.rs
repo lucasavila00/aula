@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
+use aula_diagnostic::Location;
 use aula_mobject::limits::{Breach, grouped};
-use aula_stage::Location;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 
 use crate::binary::layer_bytes;

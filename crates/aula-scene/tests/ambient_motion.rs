@@ -11,13 +11,14 @@ use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::shapes::rectangle;
 use aula_scene::scene::{Scene, Space};
 use aula_scene::{Recorder, Recording};
-use aula_stage::narration::{Cue, Word};
-use aula_stage::{Chapter, Header, Narration, Options};
+use aula_stage::{Chapter, Header, Options};
+use aula_timing::Narration;
+use aula_timing::narration::{Cue, Word};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_stage::Location::new(file!(), line!(), column!())
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     };
 }
 
@@ -25,7 +26,7 @@ macro_rules! here {
 fn narration() -> Narration {
     let text = "A line ends there. It then restarts.";
     let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words(text)
+    let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
         .map(|(text, start_frame)| Word { text: text.into(), start_frame })

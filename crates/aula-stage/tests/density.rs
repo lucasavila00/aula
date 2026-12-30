@@ -3,9 +3,11 @@
 //! density rules that read them (`long-paragraph`, `fast-chapter`, `held-picture-speech`) are in
 //! `@beff/aula-method`.
 
+use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
-use aula_stage::narration::{Cue, Word};
-use aula_stage::{Chapter, Header, Location, Narration, Options, TimedParagraph};
+use aula_stage::{Chapter, Header, Options, TimedParagraph};
+use aula_timing::Narration;
+use aula_timing::narration::{Cue, Word};
 
 /// A sentence of `n` words.
 fn sentence(n: usize) -> String {

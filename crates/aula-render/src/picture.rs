@@ -147,7 +147,7 @@ mod tests {
         Clock, Content, Kind, Layer, Outline, Path, Picture, PictureLayer, Place, Placed, Scene,
         Segment, Space, TIME, Timing,
     };
-    use aula_stage::chapter::FPS;
+    use aula_timing::FPS;
     use vello_cpu::Pixmap;
 
     use crate::Behind;

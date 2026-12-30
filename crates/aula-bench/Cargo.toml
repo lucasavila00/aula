@@ -22,8 +22,10 @@ harness = false
 
 [dependencies]
 aula-alloc.workspace = true
+aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
+aula-timing.workspace = true
 aula-render.workspace = true
 aula-scene.workspace = true
 

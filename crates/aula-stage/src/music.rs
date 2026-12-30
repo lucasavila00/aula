@@ -128,10 +128,9 @@ use std::sync::Arc;
 
 use aula_kernels::{Biquad, Filter, decibels};
 
-use crate::chapter::FPS;
-use crate::clock::Clock;
 use crate::loudness::{Levels, bands, levels, loudness, mean_decibels};
 use crate::resample::Resampler;
+use aula_timing::{Clock, FPS};
 
 /// Samples per second of the sound of a video: the narration, the bed, the mix, the saved sound and the MP4 file have it
 /// ([ADR 80]). Each source has its own rate, and its sound changes to this one when it comes in.
@@ -391,7 +390,7 @@ pub struct Span {
 /// The spans of a chapter: the places of the speech of each cue (the first one, the title or the heading, is a card), and
 /// its clips.
 pub(crate) fn spans<'a>(
-    cues: impl Iterator<Item = &'a [crate::timeline::Piece]>,
+    cues: impl Iterator<Item = &'a [aula_timing::timeline::Piece]>,
     clips: impl Iterator<Item = (u32, u32, SpanKind)>,
 ) -> Vec<Span> {
     let speech = cues.enumerate().flat_map(|(i, pieces)| {
@@ -444,7 +443,7 @@ impl Chapter {
     /// the speech of each cue (the first cue, the title or the heading, is a card), each clip, the lights, and
     /// the levels of the speech of each cue (`speeches[i]` of cue `i`; none: not spoken).
     pub fn of(
-        timeline: &crate::timeline::ChapterTimeline,
+        timeline: &aula_timing::timeline::ChapterTimeline,
         speeches: &[Option<&[f32]>],
         index: u32,
         count: u32,

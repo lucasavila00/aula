@@ -7,7 +7,7 @@ use crate::bindings::aula::engine::types::ChapterText;
 use crate::bindings::exports::aula::engine::engine::Narration;
 use crate::convert::{chapter_text, narration_record};
 
-fn texts(t: Vec<ChapterText>) -> Vec<aula_stage::ChapterText> {
+fn texts(t: Vec<ChapterText>) -> Vec<aula_timing::ChapterText> {
     t.into_iter().map(chapter_text).collect()
 }
 

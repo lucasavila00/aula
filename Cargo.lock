@@ -201,10 +201,12 @@ name = "aula-bench"
 version = "0.1.0"
 dependencies = [
  "aula-alloc",
+ "aula-diagnostic",
  "aula-mobject",
  "aula-render",
  "aula-scene",
  "aula-stage",
+ "aula-timing",
 ]
 
 [[package]]
@@ -247,6 +249,7 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
+ "aula-timing",
  "aula-typescript",
  "serde",
  "serde_json",
@@ -493,6 +496,7 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
+ "aula-timing",
  "glob-match",
  "serde_json",
  "wit-bindgen",
@@ -583,6 +587,7 @@ dependencies = [
  "aula-site",
  "aula-spoken",
  "aula-stage",
+ "aula-timing",
  "aula-typescript",
  "aula-voice-g2p",
  "aula-voice-tts",
@@ -596,10 +601,12 @@ dependencies = [
 name = "aula-render"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-mobject",
  "aula-scene",
  "aula-stage",
  "aula-texture",
+ "aula-timing",
  "fearless_simd",
  "fearless_simd_macros",
  "i_overlay",
@@ -636,6 +643,7 @@ dependencies = [
  "aula-site",
  "aula-speech",
  "aula-stage",
+ "aula-timing",
  "cached-dag",
  "cap-std",
  "futures-util",
@@ -668,6 +676,7 @@ dependencies = [
  "aula-scene",
  "aula-stage",
  "aula-texture",
+ "aula-timing",
  "serde_json",
 ]
 
@@ -675,8 +684,10 @@ dependencies = [
 name = "aula-scene"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-mobject",
  "aula-stage",
+ "aula-timing",
  "flate2",
  "resvg",
  "sha2 0.10.9",
@@ -686,8 +697,9 @@ dependencies = [
 name = "aula-script"
 version = "0.1.0"
 dependencies = [
+ "aula-diagnostic",
  "aula-spoken",
- "aula-stage",
+ "aula-timing",
  "serde",
 ]
 
@@ -735,6 +747,7 @@ dependencies = [
  "aula-diagnostic",
  "aula-kernels",
  "aula-mobject",
+ "aula-timing",
  "kodecs-opus",
  "serde",
 ]
@@ -749,6 +762,14 @@ dependencies = [
  "image-webp",
  "jpeg-decoder",
  "png",
+]
+
+[[package]]
+name = "aula-timing"
+version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
+ "serde",
 ]
 
 [[package]]

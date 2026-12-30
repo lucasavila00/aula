@@ -2,11 +2,11 @@
 
 use std::collections::HashSet;
 
+use crate::numbers::duration_text;
 use aula_contract::ItemKind;
 use aula_diagnostic::report::{self, Entry, finding_line, location_prefix};
 use aula_diagnostic::{Diagnostic, Location, plural};
 use aula_narration::unclear::UnclearKind;
-use aula_stage::numbers::duration_text;
 
 use crate::model::{count, findings, notes};
 use crate::types::{

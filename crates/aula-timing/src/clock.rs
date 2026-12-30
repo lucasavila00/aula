@@ -4,6 +4,9 @@
 
 use serde::Serialize;
 
+/// Frames per second of a chapter run and of its scene.
+pub const FPS: f64 = 60.0;
+
 /// The audio rate of a narration and the frame rate of its picture.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Clock {

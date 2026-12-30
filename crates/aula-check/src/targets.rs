@@ -1,7 +1,7 @@
 //! The videos and the chapter targets of a run.
 
 use aula_diagnostic::Diagnostic;
-use aula_stage::ChapterText;
+use aula_timing::ChapterText;
 
 /// One target of `check` and `timeline`: a chapter (0 is the title card), and the line of a paragraph in it.
 #[derive(Clone, Debug)]
@@ -202,7 +202,7 @@ pub fn paragraph_cue(text: &ChapterText, name: &str, line: u32) -> Result<u32, D
 #[cfg(test)]
 mod tests {
     use aula_diagnostic::Location;
-    use aula_stage::text::ParagraphText;
+    use aula_timing::text::ParagraphText;
 
     use super::*;
 

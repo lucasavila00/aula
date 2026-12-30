@@ -9,7 +9,7 @@ use aula_scene::binary::{LayerRef, SegmentRef};
 use aula_scene::scene::{Paint, RATE_TABLE, View};
 use aula_scene::{SceneView, binary};
 use aula_script::narration::Kind;
-use aula_stage::chapter::FPS;
+use aula_timing::FPS;
 use sha2::{Digest, Sha256};
 
 use crate::types::{

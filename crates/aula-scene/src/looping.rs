@@ -39,7 +39,7 @@ pub fn looped(mut anim: Anim, start_at: f64) -> Result<Mob, Breach> {
         return Err(no_formula());
     }
     let run_time = anim.length();
-    let steps = ((run_time * aula_stage::chapter::FPS).ceil() as usize).max(STEPS);
+    let steps = ((run_time * aula_timing::FPS).ceil() as usize).max(STEPS);
     let saved = Saved::of(&anim.0.objects());
     let (mut recording, objects, bounds) = play(&mut anim, steps);
     saved.put_back();

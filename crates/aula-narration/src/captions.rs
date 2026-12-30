@@ -17,9 +17,9 @@ use std::rc::Rc;
 
 use aula_caption::{Outlines, Span, Word, longest, shape, unclosed, width};
 use aula_mobject::fonts::house_normal;
-use aula_stage::Clock;
-use aula_stage::narration::Narration;
-use aula_stage::timeline::{Time, Timed, Video, VideoChapter, video};
+use aula_timing::Clock;
+use aula_timing::narration::Narration;
+use aula_timing::timeline::{Time, Timed, Video, VideoChapter, video};
 
 use crate::caption_words::{Grammar, grammar};
 use crate::lexicon::FrontEnd;
@@ -227,7 +227,7 @@ fn blocks(
     let frame = |time: Time| chapter.frame(clock, time);
     let mut out: Vec<Block> = Vec::new();
     for cue in &narration.cues {
-        let words = aula_stage::words(&cue.text);
+        let words = aula_timing::words(&cue.text);
         let n = words.len() as i64;
         // The start of each word: its time, or in an estimate the speech shared by the words.
         let timed = cue.words.len() == words.len();
@@ -296,7 +296,7 @@ mod tests {
 
     /// The narration of the cues (text, word starts, end) at 10 samples a second.
     fn narration(cues: &[(&str, &[i64], i64)]) -> Narration {
-        use aula_stage::narration::{Cue, Word};
+        use aula_timing::narration::{Cue, Word};
         Narration {
             sample_rate: 10.0,
             end_frame: cues.last().map_or(0, |c| c.2),
@@ -307,7 +307,7 @@ mod tests {
                     start_frame: starts.first().copied().unwrap_or(0),
                     speech_start_frame: starts.first().copied().unwrap_or(0),
                     end_frame: *end,
-                    words: aula_stage::words(text)
+                    words: aula_timing::words(text)
                         .iter()
                         .zip(*starts)
                         .map(|(w, s)| Word { text: w.to_string(), start_frame: *s })
@@ -363,7 +363,7 @@ mod tests {
 
     /// The lines of `text` in the language of `front_end`, as one block.
     fn broken(front_end: FrontEnd, text: &str) -> Vec<String> {
-        let words = aula_stage::words(text);
+        let words = aula_timing::words(text);
         let grammar: Vec<Grammar> = words.iter().map(|word| grammar(front_end, word)).collect();
         let spans = spans(&words);
         let (one, two) = words.split_at(first_line(&words, &spans, &grammar));
@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn a_long_sentence_is_in_blocks_of_two_lines_that_fit_and_break_at_a_comma() {
         let text = "The first part of this sentence is long, and the second part of it is long too, and then it goes on with more words for a third line";
-        let starts: Vec<i64> = (0..aula_stage::words(text).len() as i64).collect();
+        let starts: Vec<i64> = (0..aula_timing::words(text).len() as i64).collect();
         let (c, clock) = chapter(0, 40);
         let blocks = blocks(
             &narration(&[(text, &starts, 40)]),
@@ -436,7 +436,7 @@ mod tests {
         for b in &blocks {
             assert!(b.lines.len() <= 2, "{:?}", b.lines);
             for line in &b.lines {
-                assert!(fits(&spans(&aula_stage::words(line))), "{line}");
+                assert!(fits(&spans(&aula_timing::words(line))), "{line}");
             }
         }
         assert!(blocks[0].lines[0].ends_with(','), "{:?}", blocks[0].lines);

@@ -2,9 +2,10 @@
 //! animation starts and ends on the words that it shows, and it measures the stage after each
 //! animation of the order pass (the facts that the rules of a kit read).
 //!
-//! It is a separate crate because it is the one place where a chapter meets time. The object model
-//! below it knows no time, and the parts above it only read what it records. It does no I/O: the
-//! caller gives the narration and takes the frames.
+//! It is a separate crate because it is the one place where the objects of a chapter meet its words.
+//! The object model (`aula-mobject`) knows no narration, the text and its times (`aula-timing`) know
+//! no object, and the parts above it only read what it records. It does no I/O: the caller gives the
+//! narration and takes the frames.
 //!
 //! ## How a chapter runs
 //!
@@ -24,33 +25,22 @@
 
 pub mod ambient_motion;
 pub mod chapter;
-pub mod clock;
 pub mod facts;
 pub mod loader;
 pub mod loudness;
 pub mod markdown;
 pub mod mix;
 pub mod music;
-pub mod narration;
-pub mod numbers;
-pub mod pace;
+mod pace;
 pub mod resample;
 pub mod saved;
 pub mod sound;
 pub mod spoken;
 pub mod stretch;
-pub mod text;
-pub mod timeline;
+mod timeline;
 pub mod trace;
 
-pub use aula_diagnostic::{Diagnostic, Location, Severity};
 pub use aula_mobject::Anim;
 pub use chapter::{Chapter, ClipFile, FrameSink, Header, Options, Play, TimedMove, TimedParagraph};
-pub use clock::Clock;
 pub use facts::{ArrowFact, Bounds, Camera, Object, PictureFact, RegionFact, StageFacts, TextFact};
-pub use narration::Narration;
-pub use pace::Pace;
-pub use text::{
-    ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form, words,
-};
 pub use trace::Trace;

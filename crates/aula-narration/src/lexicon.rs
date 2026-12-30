@@ -22,7 +22,7 @@ use aula_spoken::ipa;
 use aula_spoken::{
     Language, OPENING, Said, Sure, has_inline_form, inline_form, is_end_mark, marks,
 };
-use aula_stage::SayPart;
+use aula_timing::SayPart;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -309,7 +309,7 @@ fn said(words: &[&str], front_end: FrontEnd) -> Vec<String> {
 ///
 /// The language does not have a sound of an inline form.
 pub(crate) fn say(text: &str, front_end: FrontEnd) -> Result<String, Diagnostic> {
-    let words = aula_stage::words(text);
+    let words = aula_timing::words(text);
     let mut said = said(&words, front_end);
     if said == words && !text.contains('[') {
         return Ok(text.to_owned());
@@ -617,7 +617,7 @@ impl Project {
         let mut out: Vec<(String, Option<String>)> = Vec::new();
         let mut plain = String::new();
         let mut at = 0;
-        for t in aula_stage::words(text) {
+        for t in aula_timing::words(text) {
             // `words` gives slices of `text`: the start of each is its byte offset.
             let start = t.as_ptr() as usize - text.as_ptr() as usize;
             plain.push_str(&text[at..start]);
@@ -740,7 +740,7 @@ mod server_tests {
 
     /// The text of `words`, with `|` between two written words, and each word that has sounds with its place.
     fn of(text: &str, front_end: FrontEnd) -> (String, Vec<(u32, String)>) {
-        let server = for_server(&aula_stage::words(text), front_end);
+        let server = for_server(&aula_timing::words(text), front_end);
         let ipa = server.ipa.into_iter().map(|one| (one.word, one.sounds)).collect();
         (server.words.join("|"), ipa)
     }
@@ -804,7 +804,7 @@ mod server_tests {
             "The 42 files, ([nginx](/ˈɛndʒɪn ˈɛks/)), run.",
             "[nginx](/ˈɛndʒɪn ˈɛks/)'s OS-level \"JSON\" is package.json.",
         ] {
-            let words = aula_stage::words(text);
+            let words = aula_timing::words(text);
             let sent = for_server(&words, FrontEnd::British);
             let text = sent.words.join(" ");
             let read = of_server(&text, &sent.ipa, FrontEnd::British).unwrap();

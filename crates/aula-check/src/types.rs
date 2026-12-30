@@ -4,8 +4,8 @@ use aula_contract::{ItemKind, NarrationLanguage, ThemeCaptions};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::Cue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
-use aula_stage::ChapterText;
-use aula_stage::timeline::{ChapterTimeline, Clip};
+use aula_timing::ChapterText;
+use aula_timing::timeline::{ChapterTimeline, Clip};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -35,7 +35,7 @@ pub struct ChapterDrawn {
     pub timeline: Option<ChapterTimeline>,
     /// The pace.
     #[ts(type = "Pace | null", optional = nullable)]
-    pub pace: Option<aula_stage::Pace>,
+    pub pace: Option<aula_timing::Pace>,
 }
 
 /// One chapter of a check, as its runs give it.
@@ -52,7 +52,7 @@ pub struct CheckedChapter {
     /// The timeline of its timed run, or none.
     pub timeline: Option<ChapterTimeline>,
     /// The pace of its timed run, or none.
-    pub pace: Option<aula_stage::Pace>,
+    pub pace: Option<aula_timing::Pace>,
 }
 
 /// A target of a check: a chapter, whole, or only one of its paragraphs.
@@ -276,9 +276,9 @@ pub struct PaceStretch {
     pub place: Option<Location>,
 }
 
-impl From<&aula_stage::Pace> for Pace {
-    fn from(pace: &aula_stage::Pace) -> Self {
-        let stretch = |s: &aula_stage::pace::Stretch| PaceStretch {
+impl From<&aula_timing::Pace> for Pace {
+    fn from(pace: &aula_timing::Pace) -> Self {
+        let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {
             seconds: s.seconds,
             at: s.at,
             place: s.place.clone(),
