@@ -1,9 +1,9 @@
 //! `aula export`: its files, the arguments of its ffmpeg and its lines.
 
+use aula_caption::{CaptionedVideo, srt};
 use aula_command::Captions;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
-use aula_narration::captions::{CaptionedVideo, srt};
 use aula_timing::timeline::{Video, VideoChapter};
 use aula_timing::{Clock, EmbedKind};
 use serde::Serialize;
@@ -422,8 +422,8 @@ pub fn result_line(file: &str, seconds: f64, voice: &str, music: Option<&str>) -
 
 #[cfg(test)]
 mod tests {
+    use aula_caption::Block;
     use aula_contract::{CaptionColors, CaptionSize, ThemeCaptions};
-    use aula_narration::captions::Block;
     use aula_timing::timeline::{Time, VideoClip};
 
     use super::*;
