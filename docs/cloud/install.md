@@ -540,7 +540,7 @@ The videos that have a build that passed play: their files are in the bucket.
 | | The frontend server | The git + build server |
 | --- | --- | --- |
 | Kind | A `Deployment` | A `StatefulSet` |
-| `replicas` | `2` or more: the app then answers during a rolling update | `1`: only one server can use the volumes |
+| `replicas` | `2` or more: the app then answers during a deploy | `1`: only one server can use the volumes |
 | Volumes | None | `/data` and `/builds`, with the access mode `ReadWriteOnce` |
 | `Service` | The port 8787, for the ingress | The port 8080, with no ingress. `gitBuildUrl` has its URL. |
 | Config file | A `ConfigMap`, at `/etc/aula-cloud/aula-cloud-bff.jsonc` | Another `ConfigMap`, at `/etc/aula-cloud/aula-cloud-git-build.jsonc` |
@@ -553,14 +553,9 @@ The strategy of an update and the grace period keep their defaults. After a chan
 
 ## A deploy
 
-The notes of a release say if it changes the tables of the database.
+A deploy can come at any time. Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy.
 
-- **It changes the tables:** stop all the servers, then start the new ones. A server of the old release does not start with the new tables. The app does not answer for a short time.
-- **It does not change them:** use a rolling update, the default of Kubernetes. The app answers during the deploy.
-
-Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same tables and the same calls work together during the deploy.
-
-A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them.
+A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them. So a rolling update, the default of Kubernetes, works.
 
 | Server | What happens when it stops |
 | --- | --- |
