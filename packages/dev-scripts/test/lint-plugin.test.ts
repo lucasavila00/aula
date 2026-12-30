@@ -25,8 +25,8 @@
 // the list. A default nested in a destructured parameter is reported only for a React
 // component's props in a `.tsx` file, as in q's rule.
 //
-// `aula/stay-in-package` (#3920): the tests give the text of a file to the real oxlint, because the rule reads the value of
-// a path from many forms of code.
+// `aula/heading-has-level` and `aula/stay-in-package` (#3920): the tests give the text of a file to the real oxlint. The
+// second rule reads the value of a path from many forms of code.
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
@@ -869,20 +869,20 @@ test("a default nested in a destructured parameter is reported only for a React 
   expect(defaults(cwd, ts).run([], [component])).toEqual([]);
 });
 
-/** The problems of `aula/stay-in-package` in a file with the text `source`: the packages that its paths go into. The
- * real oxlint reads the file, as `packages/aula-ui/scripts/x.ts` of a repository with four folders. */
-async function leaves(source: string): Promise<string[]> {
-  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stay-in-package-"));
+/** The lines of `source` that the rule `rule` reports, each with its message. The real oxlint reads the file, as
+ * `packages/aula-ui/scripts/x.tsx` of a repository with four folders. */
+async function problems(rule: string, source: string): Promise<{ line: number; message: string }[]> {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-lint-plugin-"));
   const root = await fs.realpath(folder.path);
   for (const name of ["packages/aula", "packages/aula-ui/scripts", "crates/aula-cdn", "fixtures"])
     await fs.mkdir(path.join(root, name), { recursive: true });
   await fs.writeFile(path.join(root, "packages/aula/package.json"), '{ "name": "@beff/aula" }');
-  await fs.writeFile(path.join(root, "packages/aula-ui/scripts/x.ts"), source);
+  await fs.writeFile(path.join(root, "packages/aula-ui/scripts/x.tsx"), source);
   const config = {
     plugins: [],
     categories: { correctness: "off" },
     jsPlugins: [fileURLToPath(new URL("../lint-plugin.ts", import.meta.url))],
-    rules: { "aula/stay-in-package": "error" },
+    rules: { [rule]: "error" },
   };
   await fs.writeFile(path.join(root, "oxlint.json"), JSON.stringify(config));
   const oxlint = fileURLToPath(new URL("../../../node_modules/.bin/oxlint", import.meta.url));
@@ -893,9 +893,28 @@ async function leaves(source: string): Promise<string[]> {
   const { diagnostics }: { diagnostics: { message: string; labels: { span: { line: number } }[] }[] } =
     JSON.parse(stdout);
   return diagnostics
-    .toSorted((a, b) => (a.labels[0]?.span.line ?? 0) - (b.labels[0]?.span.line ?? 0))
-    .map(({ message }) => /goes into (\S+):/.exec(message)?.[1] ?? message);
+    .map(({ message, labels }) => ({ message, line: labels[0]?.span.line ?? 0 }))
+    .toSorted((a, b) => a.line - b.line);
 }
+
+/** The packages that the paths of a file with the text `source` go into (`aula/stay-in-package`). */
+const leaves = async (source: string): Promise<string[]> =>
+  (await problems("aula/stay-in-package", source)).map(
+    ({ message }) => /goes into (\S+):/.exec(message)?.[1] ?? message,
+  );
+
+test("aula/heading-has-level: a Text that is a heading has `as`", async () => {
+  const source = `export const titles = [
+  <Text variant="heading">Changes</Text>,
+  <Text variant={"heading"} size="lg">Changes</Text>,
+  <Text variant="heading" as="h2">Changes</Text>,
+  <Text as="h3" variant={"heading"}>Changes</Text>,
+  <Text variant="secondary">Changes</Text>,
+  <Text>Changes</Text>,
+];
+`;
+  expect((await problems("aula/heading-has-level", source)).map(({ line }) => line)).toEqual([2, 3]);
+});
 
 /** The start of a file that finds paths. */
 const PATHS = `import fs from "node:fs";

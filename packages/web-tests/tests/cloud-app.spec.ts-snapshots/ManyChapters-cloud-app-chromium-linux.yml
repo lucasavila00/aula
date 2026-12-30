@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 1 video changed, 3 unchanged.
   - region "Changed":
-    - heading "Changed" [level=2]
+    - heading "Changed" [level=3]
     - text: "1"
     - list:
       - listitem "A tour of a bank":
@@ -13,5 +13,5 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/many-chapters/revisions/1/videos/a-tour-of-a-bank/feature/add-docs
   - region "Unchanged":
-    - heading "Unchanged 3" [level=2]:
+    - heading "Unchanged 3" [level=3]:
       - button "Unchanged 3"

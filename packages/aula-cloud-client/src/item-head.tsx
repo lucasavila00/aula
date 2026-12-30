@@ -1,4 +1,5 @@
-// The head of the page of a commit and of a run: its title with the tag of the page, its buttons, and the lines below them.
+// The head of the page of a commit, of a run and of the commits of a branch: its title with the tag of the page, its buttons,
+// and the lines below them.
 import { Text } from "@cloudflare/kumo";
 import type { ReactNode } from "react";
 
@@ -13,7 +14,7 @@ export function ItemHead({
 }: {
   readonly title: ReactNode;
   readonly kind: PageKind;
-  readonly actions: ReactNode;
+  readonly actions?: ReactNode | null | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -25,7 +26,7 @@ export function ItemHead({
           </Text>
           <PageTag kind={kind} place="title" />
         </div>
-        <span className="flex flex-none items-center gap-2">{actions}</span>
+        {actions != null && <span className="flex flex-none items-center gap-2">{actions}</span>}
       </div>
       {children}
     </header>

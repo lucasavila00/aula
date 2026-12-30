@@ -18,13 +18,18 @@ export function Part({ title, children }: { readonly title: string; readonly chi
   );
 }
 
+/** The level of the title of a part: 3 when the part is below another title. */
+type Level = 2 | 3;
+
 /** A part whose rows go from side to side. */
 export function RowsPart({
+  level,
   title,
   count,
   action,
   children,
 }: {
+  readonly level: Level;
   readonly title: string;
   /** How many rows it has, beside the title. */
   readonly count?: string | null | undefined;
@@ -32,12 +37,13 @@ export function RowsPart({
   readonly action?: ReactNode | null | undefined;
   readonly children: ReactNode;
 }) {
+  const Title = `h${level}` as const;
   return (
     <section aria-label={title}>
       {/* `overflow-clip`: with `overflow-hidden`, a sticky row does not stay at the top of the window. */}
       <LayerCard className="overflow-clip">
         <LayerCard.Secondary className="flex items-center gap-2">
-          <h2 className={TITLE}>{title}</h2>
+          <Title className={TITLE}>{title}</Title>
           {count != null && <span className={COUNT}>{count}</span>}
           {action != null && <span className="-my-1.5 -mr-2 ml-auto flex-none">{action}</span>}
         </LayerCard.Secondary>
@@ -49,23 +55,26 @@ export function RowsPart({
 
 /** A part whose rows show after a click on its title. The find of the browser opens it. */
 export function ClosedRowsPart({
+  level,
   title,
   count,
   children,
 }: {
+  readonly level: Level;
   readonly title: string;
   readonly count: string;
   readonly children: ReactNode;
 }) {
+  const Title = `h${level}` as const;
   return (
     <section aria-label={title}>
       <Collapsible.Root render={<LayerCard />}>
         <LayerCard.Secondary>
-          <h2 className={TITLE}>
+          <Title className={TITLE}>
             <Collapsible.DefaultTrigger className="min-h-5 gap-2 text-kumo-strong">
               {title} <span className={COUNT}>{count}</span>
             </Collapsible.DefaultTrigger>
-          </h2>
+          </Title>
         </LayerCard.Secondary>
         <Collapsible.Panel hiddenUntilFound>
           <LayerCard.Primary className="gap-0 overflow-clip p-0">{children}</LayerCard.Primary>
