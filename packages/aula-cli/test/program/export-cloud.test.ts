@@ -9,7 +9,7 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { outputOf } from "./output-of.ts";
-import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { aula, cachesWith, FIRST_FRAMES, NO_PROGRAMS, projectIn, ROOT, SHORT, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -283,9 +283,12 @@ test(
     const script = `#!/bin/sh\necho "$*" >> "${made.at("calls")}"\nPATH="\${PATH#*:}" exec ffmpeg "$@"\n`;
     await fs.mkdir(made.at("bin"));
     await fs.writeFile(made.at("bin/ffmpeg"), script, { mode: 0o755 });
-    const PATH = `${made.at("bin")}:${process.env["PATH"] ?? ""}`;
-    /** Exports the video: how many videos of a chapter and sounds ffmpeg encoded, and the SHA-256 of the file. */
-    const run = async (fps: string, ...options: string[]) => {
+    await fs.mkdir(made.at("first-frames"));
+    await fs.writeFile(made.at("first-frames/ffmpeg"), FIRST_FRAMES, { mode: 0o755 });
+    /** Exports the video, with the ffmpeg of `before` in front of the one of this machine: how many videos of a chapter and sounds
+     * ffmpeg encoded, and the SHA-256 of the file. */
+    const runWith = async (before: readonly string[], fps: string, ...options: string[]) => {
+      const PATH = [made.at("bin"), ...before, process.env["PATH"] ?? ""].join(":");
       await fs.writeFile(made.at("calls"), "");
       const done = await made.exportWith({ PATH }, "--resolution", "720", "--fps", fps, ...options);
       expect([done.code, done.stderr]).toEqual([0, ""]);
@@ -297,11 +300,14 @@ test(
         .digest("hex");
       return { videos: callsWith("-c:v libx264"), sounds: callsWith("-c:a aac"), file };
     };
+    const run = (fps: string) => runWith([], fps);
+    /** For an export whose file the test does not compare. */
+    const count = (fps: string, ...options: string[]) => runWith([made.at("first-frames")], fps, ...options);
     const first = await run("30");
     // The title card and the chapter.
     expect(first).toMatchObject({ videos: 2, sounds: 1 });
-    expect(await run("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
-    expect(await run("60")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await count("30", "--captions", "picture")).toMatchObject({ videos: 2, sounds: 0 });
+    expect(await count("60")).toMatchObject({ videos: 2, sounds: 0 });
     expect(await run("30")).toEqual({ ...first, videos: 0, sounds: 0 });
     // Another picture in the clip, with the same sound.
     await fs.copyFile(made.at("other.mp4"), clip);
