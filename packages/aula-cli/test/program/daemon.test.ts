@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { decodePng, diff } from "checkout-program/png";
-import { AULA } from "checkout-program/program";
+import { decodePng, diff } from "../support/png.ts";
+import { AULA } from "../support/program.ts";
 import {
   AS_ROOT,
   aula,
@@ -19,7 +19,7 @@ import {
   startAula,
   temporary,
   temporaryIn,
-} from "checkout-program/run";
+} from "../support/run.ts";
 
 /** The parent of the folders with a socket: the path of a socket is short, and the temporary folder of macOS is long. */
 const SHORT = "/tmp";

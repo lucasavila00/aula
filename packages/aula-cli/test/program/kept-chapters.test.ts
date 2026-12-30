@@ -5,9 +5,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { aulaJson, ONE } from "checkout-program/aula-json";
-import { aula, cachesWith, type Ran, temporary, writeFiles } from "checkout-program/run";
-import { CHAPTER, NO_THEME, thumbnailWith } from "checkout-program/written";
+import { aulaJson, ONE } from "../support/aula-json.ts";
+import { aula, cachesWith, type Ran, temporary, writeFiles } from "../support/run.ts";
+import { CHAPTER, NO_THEME, thumbnailWith } from "../support/written.ts";
 
 const newCache = await cachesWith("en");
 

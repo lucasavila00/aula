@@ -5,7 +5,7 @@
 The narrator's inference engine: the narrator's model, from a weight file and tokens to audio
 and the duration of each token.
 
-It is a separate crate because aula must give the same bytes on every run, and the same durations and nearly the same
+aula must give the same bytes on every run, and the same durations and nearly the same
 audio in WebAssembly (a page) and in native code (the `aula` program). A general inference runtime does not
 promise that. So this engine is plain Rust with its own math, and it does no I/O. A call runs on one thread.
 `Engine::another` gives an engine for another thread, with the same weights in memory.

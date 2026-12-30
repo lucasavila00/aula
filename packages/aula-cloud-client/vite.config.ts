@@ -1,5 +1,5 @@
 // The Vite configuration of the web app of aula-cloud (ADR 35): the app bundle with the same
-// React Compiler plugin as the player (bundle-tools/web), its stylesheet (`stylesheet` of
+// React Compiler plugin as the player (aula-ui/web-build), its stylesheet (`stylesheet` of
 // aula-ui), and the license texts of the
 // packages that the app inlines. The build writes app-<hash>.js and app-<hash>.css at the root of
 // dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
@@ -10,7 +10,7 @@ import { findPackageJSON } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { nameFiles, reactCompiler } from "bundle-tools/web";
+import { nameFiles, reactCompiler } from "aula-ui/web-build";
 import { stylesheet } from "aula-ui/stylesheet";
 import { defineConfig, type Plugin } from "vite";
 

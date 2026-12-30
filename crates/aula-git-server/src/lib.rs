@@ -1,7 +1,7 @@
 //! The git server of aula-cloud: git's smart HTTP for `/git/<repository>.git`, the rules of a
 //! push, Publish and Close. Its contract is `docs/contracts/git.md`.
 //!
-//! It is a separate crate because it is only git. It has no database, no sign-in and no builds. A request
+//! It is only git. It has no database, no sign-in and no builds. A request
 //! names a repository and says who asks, in the headers `PERSON` and `EMAIL` of `aula_cloud_values::s2s`: the
 //! frontend server (`aula-cloud-bff`) checked the token and the address before. The server that uses this crate
 //! lets in only the requests of the frontend server, and says what to do after a push (`Host`).

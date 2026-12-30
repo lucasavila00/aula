@@ -6,10 +6,10 @@ import path from "node:path";
 
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import { aulaJson, LINK_ID, videoIn } from "checkout-program/aula-json";
+import { aulaJson, LINK_ID, videoIn } from "../support/aula-json.ts";
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aula, cachesWith, NO_PROGRAMS, type Ran, said, temporary, writeFiles } from "checkout-program/run";
-import { CHAPTER, NO_THEME, thumbnailWith } from "checkout-program/written";
+import { aula, cachesWith, NO_PROGRAMS, type Ran, said, temporary, writeFiles } from "../support/run.ts";
+import { CHAPTER, NO_THEME, thumbnailWith } from "../support/written.ts";
 
 const newCache = await cachesWith("en");
 

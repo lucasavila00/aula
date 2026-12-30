@@ -24,7 +24,7 @@ import { basename, join, relative } from "node:path";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
 
-import { aulaJson, videoIn } from "checkout-program/aula-json";
+import { aulaJson, videoIn } from "@beff/aula-cli/test/aula-json";
 
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
 const temp = tempFolder.path;

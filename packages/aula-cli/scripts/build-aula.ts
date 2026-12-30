@@ -19,7 +19,7 @@ import { copyFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PROGRAM, PROGRAM_TARGET } from "checkout-program/program-file";
+import { PROGRAM, PROGRAM_TARGET } from "./program-file.ts";
 
 import { RELEASE } from "./build-bare.ts";
 import { writeTypescript } from "./typescript.ts";

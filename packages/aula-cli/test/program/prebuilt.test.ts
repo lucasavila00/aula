@@ -8,10 +8,10 @@ import { type ChapterSound, type PlayerVideo, type SavedScene, type VideoTimes }
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
-import { wrongHashes } from "checkout-program/hashed-names";
-import { decodePng } from "checkout-program/png";
+import { wrongHashes } from "../support/hashed-names.ts";
+import { decodePng } from "../support/png.ts";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { AS_ROOT, SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "checkout-program/run";
+import { AS_ROOT, SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "../support/run.ts";
 
 /** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
 async function liveFiles(): Promise<string[]> {

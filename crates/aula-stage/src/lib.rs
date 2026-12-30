@@ -2,7 +2,7 @@
 //! animation starts and ends on the words that it shows, and it measures the stage after each
 //! animation of the order pass (the facts that the rules of a kit read).
 //!
-//! It is a separate crate because it is the one place where the objects of a chapter meet its words.
+//! It is the one place where the objects of a chapter meet its words.
 //! The object model (`aula-mobject`) knows no narration, the text and its times (`aula-timing`) know
 //! no object, and the parts above it only read what it records. It does no I/O: the caller gives the
 //! narration and takes the frames.

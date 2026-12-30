@@ -9,9 +9,9 @@ import { join } from "node:path";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 import { ASSET_CACHE, silentSpeech, storedSpeech } from "aula-engine/test";
 
-import { installedProject } from "checkout-program/copied-fixture";
-import { serverVoices, SPEECH_COST, speechWav } from "checkout-program/speech-wav";
-import { startServer } from "checkout-program/server";
+import { installedProject } from "@beff/aula-cli/test/copied-fixture";
+import { serverVoices, SPEECH_COST, speechWav } from "@beff/aula-cli/test/speech-wav";
+import { startServer } from "@beff/aula-cli/test/server";
 
 /** The folder of `aula build-cloud` in the folder `site` of a host. */
 export const videosOf = (site: string): string => join(site, "videos");

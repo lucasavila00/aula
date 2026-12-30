@@ -18,7 +18,7 @@
 //! | `numbers` | A length of time as the commands print it |
 //! | `snapshot` | The snapshot of a build: the hashes of what each chapter shows and says |
 //!
-//! It is a separate crate because only the commands check a video: the engine of the browser has no part of it. It has no
+//! Only the commands check a video: the engine of the browser has no part of it. It has no
 //! WebAssembly interface, and it opens no file. The caller runs the chapters and gives what each pass found.
 //!
 //! `src/bin/check-types.rs` gives the types of the check to TypeScript, and `src/bin/project-types.rs` that of a project.

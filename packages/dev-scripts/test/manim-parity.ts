@@ -12,7 +12,7 @@ import { m, renderScene, traceScene, type Leaf } from "@beff/aula";
 import { FPS } from "aula-engine";
 
 import { drawFrame } from "./draw-frames.ts";
-import { type Bitmap, decodePng } from "checkout-program/png";
+import { type Bitmap, decodePng } from "@beff/aula-cli/test/png";
 
 const TRACE = 1e-3;
 const BYTE = 1 / 255;

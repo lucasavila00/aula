@@ -1,5 +1,5 @@
 // The arguments of cargo for the Rust tests, and the target of the server of aula-cloud.
-import { PROGRAM_TARGET } from "checkout-program/program-file";
+import { PROGRAM_TARGET } from "@beff/aula-cli/program-file";
 
 /** The arguments of cargo for the target. */
 const TARGET_ARGS: readonly string[] = ["--target", PROGRAM_TARGET];

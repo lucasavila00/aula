@@ -22,8 +22,7 @@
     "aula-contract": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-storybook": "workspace:*",
-    "aula-ui": "workspace:*",
-    "checkout-program": "workspace:*"
+    "aula-ui": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/conformance": "0.2.0",
