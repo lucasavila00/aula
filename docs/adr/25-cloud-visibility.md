@@ -43,9 +43,9 @@ Each member sees the visibility beside the name of the project. Other people do 
 
 ## Archive
 
-Only an organization admin archives a project, in the web app. No MCP tool does it. An archive hides the project from each person who is not an organization admin, and closes it for all. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
+Only an organization admin archives a project, in the web app. No MCP tool does it. An archive hides the project from each person who is not an organization admin, and stops new work in it. It deletes nothing: [the operator can open the project again](../cloud/install.md#restore-an-archived-project).
 
-- Each write is refused, and a clone too, because it is the start of a push. Only **Stop** and **Move to top** of [a build](39-cloud-build-states.md) stay.
+[ADR 83](83-an-archive-hides-a-project.md) says what an archived project refuses.
 
 ### Who reads an archived project
 
