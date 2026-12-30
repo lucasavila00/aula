@@ -93,7 +93,12 @@ function useWriting(
 }
 
 /** The words of a comment or of an answer, and who wrote them. */
-const textOf = ({ text, person, platform, time }: Comment | CommentAnswer): Pick<Feedback, keyof Comment & keyof CommentAnswer> => ({
+const textOf = ({
+  text,
+  person,
+  platform,
+  time,
+}: Comment | CommentAnswer): Pick<Feedback, keyof Comment & keyof CommentAnswer> => ({
   text,
   person,
   platform,
@@ -101,7 +106,7 @@ const textOf = ({ text, person, platform, time }: Comment | CommentAnswer): Pick
 });
 
 /** What the answer did to its comment. An agent closes a comment with a revision. */
-function didOf({ did, revision }: CommentAnswer): string | null {
+function didOf({ did, revision }: CommentAnswer): string | null | undefined {
   if (did == null) return null;
   if (did === "open") return "opened it again";
   return revision == null ? "closed it" : `closed it in revision ${String(revision)}`;

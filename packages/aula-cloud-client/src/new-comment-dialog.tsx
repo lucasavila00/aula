@@ -17,7 +17,7 @@ interface OnSentence extends Omit<Parameters<typeof SentencePicker>[0], "paragra
 }
 
 /** The selected sentence, for the action. */
-function selected({ video: { localId, paragraphs }, at }: OnSentence): SentenceOf | undefined {
+function selected({ video: { localId, paragraphs }, at }: OnSentence): SentenceOf | null | undefined {
   const paragraph = paragraphs[at];
   return paragraph && { localId, chapter: paragraph.chapter, number: paragraph.number };
 }

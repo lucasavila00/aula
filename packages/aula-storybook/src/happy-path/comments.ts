@@ -37,7 +37,7 @@ type Told = readonly [
   person: string,
   time: string,
   /** The sentence in the revision that the person watched. Null: the comment is on the whole draft. */
-  place: CommentPlace | null,
+  place: CommentPlace | null | undefined,
   text: string,
 ];
 const commentOf = ([id, person, time, place, text]: Told, answers: readonly CommentAnswer[]): Comment => ({
