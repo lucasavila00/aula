@@ -99,12 +99,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   },
   "crates/aula-cloud-contract": {
     why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-values has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-values too.",
-    imports: [
-      "crates/aula-cloud-values",
-      "crates/aula-contract",
-      "crates/aula-inertia",
-      "crates/aula-typescript",
-    ],
+    imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
   },
   "crates/aula-cloud-git-build": {
     why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request, aula-speech speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and aula-results has their form. An error in the log has its causes, which aula-diagnostic writes.",
@@ -132,12 +127,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   },
   "crates/aula-cloud-store": {
     why: "It has the tables and the bucket of aula-cloud, for its two servers. A row has a state, a role or a visibility, and aula-cloud-values has these closed lists. A row also names a commit, and the same crate has the ids that are valid. The files in the bucket are what a build wrote, so their forms are those of aula-contract. The two config files have comments, which the reader of aula-contract permits. A download has a title for a person, with the name of its voice, and the activity keeps this title: aula-voices has the names. A server waits for the database and writes in its log why, and aula-diagnostic writes an error with its causes. It must not know the web pages or their paths: a page can then change, and the database does not.",
-    imports: [
-      "crates/aula-cloud-values",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-voices",
-    ],
+    imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-diagnostic", "crates/aula-voices"],
   },
   "crates/aula-cloud-values": {
     why: "It has the closed lists of aula-cloud: the states, the roles with their rights, and the names of the settings. It also has the values of git: the ids, the commits, the versions, and the files with their changes. The store writes these values, the two servers decide with them, the git server reads and writes the commits, and the web pages show them. So it is below all of these and can use none of them, and a role or a commit has one meaning in the database, in a check and on a page. It does not run git.",
