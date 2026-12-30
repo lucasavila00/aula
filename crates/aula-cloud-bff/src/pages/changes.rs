@@ -6,11 +6,11 @@ use aula_cloud_contract::{
     Base, BeforeAfter, Changes, ChapterChange, ParagraphChange, ParagraphText, PartChange,
     PlaylistChange, PlaylistPart, PlaylistPartChange, ProjectChange, VideoChange, VideoPart,
 };
-use aula_cloud_git_values::CommitId;
 use aula_cloud_s2s_contract::BaseOf;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::stored::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
+use aula_cloud_values::git::CommitId;
 use aula_contract::{ChangeSpan, ChangeState, ChapterPart, SiteVideo, SnapshotChapter};
 use aula_site::snapshot::{ChapterDiff, chapters_diff, whole_chapters};
 

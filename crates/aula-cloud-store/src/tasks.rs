@@ -7,7 +7,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_git_values::CommitId;
+use aula_cloud_values::git::CommitId;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, Result};
 

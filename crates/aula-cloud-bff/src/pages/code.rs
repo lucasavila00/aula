@@ -4,9 +4,9 @@ use aula_cloud_contract::{
     Base, CodeBranch, CodeEntry, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree,
     ProjectPath, RAW_CODE, code_key,
 };
-use aula_cloud_git_values::{CodeChanges, CodeEntryKind, CommitId, Entry, text_of};
 use aula_cloud_s2s_contract::{ChangesOf, Paths, Tree};
 use aula_cloud_store::projects::Project;
+use aula_cloud_values::git::{CodeChanges, CodeEntryKind, CommitId, Entry, text_of};
 use aula_inertia::{Reply, Request};
 use axum::extract;
 use axum::http::{HeaderName, HeaderValue, header};

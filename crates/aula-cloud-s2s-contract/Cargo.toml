@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-aula-cloud-git-values.workspace = true
+aula-cloud-values.workspace = true
 aula-contract.workspace = true
 http = "1"
 serde = { version = "1", features = ["derive"] }

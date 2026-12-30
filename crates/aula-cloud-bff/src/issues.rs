@@ -12,13 +12,13 @@ use aula_cloud_contract::{
     ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, Issue, IssueAnswer, IssueAt,
     IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, Page, VideoParagraph,
 };
-use aula_cloud_git_values::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
 use aula_cloud_values::DraftState;
+use aula_cloud_values::git::CommitId;
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
 use aula_site::snapshot::{
     Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs, word_spans,
