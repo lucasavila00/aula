@@ -553,9 +553,14 @@ The strategy of an update and the grace period keep their defaults. After a chan
 
 ## A deploy
 
-A deploy can come at any time. Deploy the same release to the two servers, in any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy.
+A deploy can come at any time. Deploy the same release to the two servers.
 
-A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them. So a rolling update, the default of Kubernetes, works.
+| The release | How |
+| --- | --- |
+| Changes the tables: its notes say it | Stop all the servers, then start the new ones. The app does not answer for a few minutes. An old server that starts again on the new tables stops with an error. |
+| Does not change the tables | In any order. Replace the copies of the frontend server one at a time: a `Deployment` does this by default. Servers of two releases with the same calls work together during the deploy. |
+
+A browser can load the page from a server of one release, and then ask a server of the other release for a file of the web app. Each server gives the files of the two releases, because the bucket has them. So a rolling update, the default of Kubernetes, works when the tables do not change.
 
 | Server | What happens when it stops |
 | --- | --- |
