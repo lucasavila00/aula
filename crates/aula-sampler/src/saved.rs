@@ -32,15 +32,15 @@ use aula_kernels::decibels;
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
 use crate::spoken::{Script, Sentence, Spoken};
 use aula_sound::mix::GAIN_DB;
-use aula_sound::music::{Bed, RATE};
+use aula_sound::music::Bed;
 use aula_sound::opus::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
 use aula_sound::resample::Resampler;
 use aula_sound::stretch::Stretch;
 use aula_timing::timeline::spans;
-use aula_timing::{Clock, FPS};
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 
 /// The clock of the times and of the final sounds of a saved video.
-pub const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
+pub const CLOCK: Clock = Clock { rate: SAMPLE_RATE, fps: FPS };
 /// The blocks of the stretch in a piece: about a quarter of a second of sound.
 const BLOCKS: usize = 16;
 
@@ -292,8 +292,11 @@ impl SavedVideo {
 
     /// The player plays at `rate` samples per second. An error when the sound cannot be resampled to it.
     pub fn rate(&mut self, rate: u32) -> Result<(), String> {
-        let resampler =
-            if f64::from(rate) == RATE { None } else { Some(Resampler::new(RATE as u32, rate)?) };
+        let resampler = if f64::from(rate) == SAMPLE_RATE {
+            None
+        } else {
+            Some(Resampler::new(SAMPLE_RATE as u32, rate)?)
+        };
         let resampled = resampler.as_ref().map_or(self.length, |one| one.length(self.length));
         let stretch = Stretch::new(rate, self.speed)?;
         let pieces = BTreeMap::new();
@@ -549,8 +552,8 @@ mod tests {
         let parts: Vec<Part> =
             parts.map(|(samples, chapter)| Part { samples, length: chapter.samples }).collect();
         let mut sound = join(&parts);
-        if f64::from(rate) != RATE {
-            let resampler = Resampler::new(RATE as u32, rate).unwrap();
+        if f64::from(rate) != SAMPLE_RATE {
+            let resampler = Resampler::new(SAMPLE_RATE as u32, rate).unwrap();
             sound = resampler.resample(&sound, 0, 0, resampler.length(sound.len()));
         }
         stretch(&sound, rate, speed).unwrap()
@@ -626,7 +629,7 @@ mod tests {
             for speed in [1.25, 1.5, 1.75, 2.0] {
                 let piece = Stretch::new(rate, speed).unwrap().span(BLOCKS);
                 // The samples of the video in one piece.
-                let own = piece as f64 * speed * RATE / f64::from(rate);
+                let own = piece as f64 * speed * SAMPLE_RATE / f64::from(rate);
                 // How often the stretch places the first frame of the last piece after the end of the sound.
                 let mut after = 0;
                 for (last, period) in [2, 40, 100]
@@ -740,7 +743,7 @@ mod tests {
             let mut out = BTreeMap::new();
             load(&mut sound, &files, 9001, &mut out);
             let first = out.values().next().unwrap().start as usize;
-            assert!(first as f64 <= at * RATE && first as f64 > (at - 0.5) * RATE);
+            assert!(first as f64 <= at * SAMPLE_RATE && first as f64 > (at - 0.5) * SAMPLE_RATE);
             let made: Vec<f32> = out.values().flat_map(|piece| piece.samples.clone()).collect();
             assert!(near(&made, &whole[first..]), "at {at}");
         }

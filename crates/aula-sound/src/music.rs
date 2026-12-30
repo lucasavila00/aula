@@ -130,17 +130,12 @@ use aula_kernels::{Biquad, Filter, decibels};
 
 use crate::loudness::{Levels, bands, levels, loudness, mean_decibels};
 use crate::resample::Resampler;
-use aula_timing::{Clock, FPS};
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 
-/// Samples per second of the sound of a video: the narration, the bed, the mix, the saved sound and the MP4 file have it
-/// ([ADR 80]). Each source has its own rate, and its sound changes to this one when it comes in.
-///
-/// [ADR 80]: ../../../docs/adr/80-the-sound-has-48-khz.md
-pub const RATE: f64 = 48_000.0;
 /// Samples per second of the files of the stem library.
 pub const STEM_RATE: u32 = 24_000;
 /// The clock of the bed.
-const CLOCK: Clock = Clock { rate: RATE, fps: FPS };
+const CLOCK: Clock = Clock { rate: SAMPLE_RATE, fps: FPS };
 /// The distance of the bed under the voice while the narrator speaks, in LU: it is over the 20 dB
 /// that WCAG 2.2 (1.4.7) asks for, so the voice stays clear.
 pub const UNDER_VOICE: f64 = 28.0;
@@ -317,7 +312,7 @@ pub const FADE_OUT: f64 = 5.0;
 /// takes shares them.
 #[derive(Debug)]
 pub struct Take {
-    /// The loop: mono 16-bit samples at [`RATE`]. Sample `n` of a chapter is sample `n % len` of
+    /// The loop: mono 16-bit samples at [`SAMPLE_RATE`]. Sample `n` of a chapter is sample `n % len` of
     /// the loop.
     samples: Vec<i16>,
     /// The mids and the highs of the loop.
@@ -325,7 +320,7 @@ pub struct Take {
 }
 
 impl Take {
-    /// The take with the loop `samples`, at [`RATE`].
+    /// The take with the loop `samples`, at [`SAMPLE_RATE`].
     pub fn new(samples: Vec<i16>) -> Arc<Take> {
         let bands = bands().map(|filters| band(&samples, &filters));
         Arc::new(Take { samples, bands })
@@ -337,7 +332,7 @@ impl Take {
         if samples.is_empty() {
             return Err("a stem of the music bed has no samples".into());
         }
-        let resampler = Resampler::new(STEM_RATE, RATE as u32)?;
+        let resampler = Resampler::new(STEM_RATE, SAMPLE_RATE as u32)?;
         let count = resampler.length(samples.len());
         let (from, to) = resampler.reads(0, count);
         let looped = |n: isize| f32::from(samples[n.rem_euclid(samples.len() as isize) as usize]);
@@ -626,7 +621,7 @@ impl Bed {
             .collect::<Vec<_>>()
             .into();
         // Whole loops, one second or more: a loop can be shorter than a block of the measure.
-        let mut whole = vec![0.0f32; len * (RATE as usize).div_ceil(len)];
+        let mut whole = vec![0.0f32; len * (SAMPLE_RATE as usize).div_ceil(len)];
         for (stem, played) in stems.iter().zip(loops.iter()) {
             let gain = decibels(stem.gain_db + stem.duck_reference_db);
             for (n, value) in whole.iter_mut().enumerate() {
@@ -699,9 +694,9 @@ impl Bed {
     /// The music of `chapter`: [`Bed::samples`]. Only the stems of the arc that play in the chapter are in it. An
     /// error when the chapter's rate is not the rate of the stems.
     pub fn chapter(&self, chapter: &Chapter) -> Result<Vec<f32>, String> {
-        if chapter.sample_rate != RATE {
+        if chapter.sample_rate != SAMPLE_RATE {
             return Err(format!(
-                "the narration has {} samples a second, and the music bed {RATE}",
+                "the narration has {} samples a second, and the music bed {SAMPLE_RATE}",
                 chapter.sample_rate
             ));
         }
@@ -767,7 +762,7 @@ impl Bed {
 /// How much of the layer `Light` applies at sample `n`, 0 to 1. `lights` are the joined spans of the light.
 fn lit(lights: &[(usize, usize, SpanKind)], n: usize) -> f64 {
     let Some(&(start, end, _)) = lights.iter().rfind(|one| one.0 <= n) else { return 0.0 };
-    let gone = |from: usize| smooth(((n - from) as f64 / (LIGHT_FADE * RATE)).min(1.0));
+    let gone = |from: usize| smooth(((n - from) as f64 / (LIGHT_FADE * SAMPLE_RATE)).min(1.0));
     gone(start) * (1.0 - if n > end { gone(end) } else { 0.0 })
 }
 
@@ -843,7 +838,7 @@ impl Level {
 
     /// The level at sample `n` of the move in work.
     fn now(&self, n: usize) -> f64 {
-        let moved = MOVE * (n - self.start) as f64 / RATE;
+        let moved = MOVE * (n - self.start) as f64 / SAMPLE_RATE;
         if self.target > self.from {
             (self.from + moved).min(self.target)
         } else {
@@ -863,7 +858,7 @@ impl Level {
 /// more, and their impulse response is gone long before that.
 fn band(samples: &[i16], filters: &[Biquad]) -> Vec<i16> {
     let len = samples.len();
-    let warm = len * (RATE as usize).div_ceil(len.max(1));
+    let warm = len * (SAMPLE_RATE as usize).div_ceil(len.max(1));
     let backward = |next: &dyn Fn(usize) -> f64| -> Vec<f32> {
         let mut run: Vec<_> = filters.iter().copied().map(Filter::new).collect();
         let mut out = vec![0.0; len];
@@ -981,7 +976,7 @@ mod tests {
 
     /// `seconds` as a sample of the bed.
     fn at(seconds: f64) -> u32 {
-        (seconds * RATE).round() as u32
+        (seconds * SAMPLE_RATE).round() as u32
     }
 
     /// A stem that plays in every chapter of the arc (`enter` 0).
@@ -1011,7 +1006,15 @@ mod tests {
     /// The chapter `index` of `count` of a video: 0 is the first (it fades in) and `count - 1`
     /// the last (it fades out, and has no tail).
     fn chapter(length: u32, index: u32, count: u32, spans: Vec<Span>) -> Chapter {
-        Chapter { sample_rate: RATE, length, index, count, spans, lights: vec![], voices: vec![] }
+        Chapter {
+            sample_rate: SAMPLE_RATE,
+            length,
+            index,
+            count,
+            spans,
+            lights: vec![],
+            voices: vec![],
+        }
     }
 
     fn speech(from: f64, to: f64) -> Span {
@@ -1049,7 +1052,8 @@ mod tests {
     #[test]
     fn a_band_that_is_too_near_to_the_voice_goes_down() {
         // A loop of 240 samples holds a whole number of periods of each tone: a tone in each band, and one out of them.
-        let tone = |hz: f64, n: i32| (2.0 * std::f64::consts::PI * hz * f64::from(n) / RATE).sin();
+        let tone =
+            |hz: f64, n: i32| (2.0 * std::f64::consts::PI * hz * f64::from(n) / SAMPLE_RATE).sin();
         let tones = [100.0, 1_000.0, 8_000.0];
         let values = (0..240).map(|n| tones.map(|hz| tone(hz, n) * 8_192.0).iter().sum::<f64>());
         let values: Vec<i16> = values.map(|x| x.round() as i16).collect();
@@ -1138,8 +1142,8 @@ mod tests {
         }
         let duck = -14.0;
         let out = flat(duck).chapter(&chapter(at(now), 1, 3, spans)).unwrap();
-        let down = -duck * 1.5 / (DUCK_LEAD * RATE) + 1e-5;
-        let up = -duck * 1.5 / (DUCK_RELEASE * RATE) + 1e-5;
+        let down = -duck * 1.5 / (DUCK_LEAD * SAMPLE_RATE) + 1e-5;
+        let up = -duck * 1.5 / (DUCK_RELEASE * SAMPLE_RATE) + 1e-5;
         let mut rose = false;
         for n in at(TAIL) as usize + 1..at(now) as usize {
             let step = duck_at(&out, n) - duck_at(&out, n - 1);

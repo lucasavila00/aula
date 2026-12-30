@@ -13,7 +13,6 @@ path = "src/main.rs"
 
 [dependencies]
 aula-command.workspace = true
-aula-contract.workspace = true
 aula-daemon.workspace = true
 aula-daemon-contract.workspace = true
 aula-diagnostic.workspace = true

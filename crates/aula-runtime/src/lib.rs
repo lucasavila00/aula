@@ -427,6 +427,7 @@ pub use hosted::{asset_cache, cdn_files, hosted_origin};
 pub use kept::{Kept, RunStop};
 pub use music::music;
 pub use player::write_player;
+pub use update::INSTALL_COMMAND;
 
 use aula_command::Command;
 

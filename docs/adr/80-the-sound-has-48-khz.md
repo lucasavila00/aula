@@ -6,7 +6,7 @@ The speech, the music, the mix, the saved sound, the player and the MP4 file hav
 
 | Rate | Name in the code | Who has it |
 | --- | --- | --- |
-| 48 kHz | `aula_sound::music::RATE` | Each time and each sound of a video |
+| 48 kHz | `aula_timing::SAMPLE_RATE` | Each time and each sound of a video |
 | 24 or 48 kHz | `aula_voice_tts::Rate` | A voice of aula: its weight file has the rate of its model |
 | 24 kHz | `aula_sound::music::STEM_RATE` | The files of the music on [the asset host](38-asset-host.md) |
 | Its own | The header of its WAV file | [A speech server](../contracts/speech-server.md#the-sample-rate) |

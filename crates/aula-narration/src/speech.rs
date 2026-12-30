@@ -18,18 +18,14 @@
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
-use aula_sound::music;
 use aula_sound::resample::resampled;
-use aula_timing::{Clock, FPS};
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
 use aula_voice_tts::{G2p, Options, Phone, Rate, WARP_RATE, align_words};
 use serde::{Deserialize, Serialize};
 
 use crate::text::Reader;
-
-/// Samples a second of the speech: the rate of the video.
-pub(crate) const RATE: f64 = music::RATE;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of
 /// its last token to the end of that sound: 2 frames are 25 ms. The speech that the voices learned from has it: there,
@@ -246,7 +242,7 @@ fn sound_and_words(
 
 /// The starts of the words in an audio of `rate` samples a second, as an answer has them.
 fn starts(rate: f64, words: Vec<i64>) -> Vec<u32> {
-    words.into_iter().map(|word| at_rate(rate, RATE, word) as u32).collect()
+    words.into_iter().map(|word| at_rate(rate, SAMPLE_RATE, word) as u32).collect()
 }
 
 /// The speech of `sentence`: `model` speaks the tokens of its call. The first word starts at
@@ -280,8 +276,8 @@ pub fn speak(
     let rate = frames.hertz();
     let words = starts(rate, sound.clock(&words, rate).words);
     let samples =
-        resampled(samples, frames.rate.hertz(), RATE as u32).map_err(Diagnostic::error)?;
-    let to_video = |sample: i64| at_rate(rate, RATE, sample) as u32;
+        resampled(samples, frames.rate.hertz(), SAMPLE_RATE as u32).map_err(Diagnostic::error)?;
+    let to_video = |sample: i64| at_rate(rate, SAMPLE_RATE, sample) as u32;
     Ok(SpokenSpeech {
         speech: SentenceSpeech { samples, words },
         sound: (to_video(sound.start), to_video(sound.end)),
@@ -311,7 +307,7 @@ pub fn predict(
     let rate = frames.hertz();
     let clock = sound.clock(&words, rate);
     Ok(SentenceTime::Spoken {
-        samples: at_rate(rate, RATE, clock.samples) as u32,
+        samples: at_rate(rate, SAMPLE_RATE, clock.samples) as u32,
         words: starts(rate, clock.words),
         spoken: tokens::spoken_words(&read.phonemes) as u32,
     })
@@ -330,20 +326,20 @@ pub fn warped(
     text: &str,
     reference: &SentenceSpeech,
 ) -> Result<SentenceSpeech, Diagnostic> {
-    let (samples, sound) = speech_by_level(audio, text, RATE, |_| ())
+    let (samples, sound) = speech_by_level(audio, text, SAMPLE_RATE, |_| ())
         .map_err(|message| Diagnostic::error(message).code("speech-no-sound"))?;
     let length = reference.samples.len() as u32;
     let marks: Vec<u32> = reference.words.iter().map(|&w| w.min(length)).collect();
-    let first = sound.clock(&[sound.start], RATE).words;
+    let first = sound.clock(&[sound.start], SAMPLE_RATE).words;
     let anchors: Vec<(u32, u32)> = marks
         .first()
         .zip(first.first())
         .map(|(&mark, &at)| (mark, at as u32))
         .into_iter()
         .collect();
-    let to_warp = |at: u32| at_rate(RATE, WARP_RATE.into(), at.into()) as u32;
+    let to_warp = |at: u32| at_rate(SAMPLE_RATE, WARP_RATE.into(), at.into()) as u32;
     let heard = |sound: &[f32]| {
-        resampled(sound.to_vec(), RATE as u32, WARP_RATE).map_err(Diagnostic::error)
+        resampled(sound.to_vec(), SAMPLE_RATE as u32, WARP_RATE).map_err(Diagnostic::error)
     };
     let marks: Vec<u32> = marks.into_iter().map(to_warp).collect();
     let anchors: Vec<_> =

@@ -3,11 +3,12 @@
 use aula_contract::SpeechSentence;
 use aula_script::pace::{self, SentenceClock};
 use aula_sound::loudness::{Levels, levels};
+use aula_timing::SAMPLE_RATE;
 use aula_timing::narration::Spoken;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::speech::{Call, RATE, SentenceSpeech, SentenceTime, SpokenSpeech};
+use crate::speech::{Call, SentenceSpeech, SentenceTime, SpokenSpeech};
 
 /// The predicted clock of a cue, near the clock of its speech.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
@@ -83,9 +84,9 @@ fn clock(samples: usize, words: &[u32]) -> SentenceClock {
 pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
     let clocks: Vec<_> = sentences.iter().map(|s| clock(s.samples.len(), &s.words)).collect();
     let sounds: Vec<_> = sentences.into_iter().map(|s| s.samples).collect();
-    let clock = pace::pace_cue(&clocks, pause, RATE);
+    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
     CueSpeech {
-        samples: pace::join_sentences(&sounds, pause, RATE),
+        samples: pace::join_sentences(&sounds, pause, SAMPLE_RATE),
         words: places(clock.words),
         sentences: places(clock.sentences),
     }
@@ -102,14 +103,14 @@ pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
         clocks.push(clock(one.samples.len(), &one.words));
         sounds.push(one.samples);
     }
-    let clock = pace::pace_cue(&clocks, pause, RATE);
-    let samples = pace::join_sentences(&sounds, pause, RATE);
+    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
+    let samples = pace::join_sentences(&sounds, pause, SAMPLE_RATE);
     let Levels { loudness, mids, highs } = levels(&samples);
     MeasuredCue {
         samples: clock.samples as u32,
         words: places(clock.words),
         sentences: places(clock.sentences),
-        gap: pace::sentence_gap(pause, RATE) as u32,
+        gap: pace::sentence_gap(pause, SAMPLE_RATE) as u32,
         loudness,
         mids,
         highs,
@@ -132,7 +133,7 @@ pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
         clocks.push(clock(samples as usize, &words));
         all += spoken;
     }
-    let clock = pace::pace_cue(&clocks, pause, RATE);
+    let clock = pace::pace_cue(&clocks, pause, SAMPLE_RATE);
     Some(CueTime {
         samples: clock.samples as u32,
         words: places(clock.words),
