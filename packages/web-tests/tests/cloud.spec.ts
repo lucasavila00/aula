@@ -2098,6 +2098,8 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(menu).toContainText("alice@example.com");
     const codeMode = menu.getByRole("menuitemcheckbox", { name: "Code mode" });
     await expect(codeMode).toHaveAttribute("aria-checked", "false");
+    // Alice is the admin of the installation.
+    const settings = menu.getByRole("menuitem", { name: "Installation settings" });
     const about = menu.getByRole("menuitem", { name: "About" });
     const signOut = menu.getByRole("menuitem", { name: "Sign out" });
     // The choices of the appearance are the first items.
@@ -2106,11 +2108,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.keyboard.press("ArrowDown");
     }
     await expect(codeMode).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(about).toBeFocused();
-    await page.keyboard.press("ArrowDown");
-    await expect(signOut).toBeFocused();
-    for (const item of [about, codeMode]) {
+    for (const item of [settings, about, signOut]) {
+      await page.keyboard.press("ArrowDown");
+      await expect(item).toBeFocused();
+    }
+    for (const item of [about, settings, codeMode]) {
       await page.keyboard.press("ArrowUp");
       await expect(item).toBeFocused();
     }
