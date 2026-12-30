@@ -24,6 +24,7 @@ chrono = { version = "0.4", default-features = false, features = ["alloc"] }
 base64 = "0.23"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.12"
+html-escape.workspace = true
 lru = "0.18"
 openidconnect = { version = "4", default-features = false }
 percent-encoding = "2"
@@ -33,6 +34,7 @@ schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
+similar.workspace = true
 sqlx = { version = "0.9", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio", "tls-rustls-aws-lc-rs-native-roots"] }
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }

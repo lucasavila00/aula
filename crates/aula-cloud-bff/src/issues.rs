@@ -19,9 +19,6 @@ use aula_cloud_store::projects::{Project, ProjectId, lock};
 use aula_cloud_store::records::{DraftRow, draft};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo, Starts, Writing};
-use aula_site::snapshot::{
-    Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs, word_spans,
-};
 use chrono::{DateTime, Utc};
 use sqlx::{PgConnection, Result};
 use uuid::Uuid;
@@ -34,6 +31,9 @@ use crate::paging::page;
 use crate::roles::Allowed;
 use crate::server::Server;
 use crate::sites::Said;
+use crate::snapshot_diff::{
+    Place, find_paragraph, paragraph_at, paragraph_instead, paragraphs, word_spans,
+};
 
 /// The sentence of an issue or of a comment, in the build that the person watched.
 pub struct Sentence {

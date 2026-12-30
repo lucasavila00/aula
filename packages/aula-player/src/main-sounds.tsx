@@ -3,7 +3,7 @@
 import { printErrors } from "@beff/client";
 import { parseJson } from "aula-engine/errors";
 import { Parsers } from "aula-engine/parsers";
-import { type SoundList, SOUNDS_ID } from "aula-engine/site";
+import { type SoundList, SOUNDS_ID } from "aula-engine/sounds-page";
 import { createRoot } from "react-dom/client";
 
 import { SoundsPage } from "./pages/sounds.tsx";

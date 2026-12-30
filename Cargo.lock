@@ -305,6 +305,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "hmac 0.12.1",
+ "html-escape",
  "lru",
  "openidconnect",
  "percent-encoding",
@@ -314,6 +315,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "similar",
  "sqlx",
  "ssri",
  "tar",
@@ -698,6 +700,7 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-sound",
+ "aula-sounds-page",
  "aula-speech",
  "aula-timing",
  "aula-voices",
@@ -772,10 +775,10 @@ dependencies = [
  "aula-sound",
  "aula-typescript",
  "aula-voices",
+ "html-escape",
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "similar",
  "ts-rs",
 ]
 
@@ -786,6 +789,18 @@ dependencies = [
  "aula-kernels",
  "aula-timing",
  "kodecs-opus",
+]
+
+[[package]]
+name = "aula-sounds-page"
+version = "0.1.0"
+dependencies = [
+ "aula-diagnostic",
+ "aula-typescript",
+ "html-escape",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]
@@ -3507,6 +3522,12 @@ checksum = "cc627f471c528ff0c4a49e1d5e60450c8f6461dd6d10ba9dcd3a61d3dff7728d"
 dependencies = [
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "html-escape"
+version = "0.2.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9356095b4b41197bba32173600e1582792cda618f65d12f68e2e77d273413c5"
 
 [[package]]
 name = "http"

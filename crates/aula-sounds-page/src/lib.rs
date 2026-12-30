@@ -1,10 +1,15 @@
 //! The page that plays the files of `aula speak` and of `aula music`. A person opens it from the disk.
+//!
+//! `sounds_page` puts the data of the page (`SoundList`) in the page that `packages/aula-player` built. The page reads the
+//! data with the TypeScript types of `src/bin/sounds-page-types.rs`.
+//!
+//! It is a separate crate because the page is not a page of a website. `aula-runtime` writes the page, but `pnpm install`
+//! runs the program with the types, and a program of `aula-runtime` would then build V8 on each install.
 
 use aula_diagnostic::Diagnostic;
+use html_escape::encode_double_quoted_attribute;
 use serde::Serialize;
 use ts_rs::TS;
-
-use crate::escape_html;
 
 /// The id of the element with the [`SoundList`] of the page.
 pub const SOUNDS_ID: &str = "aula-sounds";
@@ -44,7 +49,7 @@ pub struct SoundFile {
 pub fn sounds_page(template: &str, list: &SoundList) -> Result<String, Diagnostic> {
     let data = serde_json::to_string(list).map_err(|error| Diagnostic::error(error.to_string()))?;
     let parts = [
-        ("{{aula:title}}", escape_html(&list.title)),
+        ("{{aula:title}}", encode_double_quoted_attribute(&list.title).into_owned()),
         // The end of the element is not in the data.
         ("{{aula:sounds}}", data.replace('<', "\\u003c")),
     ];

@@ -12,12 +12,12 @@ use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::stored::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_contract::{ChangeSpan, ChangeState, ChapterPart, SiteVideo, SnapshotChapter};
-use aula_site::snapshot::{ChapterDiff, chapters_diff, whole_chapters};
 
 use super::view::{View, video_at};
 use crate::answer::Failure;
 use crate::server::Server;
 use crate::sites::Said;
+use crate::snapshot_diff::{ChapterDiff, chapters_diff, whole_chapters};
 
 /// What a draft says when the project has a version, and the history of the draft has none.
 pub const NO_BASE: &str = "There is no version to compare with.";

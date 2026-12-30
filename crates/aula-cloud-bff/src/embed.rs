@@ -10,9 +10,9 @@
 use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
 use aula_cloud_store::projects::Project;
 use aula_contract::Start;
-use aula_site::escape_html;
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse as _, Response};
+use html_escape::encode_double_quoted_attribute;
 
 use crate::answer::Failure;
 use crate::media::put;
@@ -76,6 +76,6 @@ pub fn code(server: &Server, project: &Project, link_id: &str, title: &str) -> S
          allow=\"autoplay *; fullscreen *\" allowfullscreen></iframe>",
         server.config.app_url.url,
         EMBED.href(&WatchPath { org: project.org.to_string(), link_id: link_id.to_owned() }),
-        escape_html(title),
+        encode_double_quoted_attribute(title),
     )
 }

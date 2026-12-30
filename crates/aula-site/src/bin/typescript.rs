@@ -8,9 +8,7 @@ use aula_cdn::HOSTED_ORIGIN;
 use aula_contract::{NarrationLanguage, PinnedFile};
 use aula_media::FileUse;
 use aula_music_library::TRACKS;
-use aula_site::{
-    PageData, SOUNDS_ID, SiteList, SoundList, VIDEO_PAGE_MARK, ViewName, content_type,
-};
+use aula_site::{PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
 use aula_typescript::File;
 use aula_voices::default_voice;
 use serde_json::json;
@@ -20,13 +18,7 @@ fn main() {
     file.add::<PageData>();
     file.add::<SiteList>();
     file.add::<PinnedFile>();
-    file.add::<SoundList>();
     file.add::<ViewName>();
-    file.constant(
-        "SOUNDS_ID",
-        "The id of the element with the `SoundList` of the page of `aula speak` and of `aula music`.",
-        &SOUNDS_ID,
-    );
     file.constant(
         "VIDEO_PAGE_MARK",
         "The attribute of the `<html>` of a page that plays a video.",

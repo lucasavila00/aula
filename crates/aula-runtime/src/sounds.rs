@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use aula_site::{SoundList, sounds_page};
+use aula_sounds_page::{SoundList, sounds_page};
 
 use crate::Files;
 use crate::chapters::Failed;

@@ -32,10 +32,10 @@ use std::sync::Arc;
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, WelcomeProps};
 use aula_cloud_store::orgs::Org;
 use aula_inertia::{App, Fault, Params, Reply, away, failure, page_here};
-use aula_site::escape_html;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
+use html_escape::encode_double_quoted_attribute;
 use serde::Deserialize;
 use url::{Url, form_urlencoded};
 
@@ -214,9 +214,10 @@ fn html_head(head: Option<PageHead>) -> String {
         Some(head) => (head.title.as_str(), head.description.as_deref()),
         None => ("aula-cloud", None),
     };
-    let title = format!("<title data-inertia=\"\">{}</title>", escape_html(title));
+    let title =
+        format!("<title data-inertia=\"\">{}</title>", encode_double_quoted_attribute(title));
     let Some(description) = description else { return title };
-    let description = escape_html(description);
+    let description = encode_double_quoted_attribute(description);
     format!(
         "{title}\n<meta name=\"description\" content=\"{description}\" data-inertia=\"description\">"
     )

@@ -4,7 +4,7 @@ The web app of aula: the player of the videos that `aula build` saved, and the v
 
 Its main build (`vite build`) has two pages, the player full and the player lite. The player full (`src/main.ts`) is the page of the sites of `aula build` (ADR 04). The page reads its files from the site root: the site list that its data names, and the saved files of `aula-mix/`. On aula-cloud, the page has all that the player needs to start, with the URL of the saved files (`aula-start`, `src/page-start.ts`): it asks for no list. The build writes into `dist/site/`. The player files go into `aula-npm/`. Only `index.html` stays at the root. A `<hash>` is of the content of its file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)): `nameFiles` of `aula-engine/web` gives the names after the build, and the code gets the name of each file that it loads by URL as a constant (`src/file-names.d.ts`).
 
-The second build (`vite.sounds.config.ts`) is the page of the sounds of `aula speak` and `aula music`: one HTML file, `dist/sounds/sounds.html`. A person opens it from the disk, so its script and its stylesheet are in the file. `sounds_page` of `crates/aula-site` fills its slots.
+The second build (`vite.sounds.config.ts`) is the page of the sounds of `aula speak` and `aula music`: one HTML file, `dist/sounds/sounds.html`. A person opens it from the disk, so its script and its stylesheet are in the file. `sounds_page` of `crates/aula-sounds-page` fills its slots.
 
 It is private: the `aula` program holds the build (`packages/aula-cli/scripts/build-bare.ts`). `aula build` copies it into each static site, and `aula player` writes it into a folder for a server. The build is:
 

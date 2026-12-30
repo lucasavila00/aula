@@ -27,7 +27,6 @@ use aula_cloud_store::records::{DraftRow, Revision, ShownBuild, VersionRow};
 use aula_cloud_store::stored::SiteFile;
 use aula_contract::{SiteVideo, SnapshotVideo};
 use aula_inertia::{Reply, Request, page_here};
-use aula_site::snapshot::paragraph_at;
 use axum::http::HeaderMap;
 
 use super::changes::base_of;
@@ -42,6 +41,7 @@ use crate::paging::at_url;
 use crate::roles::Reader;
 use crate::search::words_of;
 use crate::server::Server;
+use crate::snapshot_diff::paragraph_at;
 use crate::strangers::Opened;
 
 /// The published video of a link id.
