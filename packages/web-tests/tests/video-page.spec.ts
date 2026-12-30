@@ -92,7 +92,11 @@ for (const [name, after, text] of [
   ["the message", () => ({ type: "end", playlist: "Loans" }), "Congratulations!That was the last video of Loans."],
   ["nothing on the page of an unlisted project with no sign-in", () => null, null],
   ["nothing in an embed", null, null],
-] satisfies [string, ((next: NextVideo) => AfterVideo<NextVideo> | null) | null, string | null][]) {
+] satisfies [
+  string,
+  ((next: NextVideo) => AfterVideo<NextVideo> | null | undefined) | null | undefined,
+  string | null | undefined,
+][]) {
   test(`at the end of a video of aula-cloud: ${name} @chromium`, async ({ page }) => {
     const app: App = { version: "1.0.0", visits: [] };
     let appUrl = "";

@@ -208,7 +208,7 @@ export function pageShell(
   const shell = page.shell({
     stills: () => stills,
     slides: () => slides,
-    picture: getVideosMemoized(capabilities).picture,
+    picture: (files, thumbnail, width) => getVideosMemoized(capabilities).picture(files, thumbnail, width),
     splash: {
       settled: () => {
         settled.count += 1;
