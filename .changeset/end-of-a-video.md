@@ -1,6 +1,5 @@
 ---
 "@beff/aula-cli": minor
-"@beff/aula-cloud": minor
 ---
 
 **Before:** at the end of a video, the player shows the last picture of the video. Its article ends after the last section, and its slides end at the last paragraph.

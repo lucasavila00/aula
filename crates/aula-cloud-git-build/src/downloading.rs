@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_cloud_build::{BuildFailure, ExportOptions, export, program};
+use crate::runner::{BuildFailure, ExportOptions, export, program};
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::downloads::{self, Options};

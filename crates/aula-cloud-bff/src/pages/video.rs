@@ -16,6 +16,7 @@
 //! `?at=<chapter id>.<number>` is the paragraph where the video starts, and `?at=<chapter id>` is the start of the
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
+use aula_cloud_contract::inertia::{Reply, Request, page_here};
 use aula_cloud_contract::{
     ClosedIssues, DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, PageHead, ProjectPath,
     REVISION_VIDEO, RevisionVideoPath, RevisionVideoQuery, SITE_FILE, Share, SiteFilePath,
@@ -28,7 +29,6 @@ use aula_cloud_store::stored::SiteFile;
 use aula_cloud_values::Visibility;
 use aula_cloud_values::git::CommitId;
 use aula_contract::{AfterVideo, NextVideo, SiteVideo, SnapshotVideo};
-use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::changes::base_of;

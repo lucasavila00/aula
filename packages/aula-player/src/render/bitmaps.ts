@@ -1,5 +1,5 @@
 // The bitmaps of the pictures of a chapter (SVG, PNG), which the bitmap worker (src/workers/bitmap-worker.ts) makes with
-// the Rust code of the export (crates/aula-texture). The paint worker sends one job at a time through a port, and gets the
+// the Rust code of the export (crates/aula-scene/src/texture.rs). The paint worker sends one job at a time through a port, and gets the
 // bitmaps: so it paints the video while they are made.
 
 import type { Capabilities, Capability } from "@beff/diy";

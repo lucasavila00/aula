@@ -243,9 +243,9 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
+ "aula-media",
  "aula-mobject",
  "aula-narration",
- "aula-project-rules",
  "aula-scene",
  "aula-script",
  "aula-timing",
@@ -259,9 +259,8 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
- "aula-daemon",
+ "aula-check",
  "aula-diagnostic",
- "aula-project-rules",
  "aula-runtime",
  "cached-dag",
  "libmimalloc-sys",
@@ -278,16 +277,13 @@ name = "aula-cloud-bff"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
- "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-git-build",
- "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
- "aula-inertia",
  "aula-site",
  "aula-voices",
  "aws-lc-rs",
@@ -321,38 +317,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-cloud-build"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-diagnostic",
- "axum",
- "cached-dag",
- "cap-std",
- "flate2",
- "futures-util",
- "reqwest",
- "rustix 1.1.6",
- "semver",
- "serde",
- "serde_json",
- "ssri",
- "tar",
- "tempfile",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-values",
  "aula-contract",
- "aula-inertia",
+ "axum",
+ "percent-encoding",
+ "reqwest",
  "schemars 1.2.3",
  "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "tokio",
  "ts-rs",
+ "url",
 ]
 
 [[package]]
@@ -360,41 +339,32 @@ name = "aula-cloud-git-build"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
- "aula-cloud-build",
  "aula-cloud-contract",
- "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-cloud-values",
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
  "aula-narration",
- "aula-project-rules",
  "aula-voices",
  "axum",
  "cached-dag",
+ "cap-std",
  "chrono",
+ "flate2",
  "futures-util",
  "reqwest",
+ "rustix 1.1.6",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
+ "ssri",
+ "tar",
  "tempfile",
  "tokio",
  "url",
-]
-
-[[package]]
-name = "aula-cloud-s2s-contract"
-version = "0.1.0"
-dependencies = [
- "aula-cloud-values",
- "aula-contract",
- "http",
- "serde",
- "sha2 0.10.9",
- "ts-rs",
 ]
 
 [[package]]
@@ -422,8 +392,11 @@ dependencies = [
 name = "aula-cloud-values"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
+ "http",
  "schemars 1.2.3",
  "serde",
+ "sha2 0.10.9",
  "ts-rs",
 ]
 
@@ -432,6 +405,7 @@ name = "aula-contract"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "base64 0.23.1",
  "jsonc-parser",
  "schemars 1.2.3",
  "serde",
@@ -439,21 +413,6 @@ dependencies = [
  "serde_path_to_error",
  "sha2 0.10.9",
  "ts-rs",
-]
-
-[[package]]
-name = "aula-daemon"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-runtime",
- "cached-dag",
- "nix",
- "object",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "sysinfo",
 ]
 
 [[package]]
@@ -475,7 +434,6 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-stage",
- "aula-texture",
  "aula-timing",
  "glob-match",
  "serde_json",
@@ -487,7 +445,6 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
- "aula-cloud-s2s-contract",
  "aula-cloud-values",
  "axum",
  "futures-util",
@@ -497,20 +454,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
- "url",
-]
-
-[[package]]
-name = "aula-inertia"
-version = "0.1.0"
-dependencies = [
- "axum",
- "percent-encoding",
- "reqwest",
- "serde",
- "serde_json",
- "serde_urlencoded",
- "tokio",
  "url",
 ]
 
@@ -561,18 +504,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-project-rules"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-diagnostic",
- "aula-media",
- "base64 0.23.1",
- "serde",
- "ts-rs",
-]
-
-[[package]]
 name = "aula-render"
 version = "0.1.0"
 dependencies = [
@@ -580,7 +511,6 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-stage",
- "aula-texture",
  "aula-timing",
  "fearless_simd",
  "fearless_simd_macros",
@@ -601,7 +531,6 @@ dependencies = [
  "aula-media",
  "aula-mobject",
  "aula-narration",
- "aula-project-rules",
  "aula-render",
  "aula-scene",
  "aula-site",
@@ -615,15 +544,18 @@ dependencies = [
  "html-escape",
  "mimalloc",
  "nix",
+ "object",
  "oxc",
  "oxc_resolver",
  "rcgen",
  "reqwest",
+ "rustix 1.1.6",
  "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "syntect",
+ "sysinfo",
  "tempfile",
  "tokio",
  "two-face",
@@ -643,7 +575,6 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-sound",
- "aula-texture",
  "aula-timing",
  "serde_json",
 ]
@@ -657,6 +588,11 @@ dependencies = [
  "aula-stage",
  "aula-timing",
  "flate2",
+ "gif",
+ "image-webp",
+ "jpeg-decoder",
+ "png",
+ "resvg",
  "sha2 0.10.9",
 ]
 
@@ -712,19 +648,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-mobject",
  "aula-timing",
-]
-
-[[package]]
-name = "aula-texture"
-version = "0.1.0"
-dependencies = [
- "aula-mobject",
- "aula-scene",
- "gif",
- "image-webp",
- "jpeg-decoder",
- "png",
- "resvg",
 ]
 
 [[package]]

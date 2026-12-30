@@ -3,10 +3,10 @@
 use std::env::consts::{ARCH, OS};
 use std::fmt::Display;
 
+use aula_check::project_rules::paths::relative;
+use aula_check::project_rules::project::RunVideo;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::Location;
-use aula_project_rules::paths::relative;
-use aula_project_rules::project::RunVideo;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 

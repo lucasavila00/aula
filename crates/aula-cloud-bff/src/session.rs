@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aula_cloud_contract::inertia::{Reply, Request, away};
 use aula_cloud_contract::{CALLBACK, SignOut};
 use aula_cloud_store::random;
-use aula_inertia::{Reply, Request, away};
 use axum::extract;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};

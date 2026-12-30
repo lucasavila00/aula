@@ -1,7 +1,7 @@
 //! What a review still shows of a clip (`embed`), below screen space: the picture of a sound, or a
 //! card with the note, the path and the length of a video. The clip itself is not decoded.
 
-use aula_texture::Source;
+use aula_scene::texture::Source;
 use vello_cpu::color::{AlphaColor, Srgb};
 use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, Resources};

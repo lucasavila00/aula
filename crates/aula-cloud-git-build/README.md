@@ -7,7 +7,7 @@ build and of a download. `docs/adr/46-cloud-server.md` has its design.
 
 It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
 server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
-the frontend server, with the calls of `crates/aula-cloud-s2s-contract`: a browser, a git client and an agent never
+the frontend server, with the calls of `aula_cloud_values::s2s`: a browser, a git client and an agent never
 reach it. The library is only for the tests of the frontend server, which start it.
 
 ## Run it
@@ -36,7 +36,7 @@ compares git with the rows at the start and then each minute, and calls `follow`
 cleans the results in `cache/` every 10 minutes (`crates/cached-dag`). `queue.rs`
 compares the rows of the runs with the tasks of the server each second, and does what is missing. `running.rs` has the
 work of one run, and the one function that writes its end. `tasks.rs` gives the work to the code of the kind. `making.rs`
-makes the site of a build, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
+makes the site of a build with `runner.rs`, which has no database and no queue, and `sites.rs` puts its new files in the bucket. `downloading.rs` makes the MP4 file of a
 download. `speech.rs` is the speech server of the builds and of the narration URLs: it asks those of
 `speechServers` only for a new sentence, and `turns.rs` lets only `speechRequestsAtOnce` of them ask at the same time.
 `own_voices.rs` speaks the voices of aula for them.
@@ -48,6 +48,7 @@ crate has its own ones. The README of `crates/aula-cloud-store` says how to writ
 
 ## Tests
 
-The tests are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an agent do.
+The tests of a server are in `crates/aula-cloud-bff`: they start the two servers, and use an install as a person and an
+agent do. `tests/build.rs` tests a build with no server. It starts `target/aula`: run `pnpm build:aula` first.
 
 <!-- cargo-rdme end -->

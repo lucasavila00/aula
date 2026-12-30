@@ -35,7 +35,7 @@
 //!   the address of the SHA-256 of its file (32 bytes). A scene does not have the files of its
 //!   pictures: the caller keeps them by their hash.
 //!
-//! The textures of the pictures (`aula-texture`, #896), with the same code as the export:
+//! The textures of the pictures (`aula_scene::texture`, #896), with the same code as the export:
 //!
 //! - `plan(handle, scale) -> pictures`: plans the texture of each picture of the scene for an
 //!   output of `scale` pixels for each pixel of the scene. `planned(i)` is the size of picture
@@ -91,9 +91,9 @@ use crate::saved::{CLOCK, Piece, SavedVideo};
 use crate::spoken::Sentence;
 use aula_caption::Commands;
 use aula_contract::{CaptionColors, CaptionSize};
+use aula_scene::texture::{Plan, Source, Texture};
 use aula_scene::{Behind, Sampler};
 use aula_sound::music::{Ducks, Mix};
-use aula_texture::{Plan, Source, Texture};
 use aula_timing::timeline::spans;
 
 mod loader;
@@ -344,7 +344,7 @@ pub extern "C" fn geometry_len(handle: u32) -> u32 {
 pub extern "C" fn plan(handle: u32, scale: f64) -> u32 {
     with(|s| {
         let Some(Some(sampler)) = s.samplers.get(handle as usize) else { return 0 };
-        s.plan = aula_texture::plan(&sampler.scene(), scale);
+        s.plan = aula_scene::texture::plan(&sampler.scene(), scale);
         s.plan.len() as u32
     })
 }
@@ -395,7 +395,7 @@ fn straight(pixels: &mut [u8]) {
     }
 }
 
-fn level<T>(l: u32, f: impl FnOnce(&aula_texture::Level) -> T, none: T) -> T {
+fn level<T>(l: u32, f: impl FnOnce(&aula_scene::texture::Level) -> T, none: T) -> T {
     with(|s| s.texture.as_ref().and_then(|t| t.levels.get(l as usize)).map_or(none, f))
 }
 
@@ -423,7 +423,7 @@ pub extern "C" fn texture_free() {
     with(|s| s.texture = None);
 }
 
-/// The level of a draw ([`aula_texture::pick`]): the level, plus the share of the next one.
+/// The level of a draw ([`aula_scene::texture::pick`]): the level, plus the share of the next one.
 #[unsafe(no_mangle)]
 pub extern "C" fn pick(
     width: u32,
@@ -436,8 +436,12 @@ pub extern "C" fn pick(
     d: f64,
     levels: u32,
 ) -> f64 {
-    let (level, share) =
-        aula_texture::pick((width, height), (own_width, own_height), [a, b, c, d], levels as usize);
+    let (level, share) = aula_scene::texture::pick(
+        (width, height),
+        (own_width, own_height),
+        [a, b, c, d],
+        levels as usize,
+    );
     level as f64 + share
 }
 

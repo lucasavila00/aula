@@ -1,7 +1,7 @@
 // The runs of the project "Explainer videos" of the happy path (`happy-path/team.ts`), from 12 December to "now": each
 // story of the pages of the runs shows them, so a run of a list has the same name, state, time and error on its own page.
 //
-// `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-build`) with
+// `recorded/` has the log, the errors and the warnings of real runs of the build runner (`crates/aula-cloud-git-build/src/runner.rs`) with
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
 import { revisionOf } from "./revision.ts";

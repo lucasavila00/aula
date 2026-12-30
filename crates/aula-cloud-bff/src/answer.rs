@@ -3,8 +3,8 @@
 use std::error::Error;
 use std::fmt;
 
+use aula_cloud_contract::inertia::Reply;
 use aula_diagnostic::causes;
-use aula_inertia::Reply;
 use axum::http::{HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
@@ -43,7 +43,7 @@ impl<E: Into<Box<dyn Error + Send + Sync>>> From<E> for Failure {
 
 impl From<Failure> for Reply {
     fn from(failure: Failure) -> Self {
-        aula_inertia::fault(failure.0)
+        aula_cloud_contract::inertia::fault(failure.0)
     }
 }
 

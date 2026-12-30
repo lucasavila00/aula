@@ -3,8 +3,8 @@
 use std::ops::Range;
 use std::str::FromStr;
 
+use aula_cloud_contract::inertia::{Reply, Request, failure, redirect};
 use aula_cloud_contract::{Page, PageAfter};
-use aula_inertia::{Reply, Request, failure, redirect};
 use axum::http::StatusCode;
 use url::{Position, form_urlencoded};
 

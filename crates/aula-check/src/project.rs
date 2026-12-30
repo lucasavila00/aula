@@ -1,7 +1,7 @@
 //! The facts of a project for the rules of its themes.
 
+use crate::project_rules::paths::{relative, resolve};
 use aula_diagnostic::Location;
-use aula_project_rules::paths::{relative, resolve};
 use serde::Serialize;
 use ts_rs::TS;
 

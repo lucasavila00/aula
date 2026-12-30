@@ -281,7 +281,7 @@ that has a defect. They do not stop code that attacks the runtime:
   (`split("")` on a text of 268 million characters).
 
 So code that a person does not trust runs in a process of its own, and another process looks at its memory and its time:
-`watch` of [`aula-daemon`](../aula-daemon).
+`watch` of [`daemon`](src/daemon.rs).
 
 ### The cores and the memory
 

@@ -7,7 +7,7 @@ import { closedBox, passList, pendulum } from "./assets.ts";
 
 const WIT = "../../crates/aula-engine/wit/engine.wit";
 const ENGINE = "../../crates/aula-engine/src/lib.rs";
-const DAEMON = "../../crates/aula-daemon/src/lib.rs";
+const DAEMON = "../../crates/aula-runtime/src/daemon.rs";
 const PLAN = "https://github.com/lucasavila00/aula/issues/3283";
 const SANDBOX = "../../docs/adr/67-one-aula-process-stays-open.md";
 
