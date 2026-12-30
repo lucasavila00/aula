@@ -1229,7 +1229,6 @@ function DraftActions({
   const { url } = usePage();
   const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org });
   const close = useAction(capabilities, "/{org}/actions/draft/close", { org });
-  const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
   const [renaming, setRenaming] = useState(false);
   const rights = bar.rights;
   return (
@@ -1271,11 +1270,10 @@ function DraftActions({
         )}
       </InfoMenu>
       <RenameDialog
-        name={name}
-        pending={rename.pending}
+        capabilities={capabilities}
+        draft={{ org, address, branch, name }}
         open={renaming}
         onOpenChange={setRenaming}
-        onRename={(next) => rename.submit({ address, branch, name: next, back: url }, { preserveScroll: true })}
       />
     </div>
   );

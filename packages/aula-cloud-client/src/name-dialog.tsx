@@ -3,11 +3,12 @@
 // follows the name, and Edit opens it as a field. The server checks both: each refusal shows at its
 // field. After the creation, the page of the new thing opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog } from "@cloudflare/kumo";
+import { Button } from "@cloudflare/kumo";
 import { useAction } from "./inertia/react.tsx";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { FormDialog } from "./form-dialog.tsx";
 import { nameErrorsParser } from "./generated/contract.ts";
 import { AddressField, NameField, orgStart, projectStart, typedAddress } from "./name-fields.tsx";
 
@@ -38,7 +39,6 @@ function NameDialog({
     readonly submit: (body: Named, options: Parameters<ReturnType<typeof useAction>["submit"]>[1]) => Promise<void>;
   };
 }) {
-  const form = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   /** The address that the person types, or null while it follows the name. */
@@ -54,15 +54,14 @@ function NameDialog({
     setAddressError(null);
     onOpenChange(false);
   };
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (action.pending) return;
-    const page = event.currentTarget.ownerDocument;
+  const submit = (): void => {
+    // The dialog is gone after a success.
+    const page = nameField.current?.ownerDocument;
     const asked = addressOf(address);
     void action.submit(
       { address: asked, name: name.trim() },
       {
-        onSuccess: () => page.querySelector("h1")?.focus(),
+        onSuccess: () => page?.querySelector("h1")?.focus(),
         onError: (refused) => {
           const errors = nameErrorsParser.parse(refused);
           const noName = errors.name != null;
@@ -73,73 +72,65 @@ function NameDialog({
             setTyped(asked);
           }
           // A field that opens now takes the focus itself.
-          page.querySelector<HTMLInputElement>(noName ? "input[name=name]" : "input[name=address]")?.focus();
+          page?.querySelector<HTMLInputElement>(noName ? "input[name=name]" : "input[name=address]")?.focus();
         },
       },
     );
   };
   return (
-    <LayerDialog
+    <FormDialog
+      title={title}
+      action={button}
+      pending={action.pending}
       open={open}
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      dismissDisabled={action.pending}
+      field={nameField}
+      onSubmit={submit}
     >
-      <LayerDialog.Content size="sm" initialFocus={nameField}>
-        <LayerDialog.Title>{title}</LayerDialog.Title>
-        <LayerDialog.Body>
-          <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
-            <NameField
-              ref={nameField}
-              value={name}
-              onChange={(value) => {
-                setName(value);
-                setNameError(null);
-              }}
-              error={nameError}
-              readOnly={action.pending}
-            />
-            {typed == null ? (
-              <p className="m-0 flex items-baseline gap-2 text-[13px] leading-5 text-kumo-subtle">
-                <span className="min-w-0 wrap-anywhere">
-                  {start}
-                  {address}
-                </span>
-                {name.trim() !== "" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Edit the address"
-                    disabled={action.pending}
-                    onClick={() => setTyped(address)}
-                  >
-                    Edit
-                  </Button>
-                )}
-              </p>
-            ) : (
-              <AddressField
-                ref={focus}
-                start={start}
-                value={address}
-                onChange={(value) => {
-                  setTyped(typedAddress(value));
-                  setAddressError(null);
-                }}
-                error={addressError}
-                readOnly={action.pending}
-              />
-            )}
-          </form>
-        </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action type="submit" form={form} loading={action.pending}>
-            {button}
-          </LayerDialog.Action>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog>
+      <NameField
+        ref={nameField}
+        value={name}
+        onChange={(value) => {
+          setName(value);
+          setNameError(null);
+        }}
+        error={nameError}
+        readOnly={action.pending}
+      />
+      {typed == null ? (
+        <p className="m-0 flex items-baseline gap-2 text-[13px] leading-5 text-kumo-subtle">
+          <span className="min-w-0 wrap-anywhere">
+            {start}
+            {address}
+          </span>
+          {name.trim() !== "" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Edit the address"
+              disabled={action.pending}
+              onClick={() => setTyped(address)}
+            >
+              Edit
+            </Button>
+          )}
+        </p>
+      ) : (
+        <AddressField
+          ref={focus}
+          start={start}
+          value={address}
+          onChange={(value) => {
+            setTyped(typedAddress(value));
+            setAddressError(null);
+          }}
+          error={addressError}
+          readOnly={action.pending}
+        />
+      )}
+    </FormDialog>
   );
 }
 

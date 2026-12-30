@@ -1,10 +1,11 @@
 // The sections of the page Settings of an organization, one card for each. A person sees only those that they can use.
 import type { Capabilities } from "@beff/diy";
-import { Button, Combobox, LayerDialog } from "@cloudflare/kumo";
+import { Button, Combobox } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useState } from "react";
 
+import { AskDialog } from "./ask-dialog.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { OrgMember, OrgSettingsProps, Right, Role, SetAutoJoin } from "./generated/contract.ts";
 import { orgStart } from "./name-fields.tsx";
@@ -109,26 +110,20 @@ function Owner({
           Transfer
         </Button>
       </div>
-      <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={transfer.pending}>
-        <LayerDialog.Content size="sm">
-          <LayerDialog.Title>Transfer {name}?</LayerDialog.Title>
-          <LayerDialog.Description>
-            <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin.
-          </LayerDialog.Description>
-          <LayerDialog.Body>Only the new owner can transfer it back.</LayerDialog.Body>
-          <LayerDialog.Actions dismissLabel="Cancel">
-            <LayerDialog.Action
-              variant="destructive"
-              loading={transfer.pending}
-              onClick={() => {
-                if (chosen != null) void transfer.submit({ person: chosen.id });
-              }}
-            >
-              Transfer
-            </LayerDialog.Action>
-          </LayerDialog.Actions>
-        </LayerDialog.Content>
-      </LayerDialog.Alert>
+      <AskDialog
+        title={`Transfer ${name}?`}
+        action="Transfer"
+        tone="destructive"
+        pending={transfer.pending}
+        open={asks}
+        onOpenChange={setAsks}
+        onConfirm={() => {
+          if (chosen != null) void transfer.submit({ person: chosen.id });
+        }}
+      >
+        <span className="wrap-anywhere">{chosen?.email}</span> becomes the owner, and you become an admin. Only the new
+        owner can transfer it back.
+      </AskDialog>
     </Part>
   );
 }
@@ -148,17 +143,17 @@ function Leave({
           Leave
         </Button>
       </div>
-      <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={leave.pending}>
-        <LayerDialog.Content size="sm">
-          <LayerDialog.Title>Leave {name}?</LayerDialog.Title>
-          <LayerDialog.Body>Only an organization admin can bring you back.</LayerDialog.Body>
-          <LayerDialog.Actions dismissLabel="Cancel">
-            <LayerDialog.Action variant="destructive" loading={leave.pending} onClick={() => void leave.submit({})}>
-              Leave
-            </LayerDialog.Action>
-          </LayerDialog.Actions>
-        </LayerDialog.Content>
-      </LayerDialog.Alert>
+      <AskDialog
+        title={`Leave ${name}?`}
+        action="Leave"
+        tone="destructive"
+        pending={leave.pending}
+        open={asks}
+        onOpenChange={setAsks}
+        onConfirm={() => void leave.submit({})}
+      >
+        Only an organization admin can bring you back.
+      </AskDialog>
     </Part>
   );
 }

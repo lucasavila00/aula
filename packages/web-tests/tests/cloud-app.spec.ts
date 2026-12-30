@@ -444,6 +444,55 @@ test("a reload in the background that fails changes nothing on the page, and the
   expect(errors).toEqual([]);
 });
 
+test("Rename of a draft starts in its field, and says there why it refuses an empty name", async ({ page }) => {
+  const [draft, action] = ["/acme/projects/demo-videos/drafts/a", "/acme/actions/draft/rename"];
+  const bodies: unknown[] = [];
+  let name = branchChanges.name;
+  const shown = (): BranchProps => ({ ...branchChanges, name });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [draft]: { component: "Branch", props: shown },
+      [action]: {
+        component: "Branch",
+        url: draft,
+        props: (_, body) => {
+          bodies.push(Reflect.get(Object(body), "name"));
+          const next = String(bodies.at(-1));
+          if (next === "") return { ...shown(), errors: { name: "Type a name." } };
+          name = next;
+          return shown();
+        },
+      },
+    },
+    () => true,
+  );
+  for (const width of [1280, 390]) {
+    name = branchChanges.name;
+    bodies.length = 0;
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(new URL(draft, server.url).href);
+    await page.getByRole("button", { name: `More about ${name}` }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    const dialog = page.getByRole("dialog", { name: `Rename ${name}` });
+    const field = dialog.getByRole("textbox", { name: "Name" });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(name);
+    for (const empty of ["", "   "]) {
+      await field.fill(empty);
+      await expect(dialog).not.toContainText("Type a name.");
+      await dialog.getByRole("button", { name: "Rename" }).click();
+      await expect(dialog).toContainText("Type a name.");
+      await expect(field).toBeFocused();
+    }
+    await field.fill(" Two bonds ");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Two bonds" })).toBeVisible();
+    expect(bodies).toEqual(["", "", "Two bonds"]);
+  }
+});
+
 test("the tabs of a draft and of a version are in the URL and ask for no page, and the tab Commits of the code is a page", async ({
   page,
 }) => {
@@ -3579,7 +3628,7 @@ test("no action on the page of a video loads the player again", async ({ page })
   const write = async (name: string, field: string, action: string): Promise<void> => {
     await says({ type: "aula-write", at });
     const dialog = page.getByRole("dialog", { name });
-    await dialog.getByRole("textbox", { name: field }).fill(" ");
+    await dialog.getByRole("textbox", { name: field }).fill("");
     await dialog.getByRole("button", { name: action }).click();
     await expect(dialog).toContainText("Write a text.");
     await dialog.getByRole("textbox", { name: field }).fill("Say it slowly.");
