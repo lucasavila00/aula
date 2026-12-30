@@ -10,7 +10,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_check::types::{CheckEnd, SnapshotMusic};
-use aula_command::Command;
 use aula_narration::script::VideoText;
 use aula_project_rules::paths::resolve;
 use aula_site::out::{earlier_site, is_list_name, site_line, site_out};
@@ -22,6 +21,7 @@ use super::running::NotSaved;
 use super::saving::{Folder, SavedVideo};
 use super::{Checking, ProjectChecked, Written};
 use crate::chapters::Failed;
+use crate::command::Command;
 use crate::draw::{make_folder, write};
 use crate::host::{Failure, read, remove};
 use crate::player::Player;

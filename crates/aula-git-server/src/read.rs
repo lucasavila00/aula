@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, io};
 
-use aula_cloud_git_values::{
+use aula_cloud_values::git::{
     CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed, Version,
 };
 use gix::object::Kind;

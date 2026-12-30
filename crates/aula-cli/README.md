@@ -24,7 +24,7 @@ It starts two other programs:
 
 ### The arguments that this crate reads
 
-[`aula-command`](../aula-command) reads all the other ones.
+`command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
 
 | Arguments | What they do |
 | --- | --- |
@@ -49,8 +49,8 @@ Each command first reads the settings of the computer, `~/.config/aula/config.js
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
-daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs
-the command ([`aula-daemon`](../aula-daemon)):
+daemon. Each runner gets the same bytes (`contract` of [`aula-daemon`](../aula-daemon)), and the same code of that
+crate runs the command:
 
 | Runner | When | The connection |
 | --- | --- | --- |

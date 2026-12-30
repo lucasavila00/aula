@@ -33,7 +33,6 @@ use aula_check::types::{
     SnapshotMusic, VideoOutcome,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
-use aula_command::{Command, CommandName};
 use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
@@ -51,6 +50,7 @@ use self::cloud::Out;
 use self::running::Ahead;
 use self::speaking::Speaker;
 use crate::chapters::{Checked, Failed, Steps, checked, narrator, of_json};
+use crate::command::{Command, CommandName};
 use crate::draw::Scene;
 use crate::host::{Either, Failure, files_of, is_there, serve};
 use crate::isolates::{ISOLATE_MEMORY, Stepped};

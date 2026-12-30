@@ -8,6 +8,7 @@ use aula_cloud_git_build::config::Config;
 use aula_cloud_git_build::{GitBuild, serve};
 use aula_cloud_store::Failure;
 use aula_diagnostic::causes;
+use cached_dag::machine;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 
@@ -36,11 +37,8 @@ fn run() -> Result<(), Failure> {
 
 async fn start() -> Result<(), Failure> {
     let path = env::args_os().nth(1).ok_or("usage: aula-cloud-git-build <config file>")?;
-    let config = Config::read(
-        &PathBuf::from(path),
-        |name| env::var(name).ok(),
-        aula_machine::most_memory(),
-    )?;
+    let config =
+        Config::read(&PathBuf::from(path), |name| env::var(name).ok(), machine::most_memory())?;
     let server = GitBuild::open(config, PORT).await?;
     // Before a push can come.
     let checked = server.follow_git(None).await?;

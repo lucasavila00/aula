@@ -14,7 +14,7 @@ use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
 use crate::support::TestHost;
 use crate::{steps, stop, support};
-use aula_command::CommandName;
+use aula_runtime::command::CommandName;
 use aula_runtime::{Disk, Files, Folders, Kept, Kind, Program, ReadSeek, RunError, RunStop};
 
 /// What a run gives: its result, and its stdout.
@@ -108,9 +108,9 @@ fn run_in(
     );
     let modules = BTreeMap::from([("main.js".to_owned(), main.into())]);
     let kept = Arc::clone(kept);
-    let command = aula_command::Command {
+    let command = aula_runtime::command::Command {
         positional: vec!["a.png".to_owned()],
-        ..aula_command::Command::new(CommandName::Draw)
+        ..aula_runtime::command::Command::new(CommandName::Draw)
     };
     Program { stop, kept, ..support::program(&modules) }.run(&command, host)
 }
@@ -130,10 +130,10 @@ fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunEr
             return steps([], task, { list }, chapters.length);
         };",
     );
-    let command = aula_command::Command {
+    let command = aula_runtime::command::Command {
         video: Some("v".to_owned()),
         positional: given.iter().map(|one| (*one).to_owned()).collect(),
-        ..aula_command::Command::new(CommandName::Check)
+        ..aula_runtime::command::Command::new(CommandName::Check)
     };
     support::program(&modules).run(&command, host)
 }

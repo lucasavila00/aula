@@ -1,6 +1,6 @@
 [package]
 name = "aula-narration"
-description = "The narration of a text in Rust: the readings of its words, the tokens of each sentence, the places of its words in the speech, and the bytes of a stored speech, and the native code that speaks."
+description = "The narration of a text in Rust: the readings of its words, the tokens of each sentence, the places of its words in the speech, the bytes of a stored speech, and the voices in native code."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,6 @@ aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-media.workspace = true
-aula-results.workspace = true
 aula-script.workspace = true
 aula-spoken.workspace = true
 aula-sound.workspace = true

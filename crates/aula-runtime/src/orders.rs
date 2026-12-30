@@ -13,10 +13,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::{env, fs, thread};
 
-use aula_command::{Line, read};
 use aula_media::float_wav;
-use aula_results::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
+use cached_dag::results::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 
+use crate::command::{Line, read};
 use crate::{
     Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, asset_cache,
     compile,
@@ -189,7 +189,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
     let mp4 = out.join("one.mp4");
     let export = command(&["export", &mp4.to_string_lossy(), "--video", "one", "--fps", "30"]);
 
-    let run = |command: &aula_command::Command, seed| {
+    let run = |command: &crate::command::Command, seed| {
         // Each build checks, draws and mixes each chapter again.
         for folder in [CHECK_FOLDER, DRAW_FOLDER, CACHED_MIX_FOLDER] {
             let _ = fs::remove_dir_all(cache.join(folder));

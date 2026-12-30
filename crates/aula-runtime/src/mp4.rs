@@ -8,20 +8,20 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_caption::CaptionedVideo;
 use aula_check::numbers::duration_text;
-use aula_command::{Captions, Command};
 use aula_contract::{ChapterTimes, DrawnFrames, NarrationLanguage, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_export::plan::{
-    ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
-    export_sync, heard_clips, mp4_file, sound_args,
-};
 use aula_sound::mix::{Part, join};
 use aula_timing::SAMPLE_RATE;
 use cached_dag::{both, in_order};
 use serde::Serialize;
 
 use crate::chapters::Failed;
+use crate::command::{Captions, Command};
 use crate::draw::{Encoder, Scene, clip, clip_memory, make_folder, write};
+use crate::export::plan::{
+    ExportChapter, ExportOptions, HeardClip, VideoFormat, chapter_args, clip_input, export_plan,
+    export_sync, heard_clips, mp4_file, sound_args,
+};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::{Ran, Stop, cannot_run};
 use crate::host::{Failure, random_name, read, remove};
@@ -329,7 +329,6 @@ impl Mp4 {
                 work: &work.path.to_string_lossy(),
                 out,
                 chapters: film.names,
-                format,
                 captions,
                 theme: film.saved.captions,
                 notice: film.saved.notice.as_deref(),

@@ -1,13 +1,15 @@
 //! Runs the work of a program as a graph of nodes (a DAG), and keeps results in folders.
 //!
-//! The crate does three things:
+//! The crate does four things:
 //!
 //! - It runs each node when a core and the memory for it are free (`Runner`).
 //! - Each kept result is made one time, also when two programs need it at the same moment (`Node::file`).
 //! - The folders of the results stay small: `clean` removes the results that nobody uses.
+//! - It reads the cores and the memory of the computer (`machine`). The program decides from them what its queue can use.
 //!
-//! It knows nothing of the program that uses it. The program gives the list of its nodes, the path of each result, and the limit
-//! of each folder.
+//! It knows nothing of the program that uses it: the program gives the list of its nodes, the path of each result, and the limit
+//! of each folder. Only the module `results` is about aula: it has the folders of aula's results with their limits, because the
+//! `aula` program and the build server of aula-cloud must use the same ones.
 //!
 //! # The graph
 //!
@@ -233,7 +235,9 @@
 mod cleaning;
 mod kept;
 mod lock;
+pub mod machine;
 mod queue;
+pub mod results;
 mod runner;
 mod state;
 

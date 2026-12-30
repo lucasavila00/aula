@@ -5,7 +5,7 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::{fmt, fs, io};
 
-use aula_cloud_git_values::RepositoryId;
+use aula_cloud_values::git::RepositoryId;
 use url::Url;
 
 use crate::git::{command, command_in, failure};

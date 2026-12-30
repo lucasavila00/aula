@@ -5,7 +5,7 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use aula_cloud_git_values::CommitId;
+use aula_cloud_values::git::CommitId;
 
 /// The one git of the server.
 const GIT: &str = "/usr/bin/git";

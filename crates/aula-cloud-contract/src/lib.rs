@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_git_values::{CodeChanges, CodeEntryKind, Squashed};
+use aula_cloud_values::git::{CodeChanges, CodeEntryKind, Squashed};
 use aula_cloud_values::{
     AgentSetup, Captions, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState,
     SpeechResult, Visibility,

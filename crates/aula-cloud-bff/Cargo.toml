@@ -14,7 +14,6 @@ aula-cloud-store.workspace = true
 aula-cloud-values.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
-aula-cloud-git-values.workspace = true
 aula-cloud-s2s-contract.workspace = true
 aula-inertia.workspace = true
 aula-site.workspace = true
@@ -48,7 +47,7 @@ uuid = { version = "1", features = ["v4"] }
 aula-cloud-build.workspace = true
 aula-cloud-git-build.workspace = true
 aula-git-server.workspace = true
-aula-results.workspace = true
+cached-dag.workspace = true
 flate2.workspace = true
 ssri = "9"
 tar = { version = "0.4", default-features = false }

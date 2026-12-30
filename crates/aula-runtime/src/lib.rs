@@ -16,7 +16,7 @@
 //! use std::sync::Arc;
 //! use std::time::Duration;
 //!
-//! use aula_command::{Command, CommandName};
+//! use aula_runtime::command::{Command, CommandName};
 //!
 //! # fn example(text: String, my_host: impl aula_runtime::Host + 'static) -> Result<(), aula_runtime::RunError> {
 //! let modules = BTreeMap::from([("main.js".to_owned(), text.into())]);
@@ -211,7 +211,7 @@
 //! A command first gets the model files that it needs, as each other hosted file.
 //!
 //! The commands speak and measure with the same voice. They read a file of the asset cache when it is there, and write it when it is
-//! not: `aula-speech/` and `aula-measured/`. `aula-results` has the limits of the folders of the results, and `cached-dag` cleans them.
+//! not: `aula-speech/` and `aula-measured/`. `cached-dag` has the limits of the folders of the results, and cleans them.
 //! Each file is made one time, also when two commands need it at the same moment: the file `<name>.part` has the lock
 //! (`cached-dag`). So the asset cache must be on a file system with locks.
 //! [The cores and the memory](#the-cores-and-the-memory) decide how many sentences run at the same time.
@@ -225,7 +225,7 @@
 //! ### `ffmpeg`
 //!
 //! `aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each
-//! chapter with its clips, one for the sound, and one that joins them into the MP4 file and only copies. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
+//! chapter with its clips, one for the sound, and one that joins them into the MP4 file and only copies. They share this code (`src/mp4.rs`) and the plan of the file, with the arguments of each ffmpeg (`src/export.rs`). The caller of `aula export` gives ffmpeg with
 //! `Host::ffmpeg`, or refuses it.
 //! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 //! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
@@ -371,9 +371,11 @@ mod alone;
 mod chapters;
 mod checking;
 mod clips;
+pub mod command;
 mod draw;
 mod drawing;
 mod entropy;
+mod export;
 mod export_cloud;
 mod ffmpeg;
 mod files;
@@ -429,7 +431,7 @@ pub use music::music;
 pub use player::write_player;
 pub use update::INSTALL_COMMAND;
 
-use aula_command::Command;
+use crate::command::Command;
 
 /// The `tsconfig.json` with which aula checks the types of the videos. `aula install` writes it in a new folder, for the
 /// editor.

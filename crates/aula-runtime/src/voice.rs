@@ -16,7 +16,7 @@ use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
 use aula_narration::stored::SpeechKey;
 use aula_narration::text::Reader;
 use aula_narration::voice::{Voice, g2p_file, new_g2p, weight_file};
-use aula_results::MEASURED_FOLDER;
+use cached_dag::results::MEASURED_FOLDER;
 use cached_dag::{Claim, LockFiles, claim, in_order, kept_file};
 use serde::Deserialize;
 use tokio::sync::Semaphore;

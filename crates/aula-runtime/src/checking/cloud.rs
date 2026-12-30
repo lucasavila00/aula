@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_check::types::CheckEnd;
-use aula_command::Command;
 use aula_contract::aula_json::DeclaredPlaylist;
 use aula_contract::{
     BUILD_JSON, BuildEnd, BuildJson, BuildPlaylist, BuiltSite, CONTRACT, FILES, Finding, PLAYS,
@@ -22,6 +21,7 @@ use super::saving::{Folder, SavedVideo};
 use super::{Checking, ProjectChecked, Written, findings_of, say};
 use crate::Files;
 use crate::chapters::Failed;
+use crate::command::Command;
 use crate::draw::{make_folder, write};
 use crate::host::Failure;
 use crate::player::empty_folder;

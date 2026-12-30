@@ -25,7 +25,7 @@ use aula_narration::script::one_sentence;
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice, g2p_file, weight_file};
-use cached_dag::{Claim, Disk, Error, LockFiles, Node, Queue, Runner, claim_as};
+use cached_dag::{Claim, Disk, Error, LockFiles, Node, Queue, Runner, claim_as, machine};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use reqwest::Client;
@@ -147,10 +147,10 @@ impl OwnVoices {
     ) -> io::Result<Self> {
         let of_builds =
             u64::from(limits.builds_at_once.get()) * limits.max_memory_gigabytes.bytes();
-        let free = aula_machine::most_memory().saturating_sub(of_builds);
+        let free = machine::most_memory().saturating_sub(of_builds);
         // One sentence at a time always has a place.
         let memory = free.max(NO_WORK + SENTENCE_MEMORY);
-        let queue = Arc::new(Queue::new(aula_machine::cores()? as usize, memory, NO_WORK));
+        let queue = Arc::new(Queue::new(machine::cores()? as usize, memory, NO_WORK));
         let models = Arc::<Models>::default();
         Ok(Self {
             http: install.http.clone(),

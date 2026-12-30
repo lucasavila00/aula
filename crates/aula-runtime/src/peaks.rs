@@ -14,7 +14,6 @@ use std::{env, fs, thread};
 
 use aula_check::sheets::{Sheet, Tile};
 use aula_contract::NarrationLanguage;
-use aula_export::plan::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use aula_mobject::shapes::square;
 use aula_narration::script::{Lexicon, VideoText};
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
@@ -29,6 +28,7 @@ use serde_json::json;
 
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
+use crate::export::plan::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::Stop;
 use crate::isolates::ISOLATE_MEMORY;

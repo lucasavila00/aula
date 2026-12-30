@@ -7,7 +7,6 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
-use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
 use cached_dag::both;
 use tokio::sync::oneshot;
@@ -15,6 +14,7 @@ use tokio::sync::oneshot;
 use super::saving::{ChapterTexts, Folder, SavedVideo, Saving, Speech};
 use super::{Checking, ProjectChecked, Scope, Selected, Written, tell};
 use crate::chapters::Failed;
+use crate::command::{Command, CommandName};
 use crate::outside::First;
 
 /// Why a command has no saved video.

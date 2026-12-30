@@ -20,7 +20,9 @@ use aula_narration::script::{Cue, Lexicon, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
 use aula_narration::voice::{SENTENCE_MEMORY, Voice};
-use aula_results::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER};
+use cached_dag::results::{
+    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER,
+};
 use cached_dag::{Error, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::de::IgnoredAny;

@@ -7,12 +7,12 @@
 
 use std::time::Duration;
 
-use aula_cloud_git_values::CommitId;
 use aula_cloud_s2s_contract::{
     ASK_SPEECH, AnotherContract, AskSpeech, CONTRACT, Call, CloseDraft, EMAIL, PERSON, Publish,
     READ_FILE, ReadFile, SpeechAnswer, SpeechRefusal,
 };
 use aula_cloud_store::projects::ProjectId;
+use aula_cloud_values::git::CommitId;
 use aula_contract::{Dollars, SPEECH_COST};
 use aula_diagnostic::causes;
 use axum::body::Body;

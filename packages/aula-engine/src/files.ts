@@ -33,7 +33,7 @@ interface SourceCode {
   readonly style: "dark" | "light";
 }
 
-/** The highlighter of `m.Code`, which only the `aula` program has (crates/aula-highlight): the lines with their
+/** The highlighter of `m.Code`, which only the `aula` program has (crates/aula-runtime/src/highlight.rs): the lines with their
  * colours. A Left is the error of a language with no grammar. */
 export type Highlight = (source: SourceCode) => Either<Diagnostic, HighlightedCode>;
 export type HighlightCapability = Capability<"highlight", Highlight>;

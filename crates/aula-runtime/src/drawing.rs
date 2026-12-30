@@ -4,12 +4,12 @@
 use std::path::Path;
 
 use aula_check::steps::DrawingAnswer;
-use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
 use aula_project_rules::paths::resolve;
 use serde::Serialize;
 
 use crate::checking::problems;
+use crate::command::Command;
 use crate::draw::Scene;
 use crate::host::{Failure, object, write_whole};
 use crate::isolates::{Stepped, stepped};

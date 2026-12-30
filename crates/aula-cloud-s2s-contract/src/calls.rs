@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use aula_cloud_git_values::{CodeChanges, Commit, CommitId, Entry, RepositoryId, Squashed};
+use aula_cloud_values::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId, Squashed};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

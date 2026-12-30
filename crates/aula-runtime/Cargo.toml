@@ -15,17 +15,14 @@ name = "all"
 [dependencies]
 aula-caption.workspace = true
 aula-check.workspace = true
-aula-command.workspace = true
 aula-cdn.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
-aula-export.workspace = true
-aula-highlight.workspace = true
 aula-media.workspace = true
+aula-mobject.workspace = true
 aula-narration.workspace = true
 aula-project-rules.workspace = true
 aula-render.workspace = true
-aula-results.workspace = true
 aula-scene.workspace = true
 aula-site.workspace = true
 aula-sound.workspace = true
@@ -44,6 +41,10 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
+# bat's syntaxes and themes for syntect, with Oniguruma, the regex engine of bat. It is a C library that the build compiles.
+# An engine in pure Rust (regex-fancy) takes about 17 times longer to compile a grammar.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig", "dump-load"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 url = "2"
 # The version names the prebuilt library of V8 that the build downloads. CI pins its SHA-256
@@ -52,7 +53,6 @@ v8 = "=158.1.0"
 webpki-roots = "1"
 
 [dev-dependencies]
-aula-mobject.workspace = true
 mimalloc = { version = "0.1", default-features = false, features = ["no_thp", "override"] }
 nix = { version = "0.32", default-features = false, features = ["fs", "resource"] }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

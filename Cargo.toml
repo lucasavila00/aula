@@ -8,30 +8,26 @@
 # aula-caption (the picture of a caption, which aula-engine and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
-# aula-export (the plan of an MP4 file: the arguments of its ffmpeg, its captions and its clips),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words, and the native voices),
 # aula-voices (the table of the narration languages and of the voices, and the files of each),
 # aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
-# aula-highlight (syntax highlighting of m.Code, in the aula program),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
-# aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
+# aula-engine (the engine component), aula-runtime (the aula commands: their command line, V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
-# cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, and its kept results: their lock and their cleaning),
-# aula-results (where the kept results of aula are, and how large their folders can be),
-# aula-machine (the cores and the memory of the computer),
-# aula-command (the command line: the commands, their options and the help),
-# aula-daemon-contract (the messages between the aula command and the background process), aula-daemon (that process: it
-# runs the commands of its clients),
+# cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
+# the folders of aula's results with their limits, and the cores and the memory of the computer),
+# aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
+# command),
 # aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
-# aula-cloud-git-values (the values of git that the parts of aula-cloud share: ids, commits, versions, changed files),
-# aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings),
+# aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings, and the
+# values of git: ids, commits, versions, changed files),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud), aula-cloud-s2s-contract (the calls between the
 # two servers of aula-cloud), aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
 # aula-cloud-git-build (the git + build server).
@@ -53,17 +49,13 @@ aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-build = { path = "crates/aula-cloud-build" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
 aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
-aula-cloud-git-values = { path = "crates/aula-cloud-git-values" }
 aula-cloud-s2s-contract = { path = "crates/aula-cloud-s2s-contract" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
 aula-cloud-values = { path = "crates/aula-cloud-values" }
-aula-command = { path = "crates/aula-command" }
 aula-contract = { path = "crates/aula-contract" }
 aula-daemon = { path = "crates/aula-daemon" }
-aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
-aula-export = { path = "crates/aula-export" }
 aula-spoken = { path = "crates/aula-spoken" }
 aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
@@ -71,15 +63,12 @@ aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
-aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
-aula-machine = { path = "crates/aula-machine" }
 aula-media = { path = "crates/aula-media" }
 aula-narration = { path = "crates/aula-narration" }
 aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
-aula-results = { path = "crates/aula-results" }
 aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }

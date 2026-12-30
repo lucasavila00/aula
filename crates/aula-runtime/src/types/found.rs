@@ -2,9 +2,9 @@
 
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
-use aula_command::CommandName;
 use aula_diagnostic::{Diagnostic, Severity};
 
+use crate::command::CommandName;
 use crate::limits::Own;
 use crate::lock;
 

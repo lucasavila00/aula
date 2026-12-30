@@ -20,7 +20,7 @@
 //!
 //! ## The arguments that this crate reads
 //!
-//! [`aula-command`](../aula-command) reads all the other ones.
+//! `command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
 //!
 //! | Arguments | What they do |
 //! | --- | --- |
@@ -45,8 +45,8 @@
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
-//! daemon. Each runner gets the same bytes ([`aula-daemon-contract`](../aula-daemon-contract)), and the same code runs
-//! the command ([`aula-daemon`](../aula-daemon)):
+//! daemon. Each runner gets the same bytes (`contract` of [`aula-daemon`](../aula-daemon)), and the same code of that
+//! crate runs the command:
 //!
 //! | Runner | When | The connection |
 //! | --- | --- | --- |
@@ -135,14 +135,15 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{env, process, thread};
 
-use aula_command::{Command, CommandName, Line};
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
 use aula_project_rules::paths::resolve;
+use aula_runtime::command::{Command, CommandName, Line};
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
     write_player,
 };
+use cached_dag::machine;
 use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
@@ -315,9 +316,9 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         process::exit(1);
     });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
     let cache = asset_cache(&home, &variables);
-    let build_id = aula_daemon_contract::build_id(&daemon::program()?)?;
+    let build_id = aula_daemon::contract::build_id(&daemon::program()?)?;
     let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
     let made = export_cloud(command, &with);
     match made {
@@ -346,8 +347,8 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         return daemon::command(&args[1..]);
     }
     let Options { runs_in, cloud } = isolation::take(&mut args)?;
-    let line =
-        aula_command::read(&args).map_err(|error| report::text(&[error]).trim_end().to_owned())?;
+    let line = aula_runtime::command::read(&args)
+        .map_err(|error| report::text(&[error]).trim_end().to_owned())?;
     let command = match line {
         Line::Help(text) => {
             print(io::stdout().lock(), &format!("{text}\n"))?;

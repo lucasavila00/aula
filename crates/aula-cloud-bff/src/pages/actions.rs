@@ -9,10 +9,10 @@ use aula_cloud_contract::{
     RenameProject, Retry, RunAction, SentenceOf, SetCodeMode, SetVisibility, TextErrors,
     WriteComment, WriteIssue, is_page,
 };
-use aula_cloud_git_values::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskKind;
+use aula_cloud_values::git::CommitId;
 use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 

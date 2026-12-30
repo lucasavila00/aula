@@ -1,6 +1,5 @@
 //! The rows of a branch from git, the first build of a draft, and its close.
 
-use aula_cloud_git_values::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;
@@ -8,6 +7,7 @@ use aula_cloud_store::projects::{self, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow};
 use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{BuildInput, NO_PERSON, Task, TaskKind, ask};
+use aula_cloud_values::git::CommitId;
 use sqlx::{PgConnection, PgExecutor};
 
 use crate::GitBuild;

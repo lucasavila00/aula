@@ -343,6 +343,11 @@ function thirdPartyNotices(): Plugin {
   };
 }
 
+/** The name of a file with the code that entries share. Rolldown names it after its last module `last`, and after the folder of
+ * an `index.ts`: for `<package>/src/index.ts`, the name is that of the package. */
+const sharedName = (name: string, last: string | null | undefined): string =>
+  name === "src" && last != null ? basename(dirname(dirname(last))) : name;
+
 /** A build of the app from the package in `root` (its index.html and entry file) into
  * `outDir`. The three workers are entry chunks, `paint-worker`, `bitmap-worker` and `voice-worker`, not Vite worker bundles: so they share
  * their code with the page. The page's entry
@@ -413,6 +418,12 @@ export function appBuild(options: { root: string; outDir: string }): UserConfig 
         },
         output: {
           entryFileNames: "assets/[name]-[hash].js",
+          chunkFileNames: ({ name, moduleIds }) => `assets/${sharedName(name, moduleIds.at(-1))}-[hash].js`,
+          // Rolldown makes a file for each set of entries that use the same modules, also for one small module, and the first
+          // picture waits for each file. So the modules that most entries use are in one file, `shared`. An entry can then
+          // load a module that it does not use, but the page has this file already. `$initial` keeps out each module that
+          // only an `import()` reaches: React and the error screen stay in the files that load later.
+          codeSplitting: { groups: [{ name: "shared", tags: ["$initial"], minShareCount: 4 }] },
         },
       },
     },

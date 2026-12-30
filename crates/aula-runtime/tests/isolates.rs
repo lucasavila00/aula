@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::opened::host_in;
 use crate::steps::modules;
 use crate::support::{Output, kept as kept_of, program};
-use aula_command::{Command, CommandName};
+use aula_runtime::command::{Command, CommandName};
 use aula_runtime::{Program, RunError};
 
 /// Checks the project `name` with the videos `ids`. The code of the program is `main` after that of the steps.
