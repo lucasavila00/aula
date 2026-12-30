@@ -96,13 +96,8 @@ impl Host for InMemory {
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         // The types of the project are not of this test.
-        Ok(root().join("crates/aula-runtime/tests/support/no-errors-tsc.sh"))
+        Ok(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into())
     }
-}
-
-fn root() -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    root.canonicalize().expect("the checkout is there")
 }
 
 /// Writes a project with the videos `one` and `two` into `folder`. Each has a title card and a chapter of one word, which
@@ -169,8 +164,10 @@ fn each_start_order_gives_the_same_files_and_texts() {
         }
     }
 
-    let entry = root().join("packages/aula-cli/release/dist/src/run.js");
-    let text = fs::read_to_string(&entry).expect("pnpm build:bare made it");
+    let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/aula-files");
+    let files = files.canonicalize().expect("pnpm build:bare made it");
+    let entry = files.join("dist/src/run.js");
+    let text = fs::read_to_string(&entry).expect("the module of the release");
     let entry = entry.to_string_lossy();
     let code = Some(compile(&text).expect("it has no syntax error").into());
     let modules = BTreeMap::from([(entry.to_string(), Module { text: text.into(), code })]);

@@ -1,6 +1,6 @@
 // Makes the JavaScript of the `aula` program: the code that runs a project (`serve`, src/bare/serve.ts, and `drawing`,
 // src/bare/drawing.ts) and the packages that the videos import. `pnpm build:bare` writes one self-contained ES module and the files that it reads at run time into
-// `release/`, for the `aula` program (crates/aula-cli). It is a package folder as npm has it (its dist/ mirrors
+// `target/aula-files/`, for the `aula` program (crates/aula-cli). It is a package folder as npm has it (its dist/ mirrors
 // this package):
 // - `dist/src/run.js`: the entry, with no import;
 // - `dist/src/types/node_modules/`: the declarations of the packages that aula gives to the videos, for the check of
@@ -27,8 +27,8 @@ import { build, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 
-/** The files of the program. */
-export const RELEASE = join(PACKAGE, "release");
+/** The files of the program. They are in no package: the crate aula-cli reads them there. */
+export const RELEASE = join(PACKAGE, "../../target/aula-files");
 
 /** The globals that the module takes when it starts. The program then removes them (`end_start` of
  * crates/aula-runtime/src/web.rs), before the code of a project runs. */

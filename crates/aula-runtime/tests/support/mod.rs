@@ -78,13 +78,11 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
     )
 }
 
-/// The native TypeScript of aula, from npm.
+/// The native TypeScript next to the aula program of this checkout.
 fn tsc() -> PathBuf {
-    let os = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
-    let cpu = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
-        "../../packages/aula-cli/node_modules/@typescript/typescript-{os}-{cpu}/lib/tsc"
-    ))
+    let tsc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/typescript/tsc");
+    assert!(tsc.exists(), "run `pnpm build:aula`");
+    tsc
 }
 
 impl Host for TestHost {

@@ -111,7 +111,7 @@
 //! pnpm build:aula                  # makes target/aula and target/typescript
 //! ```
 //!
-//! It writes the files of the release into `packages/aula-cli/release` (`pnpm build:bare`), it compiles their JavaScript
+//! It writes the files of the release into `target/aula-files` (`pnpm build:bare`), it compiles their JavaScript
 //! (`aula-compile`), and then it builds the program. The build of the crate stops when that folder is not there, or when git does not give the commit.
 //!
 //! `pnpm test rust` runs the tests of `aula-runtime`. The tests of the commands (the tag `program` of
