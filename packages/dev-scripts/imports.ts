@@ -127,8 +127,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula", "packages/aula-engine", "packages/aula-project"],
   },
   "packages/aula-engine": {
-    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
+    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it. It also has the colours of the pages, with the mark in the same colours: the default background of a video is one of these colours, and this is the one package that both the API and the pages can use.",
     imports: [],
+  },
+  "packages/aula-homepage": {
+    why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: the stylesheet comes from aula-ui, and the colours and the mark come from aula-engine. The colours are not in aula-ui, because @beff/aula takes the default background of a video from them, and a chapter must not need the parts of a web page.",
+    imports: ["packages/aula-engine", "packages/aula-ui"],
   },
   "packages/aula-method": {
     why: "It is one way to make a video, as rules and paragraphs that a project can choose. It uses only @beff/aula, the API that each user has, so any person can write another method in the same way. Its tests need aula-engine, because a rule reads facts that only a chapter on the real engine gives.",
