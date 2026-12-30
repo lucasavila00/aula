@@ -12,7 +12,7 @@ import { Lazy, stackFrames, videoText } from "aula-engine";
 import { AulaChapter, paragraph, readChapter, say, videoRun } from "@beff/aula";
 import { expect, test } from "vitest";
 
-import { programSpeech } from "checkout-program/program-voice";
+import { programSpeech } from "@beff/aula-cli/test/program-voice";
 import { resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import { cueSpeech, narratedChapter, narrationScript, pageEngine } from "aula-engine/test";

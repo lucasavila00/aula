@@ -5,11 +5,11 @@ import path from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { FIXTURES } from "checkout-program/copied-fixture";
-import { AULA } from "checkout-program/program";
-import { aulaJson, ONE } from "checkout-program/aula-json";
-import { aula, NO_PROGRAMS } from "checkout-program/run";
-import { CHAPTER, writtenProject } from "checkout-program/written";
+import { FIXTURES } from "./support/copied-fixture.ts";
+import { AULA } from "./support/program.ts";
+import { aulaJson, ONE } from "./support/aula-json.ts";
+import { aula, NO_PROGRAMS } from "./support/run.ts";
+import { CHAPTER, writtenProject } from "./support/written.ts";
 
 describe("aula CLI", () => {
   test(

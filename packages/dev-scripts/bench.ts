@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PROGRAM } from "checkout-program/program-file";
+import { PROGRAM } from "@beff/aula-cli/program-file";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const out = path.join(root, ".cache/bench");

@@ -28,7 +28,7 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-import { FIXTURES } from "checkout-program/copied-fixture";
+import { FIXTURES } from "@beff/aula-cli/test/copied-fixture";
 import { createScanner, SyntaxKind } from "typescript/ast";
 import {
   API,

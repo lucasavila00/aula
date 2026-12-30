@@ -31,6 +31,7 @@
   },
   "devDependencies": {
     "@beff/aula": "workspace:*",
+    "@beff/aula-cli": "workspace:*",
     "@beff/aula-method": "workspace:*",
     "@beff/aula-player": "workspace:*",
     "@storybook/react-vite": "^11.0.5",
@@ -38,7 +39,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "aula-ui": "workspace:*",
-    "checkout-program": "workspace:*",
     "example-kit": "workspace:*",
     "fixture-videos": "workspace:*",
     "react": "^19.3.1",

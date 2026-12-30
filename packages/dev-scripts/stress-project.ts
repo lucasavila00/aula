@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { aulaJson, videoIn } from "checkout-program/aula-json";
+import { aulaJson, videoIn } from "@beff/aula-cli/test/aula-json";
 import type { Place } from "./stress-verdict.ts";
 
 const CASES = fileURLToPath(new URL("stress-cases.ts", import.meta.url));

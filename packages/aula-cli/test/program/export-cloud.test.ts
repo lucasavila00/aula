@@ -9,8 +9,8 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { outputOf } from "./output-of.ts";
-import { FIXTURES } from "checkout-program/copied-fixture";
-import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "checkout-program/run";
+import { FIXTURES } from "../support/copied-fixture.ts";
+import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "../support/run.ts";
 
 const newCache = await cachesWith("en");
 

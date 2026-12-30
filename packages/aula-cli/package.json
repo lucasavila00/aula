@@ -26,6 +26,19 @@
     "CHANGELOG.md"
   ],
   "type": "module",
+  "exports": {
+    "./program-file": "./scripts/program-file.ts",
+    "./test/aula-json": "./test/support/aula-json.ts",
+    "./test/copied-fixture": "./test/support/copied-fixture.ts",
+    "./test/hashed-names": "./test/support/hashed-names.ts",
+    "./test/png": "./test/support/png.ts",
+    "./test/program": "./test/support/program.ts",
+    "./test/program-voice": "./test/support/program-voice.ts",
+    "./test/run": "./test/support/run.ts",
+    "./test/server": "./test/support/server.ts",
+    "./test/speech-wav": "./test/support/speech-wav.ts",
+    "./test/written": "./test/support/written.ts"
+  },
   "publishConfig": {
     "access": "public"
   },
@@ -48,7 +61,7 @@
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
     "aula-ui": "workspace:*",
-    "checkout-program": "workspace:*",
+    "example-kit": "workspace:*",
     "fixture-videos": "workspace:*",
     "rolldown": "~1.3.2"
   },

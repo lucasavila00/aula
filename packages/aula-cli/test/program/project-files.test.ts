@@ -4,9 +4,9 @@ import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { aulaJson, inFolders, ONE, videoIn } from "checkout-program/aula-json";
-import { aula, NO_PROGRAMS, said } from "checkout-program/run";
-import { CHAPTER, NO_THEME, writtenProject } from "checkout-program/written";
+import { aulaJson, inFolders, ONE, videoIn } from "../support/aula-json.ts";
+import { aula, NO_PROGRAMS, said } from "../support/run.ts";
+import { CHAPTER, NO_THEME, writtenProject } from "../support/written.ts";
 
 const chapter = (head: string, object: string): string => `${head}
 import { AulaChapter, m, paragraph, say, show } from "@beff/aula";

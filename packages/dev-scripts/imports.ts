@@ -263,7 +263,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-contract", "packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-contract. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and aula-ui finds their licenses for the release, as for the web app. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract too, and take pictures, sounds and videos of the fixtures.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-contract. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and aula-ui finds their licenses for the release, as for the web app. The package also has what starts the program of a checkout and reads its files, for its own tests and for the tools. A project of a test is a copy of a fixture with the example kit. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract too, and take pictures, sounds and videos of the fixtures.",
     imports: [
       "packages/aula",
       "packages/aula-contract",
@@ -272,9 +272,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "packages/aula-player",
       "packages/aula-project",
       "packages/aula-ui",
-      "packages/checkout-program",
     ],
-    tests: ["fixtures"],
+    tests: ["examples", "fixtures"],
   },
   "packages/aula-cloud-client": {
     why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-ui gives it the parts that look the same in the player, and the one rule for a plain click on a link, which the links of Inertia need too. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so aula-ui makes these too. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
@@ -315,27 +314,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is the look of aula's web pages: the stylesheet, the page colours and the mark, and the React parts that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine. It also has what the build of each of these pages does in the same way: the stylesheet, the React Compiler, the hash in the name of a file, and the licenses of the npm packages.",
     imports: [],
   },
-  "packages/checkout-program": {
-    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the data of a site, and aula-contract the times of a video. The names of the files that the program writes must agree with their content: aula-ui has the rule of these names, and the check of a finished site uses the same rule. The projects that it makes are copies of the fixtures, with the two packages that a fixture imports: the example kit and @beff/aula-method. aula-cli uses it, so it cannot use aula-cli.",
-    imports: [
-      "examples",
-      "fixtures",
-      "packages/aula-contract",
-      "packages/aula-engine",
-      "packages/aula-method",
-      "packages/aula-ui",
-    ],
-  },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
   "packages/tts-tests": {
-    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program from checkout-program. No package uses it.",
+    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program with the helpers of aula-cli. No package uses it.",
     imports: "all",
   },
   "packages/web-tests": {
-    why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the program of checkout-program, and shows the pages of aula-storybook. A page can be of any package, so it can use each one. As each other package, it imports only what they export.",
+    why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the program of aula-cli, and shows the pages of aula-storybook. A page can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
   examples: {

@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AULA } from "checkout-program/program";
+import { AULA } from "@beff/aula-cli/test/program";
 import { CASES } from "../stress-cases.ts";
 import { writeStress } from "../stress-project.ts";
 import { type Expected, type Outcome, type Point, BUDGET, pointsOf, verdict } from "../stress-verdict.ts";

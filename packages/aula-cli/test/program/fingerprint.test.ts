@@ -3,10 +3,10 @@ import * as fs from "node:fs/promises";
 
 import { expect, test } from "vitest";
 
-import { speechWav } from "checkout-program/speech-wav";
-import { aulaJson, ONE } from "checkout-program/aula-json";
+import { speechWav } from "../support/speech-wav.ts";
+import { aulaJson, ONE } from "../support/aula-json.ts";
 import { buildCloud, type Cloud, onlyVideo, startCloud } from "./cloud.ts";
-import { NO_THEME, writtenProject } from "checkout-program/written";
+import { NO_THEME, writtenProject } from "../support/written.ts";
 
 const AULA = 'import { AulaChapter, embed, paragraph, say } from "@beff/aula";\n';
 
