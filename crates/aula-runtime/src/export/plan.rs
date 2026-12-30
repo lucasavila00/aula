@@ -85,8 +85,6 @@ pub struct ExportOptions<'a> {
     pub out: &'a str,
     /// The names of the chapters.
     pub chapters: &'a [String],
-    /// The size and the rate.
-    pub format: VideoFormat,
     /// `--captions`: a track when none.
     pub captions: Option<Captions>,
     /// The size and the colours of the captions.
@@ -149,7 +147,7 @@ fn subtitle_language(language: NarrationLanguage) -> String {
 
 /// The ffmpeg arguments of the video of `chapter`: the raw RGBA frames on its stdin with its clips in them, encoded to
 /// `out` as H.264 with `yuv420p` at CRF 20, the `superfast` preset tuned for animation, with one thread because the chapters
-/// encode in parallel. The clips are in `folder`. `clip_memory` of `aula-runtime` has its memory: these arguments decide it.
+/// encode in parallel. The clips are in `folder`. [`clip_memory`](crate::draw::clip_memory) has its memory: these arguments decide it.
 ///
 /// The last ffmpeg joins the videos with no new encoding. So each one must have the same stream header, with clips or not.
 #[must_use]
@@ -499,7 +497,6 @@ mod tests {
             work: "/w",
             out: "/o/v.mp4",
             chapters: &["00-title".into(), "01-one".into()],
-            format: VideoFormat::new(Some(720), None),
             captions,
             theme: ThemeCaptions { on: false, size, colors },
             notice: Some("CC BY"),

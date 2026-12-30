@@ -179,19 +179,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-timing",
     ],
   },
-  "crates/aula-export": {
-    why: "It plans the MP4 file of a video: what each frame shows, and the arguments of each ffmpeg. It starts from the times that a build saved, in the form of aula-contract, and makes the timeline of aula-timing from them. A person chooses with an option if the captions are a track, a file or a part of the picture, and aula-command has this option. aula-caption makes the text of the captions and draws them. A track of captions has a code for its language, which is in the table of the languages of aula-voices. A clip must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. The output path starts at the folder of the command: aula-project-rules makes it absolute, and a path that is not of an MP4 file is a problem of aula-diagnostic. It draws no scene and runs no chapter.",
-    imports: [
-      "crates/aula-caption",
-      "crates/aula-command",
-      "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-mobject",
-      "crates/aula-project-rules",
-      "crates/aula-timing",
-      "crates/aula-voices",
-    ],
-  },
   "crates/aula-git-server": {
     why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of aula-cloud-git-values. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the settings: the server that uses it gives it the limit of a file and the drafts.",
     imports: ["crates/aula-cloud-git-values", "crates/aula-cloud-s2s-contract"],
@@ -256,7 +243,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/cached-dag"],
   },
   "crates/aula-runtime": {
-    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter, aula-voices says which voice speaks it, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions, and aula-highlight gives `m.Code` its colours. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`, and aula-export plans the MP4 file of `aula export`. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names. Only a test needs a shape of aula-mobject, for a scene to draw.",
+    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter, aula-voices says which voice speaks it, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file, and aula-highlight gives `m.Code` its colours. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. It also plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names.",
     imports: [
       "crates/aula-caption",
       "crates/aula-cdn",
@@ -264,9 +251,9 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-command",
       "crates/aula-contract",
       "crates/aula-diagnostic",
-      "crates/aula-export",
       "crates/aula-highlight",
       "crates/aula-media",
+      "crates/aula-mobject",
       "crates/aula-music-library",
       "crates/aula-narration",
       "crates/aula-project-rules",
@@ -280,7 +267,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-voices",
       "crates/cached-dag",
     ],
-    tests: ["crates/aula-mobject"],
   },
   "crates/aula-sampler": {
     why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene, aula-texture makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, aula-timing has the places of the speech and of the chapters, and aula-kernels changes decibels into a factor. The times of the video come from the build in the form of aula-contract, and aula-media reads the WAV file of an instrument. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",

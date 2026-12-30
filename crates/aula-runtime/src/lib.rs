@@ -225,7 +225,7 @@
 //! ### `ffmpeg`
 //!
 //! `aula export` and `aula export-cloud` start ffmpeg, with a list of arguments and no shell: one for the video of each
-//! chapter with its clips, one for the sound, and one that joins them into the MP4 file and only copies. They share this code (`src/mp4.rs`). The caller of `aula export` gives ffmpeg with
+//! chapter with its clips, one for the sound, and one that joins them into the MP4 file and only copies. They share this code (`src/mp4.rs`) and the plan of the file, with the arguments of each ffmpeg (`src/export.rs`). The caller of `aula export` gives ffmpeg with
 //! `Host::ffmpeg`, or refuses it.
 //! When the run ends, for an error or a limit too, each ffmpeg is killed. A signal that kills the caller
 //! ends no run: Ctrl-C in a terminal goes to ffmpeg too, and any other signal does not.
@@ -374,6 +374,7 @@ mod clips;
 mod draw;
 mod drawing;
 mod entropy;
+mod export;
 mod export_cloud;
 mod ffmpeg;
 mod files;
