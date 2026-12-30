@@ -91,9 +91,9 @@ export function PeopleTable({
     <LayerCard>
       <Table layout="fixed">
         <colgroup>
-          <col />
+          <col className="w-1/2 upto640:w-auto" />
           <col className={FACT} />
-          <col className={`w-[180px] ${FACT}`} />
+          <col className={`w-[150px] ${FACT}`} />
         </colgroup>
         <Table.Header className={FACT}>
           <Table.Row>
