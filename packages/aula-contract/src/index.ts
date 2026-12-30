@@ -4,7 +4,15 @@
 
 import { printErrors } from "@beff/client";
 
-import { type PageMessage, type PlayerMessage, type Start, START_ID, type VideoTimes } from "./generated/contract.ts";
+import {
+  type PageMessage,
+  type PlayerMessage,
+  type SoundList,
+  SOUNDS_ID,
+  type Start,
+  START_ID,
+  type VideoTimes,
+} from "./generated/contract.ts";
 import { parseJson } from "aula-either";
 import { Parsers } from "./parsers.ts";
 
@@ -46,6 +54,15 @@ export function readStart(text: string): Read<Start> {
     text,
     Parsers.Start,
     (error) => `the start of the player (${START_ID}) is not of the contract: ${error}`,
+  );
+}
+
+/** The sounds of the page of `aula speak` and of `aula music`, from the text of the element `SOUNDS_ID` of the page. */
+export function readSoundList(text: string): Read<SoundList> {
+  return parsedText<SoundList>(
+    text,
+    Parsers.SoundList,
+    (error) => `the data of the page (#${SOUNDS_ID}) is not of the contract: ${error}`,
   );
 }
 

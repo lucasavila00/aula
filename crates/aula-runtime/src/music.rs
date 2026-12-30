@@ -6,12 +6,11 @@ use std::path::Path;
 
 use aula_cdn::{hosted_file, pinned_file};
 use aula_command::Command;
-use aula_contract::PinnedFile;
+use aula_contract::{PinnedFile, SoundFile, SoundList};
 use aula_diagnostic::Diagnostic;
 use aula_music_library::{CREDIT, LICENSE, Track, pick, tracks};
 use aula_project_rules::paths::resolve;
 use aula_sound::music::MAJOR_107;
-use aula_sounds_page::{SoundFile, SoundList};
 use aula_timing::SAMPLE_RATE;
 use serde::Serialize;
 

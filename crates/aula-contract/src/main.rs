@@ -3,7 +3,8 @@
 
 use aula_contract::{
     BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
-    PlayFile, PlayerMessage, START_ID, STILL_PLACE, SnapshotVideo, Start, VideoTimes,
+    PlayFile, PlayerMessage, SOUNDS_ID, START_ID, STILL_PLACE, SnapshotVideo, SoundList, Start,
+    VideoTimes,
 };
 use aula_typescript::File;
 
@@ -16,6 +17,7 @@ fn main() {
     file.add::<Start>();
     file.add::<PlayerMessage>();
     file.add::<PageMessage>();
+    file.add::<SoundList>();
     file.constant(
         "BUILD_JSON",
         "The file of what `aula build-cloud` made, in its folder.",
@@ -43,6 +45,11 @@ fn main() {
         "MODE_FRAME",
         "The start of the name of the frame of a player. The mode of the page comes after it.",
         &MODE_FRAME,
+    );
+    file.constant(
+        "SOUNDS_ID",
+        "The id of the element with the `SoundList` of the page of `aula speak` and of `aula music`.",
+        &SOUNDS_ID,
     );
     print!("{}", file.text("aula-contract", ""));
 }

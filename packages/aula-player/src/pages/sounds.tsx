@@ -1,7 +1,7 @@
 // The page of the sounds of `aula speak` and of `aula music`: a row for each file, with its voice or its music track, its
 // words and a button that plays it. One sound plays at a time, and none before the person asks for it.
 import { Button, LayerCard } from "@cloudflare/kumo";
-import type { SoundFile, SoundList } from "aula-engine/sounds-page";
+import type { SoundFile, SoundList } from "aula-contract";
 import { clockOf } from "aula-ui/clock";
 import { Icon } from "aula-ui/icon";
 import { PageHeader } from "aula-ui/page-header";

@@ -12,7 +12,6 @@ does not keep the files:
 | `aula-contract` | `packages/aula-contract/src/generated/contract.ts` |
 | `aula-project-rules` | `packages/aula-engine/src/generated/project.ts` |
 | `aula-site` | `packages/aula-engine/src/generated/site.ts` |
-| `aula-sounds-page` | `packages/aula-engine/src/generated/sounds-page.ts` |
 | `aula-narration` | `packages/aula-engine/src/generated/narration.ts` |
 | `aula-check` | `packages/aula-engine/src/generated/check.ts` |
 | `aula-cloud-contract` | `packages/aula-cloud-client/src/generated/contract.ts` |

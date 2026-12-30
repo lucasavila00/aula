@@ -16,7 +16,6 @@
     "./parsers": "./src/parsers.ts",
     "./project": "./src/generated/project.ts",
     "./site": "./src/generated/site.ts",
-    "./sounds-page": "./src/generated/sounds-page.ts",
     "./test": "./test/page-engine.ts",
     "./lazy": "./src/lazy.ts",
     "./mathjax": "./src/tex-mathjax.ts",

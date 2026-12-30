@@ -709,7 +709,6 @@ dependencies = [
  "aula-scene",
  "aula-site",
  "aula-sound",
- "aula-sounds-page",
  "aula-speech",
  "aula-timing",
  "aula-voices",
@@ -717,6 +716,7 @@ dependencies = [
  "cap-std",
  "futures-util",
  "getrandom 0.4.4",
+ "html-escape",
  "mimalloc",
  "nix",
  "oxc",
@@ -799,18 +799,6 @@ dependencies = [
  "aula-kernels",
  "aula-timing",
  "kodecs-opus",
-]
-
-[[package]]
-name = "aula-sounds-page"
-version = "0.1.0"
-dependencies = [
- "aula-diagnostic",
- "aula-typescript",
- "html-escape",
- "serde",
- "serde_json",
- "ts-rs",
 ]
 
 [[package]]

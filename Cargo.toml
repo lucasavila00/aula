@@ -14,7 +14,6 @@
 # aula-music-library (the tracks of the music, and the files of their instruments),
 # aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
-# aula-sounds-page (the page that plays the files of aula speak and of aula music),
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-highlight (syntax highlighting of m.Code, in the aula program),
@@ -73,7 +72,6 @@ aula-speech = { path = "crates/aula-speech" }
 aula-export = { path = "crates/aula-export" }
 aula-spoken = { path = "crates/aula-spoken" }
 aula-sound = { path = "crates/aula-sound" }
-aula-sounds-page = { path = "crates/aula-sounds-page" }
 aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }

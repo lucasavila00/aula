@@ -2,7 +2,9 @@
 
 use std::path::Path;
 
-use aula_sounds_page::{SoundList, sounds_page};
+use aula_contract::SoundList;
+use aula_diagnostic::Diagnostic;
+use html_escape::encode_double_quoted_attribute;
 
 use crate::Files;
 use crate::chapters::Failed;
@@ -11,6 +13,31 @@ use crate::host::read;
 
 /// The built page, from the entry of the program.
 pub const SOUNDS_PAGE: &str = "../web/sounds/sounds.html";
+
+/// The page of `list`, from the built page `template`.
+///
+/// # Errors
+///
+/// `template` is another file.
+fn sounds_page(template: &str, list: &SoundList) -> Result<String, Diagnostic> {
+    let data = serde_json::to_string(list).map_err(|error| Diagnostic::error(error.to_string()))?;
+    let parts = [
+        ("{{aula:title}}", encode_double_quoted_attribute(&list.title).into_owned()),
+        // The end of the element is not in the data.
+        ("{{aula:sounds}}", data.replace('<', "\\u003c")),
+    ];
+    let mut page = String::new();
+    let mut rest = template;
+    for (slot, value) in parts {
+        let (before, after) = rest
+            .split_once(slot)
+            .ok_or_else(|| Diagnostic::error(format!("the page of the sounds has no {slot}")))?;
+        page.extend([before, &value]);
+        rest = after;
+    }
+    page.push_str(rest);
+    Ok(page)
+}
 
 /// Writes the page of `list` into the folder `out`, from the built page `template`: its path.
 pub fn write_page(
