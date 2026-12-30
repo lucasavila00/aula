@@ -26,7 +26,10 @@
     "./settings": "./src/settings.ts",
     "./playback": "./src/playback.ts",
     "./asset-cache": "./src/asset-cache.ts",
-    "./ui-catalog": "./src/ui-catalog/index.ts"
+    "./ui-catalog": "./src/ui-catalog/index.ts",
+    "./site/index.html": "./dist/site/index.html",
+    "./site/.player.json": "./dist/site/.player.json",
+    "./sounds.html": "./dist/sounds/sounds.html"
   },
   "scripts": {
     "prepare": "beff -p beff.json && pnpm build",
@@ -56,6 +59,7 @@
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
     "aula-ui": "workspace:*",
+    "fixture-videos": "workspace:*",
     "rolldown": "~1.3.2"
   }
 }

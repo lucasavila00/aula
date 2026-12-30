@@ -6,7 +6,7 @@ use aula_cloud_contract::{NARRATION_SPEECH, NarrationPath};
 use aula_cloud_s2s_contract::{AskSpeech, answered};
 use aula_cloud_store::orgs::Org;
 use aula_contract::SpeechRequest;
-use aula_site::catalog::language_of;
+use aula_voices::language_of;
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode, header};

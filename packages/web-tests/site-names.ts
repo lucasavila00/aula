@@ -1,7 +1,7 @@
 // The names of the files of a site as a page finds them: each name has the hash of the content of its
 // file, so a test reads it from the file that names it.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { SiteList } from "aula-engine";
@@ -9,8 +9,8 @@ import type { PageData } from "aula-engine/site";
 
 import { FIXTURES_SITE } from "./sites.ts";
 
-/** The built page of the CLI: each site has its files. */
-const PLAYER = fileURLToPath(new URL("../aula-cli/web/site/", import.meta.url));
+/** The build of the player: each site has its files. */
+const PLAYER = dirname(fileURLToPath(import.meta.resolve("@beff/aula-player/site/index.html")));
 
 /** A file of the manifest: a chunk has a name. */
 interface ManifestChunk {

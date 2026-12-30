@@ -9,7 +9,8 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { outputOf } from "./output-of.ts";
-import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "checkout-program/run";
+import { FIXTURES } from "checkout-program/copied-fixture";
+import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, temporary } from "checkout-program/run";
 
 const newCache = await cachesWith("en");
 
@@ -61,7 +62,7 @@ export default AulaChapter({
 
 /** Writes the clips of the fixture in `folder`, each with only its first 0.4 s: the videos of the tests are short. */
 async function shortClips(folder: string): Promise<void> {
-  const fixture = path.join(ROOT, "fixtures/embed-clip");
+  const fixture = path.join(FIXTURES, "embed-clip");
   await fs.cp(fixture, folder, { recursive: true });
   for (const clip of ["clips/demo.mp4", "samples/tone.wav"])
     outputOf("ffmpeg", ["-v", "error", "-y", "-i", path.join(fixture, clip), "-t", "0.4", path.join(folder, clip)]);

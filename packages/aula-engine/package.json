@@ -25,12 +25,16 @@
     "./web": "./scripts/web.ts",
     "./npm-licenses": "./scripts/npm-licenses.ts",
     "./components": "./scripts/components.ts",
-    "./rust-licenses": "./scripts/rust-licenses.ts"
+    "./rust-licenses": "./scripts/rust-licenses.ts",
+    "./built-files": "./scripts/built-files.ts",
+    "./cloud-contract.txt": "./src/generated/cloud-contract.txt",
+    "./types": "./dist/index.d.ts"
   },
   "scripts": {
     "prepare": "node scripts/engine-build.ts",
     "build:engine": "node scripts/engine-build.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
+    "build:types": "node scripts/types.ts"
   },
   "dependencies": {
     "@beff/client": "^1.0.1",

@@ -102,6 +102,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../aula-method
+      '@beff/aula-player':
+        specifier: workspace:*
+        version: link:../aula-player
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -123,6 +126,9 @@ importers:
       checkout-program:
         specifier: workspace:*
         version: link:../checkout-program
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -320,6 +326,9 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -440,9 +449,18 @@ importers:
 
   packages/checkout-program:
     dependencies:
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      example-kit:
+        specifier: workspace:*
+        version: link:../../examples
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
 
   packages/dev-scripts:
     dependencies:

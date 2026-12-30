@@ -61,7 +61,7 @@ mod read;
 mod repositories;
 
 pub use hook::{Head, pre_receive};
-pub use http::{Host, Push, router};
+pub use http::{FileLimit, Host, Push, router};
 pub use publish::{Merged, MergedSide, Publish, Published};
 pub use read::{Refs, Repository};
 pub use repositories::{Error, Repositories};

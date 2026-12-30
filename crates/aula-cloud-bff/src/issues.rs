@@ -12,7 +12,7 @@ use aula_cloud_contract::{
     ClosedIssue, ClosedIssues, ClosingDraft, DraftIssue, DraftSays, DraftState, Issue, IssueAnswer,
     IssueAt, IssuePlace, IssueState, IssueView, ListedIssue, OpenIssue, Page, VideoParagraph,
 };
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_git_values::CommitId;
 use aula_cloud_store::activity::{Action, Actor, OnVideo, platform, record};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::{Project, ProjectId, lock};

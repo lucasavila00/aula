@@ -1,10 +1,11 @@
 //! The code of a project: the files at a ref, a file or a README, and the bytes of a file.
 
 use aula_cloud_contract::{
-    Base, CodeBranch, CodeChanges, CodeEntry, CodeEntryKind, CodeFile, CodeLocation, CodePath,
-    CodeProps, CodeTree, ProjectPath, RAW_CODE, code_key,
+    Base, CodeBranch, CodeEntry, CodeFile, CodeLocation, CodePath, CodeProps, CodeTree,
+    ProjectPath, RAW_CODE, code_key,
 };
-use aula_cloud_s2s_contract::{ChangesOf, CommitId, Entry, Paths, Tree, text_of};
+use aula_cloud_git_values::{CodeChanges, CodeEntryKind, CommitId, Entry, text_of};
+use aula_cloud_s2s_contract::{ChangesOf, Paths, Tree};
 use aula_cloud_store::projects::Project;
 use aula_inertia::{Reply, Request};
 use axum::extract;

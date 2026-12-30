@@ -4,7 +4,7 @@
 
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
 import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
@@ -20,6 +20,9 @@ import {
 import type { RunProject } from "aula-engine/site";
 import { projectVideos } from "../src/loaded-project.ts";
 import { diskHost } from "./disk-host.ts";
+
+/** The project of the fixtures. */
+export const FIXTURES = path.dirname(fileURLToPath(import.meta.resolve("fixture-videos/aula.json")));
 
 /** What the tests read of an `aula.json`. */
 interface AulaJson {

@@ -1,11 +1,11 @@
-//! The one registry of the narration languages and of the voices of aula: the default voice of each language, and
-//! the facts and the files of each voice. The rules that read it are in [`crate::catalog`].
+//! The table of the narration languages and of the voices of aula: the default voice of each language, and
+//! the facts and the files of each voice. The rules that read it are in `lib.rs`.
 
 use aula_cdn::hosted;
 
-use aula_contract::Gender;
+use aula_contract::{Gender, NarrationLanguage};
 
-use crate::catalog::{Language, NarrationLanguage, Voice};
+use crate::{Language, Voice};
 
 /// The narration languages, in the order of [`NarrationLanguage`].
 pub(crate) const LANGUAGES: [Language; 3] = [

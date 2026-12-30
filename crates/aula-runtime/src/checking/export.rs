@@ -3,11 +3,11 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use aula_cdn::HostedFile;
 use aula_check::export::{result_line, stopped_line};
 use aula_check::types::CheckEnd;
 use aula_command::Command;
 use aula_diagnostic::Diagnostic;
-use aula_site::{HostedFile, catalog};
 
 use super::running::NotSaved;
 use super::saving::Folder;
@@ -68,7 +68,7 @@ impl Checking {
         let Some(video) = selected.videos.first_mut() else { return Ok(()) };
         if let Some(asked) = command.narrators.first() {
             let language = self.project.declared.json.language;
-            if let Some(mut problem) = catalog::voice_problem(asked, language) {
+            if let Some(mut problem) = aula_voices::voice_problem(asked, language) {
                 problem.message = format!("--narrator: {}", problem.message);
                 return Err(problem.into());
             }

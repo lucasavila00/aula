@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 
+import { HOSTED_LIST } from "aula-engine/built-files";
 import { ASSET_CACHE, hostedFile } from "aula-engine/test";
 import { expect, test } from "vitest";
 
@@ -44,7 +45,7 @@ async function music(...args: string[]) {
 }
 
 test("music lists the tracks, and each take is a file of the CDN", { tags: ["program"], timeout: 10_000 }, async () => {
-  const table = readFileSync(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
+  const table = readFileSync(HOSTED_LIST, "utf8");
   const rows = new Map(table.split("\n").map((line) => [line.split("\t")[0], line.split("\t")]));
   const row = (url: string) => rows.get(new URL(url).pathname.slice(1));
   const list = await music();

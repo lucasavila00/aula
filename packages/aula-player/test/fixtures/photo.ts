@@ -10,7 +10,7 @@ const tested = await pageEngine();
 
 /** The photo of the image-scene example, as the one file of `photoHost`. */
 const PHOTO = new Uint8Array(
-  readFileSync(new URL("../../../../fixtures/image-scene/pictures/photo.png", import.meta.url)),
+  readFileSync(new URL(import.meta.resolve("fixture-videos/image-scene/pictures/photo.png"))),
 );
 
 /** A host whose one file is `photo.png`. */

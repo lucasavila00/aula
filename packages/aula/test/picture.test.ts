@@ -30,7 +30,7 @@ const here = (): number => {
   return Number(line ?? 0);
 };
 
-const FIXTURE = new URL("../../../fixtures/image-scene/pictures/", import.meta.url);
+const FIXTURE = new URL("fixtures/", import.meta.url);
 const example = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURE)));
 
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);

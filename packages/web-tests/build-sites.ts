@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { FIXTURES } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
 import { selectedGroups } from "./groups.ts";
 import { buildHosted } from "./hosted-site.ts";
@@ -59,8 +60,8 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
 
 /** The project of each site of a host, its folder, and the seconds of a word in its speech. */
 const HOSTED: readonly (readonly [Site, string, string, number])[] = [
-  ["hosted", "fixtures/pages", HOSTED_SITE, 1],
-  ["golden", "fixtures", GOLDEN_SITE, 0.3],
+  ["hosted", path.join(FIXTURES, "pages"), HOSTED_SITE, 1],
+  ["golden", FIXTURES, GOLDEN_SITE, 0.3],
 ];
 
 /** Runs `aula <args>` in the project `project`, with more variables of the environment `env`; resolves to null when it

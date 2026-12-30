@@ -9,6 +9,7 @@
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words),
+# aula-voices (the table of the narration languages and of the voices, and the files of each),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
@@ -30,6 +31,7 @@
 # aula-cloud: the packages, the program and the limits of one build),
 # aula-inertia (the server half of Inertia for axum: the pages and the actions of a web app),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
+# aula-cloud-git-values (the values of git that the parts of aula-cloud share: ids, commits, versions, changed files),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud), aula-cloud-s2s-contract (the calls between the
 # two servers of aula-cloud), aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
 # aula-cloud-git-build (the git + build server).
@@ -52,6 +54,7 @@ aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-build = { path = "crates/aula-cloud-build" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
 aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
+aula-cloud-git-values = { path = "crates/aula-cloud-git-values" }
 aula-cloud-s2s-contract = { path = "crates/aula-cloud-s2s-contract" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
 aula-command = { path = "crates/aula-command" }
@@ -82,6 +85,7 @@ aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }
 aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
+aula-voices = { path = "crates/aula-voices" }
 cached-dag = { path = "crates/cached-dag" }
 # SVG pictures (crates/aula-texture/src/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }

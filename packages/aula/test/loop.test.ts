@@ -493,9 +493,7 @@ test("each picture of an export at 30 a second has the loop at the place of its 
 
 test("a picture file in a loop turns, moves and fades with it", async () => {
   await using _opened = await videoRun(await pageEngine());
-  const logo = new Uint8Array(
-    readFileSync(new URL("../../../fixtures/image-scene/pictures/logo.svg", import.meta.url)),
-  );
+  const logo = new Uint8Array(readFileSync(new URL("fixtures/logo.svg", import.meta.url)));
   const engine = await pageEngine();
   const host: Host = {
     frames: (made: Error) => stackFrames(engine, made),

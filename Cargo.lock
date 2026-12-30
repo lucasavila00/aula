@@ -234,7 +234,10 @@ dependencies = [
 name = "aula-cdn"
 version = "0.1.0"
 dependencies = [
+ "aula-contract",
+ "serde",
  "sha2 0.10.9",
+ "ts-rs",
 ]
 
 [[package]]
@@ -253,6 +256,7 @@ dependencies = [
  "aula-sound",
  "aula-timing",
  "aula-typescript",
+ "aula-voices",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -288,6 +292,7 @@ dependencies = [
  "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-git-build",
+ "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-contract",
@@ -296,6 +301,7 @@ dependencies = [
  "aula-inertia",
  "aula-results",
  "aula-site",
+ "aula-voices",
  "aws-lc-rs",
  "axum",
  "base64 0.23.1",
@@ -351,6 +357,7 @@ dependencies = [
 name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
+ "aula-cloud-git-values",
  "aula-contract",
  "aula-inertia",
  "aula-typescript",
@@ -363,8 +370,10 @@ dependencies = [
 name = "aula-cloud-git-build"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-cloud-build",
  "aula-cloud-contract",
+ "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "aula-cloud-store",
  "aula-contract",
@@ -375,6 +384,7 @@ dependencies = [
  "aula-results",
  "aula-site",
  "aula-speech",
+ "aula-voices",
  "axum",
  "cached-dag",
  "chrono",
@@ -390,10 +400,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-cloud-git-values"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-cloud-s2s-contract"
 version = "0.1.0"
 dependencies = [
- "aula-cloud-contract",
+ "aula-cloud-git-values",
  "aula-contract",
  "http",
  "serde",
@@ -406,10 +424,10 @@ name = "aula-cloud-store"
 version = "0.1.0"
 dependencies = [
  "aula-cloud-contract",
- "aula-cloud-s2s-contract",
+ "aula-cloud-git-values",
  "aula-contract",
  "aula-diagnostic",
- "aula-site",
+ "aula-voices",
  "aws-sdk-s3",
  "base64 0.23.1",
  "chrono",
@@ -498,6 +516,7 @@ dependencies = [
  "aula-stage",
  "aula-texture",
  "aula-timing",
+ "aula-voices",
  "glob-match",
  "serde_json",
  "wit-bindgen",
@@ -508,7 +527,7 @@ name = "aula-git-server"
 version = "0.1.0"
 dependencies = [
  "async-compression",
- "aula-cloud-contract",
+ "aula-cloud-git-values",
  "aula-cloud-s2s-contract",
  "axum",
  "futures-util",
@@ -579,6 +598,7 @@ dependencies = [
 name = "aula-narration"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
@@ -590,6 +610,7 @@ dependencies = [
  "aula-typescript",
  "aula-voice-g2p",
  "aula-voice-tts",
+ "aula-voices",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -643,6 +664,7 @@ dependencies = [
  "aula-sound",
  "aula-speech",
  "aula-timing",
+ "aula-voices",
  "cached-dag",
  "cap-std",
  "futures-util",
@@ -712,7 +734,7 @@ dependencies = [
  "aula-media",
  "aula-sound",
  "aula-typescript",
- "aula-voice-tts",
+ "aula-voices",
  "base64 0.23.1",
  "serde",
  "serde_json",
@@ -734,14 +756,15 @@ dependencies = [
 name = "aula-speech"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
  "aula-narration",
  "aula-results",
  "aula-script",
- "aula-site",
  "aula-voice-g2p",
  "aula-voice-tts",
+ "aula-voices",
  "cached-dag",
 ]
 
@@ -810,6 +833,18 @@ dependencies = [
  "serde_json",
  "unicode-general-category",
  "unicode-normalization",
+]
+
+[[package]]
+name = "aula-voices"
+version = "0.1.0"
+dependencies = [
+ "aula-cdn",
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-voice-tts",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]

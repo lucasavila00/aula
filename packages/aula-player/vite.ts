@@ -17,6 +17,7 @@ import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-engine/contract";
+import { NOTICE_FILES } from "aula-engine/built-files";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
 import { faviconHref } from "aula-ui/mark";
@@ -332,21 +333,11 @@ function npmFolder(): Plugin {
  * (#1603), next to `LICENSES` (the packages that the build inlines), in the folder `NOTICES`: the
  * engine component (Skia PathOps, the fonts) and the Rust crates of the wasm. Each name has a hash (`npmFolder`). */
 function thirdPartyNotices(): Plugin {
-  const notices: Record<string, string> = {
-    "aula-spoken-NOTICE.txt": here("../../crates/aula-spoken/NOTICE"),
-    "aula-voice-g2p-NOTICE.txt": here("../../crates/aula-voice-g2p/NOTICE"),
-    "skia-pathops-NOTICE.txt": here("../../crates/aula-mobject/NOTICE-skia"),
-    "fonts-OFL-NunitoSans.txt": here("../../crates/aula-mobject/fonts/OFL.txt"),
-    "fonts-OFL-JetBrainsMono.txt": here("../../crates/aula-mobject/fonts/OFL-JetBrainsMono.txt"),
-    "fonts-OFL-NotoSans.txt": here("../../crates/aula-mobject/fonts/OFL-NotoSans.txt"),
-    // The Rust crates of the engine wasm (aula-engine/scripts/rust-licenses.ts).
-    "rust-crates-LICENSES.txt": here("../aula-engine/src/generated/rust-crates-LICENSES.txt"),
-  };
   return {
     name: "aula-third-party-notices",
     apply: "build",
     generateBundle() {
-      for (const [name, from] of Object.entries(notices)) {
+      for (const [name, from] of Object.entries(NOTICE_FILES)) {
         this.emitFile({ type: "asset", fileName: `${NOTICES}/${name}`, source: readFileSync(from) });
       }
     },

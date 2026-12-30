@@ -1,9 +1,7 @@
 //! The files of a site of `aula build`: every file of a site and
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
-//! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the one registry of the narration languages and
-//! of the voices (`catalog`), the text models (`text_models`) and the music stem library (`stems`):
-//! a site lists them, and each hosted file is pinned there. It checks the link ids of the videos (`link_id`). It diffs the snapshots
+//! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files that a site has and the place of each. It also has the music stem library (`stems`). It checks the link ids of the videos (`link_id`). It diffs the snapshots
 //! of two builds (`snapshot`), for aula-cloud. It has the modules of a project with the
 //! rules of its imports (`modules`). TypeScript has the types of a site and of the modules from this crate (`src/bin/typescript.rs`).
 //!
@@ -13,13 +11,10 @@
 //! none. It also plans the load of a project (`project`), reads the folder of an earlier
 //! site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The `localId` of a video or the `id` of a playlist is percent-encoded
-//! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A hosted
-//! file (a weight file of a voice, a stem of the music) is at
-//! `<origin>/aula-cdn/<key>` on its origin (`key` is `<prefix><name>-<hash>.<ext>`), so its URL never
-//! changes and a copy kept by its URL cannot be old. Each file of aula's host is a row of the
-//! manifest of `aula-cdn`, which has the origin of the host. No drawing code.
+//! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A page loads
+//! the files of the live voice of its language (`aula-voices`) and the stems of its videos: `aula-cdn` gives the
+//! URL of each. No drawing code.
 
-pub mod catalog;
 mod code;
 mod files;
 pub mod link_id;
@@ -32,9 +27,8 @@ mod site_list;
 pub mod snapshot;
 mod sounds;
 pub mod stems;
-pub mod text_models;
-mod voices;
 
+use aula_cdn::{HostedFile, SITE_CDN, hosted_file};
 use aula_contract::PinnedFile;
 pub use code::{BundledContent, BundledFile, NamedFile, named_files};
 pub use files::{
@@ -42,73 +36,8 @@ pub use files::{
     VIDEO_PAGE_MARK, View, content_type, escape_html, site_files,
 };
 pub use out::SiteRemoval;
-use serde::Serialize;
 pub use site_list::SiteList;
 pub use sounds::{SOUNDS_ID, SoundFile, SoundList, sounds_page};
-use ts_rs::TS;
-
-/// The folder of the copies of the CDN files in a site (`aula build --copy-cdn`). A copy is at
-/// `aula-cdn/<key>`.
-pub const SITE_CDN: &str = "aula-cdn/";
-
-/// The folder of the hosted files in the asset cache.
-pub const CDN_FOLDER: &str = "cdn/";
-
-/// A hosted file where it is loaded from: `path` is `cdn/<sha256>/<name>` (its place in the asset
-/// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
-/// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
-/// it at `aula-cdn/<key>`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-pub struct HostedFile {
-    /// `cdn/<sha256>/<name>`.
-    pub path: String,
-    /// `<origin>/aula-cdn/<key>`.
-    pub url: String,
-    /// Its key on aula's host (ADR 38): `<prefix><name>`.
-    pub key: String,
-    /// Its size in bytes.
-    pub bytes: u32,
-    /// Its SHA-256, in hex.
-    pub sha256: String,
-}
-
-/// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file: `origin` is the `cloud`
-/// (the `cloud` field of `aula.json`) when one is given, else the origin of `file.host`; `key` is
-/// `<prefix><name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
-/// aula-cloud install gets a file that it does not have from the same path on aula's host.
-pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
-    let host_path = host_path(&file.host);
-    let in_origin = host_path.strip_prefix('/').unwrap_or(host_path);
-    let prefix = in_origin.strip_prefix(SITE_CDN).unwrap_or(in_origin);
-    let key = format!("{prefix}{}", file.name);
-    let origin = cloud.unwrap_or_else(|| host_origin(&file.host));
-    HostedFile {
-        url: format!("{origin}/{SITE_CDN}{key}"),
-        key,
-        path: format!("{CDN_FOLDER}{}/{}", file.sha256, file.name),
-        bytes: file.bytes,
-        sha256: file.sha256.clone(),
-    }
-}
-
-/// The origin of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
-/// `https://assets.example`).
-fn host_origin(host: &str) -> &str {
-    match host.split_once("://") {
-        Some((scheme, rest)) => {
-            let end = rest.find('/').unwrap_or(rest.len());
-            &host[..scheme.len() + "://".len() + end]
-        }
-        None => host.find('/').map_or(host, |at| &host[..at]),
-    }
-}
-
-/// The path of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
-/// `/aula-cdn/aula-ost/stems/`).
-fn host_path(host: &str) -> &str {
-    let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
-    rest.find('/').map_or("/", |at| &rest[at..])
-}
 
 /// What a site is made with besides its videos: the ids of the
 /// playlists that have a page, the hosted files that the page can load, and whether the page loads
