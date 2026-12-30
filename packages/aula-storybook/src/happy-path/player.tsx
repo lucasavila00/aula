@@ -3,7 +3,7 @@
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
 
-import { MODE_FRAME, type PlayerMessage } from "aula-contract";
+import { type AfterVideo, MODE_FRAME, type NextVideo, type PlayerMessage, readStart, START_ID } from "aula-contract";
 
 import { sendAfter, sendTakes } from "aula-cloud-client/player-messages";
 import { SETTINGS } from "@beff/aula-player/settings";
@@ -77,6 +77,16 @@ async function openRows(page: Document, rows: readonly string[]): Promise<void> 
   }
 }
 
+/** The video `localId` as the next one: its page has what the player reads of it. */
+async function nextVideo(localId: string): Promise<NextVideo> {
+  const link = new URL(`${localId}/index.html`, SITE).href;
+  const page = new DOMParser().parseFromString(await (await fetch(link)).text(), "text/html");
+  const start = readStart(page.getElementById(START_ID)?.textContent ?? "");
+  if ("refused" in start) throw new Error(start.refused);
+  const { files, player } = start.value;
+  return { title: player.title, link, files, player };
+}
+
 /** Seeks to the end and plays it. */
 async function playEnd(page: Document): Promise<void> {
   await seekFar(page, Number.MAX_SAFE_INTEGER);
@@ -87,8 +97,8 @@ async function playEnd(page: Document): Promise<void> {
 interface MomentPage {
   readonly folder: string;
   readonly site?: string | null | undefined;
-  /** Sends more messages of the web app, when the frame loads. */
-  readonly sends?: ((frame: HTMLIFrameElement) => void) | null | undefined;
+  /** What comes after the video: the web app sends it when the frame loads. */
+  readonly after?: (() => Promise<AfterVideo<NextVideo>>) | null | undefined;
   readonly show?: ((page: Document) => Promise<void>) | null | undefined;
 }
 
@@ -120,12 +130,13 @@ const MOMENTS = {
   info: inVideo((page) => openRows(page, ["advanced", "info"])),
   article: { folder: `${VIDEO}article/` },
   slides: { folder: `${VIDEO}slides/` },
-  end: { ...inVideo(playEnd), site: LISTS },
+  end: {
+    ...inVideo(playEnd),
+    after: async () => ({ type: "video", number: 2, next: await nextVideo("bank-reserves") }),
+  },
   endOfPlaylist: {
     ...inVideo(playEnd),
-    sends: (frame) => {
-      sendAfter(frame, { type: "end", playlist: "How Banks Work" });
-    },
+    after: () => Promise.resolve({ type: "end", playlist: "How banks work" }),
   },
 } satisfies Record<string, MomentPage>;
 
@@ -137,14 +148,14 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
     localStorage.setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
-    const { folder, site, sends, show }: MomentPage = MOMENTS[moment];
+    const { folder, site, after, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       // The page of the video shows this story in its frame: it gets the voice, as from the player of aula-cloud.
       const voice: PlayerMessage = { type: "aula-narrator", narrator: NARRATOR };
       parent.postMessage(voice, "*");
       // As the web app does for a published video: the player shows the button **New issue**.
       sendTakes(frame, "issue");
-      sends?.(frame);
+      if (after != null) sendAfter(frame, await after());
       const page = frame.contentDocument;
       if (page != null) await show?.(page);
     };
