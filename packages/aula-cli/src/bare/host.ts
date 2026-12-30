@@ -18,6 +18,8 @@ interface Project {
     line: number,
     column: number,
   ) => readonly [file: string, line: number, column: number] | null | undefined;
+  /** The line and the column of the default export of the module `file`. Null for a module with none. */
+  readonly defaultExport: (file: string) => readonly [line: number, column: number] | null | undefined;
   /** Whether the project has the file `path`, from the folder of its `aula.json`. */
   readonly exists: (path: string) => boolean;
   /** The size of the picture, the clip or the font `file`, or null when no import names it. */

@@ -292,6 +292,7 @@ pub fn object<'s>(scope: &mut v8::PinScope<'s, '_>) -> v8::Local<'s, v8::Object>
     method(scope, project, "load", load);
     method(scope, project, "name", name);
     method(scope, project, "place", place);
+    method(scope, project, "defaultExport", default_export);
     method(scope, project, "exists", exists);
     method(scope, project, "mediaSize", media_size);
     method(scope, project, "readMedia", read_media);
@@ -339,6 +340,14 @@ fn place(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
         let (line, col) = project.graph.original(id, (line, col)).unwrap_or((line, col));
         (id.as_str(), line, col)
     });
+    answer(scope, given, &place);
+}
+
+/// `project.defaultExport(file)`: the line and the column of the default export of a module of the project, or null.
+fn default_export(scope: Scope<'_, '_, '_>, args: Args<'_>, given: Return<'_>) {
+    let Some(file) = text(scope, &args, 0) else { return };
+    let Some(project) = opened(scope) else { return };
+    let place = project.graph.known(&file).and_then(|id| project.graph.default_export(&id));
     answer(scope, given, &place);
 }
 

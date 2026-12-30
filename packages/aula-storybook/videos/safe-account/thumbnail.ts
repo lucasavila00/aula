@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
 import { BLUE, GREY, INK, PAPER } from "../shared/first-week-colors.ts";
 import { box, path } from "../shared/drawings.ts";
@@ -30,4 +30,4 @@ const padlock = () =>
     ...[-5.6, -4.3, -3, 3, 4.3, 5.6].map((x) => m.Dot([x, -0.7], { radius: 0.3, color: GREY })),
   );
 
-export default AulaThumbnail(padlock);
+export default AulaDrawing(padlock);

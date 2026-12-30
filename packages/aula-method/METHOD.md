@@ -89,7 +89,7 @@ Draw all of them in one picture with [`aula draw`](reference/cli.md#draw), in ea
 ```ts
 // bikes/asset-examples.ts
 // Yellow is light. Grey is a thing that no one uses.
-import { m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import {
   // From the side, with two wheels. 3 to 0.7.
   bicycle,
@@ -97,7 +97,7 @@ import {
   lamp,
 } from "./assets.ts";
 
-export default () => m.VGroup(bicycle(3), bicycle(0.7), lamp(false), lamp(true)).arrange(m.RIGHT);
+export default AulaDrawing(() => m.VGroup(bicycle(3), bicycle(0.7), lamp(false), lamp(true)).arrange(m.RIGHT));
 ```
 
 ```sh
@@ -256,7 +256,7 @@ The skill uses seven commands, each with one job.
 | `aula timeline` | **The view of the agent**: read the video here. The title, each chapter file, metaphor and ambient motion, each paragraph with its notes, each `say` and move with its line, its second and its note, the findings (with the [warnings](#the-warnings)) and the notes under their items, the pace, the start of each chapter, the length of the video, and the count line `<name>: N errors, M warnings, T open moves, N notes`. |
 | `aula check` | **The gate**: the same findings as `timeline`, with no items, and an error for each open move. Then the count line for each video that is not clean, and the totals of the project. It runs on every video (with `--video <id>`, only on that video): use it for "is it complete and clean?" and in CI, when each move has its function. With chapters, it runs only those chapters, prints only their findings, and the count line counts only those chapters. A note is a finding with the severity `note`: it does not change the exit code. `--json` prints it all as one JSON object. `warningsAreErrors` in `aula.json` applies here ([Exit codes](reference/cli.md#exit-codes)). |
 | `aula preview` | **The pictures**, for the image tool: for each chapter, a folder with one still for each move (its end state, just before the next move, named by its line: `stills/L0131.png`), one frame each 0.5 seconds and contact sheets. An error stops it. It prints one line for each chapter folder, the thumbnail and the count line, not the findings. |
-| `aula draw <file.png>` | **One object alone**, for the image tool: code on stdin gives an icon or a component, and the command draws it in a full frame. |
+| `aula draw <file.png>` | **One object alone**, for the image tool: an [`AulaDrawing`](reference/api.md#a-drawing) on stdin gives an icon or a component, and the command draws it in a full frame. |
 | `aula speak <out>` | **The sounds of the narration**, for the person: a file of each sentence of a video, or of a phrase, and a page that plays them. |
 | `aula music` | **The music**: the tracks and what each one is good for. With `<out>`, a file of each one for the person, and a page that plays them. |
 | `aula build <out>` | **For the person only**: a site that plays each video of the project, in the order of its playlists, with its narration. The person watches and listens here. The agent serves the folder, gives the person the link, and does not use it to check. After an edit, the agent builds again and tells the person to reload the page. When the person cannot open an address of the agent's machine, give the MP4 of `aula export` instead (refer to [Watch](#watch)). |

@@ -16,8 +16,8 @@ const newCache = await cachesWith("en", "pt-BR", "es");
 const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
   "aula.json": aulaJson({ video: { title: "One", ...videoIn(".", "chapter.ts") } }, { language }),
   "theme.ts": "export default {};",
-  "thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
-export default AulaThumbnail(() => m.Square());`,
+  "thumbnail.ts": `import { AulaDrawing, m } from "@beff/aula";
+export default AulaDrawing(() => m.Square());`,
   "chapter.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", ambientMotion: "off",
   timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},

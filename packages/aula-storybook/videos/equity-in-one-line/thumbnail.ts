@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 const equityFormula = () =>
@@ -7,4 +7,4 @@ const equityFormula = () =>
     texToColorMap: { "\\text{equity}": kit.EQUITY, "\\text{assets}": kit.ASSET, "\\text{debts}": kit.LIAB },
   });
 
-export default AulaThumbnail(equityFormula);
+export default AulaDrawing(equityFormula);

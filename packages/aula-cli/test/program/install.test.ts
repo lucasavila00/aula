@@ -217,8 +217,8 @@ test.skipIf(AS_ROOT).each(CLOSED)("install in $name", { tags: ["program"], timeo
 
 /** The thumbnail and the chapter of a video, as in the reference of `@beff/aula-method`. */
 const VIDEO = {
-  "a-circle/thumbnail.ts": `import { AulaThumbnail, m } from "@beff/aula";
-export default AulaThumbnail((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
+  "a-circle/thumbnail.ts": `import { AulaDrawing, m } from "@beff/aula";
+export default AulaDrawing((theme) => m.Circle({ radius: 2, color: theme.picture.accent }));
 `,
   "a-circle/the-circle.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
 export default AulaChapter({

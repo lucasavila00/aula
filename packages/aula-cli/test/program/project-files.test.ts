@@ -36,10 +36,10 @@ test(
       "aula.json": aulaJson(inFolders(["one"]), {}),
       "theme.ts": 'export { two } from "../two/index.ts";\nexport default {};\n',
       "one/thumbnail.ts": `import photo from "../../pictures/photo.svg";
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { names } from "../names.ts";
 export const used = names;
-export default AulaThumbnail(() => m.Image(photo));
+export default AulaDrawing(() => m.Image(photo));
 `,
       "names.ts": 'export { gone as names } from "../gone.ts";\n',
       // These files import more files out of the folder: only the import of the project has an error.

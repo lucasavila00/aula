@@ -7,7 +7,7 @@ import { aula, NO_PROGRAMS, type Ran, temporary, writeFiles } from "./run.ts";
 
 /** A thumbnail module, with `head` before it. */
 export const thumbnailWith = (head: string): string =>
-  `${head}\nimport { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n`;
+  `${head}\nimport { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n`;
 
 /** Writes a thumbnail module for each video of the files `aula.json` of `files` that has none. */
 async function writeThumbnails(cwd: string, files: Readonly<Record<string, string>>): Promise<void> {

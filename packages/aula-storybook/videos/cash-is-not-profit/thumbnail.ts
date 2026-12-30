@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 import { label, path } from "../shared/drawings.ts";
@@ -41,4 +41,4 @@ const cashFlow = () =>
     label("cash", [5.3, -1.8], kit.CASH, 48),
   );
 
-export default AulaThumbnail(cashFlow);
+export default AulaDrawing(cashFlow);

@@ -22,7 +22,7 @@ import {
   placed,
 } from "./engine.ts";
 import { card } from "./card.ts";
-import { type AulaThumbnail, drawThumbnail } from "./thumbnail.ts";
+import { type AulaDrawing, drawDrawing } from "./drawing.ts";
 import type { ResolvedVideo } from "./video.ts";
 import { type Theme, theme as defaultTheme } from "./theme.ts";
 import {
@@ -241,7 +241,7 @@ function sceneSlot(project: FontProject, host: Host): ChapterSlot {
   };
 }
 
-/** The start of each run of the code of a video: a pass of a chapter or of the title card, a thumbnail, a construct. It sets the
+/** The start of each run of the code of a video: a pass of a chapter or of the title card, a drawing, a construct. It sets the
  * files (`slot`), the fonts of `project`, the run and the random numbers, and runs `f`. At its end, also after an error,
  * the engine frees the objects of the run, and has the fonts of no project. */
 function started<T>(project: FontProject, slot: ChapterSlot, host: Host, f: () => T): T {
@@ -369,20 +369,20 @@ export function checkLexicon(
   );
 }
 
-/** Draws `thumbnail` for the theme and the language of `video`, with
+/** Draws `drawing` for the theme and the language of `look`, with
  * the font files of the theme: the scene of one frame. */
-export function renderThumbnail(
-  video: Pick<ResolvedVideo, "theme" | "language">,
-  thumbnail: AulaThumbnail,
+export function renderDrawing(
+  look: Pick<ResolvedVideo, "theme" | "language">,
+  drawing: AulaDrawing,
   options: ReadOptions,
 ): ChapterResult<SceneRun> {
   const host = options.host ?? stackHost(currentRun().capabilities);
-  // The thumbnail runs as the title card of a video with no chapter, at the `AulaThumbnail` call:
+  // The drawing runs as the title card of a video with no chapter, at the `AulaDrawing` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
-  const { file, line, col } = definedAt(thumbnail, host);
-  const project = { theme: video.theme, language: video.language, place: { file, line, col }, chapters: [] };
+  const { file, line, col } = definedAt(drawing, host);
+  const project = { theme: look.theme, language: look.language, place: { file, line, col }, chapters: [] };
   const slot = projectSlot(project, 0, host);
-  return attempt(project, slot, host, {}, () => drawThumbnail(thumbnail, video.theme, slot));
+  return attempt(project, slot, host, {}, () => drawDrawing(drawing, look.theme, slot));
 }
 
 /** The default card of `project` with the text of an example: the title card, then the card of a chapter. A build has the

@@ -24,7 +24,7 @@ function run(
   return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr };
 }
 
-const THUMBNAIL = 'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n';
+const THUMBNAIL = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n';
 /** A project with one video whose chapter has the rule of `theme`. */
 async function projectWithChapter(theme: string, chapter: string): Promise<string> {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "aula-short-output-"));

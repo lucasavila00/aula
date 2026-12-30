@@ -1,11 +1,11 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { engine } from "example-kit/chapter-video";
 import { panel } from "example-kit/request-video";
 
 import { tree } from "./assets.ts";
 
 /** The engine of From Chapter Module to Video, open: the tree is in its window, and the picture comes out of it. */
-export default AulaThumbnail(() => {
+export default AulaDrawing(() => {
   const machine = engine(7.4);
   const held = tree(0.72).moveTo(machine.window.getCenter());
   return m

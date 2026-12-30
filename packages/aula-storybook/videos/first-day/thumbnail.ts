@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
 import { GREEN, GREY, INK } from "../shared/first-week-colors.ts";
 import { box, path } from "../shared/drawings.ts";
@@ -32,4 +32,4 @@ const checklist = () =>
     ]),
   );
 
-export default AulaThumbnail(checklist);
+export default AulaDrawing(checklist);

@@ -6,7 +6,7 @@
 //
 //   cd projects/en
 //   pnpm aula draw /tmp/objects.png < ../../examples/example-kit/request-video/asset-examples.ts
-import { m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 
 import {
   // What a person or an agent asks. The thing that it asks about is in it. 2 to 0.8.
@@ -61,7 +61,7 @@ const row = (y: number, ...items: m.Mobject[]) =>
     .arrange(m.RIGHT, { buff: 0.35 })
     .moveTo([0, y]);
 
-export default () =>
+export default AulaDrawing(() =>
   m.VGroup(
     row(3, person(1.6), bubble(moon(0.8)), robot(1.6), magnifier(1.1), page(1.6), plan(1.7), laptop(2.6)),
     row(
@@ -100,4 +100,5 @@ export default () =>
       words(1.4),
     ),
     steps(["Sources", "Plan", "Objects", "Script", "Animation"]).scale(0.75).moveTo([0, -3]),
-  );
+  ),
+);

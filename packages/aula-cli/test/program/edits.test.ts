@@ -131,12 +131,12 @@ const FILES: Readonly<Record<string, string>> = {
   "later/thumbnail.ts": thumbnailWith(""),
   "later/one.ts": CHAPTER,
   // Nothing uses these, and they are always broken.
-  "sketch.ts": "export default () => m.Square(",
+  "sketch.ts": "export default AulaDrawing(() => m.Square(",
   "draft/one.test.ts": 'const a: string = 1;\nimport "./gone.ts";\n',
   "tsconfig.json": '{ "compilerOptions": ',
 };
 
-const SKETCH = 'import { m } from "@beff/aula";\nexport default () => m.Square();\n';
+const SKETCH = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Square());\n';
 
 /** What changes in a project: the new text of each file, or null for a file that is not there. */
 type Edit = Readonly<Record<string, string | null | undefined>>;
@@ -236,7 +236,7 @@ const CASES: readonly Case[] = [
     "the picture of a thumbnail is cut short",
     {
       "draft/photo.svg": "<svg",
-      "draft/thumbnail.ts": `import photo from "./photo.svg";\nimport { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Image(photo));\n`,
+      "draft/thumbnail.ts": `import photo from "./photo.svg";\nimport { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Image(photo));\n`,
     },
     THUMBNAIL,
   ],

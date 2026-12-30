@@ -14,7 +14,7 @@ import {
   type PreviewDrawn,
   type SceneDrawn,
   type SceneFile,
-  type ThumbnailDrawn,
+  type DrawingAnswer,
 } from "aula-engine";
 
 /** What a step on a chapter gives, and its files. */
@@ -30,14 +30,14 @@ const sceneBytes = ({ bytes, pictures }: SceneFile): { pictures: string[]; bytes
   bytes: [bytes, ...pictures.map((picture) => picture.bytes)],
 });
 
-/** What the drawing of a thumbnail gives, and its files as those of `sceneBytes`. */
-export interface ThumbnailMade {
-  value: ThumbnailDrawn;
+/** What the drawing of an `AulaDrawing` gives, and its files as those of `sceneBytes`. */
+export interface DrawingMade {
+  value: DrawingAnswer;
   bytes?: Uint8Array[] | null | undefined;
 }
 
-/** The answer for `scene`, the drawing of a thumbnail. */
-export function drawnThumbnail(scene: Either<Diagnostic[], SceneFile>): ThumbnailMade {
+/** The answer for `scene`, the drawing of an `AulaDrawing`. */
+export function drawingAnswer(scene: Either<Diagnostic[], SceneFile>): DrawingMade {
   if (scene._tag === "Left") return { value: { diagnostics: scene.left, pictures: [] } };
   const { pictures, bytes } = sceneBytes(scene.right);
   return { value: { diagnostics: [], pictures }, bytes };

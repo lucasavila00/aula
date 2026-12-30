@@ -4,7 +4,7 @@
 use aula_check::project::ProjectFacts;
 use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
-    ListedVideo, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn, ThumbnailDrawn,
+    DrawingAnswer, ListedVideo, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn,
 };
 use aula_check::types::ChapterDrawn;
 use aula_typescript::File;
@@ -15,7 +15,7 @@ fn main() {
     file.add::<ProjectStep<'static>>();
     file.add::<ListedVideo>();
     file.add::<LoadedVideo>();
-    file.add::<ThumbnailDrawn>();
+    file.add::<DrawingAnswer>();
     file.add::<RuleFindings>();
     file.add::<ChapterDrawn>();
     file.add::<PreviewDrawn>();

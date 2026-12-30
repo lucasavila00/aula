@@ -8,7 +8,7 @@
 //
 //   cd projects/en/from-chapter-module-to-video
 //   pnpm aula draw /tmp/objects.png --project .. < asset-examples.ts
-import { m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import {
   // A dark sheet with rows of teal words and amber tiles of code, one tile below its words. The tiles are dim while
   // nothing runs them. 5 to 0.9.
@@ -68,7 +68,7 @@ show\`the Moon moves\`\`50%\`((s) => {
 const MOON = EXAMPLE.moon.signs;
 const STARTS = EXAMPLE.starts;
 
-export default () => {
+export default AulaDrawing(() => {
   const holds = engine(2.2);
   const kept = m.VGroup(holds, moon(0.7).moveTo(holds.window.getCenter()));
   return m.VGroup(
@@ -106,4 +106,4 @@ export default () => {
       panel(1.4),
     ),
   );
-};
+});

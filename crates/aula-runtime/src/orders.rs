@@ -127,8 +127,8 @@ fn project(folder: &Path) {
         fs::create_dir(folder.join(video)).expect("a new folder");
         write(
             &format!("{video}/thumbnail.ts"),
-            r#"import { AulaThumbnail, m } from "@beff/aula";
-export default AulaThumbnail(() => m.Dot(m.ORIGIN, { radius: 1 }));
+            r#"import { AulaDrawing, m } from "@beff/aula";
+export default AulaDrawing(() => m.Dot(m.ORIGIN, { radius: 1 }));
 "#,
         );
         let chapter = r#"import { m, AulaChapter, say, show, paragraph } from "@beff/aula";

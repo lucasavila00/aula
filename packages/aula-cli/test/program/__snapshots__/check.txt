@@ -88,8 +88,8 @@ aula.json
   110:20 error[lexicon-key]: lexicon: the key "two words" is not one word
          fix: write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`
 bad-lexicon/thumbnail.ts
-  4:16 error[thumbnail-invalid]: the function of the thumbnail does not give a mobject
-       fix: give one mobject: m.VGroup(a, b) for more
+  4:16 error[drawing-invalid]: the function of the drawing does not give an object of m
+       fix: write `export default AulaDrawing((theme) => m.Circle())`: its function gives one object of m, and m.VGroup(a, b) for more
 bad-lexicon: 2 errors, 0 warnings, 0 notes
 open/move.ts
   8:52 error[show-open-move]: show: the move "a square fades in" has no animation yet

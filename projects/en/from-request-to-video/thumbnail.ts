@@ -1,4 +1,4 @@
-import { AulaThumbnail } from "@beff/aula";
+import { AulaDrawing } from "@beff/aula";
 import { thumbnail } from "example-kit/request-video";
 
-export default AulaThumbnail(thumbnail);
+export default AulaDrawing(thumbnail);

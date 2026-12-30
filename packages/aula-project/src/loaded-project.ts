@@ -48,8 +48,8 @@ async function themePartOf(
   return { _tag: "Right", right: { file: name, part: exported } };
 }
 
-/** The module `file` of a chapter or a thumbnail, which loads later. */
-const partOf = (file: string, load: LoadModule): Engine.VideoPart => ({
+/** The module `file` of a chapter or a drawing, which loads later. */
+export const partOf = (file: string, load: LoadModule): Engine.VideoPart => ({
   file,
   load: async (): Promise<unknown> => await load(file),
 });

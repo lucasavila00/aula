@@ -278,7 +278,7 @@ pub const COMMANDS: &[CommandRow] = &[
         repeated: &[],
         required: &[],
         summary: "One picture from a few lines of code on stdin: an icon or a component alone.",
-        description: "One picture from a few lines of code on stdin: an icon or a component alone, before a chapter uses it. The code is a module whose default export is a function that gives one object: export default () => m.Circle(). m comes from @beff/aula, and a path in an import starts at the current folder. The picture is a full frame with the theme of the project. The command prints the path of the picture, and writes no other file. It needs no video. For example: aula draw scale.png < sketch.ts.",
+        description: "One picture from a few lines of code on stdin: an icon or a component alone, before a chapter uses it. The code is a module whose default export is an AulaDrawing, as a thumbnail: export default AulaDrawing((theme) => m.Circle()). AulaDrawing and m come from @beff/aula, and a path in an import starts at the current folder. The picture is a full frame with the theme of the project. The command prints the path of the picture, and writes no other file. It needs no video. For example: aula draw scale.png < sketch.ts.",
     },
     CommandRow {
         name: CommandName::Export,

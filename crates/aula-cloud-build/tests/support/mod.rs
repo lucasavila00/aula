@@ -160,7 +160,7 @@ pub fn project(cloud: Option<&str>) -> BTreeMap<String, String> {
         ("theme.ts", if cloud.is_some() { theme } else { "export default {};" }.to_owned()),
         (
             "thumbnail.ts",
-            "import { AulaThumbnail, m } from \"@beff/aula\";\nexport default AulaThumbnail(() => m.Circle());"
+            "import { AulaDrawing, m } from \"@beff/aula\";\nexport default AulaDrawing(() => m.Circle());"
                 .to_owned(),
         ),
         ("video-theme.ts", video_theme("")),

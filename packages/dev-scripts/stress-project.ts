@@ -30,7 +30,7 @@ export async function writeStress(folder: string, chapters: readonly StressChapt
   await write("theme.ts", "export default {};\n");
   await write(
     "thumbnail.ts",
-    'import { AulaThumbnail, m } from "@beff/aula";\nexport default AulaThumbnail(() => m.Circle());\n',
+    'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n',
   );
   for (const [i, { name, place }] of chapters.entries())
     await write(

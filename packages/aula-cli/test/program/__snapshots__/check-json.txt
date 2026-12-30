@@ -419,15 +419,15 @@
     {
       "localId": "bad-lexicon",
       "severity": "error",
-      "code": "thumbnail-invalid",
-      "message": "the function of the thumbnail does not give a mobject",
+      "code": "drawing-invalid",
+      "message": "the function of the drawing does not give an object of m",
       "location": {
         "file": "bad-lexicon/thumbnail.ts",
         "line": 4,
         "col": 16
       },
       "stack": [],
-      "hint": "give one mobject: m.VGroup(a, b) for more",
+      "hint": "write `export default AulaDrawing((theme) => m.Circle())`: its function gives one object of m, and m.VGroup(a, b) for more",
       "related": []
     },
     {

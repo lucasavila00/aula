@@ -158,26 +158,34 @@ test("preview draws the image of a thumbnail", { tags: ["program"], timeout: 10_
     expect.stringMatching(/^thumbnail\.ts\n {2}5:\d+ error\[asset-file\]: m\.Image: "pictures\/diagram\.svg" /),
     0,
   ]);
+
+  await writeFiles(cwd, {
+    "thumbnail.ts": 'import { m } from "@beff/aula";\n\nexport default () => m.Circle();\n',
+  });
+  expect((await preview()).stdout).toBe(`thumbnail.ts
+  3:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
+      fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+`);
 });
 
 test(
   "draw writes the picture of the object that the code on stdin gives",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    await using files = await pictures('export default { picture: { background: "#204060" } };\n');
+    await using files = await pictures('export default { picture: { background: "#204060", accent: "#ff0000" } };\n');
     const { cwd, out } = files;
     const before = await fs.readdir(cwd, { recursive: true });
     const draw = (lines: readonly string[]) => files.run(["draw", path.join(out, "one.png")], lines.join("\n"));
     const imports = [
-      'import { m } from "@beff/aula";',
+      'import { AulaDrawing, m } from "@beff/aula";',
       'import diagram from "./pictures/diagram.svg";',
       'import { pipe } from "./shared/example-kit/flows.ts";',
     ];
 
     const drawn = await draw([
       ...imports,
-      "export default () =>",
-      '  m.VGroup(m.Image(diagram, { height: 5 }), pipe([-7, 3], [7, 3], "#ff0000", 40, 1));',
+      "export default AulaDrawing(() =>",
+      '  m.VGroup(m.Image(diagram, { height: 5 }), pipe([-7, 3], [7, 3], "#ff0000", 40, 1)));',
     ]);
     expect({ ...drawn, files: [...drawn.files.keys()] }).toEqual({
       code: 0,
@@ -193,10 +201,10 @@ test(
       [32, 64, 96],
     ]);
 
-    // A formula draws: the plus sign is in the middle of the picture.
+    // A formula draws, with a colour of the theme: the plus sign is in the middle of the picture.
     const formula = await draw([
-      'import { m } from "@beff/aula";',
-      'export default () => m.MathTex("+", { fontSize: 400, color: "#ff0000" });',
+      'import { AulaDrawing, m } from "@beff/aula";',
+      'export default AulaDrawing((theme) => m.MathTex("+", { fontSize: 400, color: theme.picture.accent }));',
     ]);
     expect([formula.code, formula.stderr]).toEqual([0, ""]);
     expect(pixel(formula.files.get("one.png"), 0.5, 0.5)).toEqual([255, 0, 0]);
@@ -204,11 +212,12 @@ test(
     // Each error is at its line of the code.
     const errors: string[] = [];
     for (const code of [
-      "export default () => m.Circle({ radios: 3 });",
-      "export default () => m.Circle(;",
-      "export default () => [m.Circle()];",
+      "export default AulaDrawing(() => m.Circle({ radios: 3 }));",
+      "export default AulaDrawing(() => m.Circle(;",
+      "// @ts-expect-error a drawing gives one object\nexport default AulaDrawing(() => [m.Circle()]);",
+      "export default () => m.Circle();",
       "export const circle = () => m.Circle();",
-      "export default () => import(`./${name}.ts`);",
+      "export default AulaDrawing(() => import(`./${name}.ts`));",
       "",
     ]) {
       const failed = await draw(code === "" ? [] : [...imports, code]);
@@ -217,21 +226,25 @@ test(
     }
     expect(errors.join("\n")).toMatchInlineSnapshot(`
       "<stdin>.ts
-        4:33 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'StyleOptions & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
+        4:45 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'StyleOptions & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
 
       <stdin>.ts
-        4:31 error[module-error]: Unexpected token
+        4:43 error[module-error]: Unexpected token
 
       <stdin>.ts
-        4:1 error[drawing-invalid]: the function does not give an object of m
-            fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
+        5:16 error[drawing-invalid]: the function of the drawing does not give an object of m
+             fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 
       <stdin>.ts
-        1:1 error[drawing-invalid]: the code has no default export
-            fix: write \`export default () => m.Circle()\`: a function that gives one object, and m.VGroup(a, b) for more
+        4:1 error[drawing-invalid]: the default export of the module is not an AulaDrawing
+            fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
 
       <stdin>.ts
-        4:29 error[import-dynamic]: \`import()\` loads a file while the code runs: aula must know all the files before
+        1 error[drawing-invalid]: the module has no default export
+          fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+
+      <stdin>.ts
+        4:41 error[import-dynamic]: \`import()\` loads a file while the code runs: aula must know all the files before
              fix: write an \`import\` statement at the top of the file
 
       error[wrong-argument]: there is no code on stdin
@@ -265,14 +278,11 @@ export default AulaChapter({
   ],
 });
 `,
-  "thumbnail.ts": `import { AulaThumbnail } from "@beff/aula";
+  "thumbnail.ts": `import { AulaDrawing } from "@beff/aula";
 import { object } from "./object.ts";
-export default AulaThumbnail(object);
+export default AulaDrawing(object);
 `,
 });
-
-/** The code of `aula draw` for the object of `drawnTwice`. */
-const DRAWING = 'export { object as default } from "./object.ts";';
 
 /** Words in the order of `shuffle`. */
 const SHUFFLED =
@@ -313,7 +323,8 @@ export default {
     const args = ["preview", out, "1", "thumbnail", "--video", "one", "--no-guides"];
     const preview = await files.run(args, "");
     expect(preview).toMatchObject({ code: 0, stderr: "" });
-    const drawing = await files.run(["draw", path.join(out, "one.png")], DRAWING);
+    const thumbnail = await fs.readFile(path.join(cwd, "thumbnail.ts"), "utf8");
+    const drawing = await files.run(["draw", path.join(out, "one.png")], thumbnail);
     expect(drawing).toMatchObject({ code: 0, stderr: "" });
 
     const still = [...preview.files].find(([file]) => /^chapter\/stills\/L\d+\.png$/.test(file))?.[1];
@@ -356,15 +367,16 @@ test(
       const { code, stdout, stderr } = await files.run(command, input);
       return { code, errors: `${stdout}${stderr}`.match(/^.*error\[.*?(?=\d)/gm) };
     };
+    const thumbnail = await fs.readFile(path.join(cwd, "thumbnail.ts"), "utf8");
     const over = "error[limit-scene]: this scene takes ";
     expect({
       chapter: await errors(["preview", out, "--video", "one", "1"], ""),
       thumbnail: await errors(["preview", out, "--video", "one", "thumbnail"], ""),
-      drawing: await errors(["draw", path.join(out, "one.png")], DRAWING),
+      drawing: await errors(["draw", path.join(out, "one.png")], thumbnail),
     }).toEqual({
       chapter: { code: 1, errors: [`  13:9 ${over}`] },
       thumbnail: { code: 1, errors: [`  3:16 ${over}`] },
-      drawing: { code: 1, errors: [`  1:17 ${over}`] },
+      drawing: { code: 1, errors: [`  3:16 ${over}`] },
     });
   },
 );

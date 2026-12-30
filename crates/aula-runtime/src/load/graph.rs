@@ -550,6 +550,14 @@ impl Graph {
         self.known(id).filter(|id| is_asset_file(id.as_str()))
     }
 
+    /// The place of the default export in the text of the module `id`. `None`: it has none.
+    pub fn default_export(&self, id: &FileId) -> Option<Place> {
+        match &self.file(id).ok()?.content {
+            Content::Module(Ok(module)) => module.default_export,
+            _ => None,
+        }
+    }
+
     /// The place in the file `id` of a place in its code. From 1. `None`: the code there is of no place in the file.
     pub fn original(&self, id: &FileId, (line, col): Place) -> Option<Place> {
         let file = self.file(id).ok()?;

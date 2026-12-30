@@ -1,9 +1,8 @@
-// The thumbnail of a video (#1642): the default export of its own module, `AulaThumbnail((theme) =>
-// mobject)`, drawn as one frame on the background of the theme of the video.
+// A drawing, `AulaDrawing((theme) => mobject)`: one frame on the background of the theme.
 import { expect, test } from "vitest";
 
 import { stackFrames } from "aula-engine";
-import { AulaThumbnail, renderThumbnail, videoRun } from "../src/index.ts";
+import { AulaDrawing, renderDrawing, videoRun } from "../src/index.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 
@@ -14,11 +13,11 @@ const host = { frames: (made: Error) => stackFrames(tested, made), name: (file: 
 
 const video = await resolvedVideo({});
 
-test("an error of the code of a thumbnail has the prefix of the thumbnail", async () => {
+test("an error of the code of a drawing is the error of the drawing", async () => {
   await using _run = await videoRun(await pageEngine());
-  const thumbnail = AulaThumbnail(() => {
+  const drawing = AulaDrawing(() => {
     throw new Error("no shape");
   });
-  const thrown = renderThumbnail(video, thumbnail, { host });
+  const thrown = renderDrawing(video, drawing, { host });
   expect(thrown.diagnostics.map((d) => d.message)).toEqual(["no shape"]);
 });

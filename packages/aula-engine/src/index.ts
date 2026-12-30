@@ -142,7 +142,7 @@ export type {
   RuleFindings,
   RulesStep,
   SceneDrawn,
-  ThumbnailDrawn,
+  DrawingAnswer,
 } from "./generated/check.ts";
 export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
 export type {

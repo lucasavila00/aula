@@ -45,6 +45,9 @@ export interface Host {
   media?: ((file: string) => MediaSource | undefined | null) | null | undefined;
   /** What the clips of `embed` are. A host with no clips gives none. */
   clips?: ClipSource | null | undefined;
+  /** The line and the column of the default export of the module `file`, or null when it has none. A host with no files gives
+   * none. */
+  defaultExport?: ((file: string) => readonly [line: number, col: number] | null | undefined) | null | undefined;
 }
 
 /** What the files of an `embed` are. The host reads them: no code gets the bytes of a clip. An error has no place. */

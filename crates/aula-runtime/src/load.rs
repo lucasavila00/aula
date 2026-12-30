@@ -44,6 +44,8 @@ pub struct Converted {
     pub code: String,
     /// The places of the code, in their order, each with its place in the file. From 0.
     map: Vec<(Place, Place)>,
+    /// The place of the statement of its default export. From 1. `None`: it has none, or it is JSON.
+    default_export: Option<Place>,
 }
 
 /// The error `message`, at `place` in the module `path`.
@@ -88,7 +90,7 @@ fn convert(
         })?;
         // As a part of the code, a key `__proto__` is another thing.
         let code = format!("export default JSON.parse({});\n", json!(text));
-        return Ok(Converted { code, map: Vec::new() });
+        return Ok(Converted { code, map: Vec::new(), default_export: None });
     }
     javascript(path, package, text, found)
 }
@@ -157,6 +159,11 @@ fn javascript(
     if let Some(one) = checked.diagnostics.errors().next() {
         return Err(failed(one));
     }
+    let default_export = parsed.module_record.as_ref().and_then(|record| {
+        let mut exports = record.local_export_entries.iter().chain(&record.indirect_export_entries);
+        let one = exports.find(|one| one.export_name.default_export_span().is_some())?;
+        Some(place_in(text, one.statement_span.start))
+    });
     let scoping = checked.semantic.into_scoping();
     let unknown = scoping.root_unresolved_references();
     if parsed.module_record.is_none_or(|one| !one.has_module_syntax)
@@ -192,7 +199,7 @@ fn javascript(
             ((one.get_dst_line(), one.get_dst_col()), (one.get_src_line(), one.get_src_col()))
         })
         .collect();
-    Ok(Converted { code: printed.code, map })
+    Ok(Converted { code: printed.code, map, default_export })
 }
 
 /// Removes the place of the template of each tagged template. V8 gives the place of the template to the frame of

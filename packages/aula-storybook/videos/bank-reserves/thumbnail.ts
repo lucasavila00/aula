@@ -1,4 +1,4 @@
-import { AulaThumbnail, m } from "@beff/aula";
+import { AulaDrawing, m } from "@beff/aula";
 import { kit } from "example-kit";
 
 import { box, label, path, person } from "../shared/drawings.ts";
@@ -22,4 +22,4 @@ const reserve = () =>
     ...[-5, 5].map((x) => person([x, -1.2], kit.LIAB, 5)),
   );
 
-export default AulaThumbnail(reserve);
+export default AulaDrawing(reserve);

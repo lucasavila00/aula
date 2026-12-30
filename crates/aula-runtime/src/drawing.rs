@@ -1,9 +1,9 @@
-//! `aula draw`: the picture of the object that the code on stdin gives. The code is a module of the project that is no
-//! file. One isolate runs it: the function `drawing` of the program gives its scene, and all the other work is here.
+//! `aula draw`: the picture of the `AulaDrawing` that the code on stdin gives. The code is a module of the project that is
+//! no file. One isolate runs it: the function `drawing` of the program gives its scene, and all the other work is here.
 
 use std::path::Path;
 
-use aula_check::steps::ThumbnailDrawn;
+use aula_check::steps::DrawingAnswer;
 use aula_command::Command;
 use aula_diagnostic::{Diagnostic, report};
 use aula_site::paths::resolve;
@@ -16,17 +16,12 @@ use crate::isolates::{Stepped, stepped};
 use crate::project;
 use crate::run::{State, call, load, string};
 
-/// What the program gets with the open project: the name of the module of the code, and its text.
+/// What the program gets: `DrawInput` of `aula-project`.
 #[derive(Serialize)]
 struct Input<'a> {
     project: &'a aula_site::project::RunProject,
-    code: Code<'a>,
-}
-
-#[derive(Serialize)]
-struct Code<'a> {
-    path: &'a str,
-    text: &'a str,
+    /// The name of the module of the code.
+    file: &'a str,
 }
 
 /// A picture, or why there is none.
@@ -85,20 +80,20 @@ fn draw(
         )));
     }
     let exports = load(scope, entry)?;
-    let project = match project::open(scope, folder, command, Some(text.clone())) {
+    let project = match project::open(scope, folder, command, Some(text)) {
         Ok(Ok(project)) => project,
         Ok(Err(problems)) => return Ok(Err(problems)),
         Err(failure) => return Ok(Err(problems(failure))),
     };
-    let path = project.start.last().ok_or("the project has the code")?.as_str();
-    let input = Input { project: &project.run, code: Code { path, text: &text } };
+    let file = project.start.last().ok_or("the project has the code")?.as_str();
+    let input = Input { project: &project.run, file };
     let input = serde_json::to_string(&input).map_err(|error| error.to_string())?;
     let input = string(scope, &input);
     let input = v8::json::parse(scope, input).ok_or("the input is JSON")?;
     let host = object(scope).into();
     let made = call(scope, exports, "drawing", &[input, host])?;
     let Stepped { value, bytes, .. } = stepped(scope, made)?;
-    let ThumbnailDrawn { diagnostics, pictures } =
+    let DrawingAnswer { diagnostics, pictures } =
         serde_json::from_slice(&value).map_err(|error| error.to_string())?;
     let scene = Scene::of(bytes, pictures).ok_or(diagnostics);
     Ok(scene.and_then(|scene| scene.first_frame().map_err(problems)))
