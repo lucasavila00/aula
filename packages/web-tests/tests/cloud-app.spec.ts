@@ -1848,8 +1848,8 @@ test("an archived project has no New comment, no Answer and no Settings, and the
   await expect(page.getByRole("menuitem", { name: "Answer" })).toHaveCount(0);
 
   await open("video");
-  await expect(main.getByRole("button", { name: "Download video" })).toBeVisible();
-  await expect(main.getByText("To write one")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download video" })).toBeVisible();
+  await expect(page.getByText("To write one")).toHaveCount(0);
 
   await open("run");
   await expect(main.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
@@ -1912,12 +1912,16 @@ test("a reader sees no button that only a writer can use", async ({ page }) => {
     for (const [path, title, button] of [
       ["active", "Run 457", "Stop"],
       ["stopped", "Run 457", "Retry download 123"],
-      ["video", videoIssues.title, "Download"],
     ] as const) {
       await page.goto(new URL(`/acme/${path}`, server.url).href);
       await expect(main.getByRole("heading", { name: title }).first()).toBeVisible();
       await expect(main.getByRole("button", { name: button, exact: true }), path).toHaveCount(count);
     }
+    // The bar has the button of the video, and the issues are below it.
+    await page.goto(new URL("/acme/video", server.url).href);
+    await expect(page.getByRole("region", { name: "Issues" }).getByText("Say it slowly.")).toBeVisible();
+    for (const name of ["Download video", /^More about the issue of /])
+      await expect(page.getByRole("button", { name }), String(name)).toHaveCount(count);
     // The menus of the playlists and of the videos ask an agent for a change, and that of an issue closes it.
     for (const [path, menus] of [
       ["project", /^More about the (playlist|video) /],
