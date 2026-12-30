@@ -104,7 +104,7 @@ When two changes meet, one of them fails, and the server does not try again. Use
 
 A build runs in the container of the git + build server.
 
-The speech server is another program, with its URL in the settings. It can be of any maker: it has [the API of aula](../contracts/speech-server.md), and it can call a provider that you pay. aula-cloud knows no provider and has no key of one.
+The speech server is another program, with its URL in the config. It can be of any maker: it has [the API of aula](../contracts/speech-server.md), and it can call a provider that you pay. aula-cloud knows no provider and has no key of one.
 
 Only the git + build server asks it, also for a [narration URL](65-two-access-levels.md#a-narration-url), and keeps each sound. So an install pays for a sentence one time.
 
@@ -112,7 +112,7 @@ The server gives the list of its voices and the sound of a sentence, and [aula f
 
 ## One language
 
-An install has one language, `videoLanguage` of its settings, for all its projects and voices. A company with videos in two languages has two installs.
+An install has one language, `videoLanguage` of its config, for all its projects and voices. A company with videos in two languages has two installs.
 
 - For now it can only be English: a server does not start with another value.
 - A build of a project in another language fails in its check, before a sentence is spoken.

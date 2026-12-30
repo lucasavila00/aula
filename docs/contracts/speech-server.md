@@ -4,7 +4,7 @@ aula speaks one voice for each language itself. Each other voice comes from a sp
 
 | Who uses it | Where the URL comes from |
 | --- | --- |
-| aula-cloud | The setting [`speechServers`](../cloud/install.md#the-settings), which can have more than one. aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
+| aula-cloud | [`speechServers`](../cloud/install.md#the-config-files) of the config, which can have more than one. aula-cloud is then [a speech server itself](#aula-cloud-is-a-speech-server) |
 | `aula export`, `aula speak` and `aula build --prebuilt` on the computer of a person | The option `--speech-server <url>` |
 
 [`kokoro-native-en`](https://github.com/lucasavila00/kokoro-native-en) is a speech server with British English voices. It costs nothing, and you can start your own server from its code. The server, its voices and its text model have [three licenses](https://github.com/lucasavila00/kokoro-native-en#licenses).
@@ -92,7 +92,7 @@ curl http://localhost:8080/speech -o speech.wav \
 - **aula asks again only after a `429` or a `202`.** After another answer, the provider can already have taken the money for the sentence.
 - With no `Retry-After`, aula asks again after 5 seconds.
 - aula waits for 5 minutes for an answer.
-- aula asks for some sentences at the same time: `limits.speechRequestsAtOnce` of [the settings of aula-cloud](../cloud/install.md#the-settings), or of [the computer](../../packages/aula-method/reference/cli.md#a-voice-that-is-not-of-aula).
+- aula asks for some sentences at the same time: `limits.speechRequestsAtOnce` of [the config of aula-cloud](../cloud/install.md#the-config-files), or of [the computer](../../packages/aula-method/reference/cli.md#a-voice-that-is-not-of-aula).
 - aula finds the times of the words, changes the sample rate and removes the silence at the start and the end. The server does none of this.
 
 ### The cost
@@ -146,8 +146,8 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 - aula-cloud speaks and keeps each sentence that it gets, also when the one who asked goes away. So a sentence that got a `202` can cost `0` at the next request: its cost is in the row of the first one.
 - Each other answer of the server to `POST /speech` goes back with its status, its text, its `Retry-After` and its `Speech-Cost-Dollars`. The text also has the name of the server. The status is `502` when the server gives no answer, and `404` when no list has the voice. [A voice of aula](#the-voices-of-aula) has its own answers.
 - Each answer has a row in [`speech_calls`](stored-data.md#speech_calls), with its person and its cost.
-- The answer to a narration URL is `402` when its person is over [a limit in dollars](../cloud/install.md#the-limits-in-dollars), except for a voice of aula, or over [`limits.speechCallsPerPersonPerHour`](../cloud/install.md#the-settings). aula-cloud then does not ask the speech server, also for a sentence that it has. The text has the limit and the time to try again.
-- Each request for a sentence counts for `limits.speechCallsPerPersonPerHour`, also one that gets `429` or `202`.
+- The answer to a narration URL is `402` when its person is over [a limit in dollars](../cloud/install.md#the-limits-in-dollars), except for a voice of aula, or over [**Sentences** in one hour](../cloud/install.md#the-settings). aula-cloud then does not ask the speech server, also for a sentence that it has. The text has the limit and the time to try again.
+- Each request for a sentence counts for **Sentences**, also one that gets `429` or `202`.
 - When the git + build server does not answer, for example at a restart, the answer to a narration URL is `429` with `Retry-After: 5`. aula asks again, so the command goes on.
 
 A narration URL that does not work gives one of these answers. The text is for an agent. A URL has also ended when its person signs out or leaves the organization.

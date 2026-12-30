@@ -9,7 +9,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `<voice id>` | The id of a voice: `<family>/<speaker>`. | `acme/zoey` |
 | `<family>` | The first part of the id. It names the maker of the voice. | `aula`, `acme` |
 | `<speaker>` | The last part of the id. It names the voice in its family. | `zoey` |
-| `<language>` | The language of an install: the setting `videoLanguage` of its two servers. | `en` |
+| `<language>` | The language of an install: `videoLanguage` of its config. | `en` |
 | narrator | The voice that a video plays when it starts: `theme.narration.narrator`. | `acme/zoey` |
 | prebuilt voices | The voices whose final sound a host, or `aula build --prebuilt`, makes before a person watches: `theme.narration.prebuiltVoices`. | `["acme/zoey", "aula/george"]` |
 | cloud voice | A voice that an install of aula-cloud makes: its build makes the finished audio of each sentence of a video in this voice. | `acme/zoey` |

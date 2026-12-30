@@ -1,5 +1,5 @@
 // The install of docs/cloud/one-vm.md: deploy/one-vm/ on this computer, with the two images of aula-cloud
-// (`pnpm build:cloud-images`). A copy of the folder gets its three files, `.env` and the settings file of each server, and a
+// (`pnpm build:cloud-images`). A copy of the folder gets its three files, `.env` and the config file of each server, and a
 // `compose.override.yaml` with what a test has in place of the internet: a mail server, an S3 server for the backup, and
 // the CDN and the npm registry of cloud-setup.ts. Caddy makes a local certificate for a name of `localhost`.
 import { execFile, execFileSync } from "node:child_process";
@@ -130,11 +130,12 @@ async function vmProxy(caddyPort: () => string) {
 async function vmFolder(vm: string, fakes: { cdn: string; npm: string }): Promise<void> {
   await cp(join(ROOT, "deploy/one-vm"), vm, { recursive: true });
   for (const name of ["aula-cloud-bff.jsonc", "aula-cloud-git-build.jsonc"]) {
-    const settings = await readFile(join(vm, name), "utf8");
+    const config = await readFile(join(vm, name), "utf8");
     await writeFile(
       join(vm, name),
-      settings
+      config
         .replaceAll("videos.example.com", HOST)
+        .replaceAll("you@example.com", PERSON.user)
         .replace(/"cdnUrl": "[^"]+"/, `"cdnUrl": "${fakes.cdn}"`)
         .replace("https://registry.npmjs.org", fakes.npm),
     );
@@ -310,6 +311,18 @@ test("one VM: an invited person publishes a video, and a backup puts all of it o
     const { aula, cli, programs } = await packed;
     for (const tgz of [aula, cli, ...programs]) await npm.npm.publish(tgz);
     await signInToApp(page);
+    // The config file names the person. Each person then makes their own organization.
+    await page.locator(".aula-top-bar").getByRole("button", { name: PERSON.user }).click();
+    await page.getByRole("menuitem", { name: "Installation settings" }).click();
+    await page.getByRole("switch", { name: "People can make organizations" }).click();
+    // A wrong value shows its error at the field, and nothing changes.
+    const file = page.getByRole("textbox", { name: "Largest file in a push" });
+    await file.fill("0");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(file).toHaveAccessibleDescription("Type a whole number from 1 to 1,000,000.");
+    await file.fill("50");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved.")).toBeVisible();
     await act(person, "/actions/org/create", { address: ORG, name: "Bia" });
     const { access } = await signIn(person, APP, PERSON);
     const { text } = await tool(access, "remote", { address: `${ORG}/first` }, APP);

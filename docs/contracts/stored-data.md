@@ -38,7 +38,7 @@ The bucket has [all that the builds make, and the files of the web app](#the-buc
 
 ### The size of the asset cache
 
-The git + build server cleans the folders of the speech, of the times, of the checks, of the drawings, of the final sounds, of the parts of the MP4 files and of the npm packages in `cache/` every 10 minutes, as [aula does it on a computer](../../packages/aula-method/reference/cli.md#the-size-of-the-asset-cache). The limits come from [`cache` of the settings file](../cloud/install.md#the-settings), which must have each folder.
+The git + build server cleans the folders of the speech, of the times, of the checks, of the drawings, of the final sounds, of the parts of the MP4 files and of the npm packages in `cache/` every 10 minutes, as [aula does it on a computer](../../packages/aula-method/reference/cli.md#the-size-of-the-asset-cache). The limits come from [`cache` of the config file](../cloud/install.md#the-config-files), which must have each folder.
 
 The CDN files (`cdn/`) and the files in `sounds/` and `programs/` always stay.
 
@@ -83,6 +83,7 @@ One row for each account. A row is never deleted. Only this table has an email: 
 | `created_at` | `TIMESTAMPTZ` | No | The time of the first sign-in. |
 | `email` | `TEXT` | No | The email of the person, in lower case. Each sign-in, and each refresh that brings an ID token, writes the one that the provider gives. |
 | `code_mode` | `BOOLEAN` | No | `true`: the person turned on code mode in the web app. `false`: off. |
+| `installation_admin` | `BOOLEAN` | No | `true`: an admin of the installation ([ADR 65](../adr/65-two-access-levels.md#an-admin-of-the-installation)) added the person to its admins. It does not count for the person of `seedOrg.installationAdminEmail`, who is always one. |
 
 ### `identities`
 
@@ -98,13 +99,13 @@ The primary key is (`issuer`, `subject`).
 
 ### `members`
 
-One row for each person in an organization. A sign-in makes it for the organizations of the settings `seedOrg` (its admin) and `autoJoinOrg` (each person). The person who makes an organization gets one with the level `admin`.
+One row for each person in an organization. A sign-in makes it for the organization of `seedOrg` of the config (its admin), and for the one of the setting **New people join** (each person). The person who makes an organization gets one with the level `admin`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.adminEmail`, who is always an admin of that organization. |
+| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.orgAdminEmail`, who is always an admin of that organization. |
 | `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
 | `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
 
@@ -219,7 +220,7 @@ The MP4 file of one video.
 | `fps` | `BIGINT` | No | 30 or 60. |
 | `captions` | `TEXT` | No | `track`, `picture` or `off`. |
 | `size` | `BIGINT` | Yes | The bytes of the file. It is null until a run passes. |
-| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.downloadDays`](../cloud/install.md#the-settings) after the end of the run that made it. It is null when `size` is null. |
+| `expires_at` | `TIMESTAMPTZ` | Yes | The end of the file: [`limits.downloadDays`](../cloud/install.md#the-config-files) after the end of the run that made it. It is null when `size` is null. |
 
 A file is expired after `expires_at`, or when the bucket does not have it any more. The row stays.
 
@@ -429,6 +430,43 @@ Index `draft_comment_messages_comment` on `comment`.
 
 A message is written only while the draft is open. A new comment and a publish at the same time cannot both succeed.
 
+### `settings`
+
+One row: [the settings](../cloud/install.md#the-settings) that an admin of the installation changes. A new database has it. Each server reads it again each minute.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `one` | `BOOLEAN`, primary key | No | Always `true`: the table has one row. |
+| `builds_per_person_per_hour`, `git_tokens_per_person_per_hour`, `mcp_tool_calls_per_person_per_hour`, `speech_calls_per_person_per_hour` | `INTEGER` | No | What one person does in one hour. |
+| `speech_microdollars_per_person_per_hour`, `…_per_day`, `…_per_week` | `BIGINT` | No | The cost of the speech of one person, in millionths of a US dollar. |
+| `max_file_megabytes` | `INTEGER` | No | The largest file in a push, in megabytes of 1,000,000 bytes. |
+| `max_project_media_megabytes` | `INTEGER` | No | The clips and the pictures of all the videos of a project together, in the same unit. |
+| `can_create_orgs` | `BOOLEAN` | No | Whether people can make organizations. |
+| `auto_join_org` | `TEXT`, foreign key of `orgs` | Yes | The organization that each person joins at the sign-in. Null: none. |
+| `agent_setups` | `TEXT[]` | No | The ways to connect an agent, in the order of the web app: `claude` and `claudeTeam`, one or more. |
+
+### `installation_activity`
+
+One row for each change of a setting, and for each admin of the installation that another one added or removed. A row is never deleted.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `id` | `BIGINT`, primary key | No | A higher id is a newer action. |
+| `at` | `TIMESTAMPTZ` | No | The time of the action. |
+| `person` | `TEXT`, foreign key of `people` | No | The admin who did it. |
+| `action` | `JSONB` | No | An [`InstallationAction`](../../crates/aula-cloud-store/src/installation_activity.rs), serde JSON. |
+
+### `shared_config`
+
+One row: the config of the frontend server that the git + build server needs too. The frontend server writes it at each start. With no row, the git + build server waits.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `one` | `BOOLEAN`, primary key | No | Always `true`: the table has one row. |
+| `app_url` | `TEXT` | No | `appUrl` |
+| `video_language` | `TEXT` | No | `videoLanguage` |
+| `s3_endpoint_url`, `s3_region`, `s3_bucket_name` | `TEXT` | No | The three values of `s3` |
+
 ### `s2s`
 
 One row: what the [two servers](../adr/46-cloud-server.md#the-calls-between-the-two-servers) must know of each other. A new database has it.
@@ -452,7 +490,7 @@ Index `starts_kind_person_at` on (`kind`, `person`, `at`).
 
 ### `speech_calls`
 
-One row for each sentence that the git + build server answered, for a build or for a narration URL. [The limits in dollars](../cloud/install.md#the-settings) of a person are sums of these rows. A row is never deleted.
+One row for each sentence that the git + build server answered, for a build or for a narration URL. [The limits in dollars](../cloud/install.md#the-limits-in-dollars) of a person are sums of these rows. A row is never deleted.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -534,7 +572,7 @@ An object has only bytes. The database decides who gets it. A key never gets oth
 | `cdn/<key>` | A copy of a CDN file. | When the build needs it, or at the first request |
 | `app/<path>` | A file of the web app, for example `app/app-3f9a1c2b.js`. The bucket has those of each release that started. | Never. A frontend server puts the files that are not there when it starts, before it answers a request. |
 
-The clips and the pictures with an extension of a site have the megabytes of [`limits.maxProjectMediaMegabytes`](../cloud/install.md#the-settings) or less. A build over the limit fails.
+The clips and the pictures with an extension of a site are not larger than [**Media of a project**](../cloud/install.md#the-settings). A build over the limit fails.
 
 A stop of the server before the end of the row leaves only objects that no row names. The next run of the build makes the same files and finds them.
 

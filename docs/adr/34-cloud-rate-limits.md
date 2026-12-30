@@ -7,7 +7,7 @@ A person can start work that costs time or money: a build, or a sentence of a vo
 | The frontend server | Can this person ask? | The limits of the person |
 | The git + build server | When does it run? | Its processor cores, its memory, and the limits of the install |
 
-- **The frontend server checks before the work exists.** Over a limit, it refuses the request: there is no row, no run and no task. The answer has the limit, its setting and the time to try again.
+- **The frontend server checks before the work exists.** Over a limit, it refuses the request: there is no row, no run and no task. The answer has the limit and the time to try again, and names the page of the settings.
 - **The git + build server does each task that it gets.** It knows no limit of a person, and refuses nobody.
 
 ## The limits of one person
@@ -34,6 +34,8 @@ They protect the computer and the speech servers: the builds at the same time, t
 
 ## The settings
 
-- **Each install must set each limit.** There is no default, and a server does not start without one. [The install page](../cloud/install.md) has them.
-- Only the server that checks a limit has its setting.
+- **The limits of a person are settings in Postgres.** An [admin of the installation](65-two-access-levels.md#an-admin-of-the-installation) changes them in the web app, because they change often and need no restart. [The install page](../cloud/install.md#the-settings) has them, with their first values.
+- **Each server keeps the settings in its memory and reads them again each minute.** The server that saves a change uses it at once. One request takes the settings one time, so it never sees a part of a change. No server tells another one about a change.
+- **When two admins save at the same time, the last one wins.** There is no lock.
+- **The limits of the install are in [the config file](76-built-in-settings-only-on-a-computer.md) of the git + build server**, because they depend on its computer.
 - **There is no limit for a request with no sign-in**, because it has no person. The server does not know the proxy in front of it, so it counts no IP address. An install with an unlisted or a public project puts that limit [in its proxy](../cloud/install.md#an-install-with-a-public-project).

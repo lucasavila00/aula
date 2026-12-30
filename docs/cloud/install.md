@@ -39,14 +39,14 @@ The servers must reach these addresses:
 | The issuer | The frontend server | The sign-in. |
 | The URL of the app | The git + build server | A build downloads its voice files from the app, as a browser does. |
 | Each speech server | The git + build server | The list of its voices, and the audio of the videos. |
-| npm: the setting `npmRegistryUrl` | The git + build server | The packages of a project, and the program of each version of aula. |
-| aula's CDN: the setting `cdnUrl` | The frontend server | The voice files and the music. |
+| npm: `npmRegistryUrl` of the config | The git + build server | The packages of a project, and the program of each version of aula. |
+| aula's CDN: `cdnUrl` of the config | The frontend server | The voice files and the music. |
 
 ## Install it
 
 1. Make a client for the app at your issuer. [The OIDC issuer](#the-oidc-issuer) has its settings.
 2. Make the network with `docker network create aula-cloud`, and start [Postgres](#postgres), [the S3 server](#the-s3-bucket) and, if you want more voices, a [speech server](#the-speech-server) in it.
-3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the settings](#the-settings). For a team, write the name and the address of [the organization](#the-organizations) and your email in `seedOrg`.
+3. Copy [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc), and change [the values](#the-config-files). In `seedOrg`, write the name and the address of [your organization](#the-organizations), and the emails of [the first admins](#the-first-admins).
 4. Put the secret of the client in the environment variable `OIDC_CLIENT_SECRET`, the output of `openssl rand -base64 32` in `TOKEN_SIGNING_SECRET`, the password of Postgres in `DATABASE_PASSWORD`, and the access key of the bucket in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
 5. Start the two servers, in any order. Use the version of [a release](https://github.com/lucasavila00/aula/releases), without its `v`:
 
@@ -73,7 +73,9 @@ The servers must reach these addresses:
    | `docker logs aula-cloud-git-build` | `aula-cloud-git-build is ready on the port 8080` |
    | `docker logs aula-cloud-bff` | `aula-cloud is ready at <app>` |
 
-At its start, each server waits for Postgres and for the bucket, for 5 minutes at most. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
+Then sign in with the email of `installationAdminEmail`, and look at [the settings](#the-settings) in the menu of your profile.
+
+At its start, each server waits for Postgres and for the bucket, for 5 minutes at most. The git + build server also waits for the frontend server, which gives it a part of its config through the database. So Postgres, the S3 server and the two servers can start at the same time. The log says what the server waits for and why, for example:
 
 ```text
 aula-cloud waits for the S3 bucket aula-cloud at http://s3:7070, for 5 minutes at most: HTTP 503
@@ -99,7 +101,7 @@ To connect Claude Code, use the URL of the app and `/mcp`. Another MCP client ta
 claude mcp add --transport http aula-cloud https://videos.example.com/mcp
 ```
 
-The home page of the web app gives each person these steps, with **Connect your agent**. The setting `agentSetups` says which steps it shows.
+The home page of the web app gives each person these steps, with **Connect your agent**. The setting **Ways to connect** says which steps it shows.
 
 ### A team of Claude
 
@@ -109,34 +111,33 @@ In a team of Claude, the owner of the team adds aula-cloud one time. Then each m
 2. Write the URL of the app and `/mcp`, for example `https://videos.example.com/mcp`.
 3. Write the name **aula-cloud**, because the steps for the members use this name. Then select **Add**.
 
-Then set `agentSetups` to `["claudeTeam"]`, and start the frontend server again. When some people have their own account of Claude, set it to `["claude", "claudeTeam"]`.
+Then an admin of the installation sets **Ways to connect** to the one of a team in [the settings](#the-settings). When some people have their own account of Claude, choose the two ways.
 
 ## The organizations
 
 An organization has its projects and its members. A private project is only for the members of its organization. Each URL of a project starts with the address of its organization: `https://videos.example.com/acme/projects/finance`.
 
-Three settings say how people get an organization. Each one works with no other one:
+The server makes the first organization at its start: `seedOrg` of [its config](#the-config-files) gives its name, its address and its first admin. Two of [the settings](#the-settings) say how other people get an organization:
 
 | Setting | What it does |
 | --- | --- |
-| `seedOrg` | Optional. The server makes this organization at its start: `address`, `name` and `adminEmail`. The person with `adminEmail` is always an admin of it ([the levels](#the-levels)). |
-| `autoJoinOrg` | Optional. The address of an organization. Each person joins it at the sign-in. When no organization has this address, the server does not start. |
-| `canCreateOrgs` | `true`: each person can make organizations with **Create organization**, and is the admin of what they make. `false`: nobody can. |
+| **New people join** | Each person joins this organization at the sign-in. It also works after a rename. |
+| **People can make organizations** | On: each person can make organizations with **Create organization**, and is the admin of what they make. Off: nobody can. |
 
 Two installs that are possible:
 
-| Install | `seedOrg` | `autoJoinOrg` | `canCreateOrgs` | What a new person sees |
-| --- | --- | --- | --- | --- |
-| A team | The team | The address of the team | `false` | The projects of the team |
-| Open to anyone with a sign-in | None | None | `true` | **Your organizations**, which is empty, with **Create organization** |
+| Install | **New people join** | **People can make organizations** | What a new person sees |
+| --- | --- | --- | --- |
+| A team | The organization of the team | Off | The projects of the team |
+| Open to anyone with a sign-in | No organization | On | **Your organizations**, which is empty, with **Create organization** |
 
 `<app>/` shows the organizations of the person. When people cannot make organizations and the person has one, it goes to that one.
 
 An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
 
-An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work. Do not change `autoJoinOrg` after a rename: the server finds the organization by the old address.
+An admin can rename an organization: **Rename**, in the menu of its home page. Each old address continues to work.
 
-The organization of `seedOrg` has no **Rename**: only the settings give it its name and its address. To change the name, write another `seedOrg.name` and start the server again. Another `seedOrg.address` makes another organization.
+The organization of `seedOrg` has no **Rename**: only the config gives it its name and its address. To change the name, write another `seedOrg.name` and start the server again. Another `seedOrg.address` makes another organization.
 
 The language, the limits, the speech servers and the queue of the builds are of the whole install.
 
@@ -146,7 +147,7 @@ The issuer is only the sign-in. The web app and the MCP clients sign in with one
 
 | Setting of the client | Value |
 | --- | --- |
-| Its id | The setting `oidcClientId` |
+| Its id | `oidcClientId` of the config |
 | Its secret | The environment variable `OIDC_CLIENT_SECRET` |
 | Flow | The authorization code, with PKCE (`S256`) |
 | Redirect URI | `<app>/callback` |
@@ -190,48 +191,76 @@ A member of an organization can use each page and each tool of it, but not those
 
 A level is for one organization: an admin of an organization is not an admin of another one. A person who joins has the level `Write`. A person who makes an organization is its admin. An admin changes a level on the page **People**. The change works at the next request of the person: they do not sign in again.
 
-The person with the email of `seedOrg.adminEmail` is always an admin of that organization, and nobody can change that. Capital letters make no difference. To change this person, write another email in the settings, and start the frontend server again. In each other organization, nobody can take the level of the last admin.
+In each organization, nobody can take the level of the last admin.
+
+### The admins of the installation
+
+An admin of the installation changes [the settings](#the-settings), and adds and removes other admins of the installation on the tab **Admins** of the same page. A new one must sign in one time before. The tab **Activity** has each of these changes.
+
+It is not a level of an organization. An admin of an organization cannot open these pages. An admin of the installation sees no project of an organization where they are not a member.
+
+### The first admins
+
+`seedOrg` of the config names two people. It can be the same person two times:
+
+| Value | The person is always |
+| --- | --- |
+| `orgAdminEmail` | An admin of the first organization |
+| `installationAdminEmail` | An admin of the installation |
+
+Nobody can take these rights in the web app. Capital letters make no difference. To change a person, write another email in the config, and start the frontend server again.
 
 ## The settings
 
-Each server has its own file, with only the settings that it uses. It reads the file one time, when it starts:
+An admin of the installation changes the settings in the web app, with **Installation settings** in the menu of their profile. Each server uses a change in one minute at most, with no restart.
+
+| Setting | The first value | What it is |
+| --- | --- | --- |
+| **Cost in one hour**, **Cost in one day** and **Cost in one week** | $4, $10 and $30 | The most US dollars for the speech of one person, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
+| **Sentences** | 3000 per hour | The sentences that one person asks for with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. |
+| **Builds of a person** | 30 per hour | The runs of builds that one person starts, with a push or a retry. A run of an MP4 file does not count. |
+| **Git tokens of a person** | 30 per hour | The git write tokens that one person gets, from the MCP tool `remote`. |
+| **Tool calls of a person** | 600 per hour | The MCP tool calls of one person. |
+| **Largest file in a push** | 50 MB | The largest file in a push. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
+| **Media of a project** | 500 MB | The clips and the pictures of all the videos of one project together. A build with more fails. |
+| **People can make organizations** and **New people join** | Off, and no organization | [The organizations](#the-organizations). |
+| **Ways to connect** | Claude | The steps that **Connect your agent** shows: each person adds the connector, or the owner of [a team of Claude](#a-team-of-claude) added it. With two, each one has a tab, in this order. |
+
+Over a limit of a person, the request is refused. The answer has the time to try again.
+
+## The config files
+
+Each server has its own file, with only what it uses. It reads the file one time, when it starts:
 
 | Server | Its file |
 | --- | --- |
 | The frontend server | `aula-cloud-bff.jsonc` |
 | The git + build server | `aula-cloud-git-build.jsonc` |
 
-Each setting is necessary, but not `seedOrg`, `autoJoinOrg` and `speechServers`. A server does not start when a setting is missing or wrong, or when its file has a setting of the other server. The error names the setting.
+Each value is necessary, but not `speechServers`. A server does not start when a value is missing or wrong, or when its file has one of the other server or a setting of the web app. The error names the value and its place.
 
-The two files have some settings in common. Give them the same values, and start the two servers again after a change. When a value is different, the log of the git + build server names the setting and the two values. The servers continue to work, because the values can be different for a short time during a deploy. But with two different databases, [what needs git does not work](#install-it).
+`databaseUrl` is in the two files: give it the same value. With two different databases, [what needs git does not work](#install-it).
 
-| Setting | Which file has it | What it is |
+The git + build server gets `appUrl`, `videoLanguage` and `s3` from the frontend server, through the database. When you change one of them, start the frontend server again. In one minute at most, the git + build server stops, and `--restart` starts it with the new values.
+
+| Value | Which file has it | What it is |
 | --- | --- | --- |
-| `appUrl` | The two | The URL of the app. |
-| `videoLanguage` | The two | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
+| `appUrl` | The frontend server | The URL of the app. |
+| `videoLanguage` | The frontend server | The language of the videos. It must be `en`: aula-cloud supports only English for now. |
 | `databaseUrl` | The two | The URL of the database in [Postgres](#postgres), with its user and no password, for example `postgres://aula@postgres/aula-cloud-054`. |
-| `s3.endpointUrl` | The two | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
-| `s3.region` | The two | The region of the bucket. |
-| `s3.bucketName` | The two | The name of the bucket. |
+| `s3.endpointUrl` | The frontend server | The URL of [the S3 server](#the-s3-bucket), for example `https://s3.eu-central-1.amazonaws.com`. |
+| `s3.region` | The frontend server | The region of the bucket. |
+| `s3.bucketName` | The frontend server | The name of the bucket. |
 | `limits.buildsAtOnce` | The git + build server | The runs at the same time: of the builds and of the MP4 files. The next one waits. |
 | `limits.maxMemoryGigabytes` | The git + build server | The most memory of one run, in GiB. It is a number of 1 or more. [The memory of the server](#the-memory-of-the-server) says how to choose it. |
 | `limits.speechRequestsAtOnce` | The git + build server | The sentences that all the builds and [the narration URLs](../adr/65-two-access-levels.md#a-narration-url) together ask of all [the speech servers](#the-speech-server) at the same time. The next one waits. |
 | `limits.downloadDays` | The git + build server | The days that people can download [an MP4 file](#the-mp4-files). The rule of the bucket must have the same number. |
-| `limits.maxProjectMediaMegabytes` | The git + build server | The clips and the pictures of all the videos of one project together, in MB. A build with more fails. |
-| `limits.maxFileMegabytes` | The git + build server | The largest file in a push, in MB. A push with a larger one is refused. Git keeps each file for ever, in the volume `data`. |
 | `oidcIssuerUrl` | The frontend server | The URL of [the OIDC issuer](#the-oidc-issuer), as its discovery document gives it. |
 | `oidcClientId` | The frontend server | The client of the app at the issuer. |
-| `seedOrg`, `autoJoinOrg`, `canCreateOrgs` | The frontend server | [The organizations](#the-organizations). |
-| `agentSetups` | The frontend server | The steps that **Connect your agent** shows: a list with one or more of `"claude"` (each person adds the connector) and `"claudeTeam"` (the owner of [a team of Claude](#a-team-of-claude) added it), each one time. With two, each one has a tab, in this order. |
+| `seedOrg.address`, `seedOrg.name` | The frontend server | The first [organization](#the-organizations). |
+| `seedOrg.orgAdminEmail`, `seedOrg.installationAdminEmail` | The frontend server | [The first admins](#the-first-admins). |
 | `gitBuildUrl` | The frontend server | The URL of the git + build server, for example `http://aula-cloud-git-build:8080`. |
 | `cdnUrl` | The frontend server | The URL of aula's CDN, which has the voice files and the music. Keep the value of the example. |
-| `limits.buildsPerPersonPerHour` | The frontend server | The runs of builds that one person starts in one hour, with a push or a retry. Over it, a push and a retry are refused. A run of an MP4 file does not count. |
-| `limits.gitTokensPerPersonPerHour` | The frontend server | The git write tokens that one person gets in one hour, from the MCP tool `remote`. |
-| `limits.mcpToolCallsPerPersonPerHour` | The frontend server | The MCP tool calls of one person in one hour. |
-| `limits.speechCallsPerPersonPerHour` | The frontend server | The sentences that one person asks for in one hour with [narration URLs](../adr/65-two-access-levels.md#a-narration-url), in all the organizations. The voices of aula count too. Over it, the next sentence is refused. |
-| `limits.speechDollarsPerPersonPerHour` | The frontend server | The most US dollars for the speech of one person in one hour, in all the organizations. [The limits in dollars](#the-limits-in-dollars) says what counts. |
-| `limits.speechDollarsPerPersonPerDay` | The frontend server | The same in 24 hours. |
-| `limits.speechDollarsPerPersonPerWeek` | The frontend server | The same in 7 days. |
 | `dataFolder` | The git + build server | The folder of the volume `data` in the container. Keep `/data`. |
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
@@ -246,7 +275,7 @@ The two files have some settings in common. Give them the same values, and start
 | `npmRegistryUrl` | The git + build server | The URL of npm, which has the packages of the projects and the program of each version of aula. It ends with `/`. Keep the value of the example. |
 | `speechServers` | The git + build server | Optional: the name and the URL of each [speech server](#the-speech-server), for example `{ "kokoro": "http://kokoro-native-en:8080" }`. You select the name, and the errors use it. With no `speechServers`, the install has only the voices of aula. |
 
-Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction, and a limit in dollars is a number larger than 0. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
+Each limit of `limits` is a whole number of 1 or more. `maxMemoryGigabytes` can have a fraction. In `cache`, `maxGigabytes` is larger than 0, and `unusedDays` is a whole number of 3 or more: a file with a use in the last 2 days always stays.
 
 ### The memory of the server
 
@@ -269,7 +298,7 @@ A run with less memory does less at the same time, so it is slower. These are me
 | 2 | 40 seconds | 1.0 GiB | 5.6 minutes | 0.6 GiB |
 | 4 | 30 seconds | 1.5 GiB | 5.6 minutes | 1.0 GiB |
 
-aula ends a run that uses more than the limit, and the error names the setting. It looks every 5 seconds, so a run can use more for a short time.
+aula ends a run that uses more than the limit, and the error names the limit. It looks every 5 seconds, so a run can use more for a short time.
 
 ### The names of the data
 
@@ -342,7 +371,7 @@ docker run --detach --name postgres --restart unless-stopped \
 
 - Its data is in the volume `aula-cloud-database`. Make [the backup](#make-a-backup) with `pg_dump`.
 - This Postgres has no TLS. Keep it in a private network.
-- You can use a Postgres 18 that you already have. The `sslmode` in the URL of the setting `databaseUrl` decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
+- You can use a Postgres 18 that you already have. The `sslmode` in `databaseUrl` of the config decides the TLS, for example `postgres://aula@db.example.com/aula-cloud-054?sslmode=verify-full`.
 - The user of the URL needs the right to make a database (`CREATEDB`) only when the database does not exist. Without this right, make the database with this user as its owner. The servers wait for it, and their log says which database.
 
 ## The S3 bucket
@@ -356,7 +385,7 @@ docker run --detach --name s3 --restart unless-stopped \
   versity/versitygw:v1.12.0 -c "mkdir -p /data/aula-cloud && exec versitygw posix /data"
 ```
 
-- Its settings are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
+- Its values in the config are `"endpointUrl": "http://s3:7070"`, `"region": "us-east-1"` and `"bucketName": "aula-cloud"`.
 - aula-cloud does not make the bucket: the servers wait for it. The command above makes it.
 - Keep the bucket private. Only the servers of aula-cloud read it, and the frontend server checks who can watch.
 - The access key must be able to read and write the objects, and to list the bucket: with no `s3:ListBucket`, the frontend server does not start.
@@ -364,7 +393,7 @@ docker run --detach --name s3 --restart unless-stopped \
 
 ### The MP4 files
 
-A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `downloads/`, and people can download it for `limits.downloadDays` of [the settings](#the-settings). Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule. **The rule must have the same number of days as `limits.downloadDays`:** when you change one, change the other one too.
+A person can download a video as an MP4 file: their agent gives [a link](../contracts/public-urls.md#the-link-of-an-mp4-file) in the chat, or they open the page **Downloads**. The file is in the bucket, in `downloads/`, and people can download it for `limits.downloadDays` of [the config](#the-config-files). Then aula-cloud shows it as expired. To delete the old files, give the bucket one lifecycle rule. **The rule must have the same number of days as `limits.downloadDays`:** when you change one, change the other one too.
 
 | Setting of the rule | Value |
 | --- | --- |
@@ -447,7 +476,7 @@ The speech server says what each new sentence costs. aula-cloud adds the costs o
 - A [narration URL](../adr/65-two-access-levels.md#a-narration-url) counts for the person who made it.
 - A sentence that the install has already costs nothing, and the voices of aula are free.
 
-When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, its setting, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
+When the sum of one hour, of 24 hours or of 7 days reaches its limit, aula-cloud refuses the next push, the next retry of a build and the next sentence of a narration URL. The text has the limit, what the person used and the time to try again. A build that started always ends, so a person can go over a limit.
 
 The page **Narration** of the web app shows a person how much of each limit they used, and what each of their sentences cost. An admin sees the sentences of all the people. The MCP tool `voices` says how many dollars the person has left.
 
@@ -491,7 +520,7 @@ Only one git + build server can use the volumes. A second one on the same `data`
 
 ### The size of the volume `builds`
 
-The server removes the speech, the times, the checks, the drawings, the final sounds, the parts of the MP4 files and the npm packages that no build or export used for a long time. The setting `cache` gives the largest size of each folder: 28 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
+The server removes the speech, the times, the checks, the drawings, the final sounds, the parts of the MP4 files and the npm packages that no build or export used for a long time. `cache` of the config gives the largest size of each folder: 28 GB together in the example. It never removes the sounds of the speech server, the voice and music files or the `aula` programs, so the volume needs more space than this.
 
 ### The cost of a lost volume
 
@@ -534,7 +563,7 @@ While the git + build server is stopped, or the releases of the two servers have
 
 ## Make a backup
 
-The database and the git repositories must be of the same moment. To make a backup, stop the two servers, write the database to a file, copy the volume `data`, and start the servers. `aula-cloud-054` is the name of the database in your settings:
+The database and the git repositories must be of the same moment. To make a backup, stop the two servers, write the database to a file, copy the volume `data`, and start the servers. `aula-cloud-054` is the name of the database in your config:
 
 ```bash
 docker stop aula-cloud-bff aula-cloud-git-build
@@ -556,7 +585,7 @@ An object of the bucket never changes. The bucket deletes only [the MP4 files](#
 
 ## Start with no data
 
-An update keeps the data. Before aula v1, a release with a big change can need a start with no data: its notes say it. Write two new names in the settings: that of the database (`databaseUrl`, in the two files) and that of the folder (`repositoriesFolderName`, in `aula-cloud-git-build.jsonc`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
+An update keeps the data. Before aula v1, a release with a big change can need a start with no data: its notes say it. Write two new names in the config: that of the database (`databaseUrl`, in the two files) and that of the folder (`repositoriesFolderName`, in `aula-cloud-git-build.jsonc`). Keep the bucket and the volume `builds`: their files belong to no database. The old data stays next to the new data:
 
 | | The database, in Postgres | The git repositories |
 | --- | --- | --- |
@@ -573,7 +602,7 @@ The folder `data` does not change, so its backup continues to work. Write the ne
 
 ## Restore an archived project
 
-An archived project is hidden, and its git repository and its files stay. An admin can read it: choose **Archived** on the page **Projects**. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your settings, `<org>` is the address of the organization, and `<address>` is an address of the project:
+An archived project is hidden, and its git repository and its files stay. An admin can read it: choose **Archived** on the page **Projects**. To open it for all persons again, remove the archive from its row of the database. `aula-cloud-054` is the name of the database in your config, `<org>` is the address of the organization, and `<address>` is an address of the project:
 
 ```bash
 docker exec postgres psql --username aula --dbname aula-cloud-054 --command \
@@ -586,7 +615,7 @@ Update the install first, then the projects: an install does not have the files 
 
 1. Make [a backup](#make-a-backup) of the database and of the volume `data`.
 2. Read the notes of [the release](https://github.com/lucasavila00/aula/releases). An update keeps the data. Until aula v1, a release with a big change can need [a start with no data](#start-with-no-data): its notes say it.
-3. Compare your two settings files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a setting that is missing or that it does not know.
+3. Compare your two config files with [`aula-cloud-bff.jsonc`](../../crates/aula-cloud-bff/example/aula-cloud-bff.jsonc) and [`aula-cloud-git-build.jsonc`](../../crates/aula-cloud-git-build/example/aula-cloud-git-build.jsonc) of the release. A server does not start with a value that is missing or that it does not know.
 4. Stop and remove the two containers. Then start the new version with the commands of [the installation](#install-it), and the same volumes:
 
    ```bash

@@ -82,6 +82,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/people`                                                                 | Each person who signed in, and their level. Only for an admin: another person gets `403`. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |
+| `<app>/-/settings`, `<app>/-/settings/admins`, `<app>/-/settings/activity` | The settings of the installation, its admins, and what they did. Only for an [admin of the installation](../adr/65-two-access-levels.md#an-admin-of-the-installation): another person gets `403`. |
 
 For example, `https://videos.example.com/acme/projects/finance/drafts/maria/two-columns` opens a draft. A signed-in person who is not a member of the organization gets the `404` page.
 
@@ -113,7 +114,7 @@ The query says which items of the page show ([ADR 48](../adr/48-each-state-has-o
 | `<org>/people`, `<org>/runs`, `P/runs` | `q`, `cursor` | |
 | `P/runs/<run>` | `group`, `cursor` | `group`: no open group of warnings, or the number of one |
 | `P/downloads` | `download`, `q`, `cursor` | `download`: all, or the number of one [download](stored-data.md#downloads) |
-| `P/commits/<branch>` | `cursor` | |
+| `P/commits/<branch>`, `<app>/-/settings/activity` | `cursor` | |
 
 - A filter value that does not exist gets `400`. A `cursor` that is not of the list redirects to the same URL without it.
 - The query gives no right. A person who is not an admin gets the active projects with `view=archived`, and their own sentences with the `person` of another. A stranger gets the video and not its issues.

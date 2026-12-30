@@ -40,4 +40,4 @@ There is one exception. A client that lost the answer can send the token before 
 ## What the database has
 
 - The SHA-256 of each secret, code and token of aula-cloud, never the value.
-- The refresh token of the issuer, encrypted with a key from [`TOKEN_SIGNING_SECRET`](../cloud/install.md#the-settings).
+- The refresh token of the issuer, encrypted with a key from [`TOKEN_SIGNING_SECRET`](../cloud/install.md#the-names-of-the-data).
