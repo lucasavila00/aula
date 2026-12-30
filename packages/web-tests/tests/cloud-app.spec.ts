@@ -3045,7 +3045,7 @@ test("no action on the page of a video loads the player again", async ({ page })
       [draft]: { component: "Video", props: ofDraft },
       "/acme/actions/issue/write": { component: "Video", props: answer(withIssue), url: VIDEO_PAGE },
       "/acme/actions/issue/close": { component: "Video", props: answer(published), url: VIDEO_PAGE },
-      "/acme/actions/thread/start": { component: "Video", props: answer(ofDraft), url: draft },
+      "/acme/actions/comment/write": { component: "Video", props: answer(ofDraft), url: draft },
     },
     () => true,
   );
@@ -3169,7 +3169,18 @@ test("no action on the page of a video loads the player again", async ({ page })
   await expect(page).toHaveURL(new URL(VIDEO_PAGE, server.url).href);
 
   await open(draft);
-  await write("New comment", "Comment", "Save");
+  await write("Comment on the draft", "Comment", "Save");
+  // A comment on the next sentence: the action has the place and the revision of the page, and only the words of the person.
+  await says({ type: "aula-write", at });
+  const comment = page.getByRole("dialog", { name: "Comment on the draft" });
+  await comment.getByRole("button", { name: "The next sentence" }).click();
+  await comment.getByRole("textbox", { name: "Comment" }).fill("Say it slowly.");
+  const sent = page.waitForRequest("**/actions/comment/write");
+  await comment.getByRole("button", { name: "Save" }).click();
+  const { commit, localId, paragraphs } = videoOfOpenDraft;
+  const next = { localId, chapter: paragraphs[1]?.chapter, number: paragraphs[1]?.number };
+  expect((await sent).postDataJSON()).toMatchObject({ commit, place: next, text: "Say it slowly." });
+  await expect(comment).toHaveCount(0);
   await same(2);
 });
 
@@ -3190,13 +3201,13 @@ interface TextDialog {
   otherPage?: boolean | null | undefined;
 }
 
-const threadOf = (id: string, open: boolean) => ({ ...firstOf(draftInReview.threads), id, open, archived: false });
+const commentOf = (id: string, open: boolean) => ({ ...firstOf(draftInReview.comments), id, open });
 /** A draft with two open comments and two closed ones. */
-const fourThreads: BranchProps = {
+const fourComments: BranchProps = {
   ...draftInReview,
   // An error of the build is no error of a form.
   buildErrors: [{ message: "The build failed." }],
-  threads: [threadOf("t_1", true), threadOf("t_2", true), threadOf("t_3", false), threadOf("t_4", false)],
+  comments: [commentOf("c_1", true), commentOf("c_2", true), commentOf("c_3", false), commentOf("c_4", false)],
 };
 /** Presses the item `item` of the menu "…" of an issue or of a comment. */
 const fromMenu = (item: string) => async (page: Page, at: number) => {
@@ -3223,11 +3234,11 @@ const ofVideo =
   (media, other) =>
     videoProps(media, other ? { ...props, linkId: "YW5vdGhlci12aWRlby1pZA" } : props);
 const TEXT_DRAFT = "/acme/projects/demo-videos/drafts/a?tab=comments";
-const IN_THREAD = {
+const ON_COMMENT = {
   component: "Branch",
   path: TEXT_DRAFT,
-  props: () => () => fourThreads,
-  action: "/acme/actions/thread/write",
+  props: () => () => fourComments,
+  action: "/acme/actions/comment/answer",
 } as const;
 const TEXT_DIALOGS: Record<string, TextDialog> = {
   "a new issue": {
@@ -3252,10 +3263,10 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
   "a comment on a draft": {
     component: "Branch",
     path: TEXT_DRAFT,
-    props: (_, other) => () => (other ? { ...fourThreads, branch: "another" } : fourThreads),
-    title: "New comment",
+    props: (_, other) => () => (other ? { ...fourComments, branch: "another" } : fourComments),
+    title: "Comment on the draft",
     button: "Save",
-    action: "/acme/actions/thread/start",
+    action: "/acme/actions/comment/write",
     open: async (page) => {
       const tab = page.getByRole("tab", { name: /^Comments/ });
       await expect(tab).toBeVisible();
@@ -3268,21 +3279,21 @@ const TEXT_DIALOGS: Record<string, TextDialog> = {
     component: "Video",
     path: "/acme/projects/demo-videos/revisions/2/videos/one/a",
     props: ofVideo(videoOfOpenDraft),
-    title: "New comment",
+    title: "Comment on the draft",
     button: "Save",
-    action: "/acme/actions/thread/start",
+    action: "/acme/actions/comment/write",
     open: fromPlayer,
     otherPage: true,
   },
-  "an answer": { ...IN_THREAD, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
+  "an answer": { ...ON_COMMENT, title: "Answer this comment", button: "Answer", open: fromMenu("Answer") },
   "the close of a comment": {
-    ...IN_THREAD,
+    ...ON_COMMENT,
     title: "Close this comment",
     button: "Close comment",
     open: fromMenu("Close"),
   },
   "a comment that opens again": {
-    ...IN_THREAD,
+    ...ON_COMMENT,
     path: `${TEXT_DRAFT}&commentsView=closed`,
     title: "Open this comment again",
     button: "Open again",
@@ -3371,7 +3382,7 @@ test("a text that the server did not take stays: the network fails, an error pag
   const { path, component, title, button, action, open } =
     TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
   const app: App = { version: "1.0.0", visits: [] };
-  const draft: Shown = { component, props: () => fourThreads };
+  const draft: Shown = { component, props: () => fourComments };
   const pages: Record<string, Shown> = { [new URL(path, "http://app.test").pathname]: draft };
   await using server = await appServer(app, pages, () => true);
   const documents = countLoads(page, () => server.url);
@@ -3407,7 +3418,7 @@ test("a text that the server did not take stays: the network fails, an error pag
 
   // The first answer that the tab gets after a deploy: the page loads in full. The page of a refusal is the answer of
   // the action. After an action that the server ran, the browser asks for the page, and gets a 409 with its URL.
-  const refusal = { ...fourThreads, errors: { text: "Not now." } };
+  const refusal = { ...fourComments, errors: { text: "Not now." } };
   for (const [version, result, text] of [
     ["1.0.1", { component, props: () => refusal, url: path, status: 200 }, "Say it slowly."],
     ["1.0.2", { ...draft, sends: { status: 303, url: path } }, ""],
@@ -3461,8 +3472,8 @@ test("the text of an open dialog stays when the page loads again with a new addr
 }) => {
   const { path, component, title, button, action, open } =
     TEXT_DIALOGS["an answer"] ?? firstOf(Object.values(TEXT_DIALOGS));
-  let address = fourThreads.address;
-  const props = () => ({ ...fourThreads, address, head: { title: address, description: null } });
+  let address = fourComments.address;
+  const props = () => ({ ...fourComments, address, head: { title: address, description: null } });
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
@@ -3535,7 +3546,7 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [pathname]: { component, props: () => ({ ...fourThreads, bar: { ...fourThreads.bar, user } }) },
+      [pathname]: { component, props: () => ({ ...fourComments, bar: { ...fourComments.bar, user } }) },
       "/actions/sign-out": { component: "People", props: () => people, url: "/acme/people" },
     },
     () => true,
@@ -3549,12 +3560,12 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   };
   await as("ana@example.com", "");
   await box.fill("Say it slowly.");
-  const { org, address, branch } = fourThreads;
-  const threads = fourThreads.threads.filter((thread) => thread.open).map(({ id }) => id);
-  const key = (person: string, thread: string | null | undefined): string =>
-    `aula-cloud.text/${[person, org, address, "answer", branch, thread ?? ""].map(encodeURIComponent).join("/")}`;
+  const { org, address, branch } = fourComments;
+  const comments = fourComments.comments.filter((comment) => comment.open).map(({ id }) => id);
+  const key = (person: string, comment: string | null | undefined): string =>
+    `aula-cloud.text/${[person, org, address, "answer", branch, comment ?? ""].map(encodeURIComponent).join("/")}`;
   // The newest comment is the first of the list.
-  const newest = threads.at(-1);
+  const newest = comments.at(-1);
   expect(await textKeys(page)).toEqual([key("ana@example.com", newest)]);
   await as("ben@example.com", "");
   await box.fill("Say it fast.");
@@ -3572,9 +3583,9 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
   const now = await page.evaluate(() => window.performance.timeOrigin);
   const text = "Say it slowly.";
   const entries = {
-    [key("ben@example.com", "t_7")]: JSON.stringify({ text, changedAt: now - 31 * 86_400_000 }),
-    [key("ben@example.com", "t_8")]: JSON.stringify({ text }),
-    [key("ben@example.com", "t_9")]: "{",
+    [key("ben@example.com", "c_7")]: JSON.stringify({ text, changedAt: now - 31 * 86_400_000 }),
+    [key("ben@example.com", "c_8")]: JSON.stringify({ text }),
+    [key("ben@example.com", "c_9")]: "{",
     "aula-cloud.other": "{",
   };
   await page.evaluate((kept) => {
@@ -3601,7 +3612,7 @@ test("the lists below a video change with no load of the video, also with Back, 
   const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
   /** The number of the closed issues. */
   let count = 2;
-  const ofDraft = videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads });
+  const ofDraft = videoProps(media.url, { ...videoOfOpenDraft, comments: draftInReview.comments });
   await using server = await appServer(
     app,
     {

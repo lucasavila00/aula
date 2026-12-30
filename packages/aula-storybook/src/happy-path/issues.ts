@@ -1,5 +1,5 @@
-// The issues on the video of the happy path. Two are on version 2: the draft fixes the one of Ben, and it
-// changes the paragraph of the one of Clara. The team then watches version 3 and writes the others.
+// The issues on the video of the happy path. Three are on version 2: the draft fixes those of Ben and of Diego, and that of
+// Clara loses its paragraph. The team then watches version 3 and writes the others.
 import type {
   ClosedIssue,
   ClosedIssues,
@@ -16,7 +16,7 @@ import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";
 import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME, VIDEO, VIDEO_TITLE, videoLinkOf } from "./team.ts";
 
 /** The paragraph `number` of the chapter `chapterNumber`. */
-function paragraphOf(chapterNumber: number, number: number) {
+export function paragraphOf(chapterNumber: number, number: number) {
   const found = PARAGRAPHS.find((one) => one.chapterNumber === chapterNumber && one.number === number);
   if (found == null)
     throw new Error(`the video has no paragraph ${String(number)} in chapter ${String(chapterNumber)}`);
@@ -73,7 +73,10 @@ const MONEY_ABOVE: Told = [
 /** The issue that the draft fixes. */
 const moneyAbove: Issue = issueOf(MONEY_ABOVE);
 
-/** The issue that lost its paragraph: the draft says “and no bank's limit rises”. */
+/** A paragraph of version 2. The draft says “and no bank's limit rises” in its place. */
+const BEFORE_THE_DRAFT =
+  "These deposit networks split one large balance into pieces at many banks, each under that bank's own limit. The money spreads out, and the limit stays the same.";
+/** The issue that loses its paragraph when the draft is published. */
 const whichLimit: Issue = {
   ...issueOf([
     "5e0b92d6",
@@ -82,43 +85,46 @@ const whichLimit: Issue = {
     [3, 4],
     "Which limit stays the same: the limit of the bank, or the limit of the account? I watched this part two times.",
   ]),
-  paragraph:
-    "These deposit networks split one large balance into pieces at many banks, each under that bank's own limit. The money spreads out, and the limit stays the same.",
+  paragraph: BEFORE_THE_DRAFT,
 };
-/** The issues of the pages of the draft and of its video: `link` is the page of the video of the draft. */
+/** The issue on the same paragraph that the draft fixes. */
+const noLimitRises: Issue = {
+  ...issueOf([
+    "7d15c0be",
+    DIEGO,
+    "18T10:02",
+    [3, 4],
+    "“The limit” is not clear here. Say that no bank gets a higher limit.",
+  ]),
+  paragraph: BEFORE_THE_DRAFT,
+};
+/** The issues that the draft closes: one whose paragraph the draft keeps, and one whose paragraph it changes. `link` is the
+ * page of the video of the draft. */
 export const issuesOfPage = (link: string): readonly DraftIssue[] => {
-  const paragraph = paragraphOf(3, 4);
+  const [kept, changed] = [paragraphOf(3, 1), paragraphOf(3, 4)];
   return [
     {
       ...moneyAbove,
       title: VIDEO_TITLE,
-      closes: true,
-      says: { kind: "same", chapter: moneyAbove.chapter, number: 1, link: `${link}?at=${moneyAbove.chapter}.1` },
-    },
-    {
-      ...whichLimit,
-      title: VIDEO_TITLE,
-      closes: false,
       says: {
-        kind: "changed",
-        text: paragraph.text,
-        chapter: paragraph.chapter,
-        number: 4,
-        link: `${link}?at=${paragraph.chapter}.4`,
+        kind: "same",
+        chapter: kept.chapter,
+        number: 1,
+        seconds: kept.starts[NARRATOR],
+        link: `${link}?at=${kept.chapter}.1`,
       },
     },
-  ];
-};
-/** The issues below the video of the draft: also the one whose paragraph the draft keeps. */
-export const issuesBelowDraft = (link: string): readonly DraftIssue[] => {
-  const kept = issueOf(["7d15c0be", DIEGO, "18T10:02", [2, 1], "Say this part more slowly."]);
-  return [
-    ...issuesOfPage(link),
     {
-      ...kept,
+      ...noLimitRises,
       title: VIDEO_TITLE,
-      closes: false,
-      says: { kind: "same", chapter: kept.chapter, number: 1, link: `${link}?at=${kept.chapter}.1` },
+      says: {
+        kind: "changed",
+        text: changed.text,
+        chapter: changed.chapter,
+        number: 4,
+        seconds: changed.starts[NARRATOR],
+        link: `${link}?at=${changed.chapter}.4`,
+      },
     },
   ];
 };
@@ -243,27 +249,26 @@ export const longEmail: readonly OpenIssue[] = [
   ]),
 ];
 
-/** Ten issues of a draft, on three videos: the draft closes eight of them. */
-export const tenOfDraft = (link: string): readonly DraftIssue[] => {
-  return [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, index): DraftIssue => {
+/** Ten issues that a draft closes, on four videos: the draft keeps, changes or removes the paragraph of each. */
+export const tenOfDraft = (link: string): readonly DraftIssue[] =>
+  [...AFTER_VERSION_3, ...MORE].slice(0, 10).map((told, index): DraftIssue => {
     const issue = issueOf(told);
-    const closes = index < 8;
-    const video = closes ? Math.floor(index / 3) : index - 7;
-    const title = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate"][video] ?? "";
+    const video = Math.floor(index / 3);
+    const title = [VIDEO_TITLE, "What Is a Bond?", "How a Central Bank Sets a Rate", "What Is Equity?"][video] ?? "";
     const place = {
       chapter: issue.chapter,
       number: told[3][1],
+      seconds: at(told),
       link: `${link}?at=${issue.chapter}.${String(told[3][1])}`,
     };
     const says: DraftSays =
       index % 3 === 2
         ? { kind: "gone" }
-        : index % 3 === 1 || !closes
+        : index % 3 === 1
           ? { kind: "changed", text: `Now, slowly: ${issue.paragraph}`, ...place }
           : { kind: "same", ...place };
-    return { ...issue, linkId: `video-${String(video)}`, title, closes, says };
+    return { ...issue, linkId: `video-${String(video)}`, title, says };
   });
-};
 
 /** The closed issues `items`, of a list of `count`: its first page. */
 const closedList = (items: readonly ClosedIssue[], count: number): ClosedIssues => ({

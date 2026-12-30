@@ -1034,7 +1034,7 @@ const draftPage = (at: Place): BranchProps => {
     codeChanges: codeOf(at, "version"),
     base: baseOf(draft),
     issues: [],
-    threads: [],
+    comments: [],
     takesComment: true,
     notPublishable: notPublishable(check),
     refused: null,

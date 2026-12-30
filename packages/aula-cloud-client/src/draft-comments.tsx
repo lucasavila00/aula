@@ -2,17 +2,17 @@
 // of the draft has it below the video. What a person writes on a published video is an issue:
 // issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Button, DropdownMenu, LayerCard } from "@cloudflare/kumo";
+import { Button } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import { ISSUE_VIEWS } from "./closed-issues.tsx";
+import { type Feedback, FeedbackItem, type FeedbackSentence } from "./feedback-item.tsx";
+import { FeedbackList } from "./feedback-list.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import type { BranchProps, Comment, CommentAnswer, CommentChange } from "./generated/contract.ts";
-import { BELOW, ITEM, MessageText } from "./message.tsx";
-import { MoreMenu } from "./more-menu.tsx";
+import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace } from "./generated/contract.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { usePromptDialog } from "./prompt-dialog.tsx";
 import { commentPrompt } from "./prompts.ts";
@@ -20,7 +20,7 @@ import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import { matches } from "./search.ts";
 import { usePageList } from "./use-list-search.ts";
 
-/** The names of the list in the query: below a video of a draft, the issues have a list too. */
+/** The names of the list in the query (ADR 48). */
 const COMMENTS = { q: "commentsQ", view: "commentsView" } as const;
 
 /** What a person writes about a comment. */
@@ -80,13 +80,25 @@ function useWriting(
       >
         {last != null && (
           <div className="max-h-32 overflow-y-auto">
-            <MessageText text={last.text} said={last} />
+            <FeedbackItem
+              capabilities={capabilities}
+              codeMode={false}
+              item={{ ...textOf(last), id: about.comment.id, org, address }}
+            />
           </div>
         )}
       </ReasonDialog>
     ),
   };
 }
+
+/** The words of a comment or of an answer, and who wrote them. */
+const textOf = ({ text, person, platform, time }: Comment | CommentAnswer): Pick<Feedback, keyof Comment & keyof CommentAnswer> => ({
+  text,
+  person,
+  platform,
+  time,
+});
 
 /** What the answer did to its comment. An agent closes a comment with a revision. */
 function didOf({ did, revision }: CommentAnswer): string | null {
@@ -95,34 +107,31 @@ function didOf({ did, revision }: CommentAnswer): string | null {
   return revision == null ? "closed it" : `closed it in revision ${String(revision)}`;
 }
 
-/** The "…" menu of a comment. */
-function CommentMenu({
-  comment,
-  onWrite,
-  onAsk,
-}: {
-  readonly comment: Comment;
-  /** Opens the dialog that writes about the comment. `more` is the "…" button. */
-  readonly onWrite: (writing: Writing, comment: Comment, more: HTMLButtonElement | null | undefined) => void;
-  readonly onAsk: () => void;
-}) {
-  const more = useRef<HTMLButtonElement>(null);
-  const item = (name: string, writing: Writing) => (
-    <DropdownMenu.Item onClick={() => onWrite(writing, comment, more.current)}>{name}</DropdownMenu.Item>
-  );
-  return (
-    <MoreMenu name={`the comment of ${comment.person}`} button={more}>
-      {comment.open ? (
-        <>
-          {item("Answer", "answer")}
-          <DropdownMenu.Item onClick={onAsk}>Ask agent</DropdownMenu.Item>
-          {item("Close", "close")}
-        </>
-      ) : (
-        item("Open again", "open")
-      )}
-    </MoreMenu>
-  );
+/** What the revision `revision`, which the page shows, says at the place of a comment of the revision `watched`. */
+function sentenceOf(
+  { paragraph, says }: CommentPlace,
+  watched: number,
+  revision: number | null | undefined,
+): FeedbackSentence {
+  const now = `Revision ${String(revision)}`;
+  if (says?.kind === "changed") {
+    return {
+      kind: "changed",
+      before: { name: `Revision ${String(watched)}`, text: paragraph },
+      after: { name: now, text: says.text },
+    };
+  }
+  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: now } : { kind: "says", text: paragraph };
+}
+
+/** The video and the sentence of a comment. The row plays the revision of the page at the sentence. */
+function placeOf({ place, revision: watched }: Comment, revision: number | null | undefined): Feedback["place"] {
+  if (place == null) return null;
+  const at = place.says == null || place.says.kind === "gone" ? null : place.says;
+  return {
+    video: { title: place.title, seconds: at?.seconds, href: at?.link },
+    sentence: sentenceOf(place, watched, revision),
+  };
 }
 
 /** The comments on a draft: the open ones, which stop its publish, or the closed ones. */
@@ -166,44 +175,30 @@ export function DraftComments({
     .toReversed();
   const [open, closed] = [found.filter((comment) => comment.open), found.filter((comment) => !comment.open)];
   const shown = view === "open" ? open : closed;
-  const row = (comment: Comment) => (
-    <li key={comment.id} className={`px-4 py-3 ${ITEM}`}>
-      <MessageText
-        text={comment.text}
-        said={comment}
-        words={words}
-        id={codeMode ? comment.id : null}
-        below={
-          <>
-            {comment.place != null && <p className="m-0">“{comment.place.paragraph}”</p>}
-            {comment.answers.length > 0 && (
-              <ol className={`mt-2 mb-0 flex list-none flex-col gap-3 p-0 text-[14px] ${BELOW}`}>
-                {comment.answers.map((answer, at) => (
-                  <li key={at}>
-                    <MessageText
-                      text={answer.text}
-                      said={{ ...answer, revision: null }}
-                      words={words}
-                      did={didOf(answer)}
-                    />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </>
-        }
-        menu={
-          takesComment ? (
-            <CommentMenu
-              comment={comment}
-              onWrite={ask}
-              onAsk={() => prompt.ask(commentPrompt({ org, address, branch }, comment, revision))}
-            />
-          ) : null
-        }
-      />
-    </li>
-  );
+  const menuOf = (comment: Comment): Feedback["menu"] => {
+    const item = (name: string, writing: Writing) => ({
+      name,
+      onClick: (more: HTMLButtonElement | null | undefined) => ask(writing, comment, more),
+    });
+    const askAgent = {
+      name: "Ask agent",
+      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment, revision)),
+    };
+    return {
+      name: `the comment of ${comment.person}`,
+      items: comment.open ? [item("Answer", "answer"), askAgent, item("Close", "close")] : [item("Open again", "open")],
+    };
+  };
+  const itemOf = (comment: Comment): Feedback => ({
+    ...textOf(comment),
+    id: comment.id,
+    org,
+    address,
+    revision: comment.revision,
+    place: placeOf(comment, revision),
+    answers: comment.answers.map((answer) => ({ ...textOf(answer), kind: "text", did: didOf(answer) })),
+    menu: takesComment ? menuOf(comment) : null,
+  });
   const how = belowVideo ? "press the speech balloon in the controls of the video" : "press New comment";
   return (
     <section ref={list} aria-label="Comments" className="flex max-w-[880px] flex-col gap-6 upto640:gap-4">
@@ -234,7 +229,7 @@ export function DraftComments({
           description={takesComment && view === "open" ? `To write one, ${how}.` : null}
         />
       ) : (
-        <LayerCard render={<ul />}>{shown.map(row)}</LayerCard>
+        <FeedbackList capabilities={capabilities} codeMode={codeMode} words={words} items={shown.map(itemOf)} />
       )}
       {prompt.dialog}
       {dialog}

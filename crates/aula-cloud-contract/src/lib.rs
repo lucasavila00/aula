@@ -658,9 +658,8 @@ pub struct IssuesQuery {
     pub cursor: Option<String>,
 }
 
-/// The query of a video link.
+/// The query of the link of a published video, or of a video of a version.
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct VideoQuery {
     /// Where the video starts (ADR 57): `<chapter id>.<number>` is a paragraph, and `<chapter id>` is the start
@@ -672,9 +671,18 @@ pub struct VideoQuery {
     pub view: Option<IssueView>,
     /// The `previousCursor` or the `nextCursor` of the page of the closed issues on the screen. Absent: the first page.
     pub cursor: Option<String>,
-    /// The text of the search of the comments, on the page of a draft. The browser searches: it has all of them.
+}
+
+/// The query of the link of a video of a draft.
+#[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
+pub struct RevisionVideoQuery {
+    /// Where the video starts, as in [`VideoQuery`].
+    pub at: Option<String>,
+    /// The text of the search of the comments. The browser searches: it has all of them.
     pub comments_q: Option<String>,
-    /// Which comments, on the page of a draft. Absent: `open`.
+    /// Which comments. Absent: `open`.
     pub comments_view: Option<IssueView>,
 }
 
@@ -1549,14 +1557,12 @@ data! {
         pub branch: String,
         pub name: String,
     }
-    /// An issue on the published video, on the page of a draft and on the page of a video of the draft.
+    /// An issue on a published video that the publish of a draft closes or closed.
     pub struct DraftIssue {
         #[serde(flatten)]
         pub issue: Issue,
         /// The title of its video.
         pub title: String,
-        /// The draft fixes it: the publish closes it. If not, it stays open.
-        pub closes: bool,
         /// Null: the draft has no build that passed, or the paragraph is of another version of the video.
         pub says: Option<DraftSays>,
     }
@@ -1868,8 +1874,7 @@ data! {
         pub base: Base,
         /// The changes of the code from the base. Null with code mode off, and with no base.
         pub code_changes: Option<CodeChanges>,
-        /// The issues that the publish of the draft closes, then the open ones whose paragraph it does not
-        /// have. Each part is in the order of the videos of the project.
+        /// The issues that the publish of the draft closes or closed, in the order of the videos of the project.
         pub issues: Vec<DraftIssue>,
         /// All the comments on the draft, the oldest first. An open one stops Publish.
         pub comments: Vec<Comment>,
@@ -2263,10 +2268,9 @@ data! {
         /// The open issues of the video, in the order of the video. Those whose paragraph is not in this
         /// version are first. None on the page of a draft.
         pub issues: Vec<OpenIssue>,
-        /// On the page of a draft: the issues on the published video that the publish closes, then the other open
-        /// ones.
+        /// On the page of a draft: the issues on the video that the publish closes or closed, in the order of the video.
         pub draft_issues: Vec<DraftIssue>,
-        /// The closed issues on the published video.
+        /// The closed issues of the video. None on the page of a draft.
         pub closed: ClosedIssues,
         /// The comments on the draft of the page, the oldest first. None without a draft.
         pub comments: Vec<Comment>,

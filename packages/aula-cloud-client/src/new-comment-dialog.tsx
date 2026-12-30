@@ -3,21 +3,23 @@
 import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
-import type { ReactNode } from "react";
 
 import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
-import type { VideoParagraph } from "./generated/contract.ts";
+import type { SentenceOf, VideoProps } from "./generated/contract.ts";
 import { type Field, ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
+import { SentencePicker } from "./sentence-picker.tsx";
 
 /** The sentence of a new comment, on the page of its video. */
-interface OnSentence {
-  readonly localId: string;
-  readonly linkId: string;
-  readonly paragraph: VideoParagraph;
+interface OnSentence extends Omit<Parameters<typeof SentencePicker>[0], "paragraphs"> {
+  readonly video: Pick<VideoProps, "localId" | "linkId" | "paragraphs">;
   /** The text box: the dialog leaves the video free. */
   readonly field: Field;
-  /** The part of the dialog that shows and selects the sentence. */
-  readonly picker: ReactNode;
+}
+
+/** The selected sentence, for the action. */
+function selected({ video: { localId, paragraphs }, at }: OnSentence): SentenceOf | undefined {
+  const paragraph = paragraphs[at];
+  return paragraph && { localId, chapter: paragraph.chapter, number: paragraph.number };
 }
 
 export function NewCommentDialog({
@@ -45,7 +47,7 @@ export function NewCommentDialog({
   return (
     <ReasonDialog
       capabilities={capabilities}
-      textKey={{ kind: "comment", org, address, branch, linkId: on?.linkId }}
+      textKey={{ kind: "comment", org, address, branch, linkId: on?.video.linkId }}
       title="Comment on the draft"
       label="Comment"
       action="Save"
@@ -54,11 +56,15 @@ export function NewCommentDialog({
       open={open}
       onOpenChange={onOpenChange}
       onSend={(text, sent) => {
-        const place = on && { localId: on.localId, chapter: on.paragraph.chapter, number: on.paragraph.number };
+        const place = on && selected(on);
+        // The video has no such sentence: nothing is written on the whole draft instead.
+        if (on != null && place == null) return;
         void write.submit({ address, branch, commit, place, text, back: url }, { ...ONLY_COMMENTS, ...sent });
       }}
     >
-      {on?.picker}
+      {on != null && (
+        <SentencePicker paragraphs={on.video.paragraphs} narrator={on.narrator} at={on.at} onAt={on.onAt} />
+      )}
     </ReasonDialog>
   );
 }

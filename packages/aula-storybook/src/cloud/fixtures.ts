@@ -715,7 +715,7 @@ export const branchEmptyWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  threads: [],
+  comments: [],
   takesComment: true,
   issues: [],
   waits: null,
@@ -738,7 +738,7 @@ export const branchTypicalWriter: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  threads: [],
+  comments: [],
   takesComment: true,
   issues: [],
   waits: null,
@@ -767,7 +767,7 @@ export const branchLongNames: BranchProps = {
   name: "Add the docs page and its screenshots",
   changes: null,
   base: VERSION_3,
-  threads: [],
+  comments: [],
   takesComment: true,
   issues: [],
   waits: null,
@@ -1155,7 +1155,7 @@ export const videoTypical: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  threads: [],
+  comments: [],
   takes: "issue",
 };
 /** The same video in an unlisted project. */
@@ -1291,7 +1291,7 @@ const videoOfDraft = (state: DraftState): VideoProps => ({
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  threads: [],
+  comments: [],
   takes: state === "open" ? "comment" : null,
 });
 export const videoOfOpenDraft: VideoProps = videoOfDraft("open");
@@ -1328,7 +1328,7 @@ export const videoLongNames: VideoProps = {
   issues: [],
   draftIssues: [],
   closed: NO_CLOSED,
-  threads: [],
+  comments: [],
   takes: "issue",
 };
 
@@ -1469,7 +1469,7 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     commitCount: liquidityRows.length,
     current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
     base: { kind: "version", number: 2, commit: DEMO_MAIN },
-    threads: [],
+    comments: [],
     takesComment: true,
     issues: [],
     waits: null,

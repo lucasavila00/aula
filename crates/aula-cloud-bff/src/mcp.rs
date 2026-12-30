@@ -913,7 +913,8 @@ impl Tools {
         };
         let count = plural(issues.len(), "issue", "issues");
         let now = self.server.draft_now(&project, &draft).await?;
-        Ok(Ok(format!("The draft {branch} fixes {count}.{}", issues_text(&now.issues))))
+        let issues = issues_text(&self.server, &project, &draft, &now).await?;
+        Ok(Ok(format!("The draft {branch} fixes {count}.{issues}")))
     }
 
     /// A page of the open comments on a draft.

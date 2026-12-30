@@ -16,10 +16,10 @@
 //! chapter (ADR 57). The page of a person gives the place to the frame. No page of a stranger has such a link.
 
 use aula_cloud_contract::{
-    DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, NextVideo, PageHead, ProjectPath, REVISION_VIDEO,
-    RevisionVideoPath, SITE_FILE, Share, SiteFilePath, TopBarData, TopBarDraft, TopBarUp,
-    VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath, VideoProps, VideoQuery, Visibility,
-    WATCH, WATCH_FILE, WatchPath, WatchProps,
+    ClosedIssues, DRAFT_VIDEO_CHANGES, IssueView, LinkFilePath, NextVideo, PageHead, ProjectPath,
+    REVISION_VIDEO, RevisionVideoPath, RevisionVideoQuery, SITE_FILE, Share, SiteFilePath,
+    TopBarData, TopBarDraft, TopBarUp, VERSION_VIDEO, VERSION_VIDEO_CHANGES, VersionVideoPath,
+    VideoProps, VideoQuery, Visibility, WATCH, WATCH_FILE, WatchPath, WatchProps,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
@@ -70,9 +70,10 @@ pub async fn of_revision(
     view: View,
     request: Request,
     path: RevisionVideoPath,
-    query: VideoQuery,
+    query: RevisionVideoQuery,
 ) -> Result<VideoProps, Reply> {
     let asked = VideoAt::of_revision(&view.server, &path, &view.member.reader()).await?;
+    let query = VideoQuery { at: query.at, ..VideoQuery::default() };
     video_page(&view, &request, &asked.map_err(no_video)?, &query).await
 }
 
@@ -267,7 +268,7 @@ impl Server {
 fn revision_href(project: &Project, branch: &str, revision: i64, video: &str) -> String {
     let (ProjectPath { org, address }, branch) = (path_of(project), branch.to_owned());
     let path = RevisionVideoPath { org, address, revision, local_id: video.to_owned(), branch };
-    REVISION_VIDEO.href(&path, &VideoQuery::default())
+    REVISION_VIDEO.href(&path, &RevisionVideoQuery::default())
 }
 
 /// The path of the page of the video `video` of the version `version`.
@@ -347,7 +348,7 @@ async fn video_page(
         }
         VideoOf::Published(_) | VideoOf::Version(_) => Vec::new(),
     };
-    let (issues, draft_issues) = match of {
+    let (issues, draft_issues, closed) = match of {
         VideoOf::Revision { draft, revision } => {
             let versions = server.store.versions(&project.id).await?;
             let base = base_of(server, project, &versions, &revision.commit).await?;
@@ -360,17 +361,19 @@ async fn video_page(
                 site: Some(&site),
                 before,
             };
-            (Vec::new(), server.draft_issues(project, &of, Some(&known.link_id)).await?)
+            let issues = server.draft_issues(project, &of, Some(&known.link_id)).await?;
+            (Vec::new(), issues, ClosedIssues { count: 0, page: None })
         }
         VideoOf::Published(_) | VideoOf::Version(_) => {
-            (server.issues_of_video(&project.id, &said).await?, Vec::new())
+            let words = words_of(query.q.as_deref());
+            let shown = (query.view == Some(IssueView::Closed))
+                .then_some(ClosedPage { cursor: query.cursor.as_deref() });
+            let closed = server.closed_issues(project, &said, &words, shown).await?;
+            let closed =
+                at_url(request, closed, |closed| closed.page.as_ref()?.previous_cursor.as_ref())?;
+            (server.issues_of_video(&project.id, &said).await?, Vec::new(), closed)
         }
     };
-    let words = words_of(query.q.as_deref());
-    let shown = (query.view == Some(IssueView::Closed))
-        .then_some(ClosedPage { cursor: query.cursor.as_deref() });
-    let closed = server.closed_issues(project, &said, &words, shown).await?;
-    let closed = at_url(request, closed, |closed| closed.page.as_ref()?.previous_cursor.as_ref())?;
     let shared = matches!(of, VideoOf::Published(_)) && project.archived.is_none();
     Ok(VideoProps {
         head: page_head(&[&known.title, &project.name]),

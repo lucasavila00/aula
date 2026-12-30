@@ -30,7 +30,7 @@ export interface Sent {
 
 /** The options of a post from the page of a video. It reads only the issues again: a new `frame` starts the
  * video again. */
-export const ONLY_ISSUES = { only: ["issues", "draftIssues"], preserveScroll: true, preserveState: true };
+export const ONLY_ISSUES = { only: ["issues"], preserveScroll: true, preserveState: true };
 /** The options of a post about a comment on a draft, from the page of the draft or of its video. An open comment
  * stops Publish: the page of the draft reads `notPublishable` again too. The page of the video does not have it. */
 export const ONLY_COMMENTS = { ...ONLY_ISSUES, only: ["comments", "notPublishable"] };

@@ -260,7 +260,7 @@
   "base": {
     "kind": "first"
   },
-  "threads": [],
+  "comments": [],
   "takesComment": true,
   "newest": {
     "number": 1,

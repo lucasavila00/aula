@@ -11,15 +11,7 @@ import type {
   IssueView,
   RunRow,
 } from "../../../aula-cloud-client/src/generated/contract.ts";
-import {
-  draftInReview,
-  history,
-  projectIssues,
-  projectIssuesClosed,
-  video,
-  videoOfDraft,
-  withClosed,
-} from "../happy-path/data.ts";
+import { draftInReview, history, projectIssues, projectIssuesClosed, video, withClosed } from "../happy-path/data.ts";
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
 import { closedOfVideo } from "../happy-path/issues.ts";
 import { modeOf } from "../happy-path/overview.tsx";
@@ -186,7 +178,3 @@ export const VideoIssues = belowVideo(video);
 export const VideoIssuesClosed = belowVideo(withClosed(video, closedOfVideo), null, "closed");
 export const VideoIssuesSearch = belowVideo(finding(video, 1), "clara");
 export const VideoIssuesNoMatch = belowVideo(finding(video, 0), "mortgage");
-/** The comments on the draft, then the issues on the published video. */
-export const VideoOfDraft = belowVideo(videoOfDraft);
-export const VideoOfDraftSearch = belowVideo(finding(videoOfDraft, 1), "ben");
-export const VideoOfDraftClosed = belowVideo(withClosed(videoOfDraft, closedOfVideo), null, "closed");
