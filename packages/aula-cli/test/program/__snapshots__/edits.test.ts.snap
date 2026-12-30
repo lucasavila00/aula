@@ -619,14 +619,6 @@ exit 1
 "
 `;
 
-exports[`draft/theme.ts has a type error 1`] = `
-"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
-draft/theme.ts
-  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-exit 1
-"
-`;
-
 exports[`draft/theme.ts is empty 1`] = `
 "[draft: check 1]
 draft/theme.ts
@@ -813,14 +805,6 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning, 0 notes
 project: 3 videos, 1 error, 5 warnings, 0 notes
-exit 1
-"
-`;
-
-exports[`draft/thumbnail.ts has a type error 1`] = `
-"[draft: preview thumbnail, draft: preview, draft: check, draft: export, check, build]
-draft/thumbnail.ts
-  4:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
 "
 `;
@@ -1074,14 +1058,6 @@ exit 1
 "
 `;
 
-exports[`draft/two.ts has a type error 1`] = `
-"[draft: check 2, draft: timeline, draft: preview, draft: check, draft: export, check, build]
-draft/two.ts
-  18:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-exit 1
-"
-`;
-
 exports[`draft/two.ts is empty 1`] = `
 "[draft: check 2]
 draft/two.ts
@@ -1286,9 +1262,10 @@ exports[`draw stops for a file that its code imports 1`] = `
       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 exit 1
 
+<out>/one.png
 kit/side.ts
-  1:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-exit 1
+  1:14 warning[TS2322]: Type 'number' is not assignable to type 'string'.
+exit 0
 "
 `;
 
@@ -1359,18 +1336,77 @@ exit 1
 "
 `;
 
-exports[`kit/side.ts has a type error 1`] = `
-"[draft: timeline, draft: export, check, build]
-kit/side.ts
-  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
-exit 1
-"
-`;
-
 exports[`kit/side.ts is empty 1`] = `
-"[draft: timeline, draft: export, check, build]
+"[draft: timeline]
+draft/two.ts
+  1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+# Draft
+
+## one
+Metaphor: a square
+Ambient motion: off
+One  draft/one.ts
+    8       - paragraph
+    9       -   say  Vello draws a square.
+   10       -   show a square fades in (25%)
+              11:9 warning[test-warning]: a warning of a move
+
+## 2
+              1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+
+draft: 1 error, 2 warnings, 0 open moves, 0 notes
+exit 1
+
+[draft: export]
+draft/two.ts
+  1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+draft: 1 error, 1 warning, 0 notes
+project: 1 video, 1 error, 2 warnings, 0 notes
+next: fix the first error of each file, then run aula check --video draft
+export draft: stopped at check: fix the errors above
+exit 1
+
+[check]
 draft/two.ts
   1:10 error[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+ready/one.ts
+  11:9 warning[test-warning]: a warning of a move
+ready/two.ts
+  11:9 warning[test-warning]: a warning of a move
+ready: 0 errors, 2 warnings, 0 notes
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+draft: 1 error, 1 warning, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 notes
+project: 3 videos, 2 errors, 4 warnings, 0 notes
+next: fix the first error of each file, then run aula check --video draft
+exit 1
+
+[build]
+draft/two.ts
+  1:10 warning[TS2305]: Module '"../kit/side.ts"' has no exported member 'side'.
+ready/one.ts
+  11:9 warning[test-warning]: a warning of a move
+ready/two.ts
+  11:9 warning[test-warning]: a warning of a move
+ready: 0 errors, 2 warnings, 0 notes
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+draft: 1 error, 1 warning, 0 notes
+later/one.ts
+  11:9 warning[test-warning]: a warning of a move
+later: 0 errors, 1 warning, 0 notes
+project: 3 videos, 1 error, 5 warnings, 0 notes
 exit 1
 "
 `;
@@ -1555,14 +1591,6 @@ ready: 0 errors, 2 warnings, 0 notes
 new/theme.ts
   2:14 error[module-error]: Unexpected token
 project: 3 videos, 1 error, 2 warnings, 0 notes
-exit 1
-"
-`;
-
-exports[`new/theme.ts has a type error 1`] = `
-"[draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
-new/theme.ts
-  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
 "
 `;
@@ -1874,14 +1902,6 @@ exports[`theme.ts has a syntax error 1`] = `
 "[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
 theme.ts
   2:14 error[module-error]: Unexpected token
-exit 1
-"
-`;
-
-exports[`theme.ts has a type error 1`] = `
-"[draw, ready: check, draft: check 1, draft: timeline, draft: preview thumbnail, draft: export, check, build]
-theme.ts
-  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.
 exit 1
 "
 `;

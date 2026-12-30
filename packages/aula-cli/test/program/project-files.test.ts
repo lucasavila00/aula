@@ -52,10 +52,13 @@ export default AulaDrawing(() => m.Image(photo));
       "one/chapter.ts
         1:19 error[import-outside]: "../../../five.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
+      theme.ts
+        1:21 error[import-outside]: "../two/index.ts" goes out of the folder of aula.json
       exit 1
       "
     `);
-    expect(said(await written.run(["build", written.out]))).toBe(checked);
+    // The import for a type is a warning of `build`.
+    expect(said(await written.run(["build", written.out]))).toBe(checked.replace("1:19 error", "1:19 warning"));
 
     // From a folder above, the errors are the same, and `two/index.ts` is still out of the project.
     const above = await aula(["check", "--project", "project"], {
@@ -85,6 +88,8 @@ export const other: import("../../gone.ts").Other = 1;`,
         1:27 error[import-outside]: "../sizes.ts" goes out of the folder of aula.json
              fix: move the file into the folder of aula.json
         3:28 error[import-outside]: "../../gone.ts" goes out of the folder of aula.json
+      project: 1 video, 2 errors, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
       exit 1
       "
     `);

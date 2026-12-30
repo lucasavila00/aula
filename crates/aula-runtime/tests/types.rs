@@ -38,30 +38,40 @@ fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
 const INDEX: &str = "import * as videos from \"./index.ts\";\nexport default videos;\n";
 
 /// The error of a drawing whose code ran to its end.
-const RAN: &str = "error: it ran\n";
+const RAN: &str = "it ran";
 
 /// Draws in the project `videos` of `folder` with the code `INDEX`, and with `body` as the code of the program. There,
-/// `load()` loads the code on stdin. The output has the errors.
+/// `load()` loads the code on stdin. The output has the findings.
 fn run(folder: &Path, body: &str, files: impl Files + 'static) -> Ran {
     let (host, output) = support::host(files);
     let made = run_on(host, folder, body, RunStop::default());
-    (made, output.stdout.take() + &errors(&output.stderr.take()))
+    (made, output.stdout.take() + &findings(&output.stderr.take()))
 }
 
-/// `code file:line` of each error in the messages `text`. The message of an error with no code stays.
-fn errors(text: &str) -> String {
+/// `severity code file:line` of each finding in the text `text`, and only the message of a finding with no file: that one is
+/// here one time.
+fn findings(text: &str) -> String {
     let (mut file, mut found) = ("", Vec::new());
     for line in text.lines() {
         // The lines of the progress are before it.
         let line = line.rsplit("\u{1b}[2K").next().unwrap_or_default();
         let Some(line) = line.strip_prefix("  ") else {
             file = line;
+            let error = line.strip_prefix("error").and_then(|error| error.split_once(": "));
+            if let Some((_, message)) = error {
+                let message = message.trim_matches('"').to_owned();
+                if !found.contains(&message) {
+                    found.push(message);
+                }
+            }
             continue;
         };
-        if let Some((at, error)) = line.split_once(" error[") {
-            let line = at.trim().split(':').next().unwrap_or_default();
-            let code = error.split(']').next().unwrap_or_default();
-            found.push(format!("{code} {file}:{line}"));
+        for severity in ["error", "warning"] {
+            if let Some((at, finding)) = line.split_once(&format!(" {severity}[")) {
+                let line = at.trim().split(':').next().unwrap_or_default();
+                let code = finding.split(']').next().unwrap_or_default();
+                found.push(format!("{severity} {code} {file}:{line}"));
+            }
         }
     }
     if found.is_empty() { text.to_owned() } else { found.join(", ") }
@@ -131,12 +141,12 @@ fn check(mut host: TestHost, folder: &Path, given: &[&str]) -> Result<i32, RunEr
 const WRONG: &[(&str, &str)] = &[("index.ts", "\nexport const side: number = \"a\";\n")];
 
 #[test]
-fn the_code_of_a_drawing_runs_when_its_types_are_correct() {
+fn the_code_of_a_drawing_runs_and_an_error_of_its_types_is_a_warning() {
     let body = "await load()";
     let good = project("good", &[("index.ts", "export const side: number = 1;\n")]);
     assert_eq!(run(&good, body, Disk::default()), (Ok(1), RAN.to_owned()));
     let wrong = run(&project("wrong", WRONG), body, Disk::default());
-    assert_eq!(wrong, (Ok(1), "TS2322 index.ts:2".to_owned()));
+    assert_eq!(wrong, (Ok(1), "warning TS2322 index.ts:2, it ran".to_owned()));
 }
 
 #[test]
@@ -145,19 +155,21 @@ fn a_check_has_the_types_of_the_chapters_of_the_command() {
         let folder = project(name, files).join("videos");
         let (host, output) = support::host(Disk::default());
         assert_eq!(check(host, &folder, given), Ok(1));
-        let text = output.stdout.take();
-        if text.contains("it ran") { "it ran".to_owned() } else { errors(&output.stderr.take()) }
+        findings(&output.stdout.take())
     };
     let two = ("two.ts", "import { side } from \"./kit.ts\";\nexport default side;\n");
     let kit = ("kit.ts", "export const side: string = 1;\n");
     let files = [("one.ts", "export default 1;\n"), two, kit];
     assert_eq!(checked("one-chapter", &files, &["1"]), "it ran");
-    assert_eq!(checked("other-chapter", &files, &["2"]), "TS2322 kit.ts:1");
-    assert_eq!(checked("no-chapter", &files, &[]), "TS2322 kit.ts:1");
+    assert_eq!(checked("other-chapter", &files, &["2"]), "error TS2322 kit.ts:1, it ran");
+    assert_eq!(checked("no-chapter", &files, &[]), "error TS2322 kit.ts:1, it ran");
+    // Each error is there one time, also when each chapter imports the file.
+    let both = [("one.ts", two.1), two, kit];
+    assert_eq!(checked("one-time", &both, &[]), "error TS2322 kit.ts:1, it ran");
     // The errors of all the chapters show together.
     let wrong = "export const text: string = 1;\nexport default 1;\n";
     let found = checked("together", &[("one.ts", wrong), ("two.ts", wrong)], &[]);
-    assert_eq!(found, "TS2322 one.ts:1, TS2322 two.ts:1");
+    assert_eq!(found, "error TS2322 one.ts:1, error TS2322 two.ts:1, it ran");
 }
 
 #[test]
@@ -175,11 +187,25 @@ export const link: Link = 1;
         .expect("the link is made");
     // With the text of the file, `side` and `link` have errors.
     let ran = run(&folder, "await load()", Disk::default());
-    assert_eq!(ran, (Ok(1), "import-outside index.ts:1, import-outside index.ts:2".to_owned()));
+    assert_eq!(
+        ran,
+        (
+            Ok(1),
+            "warning import-outside index.ts:1, warning import-outside index.ts:2, it ran"
+                .to_owned()
+        )
+    );
     // The files of a build on a server have no link that leaves the folder.
     let files = Folders::open([folder.join("videos")]).expect("the folder opens");
     let ran = run(&folder, "await load()", files);
-    assert_eq!(ran, (Ok(1), "import-outside index.ts:1, import-missing index.ts:2".to_owned()));
+    assert_eq!(
+        ran,
+        (
+            Ok(1),
+            "warning import-outside index.ts:1, warning import-missing index.ts:2, it ran"
+                .to_owned()
+        )
+    );
 }
 
 #[test]
@@ -237,7 +263,10 @@ fn an_import_with_an_error_does_not_hide_one_of_another_file() {
     let data = "{ \"side\": 1 }";
     let files = [("index.ts", index), ("a.ts", a), ("b.ts", b), ("data.json", data)];
     let ran = run(&project("same-import", &files), "await load()", Disk::default());
-    assert_eq!(ran, (Ok(1), "TS2322 a.ts:2, import-form b.ts:1".to_owned()));
+    assert_eq!(
+        ran,
+        (Ok(1), "warning TS2322 a.ts:2, warning import-form b.ts:1, it ran".to_owned())
+    );
 }
 
 #[test]
@@ -249,12 +278,12 @@ fn each_way_to_import_a_type_checks_its_file() {
     ] {
         let folder = project("import-type", &[("index.ts", index), ("side.ts", side)]);
         let ran = run(&folder, "await load()", Disk::default());
-        assert_eq!(ran, (Ok(1), "TS2322 side.ts:2".to_owned()));
+        assert_eq!(ran, (Ok(1), "warning TS2322 side.ts:2, it ran".to_owned()));
     }
 }
 
 /// Imports that do not load a file when the code runs, one in each line of a module: the import, and the whole text of
-/// its error, or `""`. The one error is that of aula, and not one of
+/// its warning, or `""`. The one warning is that of aula, and not one of
 /// TypeScript. A fix prints only with the first error that has it.
 const NOT_RUN: &[(&str, &str)] = &[
     ("import type { A1 } from \"./a\"", ""),
@@ -320,7 +349,7 @@ const NOT_RUN: &[(&str, &str)] = &[
 ];
 
 #[test]
-fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
+fn an_import_that_does_not_run_has_the_warning_of_aula_and_no_other() {
     let index: String = NOT_RUN.iter().map(|(import, _)| format!("{import};\n")).collect();
     let index = format!("{index}export const right: typeof A3 = {{ side: 1 }};\n");
     let a = "export type A1 = 1;\nexport default 1;\n";
@@ -343,10 +372,10 @@ fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
     let (host, output) = support::host(Disk::default());
     let ran = run_on(host, &folder, "await load()", RunStop::default());
     assert_eq!(ran, Ok(1));
-    // Each error is `  line:column error[code]: message`, and its fix is in the next line.
+    // Each one is `  line:column warning[code]: message`, and its fix is in the next line.
     let messages = output.stderr.take();
     let mut found = vec![String::new(); NOT_RUN.len()];
-    for line in messages.lines().skip(1) {
+    for line in messages.lines().filter(|line| line.starts_with("  ")) {
         let line = line.trim_start();
         if let Some(fix) = line.strip_prefix("fix: ") {
             found
@@ -356,9 +385,9 @@ fn an_import_that_does_not_run_has_the_error_of_aula_and_no_other() {
                 .push_str(&format!(". {fix}"));
             continue;
         }
-        let (at, error) = line.split_once(" error[").unwrap_or_else(|| panic!("{messages}"));
+        let (at, error) = line.split_once(" warning[").unwrap_or_else(|| panic!("{messages}"));
         let at: usize = at.split(':').next().and_then(|at| at.parse().ok()).expect("a line");
-        assert_eq!(found[at - 1], "", "one error in each line: {messages}");
+        assert_eq!(found[at - 1], "", "one warning in each line: {messages}");
         found[at - 1] = error.replacen("]: ", ": ", 1);
     }
     let rules = "aula finds the files of packages with oxc_resolver (https://github.com/oxc-project/oxc-resolver), by the rules of Node for ES modules";
@@ -391,7 +420,7 @@ fn a_stop_ends_a_run_that_waits_for_its_types() {
 }
 
 #[test]
-fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
+fn the_code_does_not_wait_for_the_types() {
     let read = Arc::default();
     let json = aula_json::<&str>(&[("v", &[])]);
     let files =
@@ -404,36 +433,33 @@ fn the_code_does_not_wait_for_the_types_and_its_effects_do() {
     let body = format!(
         "await load();
         try {{ host.wasm('file://{PROJECT}/after.txt') }} catch {{}}
-        console.log('no')"
+        console.log('yes')"
     );
     let stop = stop::stop_after(Duration::from_millis(500));
     let ran = run_on(host, Path::new("/project"), &body, stop);
-    assert_eq!((ran, &**output.stdout.borrow()), (Err(RunError::Stopped), ""));
+    assert_eq!((ran, &**output.stdout.borrow()), (Err(RunError::Stopped), "yes\n"));
     assert!(read.lock().expect("no panic").contains("after.txt"), "the code ran");
 }
 
 #[test]
-fn the_text_of_the_code_comes_when_the_types_of_the_command_pass() {
+fn the_text_of_the_code_comes_with_the_errors_of_the_types() {
     let one = "declare const console: { log(text: string): void };
 import \"./used.ts\";\nconsole.log(\"one\");\n";
     let wrong = "export const side: number = \"a\";\n";
-    let checked = |name: &str, used: &'static str| {
-        let folder = project(name, &[("one.ts", one), ("used.ts", used), ("two.ts", wrong)]);
-        let (host, output) = support::host(Disk::default());
-        assert_eq!(check(host, &folder.join("videos"), &["1"]), Ok(1));
-        (output.stdout.take(), errors(&output.stderr.take()))
-    };
-    let (text, _) = checked("text", "");
-    assert!(text.starts_with("one\n") && text.contains("it ran"), "{text}");
-    let (text, errors) = checked("no-text", wrong);
-    assert_eq!((&*text, &*errors), ("", "TS2322 used.ts:1"));
+    let folder = project("text", &[("one.ts", one), ("used.ts", wrong), ("two.ts", wrong)]);
+    let (host, output) = support::host(Disk::default());
+    assert_eq!(check(host, &folder.join("videos"), &["1"]), Ok(1));
+    let text = output.stdout.take();
+    assert!(text.starts_with("one\n"), "{text}");
+    assert_eq!(findings(&text), "error TS2322 used.ts:1, it ran");
 }
 
 #[test]
-fn a_type_error_ends_code_that_does_not_end() {
-    let index = "export const side: number = \"a\";\nfor (;;) {}\n";
-    let ran = run(&project("endless", &[("index.ts", index)]), "await load()", Disk::default());
-    assert_eq!(ran, (Ok(1), "TS2322 index.ts:1".to_owned()));
+fn the_warnings_of_the_types_are_there_when_a_limit_ends_the_code() {
+    let index = "declare const console: { log(text: string): void };
+export const side: number = \"a\";\nconsole.log(\"a\".repeat(2 ** 24 + 1));\n";
+    let ran = run(&project("limit", &[("index.ts", index)]), "await load()", Disk::default());
+    assert_eq!(ran, (Err(RunError::Printed(16 << 20)), "warning TS2322 index.ts:2".to_owned()));
 }
 
 const TWICE: &str = "import { side } from \"./kit.ts\";
@@ -446,7 +472,7 @@ const GOOD: [(&str, &str); 3] = [
     ("one.ts", "export default 1;\n"),
 ];
 const WRONG_KIT: &str = "export const side = \"a\";\n";
-const IN_INDEX: &str = "TS2362 index.ts:2";
+const IN_INDEX: &str = "warning TS2362 index.ts:2, it ran";
 
 /// The files of a project, in memory, and those that a run read. It has no link. A run reads each file of code one time, so
 /// the code that runs is the code that the check gets.
@@ -542,14 +568,14 @@ fn a_check_of_one_chapter_reads_no_other_chapter_of_a_large_project() {
         let (host, output) = support::host(memory);
         assert_eq!(check(host, Path::new(PROJECT), given), Ok(1));
         let read = std::mem::take(&mut *read.lock().expect("no panic"));
-        (output.stdout.take(), errors(&output.stderr.take()), read)
+        (findings(&output.stdout.take()), read)
     };
-    let (text, _, read) = checked(&["2"]);
-    assert!(text.contains("it ran"), "{text}");
+    let (found, read) = checked(&["2"]);
+    assert_eq!(found, "it ran");
     let expected = ["aula.json", "theme.ts", "kit.ts", "v7/1.ts", "v7/side.ts"];
     assert_eq!(read, expected.map(str::to_owned).into());
-    let (_, errors, _) = checked(&["4"]);
-    assert_eq!(errors, "TS2322 v7/3.ts:1");
+    let (found, _) = checked(&["4"]);
+    assert_eq!(found, "error TS2322 v7/3.ts:1, it ran");
 }
 
 /// What a run of `Again` prints when the types are correct.
@@ -579,12 +605,10 @@ impl Again {
         let (host, output) = support::host(Disk::default());
         let body = "await load()";
         let ran = run_in(kept, host, &self.folder, body, drawing.unwrap_or(INDEX), stop);
-        let messages = output.stderr.take();
-        let messages = if drawing.is_some() { messages } else { errors(&messages) };
-        (ran, output.stdout.take() + &messages)
+        (ran, output.stdout.take() + &findings(&output.stderr.take()))
     }
 
-    /// What a run prints: that the chapter loaded, or its errors. A new process must print the same.
+    /// What a run prints: its findings, and that the chapter loaded. A new process must print the same.
     fn prints(&self, drawing: Option<&str>) -> String {
         let ran = self.check(&self.kept, drawing, RunStop::default());
         let new = self.check(&support::new_kept(), drawing, RunStop::default());
@@ -623,13 +647,13 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
     project.write("kit.ts", WRONG_KIT);
     assert_eq!(project.prints(None), IN_INDEX);
     fs::remove_file(project.at("kit.ts")).expect("the file goes");
-    assert_eq!(project.prints(None), "import-missing index.ts:1");
+    assert_eq!(project.prints(None), "error import-missing index.ts:1");
     project.write("kit.ts", GOOD[1].1);
     assert_eq!(project.prints(None), LOADED);
     // A chapter gets a new file, with an error.
     project.write("one.ts", "import { more } from \"./more.ts\";\nexport default more;\n");
     project.write("more.ts", "export const more: number = \"a\";\n");
-    assert_eq!(project.prints(None), "TS2322 more.ts:1");
+    assert_eq!(project.prints(None), "warning TS2322 more.ts:1, it ran");
     project.write("one.ts", GOOD[2].1);
 
     // A package is a link: to another package, and with other files.
@@ -645,7 +669,7 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
             .write(&format!("{folder}/a.d.ts"), &format!("export declare const side: {side};\n"));
         project.write(&format!("{folder}/b.d.ts"), "export declare const side: string;\n");
     }
-    assert_eq!(project.prints(None), "module-error index.ts:1");
+    assert_eq!(project.prints(None), "error module-error index.ts:1");
     let link = project.at("node_modules/kit");
     symlink("numbers", &link).expect("the link is made");
     assert_eq!(project.prints(None), LOADED);
@@ -665,9 +689,7 @@ fn a_run_sees_each_change_in_the_tsc_that_is_open() {
     let drawing = "import { side } from \"./kit.ts\";\nexport const twice: number = side * 2;\n";
     assert_eq!(project.prints(Some(drawing)), LOADED);
     let wrong = drawing.replace("number", "string");
-    let error =
-        "<stdin>.ts\n  2:14 error[TS2322]: Type 'number' is not assignable to type 'string'.\n";
-    assert_eq!(project.prints(Some(&wrong)), error);
+    assert_eq!(project.prints(Some(&wrong)), "warning TS2322 <stdin>.ts:2, it ran");
     assert_eq!(project.prints(Some(drawing)), LOADED);
     assert!(project.open().contains(&tsc), "it is the same tsc");
 }
@@ -682,7 +704,7 @@ fn the_runs_at_the_same_time_use_one_tsc() {
                 let project = &project;
                 // Each one draws another code: an odd one has an error.
                 let kind = if at % 2 == 0 { "number" } else { "string" };
-                let expected = if at % 2 == 0 { LOADED } else { "error[TS2322]" };
+                let expected = if at % 2 == 0 { LOADED } else { "warning TS2322" };
                 scope.spawn(move || {
                     let drawing =
                         format!("export const twice{at}: {kind} = {at};\nexport default 1;\n");
@@ -724,7 +746,7 @@ fn a_stop_ends_a_tsc_that_does_not_answer() {
 fn the_time_without_use_of_a_tsc_starts_at_the_end_of_the_run() {
     let project = Again::new("long-run");
     let unused = Duration::from_secs(1);
-    // The run waits for a slow file after its types passed.
+    // The run waits for a slow file after the check of its types.
     let read = |path: &Path| {
         if path == Path::new("/slow") {
             thread::sleep(Duration::from_millis(1200));
@@ -734,7 +756,7 @@ fn the_time_without_use_of_a_tsc_starts_at_the_end_of_the_run() {
     let body = "await load(); try { host.wasm('file:///slow') } catch {}";
     let start = Instant::now();
     let ran = run_in(&project.kept, host, &project.folder, body, INDEX, RunStop::default());
-    assert_eq!((ran, errors(&output.stderr.take())), (Ok(1), LOADED.to_owned()));
+    assert_eq!((ran, findings(&output.stderr.take())), (Ok(1), LOADED.to_owned()));
     assert!(start.elapsed() > unused, "the run is long");
     project.kept.end_unused(unused);
     assert_eq!(project.open().len(), 1, "the run just ended");

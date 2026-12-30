@@ -111,7 +111,7 @@ s.play(m.Restore(s.camera.frame)); // back to the full picture
 | `s.camera.frame.addUpdater((frame) => frame.moveTo(car))` | The camera follows an object. `clearUpdaters()` stops it. |
 | `m.Restore(s.camera.frame)` | The full picture. |
 
-- **The camera is only set, never read.** `s.camera.frame.width` and `label.nextTo(s.camera.frame, m.UP)` are type errors. `scale(0.5)` replaces `frame.width / 2`. An object that must stay at a place of the screen is in screen space: `s.addFixedInFrameMobjects(label)`.
+- **The camera is only set, never read.** `s.camera.frame.width` and `label.nextTo(s.camera.frame, m.UP)` are [type errors](./cli.md#the-types). `scale(0.5)` replaces `frame.width / 2`. An object that must stay at a place of the screen is in screen space: `s.addFixedInFrameMobjects(label)`.
 - The camera stays where a move leaves it, in the next moves of the chapter too. `s.fadeAll` and `s.clear` do not move it. The next chapter starts with the full picture.
 - The ambient motion continues during a camera move and after it.
 - The frame keeps the shape of the screen: another shape, or a turn, is the error `camera-frame-shape`. An animation with a `pathArc` moves the frame but cannot also change its width.

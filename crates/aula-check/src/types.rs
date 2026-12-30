@@ -329,6 +329,8 @@ pub struct CheckRun {
     pub label: String,
     /// The `localId`s of all the videos of the run.
     pub local_ids: Vec<String>,
+    /// The findings of the types. No video has them.
+    pub types: Vec<Diagnostic>,
     /// The outcome of each video whose themes load, in the order of the project.
     pub videos: Vec<VideoOutcome>,
     /// The findings that no video has: the errors of the themes, and the findings of the checks of the whole project.

@@ -209,10 +209,18 @@ test(
     expect([formula.code, formula.stderr]).toEqual([0, ""]);
     expect(pixel(formula.files.get("one.png"), 0.5, 0.5)).toEqual([255, 0, 0]);
 
+    // A type error is a warning, and the picture is there.
+    const warned = await draw([...imports, "export default AulaDrawing(() => m.Circle({ radios: 3 }));"]);
+    expect([warned.code, warned.files.size]).toEqual([0, 1]);
+    expect(warned.stderr).toMatchInlineSnapshot(`
+      "<stdin>.ts
+        4:45 warning[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'StyleOptions & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
+      "
+    `);
+
     // Each error is at its line of the code.
     const errors: string[] = [];
     for (const code of [
-      "export default AulaDrawing(() => m.Circle({ radios: 3 }));",
       "export default AulaDrawing(() => m.Circle(;",
       "// @ts-expect-error a drawing gives one object\nexport default AulaDrawing(() => [m.Circle()]);",
       "export default () => m.Circle();",
@@ -226,9 +234,6 @@ test(
     }
     expect(errors.join("\n")).toMatchInlineSnapshot(`
       "<stdin>.ts
-        4:45 error[TS2561]: Object literal may only specify known properties, but 'radios' does not exist in type 'StyleOptions & { radius?: number | null | undefined; }'. Did you mean to write 'radius'?
-
-      <stdin>.ts
         4:43 error[module-error]: Unexpected token
 
       <stdin>.ts

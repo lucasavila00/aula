@@ -256,7 +256,7 @@ impl Used {
 pub type Opened = Result<Arc<Project>, Vec<Diagnostic>>;
 
 /// Opens the project `folder` (absolute) for `command`, and starts the check of its types. The code of the project can run
-/// at the same time (`types::questions`). In a run that shows the type errors of the run before, those are the answer.
+/// at the same time (`types::questions`).
 /// `code` is the code on stdin of `aula draw`.
 pub fn open(
     scope: Scope<'_, '_, '_>,
@@ -269,9 +269,6 @@ pub fn open(
     }
     if let Err(problem) = check_version(scope, command.name, folder) {
         return Ok(Err(vec![problem]));
-    }
-    if let Some(wrong) = State::of(scope).wrong.take() {
-        return wrong.map(Err).map_err(Failure::from);
     }
     let provided = modules::provided(scope)?;
     let state = State::of(scope);

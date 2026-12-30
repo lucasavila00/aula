@@ -246,8 +246,9 @@ test("a video in a new folder has no type error", { tags: ["program"], timeout: 
     "aula.json": aulaJson({ "a-circle": videoIn("a-circle", "the-circle.ts") }, {}),
     "theme.ts": NO_THEME,
   });
-  const { status, stderr } = spawnSync(AULA, ["check"], { cwd: folder, env, encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(AULA, ["check"], { cwd: folder, env, encoding: "utf8" });
   expect({ status, stderr }).toEqual({ status: 0, stderr: "" });
+  expect(stdout).not.toMatch(/ (error|warning)\[TS\d+\]/);
 });
 
 test.each(["SIGINT", "SIGTERM"] as const)(
