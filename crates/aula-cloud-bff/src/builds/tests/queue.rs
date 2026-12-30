@@ -74,10 +74,8 @@ impl Install {
     /// `other_server` with the variable `PATH` `path`.
     fn other_server_with(&self, path: &OsStr) -> Other {
         self.git_build._data_lock.unlock().unwrap();
-        let port = self.server.config.app_url.root.port().unwrap();
         let database = self.databases.url("052");
-        let fakes = &self.fakes.install.app;
-        let install = (self.fakes.at(""), fakes, port, database, &self.bucket.0);
+        let install = (self.fakes.at(""), &self.fakes.install.app, database);
         let mut other = Command::new(env::current_exe().unwrap());
         let test = "builds::tests::of_queue::a_server_to_stop";
         other.args(["--exact", test, "--ignored", "--nocapture"]);

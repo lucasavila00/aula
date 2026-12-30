@@ -377,7 +377,7 @@ async fn each_limit_in_dollars_stops_the_next_sentence_of_a_narration_url() {
         }
         let says = async || {
             format!(
-                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}.",
+                "Speech limit reached: {limit}. ana@acme.com used {used}. Try again after {}. The page Installation settings has this limit.",
                 minute(again).await
             )
         };
@@ -553,7 +553,7 @@ async fn an_install_moves_from_one_speech_server_to_another() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
-    const FIX: &str = "The person who runs the install must correct this, or remove a server from the setting speechServers";
+    const FIX: &str = "The person who runs the install must correct this, or remove a server from speechServers of its config file";
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;

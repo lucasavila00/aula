@@ -171,7 +171,6 @@ mod tests {
                 "",
                 "missing field `installationAdminEmail`",
             ),
-            (r#""seedOrg""#, r#"// "seedOrg""#, "expected"),
             (r#""address": "acme""#, r#""address": "mcp""#, "uses the address mcp itself"),
             (r#""address": "acme""#, r#""address": "A b""#, "address"),
         ] {
@@ -179,6 +178,11 @@ mod tests {
             assert!(error.contains(config.to_str().unwrap()), "{error}");
             assert!(error.contains(why), "{to}: {error}");
         }
+        let mut all: Value = aula_contract::settings_file::read(&file).unwrap();
+        all.as_object_mut().unwrap().remove("seedOrg");
+        fs::write(&config, all.to_string()).unwrap();
+        let error = Config::read(&config, |_| Some(LONG.to_owned())).err().unwrap().to_string();
+        assert!(error.contains("missing field `seedOrg`"), "{error}");
     }
 
     /// The names of the settings of `all` that `other` does not have.

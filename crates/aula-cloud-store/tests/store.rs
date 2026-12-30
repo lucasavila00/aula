@@ -1,17 +1,22 @@
 //! A database and a bucket that do not open, or not yet.
 
+use std::pin::pin;
 use std::time::Duration;
 
+use aula_cloud_contract::AgentSetup;
 use aula_cloud_store::activity::Action;
 use aula_cloud_store::bucket::{Bucket, Key, Place};
 use aula_cloud_store::config::Secrets;
 use aula_cloud_store::database::open;
+use aula_cloud_store::settings::Settings;
+use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Failure, Refused, Store, open_database};
+use aula_contract::NarrationLanguage;
 use serde_json::json;
 use sqlx::types::Json;
 use sqlx::{AssertSqlSafe, Connection as _, PgConnection};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 use url::Url;
 
 mod support;
@@ -33,10 +38,7 @@ async fn a_database_with_the_tables_of_another_version_says_to_write_new_names()
         .unwrap();
     database.close().await;
     let error = wrong(open(&url, &password).await);
-    assert!(
-        error.contains("write a new name of a database in the setting `databaseUrl`"),
-        "{error}"
-    );
+    assert!(error.contains("write a new name of a database in `databaseUrl`"), "{error}");
 }
 
 /// The rows of a database that only the first file made: three drafts, of which one is published and one is closed. The
@@ -331,4 +333,53 @@ fn wrong<T>(tried: Result<T, Refused>) -> String {
 /// The secrets of the Postgres and the S3 server of the tests.
 fn secrets() -> Secrets {
     Secrets { password: password(), key: key() }
+}
+
+/// The values of the migration: those of the example files of the release before.
+#[tokio::test]
+async fn an_install_starts_with_the_settings_of_the_migration() {
+    let databases = Databases::new().await;
+    let bucket = TestBucket::new().await;
+    let store = open_store(&databases.url("054"), &place(&bucket.0), &secrets()).await.unwrap();
+    let count = |number: u32| number.try_into().unwrap();
+    let dollars = |amount: f64| amount.try_into().unwrap();
+    let first = Settings {
+        builds_per_person_per_hour: count(30),
+        git_tokens_per_person_per_hour: count(30),
+        mcp_tool_calls_per_person_per_hour: count(600),
+        speech_calls_per_person_per_hour: count(3000),
+        speech_dollars_per_person_per_hour: dollars(4.0),
+        speech_dollars_per_person_per_day: dollars(10.0),
+        speech_dollars_per_person_per_week: dollars(30.0),
+        max_file_megabytes: count(50),
+        max_project_media_megabytes: count(500),
+        can_create_orgs: false,
+        auto_join_org: None,
+        agent_setups: vec![AgentSetup::Claude],
+    };
+    assert_eq!(*store.settings.now(), first);
+}
+
+#[tokio::test]
+async fn the_git_build_server_waits_for_the_config_of_the_frontend_server() {
+    let databases = Databases::new().await;
+    let database = open(&databases.url("054"), &password()).await.unwrap();
+    let config = |url: &str| SharedConfig {
+        app_url: Url::parse(url).unwrap().try_into().unwrap(),
+        video_language: NarrationLanguage::En,
+        s3: place("aula-cloud"),
+    };
+    let first = config("https://videos.example.com");
+    let mut waits = pin!(SharedConfig::wait(&database));
+    assert!(timeout(Duration::from_millis(200), &mut waits).await.is_err());
+    first.write(&database).await.unwrap();
+    let read = timeout(Duration::from_secs(5), waits).await.unwrap().unwrap();
+    assert!(read == first);
+
+    // It sees another config, and not another start with the same one.
+    let mut changed = pin!(read.changed(&database, Duration::from_millis(10)));
+    first.write(&database).await.unwrap();
+    assert!(timeout(Duration::from_millis(200), &mut changed).await.is_err());
+    config("https://films.example.com").write(&database).await.unwrap();
+    timeout(Duration::from_secs(5), changed).await.unwrap();
 }

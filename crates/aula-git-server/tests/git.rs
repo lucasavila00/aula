@@ -501,7 +501,7 @@ fn a_file_has_a_size_limit() {
         ana.git(&["commit", "-q", "-m", "a video"]);
     };
     let message = format!(
-        "`{file}` has more than 45 MB (maxFileMegabytes): make it smaller, and take it out of each commit of this push."
+        "`{file}` has more than 45 MB: make it smaller, and take it out of each commit of this push."
     );
     ana.git(&["switch", "-q", "-c", "large"]);
     commit(45_000_001);

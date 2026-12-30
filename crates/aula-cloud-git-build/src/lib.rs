@@ -50,7 +50,7 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use aula_cloud_build::{Install, Work};
 use aula_cloud_store::settings::EVERY;
@@ -61,6 +61,7 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{oneshot, watch};
+use tokio::task::JoinHandle;
 
 pub mod checks;
 pub mod cleaning;
@@ -187,6 +188,11 @@ impl GitBuild {
         }))
     }
 
+    /// Reads the settings again, with the time `every` between two reads, until the server stops.
+    pub fn follow_settings(&self, every: Duration) -> JoinHandle<()> {
+        self.store.settings.follow(&self.store.database, every, self.stopping.subscribe())
+    }
+
     /// A new empty folder for a build or a download.
     fn work(&self) -> io::Result<Work> {
         Work::new(TempDir::new_in(&self.pending)?)
@@ -209,8 +215,7 @@ pub async fn serve(
     let app = router(server)?;
     let queue = queue::start(server);
     let checks = checks::start(server, checked, checks::EVERY);
-    let settings = &server.store.settings;
-    let settings = settings.follow(&server.store.database, EVERY, server.stopping.subscribe());
+    let settings = server.follow_settings(EVERY);
     let cleaning = cleaning::start(server, cached_dag::CLEAN_EVERY, SystemTime::now);
     let stopped = server.clone();
     let (tell, mut changed) = oneshot::channel();

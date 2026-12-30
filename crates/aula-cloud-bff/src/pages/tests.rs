@@ -56,6 +56,7 @@ mod downloads;
 mod faults;
 mod git;
 mod home_lists;
+mod installation;
 mod link_ids;
 mod narration;
 mod narration_urls;
