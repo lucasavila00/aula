@@ -2,8 +2,7 @@
 //! where its bytes come from, the HTML of each page (its title, its head, its language and its
 //! data), the site list (`site-<hash>.json`) and `llms.txt` as text, the Markdown of a video (`markdown`), the paths
 //! of the site (the page of each view of each video and of each playlist, the folder of each video), and the hosted files
-//! that a site has and the place of each. It also diffs the snapshots of two builds (`snapshot`), for aula-cloud, and writes
-//! the page of the sounds of `aula speak` and `aula music`. TypeScript has the types of a site from this crate, and the
+//! that a site has and the place of each. TypeScript has the types of a site from this crate, and the
 //! constants that a page or a build script reads (`src/bin/typescript.rs`).
 //!
 //! It is a separate crate because every file and every path of a site is made here and only here.
@@ -21,18 +20,15 @@ mod files;
 pub mod markdown;
 pub mod out;
 mod site_list;
-pub mod snapshot;
-mod sounds;
 
 use aula_cdn::{HostedFile, SITE_CDN, hosted_file};
 use aula_contract::PinnedFile;
 pub use files::{
     PageData, PageVideo, SavedVideos, SiteContent, SiteFile, SiteFilesOptions, SiteSourceVideo,
-    VIDEO_PAGE_MARK, ViewName, content_type, escape_html, site_files,
+    VIDEO_PAGE_MARK, ViewName, content_type, site_files,
 };
 pub use out::SiteRemoval;
 pub use site_list::SiteList;
-pub use sounds::{SOUNDS_ID, SoundFile, SoundList, sounds_page};
 
 /// What a site is made with besides its videos: the ids of the
 /// playlists that have a page, the hosted files that the page can load, and whether the page loads

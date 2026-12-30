@@ -16,10 +16,10 @@ aula-music-library.workspace = true
 aula-sound.workspace = true
 aula-typescript.workspace = true
 aula-voices.workspace = true
+html-escape.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-similar.workspace = true
 ts-rs = "12"
 
 [lints]

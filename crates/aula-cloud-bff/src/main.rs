@@ -63,6 +63,8 @@
 //!
 //! `src/issues.rs` has the issues on the videos, and the list of the issues that a draft fixes.
 //!
+//! `src/snapshot_diff.rs` compares a video of two builds: the chapters and the words of the narration that changed.
+//!
 //! `src/comments.rs` has the comments on a draft: what a person writes about it before the publish. An open
 //! comment stops the publish. A comment and a publish lock the row of the project, so a comment is never lost.
 //!
@@ -126,6 +128,7 @@ mod server;
 mod session;
 mod sign_in;
 mod sites;
+mod snapshot_diff;
 mod speech_calls;
 mod strangers;
 mod undo;
