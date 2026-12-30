@@ -1,22 +1,13 @@
 //! The project of a folder: its `aula.json`, and the modules that the file names.
 
 use aula_contract::NarrationLanguage;
-use aula_contract::aula_json::{self, AulaJson};
+use aula_contract::aula_json::{self, AulaJson, PartProblem};
+use aula_contract::link_id::{self, Random};
 use aula_diagnostic::{Diagnostic, Location};
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::link_id::{self, Random};
-use crate::paths::{relative, resolve};
-
-/// A problem of a module or of a link id that an `aula.json` names. It stops only a command that uses this part.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PartProblem {
-    /// The path of the part in the file: `playlists/0/videos/1/thumbnail`.
-    pub part: String,
-    /// The problem, at its place.
-    pub problem: Diagnostic,
-}
+use crate::project_rules::paths::{relative, resolve};
 
 /// The project that an `aula.json` declares. A path of a module is from the folder of `aula.json`, with `/`.
 #[derive(Clone, Debug, PartialEq)]

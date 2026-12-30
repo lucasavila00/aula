@@ -4,9 +4,9 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use aula_check::project_rules::paths::resolve;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
-use aula_project_rules::paths::resolve;
 use aula_sound::opus::decode;
 use serde::de::DeserializeOwned;
 

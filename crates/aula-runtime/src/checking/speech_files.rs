@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use aula_check::project_rules::paths::resolve;
 use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::types::CheckEnd;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
@@ -17,7 +18,6 @@ use aula_narration::chapters::CheckedPasses;
 use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
-use aula_project_rules::paths::resolve;
 use aula_timing::{ChapterText, SAMPLE_RATE};
 use aula_voices::{
     default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,

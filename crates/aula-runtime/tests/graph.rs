@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use crate::project::{THEME, aula_json};
 use crate::seen::Seen;
 use crate::{steps, support};
-use aula_project_rules::paths::relative;
+use aula_check::project_rules::paths::relative;
 use aula_runtime::command::{Command, CommandName};
 use aula_runtime::{Disk, Files, Folders};
 use serde::Deserialize;
@@ -238,8 +238,10 @@ impl Project {
     }
 
     fn at(&self, id: &str) -> PathBuf {
-        self.root
-            .join(relative("/", &aula_project_rules::paths::resolve(&format!("/{COURSE}"), id)))
+        self.root.join(relative(
+            "/",
+            &aula_check::project_rules::paths::resolve(&format!("/{COURSE}"), id),
+        ))
     }
 
     fn write(&self, id: &str, text: &str) {

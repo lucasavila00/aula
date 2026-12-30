@@ -5,12 +5,11 @@
 
 use std::collections::HashMap;
 
-use aula_contract::aula_json::{AulaJson, DeclaredVideo};
 use aula_diagnostic::{Diagnostic, Location};
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 
-use crate::project::PartProblem;
+use crate::aula_json::{AulaJson, DeclaredVideo, PartProblem};
 
 /// The random bytes of a link id.
 pub type Random = [u8; 16];

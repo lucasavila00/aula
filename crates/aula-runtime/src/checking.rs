@@ -20,6 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use aula_check::project::project_facts;
+use aula_check::project_rules::paths::{relative, resolve};
+use aula_check::project_rules::project::RunVideo;
 use aula_check::run::{end, findings_json, timeline_end};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
@@ -37,8 +39,6 @@ use aula_contract::{Finding, SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Severity, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
-use aula_project_rules::paths::{relative, resolve};
-use aula_project_rules::project::RunVideo;
 use aula_timing::timeline::Clip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};

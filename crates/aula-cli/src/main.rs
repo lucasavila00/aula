@@ -135,9 +135,9 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{env, process, thread};
 
+use aula_check::project_rules::paths::resolve;
 use aula_daemon::{Config, Limits, until_over};
 use aula_diagnostic::report;
-use aula_project_rules::paths::resolve;
 use aula_runtime::command::{Command, CommandName, Line};
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,

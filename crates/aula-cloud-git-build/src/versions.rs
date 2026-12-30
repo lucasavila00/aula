@@ -10,7 +10,7 @@ use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_cloud_values::git::Version;
 use aula_cloud_values::s2s::Publish;
 use aula_contract::Finding;
-use aula_project_rules::link_id;
+use aula_contract::link_id;
 use sqlx::{PgConnection, Result};
 
 use crate::GitBuild;

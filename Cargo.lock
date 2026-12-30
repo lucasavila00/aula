@@ -243,9 +243,9 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
+ "aula-media",
  "aula-mobject",
  "aula-narration",
- "aula-project-rules",
  "aula-scene",
  "aula-script",
  "aula-timing",
@@ -259,9 +259,9 @@ dependencies = [
 name = "aula-cli"
 version = "0.1.0"
 dependencies = [
+ "aula-check",
  "aula-daemon",
  "aula-diagnostic",
- "aula-project-rules",
  "aula-runtime",
  "cached-dag",
  "libmimalloc-sys",
@@ -367,7 +367,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-git-server",
  "aula-narration",
- "aula-project-rules",
  "aula-voices",
  "axum",
  "cached-dag",
@@ -421,6 +420,7 @@ name = "aula-contract"
 version = "0.1.0"
 dependencies = [
  "aula-diagnostic",
+ "base64 0.23.1",
  "jsonc-parser",
  "schemars 1.2.3",
  "serde",
@@ -548,18 +548,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-project-rules"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-diagnostic",
- "aula-media",
- "base64 0.23.1",
- "serde",
- "ts-rs",
-]
-
-[[package]]
 name = "aula-render"
 version = "0.1.0"
 dependencies = [
@@ -587,7 +575,6 @@ dependencies = [
  "aula-media",
  "aula-mobject",
  "aula-narration",
- "aula-project-rules",
  "aula-render",
  "aula-scene",
  "aula-site",

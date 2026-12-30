@@ -17,7 +17,6 @@ aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-git-server.workspace = true
 aula-narration.workspace = true
-aula-project-rules.workspace = true
 aula-voices.workspace = true
 cached-dag.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
