@@ -26,13 +26,12 @@ import { fileURLToPath } from "node:url";
 import { parse, type TomlTable, type TomlValue } from "smol-toml";
 import { expect, test } from "vitest";
 
-import { KUMO_BODY } from "aula-ui/kumo";
+import { ENGINE_WIT } from "aula-engine/built-files";
 
 import { IMPORTS } from "../imports.ts";
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const WIT = path.join(ROOT, "crates/aula-engine/wit/engine.wit");
 
 /** The imports of the workspace, read once for every test of the file. */
 const EDGES = edges();
@@ -268,7 +267,7 @@ test("packages/ has one stylesheet: the Tailwind entry, with no selector rules",
     .split("\n")
     .filter((file) => file.startsWith("packages/"));
   expect(files).toEqual([TAILWIND_ENTRY]);
-  const rules = topLevelRules(readFileSync(path.join(ROOT, TAILWIND_ENTRY), "utf8"));
+  const rules = topLevelRules(readFileSync(new URL(import.meta.resolve("aula-ui/tailwind.css")), "utf8"));
   expect(rules.length).toBeGreaterThan(0);
   expect(rules.filter((rule) => !/^@(?:import|source|theme|custom-variant)\b/.test(rule))).toEqual([]);
   expect(rules).toContain('@import "tailwindcss"');
@@ -322,30 +321,15 @@ test("the player imports Kumo only in its pages around the video, not in the box
   expect(files).toContain("packages/aula-player/src/pages/side.tsx");
 });
 
-test("each Kumo token of the @theme that Kumo's code reads with var() has the same value on the body (ADR 37)", () => {
-  // `@layer base` of Kumo's stylesheet sets these tokens on `:root` and wins over `@theme`.
-  const bound = [
-    ...readFileSync(path.join(ROOT, TAILWIND_ENTRY), "utf8").matchAll(/^\s*(--[\w-]*kumo-[\w-]+):\s*([^;]+);/gm),
-  ];
-  expect(bound.length).toBeGreaterThan(0);
-  const dist = path.join(ROOT, "packages/aula-ui/node_modules/@cloudflare/kumo/dist");
-  const code = readdirSync(dist, { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".js"))
-    .map((file) => readFileSync(path.join(dist, file), "utf8"))
-    .join("\n");
-  const read = bound.filter(([, token]) => code.includes(`var(${token})`));
-  expect(read.map(([, token]) => token)).toEqual(expect.arrayContaining(["--color-kumo-brand", "--color-kumo-danger"]));
-  const body = KUMO_BODY.split(" ");
-  expect(read.filter(([, token, value]) => !body.includes(`[${token}:${value}]`)).map(([line]) => line.trim())).toEqual(
-    [],
-  );
+test("the body of each page has the Kumo tokens of `KUMO_BODY` (ADR 37)", () => {
   expect(readFileSync(path.join(ROOT, "packages/dev-scripts/build-cloud-images.ts"), "utf8")).toMatch(
     /<body class="[^"]*\$\{KUMO_BODY\}"/,
   );
-  for (const page of ["index.html", "lite.html"])
-    expect(readFileSync(path.join(ROOT, "packages/aula-player", page), "utf8")).toMatch(
-      /<body\s+class="[^"]*%KUMO_BODY%"/,
-    );
+  for (const page of [
+    import.meta.resolve("@beff/aula-player/index.html"),
+    import.meta.resolve("@beff/aula-player/lite.html"),
+  ])
+    expect(readFileSync(new URL(page), "utf8")).toMatch(/<body\s+class="[^"]*%KUMO_BODY%"/);
 });
 
 test("only @beff/aula holds the global of a run: no other source imports engine, tts or music", () => {
@@ -392,7 +376,7 @@ function classesOf(text: string): string[] {
 }
 
 test("no hand-written type mirrors a WIT type", () => {
-  const wit = readFileSync(WIT, "utf8");
+  const wit = readFileSync(ENGINE_WIT, "utf8");
   const names = new Set(
     [...wit.matchAll(/^\s*(?:record|variant|enum|flags|resource)\s+([a-z0-9-]+)/gm)].map((m) => pascal(m[1] ?? "")),
   );

@@ -1,9 +1,8 @@
 // The jobs of CI that a change runs (ci-jobs.ts), on the real graph of the workspace.
-import { readdirSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { BROWSER_NAMES, GROUPS, runsIn, selectedGroups, WEB_SHARDS } from "web-tests/groups";
+import { BROWSER_NAMES, GROUPS, runsIn, selectedGroups, specFiles, WEB_SHARDS } from "web-tests/groups";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
@@ -136,7 +135,7 @@ test("the cloud group runs one test at a time", () => {
 });
 
 test("each spec file of web-tests is in a group, and each project of a group in one web job", () => {
-  const specs = readdirSync(new URL("../../web-tests/tests", import.meta.url)).filter((f) => f.endsWith(".spec.ts"));
+  const specs = specFiles();
   expect(GROUPS.flatMap((g) => g.testMatch).toSorted()).toEqual(specs.toSorted());
   const projects = BROWSER_NAMES.flatMap((browser) =>
     GROUPS.filter((g) => g.testMatch.some((file) => runsIn(file, browser))).map((g) => `${g.name}-${browser}`),

@@ -9,7 +9,7 @@ import { goldenServer } from "../hosted-media.ts";
 import { test, waitForPage } from "../test.ts";
 
 // The golden frames of the web player (#925): the frames of
-// packages/dev-scripts/test/fixtures/golden-frames/frames.json, shown by the player of the fixtures
+// packages/web-tests/golden-frames/frames.json, shown by the player of the fixtures
 // as a host serves them (`goldenServer`). In the speech of that host word i of a sentence starts at 0.3·i
 // seconds of the sentence, so the clock of each chapter is the clock of the export's golden frames
 // (packages/dev-scripts/test/golden-frames.test.ts). Nothing depends on the time of the run, on

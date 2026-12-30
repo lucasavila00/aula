@@ -2,6 +2,7 @@
 // they test. playwright.config.ts makes a project `<group>-<browser>` of each, and the job `changes`
 // of CI (packages/dev-scripts/ci-jobs.ts) runs only the groups that a change can affect. It imports
 // nothing: that job installs only dev-scripts.
+import { readdirSync } from "node:fs";
 
 export type Browser = "chromium" | "firefox" | "webkit";
 
@@ -175,3 +176,7 @@ export function selectedGroups(args: readonly string[]): Set<string> | null | un
   }
   return groups;
 }
+
+/** The names of the spec files. */
+export const specFiles = (): string[] =>
+  readdirSync(new URL("tests", import.meta.url)).filter((file) => file.endsWith(".spec.ts"));

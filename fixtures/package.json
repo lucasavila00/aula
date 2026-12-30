@@ -11,6 +11,7 @@
     "./bank-funding-and-solvency/the-contract-and-the-court": "./bank-funding-and-solvency/the-contract-and-the-court.ts",
     "./bank-funding-and-solvency/theme": "./bank-funding-and-solvency/theme.ts",
     "./bank-funding-and-solvency/who-absorbs-the-loss": "./bank-funding-and-solvency/who-absorbs-the-loss.ts",
+    "./embed-clip/clips/demo.mp4": "./embed-clip/clips/demo.mp4",
     "./embed-clip/samples/tone.png": "./embed-clip/samples/tone.png",
     "./embed-clip/samples/tone.wav": "./embed-clip/samples/tone.wav",
     "./image-scene/pictures/photo.png": "./image-scene/pictures/photo.png",

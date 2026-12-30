@@ -9,9 +9,6 @@
 //   code drew. The end of a line that draws itself moves in steps in the oracle, because the number
 //   of its curves changes: there the two differ by the move of a part of one step.
 
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { Capabilities } from "@beff/diy";
 import { renderChapter, videoRun } from "@beff/aula";
 import {
@@ -30,13 +27,12 @@ import {
 import { expect, test } from "vitest";
 
 import { texts } from "aula-project/test/texts";
-import { loadFixtures } from "aula-project/test/loaded-fixture";
+import { FIXTURES, loadFixtures } from "aula-project/test/loaded-fixture";
 import { pageEngine } from "aula-engine/test";
 
 /** The root bag of a test. */
 const tested = await pageEngine();
 
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const capabilities = Capabilities.create<AssetsCapability | HighlightCapability | RunStorageCapability | TexCapability>(
   {
     ...tested,
@@ -215,7 +211,7 @@ function sameFlat(x: Flat, y: Flat): boolean {
 test("each chapter of the fixtures draws the frames of the oracle", { timeout: 60_000 }, async () => {
   await using _run = await videoRun(await pageEngine());
   // The videos of fixtures/aula.json.
-  const loaded = await loadFixtures(capabilities, path.join(ROOT, "fixtures"));
+  const loaded = await loadFixtures(capabilities, FIXTURES);
   const videos = loaded.videos;
   expect(videos.length).toBeGreaterThan(0);
   const sampler = await getSamplerMemoized(await pageEngine());

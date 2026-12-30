@@ -2,7 +2,7 @@
 // and prints their links. Run it in a clone of this repository, after the steps 1 and 2 of docs/cloud/compose.md. It needs Node 24.4 or later and git,
 // and no `pnpm install`.
 //
-// The sample is fixtures/first-video two times, with a voice of the speech server and with the voice of aula, in one draft
+// The sample is the video of `sample/` two times, with a voice of the speech server and with the voice of aula, in one draft
 // of the project `aula-sample`. A second run makes no second sample: it prints the links of the one that is
 // there.
 //
@@ -166,18 +166,13 @@ const jsonFile = (value: object): string => `${JSON.stringify(value, null, 2)}\n
 
 /** Makes the files of the sample in `folder`. */
 function writeSample(folder: string): void {
-  const { version }: { version: string } = JSON.parse(
-    readFileSync(path.join(ROOT, "packages/aula/package.json"), "utf8"),
-  );
+  // The version of the images that this compose.yaml starts.
+  const compose = readFileSync(path.join(ROOT, "compose.yaml"), "utf8");
+  const version = /aula-cloud-bff:(\d+\.\d+\.\d+)/.exec(compose)?.[1];
+  if (version == null) throw new Error("compose.yaml has no version of aula-cloud-bff");
   const write = (file: string, text: string) => writeFileSync(path.join(folder, file), text);
-  const fixture = path.join(ROOT, "fixtures/first-video");
-  const { playlists: fixtures }: { playlists: { videos: { localId: string; chapters: string[] }[] }[] } = JSON.parse(
-    readFileSync(path.join(ROOT, "fixtures/aula.json"), "utf8"),
-  );
-  const first = fixtures.flatMap(({ videos }) => videos).find(({ localId }) => localId === "first-video");
-  if (first == null) throw new Error("fixtures/aula.json has no first-video");
   for (const { localId, voice } of VIDEOS) {
-    cpSync(fixture, path.join(folder, localId), { recursive: true });
+    cpSync(path.join(import.meta.dirname, "sample"), path.join(folder, localId), { recursive: true });
     const narration = { narrator: voice, prebuiltVoices: [voice] };
     write(`${localId}/theme.ts`, `export default ${JSON.stringify({ narration })};\n`);
   }
@@ -189,7 +184,7 @@ function writeSample(folder: string): void {
     music: false,
     theme: `${localId}/theme.ts`,
     thumbnail: `${localId}/thumbnail.ts`,
-    chapters: first.chapters.map((chapter) => chapter.replace("first-video", localId)),
+    chapters: [`${localId}/double-the-side.ts`],
   }));
   const playlists = [{ id: "sample", title: "Sample", videos }];
   write("aula.json", jsonFile({ language: "en", theme: "theme.ts", title: "Sample", playlists, cloud: APP }));

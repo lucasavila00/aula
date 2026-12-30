@@ -14,7 +14,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempDisposableSync,
   readdirSync,
@@ -23,11 +22,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { FIXTURES } from "checkout-program/copied-fixture";
 import { createScanner, SyntaxKind } from "typescript/ast";
 import {
   API,
@@ -39,8 +40,11 @@ import {
   SymbolFlags,
 } from "typescript/sync";
 
+import { FOLDERS } from "./workspace-graph.ts";
+
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const AULA = join(ROOT, "packages/aula");
+const AULA = dirname(findPackageJSON("@beff/aula", import.meta.url) ?? "");
+const KIT = dirname(findPackageJSON("example-kit", import.meta.url) ?? "");
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-types-"));
 const temp = tempFolder.path;
 
@@ -62,11 +66,11 @@ mkdirSync(methodFolder, { recursive: true });
 execFileSync("tar", ["-xzf", methodTgz, "-C", methodFolder]);
 cpSync(join(methodFolder, "package"), join(modules, "@beff/aula-method"), { recursive: true });
 const noModules = (from: string): boolean => !from.includes("node_modules");
-cpSync(join(ROOT, "fixtures/kit-logo"), join(app, "fixtures/kit-logo"), { recursive: true, filter: noModules });
-cpSync(join(ROOT, "fixtures/shared"), join(app, "fixtures/shared"), { recursive: true, filter: noModules });
-cpSync(join(ROOT, "fixtures/theme.ts"), join(app, "fixtures/theme.ts"));
-cpSync(join(ROOT, "examples/package.json"), join(app, "examples/package.json"));
-cpSync(join(ROOT, "examples/example-kit"), join(app, "examples/example-kit"), { recursive: true, filter: noModules });
+cpSync(join(FIXTURES, "kit-logo"), join(app, "fixtures/kit-logo"), { recursive: true, filter: noModules });
+cpSync(join(FIXTURES, "shared"), join(app, "fixtures/shared"), { recursive: true, filter: noModules });
+cpSync(join(FIXTURES, "theme.ts"), join(app, "fixtures/theme.ts"));
+cpSync(join(KIT, "package.json"), join(app, "examples/package.json"));
+cpSync(join(KIT, "example-kit"), join(app, "examples/example-kit"), { recursive: true, filter: noModules });
 symlinkSync(join(app, "examples"), join(modules, "example-kit"));
 
 const problems: string[] = [];
@@ -112,10 +116,8 @@ for (const name of sourceTypes.names) {
 }
 // The comments of the declarations are the hover texts of the user: no issue number (`#1409`) and
 // no name of a private package of the workspace.
-const privateNames = readdirSync(join(ROOT, "packages"))
-  .map((folder) => join(ROOT, "packages", folder, "package.json"))
-  .filter((file) => existsSync(file))
-  .map((file) => Object(JSON.parse(readFileSync(file, "utf8"))))
+const privateNames = FOLDERS.filter((folder) => folder.startsWith("packages/"))
+  .map((folder) => Object(JSON.parse(readFileSync(join(ROOT, folder, "package.json"), "utf8"))))
   .filter((p) => Reflect.get(p, "private") === true)
   .map((p) => String(Reflect.get(p, "name")));
 const privateName = new RegExp(`(?<![\\w-])(${privateNames.join("|")})(?![\\w-])`);
