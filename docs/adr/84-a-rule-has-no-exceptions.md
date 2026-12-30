@@ -15,7 +15,7 @@ A lint rule or a structure test has no list of exceptions: no known violations, 
 3. **When a rule finds a mistake, correct the code**, not the rule.
 4. **If we cannot keep a rule, delete it.**
 
-**Example:** [`imports.ts`](../../packages/dev-scripts/imports.ts) has a line for each crate and package whose imports are right. A crate with a wrong import has no line. When its imports are correct, it gets one.
+**Example:** [`imports.ts`](../../packages/dev-scripts/imports.ts) has a line for each crate and package whose imports are right. A crate with a wrong import has no line. When its imports are correct, it gets one, with the reason why they are correct.
 
 ## Tradeoffs
 
