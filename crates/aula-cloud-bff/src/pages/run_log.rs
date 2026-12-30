@@ -3,8 +3,8 @@
 //! Who can open the page of the run can read it, and no one else. The code of a video can write a line: each answer
 //! has a type that is not HTML, and tells the browser to keep it.
 
-use aula_cloud_contract::inertia::{Reply, failure, fault};
 use aula_cloud_contract::{RunLog, RunPath};
+use aula_inertia::{Reply, failure, fault};
 use axum::Json;
 use axum::extract::Request;
 use axum::http::request::Parts;

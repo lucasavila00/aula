@@ -2,7 +2,7 @@
 // and of the comment button on a video of the draft, where the comment is on a sentence.
 import type { Capabilities } from "@beff/diy";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "./inertia/react.tsx";
+import { useAction } from "aula-inertia/react";
 
 import type { CloudInertiaCapability, TextsCapability } from "./capabilities.ts";
 import type { SentenceOf, VideoProps } from "./generated/contract.ts";

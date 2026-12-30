@@ -1,10 +1,10 @@
 //! The pages Organizations, People and Activity of the Install Admin Panel. `install_settings.rs` has the page Settings.
 
-use aula_cloud_contract::inertia::{Reply, Request};
 use aula_cloud_contract::{
     CursorQuery, InstallActivityProps, InstallOrgsProps, InstallPeopleProps, ListQuery, PageHead,
     TopBarData, TopBarUp,
 };
+use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{bar_of_no_org, page_head, root};

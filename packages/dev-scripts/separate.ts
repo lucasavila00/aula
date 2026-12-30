@@ -60,7 +60,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The two servers of aula-cloud use it, and `pnpm install` runs its program to write the types of the web app. In aula-cloud-store or in a server, the install would build the clients of Postgres and S3 for this.",
     whyThisBoundary:
-      "It has the paths, the data and the rights of the pages and the actions, and the server half of Inertia. This half is here because the table of the paths makes the router from it: a row with no handler then does not compile. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
+      "It has the paths, the data and the rights of the pages and the actions, and it writes them as TypeScript. The protocol and the router are in aula-inertia, because they are the same for any web app. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
   },
   "crates/aula-cloud-git-build": {
     whySeparate:
@@ -103,6 +103,12 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
       "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
     whyThisBoundary:
       "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
+  },
+  "crates/aula-inertia": {
+    whySeparate:
+      "It is a library: product code must not get into it. As a module of aula-cloud-contract, its code can use a draft or a role of aula-cloud, and the compiler does not stop this.",
+    whyThisBoundary:
+      "It has the form of a page, of an action and of their table, and the protocol of Inertia. The pages, who can open them and the types for the browser are in aula-cloud-contract and in the frontend server, because another web app has other ones.",
   },
   "crates/aula-kernels": {
     whySeparate:
@@ -228,7 +234,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is the web app of aula-cloud, a bundle of its own in the image of the server. In @beff/aula-player or in aula-ui, the player of each user would depend on the pages of aula-cloud.",
     whyThisBoundary:
-      "It has the pages that the server of aula-cloud shows. It shows the player in a frame and draws no video, so it has no engine and no WebAssembly. The parts that the player also shows are in aula-ui.",
+      "It has the pages that the server of aula-cloud shows. It shows the player in a frame and draws no video, so it has no engine and no WebAssembly. The parts that the player also shows are in aula-ui, and the links and the actions of any web app are in aula-inertia.",
   },
   "packages/aula-contract": {
     whySeparate:
@@ -247,6 +253,12 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
       "It is a site of its own, at the root of the website, with no player. In aula-ui, which it uses, each change of a text of the docs would run the browser tests of the player and of the web app in CI, because these two use aula-ui. In @beff/aula-player, it would do the same.",
     whyThisBoundary:
       "It has the texts, the pictures and the build of the homepage and of the docs pages. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
+  },
+  "packages/aula-inertia": {
+    whySeparate:
+      "It is a library: product code must not get into it. As a folder of aula-cloud-client, its code can import a page or a text of aula-cloud, and no check stops this.",
+    whyThisBoundary:
+      "It has the declaration of the pages and the actions of a web app, their links, and the React parts that follow a link and send an action. A part with a look is in aula-ui or in the web app, because another web app has another look.",
   },
   "packages/aula-method": {
     whySeparate:

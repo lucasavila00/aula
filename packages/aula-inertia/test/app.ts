@@ -10,27 +10,27 @@ import {
   TypeofRuntype,
 } from "@beff/client/runtime";
 
-import { defineApp } from "../../src/inertia/index.ts";
+import { defineApp } from "../src/index.ts";
 
 const HomeProps = b.Object({ title: b.String() });
-const BranchProps = b.Object({ project: b.String(), branch: b.String() });
-const CommitsProps = b.Object({ project: b.String(), branch: b.String(), offset: b.Number() });
-const JobProps = b.Object({
-  project: b.String(),
-  commit: b.String(),
+const RecipeProps = b.Object({ kitchen: b.String(), recipe: b.String() });
+const ReviewsProps = b.Object({ kitchen: b.String(), recipe: b.String(), offset: b.Number() });
+const PrintProps = b.Object({
+  kitchen: b.String(),
+  edition: b.String(),
   kind: b.String(),
   n: b.Number(),
 });
 const ErrorProps = b.Object({ status: b.Number(), message: b.String() });
 
-interface CommitsQuery {
+interface ReviewsQuery {
   readonly offset?: number | null | undefined;
 }
 
 const number = new TypeofRuntype(undefined, "number");
 const nullish = [new NullishRuntype(undefined, "null"), new NullishRuntype(undefined, "undefined")];
 
-const CommitsSearch: BeffParser<CommitsQuery> = buildParserFromRuntype(
+const ReviewsSearch: BeffParser<ReviewsQuery> = buildParserFromRuntype(
   new ObjectRuntype(
     undefined,
     {
@@ -38,34 +38,34 @@ const CommitsSearch: BeffParser<CommitsQuery> = buildParserFromRuntype(
     },
     [],
   ),
-  "CommitsSearch",
+  "ReviewsSearch",
   false,
 );
-const JobParams = b.Object({
-  project: b.String(),
-  commit: b.String(),
+const PrintParams = b.Object({
+  kitchen: b.String(),
+  edition: b.String(),
   kind: b.String(),
   n: b.Number(),
 });
 // Beff generates the fields of a type in the order of their names.
-const PublishDraft = b.Object({
-  branch: b.String(),
-  commit: b.String(),
-  project: b.String(),
+const PublishRecipe = b.Object({
+  recipe: b.String(),
+  edition: b.String(),
+  kitchen: b.String(),
 });
 export const app = defineApp({
   components: {
     Home: HomeProps,
-    Branch: BranchProps,
-    Commits: CommitsProps,
-    Job: JobProps,
+    Recipe: RecipeProps,
+    Reviews: ReviewsProps,
+    Print: PrintProps,
     Error: ErrorProps,
   },
   pages: {
     "/": { component: "Home" },
-    "/projects/{project}/drafts/{...branch}": { component: "Branch" },
-    "/projects/{project}/commits/{...branch}": { component: "Commits", search: CommitsSearch },
-    "/projects/{project}/jobs/{commit}/{kind}/{n}": { component: "Job", params: JobParams },
+    "/kitchens/{kitchen}/recipes/{...recipe}": { component: "Recipe" },
+    "/kitchens/{kitchen}/reviews/{...recipe}": { component: "Reviews", search: ReviewsSearch },
+    "/kitchens/{kitchen}/prints/{edition}/{kind}/{n}": { component: "Print", params: PrintParams },
   },
-  actions: { "/{org}/actions/draft/publish": PublishDraft },
+  actions: { "/{shop}/actions/recipe/publish": PublishRecipe },
 });

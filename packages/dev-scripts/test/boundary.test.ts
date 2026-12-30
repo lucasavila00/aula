@@ -657,7 +657,7 @@ test("an import of a core package does no async work: no top-level await", { tim
   // first request. Node's require() of an ES module fails on a top-level await anywhere in its
   // module graph (ERR_REQUIRE_ASYNC_MODULE). The engine and any other wasm load on their first
   // use instead.
-  const core = ["aula", "aula-engine", "aula-project", "aula-ui"].map((name) => `packages/${name}`);
+  const core = ["aula", "aula-engine", "aula-inertia", "aula-project", "aula-ui"].map((name) => `packages/${name}`);
   const files = core.flatMap(entries);
   expect(files).toContain("packages/aula/src/index.ts");
   expect(files).toContain("packages/aula-project/src/index.ts");

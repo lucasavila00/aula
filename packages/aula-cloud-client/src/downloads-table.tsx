@@ -3,7 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link, LinkButton, Table } from "@cloudflare/kumo";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink } from "./inertia/react.tsx";
+import { InertiaLink } from "aula-inertia/react";
 
 import type { CalendarCapability, ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
 import type { DownloadRow, DownloadsProps, Right } from "./generated/contract.ts";

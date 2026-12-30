@@ -4,7 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, DropdownMenu, Link } from "@cloudflare/kumo";
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, GitBranchIcon, RocketLaunchIcon } from "@phosphor-icons/react";
-import { InertiaLink } from "./inertia/react.tsx";
+import { InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useRef } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";

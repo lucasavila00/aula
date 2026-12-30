@@ -3,7 +3,7 @@
 // each page as its `capabilities` prop, and each component passes it down (ADR 35).
 
 import type { Capability } from "@beff/diy";
-import type { InertiaCapability } from "./inertia/react.tsx";
+import type { InertiaCapability } from "aula-inertia/react";
 
 import type { CloudDecl } from "./app.ts";
 import type { Appearance } from "./appearance.ts";

@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { FormDialog } from "./form-dialog.tsx";
 import { type BranchProps, nameErrorsParser } from "./generated/contract.ts";
-import { useAction } from "./inertia/react.tsx";
+import { useAction } from "aula-inertia/react";
 import { NameField } from "./name-fields.tsx";
 
 export function RenameDialog({

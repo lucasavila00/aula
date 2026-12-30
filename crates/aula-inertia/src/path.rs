@@ -9,8 +9,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::form_urlencoded;
 
-use crate::inertia::page::fields;
-use crate::inertia::texts::{fields_of, read_texts};
+use crate::page::fields;
+use crate::texts::{fields_of, read_texts};
 
 /// The methods of a page.
 pub(crate) const READ: &[Method] = &[Method::GET, Method::HEAD];
@@ -79,7 +79,7 @@ pub struct Page<P, S, T, W> {
 }
 
 impl<P, S, T, W> Page<P, S, T, W> {
-    /// The page at `path`, for example `/projects/{project}/drafts/{...branch}`, for `who`.
+    /// The page at `path`, for example `/kitchens/{kitchen}/recipes/{...recipe}`, for `who`.
     #[must_use]
     pub const fn new(path: &'static str, who: W) -> Self {
         Self { path: Path::new(path), who, types: PhantomData }
@@ -256,7 +256,7 @@ fn decode(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.into_owned())
 }
 
-/// The text of a segment in a link, as `encodeSegment` of `packages/aula-cloud-client/src/inertia/` writes it.
+/// The text of a segment in a link, as `encodeSegment` of the package `aula-inertia` writes it.
 fn encode(text: &str) -> String {
     const ENCODED: &AsciiSet = &NON_ALPHANUMERIC
         .remove(b'-')

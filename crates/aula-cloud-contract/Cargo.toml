@@ -10,19 +10,10 @@ license.workspace = true
 [dependencies]
 aula-cloud-values.workspace = true
 aula-contract = { workspace = true, features = ["schemars"] }
-axum = { version = "0.8", default-features = false }
-percent-encoding = "2"
+aula-inertia.workspace = true
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json.workspace = true
-serde_urlencoded = "0.7"
 ts-rs = "12"
-url = "2"
-
-[dev-dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-reqwest = { version = "0.13", default-features = false }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 
 [lints]
 workspace = true

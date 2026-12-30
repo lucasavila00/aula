@@ -1,6 +1,5 @@
 //! The Downloads tab of a project: the MP4 files that people asked for, and the download of a file.
 
-use aula_cloud_contract::inertia::{Reply, Request};
 use aula_cloud_contract::{
     DOWNLOAD, DOWNLOADS, DownloadLinkPath, DownloadPath, DownloadRow, DownloadsProps,
     DownloadsQuery, ProjectPath,
@@ -11,6 +10,7 @@ use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
 use aula_cloud_store::tasks::TaskId;
+use aula_inertia::{Reply, Request};
 use axum::extract;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;

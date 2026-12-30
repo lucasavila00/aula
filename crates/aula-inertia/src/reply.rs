@@ -6,14 +6,14 @@ use axum::http::{HeaderMap, StatusCode};
 use serde::Serialize;
 use serde_json::{Value, to_value};
 
-use crate::inertia::page::{Fields, Once, Props, fields};
-use crate::inertia::server::Request;
+use crate::page::{Fields, Once, Props, fields};
+use crate::server::Request;
 
 /// An error that no handler handles.
 pub type Fault = Box<dyn Error + Send + Sync>;
 
 /// The answer of a handler that is not the props of its page. An error of Rust is one too: `?` ends the
-/// handler, and [`App::fault`](crate::inertia::App::fault) says what the person reads.
+/// handler, and [`App::fault`](crate::App::fault) says what the person reads.
 pub struct Reply {
     pub(crate) kind: Kind,
     /// More headers of the answer.

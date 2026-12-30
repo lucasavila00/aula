@@ -3,7 +3,7 @@
 // Commits is a link to the page of the commits of the branch.
 
 import type { Capabilities } from "@beff/diy";
-import { navigate } from "./inertia/react.tsx";
+import { navigate } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
