@@ -36,7 +36,7 @@ export interface Field {
 }
 
 /** The field of the background `parts` (red, green and blue, from 0 to 1). */
-export function fieldOf(parts: readonly number[]): Field {
+function fieldOf(parts: readonly number[]): Field {
   const [red = 0, green = 0, blue = 0] = parts.map((part) =>
     part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
   );
