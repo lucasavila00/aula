@@ -19,7 +19,7 @@
 // - the cloud app has one palette, Kumo's: no `app-` colour class or colour token;
 // - the player imports `@cloudflare/kumo` only in its pages around the video (ADR 37).
 import { execFileSync, spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 

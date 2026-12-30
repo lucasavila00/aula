@@ -50,9 +50,9 @@ test.each<[string, string[], CiJobs]>([
   ["a crate", ["crates/aula-engine/src/lib.rs"], ALL_JOBS],
   ["CI", [".github/workflows/ci.yml"], ALL_JOBS],
   [
-    "a shell that no other package uses",
+    "a shell that only the tools use",
     ["packages/aula-homepage/build.ts"],
-    { ...NONE, lint: true, pack: true, vitest: "packages/aula-homepage/" },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-homepage/ packages/dev-scripts/" },
   ],
   [
     "a package of the fixtures",
