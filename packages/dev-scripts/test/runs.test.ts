@@ -5,9 +5,6 @@ import { setImmediate } from "node:timers/promises";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { Capabilities } from "@beff/diy";
 import { getEngine, memoryStorage } from "aula-engine";
 import { expect, test } from "vitest";
@@ -29,7 +26,7 @@ import {
   type TexCapability,
 } from "@beff/aula";
 
-import { loadFixture } from "aula-project/test/loaded-fixture";
+import { FIXTURES, loadFixture } from "aula-project/test/loaded-fixture";
 import { resolvedVideo } from "@beff/aula/test";
 import { drawChapters } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -165,7 +162,6 @@ test("a run that an error stops also frees its objects", async () => {
 });
 
 test("two engine clients one after the other run chapters with objects of their own", { timeout: 10_000 }, async () => {
-  const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
   await using firstStorage = memoryStorage();
   await using secondStorage = memoryStorage();
   const bag = (runStorage: typeof firstStorage) =>
@@ -178,7 +174,7 @@ test("two engine clients one after the other run chapters with objects of their 
   let loaded: Awaited<ReturnType<typeof loadFixture>>;
   {
     await using _run = await videoRun(first);
-    loaded = await loadFixture(first, path.join(ROOT, "fixtures"), "two-columns");
+    loaded = await loadFixture(first, FIXTURES, "two-columns");
     const errors = checkChapter(loaded.video, 1, { host: loaded.host })
       .diagnostics.filter((d) => d.severity === "error")
       .map((d) => d.message);

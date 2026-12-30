@@ -19,19 +19,26 @@ import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { copyFile, cp, mkdir, mkdtempDisposable, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import process from "node:process";
 import * as consumers from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
 import { type BrowserContext, expect, test as base } from "@playwright/test";
 
+import { HOSTED_LIST } from "aula-engine/built-files";
 import { ASSET_CACHE } from "aula-engine/test";
 import { AULA } from "checkout-program/program";
 import { HOSTED_ORIGIN } from "aula-engine/site";
 
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
+/** The version of aula of this checkout: all its packages and aula-cloud are on it. */
+export const { version: VERSION }: { version: string } = JSON.parse(
+  readFileSync(findPackageJSON("@beff/aula", import.meta.url) ?? "", "utf8"),
+);
 const REALMS = fileURLToPath(new URL("keycloak", import.meta.url));
 const KEYCLOAK = "http://127.0.0.1:8082";
 export const ISSUER = `${KEYCLOAK}/realms/aula`;
@@ -604,16 +611,16 @@ async function packCopy(
   await rename(join(folder, name.trim().split("\n").at(-1) ?? ""), out);
 }
 
-/** Packs the published package `name` of packages/ (built) into `out`, as `pnpm pack` does: the
+/** Packs the published package (built) whose package.json is `own` into `out`, as `pnpm pack` does: the
  * published manifest (package.publish.json, that its build wrote, or else package.json), its files
  * and the repository's LICENSE. The prepack of a package would swap the package.json of the
  * workspace for a moment, and a test next to this one would then load the package from its dist/. */
-async function packPublished(name: string, folder: string, out: string): Promise<void> {
-  const from = join(ROOT, "packages", name);
+async function packPublished(own: string, folder: string, out: string): Promise<void> {
+  const from = dirname(own);
   const publish = join(from, "package.publish.json");
-  const manifest = await readFile(existsSync(publish) ? publish : join(from, "package.json"), "utf8");
+  const manifest = await readFile(existsSync(publish) ? publish : own, "utf8");
   const files: unknown = Reflect.get(Object(JSON.parse(manifest)), "files");
-  if (!Array.isArray(files)) throw new Error(`the package.publish.json of ${name} has no files`);
+  if (!Array.isArray(files)) throw new Error(`the package.publish.json of ${from} has no files`);
   await packCopy(from, files.map(String), manifest, folder, out);
 }
 
@@ -623,13 +630,10 @@ const SYSTEMS = ["linux-x64", "linux-arm64", "darwin-arm64"] as const;
 /** Packs the package of the aula program for `system` into `folder`. Only that of Linux x64 has the program of this
  * checkout: the tests need the others only for the lock files. */
 async function packProgram(system: (typeof SYSTEMS)[number], folder: string): Promise<string> {
-  const { version }: { version: string } = JSON.parse(
-    await readFile(join(ROOT, "packages/aula-cli/package.json"), "utf8"),
-  );
   await using stage = await mkdtempDisposable(join(folder, "program-"));
   await mkdir(join(stage.path, "package"));
   const [os, cpu] = system.split("-");
-  const manifest = { name: `@beff/aula-cli-${system}`, version, os: [os], cpu: [cpu] };
+  const manifest = { name: `@beff/aula-cli-${system}`, version: VERSION, os: [os], cpu: [cpu] };
   await writeFile(join(stage.path, "package/package.json"), JSON.stringify(manifest));
   if (system === "linux-x64") {
     await copyFile(AULA, join(stage.path, "package/aula"));
@@ -647,12 +651,12 @@ export async function packPackages(folder: string): Promise<Packages> {
   const cli = join(folder, "aula-cli.tgz");
   await Promise.all([
     runAsync("pnpm", ["--filter", "@beff/aula", "build"], ROOT),
-    runAsync("node", ["packages/aula-cli/scripts/bundle.ts"], ROOT),
+    runAsync("pnpm", ["--filter", "@beff/aula-cli", "build"], ROOT),
   ]);
   const [programs] = await Promise.all([
     Promise.all(SYSTEMS.map((system) => packProgram(system, folder))),
-    packPublished("aula", folder, aula),
-    packPublished("aula-cli", folder, cli),
+    packPublished(findPackageJSON("@beff/aula", import.meta.url) ?? "", folder, aula),
+    packPublished(findPackageJSON("@beff/aula-cli", import.meta.url) ?? "", folder, cli),
   ]);
   return { aula, cli, programs };
 }
@@ -772,7 +776,7 @@ export const LOW_LIMITS: InstallLimits = {
 
 /** The SHA-256 of each file of aula's host, by its path (the rows of `aula-cdn/hosted.tsv`). */
 const HOSTED_SHA256 = new Map(
-  readFileSync(join(ROOT, "crates/aula-cdn/hosted.tsv"), "utf8")
+  readFileSync(HOSTED_LIST, "utf8")
     .split("\n")
     .slice(1)
     .map((line) => line.split("\t"))

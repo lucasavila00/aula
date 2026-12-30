@@ -2,21 +2,26 @@
 
 <!-- cargo-rdme start -->
 
-The picture of a caption block: its box and its lines as the draw commands of a frame, in the
-pixels of the scene (854×480). The player gets them from the sampler (`crates/aula-sampler`) and
-paints them with Canvas 2D after the frame; the export draws them with vello_cpu.
+The captions of a video: which words each one shows and when, and its picture. A caption is a
+block of one or two lines.
 
 There are two steps:
 
-1. The engine shapes the words of the captions of a video (`shape`, `Outlines`): each outline of
-   a glyph one time, and for each word its width, the gap to the next word and the places of its
-   glyphs. The times of a saved video have this data. `Outlines` has its form.
+1. `captioned` makes the blocks when a video is built. It splits the text of each chapter into
+   blocks and lines, gives each block its times, and shapes the words: each outline of a glyph
+   one time, and for each word its width, the gap to the next word and the places of its glyphs.
+   The times of a saved video have this data. `Outlines` has its form. `srt` writes the blocks
+   as an SRT file.
 2. `picture` draws a block from this data: the box, the size, the colours, the word that is
    spoken, and new lines on a small player. It uses no font and no text shaper, so the sampler
    has neither.
 
-It is a separate crate because the engine and the sampler of the player both use it, and the
-sampler must stay small.
+The picture is the draw commands of a frame, in the pixels of the scene (854×480). The player
+gets them from the sampler (`crates/aula-sampler`) and paints them with Canvas 2D after the
+frame; the export draws them with vello_cpu.
+
+It is a separate crate because the build of a video and the sampler of the player both use it,
+and the sampler must stay small.
 
 The look: the house font at the normal weight (400), whatever the weight of the body text;
 the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high, so the medium

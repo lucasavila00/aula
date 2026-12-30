@@ -4437,7 +4437,7 @@ async function openChat(
 ) {
   let watches = 0;
   const { view, ...chat } = await showInChat(page, {
-    html: readFileSync(join(CLIENT, "dist/card.html"), "utf8"),
+    html: readFileSync(join(CLIENT, "card.html"), "utf8"),
     input: {},
     result: { content: [], structuredContent: { cards: [publishedCard] } },
     app: new URL(media).origin,

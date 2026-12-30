@@ -1,9 +1,9 @@
-// `node packages/dev-scripts/cloud-fixtures.ts <name>=<path>...`: saves the props of pages of a live
+// `node packages/aula-storybook/cloud-fixtures.ts <name>=<path>...`: saves the props of pages of a live
 // aula-cloud install as the Storybook fixtures of the draft and version pages
 // (packages/aula-storybook/src/cloud/real/<name>.json). For example:
 //
 //   AULA_CLOUD_URL=https://videos.example.com AULA_CLOUD_COOKIE='<the Cookie header of a signed-in tab>' \
-//     node packages/dev-scripts/cloud-fixtures.ts draft-passed=/acme/projects/test123/drafts/lucas-aula-0-43-0-1220
+//     node packages/aula-storybook/cloud-fixtures.ts draft-passed=/acme/projects/test123/drafts/lucas-aula-0-43-0-1220
 //
 // It gets each page as an Inertia visit (the header X-Inertia), so the install answers with the
 // page JSON, and writes its props. It never prints the cookie, and it refuses to write a file that
@@ -12,7 +12,7 @@ import { writeFileSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
-const OUT = fileURLToPath(new URL("../aula-storybook/src/cloud/real/", import.meta.url));
+const OUT = fileURLToPath(new URL("src/cloud/real/", import.meta.url));
 
 const base = process.env["AULA_CLOUD_URL"];
 const cookie = process.env["AULA_CLOUD_COOKIE"];

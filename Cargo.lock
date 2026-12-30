@@ -225,7 +225,9 @@ dependencies = [
  "aula-contract",
  "aula-mobject",
  "aula-scene",
+ "aula-script",
  "aula-spoken",
+ "aula-timing",
 ]
 
 [[package]]
@@ -593,12 +595,10 @@ dependencies = [
 name = "aula-narration"
 version = "0.1.0"
 dependencies = [
- "aula-caption",
  "aula-cdn",
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
- "aula-mobject",
  "aula-script",
  "aula-site",
  "aula-sound",
@@ -643,6 +643,7 @@ dependencies = [
 name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
+ "aula-caption",
  "aula-cdn",
  "aula-check",
  "aula-command",

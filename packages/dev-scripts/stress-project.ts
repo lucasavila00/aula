@@ -9,7 +9,11 @@ import type { Place } from "./stress-verdict.ts";
 
 const CASES = fileURLToPath(new URL("stress-cases.ts", import.meta.url));
 /** The files that the `embed`s of the cases play. */
-const CLIPS = fileURLToPath(new URL("../../fixtures/embed-clip/", import.meta.url));
+const CLIPS = [
+  import.meta.resolve("fixture-videos/embed-clip/clips/demo.mp4"),
+  import.meta.resolve("fixture-videos/embed-clip/samples/tone.wav"),
+  import.meta.resolve("fixture-videos/embed-clip/samples/tone.png"),
+].map((file) => fileURLToPath(file));
 
 /** A chapter: the case `name` at `place`. */
 export interface StressChapter {
@@ -21,8 +25,7 @@ export interface StressChapter {
 export async function writeStress(folder: string, chapters: readonly StressChapter[]): Promise<void> {
   const write = (file: string, text: string): Promise<void> => fs.writeFile(path.join(folder, file), text);
   await fs.copyFile(CASES, path.join(folder, "stress-cases.ts"));
-  for (const file of ["clips/demo.mp4", "samples/tone.wav", "samples/tone.png"])
-    await fs.copyFile(path.join(CLIPS, file), path.join(folder, path.basename(file)));
+  for (const file of CLIPS) await fs.copyFile(file, path.join(folder, path.basename(file)));
   await write(
     "aula.json",
     aulaJson({ stress: videoIn(".", ...chapters.map((_, i) => `chapter-${String(i)}.ts`)) }, {}),

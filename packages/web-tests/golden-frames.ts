@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 /** The folder of the list and of the export's frames. */
-export const GOLDEN = new URL("../dev-scripts/test/fixtures/golden-frames/", import.meta.url);
+export const GOLDEN = new URL("golden-frames/", import.meta.url);
 
 /** One golden frame. */
 export interface Golden {

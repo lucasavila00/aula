@@ -22,7 +22,8 @@
     "./mark": "./src/mark.ts",
     "./mark.svg": "./src/mark.svg",
     "./app.css": "./generated/app.css",
-    "./skeleton.css": "./generated/skeleton.css"
+    "./skeleton.css": "./generated/skeleton.css",
+    "./tailwind.css": "./src/app.css"
   },
   "scripts": {
     "prepare": "node scripts/css.ts",

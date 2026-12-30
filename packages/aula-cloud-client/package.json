@@ -25,7 +25,8 @@
     "./share": "./src/share.tsx",
     "./top-bar": "./src/top-bar.tsx",
     "./visibility": "./src/visibility.tsx",
-    "./way-back": "./src/way-back.tsx"
+    "./way-back": "./src/way-back.tsx",
+    "./card.html": "./dist/card.html"
   },
   "scripts": {
     "prepare": "node scripts/contract.ts && pnpm build:parsers",

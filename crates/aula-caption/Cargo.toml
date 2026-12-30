@@ -1,6 +1,6 @@
 [package]
 name = "aula-caption"
-description = "The picture of a caption: its box and its lines as draw commands, for the player (through aula-sampler) and the export, and the line break by width."
+description = "The captions of a video: the text and the times of each caption, the SRT file, and the picture of a caption as draw commands, for the player (through aula-sampler) and the export."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,9 @@ license.workspace = true
 aula-contract.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
+aula-script.workspace = true
 aula-spoken.workspace = true
+aula-timing.workspace = true
 
 [lints]
 workspace = true

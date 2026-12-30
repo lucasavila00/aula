@@ -10,7 +10,6 @@
 // The group `cloud-app` also reads the files of the web app of aula-cloud (app-server.ts), which it builds first.
 import { execFile, spawn } from "node:child_process";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { FIXTURES } from "checkout-program/copied-fixture";
@@ -29,18 +28,19 @@ import {
   SPANISH_SITE,
 } from "./sites.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+/** A project with a music bed. */
+const OFFLINE_PROJECT = path.join(import.meta.dirname, "offline-site");
 
 type Site = "pages" | "hosted" | "golden" | "fixtures" | "spanish" | "base" | "offline" | "prebuilt";
 
 /** The project of each static site, and the arguments of `aula build` in it. */
 const BUILDS: readonly (readonly [Site, string, readonly string[]])[] = [
-  ["pages", "fixtures/pages", [PAGES_SITE, "--copy-cdn"]],
-  ["fixtures", "fixtures", [FIXTURES_SITE, "--copy-cdn"]],
-  ["spanish", "fixtures/language-es", [SPANISH_SITE, "--copy-cdn"]],
-  ["base", "fixtures/playlist", [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
-  ["offline", "packages/aula-cli/test/fixtures/offline-site", [OFFLINE_SITE, "--copy-cdn"]],
-  ["prebuilt", "packages/aula-cli/test/fixtures/offline-site", [PREBUILT_SITE, "--copy-cdn", "--prebuilt"]],
+  ["pages", path.join(FIXTURES, "pages"), [PAGES_SITE, "--copy-cdn"]],
+  ["fixtures", FIXTURES, [FIXTURES_SITE, "--copy-cdn"]],
+  ["spanish", path.join(FIXTURES, "language-es"), [SPANISH_SITE, "--copy-cdn"]],
+  ["base", path.join(FIXTURES, "playlist"), [BASE_SITE, "--base", BASE_PATH, "--copy-cdn"]],
+  ["offline", OFFLINE_PROJECT, [OFFLINE_SITE, "--copy-cdn"]],
+  ["prebuilt", OFFLINE_PROJECT, [PREBUILT_SITE, "--copy-cdn", "--prebuilt"]],
 ];
 
 /** The sites that each group of tests reads. */
@@ -73,7 +73,7 @@ const aula = (
 ): Promise<string | null | undefined> =>
   new Promise((resolve) => {
     const child = spawn(AULA, args, {
-      cwd: path.resolve(ROOT, project),
+      cwd: project,
       stdio: "inherit",
       // Not the settings of the person who runs the tests.
       env: { ...process.env, XDG_CONFIG_HOME: "/nonexistent", ...env },
@@ -89,7 +89,7 @@ const groups = selectedGroups(process.argv.slice(2));
 const needed = groups == null ? null : new Set([...groups].flatMap((group) => SITE_OF_GROUP[group] ?? []));
 const isNeeded = (site: Site) => needed == null || needed.has(site);
 if (groups == null || groups.has("cloud-app"))
-  await promisify(execFile)("pnpm", ["--dir", path.join(ROOT, "packages/aula-cloud-client"), "build"]);
+  await promisify(execFile)("pnpm", ["--filter", "aula-cloud-client", "build"]);
 const statics = BUILDS.filter(([site]) => isNeeded(site)).map(async ([, project, args]) => {
   const reason = await aula(project, ["build", ...args]);
   return reason == null ? null : `${project}: aula build ${args.join(" ")}: ${reason}`;

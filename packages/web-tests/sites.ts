@@ -30,7 +30,7 @@ export const BASE_SITE = here("site/base");
 export const BASE_PATH = "/videos/";
 
 /** A project with a music bed, with the files of aula's hosts in the site: `aula build --copy-cdn`
- * in packages/aula-cli/test/fixtures/offline-site (#958). */
+ * in offline-site/ (#958). */
 export const OFFLINE_SITE = here("site/offline");
 
 /** The project of `OFFLINE_SITE` with its final sounds in the site: `aula build --copy-cdn --prebuilt`
