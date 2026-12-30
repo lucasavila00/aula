@@ -82,13 +82,12 @@ function TextForm({
     });
   };
   return (
-    <form id={id} onSubmit={submit}>
+    <form id={id} noValidate onSubmit={submit}>
       <InputArea
         defaultValue={saved}
         ref={field}
         name="text"
         label={label}
-        required
         rows={3}
         readOnly={pending}
         onChange={(event) => {

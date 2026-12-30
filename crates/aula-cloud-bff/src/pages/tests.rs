@@ -2234,6 +2234,9 @@ async fn the_actions_of_a_project() {
     let answer = install.act("draft/rename", draft(json!({ "name": "Two bonds" }))).await;
     assert_eq!(answer, (SEE, json!(link)));
     assert_eq!(install.page(link).await.1["name"], "Two bonds");
+    let (_, page) = install.act("draft/rename", draft(json!({ "name": "  ", "back": link }))).await;
+    assert_eq!((&page["url"], &page["props"]["name"]), (&json!(link), &json!("Two bonds")));
+    assert_eq!(page["props"]["errors"], json!({ "name": "Type a name." }));
     let none = json!({ "address": "finance", "branch": "none", "name": "None" });
     assert_eq!(install.act("draft/rename", none).await.0, StatusCode::NOT_FOUND);
     let main = json!({ "address": "finance", "branch": "main", "name": "Main" });

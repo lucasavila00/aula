@@ -1,50 +1,74 @@
-// The dialog that renames a draft.
-import { Input, LayerDialog } from "@cloudflare/kumo";
-import { type FormEvent, useId } from "react";
+// The dialog that renames a draft. Only the name changes: the branch and the links stay.
+import type { Capabilities } from "@beff/diy";
+import { usePage } from "@inertiajs/react";
+import { useRef, useState } from "react";
 
-/** The name in a form, with no space at its ends. */
-function nameOf(event: FormEvent<HTMLFormElement>): string {
-  event.preventDefault();
-  const name = new FormData(event.currentTarget).get("name");
-  return typeof name === "string" ? name.trim() : "";
-}
+import type { CloudInertiaCapability } from "./capabilities.ts";
+import { FormDialog } from "./form-dialog.tsx";
+import { type BranchProps, nameErrorsParser } from "./generated/contract.ts";
+import { useAction } from "./inertia/react.tsx";
+import { NameField } from "./name-fields.tsx";
 
-/** The dialog that renames a draft. Only the name changes: the branch and the links stay. */
 export function RenameDialog({
-  name,
-  pending,
+  capabilities,
+  draft: { org, address, branch, name },
   open,
   onOpenChange,
-  onRename,
 }: {
-  name: string;
-  /** True while the rename runs. */
-  pending: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onRename: (name: string) => Promise<void>;
+  readonly capabilities: Capabilities<CloudInertiaCapability>;
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "name">;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
 }) {
-  const form = useId();
-  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    const next = nameOf(event);
-    if (next !== "" && next !== name) await onRename(next);
-    onOpenChange(false);
+  const { url } = usePage();
+  const field = useRef<HTMLInputElement>(null);
+  const rename = useAction(capabilities, "/{org}/actions/draft/rename", { org });
+  /** The name that the person types, or null while it is the name of the draft. */
+  const [typed, setTyped] = useState<string | null | undefined>(null);
+  const [error, setError] = useState<string | null | undefined>(null);
+  const change = (next: boolean): void => {
+    setTyped(null);
+    setError(null);
+    onOpenChange(next);
+  };
+  const submit = (): void => {
+    const next = (typed ?? name).trim();
+    if (next === name) {
+      change(false);
+      return;
+    }
+    void rename.submit(
+      { address, branch, name: next, back: url },
+      {
+        preserveScroll: true,
+        onSuccess: () => change(false),
+        onError: (refused) => {
+          setError(nameErrorsParser.parse(refused).name);
+          field.current?.focus();
+        },
+      },
+    );
   };
   return (
-    <LayerDialog open={open} onOpenChange={onOpenChange} dismissDisabled={pending}>
-      <LayerDialog.Content size="sm">
-        <LayerDialog.Title>Rename {name}</LayerDialog.Title>
-        <LayerDialog.Body>
-          <form id={form} onSubmit={(event) => void submit(event)}>
-            <Input name="name" label="Name" defaultValue={name} required autoComplete="off" className="w-full" />
-          </form>
-        </LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action type="submit" form={form} variant="primary" loading={pending}>
-            Rename
-          </LayerDialog.Action>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog>
+    <FormDialog
+      title={`Rename ${name}`}
+      action="Rename"
+      pending={rename.pending}
+      open={open}
+      onOpenChange={change}
+      field={field}
+      onSubmit={submit}
+    >
+      <NameField
+        ref={field}
+        value={typed ?? name}
+        onChange={(value) => {
+          setTyped(value);
+          setError(null);
+        }}
+        error={error}
+        readOnly={rename.pending}
+      />
+    </FormDialog>
   );
 }

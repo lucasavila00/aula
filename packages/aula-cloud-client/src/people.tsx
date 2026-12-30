@@ -1,14 +1,16 @@
 // The page People of an organization: the button Invite with its dialog, and the table of the members and of the people who are
 // invited.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Button, DropdownMenu, Input, LayerCard, LayerDialog, Select, Table } from "@cloudflare/kumo";
+import { Badge, Button, DropdownMenu, Input, LayerCard, Select, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
+import { AskDialog } from "./ask-dialog.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { Face } from "./face.tsx";
+import { FormDialog } from "./form-dialog.tsx";
 import { inviteErrorsParser, type PersonRow, type Role } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
@@ -31,7 +33,6 @@ export function InvitePerson({
   capabilities,
   org,
 }: OrgProps & { readonly capabilities: Capabilities<CloudInertiaCapability> }) {
-  const form = useId();
   const field = useRef<HTMLInputElement>(null);
   const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
   const [open, setOpen] = useState(false);
@@ -45,9 +46,7 @@ export function InvitePerson({
     setRole("reader");
     setError(null);
   };
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    if (invite.pending) return;
+  const submit = (): void => {
     void invite.submit(
       { email, role, q: null },
       {
@@ -64,45 +63,41 @@ export function InvitePerson({
       <Button variant="primary" size="lg" onClick={() => change(true)}>
         Invite
       </Button>
-      <LayerDialog open={open} onOpenChange={change} dismissDisabled={invite.pending}>
-        <LayerDialog.Content size="sm" initialFocus={field}>
-          <LayerDialog.Title>Invite a person</LayerDialog.Title>
-          <LayerDialog.Body>
-            <form id={form} noValidate onSubmit={submit} className="flex flex-col gap-4">
-              <Input
-                ref={field}
-                type="email"
-                name="email"
-                label="Email"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setError(null);
-                }}
-                autoComplete="off"
-                readOnly={invite.pending}
-                className="w-full"
-                {...(error == null ? {} : { error })}
-              />
-              <Select
-                label="Role"
-                className="w-full"
-                items={GIVEN}
-                value={role}
-                disabled={invite.pending}
-                onValueChange={(next) => {
-                  if (next != null) setRole(next);
-                }}
-              />
-            </form>
-          </LayerDialog.Body>
-          <LayerDialog.Actions dismissLabel="Cancel">
-            <LayerDialog.Action type="submit" form={form} variant="primary" loading={invite.pending}>
-              Invite
-            </LayerDialog.Action>
-          </LayerDialog.Actions>
-        </LayerDialog.Content>
-      </LayerDialog>
+      <FormDialog
+        title="Invite a person"
+        action="Invite"
+        pending={invite.pending}
+        open={open}
+        onOpenChange={change}
+        field={field}
+        onSubmit={submit}
+      >
+        <Input
+          ref={field}
+          type="email"
+          name="email"
+          label="Email"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setError(null);
+          }}
+          autoComplete="off"
+          readOnly={invite.pending}
+          className="w-full"
+          {...(error == null ? {} : { error })}
+        />
+        <Select
+          label="Role"
+          className="w-full"
+          items={GIVEN}
+          value={role}
+          disabled={invite.pending}
+          onValueChange={(next) => {
+            if (next != null) setRole(next);
+          }}
+        />
+      </FormDialog>
     </>
   );
 }
@@ -125,23 +120,17 @@ function RemoveDialog({
   const { url } = usePage();
   const remove = useAction(capabilities, "/{org}/actions/people/remove", { org });
   return (
-    <LayerDialog.Alert open={open} onOpenChange={onOpenChange} dismissDisabled={remove.pending}>
-      <LayerDialog.Content size="sm">
-        <LayerDialog.Title>
-          <span className="wrap-anywhere">Remove {email}?</span>
-        </LayerDialog.Title>
-        <LayerDialog.Body>They can no longer open {orgName}. What they made and wrote stays.</LayerDialog.Body>
-        <LayerDialog.Actions dismissLabel="Cancel">
-          <LayerDialog.Action
-            variant="destructive"
-            loading={remove.pending}
-            onClick={() => void remove.submit({ person: id, back: url }, { preserveScroll: true })}
-          >
-            Remove
-          </LayerDialog.Action>
-        </LayerDialog.Actions>
-      </LayerDialog.Content>
-    </LayerDialog.Alert>
+    <AskDialog
+      title={`Remove ${email}?`}
+      action="Remove"
+      tone="destructive"
+      pending={remove.pending}
+      open={open}
+      onOpenChange={onOpenChange}
+      onConfirm={() => void remove.submit({ person: id, back: url }, { preserveScroll: true })}
+    >
+      They can no longer open {orgName}. What they made and wrote stays.
+    </AskDialog>
   );
 }
 

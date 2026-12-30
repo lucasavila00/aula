@@ -50,7 +50,7 @@ async fn project_errors(
             }
         },
     };
-    Ok(NameErrors { name: name.is_empty().then_some("Type a name."), address })
+    Ok(NameErrors { name: name.is_empty().then_some(NO_NAME), address })
 }
 
 /// The page `back` again, with why the server refused the text.
@@ -71,6 +71,9 @@ pub fn page_of(app: &WebApp, back: &str) -> Result<String, Reply> {
 
 /// What a person reads when a retry has no use.
 const NO_RETRY: &str = "there is nothing to retry: load the page again to see what is ready";
+
+/// The error of an empty name.
+const NO_NAME: &str = "Type a name.";
 
 /// `main` has the published versions, and it is no draft.
 fn is_draft(branch: &str) -> Result<(), Reply> {
@@ -147,6 +150,7 @@ pub async fn set_visibility(
     Ok(redirect(back))
 }
 
+/// Gives a draft its name. The page `back` shows why it cannot.
 pub async fn rename_draft(
     app: WebApp,
     (view, allowed): (View, Allowed),
@@ -159,7 +163,7 @@ pub async fn rename_draft(
     is_draft(branch)?;
     let name = clean_name(name);
     if name.is_empty() {
-        return Err(bad("a draft needs a name"));
+        return Ok(page_again(back, &NameErrors { name: Some(NO_NAME), address: None }));
     }
     if !app.server.rename_draft(&project, branch, &name, &allowed).await? {
         return Err(missing("the project has no such draft"));

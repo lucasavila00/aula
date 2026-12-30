@@ -1,11 +1,12 @@
 // The sections of the tab Settings of a project, one card for each: the name and the address, who can
 // watch, and the archive. A section shows only to a person with its right. The new values come from the server, with the page.
 import type { Capabilities } from "@beff/diy";
-import { Button, LayerDialog, Text } from "@cloudflare/kumo";
+import { Button, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "./inertia/react.tsx";
 import { useId, useState } from "react";
 
+import { AskDialog } from "./ask-dialog.tsx";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { DoneByLine } from "./done-by.tsx";
 import type { ProjectHead, Right, Visibility } from "./generated/contract.ts";
@@ -60,6 +61,7 @@ function WhoCanWatch({
   const [asks, setAsks] = useState(false);
   /** The value that the dialog asks for. It stays while the dialog closes. */
   const [asked, setAsked] = useState<Visibility>("public-unlisted");
+  const question = ASKS[asked];
   const about = useId();
   const set = (next: Visibility): void => {
     void change.submit(
@@ -89,18 +91,19 @@ function WhoCanWatch({
         {VISIBILITY_MEANS[visibility]}
         {visibilitySet != null && <DoneByLine capabilities={capabilities} what="Set" by={visibilitySet} />}
       </Text>
-      <LayerDialog.Alert open={asks} onOpenChange={setAsks} dismissDisabled={change.pending}>
-        <LayerDialog.Content size="sm">
-          <LayerDialog.Title>{ASKS[asked]?.title(name)}</LayerDialog.Title>
-          <LayerDialog.Description>{VISIBILITY_MEANS[asked]}</LayerDialog.Description>
-          <LayerDialog.Body>Its drafts, its issues and its comments stay private.</LayerDialog.Body>
-          <LayerDialog.Actions dismissLabel="Cancel">
-            <LayerDialog.Action variant="primary" loading={change.pending} onClick={() => set(asked)}>
-              {ASKS[asked]?.button}
-            </LayerDialog.Action>
-          </LayerDialog.Actions>
-        </LayerDialog.Content>
-      </LayerDialog.Alert>
+      {question != null && (
+        <AskDialog
+          title={question.title(name)}
+          action={question.button}
+          tone="primary"
+          pending={change.pending}
+          open={asks}
+          onOpenChange={setAsks}
+          onConfirm={() => set(asked)}
+        >
+          {VISIBILITY_MEANS[asked]} Its drafts, its issues and its comments stay private.
+        </AskDialog>
+      )}
     </Part>
   );
 }

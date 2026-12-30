@@ -16,6 +16,8 @@
     "./player-messages": "./src/player-messages.ts",
     "./card-view": "./src/card-view.ts",
     "./calendar": "./src/calendar.ts",
+    "./ask-dialog": "./src/ask-dialog.tsx",
+    "./form-dialog": "./src/form-dialog.tsx",
     "./feedback-item": "./src/feedback-item.tsx",
     "./feedback-list": "./src/feedback-list.tsx",
     "./git-parts": "./src/git-parts.tsx",

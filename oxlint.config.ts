@@ -213,6 +213,10 @@ const LOCAL_TIME = {
   message:
     "A time is in the time zone of the person: use LocalTime, LocalDay or LocalHour (packages/aula-cloud-client/src/local-time.tsx, ADR 37).",
 };
+const ASKS = {
+  element: "LayerDialog.Alert",
+  message: "A dialog that asks before an action is AskDialog (packages/aula-cloud-client/src/ask-dialog.tsx, ADR 37).",
+};
 
 /** The properties that no file of the web app of aula-cloud uses: those of `REACT`, and the ways to open an address with no
  * link. */
@@ -680,7 +684,7 @@ export default defineConfig({
       files: ["packages/aula-cloud-client/src/*.{ts,tsx}"],
       excludeFiles: ["packages/aula-cloud-client/src/card-view.ts"],
       rules: {
-        "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK, LOCAL_TIME] }],
+        "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK, LOCAL_TIME, ASKS] }],
         "no-restricted-imports": [
           "error",
           {
@@ -702,7 +706,12 @@ export default defineConfig({
     // The one place that draws a time.
     {
       files: ["packages/aula-cloud-client/src/local-time.tsx"],
-      rules: { "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK] }] },
+      rules: { "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK, ASKS] }] },
+    },
+    // The one dialog that asks.
+    {
+      files: ["packages/aula-cloud-client/src/ask-dialog.tsx"],
+      rules: { "react-js/forbid-elements": ["error", { forbid: [PAGE_LINK, LOCAL_TIME] }] },
     },
     // The visits from code: the look of a button for a link, the code browser, whose links are those of
     // Kumo, and the `onPlay` of a card that is a link.
