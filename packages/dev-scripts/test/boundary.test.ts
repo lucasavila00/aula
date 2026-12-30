@@ -27,7 +27,7 @@ import { expect, test } from "vitest";
 
 import { KUMO_BODY } from "../../aula-ui/src/kumo.ts";
 
-import { IMPORTS } from "../imports.ts";
+import { IMPORTS, type Line } from "../imports.ts";
 import { BY_NAME, edges, FOLDERS, OUTSIDE, sources } from "../workspace-graph.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -41,8 +41,18 @@ const LIST = "IMPORTS (packages/dev-scripts/imports.ts)";
 /** Whether the package `folder` is a tool: it can use each package. */
 const isTool = (folder: string): boolean => IMPORTS[folder] === "all";
 
-/** One use of a crate or a package by another: by its code (`imports`), or only by its tests (`tests`). */
-type Use = { from: string; to: string; part: "imports" | "tests"; where: string };
+/** One use of a crate or a package by another: by its code, or only by its tests. */
+type Use = { from: string; to: string; by: "code" | "tests"; where: string };
+
+/** The two parts of a line for the uses that are decided, and the two for the others: they have the same rules. */
+const PARTS = [
+  { code: "imports", tests: "tests" },
+  { code: "undecided", tests: "undecidedTests" },
+] as const;
+
+/** The names in all the parts of `line`. */
+const namesOf = (line: Line): string[] =>
+  PARTS.flatMap((parts) => [...(line[parts.code] ?? []), ...(line[parts.tests] ?? [])]);
 
 /** The Cargo.toml of each crate, by its folder. */
 const CRATES = new Map<string, TomlTable>(
@@ -57,23 +67,33 @@ function table(value: TomlValue | null | undefined): TomlTable {
   return value != null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Date) ? value : {};
 }
 
+/** The dependencies that the root Cargo.toml gives to the crates. */
+const SHARED = table(table(parse(readFileSync(path.join(ROOT, "Cargo.toml"), "utf8"))["workspace"])["dependencies"]);
+
+/** The packages that the dependency table `dependencies` names. The key `package` has the name of a package when the
+ * crate gives it another one. */
+const packagesOf = (dependencies: TomlTable): TomlValue[] =>
+  Object.entries(dependencies).map(([key, value]) => table(value)["package"] ?? table(SHARED[key])["package"] ?? key);
+
 /** Each use of one crate of `crates/` by another. A crate that the code uses is not a use of the tests too. */
 function crateUses(): Use[] {
-  const folders = new Map([...CRATES].map(([folder, cargo]) => [table(cargo["package"])["name"], folder]));
+  const folders = new Map<TomlValue | null | undefined, string>(
+    [...CRATES].map(([folder, cargo]) => [table(cargo["package"])["name"], folder]),
+  );
   return [...CRATES].flatMap(([from, cargo]) => {
     const tables = [cargo, ...Object.values(table(cargo["target"])).map(table)];
     const named = (...kinds: string[]): Set<string> =>
       new Set(
         tables
-          .flatMap((one) => kinds.flatMap((kind) => Object.keys(table(one[kind]))))
+          .flatMap((one) => kinds.flatMap((kind) => packagesOf(table(one[kind]))))
           .flatMap((name) => folders.get(name) ?? []),
       );
     const code = named("dependencies", "build-dependencies");
     const tests = [...named("dev-dependencies")].filter((to) => !code.has(to));
     const where = `${from}/Cargo.toml`;
     return [
-      ...[...code].map((to): Use => ({ from, to, part: "imports", where })),
-      ...tests.map((to): Use => ({ from, to, part: "tests", where })),
+      ...[...code].map((to): Use => ({ from, to, by: "code", where })),
+      ...tests.map((to): Use => ({ from, to, by: "tests", where })),
     ];
   });
 }
@@ -89,9 +109,9 @@ function packageUses(): Use[] {
   const all = EDGES.filter(({ from, to }) => !isTool(from) && to !== OUTSIDE);
   const lines = all.filter(({ where }) => specOf(where) != null);
   for (const edge of lines.filter(({ from, where }) => !where.startsWith(`${from}/test/`)))
-    add({ ...edge, part: "imports" });
-  for (const edge of lines) add({ ...edge, part: "tests" });
-  for (const edge of all) add({ ...edge, part: "imports" });
+    add({ ...edge, by: "code" });
+  for (const edge of lines) add({ ...edge, by: "tests" });
+  for (const edge of all) add({ ...edge, by: "code" });
   return [...uses.values()];
 }
 
@@ -123,7 +143,7 @@ test("each crate and each package has a line in IMPORTS, and each line names fol
     .filter((folder) => IMPORTS[folder] == null)
     .map((folder) => `${folder}: it has no line in ${LIST}. Add "${folder}" with the ${kind(folder)} that it uses.`);
   const noFolder = Object.entries(IMPORTS).flatMap(([from, line]) => {
-    const names = line === "all" ? [] : [...line.imports, ...(line.tests ?? []), ...(line.undecided ?? [])];
+    const names = line === "all" ? [] : namesOf(line);
     return [
       ...(folders.includes(from) ? [] : [`${LIST}: ${from} has a line, but no such folder exists. Delete the line.`]),
       ...names
@@ -140,21 +160,22 @@ test("each crate and each package has a line in IMPORTS, and each line names fol
 });
 
 test("each crate and each package uses only the names of its line in IMPORTS", () => {
-  const bad = USES.flatMap(({ from, to, part, where }) => {
+  const bad = USES.flatMap(({ from, to, by, where }) => {
     const line = IMPORTS[from];
     // The test above reports a missing line.
     if (line == null || line === "all") return [];
-    if ([...line.imports, ...(line.undecided ?? [])].includes(to)) return [];
+    if (PARTS.some((parts) => line[parts.code]?.includes(to) === true)) return [];
     const kind = CRATES.has(from) ? "crate" : "package";
-    if (line.tests?.includes(to) !== true) {
+    const tests = PARTS.find((parts) => line[parts.tests]?.includes(to) === true)?.tests;
+    if (tests == null) {
       return [
         `${where}: ${from} uses ${to}, but its line in ${LIST} does not name it. Remove the dependency, or move the shared code to a ${kind} that the line names. Add the name only if this use belongs to the job of ${from}, and say why in the pull request.`,
       ];
     }
-    return part === "tests"
+    return by === "tests"
       ? []
       : [
-          `${where}: ${from} uses ${to} outside its tests, but its line in ${LIST} names it only in "tests". Remove the use, or move the name to "imports" if this use belongs to the job of ${from}, and say why in the pull request.`,
+          `${where}: ${from} uses ${to} outside its tests, but its line in ${LIST} names it only in "${tests}". Remove the use, or move the name to "imports" if this use belongs to the job of ${from}, and say why in the pull request.`,
         ];
   });
   expect(bad).toEqual([]);
@@ -164,22 +185,21 @@ test("each name of a line in IMPORTS is used, in the part that names it", () => 
   const bad = Object.entries(IMPORTS).flatMap(([from, line]) => {
     if (line === "all") return [];
     const used = USES.filter((use) => use.from === from);
-    const code = used.filter(({ part }) => part === "imports").map(({ to }) => to);
+    const code = used.filter(({ by }) => by === "code").map(({ to }) => to);
     const all = used.map(({ to }) => to);
-    const tests = line.tests ?? [];
-    const undecided = line.undecided ?? [];
-    const names = [...line.imports, ...tests, ...undecided];
-    const unused = (part: string, of: readonly string[], uses: readonly string[], move: string): string[] =>
-      of
+    const names = namesOf(line);
+    const unused = (part: keyof Line, uses: readonly string[], move: string): string[] =>
+      (line[part] ?? [])
         .filter((name) => !uses.includes(name))
         .map(
           (name) =>
             `${LIST}: the line of ${from} names ${name} in "${part}", but nothing there uses it. Delete the name.${move}`,
         );
     return [
-      ...unused("imports", line.imports, code, ' If only the tests use it, move it to "tests".'),
-      ...unused("tests", tests, all, ""),
-      ...unused("undecided", undecided, all, ""),
+      ...PARTS.flatMap((parts) => [
+        ...unused(parts.code, code, ` If only the tests use it, move it to "${parts.tests}".`),
+        ...unused(parts.tests, all, ""),
+      ]),
       ...names
         .filter((name, i) => names.indexOf(name) !== i)
         .map((name) => `${LIST}: the line of ${from} names ${name} two times. Keep one.`),
@@ -195,13 +215,13 @@ test("only a tool imports a file that is in no package", () => {
 
 test("the check sees the uses of the crates and the packages", () => {
   // A guard against a check that passes because it reads nothing.
-  const all = USES.map(({ from, to, part }) => `${from} -> ${to} (${part})`);
-  expect(all).toContain("crates/aula-cli -> crates/aula-runtime (imports)");
+  const all = USES.map(({ from, to, by }) => `${from} -> ${to} (${by})`);
+  expect(all).toContain("crates/aula-cli -> crates/aula-runtime (code)");
   expect(all).toContain("crates/aula-daemon -> crates/aula-scene (tests)");
-  expect(all).toContain("packages/aula-cli -> packages/aula-project (imports)");
+  expect(all).toContain("packages/aula-cli -> packages/aula-project (code)");
   expect(all).toContain("packages/aula-player -> packages/aula-project (tests)");
-  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine (imports)");
-  expect(all).toContain("fixtures -> examples (imports)");
+  expect(all).toContain("packages/aula-cloud-client -> packages/aula-engine (code)");
+  expect(all).toContain("fixtures -> examples (code)");
 });
 
 /** The spec of an import line of `where` (`<file>: <spec>`), or null for a package.json. */

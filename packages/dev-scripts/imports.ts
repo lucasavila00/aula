@@ -3,15 +3,16 @@
 // each a crate and a package. Add a name to a line only when the use belongs to the job of that crate or package.
 
 /** What one crate or package uses. */
-type Line = {
+export type Line = {
   /** A crate: `[dependencies]` and `[build-dependencies]`. A package: the import lines outside its `test/` folder. */
   imports: readonly string[];
   /** What only the tests use. A crate: `[dev-dependencies]`. A package: the import lines in its `test/` folder. */
   tests?: readonly string[] | null | undefined;
-  /** Used today, by the code or by the tests, and nobody decided yet if it is right. The comment of a name is the
-   * number of its issue. Never add a new use here. A decision moves the name to `imports` or `tests`, or removes the
-   * use. */
+  /** What the code uses today, and nobody decided yet if it is right. The comment of a name is the number of its
+   * issue. Never add a new use here. A decision moves the name to `imports`, or removes the use. */
   undecided?: readonly string[] | null | undefined;
+  /** The same for what only the tests use. A decision moves the name to `tests`, or removes the use. */
+  undecidedTests?: readonly string[] | null | undefined;
 };
 
 /** The line of each crate and each package. `"all"` is a tool: it can use each package, and no line names it. */
@@ -48,7 +49,7 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-typescript",
     ],
     undecided: [
-      "crates/aula-command", // no issue yet
+      "crates/aula-command", // #3919
     ],
   },
   "crates/aula-cli": {
@@ -62,7 +63,7 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-runtime",
     ],
     undecided: [
-      "crates/aula-site", // no issue yet
+      "crates/aula-site", // #3919
     ],
   },
   "crates/aula-cloud-bff": {
@@ -77,7 +78,7 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
       "crates/aula-site",
     ],
     tests: ["crates/aula-cloud-build", "crates/aula-git-server", "crates/aula-results"],
-    undecided: [
+    undecidedTests: [
       "crates/aula-cloud-git-build", // #3919
     ],
   },
@@ -113,7 +114,7 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic"],
     undecided: [
       "crates/aula-cloud-contract", // #3919
-      "crates/aula-cloud-s2s-contract", // no issue yet
+      "crates/aula-cloud-s2s-contract", // #3919
       "crates/aula-site", // #3918
     ],
   },
@@ -286,13 +287,13 @@ export const IMPORTS: Readonly<Record<string, Line | "all">> = {
   },
   "crates/aula-voice-g2p": {
     imports: ["crates/aula-kernels"],
-    undecided: [
+    undecidedTests: [
       "crates/aula-bench", // #3916
     ],
   },
   "crates/aula-voice-tts": {
     imports: ["crates/aula-kernels"],
-    undecided: [
+    undecidedTests: [
       "crates/aula-bench", // #3916
     ],
   },
