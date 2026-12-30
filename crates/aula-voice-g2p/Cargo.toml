@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-kernels.workspace = true
+aula-spoken.workspace = true
 fancy-regex = "0.16"
 # musl's exp and log1p: the same bits on every target.
 libm = "=0.2.16"

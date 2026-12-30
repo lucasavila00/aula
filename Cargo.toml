@@ -12,8 +12,8 @@
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
 # aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-highlight (syntax highlighting of m.Code, in the aula program),
-# aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-voice-g2p
-# (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
+# aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
+# (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-speech (the voices of aula in native code: the speech of a sentence, and its file),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
@@ -60,6 +60,7 @@ aula-daemon-contract = { path = "crates/aula-daemon-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-speech = { path = "crates/aula-speech" }
+aula-spoken = { path = "crates/aula-spoken" }
 aula-stage = { path = "crates/aula-stage" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }
@@ -160,6 +161,8 @@ opt-level = 3
 # Level 1 for the crates below: their tests run as fast as with 3, and they compile faster.
 # The G2P parity tests tag and read about 500 texts.
 [profile.dev.package.aula-voice-g2p]
+opt-level = 1
+[profile.dev.package.aula-spoken]
 opt-level = 1
 # The scene tests run whole moves frame by frame: aula-scene's morph_memory test morphs 301
 # lines into a polyline of 600 points for 6 and 12 s at 60 frames a second. Unoptimized, it took

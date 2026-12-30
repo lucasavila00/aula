@@ -1,0 +1,11 @@
+[package]
+name = "aula-spoken"
+description = "The text as a person says it: numbers, amounts, dates and symbols as words, for each language, and the standard IPA as the symbols of the voices of aula."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

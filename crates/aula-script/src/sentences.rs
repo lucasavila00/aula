@@ -7,7 +7,7 @@
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_voice_g2p::spoken::{CLOSING, FINAL, is_short_word};
+use aula_spoken::{CLOSING, FINAL, is_short_word};
 
 /// `word` with no closing marks at its end.
 fn unclosed(word: &str) -> &str {

@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-stage.workspace = true
-aula-voice-g2p.workspace = true
+aula-spoken.workspace = true
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

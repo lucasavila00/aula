@@ -5,8 +5,8 @@
 mod common;
 
 use aula_alloc::{Counting, measure};
+use aula_spoken::Language;
 use aula_voice_g2p::neural::NeuralG2p;
-use aula_voice_g2p::spoken::Language;
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;

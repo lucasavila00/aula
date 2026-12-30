@@ -16,7 +16,7 @@ fn word_count(plain: &str) -> usize {
             let number =
                 !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit() || c == ',');
             number
-                .then(|| aula_voice_g2p::numbers::cardinal(&digits.replace(',', "")))
+                .then(|| aula_spoken::numbers::cardinal(&digits.replace(',', "")))
                 .flatten()
                 .map_or(1, |words| words.split([' ', '-']).filter(|w| !w.is_empty()).count())
         })

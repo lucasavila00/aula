@@ -31,6 +31,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-stage",
     ],
   },
+  "crates/aula-caption": {
+    why: "It draws the captions over the video. The viewer chooses their size and colours in the player, and aula-contract has these types. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too. A line ends best after a comma or a colon, and aula-spoken has the one list of these marks.",
+    imports: ["crates/aula-contract", "crates/aula-mobject", "crates/aula-scene", "crates/aula-spoken"],
+  },
   "crates/aula-cdn": {
     why: "It is the list of the files on aula's host, with the tool that uploads and checks them. A file is only a key, a size and a hash here. The crates that know what a voice or a stem is look up their files in this list, so the list must not know them.",
     imports: [],
@@ -83,13 +87,17 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file.",
     imports: ["crates/aula-mobject", "crates/aula-stage"],
   },
+  "crates/aula-spoken": {
+    why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
+    imports: [],
+  },
   "crates/aula-typescript": {
     why: "It writes Rust types as a TypeScript file. Each crate with such types gives them to it in a small program of its own. If it named these crates, no crate could write its types without all the others.",
     imports: [],
   },
   "crates/aula-voice-g2p": {
-    why: "It turns text into the phonemes that the voice model speaks. Its neural model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
-    imports: ["crates/aula-kernels"],
+    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
+    imports: ["crates/aula-kernels", "crates/aula-spoken"],
     tests: ["crates/aula-alloc"],
   },
   "crates/aula-voice-tts": {

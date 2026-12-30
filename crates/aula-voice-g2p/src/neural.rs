@@ -26,10 +26,9 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
+use aula_spoken::{FINAL, Language, inline_form, is_short_word, readable, say_text};
 use fancy_regex::Regex;
 use serde_json::Value;
-
-use crate::spoken::{FINAL, Language, inline_form, is_short_word, readable, say_text};
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;

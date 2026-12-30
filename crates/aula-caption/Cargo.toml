@@ -11,7 +11,7 @@ license.workspace = true
 aula-contract.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
-aula-voice-g2p.workspace = true
+aula-spoken.workspace = true
 
 [lints]
 workspace = true

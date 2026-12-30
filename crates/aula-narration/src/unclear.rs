@@ -1,7 +1,7 @@
 //! The words of a cue whose reading is not clear (issue #495): `aula check` gives a note for each one.
 
+use aula_spoken::Sure;
 use aula_voice_g2p::neural::{Doubt, Guess, clean};
-use aula_voice_g2p::spoken::{self, Sure};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -84,8 +84,8 @@ pub(crate) fn unclear(
     let mut out = Vec::new();
     for i in (0..words.len()).filter(|i| open(*i)) {
         let mut word = lexicon::middle(words[i], front_end).to_string();
-        let (_, core, trail) = spoken::marks(words[i]);
-        if spoken::is_factorial(core, trail) {
+        let (_, core, trail) = aula_spoken::marks(words[i]);
+        if aula_spoken::is_factorial(core, trail) {
             // The sign of `n!` is an end mark, and it is why the word is not clear.
             word.push('!');
         }
@@ -103,7 +103,7 @@ pub(crate) fn unclear(
                 reading: Some(reading.to_string()),
             });
         } else if let Some(kind) = kind {
-            let reading = spoken::marks(&said.words).1.to_string();
+            let reading = aula_spoken::marks(&said.words).1.to_string();
             out.push(UnclearWord { word, kind, reading: Some(reading) });
         } else if let Some(guess) = guessed[i] {
             out.push(UnclearWord {
