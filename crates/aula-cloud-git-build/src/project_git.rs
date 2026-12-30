@@ -5,8 +5,7 @@
 
 use std::io;
 
-use aula_cloud_contract::{CodeEntryKind, Squashed};
-use aula_cloud_s2s_contract::{CommitId, Entry, Version};
+use aula_cloud_git_values::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
