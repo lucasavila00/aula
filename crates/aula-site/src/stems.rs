@@ -1,10 +1,10 @@
 //! The stems of aula's music library: the tracks, their instruments and the pinned files of the
 //! takes. The values of each track (its id, its loop length, the gain and entry of each instrument) are
-//! in `aula-stage`'s `music` module; the mix is the engine's. TypeScript has no copy.
+//! in `aula-sound`'s `music` module; the mix is the engine's. TypeScript has no copy.
 
 use aula_cdn::{HOSTED_ORIGIN, Pin, hosted};
 use aula_contract::PinnedFile;
-use aula_stage::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
+use aula_sound::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
 
 use crate::SITE_CDN;
 use crate::catalog::pinned_file;

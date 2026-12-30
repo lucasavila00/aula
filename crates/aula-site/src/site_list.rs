@@ -1,7 +1,7 @@
 //! The site list (`site-<hash>.json`). These types are the one definition: `aula build` writes the list from
 //! them, and the TypeScript types and the parser of the player come from them (`src/bin/typescript.rs`).
 
-use aula_stage::music::{Ducks, Mix};
+use aula_sound::music::{Ducks, Mix};
 use serde::Serialize;
 use ts_rs::TS;
 

@@ -215,13 +215,13 @@ fn correlation(a: &[f32], b: &[f32]) -> f32 {
 
 /// The stretch of `input` (audio at `rate` samples per second) to `speed`, in one part: the
 /// reference of the tests.
-#[cfg(test)]
-pub(crate) fn stretch(input: &[f32], rate: u32, speed: f64) -> Result<Vec<f32>, String> {
+#[cfg(any(test, feature = "test-support"))]
+pub fn stretch(input: &[f32], rate: u32, speed: f64) -> Result<Vec<f32>, String> {
     in_parts(input, rate, speed, usize::MAX)
 }
 
 /// The stretch of `input` in parts of `size` blocks.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn in_parts(input: &[f32], rate: u32, speed: f64, size: usize) -> Result<Vec<f32>, String> {
     let s = Stretch::new(rate, speed)?;
     if s.identity() {

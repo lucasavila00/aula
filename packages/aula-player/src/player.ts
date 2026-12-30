@@ -74,7 +74,7 @@
 // for a worker that does nothing.
 //
 // The speed (#1151): at speed `k` the video time goes `k` times faster than the real time. The
-// paint worker makes the sound at the speed (crates/aula-stage/src/stretch.rs: the voice keeps its pitch; the music plays at
+// paint worker makes the sound at the speed (crates/aula-sound/src/stretch.rs: the voice keeps its pitch; the music plays at
 // 1×, #1247), and the worklet plays it with a clock that moves `k` video seconds in each second.
 // The picture, the caption, the seek bar and the clip read the position on that clock, so they
 // follow it. The ambient motion reads the time divided by `k` (#1247): it keeps its 1× pace in real time.
@@ -327,7 +327,7 @@ export interface Player {
 /** Where the ready part from video second `from` ends (`readyEnd` on the ready parts). */
 const readyAt = (current: Video, from: number): number => readyEnd(current.parts, from);
 
-/** The seconds of a piece of the sound at speed 1 (crates/aula-stage/src/saved.rs). */
+/** The seconds of a piece of the sound at speed 1 (crates/aula-sampler/src/saved.rs). */
 const PIECE = 0.24;
 
 /** What a wait at video second `from` waits for: the first step that blocks the sound, in the chapter of the first missing

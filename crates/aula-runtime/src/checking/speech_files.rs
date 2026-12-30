@@ -24,7 +24,7 @@ use aula_site::catalog::{
 };
 use aula_site::paths::resolve;
 use aula_site::{SoundFile, SoundList};
-use aula_stage::music::RATE;
+use aula_sound::music::RATE;
 use aula_timing::ChapterText;
 use futures_util::future::join_all;
 

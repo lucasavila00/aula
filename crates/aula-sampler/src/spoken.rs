@@ -1,21 +1,21 @@
 //! The sound of a video whose sentences the browser speaks while it plays. The scenes and the times of the video are
 //! saved ([`crate::saved`]), so the place of each sentence is known before it is spoken. A [`Spoken`] keeps the speech
 //! of each sentence, says which sentence to speak next, and gives the speech and the music of a part of the video. For
-//! the same speech, the result is the mix of `aula export` ([`crate::mix`]).
+//! the same speech, the result is the mix of `aula export` ([`aula_sound::mix`]).
 //!
 //! A part is there when the sentences in it are spoken: also after a seek, and also with music. The music under
 //! a voice comes from the levels of each cue of the chapter, and the build measured them. So the player needs no sentence
 //! for the music, and the music of a chapter is known when the chapter starts.
 //!
 //! At another speed only the speech is faster. The music is that of the timeline at the speed
-//! ([`crate::music::Chapter::at_speed`]).
+//! ([`aula_sound::music::Chapter::at_speed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use crate::loudness::Levels;
-use crate::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
-use crate::resample::Resampler;
+use aula_sound::loudness::Levels;
+use aula_sound::music::{Bed, Channel, Chapter, RATE, SpanKind, Voice, lights, spans};
+use aula_sound::resample::Resampler;
 use aula_timing::timeline::{Piece, sound_start};
 
 /// A cue: the title, a heading or a paragraph.
@@ -25,7 +25,7 @@ pub struct Cue {
     pub pieces: Vec<Piece>,
     /// The samples of silence between two sentences.
     pub gap: usize,
-    /// The levels of its speech ([`crate::loudness`]).
+    /// The levels of its speech ([`aula_sound::loudness`]).
     pub levels: Levels,
     /// The samples of the speech of each sentence.
     pub sentences: Vec<usize>,
@@ -266,11 +266,11 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::loudness::levels;
-    use crate::mix::{ChapterMix, Part, Sound, join};
-    use crate::music::{Ducks, Mix, TRACKS, Take};
     use crate::saved::SavedVideo;
-    use crate::stretch::stretch;
+    use aula_sound::loudness::levels;
+    use aula_sound::mix::{ChapterMix, Part, Sound, join};
+    use aula_sound::music::{Ducks, Mix, TRACKS, Take};
+    use aula_sound::stretch::stretch;
     use aula_timing::narration::Narration;
     use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace};
     use aula_timing::{Clock, FPS, text::EmbedKind};
@@ -478,7 +478,7 @@ mod tests {
             let samples = script()[one.chapter].cues[one.cue].sentences[one.index];
             spoken.put(one, speech(one, samples)).unwrap();
         }
-        let gain = aula_kernels::decibels(crate::mix::GAIN_DB) as f32;
+        let gain = aula_kernels::decibels(aula_sound::mix::GAIN_DB) as f32;
         for index in 0..3 {
             let music = bed.chapter(&spoken.chapter(index).at_speed(2.0)).unwrap();
             for (sum, sample) in want[spoken.starts[index] / 2..].iter_mut().zip(music) {

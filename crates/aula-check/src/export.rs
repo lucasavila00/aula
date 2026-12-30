@@ -46,9 +46,10 @@ pub struct VideoFormat {
 }
 
 impl VideoFormat {
-    /// The format with `height` lines, and `--fps`: 60 by default.
+    /// The format of `--resolution`, [`aula_mobject::EXPORT_HEIGHT`] by default, and of `--fps`, 60 by default.
     #[must_use]
-    pub fn new(height: u32, fps: Option<u32>) -> Self {
+    pub fn new(height: Option<u32>, fps: Option<u32>) -> Self {
+        let height = height.unwrap_or(aula_mobject::EXPORT_HEIGHT);
         Self { width: height * 16 / 9, height, fps: fps.unwrap_or(60) }
     }
 }
@@ -445,7 +446,7 @@ mod tests {
     fn args(video: &CaptionedVideo) -> String {
         let steps = plan(video, Some(Captions::Track));
         let (file, chapter) = steps.chapters.last().unwrap();
-        chapter_args(chapter, VideoFormat::new(720, None), "/s", file).join(" ")
+        chapter_args(chapter, VideoFormat::new(Some(720), None), "/s", file).join(" ")
     }
 
     const INPUT: &str = "-f rawvideo -pix_fmt rgba -s 1280x720 -r 60 -i -";
@@ -531,7 +532,7 @@ mod tests {
             work: "/w",
             out: "/o/v.mp4",
             chapters: &["00-title".into(), "01-one".into()],
-            format: VideoFormat::new(720, None),
+            format: VideoFormat::new(Some(720), None),
             captions,
             look: &look,
             background: "#112233",

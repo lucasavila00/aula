@@ -48,6 +48,8 @@ pub use path::{Path, Subpath};
 pub const PIXEL_WIDTH: u32 = 854;
 /// Output height in pixels.
 pub const PIXEL_HEIGHT: u32 = 480;
+/// The height in pixels of an MP4 file with no `--resolution`: the size of a picture in the export plans for it.
+pub const EXPORT_HEIGHT: u32 = 1080;
 /// Pixels per frame unit, as Manim's camera: it keeps the frame width and fits the pixel
 /// width to it (854 / 14.22 ≈ 60.05). 854×480 is not exactly 16:9, so the camera shows
 /// a little less than [`FRAME_HEIGHT`] (7.994 units).

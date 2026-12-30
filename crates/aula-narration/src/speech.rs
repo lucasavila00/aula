@@ -18,8 +18,8 @@
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{SentenceSound, speech_by_level};
-use aula_stage::music;
-use aula_stage::resample::resampled;
+use aula_sound::music;
+use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS};
 use aula_voice_g2p::neural::Reading;
 use aula_voice_tts::tokens::{self, MAX_CALL_PHONEMES};
