@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
+aula-results.workspace = true
 cached-dag.workspace = true
 cap-std = "4"
 flate2.workspace = true

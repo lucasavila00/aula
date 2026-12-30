@@ -26,8 +26,6 @@ mod looping;
 mod record;
 pub mod sample;
 pub mod scene;
-#[cfg(feature = "svg")]
-pub mod svg;
 mod weigh;
 
 pub use binary::SceneView;

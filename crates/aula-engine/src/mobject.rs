@@ -182,7 +182,7 @@ pub(crate) fn image(
     }
     if mime == "image/svg+xml" {
         // The parser of the export: a file that it cannot draw is an error here, at the call.
-        if let Err(problem) = aula_scene::svg::parse(&bytes) {
+        if let Err(problem) = aula_texture::svg::parse(&bytes) {
             return Err(crate::convert::err_code(
                 format!("Image: {path:?} {problem}"),
                 None,

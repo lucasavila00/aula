@@ -17,7 +17,8 @@ aula-stage.workspace = true
 aula-timing.workspace = true
 aula-diagnostic.workspace = true
 aula-media.workspace = true
-aula-scene = { workspace = true, features = ["svg"] }
+aula-scene.workspace = true
+aula-texture.workspace = true
 aula-narration.workspace = true
 aula-script.workspace = true
 aula-cdn.workspace = true

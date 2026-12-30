@@ -7,10 +7,6 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
-[features]
-# The SVG pictures (src/svg.rs): the parser and the rasterizer of resvg.
-svg = ["dep:resvg"]
-
 [dependencies]
 aula-diagnostic.workspace = true
 aula-mobject.workspace = true
@@ -18,7 +14,6 @@ aula-stage.workspace = true
 aula-timing.workspace = true
 sha2.workspace = true
 flate2.workspace = true
-resvg = { workspace = true, optional = true }
 
 [dev-dependencies]
 aula-mobject = { path = "../aula-mobject", features = ["test-support"] }

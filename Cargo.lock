@@ -327,6 +327,7 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
+ "aula-results",
  "axum",
  "cached-dag",
  "cap-std",
@@ -496,6 +497,7 @@ dependencies = [
  "aula-script",
  "aula-site",
  "aula-stage",
+ "aula-texture",
  "aula-timing",
  "glob-match",
  "serde_json",
@@ -618,7 +620,6 @@ dependencies = [
 name = "aula-results"
 version = "0.1.0"
 dependencies = [
- "aula-contract",
  "cached-dag",
  "serde",
 ]
@@ -689,7 +690,6 @@ dependencies = [
  "aula-stage",
  "aula-timing",
  "flate2",
- "resvg",
  "sha2 0.10.9",
 ]
 
@@ -729,6 +729,7 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-narration",
+ "aula-results",
  "aula-script",
  "aula-site",
  "aula-voice-g2p",
@@ -761,6 +762,7 @@ dependencies = [
  "image-webp",
  "jpeg-decoder",
  "png",
+ "resvg",
 ]
 
 [[package]]
