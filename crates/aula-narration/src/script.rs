@@ -22,11 +22,9 @@ use ts_rs::TS;
 
 use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts};
 use crate::say::{SayTexts, SpokenPart, say_texts};
-use crate::sentences::LongSentence;
 use crate::speech;
-use crate::text::{Reader, sentence_too_long, too_many_phonemes};
+use crate::text::Reader;
 use crate::unclear::{UnclearWord, unclear};
-use aula_voices::SENTENCE_WORDS;
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -304,60 +302,31 @@ impl Read {
         }
     }
 
-    /// The error of each sentence that is longer than [`SENTENCE_WORDS`] (#934): a voice
-    /// speaks one sentence in each call, and aula never cuts inside a sentence.
-    fn long_sentences(&self, front_end: FrontEnd) -> Vec<Diagnostic> {
-        let words = aula_timing::words(&self.said.text);
-        let error = |LongSentence { start, count, multi }| {
-            let multi = multi.iter().map(|&(i, n): &(usize, usize)| {
-                let word = words[i].trim_matches(|c: char| !c.is_alphanumeric());
-                format!("\"{word}\" is {n}")
-            });
-            let multi = multi.collect::<Vec<_>>().join(", ");
-            let multi = if multi.is_empty() { multi } else { format!(" ({multi})") };
-            sentence_too_long(
-                &words[start..],
-                &format!("{count} spoken words{multi}"),
-                &format!("{SENTENCE_WORDS} spoken words"),
-            )
-            .at_opt(self.place_of(start))
-        };
-        front_end
-            .too_long(&words, &aula_timing::words(&self.said.spoken))
-            .into_iter()
-            .map(error)
-            .collect()
-    }
-
-    /// The error of each sentence of `line`, the cue of this text, with too many phonemes ([`too_many_phonemes`]), and the
-    /// words of the cue whose reading is not clear. A sentence with too many words has its error already
-    /// ([`Read::long_sentences`]).
+    /// The error of each sentence of `line`, the cue of this text, that is too long for one call of the voice
+    /// ([`speech::over_limit`]), and the words of the cue whose reading is not clear.
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
-        let words = aula_timing::words(&line.text);
-        let long = reader.front_end.too_long(&words, &aula_timing::words(&self.said.spoken));
-        let ends = line.sentences.iter().skip(1).copied().chain([words.len()]);
+        let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let (mut problems, mut guesses) = (vec![], vec![]);
         for (start, end) in line.sentences.iter().copied().zip(ends) {
-            let problem = match reader.read(&line.words[start..end].join(" ")) {
+            let text = line.words[start..end].join(" ");
+            let problem = match reader.read(&text) {
                 Err(error) => Some(error),
                 Ok(reading) => {
                     guesses.extend(reading.guesses);
-                    speech::over_limit(&tokens::keep_vocab(&reading.phonemes).0)
-                        .map(|count| too_many_phonemes(&words[start..end], count))
+                    speech::over_limit(&text, &tokens::keep_vocab(&reading.phonemes).0)
                 }
             };
-            if long.iter().all(|long| long.start != start) {
-                problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));
-            }
+            problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));
         }
         (problems, unclear(&line.words, &guesses, reader.front_end))
     }
 
-    /// True when the narrator has a sound for it: without one, there is nothing to time or to speak.
+    /// True when the narrator has a sound for it: without one, there is nothing to time or to speak. A text that it cannot
+    /// read has another error ([`Self::listen`]).
     fn has_sound(&self, reader: &mut Reader<'_>) -> bool {
         reader
             .phonemes(&self.said.spoken)
-            .is_ok_and(|phonemes| phonemes.chars().any(tokens::is_sound))
+            .map_or(true, |phonemes| phonemes.chars().any(tokens::is_sound))
     }
 }
 
@@ -525,7 +494,7 @@ fn cue(line: Line, says: &[(usize, Location)], front_end: FrontEnd) -> Cue {
 ///
 /// # Errors
 ///
-/// `text` has no words, a sentence is too long, or `ipa` is not correct.
+/// `text` has no words, or `ipa` is not correct.
 pub fn sentences_of(
     text: &str,
     ipa: &[WordSounds],
@@ -535,10 +504,6 @@ pub fn sentences_of(
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said| Read { said, place: None, pause: None, says: vec![] };
     let texts = [of(SayTexts::default()), of(said)];
-    let [_, paragraph] = &texts;
-    if let Some(long) = paragraph.long_sentences(front_end).into_iter().next() {
-        return Err(long);
-    }
     let cue = lines(&texts).pop().map(|line| cue(line, &[], front_end));
     let sentences = cue.map_or_else(|| Ok(vec![]), |cue| cue.sentences())?;
     if sentences.is_empty() {
@@ -552,7 +517,7 @@ pub fn sentences_of(
 ///
 /// # Errors
 ///
-/// `text` is not one sentence, the sentence is too long, or `ipa` is not correct.
+/// `text` is not one sentence, or `ipa` is not correct.
 pub fn one_sentence(
     text: &str,
     ipa: &[WordSounds],
@@ -588,9 +553,6 @@ impl SayText {
         let error = |code: &str, message: String, hint: &str| {
             vec![Diagnostic::error(message).code(code).at(self.place.clone()).hint(hint)]
         };
-        if problems.is_empty() {
-            problems.extend(title.long_sentences(reader.front_end).into_iter().take(1));
-        }
         let texts = vec![title];
         let title = &texts[0];
         let (long, unclear) =
@@ -638,7 +600,6 @@ impl SpokenChapter {
             }
             texts.push(read);
         }
-        problems.extend(texts.iter().flat_map(|text| text.long_sentences(reader.front_end)));
         for (i, text) in texts.iter().enumerate() {
             let written = &text.said.text;
             if written.trim().is_empty() || text.has_sound(reader) {
