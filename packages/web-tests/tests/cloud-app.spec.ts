@@ -310,7 +310,8 @@ test("the old and the new text of a paragraph are side by side, and one below th
   expect(old?.top).toBe(next?.top);
   expect(old?.left).toBeLessThan(next?.left ?? 0);
   expect([gone?.left, more?.left]).toEqual([old?.left, next?.left]);
-  await expect(before.getByText("−")).toBeHidden();
+  await expect(before.getByText("−")).toBeVisible();
+  await expect(now.getByText("+")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const [oldPhone, nextPhone, ...rest] = await places();

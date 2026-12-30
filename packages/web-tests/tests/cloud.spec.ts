@@ -2840,7 +2840,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await page.goto(ORG);
       await section("finance").getByRole("link", { name: "1 open issue", exact: true }).click();
       await expect(page).toHaveURL(`${ORG}/projects/finance/issues`);
-      await issues.getByRole("link", { name: /^Two Columns/ }).click();
+      await issues.getByRole("link", { name: /^Play \d+:\d\d Two Columns/ }).click();
       await expect(page).toHaveURL(published("two-columns"));
       const player = page.frameLocator("iframe");
       await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 120_000 });
