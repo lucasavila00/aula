@@ -17,12 +17,15 @@ fn main() {
 
 /// Writes `files.rs`: the path of each file of the release, and its bytes.
 fn files() -> Result<(), String> {
-    let release = Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/release");
+    let release =
+        Path::new(&variable("CARGO_MANIFEST_DIR")).join("../../packages/aula-cli/release");
     println!("cargo::rerun-if-changed={}", release.display());
     // `build:bare` writes this file last.
     if !release.join("package.json").is_file() {
         let release = release.display();
-        return Err(format!("{release} does not have the JavaScript of aula: run `pnpm build:bare`"));
+        return Err(format!(
+            "{release} does not have the JavaScript of aula: run `pnpm build:bare`"
+        ));
     }
     let mut found = Vec::new();
     walk(&release, &mut found).map_err(|error| format!("{}: {error}", release.display()))?;
