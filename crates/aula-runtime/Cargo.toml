@@ -29,7 +29,6 @@ aula-render.workspace = true
 aula-results.workspace = true
 aula-scene.workspace = true
 aula-site.workspace = true
-aula-speech.workspace = true
 aula-sound.workspace = true
 aula-timing.workspace = true
 aula-voices.workspace = true

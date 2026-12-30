@@ -384,7 +384,6 @@ dependencies = [
  "aula-narration",
  "aula-project-rules",
  "aula-results",
- "aula-speech",
  "aula-voices",
  "axum",
  "cached-dag",
@@ -635,6 +634,7 @@ dependencies = [
  "aula-diagnostic",
  "aula-media",
  "aula-music-library",
+ "aula-results",
  "aula-script",
  "aula-sound",
  "aula-spoken",
@@ -643,6 +643,7 @@ dependencies = [
  "aula-voice-g2p",
  "aula-voice-tts",
  "aula-voices",
+ "cached-dag",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -709,7 +710,6 @@ dependencies = [
  "aula-scene",
  "aula-site",
  "aula-sound",
- "aula-speech",
  "aula-timing",
  "aula-voices",
  "cached-dag",
@@ -799,22 +799,6 @@ dependencies = [
  "aula-kernels",
  "aula-timing",
  "kodecs-opus",
-]
-
-[[package]]
-name = "aula-speech"
-version = "0.1.0"
-dependencies = [
- "aula-cdn",
- "aula-contract",
- "aula-diagnostic",
- "aula-narration",
- "aula-results",
- "aula-script",
- "aula-voice-g2p",
- "aula-voice-tts",
- "aula-voices",
- "cached-dag",
 ]
 
 [[package]]

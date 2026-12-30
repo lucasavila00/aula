@@ -1,7 +1,12 @@
-// The crates and the workspace packages that must be separate, each with the reason. A line goes in only when both of
-// its texts are true and concrete: they name the programs or the modules, and what goes wrong in one crate. The size,
-// "another job" and "it was always so" are no reasons. A crate or a package with no such reason has no line: it moves
-// into another one. The boundary test (test/boundary.test.ts) fails on a line whose folder does not exist. A name is a
+// The crates and the workspace packages that must be separate, each with the reason. One of these must be true:
+// 1. It is a program, a WebAssembly module, a bundle or a published package.
+// 2. Two programs or modules need it, and one of them must not get the rest.
+// 3. `pnpm install` runs it to write TypeScript types, and its other home would build V8.
+// 4. It has about 2,000 lines or more, and in one crate with its neighbour a small change would compile all of both
+//    again.
+// A line goes in only when both of its texts are true and concrete: they name the programs or the modules, and what goes
+// wrong in one crate. "Another job" and "it was always so" are no reasons. A crate or a package with no such reason has
+// no line: it moves into another one. The boundary test (test/boundary.test.ts) fails on a line whose folder does not exist. A name is a
 // folder, as in imports.ts, which says what each one can use.
 
 /** Why one crate or package is separate. */
@@ -84,7 +89,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The `aula` program and the git + build server of aula-cloud use it. In aula-runtime, that server would get V8, and `pnpm install` would build V8 to write its types. In aula-script, the engine and the voice module of the page would get the model that reads text.",
     whyThisBoundary:
-      "It has what turns the text of a chapter into the input of a voice, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
+      "It has what turns the text of a chapter into the input of a voice, runs the models of aula, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
   },
   "crates/aula-render": {
     whySeparate:
@@ -142,7 +147,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
   },
   "crates/aula-voices": {
     whySeparate:
-      "The two servers of aula-cloud show and check the names of the voices. In aula-speech or aula-narration, the frontend server would get the voice models. In aula-contract, the engine and the modules of the page would get the list of the voices and their files.",
+      "The two servers of aula-cloud show and check the names of the voices. In aula-narration, the frontend server would get the voice models. In aula-contract, the engine and the modules of the page would get the list of the voices and their files.",
     whyThisBoundary:
       "It has the names, the languages and the files of each voice, and the rules on them. It runs no model and reads no file, because the frontend server speaks no sentence.",
   },

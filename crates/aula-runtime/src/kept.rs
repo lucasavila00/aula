@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-use aula_speech::Models;
+use aula_narration::voice::Models;
 
 use crate::nodes::{NO_WORK, Queue};
 use crate::types::client::Open;

@@ -13,9 +13,11 @@
 //! | `cue` | The sentences of a cue one after the other, with their pauses |
 //! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
 //! | `sentences` | The longest sentence for each voice |
+//! | `voice` | The voices of aula in native code: their models, and the speech of a sentence with its file |
 //!
-//! It is a separate crate because the `aula` program and the engine use it, and it needs nothing of the two: it has no
-//! WebAssembly interface, it opens no file, and it runs no voice model. The caller gives each of them:
+//! It is a separate crate because the `aula` program and the git + build server of aula-cloud use it, and that server does
+//! not have the runtime of the commands. Only `voice` runs a model and reads a file. The caller gives the models to the
+//! other modules:
 //!
 //! - The neural G2P is a `text::G2p`.
 //! - The voice model is a function that gets the tokens of a sentence (`speech::speak`, `speech::predict`).
@@ -33,3 +35,4 @@ pub mod speech;
 pub mod stored;
 pub mod text;
 pub mod unclear;
+pub mod voice;
