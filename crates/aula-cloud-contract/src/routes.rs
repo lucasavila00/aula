@@ -81,7 +81,7 @@ aula_inertia::routes! {
         page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: DraftsQuery) -> BranchesProps;
         page "/{org}/projects/{address}/drafts/{...branch}" => DRAFT(path: BranchPath, query: DraftQuery) -> BranchProps;
         page "/{org}/projects/{address}/revisions/{revision}/videos/{localId}/{...branch}"
-            => REVISION_VIDEO(path: RevisionVideoPath, query: VideoQuery) -> VideoProps;
+            => REVISION_VIDEO(path: RevisionVideoPath, query: RevisionVideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/changes/{linkId}/{...branch}"
             => DRAFT_VIDEO_CHANGES(path: BranchVideoPath) -> VideoDiffProps;
         action "/{org}/actions/draft/rename" => RENAME_DRAFT(path: OrgPath, body: RenameDraft);

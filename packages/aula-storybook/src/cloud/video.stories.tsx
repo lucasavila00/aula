@@ -75,8 +75,6 @@ const CLOSED = "/?view=closed";
 export const ClosedIssues = withVideo(withClosed(video, closedOfVideo), null, CLOSED);
 /** The first page of 120 closed issues. */
 export const ManyClosedIssues = withVideo(videoManyClosed, null, CLOSED);
-/** The closed issues on the published video, below the video of the draft. */
-export const ClosedIssuesOfDraft = withVideo(withClosed(videoOfDraft, closedOfVideo), null, CLOSED);
 export const NoIssue = withVideo(videoNoIssue);
 /** Twenty issues. */
 export const ManyIssues = withVideo(videoManyIssues);
@@ -94,8 +92,7 @@ export const WentToParagraph = withVideo(videoManyIssues, {
     if (button != null) await userEvent.click(button);
   },
 });
-/** The lists below the video of a draft: the comments on the draft, then the issues on the published video. The draft closes
- * the first one, changes the paragraph of the second one, and keeps that of the third one. */
+/** The lists below the video of a draft: the comments on the draft, then the issues that the draft closes. */
 export const WritingOnDraft = withVideo(videoOfDraft);
 /** An older revision, while the newest one is ready, is being prepared, waits for its turn, or could not be prepared. */
 export const OldRevision = withVideo(videoOfOldRevision("passed"));

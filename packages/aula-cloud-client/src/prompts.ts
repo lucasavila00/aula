@@ -208,26 +208,23 @@ export const SOUND_PROMPTS: readonly Prompt<{ readonly org: string }>[] = [
   },
 ];
 
-/** The prompt about an open issue: in the draft `branch`, or in a new draft when the page is not of a draft. */
+/** The prompt about an open issue. */
 export const issuePrompt = (
-  { org, address, branch }: ProjectPath & { readonly branch?: string | null | undefined },
+  { org, address }: ProjectPath,
   { id, text, paragraph }: Issue,
   /** Whether the video still has the paragraph of the issue. */
   said: "in the video" | "gone",
 ): PromptText => {
   const where = `on the sentence ${quoted(paragraph)}${said === "gone" ? ", which the video does not have any more" : ""}`;
-  const about = `The issue is ${quoted(text)}, ${where}.`;
-  const project = `In the aula-cloud project with the address ${org}/${address}`;
-  const list = "with the tool fixes. Keep the issues that the list already has.";
-  return branch == null
-    ? {
-        title: "Ask your agent about this issue",
-        text: `${project}, do what the issue ${id} asks. ${about} Make the change in a draft. Then add the issue to the list of the draft ${list} Show me the draft.`,
-      }
-    : {
-        title: "Ask your agent about this issue",
-        text: `${project}, look at the issue ${id} and the draft ${branch}. ${about} Look if the draft does what the issue asks. If it does not, correct the draft and push it. Then add the issue to the list of the draft ${list}`,
-      };
+  return {
+    title: "Ask your agent about this issue",
+    text: [
+      `In the aula-cloud project with the address ${org}/${address}, do what the issue ${id} asks.`,
+      `The issue is ${quoted(text)}, ${where}.`,
+      "Make the change in a draft. Then add the issue to the list of the draft with the tool fixes.",
+      "Keep the issues that the list already has. Show me the draft.",
+    ].join(" "),
+  };
 };
 
 /** The prompt about an open thread of a draft. */

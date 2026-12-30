@@ -186,6 +186,3 @@ export function videoRowLine(video: VideoChange): string {
 /** Who did something: the person on a page, or the agent of the person with a tool. */
 export const actorOf = ({ person, platform }: { readonly person: string; readonly platform: Platform }): string =>
   platform === "mcp" ? `${person}'s agent` : person;
-
-/** The paragraph that the video does not have any more. */
-export const oldParagraph = ({ paragraph }: Pick<Issue, "paragraph">): string => `The sentence was: “${paragraph}”`;

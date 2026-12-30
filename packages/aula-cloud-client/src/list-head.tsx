@@ -115,7 +115,7 @@ export function ListHead<Id extends string>({
           {heading}
         </Text>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {search != null && <SearchField search={search} />}
         {choice != null && <Choice choice={choice} />}
         {children != null && <div className="ml-auto flex items-center gap-3">{children}</div>}

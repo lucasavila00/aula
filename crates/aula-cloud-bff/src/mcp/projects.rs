@@ -184,7 +184,7 @@ impl Tools {
             }
         }
         text += &changes_text(server, &project, &draft, &now).unwrap_or_default();
-        text += &issues_text(&now.issues);
+        text += &issues_text(server, &project, &draft, &now).await?;
         // The state of the draft and that of its build are above.
         let why = match now.not_publishable {
             Some(NotPublishable::Missing(version)) => Some(format!(
@@ -310,20 +310,30 @@ fn changes_text(
 }
 
 /// The issues that a draft fixes, and a warning for each open one whose sentence it removes.
-pub(super) fn issues_text(issues: &[DraftIssue]) -> String {
+pub(super) async fn issues_text(
+    server: &Server,
+    project: &Project,
+    draft: &DraftRow,
+    now: &DraftNow,
+) -> Result<String, Failure> {
     let line = |Issue { id, person, text, .. }: &Issue| format!("{id} {person}: {text:?}");
-    let lines = issues.iter().map(|DraftIssue { issue, closes, .. }| {
-        if *closes {
-            format!("\n  fixes {}", line(issue))
-        } else {
-            format!(
+    let mut text = String::new();
+    for DraftIssue { issue, .. } in &now.issues {
+        write!(text, "\n  fixes {}", line(issue))?;
+    }
+    // After the publish, `main` has the sentences of the draft.
+    let sites = now.before.published().zip(now.site()).filter(|_| draft.version.is_none());
+    if let Some((published, site)) = sites {
+        for issue in server.removed_issues(project, &draft.branch, published, site).await? {
+            write!(
+                text,
                 "\n  warning: this draft removes a sentence that has an open issue\n    {}\n    the sentence was: {:?}",
-                line(issue),
+                line(&issue),
                 issue.paragraph,
-            )
+            )?;
         }
-    });
-    lines.collect()
+    }
+    Ok(text)
 }
 
 /// What a build that is not ended does, and the seconds since its push.

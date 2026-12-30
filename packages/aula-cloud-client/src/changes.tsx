@@ -128,7 +128,7 @@ function OldAndNew({
 }
 
 /** The link that plays a video from the place of `link`. */
-export function Watch({
+function Watch({
   capabilities,
   link,
   children,

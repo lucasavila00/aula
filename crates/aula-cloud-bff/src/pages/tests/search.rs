@@ -418,7 +418,6 @@ async fn a_wrong_cursor_and_a_wrong_filter_in_the_url() {
         &format!("{project}/issues?q=b&view=closed"),
         &format!("{project}/downloads?download=7"),
         &format!("{project}/commits/{DRAFT}"),
-        &format!("{project}/revisions/1/videos/bonds/{DRAFT}?view=closed&commentsView=closed"),
         &format!("{link}?q=b&view=closed"),
     ] {
         assert_eq!(answer(page).await, (StatusCode::OK, None), "{page}");
@@ -438,6 +437,7 @@ async fn a_wrong_cursor_and_a_wrong_filter_in_the_url() {
         &format!("{project}/issues?view=mine"),
         &format!("{project}/downloads?download=a"),
         &format!("{link}?view=none"),
+        &format!("{project}/revisions/1/videos/bonds/{DRAFT}?commentsView=none"),
         "/acme/narration?person=nobody",
         &format!("{run}?group=a"),
         // The run has no warnings.

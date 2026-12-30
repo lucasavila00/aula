@@ -685,25 +685,24 @@ impl Server {
         Ok(lost)
     }
 
-    /// The issues that the draft `branch` fixes.
-    async fn fixes(&self, project: &ProjectId, branch: &str) -> Result<Vec<Row>> {
-        let rows = issues!(
-            "WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)
-               AND archived_at IS NULL
-             ORDER BY created_at, id",
-            project.key(),
-            branch,
-        );
-        rows.fetch_all(&self.store.database).await
-    }
-
-    /// Those of the issues `rows` whose paragraph is in `published` and not in `draft`.
-    async fn lost(
+    /// The open issues whose paragraph is in `published` and not in `draft`, the site of the draft `branch`, and that the
+    /// draft does not fix. They are in the order of the videos.
+    pub async fn removed_issues(
         &self,
-        mut rows: Vec<Row>,
+        project: &Project,
+        branch: &str,
         published: &SiteFile,
         draft: &SiteFile,
-    ) -> Result<Vec<Row>, Failure> {
+    ) -> Result<Vec<Issue>, Failure> {
+        let mut rows = issues!(
+            "WHERE project = $1 AND closed_at IS NULL AND archived_at IS NULL
+               AND id NOT IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)
+             ORDER BY created_at, id",
+            project.id.key(),
+            branch,
+        )
+        .fetch_all(&self.store.database)
+        .await?;
         // A video that did not change has each of its paragraphs.
         rows.retain(|row| {
             let [was, is] = [published, draft].map(|site| site.linked(&row.link_id));
@@ -715,21 +714,12 @@ impl Server {
             texts.get(&row.link_id).and_then(|video| row.find(video)).is_some()
         };
         rows.retain(|row| has(&was, row) && !has(&is, row));
-        Ok(rows)
+        rows.sort_by_key(|row| published.videos.iter().position(|one| one.link_id == row.link_id));
+        Ok(rows.into_iter().map(Row::issue).collect())
     }
 
-    /// The open issues that the draft `branch` does not fix.
-    async fn other_rows(&self, project: &Project, branch: &str) -> Result<Vec<Row>> {
-        let mut rows = self.open_rows(&project.id).await?;
-        let fixes = self.fixes(&project.id, branch).await?;
-        rows.retain(|row| fixes.iter().all(|fixed| fixed.id != row.id));
-        Ok(rows)
-    }
-
-    /// The issues on the published videos, for the pages of the draft `of`: those that its publish closes or
-    /// closed, then other open ones. The page of the draft has the ones whose paragraph the draft does not have. The
-    /// page of its video with the link id `video` has all of that video. Each part is in the order of the videos and of their
-    /// paragraphs.
+    /// The issues on the published videos that the publish of the draft `of` closes or closed, in the order of the videos and
+    /// of their paragraphs. `video`: only those of the video with this link id.
     pub async fn draft_issues(
         &self,
         project: &Project,
@@ -737,91 +727,66 @@ impl Server {
         video: Option<&str>,
     ) -> Result<Vec<DraftIssue>, Failure> {
         let &DraftSaid { branch, revision, version, site, before } = of;
-        let version = version.map(CommitId::as_str);
-        // An issue that a person or another draft closed is not about this draft any more. The page of a video has
-        // the closed ones in `closed_issues`.
-        let closed_in = version.filter(|_| video.is_none());
-        let fixed = issues!(
+        // An issue that a person or another draft closed is not about this draft any more.
+        let rows = issues!(
             "WHERE id IN (SELECT issue FROM fixes WHERE project = $1 AND branch = $2)
                AND archived_at IS NULL AND (closed_at IS NULL OR closed_in = $3)
+               AND ($4::TEXT IS NULL OR link_id = $4)
              ORDER BY created_at, id",
             project.id.key(),
             branch,
-            closed_in,
+            version.map(CommitId::as_str),
+            video,
         );
-        let mut fixed = fixed.fetch_all(&self.store.database).await?;
-        let others = match video {
-            None if version.is_some() => Vec::new(),
-            None => {
-                let rows = self.other_rows(project, branch).await?;
-                match before.published().zip(site) {
-                    Some((published, draft)) => self.lost(rows, published, draft).await?,
-                    None => Vec::new(),
-                }
-            }
-            Some(video) => {
-                fixed.retain(|row| row.link_id == video);
-                let mut open = self.open_rows(&project.id).await?;
-                open.retain(|row| row.link_id == video && fixed.iter().all(|one| one.id != row.id));
-                open
-            }
-        };
+        let rows = rows.fetch_all(&self.store.database).await?;
         // What the publish replaces. After it, `main` is a version of the draft or a later one.
         let replaced = before.published().filter(|_| version.is_none());
-        let all: Vec<_> = fixed.iter().chain(&others).map(|row| row.link_id.as_str()).collect();
-        let texts = async |site: Option<&SiteFile>| {
-            let videos = site.into_iter().flat_map(|site| &site.videos);
-            let videos: Vec<_> = videos.filter(|video| all.contains(&&*video.link_id)).collect();
-            self.texts_of(&videos).await
-        };
-        let draft = texts(site).await?;
-        let base = texts(before.base()).await?;
-        let replaced = texts(replaced).await?;
+        let draft = self.said_of(&with_issues(site, &rows)).await?;
+        let base = self.texts_of(&with_issues(before.base(), &rows)).await?;
+        let replaced = self.texts_of(&with_issues(replaced, &rows)).await?;
         let says = |row: &Row| {
             site?;
-            let video = draft.get(&row.link_id);
-            let at = |video: &SnapshotVideo, place: Place| {
-                let page = self.revision_link(project, branch, revision, &video.id);
-                let chapter = video.chapters[place.chapter].id.clone();
-                (video_at(&page, &chapter, Some(place.number)), chapter, place.number)
+            let said = draft.get(&row.link_id);
+            let at = |said: &Said, Place { chapter: index, number, .. }: Place| {
+                let page = self.revision_link(project, branch, revision, &said.video.id);
+                let chapter = said.video.chapters[index].id.clone();
+                let link = video_at(&page, &chapter, Some(number));
+                let times = voice_of(said, None).ok();
+                let seconds = times.map(|(_, starts)| starts.paragraphs[index][number - 1]);
+                (chapter, number, seconds, link)
             };
-            if let Some((video, place)) = video.and_then(|video| Some((video, row.find(video)?))) {
-                let (link, chapter, number) = at(video, place);
-                return Some(DraftSays::Same { chapter, number, link });
+            if let Some((said, place)) = said.and_then(|said| Some((said, row.find(&said.video)?)))
+            {
+                let (chapter, number, seconds, link) = at(said, place);
+                return Some(DraftSays::Same { chapter, number, seconds, link });
             }
             let before = base.get(&row.link_id);
             let before = before.and_then(|before| Some((before, row.find(before)?)));
-            let instead = before.zip(video).and_then(|((before, place), video)| {
-                let (place, text) = paragraph_instead(before, place, video)?;
-                let (link, chapter, number) = at(video, place);
-                Some(DraftSays::Changed { text, chapter, number, link })
+            let instead = before.zip(said).and_then(|((before, place), said)| {
+                let (place, text) = paragraph_instead(before, place, &said.video)?;
+                let (chapter, number, seconds, link) = at(said, place);
+                Some(DraftSays::Changed { text, chapter, number, seconds, link })
             });
             let main = replaced.get(&row.link_id);
             let had = before.is_some() || main.and_then(|main| row.find(main)).is_some();
             instead.or_else(|| had.then_some(DraftSays::Gone))
         };
         // A video that the draft removes is only in the base.
-        let link_ids = link_ids_of(fixed.iter().chain(&others));
-        let titles = self.titles(&project.id, &[site, before.base()], link_ids).await?;
+        let titles = self.titles(&project.id, &[site, before.base()], link_ids_of(&rows)).await?;
         let videos: Vec<_> =
             [site, before.base()].into_iter().flatten().flat_map(|one| &one.videos).collect();
-        let part = |rows: Vec<Row>, closes: bool| {
-            let mut part: Vec<_> = rows
-                .into_iter()
-                .map(|row| {
-                    let at = videos.iter().position(|video| video.link_id == row.link_id);
-                    let title = titles.of(&row.link_id);
-                    let says = says(&row);
-                    let place = draft.get(&row.link_id).and_then(|video| row.find(video));
-                    let place = place.map(|Place { chapter, number, .. }| (chapter, number));
-                    let order = (at.unwrap_or(usize::MAX), place);
-                    (order, DraftIssue { title, closes, says, issue: row.issue() })
-                })
-                .collect();
-            part.sort_by_key(|(order, _)| *order);
-            part.into_iter().map(|(_, issue)| issue)
-        };
-        Ok(part(fixed, true).chain(part(others, false)).collect())
+        let mut issues: Vec<_> = rows
+            .into_iter()
+            .map(|row| {
+                let at = videos.iter().position(|video| video.link_id == row.link_id);
+                let place = draft.get(&row.link_id).and_then(|said| row.find(&said.video));
+                let place = place.map(|Place { chapter, number, .. }| (chapter, number));
+                let (title, says) = (titles.of(&row.link_id), says(&row));
+                ((at.unwrap_or(usize::MAX), place), DraftIssue { title, says, issue: row.issue() })
+            })
+            .collect();
+        issues.sort_by_key(|(order, _)| *order);
+        Ok(issues.into_iter().map(|(_, issue)| issue).collect())
     }
 
     /// Writes an issue on a paragraph of the video that says `said`, of the build of a commit, and gives its id. `None` when

@@ -1,19 +1,14 @@
 // The closed issues of a video: each has what closed it. The list only shows: nobody writes on a closed issue.
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, Link } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import type { FeedbackAnswer } from "./feedback-item.tsx";
+import { FeedbackList } from "./feedback-list.tsx";
 import type { ClosedIssue, ClosedIssues, IssueAnswer, IssueView } from "./generated/contract.ts";
-import { DraftLink } from "./draft-link.tsx";
 import { EmptyList, type ListChoice } from "./list-head.tsx";
-import { RowPart } from "./link-row.tsx";
-import { Marked } from "./marked.tsx";
-import { BELOW, ITEM, MessageText } from "./message.tsx";
 import { PageControls } from "./page-controls.tsx";
-import { day, oldParagraph, shortTime } from "./page-texts.ts";
 import { type ListSearch, useServerList } from "./use-list-search.ts";
-import { type BelowVideo, GoTo } from "./way-back.tsx";
+import { type BelowVideo, goToOf } from "./way-back.tsx";
 
 /** The filter of each list of issues and of comments, the default first. */
 export const ISSUE_VIEWS = ["open", "closed"] as const satisfies readonly IssueView[];
@@ -44,145 +39,60 @@ export function useVideoIssues(capabilities: Capabilities<CloudInertiaCapability
   };
 }
 
-/** What closed an issue: a person with an answer, or the version of a draft. */
-export function Answer({
-  capabilities,
-  org,
-  address,
-  answer,
-  time,
-  ofProject,
-  words,
-}: {
-  readonly capabilities: Capabilities<CloudInertiaCapability>;
-  readonly org: string;
-  readonly address: string;
-  readonly answer: IssueAnswer;
-  /** The time of the close. */
-  readonly time: string;
+/** What closed an issue at `time`: a person with an answer, or the version of a draft. */
+export function answerOf(
+  answer: IssueAnswer,
+  time: string,
   /** In the list of a project: the text names the draft too. */
-  readonly ofProject: boolean;
-  /** The words of the search of the list. */
-  readonly words?: readonly string[] | null | undefined;
-}) {
-  return (
-    <div className={`mt-1 text-[14px] ${BELOW}`}>
-      {answer.kind === "person" ? (
-        <MessageText
-          text={answer.text}
-          said={{ person: answer.person, platform: "web", time }}
-          did="closed it"
-          words={words}
-        />
-      ) : (
-        <p className="m-0 text-kumo-default">
-          {ofProject ? (
-            <>
-              The draft{" "}
-              <RowPart inText>
-                <DraftLink
-                  capabilities={capabilities}
-                  org={org}
-                  address={address}
-                  branch={answer.branch}
-                  name={answer.name}
-                  words={words}
-                />
-              </RowPart>{" "}
-              fixed it in{" "}
-            </>
-          ) : (
-            "Fixed in "
-          )}
-          <RowPart inText>
-            <Link
-              variant="plain"
-              render={
-                <InertiaLink
-                  capabilities={capabilities}
-                  to="/{org}/projects/{address}/history/{version}"
-                  params={{ org, address, version: answer.version }}
-                />
-              }
-            >
-              <Marked text={`version ${String(answer.version)}`} words={words} />
-            </Link>
-          </RowPart>{" "}
-          <span className="text-[13px] text-kumo-subtle">
-            ·{" "}
-            <time dateTime={time} title={shortTime(time)}>
-              {day(time)}
-            </time>
-          </span>
-        </p>
-      )}
-    </div>
-  );
+  ofProject: boolean,
+): FeedbackAnswer {
+  if (answer.kind === "person") {
+    const { person, text } = answer;
+    return { kind: "text", text, person, platform: "web", time, did: "closed it" };
+  }
+  const { version, branch, name } = answer;
+  return { kind: "version", version, time, draft: ofProject ? { branch, name } : null };
 }
 
-/** A closed issue on a published video: its paragraph, then its answer. */
-function ClosedRow({
+/** The page of the closed issues of a video. */
+export function ClosedList({
   capabilities,
   codeMode,
   org,
   address,
-  issue,
+  search,
+  closed,
   video,
-  words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly codeMode: boolean;
   readonly org: string;
   readonly address: string;
-  readonly issue: ClosedIssue;
+  readonly search: ListSearch;
+  readonly closed: readonly ClosedIssue[];
   /** The video above the list. */
   readonly video: BelowVideo;
-  /** The words of the search of the list. */
-  readonly words?: readonly string[] | null | undefined;
-}) {
-  const { answer, closed, place } = issue;
-  return (
-    <MessageText
-      text={issue.text}
-      said={issue}
-      id={codeMode ? issue.id : null}
-      words={words}
-      below={
-        <div className="flex flex-col gap-1">
-          <p className="m-0">
-            <Marked text={place == null ? oldParagraph(issue) : `“${issue.paragraph}”`} words={words} />
-          </p>
-          <GoTo place={place} video={video} />
-          <Answer
-            capabilities={capabilities}
-            org={org}
-            address={address}
-            answer={answer}
-            time={closed}
-            ofProject={false}
-            words={words}
-          />
-        </div>
-      }
-    />
-  );
-}
-
-/** The page of the closed issues of a video. */
-export function ClosedList({
-  list: { search, closed },
-  ...row
-}: Omit<Parameters<typeof ClosedRow>[0], "issue" | "words"> & {
-  readonly list: { readonly search: ListSearch; readonly closed: readonly ClosedIssue[] };
 }) {
   if (closed.length === 0) return <EmptyList search={search} what="closed issue" title="No closed issue" />;
   return (
-    <LayerCard render={<ul />}>
-      {closed.map((issue) => (
-        <li key={issue.id} className={`px-4 py-3 ${ITEM}`}>
-          <ClosedRow {...row} issue={issue} words={search.words} />
-        </li>
-      ))}
-    </LayerCard>
+    <FeedbackList
+      capabilities={capabilities}
+      codeMode={codeMode}
+      words={search.words}
+      items={closed.map(({ id, text, person, platform, time, paragraph, place, answer, closed: closedAt }) => ({
+        id,
+        org,
+        address,
+        text,
+        person,
+        platform,
+        time,
+        place: {
+          sentence: { kind: place == null ? "said" : "says", text: paragraph },
+          goTo: goToOf(place, video),
+        },
+        answers: [answerOf(answer, closedAt, false)],
+      }))}
+    />
   );
 }

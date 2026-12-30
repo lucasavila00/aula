@@ -111,10 +111,9 @@ import type {
 import { ArchivedBadge } from "./archived-badge.tsx";
 import { ConnectDialog, ConnectSteps, FirstVideo } from "./agent-steps.tsx";
 import { ChangeBadge, changesHeading, VideoBody, VideoChanges } from "./changes.tsx";
-import { VideoIssues } from "./issues.tsx";
+import { DraftIssues, DraftIssuesLine, DraftVideoIssues, VideoIssues } from "./issues.tsx";
 import { useWayBack } from "./way-back.tsx";
 import { DraftComments } from "./draft-comments.tsx";
-import { DraftIssues, DraftIssuesLine, DraftVideoIssues } from "./draft-issues.tsx";
 import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { PageButton } from "./page-button.tsx";
@@ -1412,7 +1411,7 @@ export function Branch({
                 )}
                 <DraftIssuesLine
                   capabilities={capabilities}
-                  issues={issues}
+                  count={issues.length}
                   href={tabHref(url, "issues")}
                   onShow={toViews}
                 />
@@ -1476,12 +1475,7 @@ export function Branch({
               belowVideo={false}
             />
           ) : view === "issues" ? (
-            <DraftIssues
-              capabilities={capabilities}
-              codeMode={bar.codeMode}
-              draft={{ org, address, branch, state, issues }}
-              archived={bar.archived}
-            />
+            <DraftIssues capabilities={capabilities} codeMode={bar.codeMode} draft={{ org, address, state, issues }} />
           ) : (
             <GitView
               capabilities={capabilities}
@@ -2337,7 +2331,6 @@ export function Video({
   /** The text box of a new issue or of a new comment. */
   const field = useField();
   const way = useWayBack();
-  const state = bar.draft?.state;
   /** The voice that the player has now. Null: the page does not know its times, or the player did not start. */
   const [narrator, setNarrator] = useState<string | null | undefined>(null);
   const paragraph = paragraphs[at];
@@ -2399,7 +2392,7 @@ export function Video({
       }}
       below={
         <div className={`px-4 pt-3 pb-16 medium:px-aula-6 wide:px-aula-3 ${FOCUS}`}>
-          {draft == null || state == null ? (
+          {draft == null ? (
             <VideoIssues
               capabilities={capabilities}
               codeMode={bar.codeMode}
@@ -2421,9 +2414,9 @@ export function Video({
               <DraftVideoIssues
                 capabilities={capabilities}
                 codeMode={bar.codeMode}
-                draft={{ org, address, branch: draft, state, issues: draftIssues }}
-                archived={bar.archived}
-                closed={closed}
+                org={org}
+                address={address}
+                issues={draftIssues}
                 video={{ paragraphs, narrator, way }}
               />
             </div>

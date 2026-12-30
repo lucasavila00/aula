@@ -10,7 +10,6 @@ import type { BranchProps, Check, Revision, ShownRevision } from "./generated/co
 import { CommitRef, READY_WORDS, runOfCheck, RunStateLabel, StateLabel } from "./git-parts.tsx";
 import { RowPart } from "./link-row.tsx";
 import { PageButton } from "./page-button.tsx";
-import { ITEM } from "./message.tsx";
 import { buildState, dayTime, isActive, shortTime } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { NOT_READY, StateBanner } from "./state-banner.tsx";
@@ -77,7 +76,10 @@ export function Revisions({
   const row = ({ number, subject, author, time, check, video, commit }: Revision) => {
     const isNewest = number === newest.number;
     return (
-      <li key={number} className={`flex items-center gap-4 px-4 py-3 upto640:items-start ${ITEM}`}>
+      <li
+        key={number}
+        className="flex items-center gap-4 border-b border-kumo-hairline px-4 py-3 last:border-b-0 upto640:items-start"
+      >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-kumo-strong">
             <RevisionState
