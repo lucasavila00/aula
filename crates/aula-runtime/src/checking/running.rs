@@ -9,7 +9,6 @@ use std::sync::Arc;
 
 use aula_command::{Command, CommandName};
 use aula_diagnostic::Diagnostic;
-use aula_site::catalog;
 use cached_dag::both;
 use tokio::sync::oneshot;
 
@@ -116,13 +115,13 @@ impl Progress {
 impl Checking {
     /// Refuses a voice that this computer does not speak.
     fn all_live(&self, command: &Command, selected: &Selected) -> Result<(), NotSaved> {
-        let live = catalog::default_voice(self.project.declared.json.language);
+        let live = aula_voices::default_voice(self.project.declared.json.language);
         let more = match command.name {
             CommandName::Export => format!(", or add --narrator {live} to use the voice of aula"),
             _ => String::new(),
         };
         let not_live =
-            selected.videos.iter().filter_map(|video| catalog::not_live(video.voices(), &more));
+            selected.videos.iter().filter_map(|video| aula_voices::not_live(video.voices(), &more));
         let not_live: Vec<_> = not_live.collect();
         if not_live.is_empty() { Ok(()) } else { Err(NotSaved::Refused(not_live)) }
     }

@@ -1,9 +1,10 @@
 //! aula's host of files ([ADR 38](../../docs/adr/38-asset-host.md)): its origin, and the files of
 //! its manifest `hosted.tsv`. A file has one URL shape on its origin: `<origin>/aula-cdn/<key>`. The
 //! key is `<prefix><name>-<hash>.<ext>`, where the hash is the first 8 hex digits of the SHA-256 of
-//! the file. A registry of `aula-site` (the voices, the G2P models, the stems) names a file by its
+//! the file. A registry (the voices and the G2P models in `aula-voices`, the stems in `aula-site`) names a file by its
 //! SHA-256 with `hosted`: a file that is not in the manifest with such a key and the role `engine`
 //! does not compile. `hosted_sha256` gives the full SHA-256 of a key, to check a download.
+//! `hosted_file` gives the URL of a pinned file, on aula's host or on an aula-cloud install, and its place in the asset cache.
 //! `has_hash` says whether a file never changes: from it comes the `Cache-Control` of aula-cloud, and of each upload.
 //!
 //! The binary of the crate is the tool of the host: `cargo run -p aula-cdn -- <command>`.
@@ -56,6 +57,10 @@
 //! | `aula/dora-pt` | pt-BR | `aula-voice-pt-br` | `v0.0.4-pt-br` |
 //! | `aula/dora-es` | es | `aula-voice-es-419` | `v0.0.5-es-419` |
 
+use aula_contract::PinnedFile;
+use serde::Serialize;
+use ts_rs::TS;
+
 /// The origin of aula's host. Every URL of a hosted file is `<origin>/aula-cdn/<key>`, where the
 /// origin is this one or the `cloud` of `aula.json`.
 pub const HOSTED_ORIGIN: &str = "https://aula.lucasavila.com";
@@ -87,6 +92,80 @@ pub const fn hosted(sha256: &str) -> Pin {
         index += 1;
     }
     panic!("hosted.tsv has no file of this SHA-256");
+}
+
+/// The folder of the hosted files on their host, and of their copies in a site (`aula build --copy-cdn`): a file is at
+/// `aula-cdn/<key>`.
+pub const SITE_CDN: &str = "aula-cdn/";
+
+/// The folder of the hosted files in the asset cache.
+pub const CDN_FOLDER: &str = "cdn/";
+
+/// The pinned file `pin` as a [`PinnedFile`]: its host is the origin of aula's host, the CDN
+/// folder and the prefix.
+pub fn pinned_file(pin: &Pin) -> PinnedFile {
+    PinnedFile {
+        host: format!("{HOSTED_ORIGIN}/{SITE_CDN}{}", pin.prefix),
+        name: pin.name.to_string(),
+        bytes: pin.bytes,
+        sha256: pin.sha256.to_string(),
+    }
+}
+
+/// A hosted file where it is loaded from: `path` is `cdn/<sha256>/<name>` (its place in the asset
+/// cache), `url` is `<origin>/aula-cdn/<key>` (ADR 38), and `key` is its key on aula's host
+/// (`<prefix><name>`, where the name has the hash of the content). A site copies the file to `aula-cdn/<key>` and aula-cloud serves
+/// it at `aula-cdn/<key>`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct HostedFile {
+    /// `cdn/<sha256>/<name>`.
+    pub path: String,
+    /// `<origin>/aula-cdn/<key>`.
+    pub url: String,
+    /// Its key on aula's host (ADR 38): `<prefix><name>`.
+    pub key: String,
+    /// Its size in bytes.
+    pub bytes: u32,
+    /// Its SHA-256, in hex.
+    pub sha256: String,
+}
+
+/// `file` at `<origin>/aula-cdn/<key>`, the one URL shape of a CDN file: `origin` is the `cloud`
+/// (the `cloud` field of `aula.json`) when one is given, else the origin of `file.host`; `key` is
+/// `<prefix><name>`, where the prefix is the path of `file.host` in `aula-cdn/`. The
+/// aula-cloud install gets a file that it does not have from the same path on aula's host.
+pub fn hosted_file(file: &PinnedFile, cloud: Option<&str>) -> HostedFile {
+    let host_path = host_path(&file.host);
+    let in_origin = host_path.strip_prefix('/').unwrap_or(host_path);
+    let prefix = in_origin.strip_prefix(SITE_CDN).unwrap_or(in_origin);
+    let key = format!("{prefix}{}", file.name);
+    let origin = cloud.unwrap_or_else(|| host_origin(&file.host));
+    HostedFile {
+        url: format!("{origin}/{SITE_CDN}{key}"),
+        key,
+        path: format!("{CDN_FOLDER}{}/{}", file.sha256, file.name),
+        bytes: file.bytes,
+        sha256: file.sha256.clone(),
+    }
+}
+
+/// The origin of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
+/// `https://assets.example`).
+fn host_origin(host: &str) -> &str {
+    match host.split_once("://") {
+        Some((scheme, rest)) => {
+            let end = rest.find('/').unwrap_or(rest.len());
+            &host[..scheme.len() + "://".len() + end]
+        }
+        None => host.find('/').map_or(host, |at| &host[..at]),
+    }
+}
+
+/// The path of the base URL `host` (`https://assets.example/aula-cdn/aula-ost/stems/` gives
+/// `/aula-cdn/aula-ost/stems/`).
+fn host_path(host: &str) -> &str {
+    let rest = host.split_once("://").map_or(host, |(_, rest)| rest);
+    rest.find('/').map_or("/", |at| &rest[at..])
 }
 
 /// The SHA-256 of the file at `aula-cdn/<key>`, if the manifest has it: the key has only the first

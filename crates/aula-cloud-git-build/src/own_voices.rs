@@ -16,6 +16,7 @@ use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use aula_cdn::HostedFile;
 use aula_cloud_build::Install;
 use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
@@ -23,7 +24,6 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::one_sentence;
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
-use aula_site::HostedFile;
 use aula_speech::{Models, SENTENCE_MEMORY, Voice, g2p_file, weight_file};
 use cached_dag::{Claim, Disk, Error, LockFiles, Node, Queue, Runner, claim_as};
 use futures_util::FutureExt as _;

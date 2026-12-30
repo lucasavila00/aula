@@ -5,7 +5,6 @@ use crate::Component;
 use crate::bindings::aula::engine::types::Diagnostic;
 use crate::bindings::aula::engine::types::NarrationLanguage;
 use crate::bindings::exports::aula::engine::site::{BundledContent, BundledFile, Guest, NamedFile};
-use aula_site::catalog;
 
 impl Guest for Component {
     fn hosted_origin() -> String {
@@ -31,6 +30,6 @@ impl Guest for Component {
     }
 
     fn default_voice(language: NarrationLanguage) -> String {
-        catalog::default_voice(language.into()).to_string()
+        aula_voices::default_voice(language.into()).to_string()
     }
 }

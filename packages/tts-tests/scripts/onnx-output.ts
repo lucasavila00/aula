@@ -1,8 +1,8 @@
-// Writes the output of ONNX Runtime that crates/aula-site/tests/voice_releases.rs compares the engine with:
+// Writes the output of ONNX Runtime that crates/aula-voices/tests/voice_releases.rs compares the engine with:
 // `<release>.f32` beside that test, which has the form of the file. Run it for each new release of the English
 // voice with the path of the new file, commit the new file and delete the old one:
 //
-//   node packages/tts-tests/scripts/onnx-output.ts crates/aula-site/tests/<release>.f32
+//   node packages/tts-tests/scripts/onnx-output.ts crates/aula-voices/tests/<release>.f32
 //
 // First set the tag of the release and the SHA-256 of its `model.onnx`. ONNX Runtime needs about
 // a minute to open the model: no test does it.

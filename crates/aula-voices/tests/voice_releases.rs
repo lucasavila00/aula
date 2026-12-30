@@ -23,8 +23,8 @@ use std::process::Command;
 use std::{array, env, fs, iter};
 
 use aula_contract::NarrationLanguage;
-use aula_site::catalog::voice_files;
 use aula_voice_tts::{Engine, Options, Rate, Speech, tokens, weight_file};
+use aula_voices::voice_files;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 

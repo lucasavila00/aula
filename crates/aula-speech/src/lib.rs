@@ -18,6 +18,7 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_narration::lexicon::FrontEnd;
@@ -26,11 +27,10 @@ use aula_narration::stored::SpeechKey;
 use aula_narration::text::{Reader, check_symbols};
 use aula_results::SPEECH_FOLDER;
 use aula_script::pace::speech_by_level;
-use aula_site::catalog::voice_files;
-use aula_site::text_models::text_model;
-use aula_site::{HostedFile, hosted_file};
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::Engine;
+use aula_voices::text_models::text_model;
+use aula_voices::voice_files;
 use cached_dag::{LockFiles, kept_file};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.

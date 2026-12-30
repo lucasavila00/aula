@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use aula_site::catalog::NarrationLanguage;
+use aula_contract::NarrationLanguage;
 use sqlx::PgPool;
 use tokio::time::sleep;
 use url::Url;
