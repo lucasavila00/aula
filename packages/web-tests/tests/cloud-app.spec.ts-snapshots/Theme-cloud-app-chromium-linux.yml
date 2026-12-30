@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 3 videos changed.
   - region "Changed":
-    - heading "Changed" [level=2]
+    - heading "Changed" [level=3]
     - text: "3"
     - list:
       - listitem "Compound interest":

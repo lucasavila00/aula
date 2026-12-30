@@ -1,10 +1,11 @@
 - region "Changes":
-  - text: Changes from version 1
-  - link "3a5f0c1":
-    - /url: /acme/projects/demo-videos/commit/3a5f0c1e9b7d2468ace13579bdf02468ace13579
+  - heading "Changes from version 1 3a5f0c1" [level=2]:
+    - text: Changes from version 1
+    - link "3a5f0c1":
+      - /url: /acme/projects/demo-videos/commit/3a5f0c1e9b7d2468ace13579bdf02468ace13579
   - paragraph: 1 video added, 1 removed, 1 changed, 2 unchanged.
   - region "Added":
-    - heading "Added" [level=2]
+    - heading "Added" [level=3]
     - text: "1"
     - list:
       - listitem "First Video":
@@ -15,7 +16,7 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/of-commit/revisions/1/videos/first-video/feature/add-docs
   - region "Removed":
-    - heading "Removed" [level=2]
+    - heading "Removed" [level=3]
     - text: "1"
     - list:
       - listitem "What inflation is":
@@ -26,7 +27,7 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/of-commit/history/1/videos/what-inflation-is
   - region "Changed":
-    - heading "Changed" [level=2]
+    - heading "Changed" [level=3]
     - text: "1"
     - list:
       - listitem "Compound interest":
@@ -123,5 +124,5 @@
                 - /url: http://app.test/acme/projects/of-commit/revisions/1/videos/compound-interest/feature/add-docs?at=an-example.1
               - text: Put 100 in the bank.
   - region "Unchanged":
-    - heading "Unchanged 2" [level=2]:
+    - heading "Unchanged 2" [level=3]:
       - button "Unchanged 2"

@@ -1,8 +1,8 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 1 video added, 3 unchanged. The project changed.
   - region "Added":
-    - heading "Added" [level=2]
+    - heading "Added" [level=3]
     - text: "1"
     - list:
       - listitem "What a bond is":
@@ -13,9 +13,9 @@
         - link "Watch":
           - /url: http://app.test/acme/projects/playlist-added/revisions/1/videos/what-a-bond-is/feature/add-docs
   - region "Unchanged":
-    - heading "Unchanged 3" [level=2]:
+    - heading "Unchanged 3" [level=3]:
       - button "Unchanged 3"
   - region "Project":
-    - heading "Project" [level=2]
+    - heading "Project" [level=3]
     - list:
       - listitem: Playlist Investing Added

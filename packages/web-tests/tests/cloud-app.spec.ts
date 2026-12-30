@@ -722,9 +722,9 @@ test("each title of a page and of its changes is a heading, with the level of it
   await page.goto(new URL("/acme/changes?tab=changes", server.url).href);
   await titled(2, /^Changes from version/);
   await titled(2, /^Code changes from version/);
-  await titled(3, "Changed");
+  await titled(3, /^Changed$/);
   await page.goto(new URL("/acme/not-ready?tab=changes", server.url).href);
-  await titled(2, "Changes");
+  await titled(2, /^Changes$/);
   await page.goto(new URL("/acme/one-video", server.url).href);
   await titled(2, /^Changes from/);
 });

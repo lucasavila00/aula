@@ -1,5 +1,5 @@
 - region "Changes":
-  - text: Changes from version 1
+  - heading "Changes from version 1" [level=2]
   - paragraph: 2 chapters changed, 1 added
   - list:
     - listitem "Chapter What interest is":
