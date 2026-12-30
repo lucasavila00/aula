@@ -8,7 +8,7 @@
     "outDir": "dist",
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "aula-engine": ["../aula-engine/dist/index.d.ts"]
+      "aula-engine": ["./node_modules/aula-engine/dist/index.d.ts"]
     }
   },
   "include": ["src/*.ts"],

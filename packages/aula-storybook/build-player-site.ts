@@ -32,7 +32,7 @@ import { AULA } from "checkout-program/program";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
 /** The videos that the stories show (src/happy-path/data.ts). */
-const VIDEOS = "packages/aula-storybook/videos";
+const VIDEOS = path.join(import.meta.dirname, "videos");
 const PROJECT = path.join(OUT, "project");
 const SITE = path.join(OUT, "site");
 const PLAYER = path.join(SITE, "aula-npm");

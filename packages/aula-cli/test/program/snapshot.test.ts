@@ -121,7 +121,10 @@ test(
       };
     };
     await edit(zooms, "Two copies of one logo appear.", "Two copies of one logo fade in.");
-    await fs.copyFile(path.join(ROOT, "fixtures/embed-clip/samples/tone.png"), path.join(cwd, "pictures/photo.png"));
+    await fs.copyFile(
+      new URL(import.meta.resolve("fixture-videos/embed-clip/samples/tone.png")),
+      path.join(cwd, "pictures/photo.png"),
+    );
     expect(await changes()).toEqual({
       head: false,
       chapters: [

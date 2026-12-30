@@ -2,7 +2,7 @@
 // the docs and the dead code of the Rust and the TypeScript code. The git pre-push hook
 // (.githooks/pre-push) runs this command. CI runs it in two jobs, so they cannot drift: `pnpm check:static rust`
 // has only the Rust checks (the job `rust-lint`), and `pnpm check:static js` all the others (`lint`).
-// Clippy and `cargo doc` need the files of the aula program (crates/aula-cli/dist): its build.rs stops
+// Clippy and `cargo doc` need the files of the aula program (packages/aula-cli/release): its build.rs stops
 // without them. No lint reads their bytes, so old files give the same result as new ones. Thus the Rust
 // checks build them (`pnpm build:bare`) only when they are missing.
 // The one test here is the boundary test: it takes seconds, and each change of code must pass it. The job `vitest` runs
@@ -27,7 +27,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { COMPONENT_OUTPUTS } from "aula-engine/components";
+import { COMPONENTS } from "aula-engine/components";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };
@@ -37,20 +37,16 @@ const hasCargo = existsSync(path.join(root, "Cargo.toml"));
 const BOUNDARY_TEST = "packages/dev-scripts/test/boundary.test.ts";
 const hasBoundaryTest = existsSync(path.join(root, BOUNDARY_TEST));
 const hasRuleTable = existsSync(path.join(root, "packages/aula-method/scripts/rule-table.ts"));
-const missing = hasCargo
-  ? Object.values(COMPONENT_OUTPUTS).filter((folder) => {
-      const full = path.join(root, folder);
-      return !existsSync(full) || readdirSync(full).length === 0;
-    })
-  : [];
-const skipComponents = missing.length > 0 && (process.env["CI"] ?? "") === "";
+const componentsFolder = path.join(root, COMPONENTS);
+const missing = hasCargo && (!existsSync(componentsFolder) || readdirSync(componentsFolder).length === 0);
+const skipComponents = missing && (process.env["CI"] ?? "") === "";
 const pnpm = (script: string): Command => ({ command: "pnpm", args: ["--silent", script], cwd: root });
 // Clippy and rustdoc link nothing, so they use the target of the machine and need no library of V8.
 const rustEnv = hasCargo ? { RUSTY_V8_SKIP_DOWNLOAD: "1" } : {};
 const cargo = (...args: string[]): Command => ({ command: "cargo", args, cwd: root, env: rustEnv });
 
 /** `build:bare` writes this package.json last, so the files are complete when it exists. */
-const programFiles: Check[] = existsSync(path.join(root, "crates/aula-cli/dist/package.json"))
+const programFiles: Check[] = existsSync(path.join(root, "packages/aula-cli/release/package.json"))
   ? []
   : [
       {
@@ -194,7 +190,7 @@ const inOrder = (map: Map<Check, string>): string[] => checks.flatMap((check) =>
 console.log(`\n== Summary\n${inOrder(results).join("\n")}`);
 if (skipped.length > 0) {
   console.error(
-    `\nSkipped (${skipped.join(", ")}): the components are not in ${missing.join(", ")}. Run pnpm build:engine, then run pnpm check:static again.`,
+    `\nSkipped (${skipped.join(", ")}): the components are not in ${COMPONENTS}. Run pnpm build:engine, then run pnpm check:static again.`,
   );
 }
 if (failures.size > 0) console.error(`\nThese checks failed:\n${inOrder(failures).join("\n")}`);

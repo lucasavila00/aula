@@ -254,11 +254,17 @@ const VIDEO_CODE = {
  * today, the tests and the scripts too (ADR 84). To add a package, first correct its paths. */
 const STAY_IN_PACKAGE = {
   files: [
+    "packages/aula/**",
+    "packages/aula-cli/**",
     "packages/aula-cloud-client/**",
+    "packages/aula-engine/**",
     "packages/aula-homepage/**",
     "packages/aula-inertia/**",
     "packages/aula-method/**",
+    "packages/aula-player/**",
+    "packages/aula-project/**",
     "packages/aula-storybook/**",
+    "packages/checkout-program/**",
     "examples/**",
     "fixtures/**",
     "projects/**",

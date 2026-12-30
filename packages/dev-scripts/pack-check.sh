@@ -104,7 +104,7 @@ cp -r examples/package.json examples/example-kit "$install/kit/"
   # The site has the player of the build of this commit. It has each file of the times and the scenes that its page names,
   # the picture of each video that its list names, and no code of the video.
   npx aula build ../../site
-  diff -r "$root/packages/aula-cli/web/site/aula-npm" ../../site/aula-npm
+  diff -r "$root/packages/aula-player/dist/site/aula-npm" ../../site/aula-npm
   node -e '
     const assert = require("assert");
     const { readdirSync, readFileSync } = require("fs");

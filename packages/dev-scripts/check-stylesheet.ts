@@ -8,11 +8,11 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGES = fileURLToPath(new URL("..", import.meta.url));
-const PLAYER = join(PACKAGES, "aula-cli/web/site");
+const PLAYER = dirname(fileURLToPath(import.meta.resolve("@beff/aula-player/site/index.html")));
 const CLOUD = join(PACKAGES, "aula-cloud-client/dist");
 const STORYBOOK = join(PACKAGES, "aula-storybook/storybook-static");
 

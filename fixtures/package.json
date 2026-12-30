@@ -4,13 +4,21 @@
   "type": "module",
   "description": "The fixtures and test fixtures of aula: aula.json lists every video.",
   "exports": {
+    "./aula.json": "./aula.json",
     "./bank-funding-and-solvency/a-bank-in-two-columns": "./bank-funding-and-solvency/a-bank-in-two-columns.ts",
     "./bank-funding-and-solvency/how-a-run-feeds-itself": "./bank-funding-and-solvency/how-a-run-feeds-itself.ts",
     "./bank-funding-and-solvency/insured-up-to-a-line": "./bank-funding-and-solvency/insured-up-to-a-line.ts",
     "./bank-funding-and-solvency/the-contract-and-the-court": "./bank-funding-and-solvency/the-contract-and-the-court.ts",
     "./bank-funding-and-solvency/theme": "./bank-funding-and-solvency/theme.ts",
     "./bank-funding-and-solvency/who-absorbs-the-loss": "./bank-funding-and-solvency/who-absorbs-the-loss.ts",
-    "./video-fonts/every-text": "./video-fonts/every-text.ts"
+    "./embed-clip/samples/tone.png": "./embed-clip/samples/tone.png",
+    "./embed-clip/samples/tone.wav": "./embed-clip/samples/tone.wav",
+    "./image-scene/pictures/photo.png": "./image-scene/pictures/photo.png",
+    "./language-es/aula.json": "./language-es/aula.json",
+    "./language-pt-br/aula.json": "./language-pt-br/aula.json",
+    "./video-fonts/every-text": "./video-fonts/every-text.ts",
+    "./video-fonts/fonts/NotoSerif-Bold.ttf": "./video-fonts/fonts/NotoSerif-Bold.ttf",
+    "./video-fonts/fonts/NotoSerif-Regular.ttf": "./video-fonts/fonts/NotoSerif-Regular.ttf"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
