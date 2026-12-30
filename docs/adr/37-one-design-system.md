@@ -18,6 +18,12 @@ The player and the aula-cloud web app look and behave as one product.
 - **White text is only on `--aula-accent-fill`**, which is the light accent in both modes.
 - A video cannot change the colours or the mode of the page. Its theme changes only its picture and its captions.
 
+## What a person wrote about a video
+
+**An issue and a comment are drawn by one component, `FeedbackItem`**, on each page of the web app. It has one look for the text, the person, the sentence, the answers and the menu. A page gives it the data, and has no row of its own.
+
+`SentencePicker` is the one part that chooses the sentence for a new one.
+
 ## Links
 
 **A move to a page is an `<a>` with the address of the page.** A browser can then open it in a new tab and copy its address. A button changes data, or the page that is open.

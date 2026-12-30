@@ -149,10 +149,11 @@ const {
   projectIssues,
   projectIssuesClosed,
   videoManyIssues,
+  videoOfDraft,
 }: Record<"draft" | "draftInReview", BranchProps> & {
   history: HistoryProps;
-  videoManyIssues: (frame: string) => VideoProps;
-} & Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
+} & Record<"videoManyIssues" | "videoOfDraft", (frame: string) => VideoProps> &
+  Record<"projectIssues" | "projectIssuesClosed", IssuesProps> = await happyPath("data");
 const {
   activityFrom,
   noActivity,
@@ -1192,7 +1193,7 @@ test("Drafts, History and the comments of a draft find an item by its words in a
   await expect(versions).toHaveCount(1);
   await expect(versions.locator("mark")).toHaveText(["equity"]);
 
-  // The comments have their own names: below a video, the issues have a list too.
+  // The comments have their own names (ADR 48).
   await page.goto(at("/acme/review"));
   await page.getByRole("tab", { name: /^Comments/ }).click();
   const comments = page.getByRole("region", { name: "Comments", exact: true });
@@ -2257,7 +2258,8 @@ test("the search of the issues of a project keeps the choice, and reads the two 
   await field.fill("name");
   await expect(options).toHaveText(["Open3", "Closed1"]);
   await expect(options.filter({ hasText: "Closed" })).toHaveAttribute("aria-selected", "true");
-  const rows = page.getByRole("region", { name: "Issues", exact: true }).getByRole("listitem");
+  // The answer of a closed issue is in a list too.
+  const rows = page.getByRole("region", { name: "Issues", exact: true }).getByRole("list").first().locator("> li");
   await expect(rows).toHaveCount(1);
   await expect(rows.locator("mark").first()).toHaveText("name");
   await options.filter({ hasText: "Open" }).click();
@@ -3588,9 +3590,69 @@ test("a text is only of the person who wrote it, Sign out removes it, and an old
 
 const tabOf = (list: Locator, name: RegExp) => list.getByRole("tab", { name });
 
-test("the lists below a video change with no load of the video, also with Back, and each keeps the query of the other", async ({
+test("the pages of a draft have only the issues that it closes, and each has a way to its sentence", async ({
   page,
 }) => {
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    NO_SOUND,
+  );
+  const DRAFT = "/acme/projects/finance/drafts/a";
+  const [closes, closesNone] = ["/closes", "/none"];
+  const app: App = { version: "1.0.0", visits: [] };
+  const ofDraft = plain(videoOfDraft(""));
+  await using server = await appServer(
+    app,
+    {
+      [DRAFT]: { component: "Branch", props: () => plain(happyDraft) },
+      [closes]: { component: "Video", props: videoProps(media.url, ofDraft) },
+      [closesNone]: { component: "Video", props: videoProps(media.url, { ...ofDraft, draftIssues: [] }) },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  const at = (path: string): string => new URL(path, server.url).href;
+
+  await page.goto(at(DRAFT));
+  await page.getByRole("link", { name: "Publishing closes 2 issues.", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Issues, 2" })).toHaveAttribute("aria-selected", "true");
+  const tab = page.getByRole("region", { name: "Issues", exact: true });
+  const rows = tab.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(tab.getByRole("button")).toHaveCount(0);
+  await expect(rows.last()).toContainText("Published“");
+  await expect(rows.last()).toContainText("Draft“");
+  for (const [index, { says }] of happyDraft.issues.entries()) {
+    if (says == null || says.kind === "gone") throw new Error("the draft does not have the sentence");
+    const link = rows.nth(index).getByRole("link", { name: clockOf(says.seconds ?? Number.NaN) });
+    await expect(link).toHaveAttribute("href", says.link);
+  }
+
+  await page.goto(at(closes));
+  const player = page.frameLocator("main iframe").locator("html");
+  await expect(page.frameLocator("main iframe").getByRole("alert")).toBeVisible();
+  await player.evaluate((html) => {
+    window.addEventListener("message", ({ data }) => {
+      html.dataset["last"] = JSON.stringify(data);
+    });
+  });
+  const below = page.getByRole("region", { name: "Issues that the draft closes", exact: true });
+  const times = below.getByRole("button");
+  await expect(below.getByRole("searchbox")).toHaveCount(0);
+  await expect(below.getByRole("tab")).toHaveCount(0);
+  // The only buttons are the times, in the order of the video.
+  await expect(times).toHaveCount(2);
+  await times.last().click();
+  await expect(player).toHaveAttribute("data-last", /"aula-go".*"number":4/);
+
+  await page.goto(at(closesNone));
+  await expect(page.getByRole("region", { name: "Comments", exact: true })).toBeVisible();
+  await expect(below).toHaveCount(0);
+});
+
+test("the list below a video changes with no load of the video, also with Back", async ({ page }) => {
   const app: App = { version: "1.0.0", visits: [] };
   let appUrl = "";
   await using media = await mediaServer(
@@ -3601,13 +3663,17 @@ test("the lists below a video change with no load of the video, also with Back, 
   const draft = `/acme/projects/demo-videos/revisions/2/videos/${VIDEO}/feature/add-docs`;
   /** The number of the closed issues. */
   let count = 2;
-  const ofDraft = videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads });
+  const published = videoProps(media.url, videoIssues);
   await using server = await appServer(
     app,
     {
+      [VIDEO_PAGE]: {
+        component: "Video",
+        props: (query) => ({ ...published(query), closed: { ...closedFor(query), count } }),
+      },
       [draft]: {
         component: "Video",
-        props: (query) => ({ ...ofDraft(query), closed: { ...closedFor(query), count } }),
+        props: videoProps(media.url, { ...videoOfOpenDraft, threads: draftInReview.threads }),
       },
       "/acme": { component: "Videos", props: () => videosManyProjects },
     },
@@ -3634,52 +3700,27 @@ test("the lists below a video change with no load of the video, also with Back, 
     await expect(player.locator("html")).toHaveAttribute("data-mark", "loaded");
     expect(players()).toBe(loads);
   };
-  await page.goto(new URL(`${draft}?at=a-quiet-arrival.1&commentsQ=a`, server.url).href);
+  await page.goto(new URL(`${VIDEO_PAGE}?at=a-quiet-arrival.1&q=a`, server.url).href);
   await loaded();
   // Only the place of the link goes away.
-  await has({ commentsQ: "a" });
+  await has({ q: "a" });
   await tabOf(issues, /^Closed/).click();
-  await has({ commentsQ: "a", view: "closed" });
+  await has({ q: "a", view: "closed" });
   await issues.getByRole("button", { name: "Next page" }).click();
-  await has({ commentsQ: "a", view: "closed", cursor: "2" });
+  await has({ q: "a", view: "closed", cursor: "2" });
   await expect(issues).toContainText("cursor=2");
-  await tabOf(comments, /^Closed/).click();
-  await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana");
-  await has({ commentsQ: "ana", commentsView: "closed", view: "closed", cursor: "2" });
-
-  // The person writes in the comments before the answer for the issues is there.
-  const held = Promise.withResolvers<null>();
-  const visits = `**${draft}?*`;
-  await page.route(visits, async (route) => {
-    await held.promise;
-    await route.continue();
-  });
-  const asked = page.waitForRequest((request) => request.url().includes(draft));
-  await tabOf(issues, /^Open/).click();
-  await asked;
-  await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana a");
-  held.resolve(null);
-  await has({ commentsQ: "ana a", commentsView: "closed" });
-  await expect(comments.getByRole("searchbox", { name: "Search comments" })).toHaveValue("ana a");
-  await page.unroute(visits);
-
-  // Each step of Back shows its lists. The closed issues are those of the server now, not those of the history.
+  // A step of Back shows its list. The closed issues are those of the server now, not those of the history.
   count = 3;
   await page.goBack();
-  await has({ commentsQ: "ana a", commentsView: "closed", view: "closed", cursor: "2" });
-  await expect(tabOf(issues, /^Closed/)).toHaveText("Closed3");
-  await page.goBack();
-  await has({ commentsQ: "a", view: "closed", cursor: "2" });
-  await expect(tabOf(comments, /^Open/)).toHaveAttribute("aria-selected", "true");
-  await page.goBack();
-  await has({ commentsQ: "a", view: "closed" });
+  await has({ q: "a", view: "closed" });
   await expect(issues).toContainText("view=closed");
   await expect(issues).not.toContainText("cursor=2");
+  await expect(tabOf(issues, /^Closed/)).toHaveText("Closed3");
   await page.goBack();
-  await has({ commentsQ: "a" });
+  await has({ q: "a" });
   await expect(tabOf(issues, /^Open/)).toHaveAttribute("aria-selected", "true");
   await page.goForward();
-  await has({ commentsQ: "a", view: "closed" });
+  await has({ q: "a", view: "closed" });
   await expect(tabOf(issues, /^Closed/)).toHaveAttribute("aria-selected", "true");
 
   // Back from another page is a visit, and the video loads one time. The steps before it keep that video.
@@ -3687,9 +3728,20 @@ test("the lists below a video change with no load of the video, also with Back, 
   await expect(page.getByRole("searchbox", { name: "Search projects and videos" })).toBeVisible();
   await page.goBack();
   await loaded();
-  await has({ commentsQ: "a", view: "closed" });
+  await has({ q: "a", view: "closed" });
+  await page.goBack();
+  await has({ q: "a" });
+
+  // The comments on a draft have names of their own, and the browser has them all.
+  await page.goto(new URL(`${draft}?at=a-quiet-arrival.1&commentsQ=a`, server.url).href);
+  await loaded();
+  await has({ commentsQ: "a" });
+  await tabOf(comments, /^Closed/).click();
+  await comments.getByRole("searchbox", { name: "Search comments" }).fill("ana");
+  await has({ commentsQ: "ana", commentsView: "closed" });
   await page.goBack();
   await has({ commentsQ: "a" });
+  await expect(tabOf(comments, /^Open/)).toHaveAttribute("aria-selected", "true");
 });
 
 test("after an update of the server, Back and Forward show the page of the address bar", async ({ page }) => {

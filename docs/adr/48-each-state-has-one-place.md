@@ -20,7 +20,7 @@ This is for the web app of aula-cloud and for the player.
 
 ## Each list has the same rules
 
-- A list has the same names on each page that shows it. The comments of a draft have names of their own, because the page of a video can have the comments and the issues.
+- A list has the same names on each page that shows it. The comments of a draft have names of their own, the same on the page of the draft and on the page of its video.
 - The URL does not have a default value, an empty search or the first page.
 - A change of the search or of the filter of a list removes its `cursor`. Each change keeps all the other names.
 - A key press in a search replaces the entry of the history. A click adds an entry, so Back goes to the list as it was.
