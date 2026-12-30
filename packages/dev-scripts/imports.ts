@@ -230,13 +230,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them.",
     imports: [],
   },
-  "crates/aula-music-library": {
-    why: "It is the list of the tracks of aula's music, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form. An instrument must have the rate and the length of its track: aula-sound has these numbers, because the mix needs them too, and aula-media reads the file. The mix gets samples and also runs in the page, so aula-sound must not know the files, and this list is a crate of its own. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
-    imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-media", "crates/aula-sound"],
-    tests: ["crates/aula-voices"],
-  },
   "crates/aula-narration": {
-    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words and reads the IPA of an author. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voices says which files the voice of a language has, and has the limit of a sentence and the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-results names its folder, and cached-dag makes the name of a kept file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages, a sentence and the start of a stored speech are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it. The tests mix the speech with the tracks of aula-music-library.",
+    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words and reads the IPA of an author. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voices says which files the voice of a language has, and has the limit of a sentence and the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-results names its folder, and cached-dag makes the name of a kept file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages, a sentence and the start of a stored speech are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
@@ -252,7 +247,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-voices",
       "crates/cached-dag",
     ],
-    tests: ["crates/aula-music-library"],
   },
   "crates/aula-project-rules": {
     why: "It says what is right in a project: the fields of its `aula.json`, the link id of each video, and the files that its code can import. aula-contract has the form of `aula.json`, because a host of the videos reads this file too. A mistake is a problem at its line, so it is a report of aula-diagnostic. The code can import a picture, a clip or a font, and aula-media knows these files by their names. The JavaScript that loads the project gets the list of its modules, and aula-contract writes the type of this list. Each command on a project needs these rules, also one that makes no site, no sound and no picture, so it knows none of these.",
@@ -268,7 +262,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/cached-dag"],
   },
   "crates/aula-runtime": {
-    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter and speaks it, and aula-voices says with which voice. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions, and aula-highlight gives `m.Code` its colours. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`, and aula-export plans the MP4 file of `aula export`. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names. Only a test needs a shape of aula-mobject, for a scene to draw.",
+    why: "It runs each command of `aula`: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-command has the command. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints. aula-narration makes the script of each chapter and speaks it, and aula-voices says with which voice. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions, and aula-highlight gives `m.Code` its colours. aula-sound picks the music and mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`, and aula-export plans the MP4 file of `aula export`. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that aula-results names. Only a test needs a shape of aula-mobject, for a scene to draw.",
     imports: [
       "crates/aula-caption",
       "crates/aula-cdn",
@@ -279,7 +273,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-export",
       "crates/aula-highlight",
       "crates/aula-media",
-      "crates/aula-music-library",
       "crates/aula-narration",
       "crates/aula-project-rules",
       "crates/aula-render",
@@ -316,20 +309,26 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
-    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-music-library picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults. The page plays clips, and aula-media says which files are clips. The page reads its types, and aula-contract writes them as TypeScript.",
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-sound picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults too. The page plays clips, and aula-media says which files are clips. The page reads its types, and aula-contract writes them as TypeScript.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-media",
-      "crates/aula-music-library",
       "crates/aula-sound",
       "crates/aula-voices",
     ],
   },
   "crates/aula-sound": {
-    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run.",
-    imports: ["crates/aula-kernels", "crates/aula-timing"],
+    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run. It also has the list of the tracks, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form, and aula-media reads the WAV file of an instrument. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
+    imports: [
+      "crates/aula-cdn",
+      "crates/aula-contract",
+      "crates/aula-kernels",
+      "crates/aula-media",
+      "crates/aula-timing",
+    ],
+    tests: ["crates/aula-voices"],
   },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",

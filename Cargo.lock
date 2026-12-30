@@ -608,17 +608,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-music-library"
-version = "0.1.0"
-dependencies = [
- "aula-cdn",
- "aula-contract",
- "aula-media",
- "aula-sound",
- "aula-voices",
-]
-
-[[package]]
 name = "aula-narration"
 version = "0.1.0"
 dependencies = [
@@ -626,7 +615,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
- "aula-music-library",
  "aula-results",
  "aula-script",
  "aula-sound",
@@ -693,7 +681,6 @@ dependencies = [
  "aula-highlight",
  "aula-media",
  "aula-mobject",
- "aula-music-library",
  "aula-narration",
  "aula-project-rules",
  "aula-render",
@@ -772,7 +759,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-media",
- "aula-music-library",
  "aula-sound",
  "aula-voices",
  "html-escape",
@@ -786,8 +772,12 @@ dependencies = [
 name = "aula-sound"
 version = "0.1.0"
 dependencies = [
+ "aula-cdn",
+ "aula-contract",
  "aula-kernels",
+ "aula-media",
  "aula-timing",
+ "aula-voices",
  "kodecs-opus",
 ]
 

@@ -12,7 +12,7 @@
 //! site (`out::earlier_site`), checks that the project folder and the output folder do not hold each other,
 //! and writes the summary line of `aula build`. The `localId` of a video or the `id` of a playlist is percent-encoded
 //! in a URL as `encodeURIComponent` does, and stays as written in the name of a file. A page loads
-//! the files of the live voice of its language (`aula-voices`) and the instruments of its videos (`aula-music-library`):
+//! the files of the live voice of its language (`aula-voices`) and the instruments of its videos (`library` of `aula-sound`):
 //! `aula-cdn` gives the URL of each. No drawing code.
 
 mod code;

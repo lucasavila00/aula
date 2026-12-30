@@ -81,7 +81,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
   },
   "crates/aula-media": {
     whySeparate:
-      "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, the voice module of the page would get an XML parser, but it reads no picture and no file.",
+      "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, which almost each crate uses, a change of how a file is read would compile almost all of aula again.",
     whyThisBoundary:
       "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-texture, which the servers must not get.",
   },
@@ -125,7 +125,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The page mixes the music while a person watches, and the `aula` program mixes it for a file. In aula-runtime, the page could not use it. In aula-narration, the page would get the text model. In aula-timing, the engine would get an Opus encoder, but it makes no sound.",
     whyThisBoundary:
-      "It works on samples: the music, the mix, the loudness, the rate and Opus. The list of the tracks with their files is not in it, because the page gets these files from the record of its video. The voice comes as samples, so it needs no model.",
+      "It has the music with the list of its tracks, the mix, the loudness, the rate and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
   },
   "crates/aula-spoken": {
     whySeparate:

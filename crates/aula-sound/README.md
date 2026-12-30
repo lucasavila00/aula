@@ -7,6 +7,7 @@ What a person hears in a video: the music, its mix with the voice, and the file 
 | Module | What it has |
 | --- | --- |
 | `music` | The music of a chapter: which instruments play, and how loud they are under the voice |
+| `library` | The tracks of the music, and the pinned file of each instrument |
 | `mix` | The music and the speech of a chapter as one sound, and the chapters one after the other |
 | `loudness` | How loud a speech or a music is, as a person hears it |
 | `resample` | A sound at another rate |

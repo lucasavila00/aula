@@ -1,7 +1,7 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-mobject (shapes, text, animations), aula-timing (the text of a chapter and when each part of it happens),
 # aula-stage (a chapter run, ambientMotion, audits),
-# aula-sound (the music, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# aula-sound (the music with its tracks and their files, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
@@ -11,7 +11,6 @@
 # aula-export (the plan of an MP4 file: the arguments of its ffmpeg, its captions and its clips),
 # aula-narration (the readings of the words, the speech of a sentence and the times of its words, and the native voices),
 # aula-voices (the table of the narration languages and of the voices, and the files of each),
-# aula-music-library (the tracks of the music, and the files of their instruments),
 # aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
@@ -76,7 +75,6 @@ aula-highlight = { path = "crates/aula-highlight" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-machine = { path = "crates/aula-machine" }
 aula-media = { path = "crates/aula-media" }
-aula-music-library = { path = "crates/aula-music-library" }
 aula-narration = { path = "crates/aula-narration" }
 aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }

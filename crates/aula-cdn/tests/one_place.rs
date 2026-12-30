@@ -1,5 +1,5 @@
 //! aula's host is in one place (ADR 38): its origin is `HOSTED_ORIGIN` of this crate, and each of
-//! its files is a row of `hosted.tsv`, which the registry files of `aula-voices` and `aula-music-library` name by SHA-256. The
+//! its files is a row of `hosted.tsv`, which the registry files of `aula-voices` and `aula-sound` name by SHA-256. The
 //! tests read every tracked file (`git ls-files`, with no CHANGELOG.md): no other file has the host
 //! name, a SHA-256 of the manifest or a key of it. No network.
 
@@ -27,7 +27,7 @@ const MAY_NAME_A_FILE: [&str; 4] = [
     MANIFEST,
     "crates/aula-voices/src/voices.rs",
     "crates/aula-voices/src/text_models.rs",
-    "crates/aula-music-library/src/lib.rs",
+    "crates/aula-sound/src/library.rs",
 ];
 
 fn root() -> PathBuf {

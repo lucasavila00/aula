@@ -168,9 +168,9 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
 
 /// The bed of the track `track`.
 fn bed(track: &str) -> Bed {
-    let files = aula_music_library::pick(track, SEED).unwrap().files;
+    let files = aula_sound::library::pick(track, SEED).unwrap().files;
     let samples =
-        files.iter().map(|file| aula_music_library::samples(&cached(file), &file.name).unwrap());
+        files.iter().map(|file| aula_sound::library::samples(&cached(file), &file.name).unwrap());
     Bed::of(
         track,
         samples.map(|one| Take::of_stem(&one).unwrap()).collect(),
@@ -227,7 +227,7 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
     let drawn = timeline(cues, &speeches);
     let mut silent = drawn.clone();
     silent.cues.iter_mut().for_each(|cue| cue.pieces.clear());
-    let beds = aula_music_library::TRACKS.map(|track| (track.id, bed(track.id)));
+    let beds = aula_sound::library::TRACKS.map(|track| (track.id, bed(track.id)));
     // The sound of each paragraph, with no margin: the bed is low under the margins too, but they are not voice.
     let (lead, trail) =
         ((LEAD_MARGIN * SAMPLE_RATE) as usize, (TRAIL_MARGIN * SAMPLE_RATE) as usize);
@@ -350,7 +350,7 @@ fn darker(samples: &[f32], db: f64) -> Vec<f32> {
 /// It is less than 10 dB in a track with most of its highs at the edge of the band.
 #[test]
 fn no_band_of_the_music_is_near_the_voice() {
-    let beds = aula_music_library::TRACKS.map(|track| (track.id, bed(track.id)));
+    let beds = aula_sound::library::TRACKS.map(|track| (track.id, bed(track.id)));
     let texts: [(NarrationLanguage, &[&str]); 3] = [
         (EN, &["The scene that leaves the box has shapes and movements, but no picture yet."]),
         (PT, &["Uma imagem começa a se mover quando as suas palavras começam."]),

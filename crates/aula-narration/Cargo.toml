@@ -26,7 +26,6 @@ serde_json.workspace = true
 ts-rs = "12"
 
 [dev-dependencies]
-aula-music-library.workspace = true
 sha2.workspace = true
 
 [lints]
