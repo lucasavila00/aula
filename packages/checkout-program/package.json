@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@beff/aula-method": "workspace:*",
+    "aula-contract": "workspace:*",
     "aula-engine": "workspace:*",
     "example-kit": "workspace:*",
     "fixture-videos": "workspace:*"

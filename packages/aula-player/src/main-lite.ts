@@ -30,7 +30,8 @@
 // oxlint-disable-next-line import/no-unassigned-import -- the polyfills of the supported browsers (vite.ts), first
 import "virtual:polyfills";
 
-import { fault, settled } from "aula-engine";
+import { fault } from "aula-engine";
+import { settled } from "aula-either";
 import { crashOf, FileError, placeText } from "aula-ui/crash";
 
 import { BUILD_FACTS } from "./build-facts.ts";

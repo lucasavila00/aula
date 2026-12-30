@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { inlinedPackages } from "aula-engine/npm-licenses";
+import { inlinedPackages } from "bundle-tools/npm-licenses";
 import { writeRustLicenses } from "aula-engine/rust-licenses";
 
 import { bundleBare, RELEASE } from "./build-bare.ts";

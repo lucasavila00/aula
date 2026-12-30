@@ -1,6 +1,6 @@
 // The pure parts of the player: times and the seek bar.
 
-import type { Paragraph } from "aula-engine/contract";
+import type { Paragraph } from "aula-contract";
 import { readyEnd, type Span } from "./ready.ts";
 import type { Place, TimelineChapter } from "./saved/state.ts";
 

@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { readPageMessage, readPlayerMessage, readStart } from "../src/contract.ts";
+import { readPageMessage, readPlayerMessage, readStart } from "../src/index.ts";
 
 const start = {
   app: "https://videos.example",

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { reactCompiler } from "aula-engine/web";
+import { reactCompiler } from "bundle-tools/web";
 import { defineConfig, type Plugin } from "vite";
 
 const STYLESHEET = fileURLToPath(import.meta.resolve("aula-ui/app.css"));

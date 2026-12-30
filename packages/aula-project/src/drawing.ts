@@ -5,13 +5,13 @@ import type { Capabilities } from "@beff/diy";
 import {
   type Diagnostic,
   diagnosticOf,
-  type Either,
   type Host,
   importUserModule,
   propertyOf,
   type RunStorageCapability,
   type SceneFile,
 } from "aula-engine";
+import type { Either } from "aula-either";
 import type { RunProject } from "aula-engine/site";
 
 import { type LoadModule, partOf, themesOf } from "./loaded-project.ts";

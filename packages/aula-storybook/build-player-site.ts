@@ -23,7 +23,7 @@ import {
   PLAYS,
   type Start,
   START_ID,
-} from "aula-engine/contract";
+} from "aula-contract";
 import { getEngine, VIEWS } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 

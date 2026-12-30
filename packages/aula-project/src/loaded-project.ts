@@ -5,7 +5,6 @@ import type { Capabilities } from "@beff/diy";
 
 import * as Engine from "@beff/aula";
 import {
-  type Either,
   diagnosticOf,
   type Host,
   getEngineMemoized,
@@ -17,6 +16,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
+import type { Either } from "aula-either";
 import type { RunProject } from "aula-engine/site";
 
 /** Imports the module `file` of a project, as `RunProject` names it: its exports. */

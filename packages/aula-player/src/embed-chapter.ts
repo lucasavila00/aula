@@ -1,7 +1,7 @@
 // The chapter that the page of another site chooses in its embed (docs/contracts/public-urls.md): in the query of the
 // URL of the embed, and with a message to its frame.
 
-import { type PageMessage, type Paragraph, readPageMessage } from "aula-engine/contract";
+import { type PageMessage, type Paragraph, readPageMessage } from "aula-contract";
 
 /** A chapter by its id, or else by its number. */
 type Asked = Omit<Extract<PageMessage, { type: "aula-chapter" }>, "type">;

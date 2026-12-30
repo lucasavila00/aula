@@ -4,7 +4,7 @@
 // object, and a parser ignores the fields that it does not know.
 
 import type { BedMix, CaptionColors, CaptionSize } from "aula-engine";
-import type { PageMode } from "aula-engine/contract";
+import type { PageMode } from "aula-contract";
 
 import parse from "../generated/parser.js";
 

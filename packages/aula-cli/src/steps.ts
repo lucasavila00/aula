@@ -20,7 +20,6 @@ import {
   type ChapterStep,
   type Diagnostic,
   diagnosticsOf,
-  type Either,
   fault,
   getEngine,
   type Host,
@@ -33,9 +32,9 @@ import {
   type RulesStep,
   type RunStorageCapability,
   type DrawingAnswer,
-  settled,
   videoText,
 } from "aula-engine";
+import { type Either, settled } from "aula-either";
 import type { RunProject } from "aula-engine/site";
 import { drawingScene, loadedVideo, playlistChecks, projectVideos, slideTextScenes } from "aula-project";
 

@@ -7,8 +7,8 @@
 // scene (crates/aula-sampler), which the paint worker of the web app loads (src/sampler.ts), and
 // generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
 // (crates/aula-engine/src/bin/constants.rs) gives generated/constants.ts. The programs
-// of five crates give their Rust types as TypeScript: crates/aula-contract gives generated/contract.ts,
-// crates/aula-site gives generated/site.ts, crates/aula-narration gives generated/narration.ts, crates/aula-check gives generated/check.ts, and crates/aula-cloud-contract gives generated/cloud-contract.txt, which aula-cloud-client copies (its scripts/contract.ts). Beff then makes the
+// of three crates give their Rust types as TypeScript: crates/aula-site gives generated/site.ts,
+// crates/aula-narration gives generated/narration.ts, and crates/aula-check gives generated/check.ts. Beff then makes the
 // validators of the types of this package (src/parsers.ts): generated/parsers. Last, the license
 // texts of the Rust crates in the wasm files, generated/rust-crates-LICENSES.txt
 // (rust-licenses.ts), and the files of the crates that another package reads (built-files.ts).
@@ -21,14 +21,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { copyCrateFiles } from "./built-files.ts";
-import { COMPONENTS } from "./components.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** The folder of the engine component. */
-const ENGINE = join(ROOT, COMPONENTS);
+const ENGINE = fileURLToPath(new URL("../src/generated", import.meta.url));
 
 // No path of the build machine in the shipped wasm (the panic locations): the crates of the
 // registry, of the checkout and of the standard library (its sources, when the toolchain has the
@@ -409,7 +408,7 @@ function componentTypesSource(interfaces: ReadonlyMap<string, string>): string {
 /** Builds the engine component and its JS bindings. */
 async function buildEngine(): Promise<void> {
   // jco is a development dependency: only a checkout builds the component. The cache key of the
-  // component has the locked versions of these packages (COMPONENT_PACKAGES of components.ts).
+  // component has the locked versions of these packages (COMPONENT_PACKAGES of dev-scripts).
   const { componentNew } = await import("@bytecodealliance/jco");
   const { transpileBytes } = await import("@bytecodealliance/jco-transpile");
   cargo(
@@ -492,11 +491,9 @@ function writeConstants(): void {
 
 /** Writes the Rust types that TypeScript also uses, and the validators of those of this package. */
 function writeTypes(): void {
-  writeFileSync(join(ENGINE, "contract.ts"), printed("aula-contract", "aula-contract"));
   writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
   writeFileSync(join(ENGINE, "narration.ts"), printed("aula-narration", "narration-types"));
   writeFileSync(join(ENGINE, "check.ts"), printed("aula-check", "check-types"));
-  writeFileSync(join(ENGINE, "cloud-contract.txt"), printed("aula-cloud-contract", "aula-cloud-contract"));
   const beff = spawnSync(join(ROOT, "node_modules/.bin/beff"), ["-p", "beff.json"], {
     cwd: join(ROOT, "packages/aula-engine"),
     stdio: "inherit",

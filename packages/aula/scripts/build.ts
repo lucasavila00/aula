@@ -1,5 +1,5 @@
 // Writes what the package @beff/aula ships: its types, one .d.ts for each module, with the declarations
-// of aula-engine in dist/engine/, so the types do not import the private package. The code of the
+// of aula-engine and of aula-either in dist/engine/, so the types do not import a private package. The code of the
 // engine is in the aula program, not in this package.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -62,8 +62,6 @@ const NOT_IN_INDEX = [
   /^engine\/generated\/interfaces\//,
   // Only values, which are in engine.d.ts and utils.d.ts too.
   /^(engine\/generated\/constants|generated\/colors-palette)\.d\.ts$/,
-  // The types of the contract that a video sees are in site.d.ts too.
-  /^engine\/(generated\/)?contract\.d\.ts$/,
   // They need the types of Node, of the browser or of @beff/client, which a project does not have.
   /^engine\/(browser-voice|capability|core-files|parsers)\.d\.ts$/,
 ];
@@ -117,24 +115,31 @@ const DIST = join(PACKAGE, "dist");
 
 rmSync(DIST, { recursive: true, force: true });
 
-execFileSync("pnpm", ["--filter", "aula-engine", "build:types"], { cwd: PACKAGE, stdio: "inherit" });
+execFileSync("pnpm", ["--filter", "aula-engine", "--filter", "aula-either", "build:types"], {
+  cwd: PACKAGE,
+  stdio: "inherit",
+});
 /** The folder of the declarations of aula-engine. */
 const ENGINE_TYPES = dirname(fileURLToPath(import.meta.resolve("aula-engine/types")));
+/** The one declaration file of aula-either. */
+const EITHER_TYPES = fileURLToPath(import.meta.resolve("aula-either/types"));
 
 // One .d.ts for each module of src/ (tsc), and the declarations of aula-engine
-// in dist/engine/, which the "aula-engine" imports name.
+// in dist/engine/, which the "aula-engine" imports name, with that of aula-either next to them.
 execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], { cwd: PACKAGE, stdio: "inherit" });
 cpSync(ENGINE_TYPES, join(DIST, "engine"), { recursive: true });
+cpSync(EITHER_TYPES, join(DIST, "engine/either.d.ts"));
 for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   if (!file.endsWith(".d.ts")) continue;
   const at = join(DIST, file);
   const body = readFileSync(at, "utf8");
   const engine = relative(dirname(at), join(DIST, "engine")).split(sep).join("/");
-  const specifier = engine.startsWith(".") ? engine : `./${engine}`;
+  const specifier = engine === "" ? "." : engine.startsWith(".") ? engine : `./${engine}`;
   writeFileSync(
     at,
     body
       .replaceAll('from "aula-engine"', `from "${specifier}/index.js"`)
+      .replaceAll('from "aula-either"', `from "${specifier}/either.js"`)
       // tsc keeps the `.ts` of a relative import in a declaration; NodeNext and the package
       // checks load the `.js` next to it. Only a declaration's `from` lines, not its comments.
       .replace(/^(\s*(?:(?:import|export)\b[^\n]*?|\})\s+from\s+["'])(\.{1,2}\/[^"']+)\.ts(["'])/gm, "$1$2.js$3")
@@ -198,7 +203,7 @@ for (const file of readdirSync(DIST, { recursive: true, encoding: "utf8" })) {
   const at = join(DIST, file);
   if (!statSync(at).isFile()) continue;
   const body = readFileSync(at, "utf8");
-  if (/"aula-engine["/]/.test(body)) throw new Error(`${file} still imports aula-engine`);
+  if (/"aula-(engine|either)["/]/.test(body)) throw new Error(`${file} still imports a private package`);
 }
 
 console.log("built @beff/aula into dist/");

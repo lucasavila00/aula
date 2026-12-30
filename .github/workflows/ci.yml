@@ -25,7 +25,7 @@ concurrency:
 # a short suite is a step of a job, not a job of its own (#1177).
 # Each job sets up the checkout with .github/actions/setup.
 # The WebAssembly component comes from a cache, under a key from their inputs
-# (packages/aula-engine/scripts/components.ts). `changes` looks the key up; on a miss, the job
+# (packages/dev-scripts/components.ts). `changes` looks the key up; on a miss, the job
 # `engine` builds the components once and saves them, and the other jobs wait for it and restore them. On a hit,
 # `engine` is skipped. No other job builds them: the setup of a job fails when they are not in the cache.
 # The aula program (`target/aula`) is built once for the run, in the job `program`. `rust`, `rust-cloud`,
@@ -81,7 +81,7 @@ jobs:
         run: node packages/dev-scripts/ci-changes.ts
       # The same key and folder as .github/actions/setup. Only a lookup: nothing downloads.
       - id: components-cache
-        run: node packages/aula-engine/scripts/components-cache.ts
+        run: node packages/dev-scripts/components-cache.ts
       - id: components
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

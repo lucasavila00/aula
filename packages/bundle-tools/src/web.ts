@@ -10,8 +10,8 @@ import { basename, join, relative } from "node:path";
 import babel from "@rolldown/plugin-babel";
 import reactCompilerPlugin from "babel-plugin-react-compiler";
 
-import { getEngine } from "../src/load.ts";
-import { pageEngine } from "../test/page-engine.ts";
+import { getEngine } from "aula-engine";
+import { pageEngine } from "aula-engine/test";
 
 /** The React Compiler plugin of a Vite build: it compiles every `.ts` and `.tsx` file under
  * `packages/`, so a new React file or package needs no change here. It skips `node_modules` and

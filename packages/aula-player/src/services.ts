@@ -8,7 +8,8 @@
 // The start of the page (page-start.ts) comes with its files. `createApp` is the whole app.
 
 import { Capabilities } from "@beff/diy";
-import { fault, memoryStorage, settled } from "aula-engine";
+import { fault, memoryStorage } from "aula-engine";
+import { settled } from "aula-either";
 import { crashOf, ForeignError, placeStack, placeText } from "aula-ui/crash";
 
 import { type App, pageApp } from "./app.ts";

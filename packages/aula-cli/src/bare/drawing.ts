@@ -2,7 +2,8 @@
 // it, and draws the scene that it gives.
 
 import { videoRun } from "@beff/aula";
-import { diagnosticsOf, memoryStorage, settled } from "aula-engine";
+import { diagnosticsOf, memoryStorage } from "aula-engine";
+import { settled } from "aula-either";
 import { type DrawInput, drawnCode } from "aula-project";
 
 import { drawingAnswer, type DrawingMade } from "../chapter-work.ts";

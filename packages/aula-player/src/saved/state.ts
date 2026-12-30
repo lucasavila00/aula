@@ -1,7 +1,7 @@
 // What the player shows of the watched video: the state that the paint worker posts after each change (host.ts).
 
 import type { CaptionBlock, NarrationLanguage, Time, TimedVideo, VideoChapter, VideoPiece } from "aula-engine";
-import type { ClipTimes, ThemeCaptions } from "aula-engine/contract";
+import type { ClipTimes, ThemeCaptions } from "aula-contract";
 
 import type { Span } from "../ready.ts";
 

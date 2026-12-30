@@ -18,7 +18,7 @@ import {
   type Request,
 } from "@playwright/test";
 import { type HostedFile, VIEWS } from "aula-engine";
-import type { Start, VideoTimes } from "aula-engine/contract";
+import type { Start, VideoTimes } from "aula-contract";
 import { faviconHref } from "aula-ui/mark";
 
 import {

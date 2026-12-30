@@ -13,7 +13,7 @@ export {
 } from "./asset.ts";
 export { captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
-export { AulaError, Problems, fault, isDiagnostic, parseJson, settled } from "./errors.ts";
+export { AulaError, Problems, fault, isDiagnostic } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
 export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
@@ -72,7 +72,6 @@ export { importUserModule, runUserCode } from "./user-code.ts";
 
 // The types that other packages of this repository import. The build of `@beff/aula` exports all the types.
 export type { Asset, AssetPlace, AssetUse, ResolvedAsset } from "./asset.ts";
-export type { Either } from "./errors.ts";
 export type { Listing } from "./site.ts";
 export type {
   AnimationHandle,
@@ -141,8 +140,9 @@ export type {
   RulesStep,
   SceneDrawn,
   DrawingAnswer,
+  CaptionColors,
+  CaptionSize,
 } from "./generated/check.ts";
-export type { CaptionColors, CaptionSize } from "./generated/contract.ts";
 export type {
   BedMix,
   HostedFile,

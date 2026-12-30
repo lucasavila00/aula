@@ -3,8 +3,8 @@
 //! uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
-//! `packages/aula-engine/src/generated/contract.ts`. The code of a package imports it from
-//! `aula-engine/contract`, which also has the readers of the records.
+//! `packages/aula-contract/src/generated/contract.ts`. The package `aula-contract`
+//! gives it to the others, and also has the readers of the records.
 //!
 //! | Record | Who writes it | Who reads it |
 //! | --- | --- | --- |

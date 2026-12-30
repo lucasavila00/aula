@@ -17,7 +17,7 @@
 //   When React has rendered too, splash.ts removes `#splash` from the document;
 // - `data-failed`: a script of the page did not load. The box says it, with a button that loads the page again.
 
-import { MODE_FRAME, START_ID } from "aula-engine/contract";
+import { MODE_FRAME, START_ID } from "aula-contract";
 
 import { RELOAD_MARK } from "../reload-mark.ts";
 import { SETTINGS } from "../settings.ts";

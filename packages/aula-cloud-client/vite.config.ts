@@ -1,5 +1,5 @@
 // The Vite configuration of the web app of aula-cloud (ADR 35): the app bundle with the same
-// React Compiler plugin as the player (aula-engine/web), the one Tailwind build of the repository
+// React Compiler plugin as the player (bundle-tools/web), the one Tailwind build of the repository
 // (generated/app.css of aula-ui, #2156), which the build copies, and the license texts of the
 // packages that the app inlines. The build writes app-<hash>.js and app-<hash>.css at the root of
 // dist/app/, and Vite's manifest, which gives their names to the image of the server. The git views are Cloudflare's Kumo (`src/kumo/`), which
@@ -10,7 +10,7 @@ import { findPackageJSON } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { nameFiles, reactCompiler } from "aula-engine/web";
+import { nameFiles, reactCompiler } from "bundle-tools/web";
 import { defineConfig, type Plugin } from "vite";
 
 import { writeLicenses } from "./scripts/licenses.ts";

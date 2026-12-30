@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 
 import type { NarrationLanguage } from "aula-engine";
-import type { SpeechSentence, VideoTimes } from "aula-engine/contract";
+import type { SpeechSentence, VideoTimes } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
 

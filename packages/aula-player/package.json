@@ -56,9 +56,12 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "aula-contract": "workspace:*",
+    "aula-either": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
     "aula-ui": "workspace:*",
+    "bundle-tools": "workspace:*",
     "fixture-videos": "workspace:*",
     "rolldown": "~1.3.2"
   }
