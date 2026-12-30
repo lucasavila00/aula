@@ -640,7 +640,8 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     let video = &start["player"];
     let name = video["times"][VOICE].as_str().unwrap().to_owned();
     // The page needs no list of the speech server.
-    let voice = serde_json::to_value(&support::voices().voices[0].voice).unwrap();
+    let mut voice = support::voices().voices.remove(0).voice;
+    voice.provider = Some("acme".to_owned());
     let player = json!({
         "localId": "one", "title": "The first video", "language": "en", "narrator": VOICE, "voices": [voice],
         "times": video["times"], "thumbnail": video["thumbnail"],
