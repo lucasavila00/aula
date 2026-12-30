@@ -1,8 +1,7 @@
 //! The build runner of aula-cloud: builds the videos of a commit with the aula program that the project
 //! pins.
 //!
-//! It is a separate crate because it is only the build. It has no HTTP server, no database and no queue:
-//! the server that uses it says which commit to build and what to do with the result. The contract between
+//! It is only the build. It has no HTTP server, no database and no queue: the server says which commit to build and what to do with the result. The contract between
 //! the server and the program is [`docs/contracts/build-play.md`](../../docs/contracts/build-play.md).
 //!
 //! ## The calls
@@ -15,8 +14,8 @@
 //! | `export` | The MP4 file of a video, from its saved files |
 //!
 //! ```no_run
-//! use aula_cloud_build::{Commit, Event, Install, Work, build, player};
-//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_build::BuildFailure> {
+//! use crate::runner::{Commit, Event, Install, Work, build, player};
+//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), crate::runner::BuildFailure> {
 //! let work = Work::new(tempfile::tempdir()?)?;
 //! let report = build(&install, commit, &work, |event| match event {
 //!     Event::Started(step) => println!("{}", step.name()),
@@ -89,10 +88,6 @@
 //! or a drop of the build by the caller), the runner kills the group, so no process of a build stays. Each file step runs
 //! in a thread of its own, and a drop does not wait for it: it ends by itself. The last one that uses the work folder
 //! removes it.
-//!
-//! ## Work on this crate
-//!
-//! `pnpm test rust-cloud` runs the tests. They start `target/aula`: run `pnpm build:aula` first.
 
 mod group;
 mod packages;

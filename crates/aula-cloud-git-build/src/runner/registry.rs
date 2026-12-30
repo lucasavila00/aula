@@ -11,7 +11,7 @@ use tokio::fs::File;
 use tokio::io::AsyncWriteExt as _;
 use url::Url;
 
-use crate::{BuildFailure, Install, REGISTRY};
+use crate::runner::{BuildFailure, Install, REGISTRY};
 
 /// What the registry says of a version of a package.
 #[derive(Deserialize)]

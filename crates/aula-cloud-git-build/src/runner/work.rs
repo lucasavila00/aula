@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tempfile::TempDir;
 use tokio::task::spawn_blocking;
 
-use crate::BuildFailure;
+use crate::runner::BuildFailure;
 
 /// The work folder of a build. The build has it, and also each file step and each program that runs: the last one
 /// removes the folder. So the caller can drop the build at any moment, and does not wait for a file step.

@@ -8,7 +8,7 @@ use std::path::{Component, Path};
 use aula_contract::{BUILD_JSON, BuildEnd, BuildJson, BuiltSite, CONTRACT, Finding};
 use serde_json::Value;
 
-use crate::{BuildFailure, State};
+use crate::runner::{BuildFailure, State};
 
 /// The result file, as the program wrote it.
 pub struct Read(BuildJson);

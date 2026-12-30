@@ -11,8 +11,8 @@ use tokio::runtime::Handle;
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
-use crate::run::read;
-use crate::{Say, Work};
+use crate::runner::run::read;
+use crate::runner::{Say, Work};
 
 /// The most time that a start waits for a program that is open for writing.
 const BUSY: Duration = Duration::from_secs(5);

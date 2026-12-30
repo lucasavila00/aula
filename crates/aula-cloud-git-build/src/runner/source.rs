@@ -11,9 +11,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use tokio::process::Command;
 
-use crate::group::Group;
-use crate::steps::within;
-use crate::{BuildFailure, Commit, Say, Step, Work};
+use crate::runner::group::Group;
+use crate::runner::steps::within;
+use crate::runner::{BuildFailure, Commit, Say, Step, Work};
 
 /// The most time of the checkout.
 const TIME: Duration = Duration::from_secs(45);

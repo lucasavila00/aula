@@ -16,10 +16,10 @@ use ssri::Integrity;
 use tar::{Archive, EntryType};
 use url::Url;
 
-use crate::registry;
-use crate::source::json;
-use crate::steps::within;
-use crate::{BuildFailure, Install, REGISTRY, Say, Step, Work};
+use crate::runner::registry;
+use crate::runner::source::json;
+use crate::runner::steps::within;
+use crate::runner::{BuildFailure, Install, REGISTRY, Say, Step, Work};
 
 /// The most time of the install.
 const TIME: Duration = Duration::from_secs(90);

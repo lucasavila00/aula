@@ -11,9 +11,9 @@ use flate2::read::MultiGzDecoder;
 use tar::Archive;
 use tempfile::TempDir;
 
-use crate::registry::package;
-use crate::steps::within;
-use crate::{BuildFailure, Install, Say, State, Step, Work};
+use crate::runner::registry::package;
+use crate::runner::steps::within;
+use crate::runner::{BuildFailure, Install, Say, State, Step, Work};
 
 /// The package with the program for the system of the server: its image is for Linux x64.
 const PACKAGE: &str = "@beff/aula-cli-linux-x64";

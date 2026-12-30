@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use aula_cloud_build::{Commit, Event, Install, Report, Work, build};
+use aula_cloud_git_build::runner::{Commit, Event, Install, Report, Work, build};
 use aula_contract::{
     MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
 };
@@ -223,7 +223,7 @@ impl Server {
         fs::create_dir(&programs).unwrap();
         let url = |path: &str| format!("{app}{path}").parse().unwrap();
         let install = Install {
-            http: aula_cloud_build::client().build().unwrap(),
+            http: aula_cloud_git_build::runner::client().build().unwrap(),
             registry: url("/registry/"),
             programs,
             app: url("/"),

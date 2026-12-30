@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_build::State;
+use crate::runner::State;
 use aula_cloud_store::Failure;
 use aula_cloud_store::log::{self, Log};
 use aula_cloud_store::runs::{Run, RunId};

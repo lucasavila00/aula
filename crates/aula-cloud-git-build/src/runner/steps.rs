@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use aula_contract::Finding;
 
-use crate::Site;
+use crate::runner::Site;
 
 /// A step of a build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

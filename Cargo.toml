@@ -20,14 +20,13 @@
 # the folders of aula's results with their limits, and the cores and the memory of the computer),
 # aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
 # command),
-# aula-git-server (the git server of aula-cloud, a native library), aula-cloud-build (the build runner of
-# aula-cloud: the packages, the program and the limits of one build),
+# aula-git-server (the git server of aula-cloud, a native library),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript, and the server half of Inertia),
 # aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings, the
 # values of git: ids, commits, versions, changed files, and the calls between its two servers),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
 # aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
-# aula-cloud-git-build (the git + build server).
+# aula-cloud-git-build (the git + build server, with the runner of a build: the packages, the program and the limits).
 [workspace]
 resolver = "3"
 members = ["crates/*"]
@@ -43,7 +42,6 @@ license = "MIT"
 aula-caption = { path = "crates/aula-caption" }
 aula-check = { path = "crates/aula-check" }
 aula-cdn = { path = "crates/aula-cdn" }
-aula-cloud-build = { path = "crates/aula-cloud-build" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
 aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }

@@ -191,7 +191,7 @@ impl Speech {
     ) -> Result<Self, Failure> {
         fs::create_dir_all(&sounds)?;
         Ok(Self {
-            http: aula_cloud_build::client().redirect(Policy::none()).timeout(MOST).build()?,
+            http: crate::runner::client().redirect(Policy::none()).timeout(MOST).build()?,
             servers: servers.into_iter().map(|(name, url)| RealServer { name, url }).collect(),
             sounds,
             voices: Mutex::default(),

@@ -278,7 +278,6 @@ name = "aula-cloud-bff"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
- "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-git-build",
  "aula-cloud-store",
@@ -319,29 +318,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-cloud-build"
-version = "0.1.0"
-dependencies = [
- "aula-contract",
- "aula-diagnostic",
- "axum",
- "cached-dag",
- "cap-std",
- "flate2",
- "futures-util",
- "reqwest",
- "rustix 1.1.6",
- "semver",
- "serde",
- "serde_json",
- "ssri",
- "tar",
- "tempfile",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "aula-cloud-contract"
 version = "0.1.0"
 dependencies = [
@@ -364,7 +340,6 @@ name = "aula-cloud-git-build"
 version = "0.1.0"
 dependencies = [
  "aula-cdn",
- "aula-cloud-build",
  "aula-cloud-contract",
  "aula-cloud-store",
  "aula-cloud-values",
@@ -375,13 +350,19 @@ dependencies = [
  "aula-voices",
  "axum",
  "cached-dag",
+ "cap-std",
  "chrono",
+ "flate2",
  "futures-util",
  "reqwest",
+ "rustix 1.1.6",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "sqlx",
+ "ssri",
+ "tar",
  "tempfile",
  "tokio",
  "url",

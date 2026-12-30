@@ -3,7 +3,7 @@
 //! The aula program of the version writes its player (`aula player`), so the code of a project cannot change it. The list of
 //! the files, `player/<aula version>.json`, is written last: with it, the bucket has the whole player.
 
-use aula_cloud_build::{BuildFailure, Say, Site, player};
+use crate::runner::{BuildFailure, Say, Site, player};
 use aula_cloud_store::players::{key, list};
 use serde_json::json;
 
