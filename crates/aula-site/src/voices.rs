@@ -23,8 +23,8 @@ pub(crate) const VOICES: [Voice; 3] = [
         name: "George",
         gender: Gender::Male,
         description: "aula's own voice.",
-        files: &[hosted("b424b59c40a1dfc6c2a242d4b14ba4c57cfe5c9f7a92924d70374566a8d5b9c1")],
-        version: "15",
+        files: &[hosted("37fab1d1e3cb30693607c3192925a8ae9d25dded54413c160486ac309559c700")],
+        version: "16",
     },
     Voice {
         id: "aula/dora-pt",
