@@ -65,7 +65,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The `aula` program, the two servers of aula-cloud and the three WebAssembly modules use its types. In any larger crate, a module of the page would get code that only a program needs, for example the voice models or the rules of a site. `pnpm install` also runs its program to write the types for TypeScript.",
     whyThisBoundary:
-      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages. It also has the data that a command puts in a page. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
+      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages. It also has the data that a command puts in a page, and the code that writes Rust types as TypeScript, because each crate with such types uses this one. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
   },
   "crates/aula-engine": {
     whySeparate:

@@ -7,7 +7,7 @@ use aula_check::steps::{
     DrawingAnswer, ListedVideo, LoadedVideo, ProjectStep, RuleFindings, SceneDrawn,
 };
 use aula_check::types::ChapterDrawn;
-use aula_typescript::File;
+use aula_contract::typescript::File;
 
 fn main() {
     let mut file = File::default();

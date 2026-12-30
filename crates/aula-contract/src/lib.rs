@@ -17,6 +17,8 @@
 //! | `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 //! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
 //!
+//! `typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
+//!
 //! # Change a record
 //!
 //! 1. Change the type here.
@@ -30,6 +32,7 @@ mod drawn_frames;
 mod max_memory;
 pub mod settings_file;
 mod sound_list;
+pub mod typescript;
 
 use std::collections::BTreeMap;
 use std::fmt;

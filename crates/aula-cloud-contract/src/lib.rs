@@ -1,6 +1,6 @@
 //! The contract between the frontend server and the web app of aula-cloud: the table of the routes (`routes.rs`), who can
 //! ask for each one (`access.rs`), and the types of the data of each page and action. It is the one source of both sides: `aula-cloud-bff` uses the
-//! types, and the program of this crate writes them as TypeScript with `aula-typescript`.
+//! types, and the program of this crate writes them as TypeScript with `aula_contract::typescript`.
 //!
 //! `pnpm install` and `pnpm build:engine` run the program and write
 //! `packages/aula-cloud-client/src/generated/contract.ts`. Git does not keep that file. It has:

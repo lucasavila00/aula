@@ -15,7 +15,6 @@
 # aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
-# aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-highlight (syntax highlighting of m.Code, in the aula program),
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
@@ -89,7 +88,6 @@ aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }
-aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
 aula-voices = { path = "crates/aula-voices" }
 cached-dag = { path = "crates/cached-dag" }

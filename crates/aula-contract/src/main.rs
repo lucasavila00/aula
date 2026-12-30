@@ -1,12 +1,12 @@
 //! Prints the contract as TypeScript. The build of packages/aula-contract (its scripts/build.ts) writes it as
 //! `src/generated/contract.ts` of that package.
 
+use aula_contract::typescript::File;
 use aula_contract::{
     BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
     PlayFile, PlayerMessage, SOUNDS_ID, START_ID, STILL_PLACE, SnapshotVideo, SoundList, Start,
     VideoTimes,
 };
-use aula_typescript::File;
 
 fn main() {
     let mut file = File::default();
