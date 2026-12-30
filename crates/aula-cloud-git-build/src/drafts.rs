@@ -1,6 +1,6 @@
 //! The rows of a branch from git, the first build of a draft, and its close.
 
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_git_values::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::people::PersonId;

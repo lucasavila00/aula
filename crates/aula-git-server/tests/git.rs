@@ -6,7 +6,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, Read as _, Write as _};
 use std::net::TcpStream;
-use std::num::NonZeroU32;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -14,10 +13,9 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_cloud_contract::CodeEntryKind;
-use aula_cloud_contract::{FileDiff, FileStatus};
-use aula_cloud_s2s_contract::{CommitId, EMAIL, PERSON, RepositoryId, Version};
-use aula_git_server::{Head, Host, Publish, Published, Push, Repositories, router};
+use aula_cloud_git_values::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId, Version};
+use aula_cloud_s2s_contract::{EMAIL, PERSON};
+use aula_git_server::{FileLimit, Head, Host, Publish, Published, Push, Repositories, router};
 use libtest_mimic::{Arguments, Trial};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
@@ -109,8 +107,8 @@ impl Host for Drafts {
         told
     }
 
-    fn max_file_megabytes(&self) -> NonZeroU32 {
-        45.try_into().unwrap()
+    fn file_limit(&self) -> FileLimit {
+        FileLimit { megabytes: 45.try_into().unwrap(), place: "Ask Ana for more.".to_owned() }
     }
 }
 
@@ -501,7 +499,7 @@ fn a_file_has_a_size_limit() {
         ana.git(&["commit", "-q", "-m", "a video"]);
     };
     let message = format!(
-        "`{file}` has more than 45 MB: make it smaller, and take it out of each commit of this push."
+        "`{file}` has more than 45 MB: make it smaller, and take it out of each commit of this push. Ask Ana for more."
     );
     ana.git(&["switch", "-q", "-c", "large"]);
     commit(45_000_001);
