@@ -4,7 +4,7 @@
 
 use std::io::{self, Write};
 use std::num::NonZeroU32;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::symlink;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,8 +17,6 @@ use std::{env, fs, process};
 use aula_command::{Command, CommandName};
 use aula_daemon::{Commands, Daemon};
 use aula_daemon_contract::{Answer, Place, Request, Run, Status, Stream, read, write};
-use aula_mobject::shapes::square;
-use aula_scene::Recording;
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -27,14 +25,13 @@ const MAX_MEMORY: u64 = 4 << 30;
 /// The most time of a wait for a line of the log or for a message.
 const SOON: Duration = Duration::from_secs(5);
 
-/// The default export of the code on stdin is the name of the function that runs. `SCENE` is a scene file.
+/// The default export of the code on stdin is the name of the function that runs.
 const COMMANDS: &str = "
     const { setTimeout } = globalThis;
     const error = { severity: 'error', message: 'no picture', stack: [], related: [] };
     const no = { value: { diagnostics: [error], pictures: [] } };
     const commands = {
         prints: () => { console.log('out'); return no; },
-        draws: () => ({ value: { diagnostics: [], pictures: [] }, bytes: [new Uint8Array(SCENE)] }),
         throws: () => { throw new Error('no'); },
         endless: () => { console.log('started'); for (;;); },
         waits: async () => { console.log('started'); await new Promise((done) => setTimeout(done, 3.6e6)); },
@@ -42,14 +39,6 @@ const COMMANDS: &str = "
     };
     export const provided = {};
     export const drawing = async ({ file }, host) => commands[(await host.project.load(file)).default]();";
-
-/// The program of the commands.
-fn program() -> String {
-    let mut recording = Recording::default();
-    recording.frame(&[square(2.0)]);
-    let scene = recording.scene([0.0; 3]).to_bytes();
-    COMMANDS.replace("SCENE", &format!("{scene:?}"))
-}
 
 /// The folder of the native TypeScript of aula, from npm.
 fn typescript() -> PathBuf {
@@ -110,7 +99,7 @@ impl Served {
         let panics = Arc::<AtomicBool>::default();
         let for_files = Arc::clone(&panics);
         let commands = Commands {
-            modules: [("main.js".to_owned(), self::program().into())].into(),
+            modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
             entry: "main.js",
             version: "1.0.0".to_owned(),
             build_id: "0123".to_owned(),
@@ -142,12 +131,12 @@ impl Served {
         client
     }
 
-    fn send(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
-        self.ask(&Request::Run(Box::new(self.command(umask, name, picture))))
+    fn send(&self, name: &str) -> UnixStream {
+        self.ask(&Request::Run(Box::new(self.command(name))))
     }
 
-    fn command(&self, umask: u32, name: &str, picture: &str) -> Run {
-        let positional = vec![picture.to_owned()];
+    fn command(&self, name: &str) -> Run {
+        let positional = vec!["a.png".to_owned()];
         Run {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
@@ -161,7 +150,7 @@ impl Served {
                     (name.to_owned(), folder.to_string_lossy().into_owned())
                 })
                 .into(),
-            umask,
+            umask: 0o022,
             stdin: Some(format!("export default '{name}';")),
             sandbox: false,
             max_memory: MAX_MEMORY,
@@ -170,14 +159,10 @@ impl Served {
         }
     }
 
-    fn draw(&self, umask: u32, name: &str, picture: &str) -> UnixStream {
-        let mut client = self.send(umask, name, picture);
+    fn run(&self, name: &str) -> UnixStream {
+        let mut client = self.send(name);
         assert_eq!(next(&mut client), Some(Answer::Started));
         client
-    }
-
-    fn run(&self, name: &str) -> UnixStream {
-        self.draw(0o022, name, "a.png")
     }
 
     /// Waits for a line of the log that has `text`.
@@ -224,23 +209,6 @@ fn a_command_gives_its_output_and_its_exit_code() {
     assert_eq!(next(&mut client), out(Stream::Stderr, "error: no picture\n"));
     assert_eq!(next(&mut client), end(1));
     assert_eq!(next(&mut client), None);
-    daemon.stop();
-    daemon.ends("stop");
-}
-
-/// The picture and its folder come from the current folder of the client.
-#[test]
-fn a_file_has_the_rights_of_the_umask_of_its_client() {
-    let daemon = Served::start("umask", LONG);
-    for (umask, file, folder) in [(0o022, 0o644, 0o755), (0o077, 0o600, 0o700)] {
-        let at = format!("{umask:o}/a.png");
-        let picture = daemon.folder.join(&at);
-        let mut client = daemon.draw(umask, "draws", &at);
-        assert_eq!(next(&mut client), out(Stream::Stdout, &format!("{}\n", picture.display())));
-        assert_eq!(next(&mut client), end(0));
-        let mode = |at: &Path| fs::metadata(at).expect("it is there").permissions().mode() & 0o777;
-        assert_eq!([mode(&picture), mode(picture.parent().expect("a folder"))], [file, folder]);
-    }
     daemon.stop();
     daemon.ends("stop");
 }
@@ -367,7 +335,7 @@ fn a_replaced_program_file_ends_the_daemon() {
     let other = daemon.folder.join("other");
     fs::write(&other, "").expect("a file");
     fs::rename(&other, daemon.folder.join("aula")).expect("the program is another file");
-    assert_eq!(next(&mut daemon.send(0o022, "prints", "a.png")), Some(Answer::OtherDaemon));
+    assert_eq!(next(&mut daemon.send("prints")), Some(Answer::OtherDaemon));
     assert!(!daemon.folder.join("s.sock").exists());
     drop(waits);
     daemon.ends("the program file was replaced");
@@ -380,7 +348,7 @@ fn a_command_with_another_limit_of_memory_ends_the_daemon() {
     let daemon = Served::start("memory", LONG);
     let mut waits = daemon.run("waits");
     assert_eq!(next(&mut waits), started());
-    let other = Run { max_memory: MAX_MEMORY / 2, ..daemon.command(0o022, "prints", "a.png") };
+    let other = Run { max_memory: MAX_MEMORY / 2, ..daemon.command("prints") };
     assert_eq!(next(&mut daemon.ask(&Request::Run(Box::new(other)))), Some(Answer::OtherDaemon));
     daemon.logs("takes no new command: a command has another limits.maxMemoryGigabytes");
     drop(waits);

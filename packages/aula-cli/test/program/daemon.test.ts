@@ -305,15 +305,35 @@ test.skipIf(AS_ROOT)("a command that cannot use the daemon says how to run", LIM
   expect((await daemon.run(cwd, ["check", "--help"])).code).toBe(0);
 });
 
+/** The code of a drawing, for the stdin of `aula draw`. */
+const CIRCLE = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n';
+
+test("a picture and its folder have the rights of the umask of each client", LIMITS, async () => {
+  await using daemon = await daemonFolder();
+  const cwd = await daemon.project("project");
+  const rights = async (file: string): Promise<string> => ((await fs.stat(file)).mode & 0o777).toString(8);
+  for (const [umask, ofFile, ofFolder] of [
+    ["022", "644", "755"],
+    ["077", "600", "700"],
+  ] as const) {
+    // The path is from the current folder of the client.
+    const args = ["-c", `umask ${umask} && exec "$0" "$@"`, AULA, "draw", `${umask}/a.png`];
+    const options = { cwd, out: daemon.at("out"), input: CIRCLE, env: daemon.env, program: "/bin/sh" };
+    const file = path.join(cwd, umask, "a.png");
+    expect(said(await aula(args, options))).toBe(`${file}\nexit 0\n`);
+    expect([await rights(file), await rights(path.dirname(file))]).toEqual([ofFile, ofFolder]);
+  }
+  expect(await daemon.filesOf(".sock")).toHaveLength(1);
+});
+
 test("draw gets its stdin", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.project("project");
-  const code = 'import { AulaDrawing, m } from "@beff/aula";\nexport default AulaDrawing(() => m.Circle());\n';
   const [first, ...others] = await Promise.all(
     ["none", "process", "sandbox"].map(async (level) => {
       const file = path.join(cwd, `${level}.png`);
       const args = ["draw", file, "--isolation", level];
-      const drawn = await aula(args, { cwd, out: daemon.at(`out-${level}`), input: code, env: daemon.env });
+      const drawn = await aula(args, { cwd, out: daemon.at(`out-${level}`), input: CIRCLE, env: daemon.env });
       expect(said(drawn)).toBe(`${file}\nexit 0\n`);
       return decodePng(await fs.readFile(file));
     }),
