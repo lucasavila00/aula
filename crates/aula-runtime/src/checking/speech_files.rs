@@ -122,15 +122,13 @@ impl Speaker {
     }
 
     /// Speaks each line of `sounds` in each voice, then writes the files and their page into `files`. An error of a voice stops
-    /// no other voice, and the sentences that are spoken get their files. `may_change` says when the command can change a
-    /// file.
+    /// no other voice, and the sentences that are spoken get their files.
     async fn write(
         &self,
         Sounds { out, title, lines }: Sounds,
         Voices { all, server }: Voices,
         files: &dyn Files,
         page: &Path,
-        may_change: impl Future<Output = Result<(), Failed>>,
     ) -> Result<Written, Failed> {
         // A folder that the command cannot reach is an error before the speech, which can cost money.
         look(files, &out, true)
@@ -145,7 +143,6 @@ impl Speaker {
         if let Some(server) = &server {
             server.quiet().await;
         }
-        may_change.await?;
         let whole: Vec<_> = spoken.iter().map(Result::is_ok).collect();
         let mut errors = Vec::new();
         for error in spoken.into_iter().filter_map(Result::err).flat_map(problems) {
@@ -301,7 +298,7 @@ impl Checking {
         let sounds =
             Sounds { out: resolve(cwd, out).into(), title: listed.local_id.clone(), lines };
         let page = Path::new(&self.sounds_page);
-        let write = self.speaker.write(sounds, voices, &*self.files, page, self.may_change());
+        let write = self.speaker.write(sounds, voices, &*self.files, page);
         let (lines, unspoken) = write.await?;
         self.say(&lines).await?;
         errors.extend(unspoken);
@@ -395,8 +392,7 @@ pub(super) fn of_phrase(
         let speaker = speaker.await?;
         let voices = speaker.voices_of(&command, &ids).await?;
         let sounds = Sounds { out, title: "Speech".to_owned(), lines };
-        let (lines, errors) =
-            speaker.write(sounds, voices, &*files, &page, async { Ok(()) }).await?;
+        let (lines, errors) = speaker.write(sounds, voices, &*files, &page).await?;
         first.ask(move |scope| say(State::of(scope), vec![], &text_of(&lines), false)).await?;
         end_of(errors)
     };

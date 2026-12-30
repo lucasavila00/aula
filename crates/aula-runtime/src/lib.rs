@@ -75,21 +75,14 @@
 //!
 //! ### The check of the types
 //!
-//! The code runs at the same time as the check of its types ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)). What the
-//! command changes outside the isolates waits for the answer: its output, each file that it writes, and ffmpeg.
+//! The code runs at the same time as the check of its types, and no work of the command waits for it
+//! ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)).
 //!
 //! | When | What the check does |
 //! | --- | --- |
-//! | The command opens the project | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. Then it looks for the errors of all the files that the command starts from, and of the files that they import. The code does not wait. |
-//! | `console` writes before the answer | It keeps the text, and writes it in its order when the types pass. |
-//! | The command changes something outside, or ends | It waits for the answer. |
-//!
-//! The progress lines of aula in a terminal do not wait.
-//!
-//! Errors end the code of all the isolates. The command then starts again in a new isolate, only to show the errors: no code
-//! of the project runs. The errors of `aula draw` need no second
-//! run. A limit of the run ends the code also during the check, and a type error is shown
-//! before that limit.
+//! | The command opens the project | When no `tsc`, the native TypeScript of `Host::tsc`, is open for the project, it starts one. Then it looks for the errors of all the files that the command starts from, and of the files that they import. |
+//! | The command makes its report, or ends | The command waits for the check. Each error of the types is in the report, before the other findings: an error of `aula check`, and a warning of each other command. |
+//! | The code throws, or goes over a limit | The command waits for the check too, and shows the errors of the types above that error. |
 //!
 //! `tsc --api` gets JSON-RPC messages on its stdin. It opens no file of the project: it asks for each one, and gets it
 //! from the graph of the run. `tsc` stays open in `kept`, and the runs of the project take turns: one question at a time. It also ends when its stdin closes, thus at
@@ -347,8 +340,8 @@
 //! | An error of a piece | No piece after it starts. The pieces before it end. The command shows the first error in the order of the project, so it is the same in each run. |
 //! | An error of a check | The other checks go on to their end, and the command shows all their errors. The speech and the save stop then. |
 //! | A chapter that cannot be drawn on its speech | The other chapters of its voice go on. The command shows the errors of all of them. |
-//! | Each end of the run but a stop: an error of a check or of a sentence, wrong types, a limit of the code | No new request to the speech server starts. The requests that run end, and their speech is saved. Then the command shows its errors. |
-//! | A stop, wrong types, a limit of the code | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
+//! | Each end of the run but a stop: an error of a check or of a sentence, a limit of the code | No new request to the speech server starts. The requests that run end, and their speech is saved. Then the command shows its errors. |
+//! | A stop, a limit of the code | The future is dropped: no piece that waits starts. A piece that runs has its place and its memory until its end. Each `ffmpeg` stops. |
 //! | A panic in a piece | It is the error of that piece. |
 //!
 //! `src/peaks.rs` measures the largest memory of each kind of work in a new process. It fails when an estimate is under it, or

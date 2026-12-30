@@ -202,7 +202,6 @@ const WAYS: readonly (readonly [string, (text: string) => string | null | undefi
   ["is not there", () => null],
   ["is empty", () => ""],
   ["has a syntax error", (before) => `${before}export const = 1;\n`],
-  ["has a type error", (before) => `${before}${TYPE_ERROR}`],
   ["throws", (before) => `${THROW}${before}`],
 ];
 
@@ -301,6 +300,21 @@ test.for(CASES)("%s", { tags: ["program"], timeout: 10_000 }, async ([, edit, st
   // `preview` draws the chapters before the thumbnail.
   expect(stopped.filter(([name, { files }]) => files.size > 0 && name !== "draft: preview")).toEqual([]);
   expect(grouped(stopped)).toMatchSnapshot();
+});
+
+test.for(MODULES)("%s has a type error", { tags: ["program"], timeout: 10_000 }, async ([file, uses]) => {
+  await using edited = await project();
+  await edited.edit({ [file]: `${FILES[file] ?? ""}${TYPE_ERROR}` });
+  for (const [name, ran] of await edited.runAll(KINDS)) {
+    // Each command does its work, and shows the type error one time. Only `check` fails.
+    const good = whole.get(name);
+    const used = uses.includes(name);
+    const checks = /\bcheck\b/.test(name);
+    const code = used && checks ? 1 : good?.code;
+    expect([name, ran.code, [...ran.files.keys()]]).toEqual([name, code, [...(good?.files.keys() ?? [])]]);
+    const shown = text(ran).match(/(error|warning)\[TS2322\]/g) ?? [];
+    expect([name, shown]).toEqual([name, used ? [`${checks ? "error" : "warning"}[TS2322]`] : []]);
+  }
 });
 
 /** What the commands of `all` that do not use `draft` do. */
@@ -473,12 +487,10 @@ test("build-cloud gives the errors of all the videos", { tags: ["program"], time
 test.for([
   ["draft/two.ts", "is not there"],
   ["draft/two.ts", "has a syntax error"],
-  ["draft/two.ts", "has a type error"],
   ["kit/side.ts", "is not there"],
   ["draft/thumbnail.ts", "is not there"],
   ["draft/theme.ts", "is not there"],
   ["draft/theme.ts", "throws"],
-  ["theme.ts", "has a type error"],
 ] as const)("%s %s, and is right again", { tags: ["program"], timeout: 10_000 }, async ([file, way]) => {
   const how = WAYS.find(([name]) => name === way)?.[1];
   const good = FILES[file] ?? "";

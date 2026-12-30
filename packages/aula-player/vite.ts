@@ -15,10 +15,12 @@ import { BROWSER_TARGETS, BROWSERS } from "./browsers.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { splashScript } from "./src/splash/markup.ts";
 import { SKELETONS, skeletonMarkup, skeletonStyle } from "./src/splash/skeleton.ts";
-import { faviconHref, PAGE_DATA_ID, PAGE_STYLE, VIDEO_PAGE_MARK } from "aula-engine";
+import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
 import { PLAYER_FOLDER } from "aula-engine/contract";
 import { nameFiles, reactCompiler } from "aula-engine/web";
 import { KUMO_BODY } from "aula-ui/kumo";
+import { faviconHref } from "aula-ui/mark";
+import { PAGE_STYLE } from "aula-ui/page-tokens";
 
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
@@ -44,7 +46,7 @@ const contentHash = (bytes: Uint8Array): string => createHash("sha256").update(b
 const fileSlot = (name: string): string => `{{aula-file:${name}}}`;
 
 /** The source of aula's mark (#1532): the favicon derives its form from it. */
-const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-engine/mark.svg"), "utf8");
+const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-ui/mark.svg"), "utf8");
 
 /** The one Tailwind build of the repository (#2156), from aula-ui. The build copies it byte for
  * byte as an asset of its own, named by the hash of its content; no app runs Tailwind itself. */

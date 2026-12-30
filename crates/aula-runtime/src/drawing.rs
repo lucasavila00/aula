@@ -40,20 +40,25 @@ pub fn run(
     let cwd = State::of(scope).host.env().cwd;
     let out = resolve(&cwd, command.positional.first().map_or("", String::as_str));
     let folder = resolve(&cwd, command.project.as_deref().unwrap_or("."));
-    let drawn = draw(scope, entry, command, &folder, &out)?;
-    // The type errors are before the errors of the code.
+    let drawn = draw(scope, entry, command, &folder, &out);
     let state = State::of(scope);
-    if !state.types_pass() {
-        return Err(String::new());
-    }
-    let written =
-        drawn.and_then(|png| write_whole(&*state.files, Path::new(&out), &png).map_err(problems));
-    let (code, text, message) = match written {
-        Ok(()) => (0, format!("{out}\n"), false),
-        Err(problems) => (1, report::text(&problems), true),
+    let mut found = state.types()?;
+    let written = drawn.map(|drawn| {
+        drawn.and_then(|png| write_whole(&*state.files, Path::new(&out), &png).map_err(problems))
+    });
+    let made = match written {
+        Ok(Ok(())) => Ok(format!("{out}\n")),
+        Ok(Err(problems)) => {
+            found.extend(problems);
+            Ok(String::new())
+        }
+        Err(error) => Err(error),
     };
-    state.say(&text, message).map_err(|failure| failure.message)?;
-    Ok(code)
+    // The type errors are above the error of the code.
+    let failed = |failure: Failure| failure.message;
+    state.say(&report::text(&found), true).map_err(failed)?;
+    state.say(&made?, false).map_err(failed)?;
+    Ok(i32::from(found.iter().any(Diagnostic::is_error)))
 }
 
 /// The picture for the file `out`, of the code on stdin in the project `folder`.

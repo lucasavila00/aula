@@ -97,7 +97,6 @@ impl Checking {
         out: &str,
         saved: &Path,
     ) -> Result<u64, Failed> {
-        self.may_change().await?;
         let folder = Path::new(out);
         make_folder(&*self.files, folder)?;
         let inside = self

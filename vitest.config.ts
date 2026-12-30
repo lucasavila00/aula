@@ -49,24 +49,8 @@ class SlowestFirstSequencer extends BaseSequencer {
 // in a CLI `--exclude`: a project keeps its own `exclude`, so the CLI flag does not remove a file
 // from a project.
 const DOM_TESTS = ["packages/*/**/*.dom.test.ts", "packages/*/**/*.dom.test.tsx"];
-const NARRATION_TESTS = [
-  "packages/dev-scripts/test/sound-margins.test.ts",
-];
+const NARRATION_TESTS = ["packages/dev-scripts/test/sound-margins.test.ts"];
 const EXCLUDE = ["**/node_modules/**", "packages/web-tests/**", "**/dist/**", "**/.claude/**"];
-
-/** An import with `?raw` is the text of its file, as in the app's Vite build: the app imports the
- * source of aula's mark so (`aula-engine/mark.svg?raw`, #1532). Before `aulaFiles()`, which
- * would make it an `Asset`. */
-function rawText(): Plugin {
-  return {
-    name: "raw-text",
-    enforce: "pre",
-    load(id) {
-      const [file, query] = id.split("?");
-      return query === "raw" && file != null ? `export default ${JSON.stringify(readFileSync(file, "utf8"))};` : null;
-    },
-  };
-}
 
 /** An import of a file that a scene loads (`import logo from "./logo.svg"`) is its `Asset`, as in the
  * program (`assetModule`). */
@@ -116,7 +100,7 @@ export function testsIn(folder?: string): ViteUserConfig {
   return defineConfig({
     // The workspace root, also when Vitest runs in a package folder.
     root: import.meta.dirname,
-    plugins: [rawText(), aulaFiles()],
+    plugins: [aulaFiles()],
     // The packages that aula provides to the videos: a fixture has the engine of the test.
     resolve: {
       alias: [
@@ -130,7 +114,10 @@ export function testsIn(folder?: string): ViteUserConfig {
       env: { XDG_CONFIG_HOME: "/nonexistent" },
       tags: [
         { name: "program", description: "Starts aula as a program (packages/aula-cli/test/program.ts)." },
-        { name: "rust", description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts)." },
+        {
+          name: "rust",
+          description: "Runs a binary of crates/ with cargo (packages/dev-scripts/test/draw-frames.ts).",
+        },
       ],
       // A test or a hook that hangs fails with its name in the log. A slow test sets its own, larger
       // timeout.

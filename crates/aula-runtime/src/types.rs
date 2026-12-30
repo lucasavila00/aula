@@ -11,16 +11,16 @@
 //! change (`Base`). Each run makes its own program from its files. So a run sees each change of a file, a link or a package.
 
 pub mod client;
+pub mod found;
 pub mod questions;
 mod reader;
-pub mod verdict;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_diagnostic::{Diagnostic, Location};
+use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_site::modules::is_code_file;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -177,7 +177,7 @@ impl Check {
     }
 
     /// The type errors of the files of the command. None when the types are correct.
-    pub fn errors(&mut self) -> Result<Vec<Diagnostic>, String> {
+    pub fn findings(&mut self) -> Result<Vec<Diagnostic>, String> {
         let project = Arc::clone(&self.project);
         let graph = &project.graph;
         // V8 has the error of a chapter that does not load, and the other ones go on.
@@ -197,13 +197,13 @@ impl Check {
             &json!({ "snapshot": program.snapshot, "project": program.handle }),
         )?;
         own.retain(|(path, _)| known.contains(path));
-        let mut errors = self.errors_of(&program, &own)?;
+        let mut found = self.findings_of(&program, &own)?;
         let _: Value = self.ask("release", &json!({ "snapshot": program.snapshot }))?;
         let _: Value =
             self.ask("releaseModuleResolver", &json!({ "resolver": program.resolver }))?;
-        // Each file has its errors together, in the order of its lines.
-        errors.sort_by(|a, b| a.location.cmp(&b.location));
-        Ok(errors.into_iter().map(|one| self.project.named(one)).collect())
+        // Each file has its findings together, in the order of its lines.
+        found.sort_by(|a, b| a.location.cmp(&b.location));
+        Ok(found.into_iter().map(|one| self.project.named(one)).collect())
     }
 
     /// What the imports of the files `own` name: TypeScript finds only the packages of aula by itself. An import with an
@@ -260,19 +260,23 @@ impl Check {
         Ok(Project { snapshot: made["snapshot"].clone(), handle, resolver })
     }
 
-    /// The errors of `sources`.
-    fn errors_of(
+    /// The errors of `sources`, each one as a warning: the code runs with it.
+    fn findings_of(
         &mut self,
         project: &Project,
         sources: &[Source],
     ) -> Result<Vec<Diagnostic>, String> {
-        let mut errors = Vec::new();
+        let mut found = Vec::new();
+        // The code that runs has the error of each import in it.
+        let runs = self.project.graph.reach(&self.project.start, Reach::Runs);
         // The text of each import that has an error of aula. TypeScript has more errors there.
         let mut wrong: HashMap<&str, Vec<(Place, Place)>> = HashMap::new();
         for (path, file) in sources {
             for one in &file.imports {
                 if let Some(problem) = self.project.graph.problem(&file.id, one) {
-                    errors.push(problem);
+                    if !(one.written.runs && runs.contains(&file.id)) {
+                        found.push(Diagnostic { severity: Severity::Warning, ..problem });
+                    }
                     wrong.entry(path).or_default().push(one.written.span);
                 }
             }
@@ -280,7 +284,7 @@ impl Check {
         let checked: Vec<&str> =
             sources.iter().map(|(path, _)| &**path).filter(|path| is_checked(path)).collect();
         if checked.is_empty() {
-            return Ok(errors);
+            return Ok(found);
         }
         let ask = json!({
             "snapshot": project.snapshot,
@@ -301,13 +305,13 @@ impl Check {
             let place = Location::new(file.id.as_str(), at.0, at.1);
             let mut lines = Vec::new();
             one.message.add_to(&mut lines, 0);
-            errors.push(
-                Diagnostic::error(self.shown(&lines.join("\n")))
+            found.push(
+                Diagnostic::warning(self.shown(&lines.join("\n")))
                     .code(format!("TS{}", one.code))
                     .at(place),
             );
         }
-        Ok(errors)
+        Ok(found)
     }
 
     /// `text` as aula shows it. `typeof import("…")` has the path of a module: from the project, or the name of the

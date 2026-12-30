@@ -78,7 +78,7 @@ aula finds the files with [oxc_resolver](https://github.com/oxc-project/oxc-reso
 | A package with no `exports` and no `main` | An error |
 | A file that `exports` does not list | An error |
 | `./shapes` for `./shapes.js`, in a package | An error |
-| CommonJS (`require`), a module of Node (`node:fs`), CSS, also with `import type` | An error |
+| CommonJS (`require`), a module of Node (`node:fs`), CSS | An error. With `import type`, a [type error](./cli.md#the-types) |
 
 ## `console`
 
@@ -86,7 +86,6 @@ Use `console` to look at a value while you write a chapter. `console.log` and `c
 
 - An object prints as JSON. A `Map` or a `Set` prints as `{}`: write `console.log([...map])`.
 - A line can print more than one time, because aula calls `timeline` more than one time.
-- Nothing prints when the types have an error.
 - With `--json`, use `console.error`. The text of `console.log` is on stdout, together with the JSON.
 
 ## What is not there
@@ -101,14 +100,15 @@ Use `console` to look at a value while you write a chapter. `console.log` and `c
 | `performance` | The narration is the clock ([Timing on spoken words](./chapters.md#timing-on-spoken-words)) |
 | `crypto`, `WebAssembly` | Nothing. Write the code in TypeScript. |
 
-The check of the types refuses these names, and also what is newer than ES2024:
+Each of these names is a [type error](./cli.md#the-types), and also what is newer than ES2024. The code stops when it uses the name:
 
 ```text
 double-the-side.ts
   12:5 error[TS2304]: Cannot find name 'fetch'.
+  12:5 error[reference-error]: fetch is not defined
 ```
 
-For some names, the message continues: it tells you to change the `tsconfig.json` or to install types. Do not do that: aula does not read that file, and the name is still not there when the code runs. In a JavaScript file, which has no check of the types, the error is `fetch is not defined`.
+For some names, the message continues: it tells you to change the `tsconfig.json` or to install types. Do not do that: aula does not read that file, and the name is still not there when the code runs. A JavaScript file has no check of the types, so it gives only `fetch is not defined`.
 
 The check of the types does not find these, and the error comes when the code runs: `eval`, `new Function`, `SharedArrayBuffer` and `Atomics`.
 

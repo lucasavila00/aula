@@ -2,7 +2,6 @@
 // machine in place of an aula-cloud install and of its speech server.
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { setTimeout } from "node:timers/promises";
 
 import { expect, test } from "vitest";
 
@@ -265,24 +264,18 @@ test(
 );
 
 test(
-  "a build with an error in a type stores the speech that it asked for, and the next build does not ask again",
+  "a build asks for speech while the check of the types works, and a type error is its warning",
   { tags: ["program"], timeout: 20_000 },
   async () => {
     await using made = await wrongChapter();
     await using late = await withLateTypes();
     await fs.writeFile(made.chapter, `${made.right}\nexport const wrong: string = 1;\n`);
-    const { promise, resolve } = Promise.withResolvers<void>();
-    made.server.speaks = promise;
     const build = made.build(late.program);
-    // The error comes while the requests run.
     await expect.poll(() => made.server.spoken(), { timeout: 5000 }).toBeGreaterThan(0);
     await fs.writeFile(late.go, "");
-    await setTimeout(1000);
-    resolve();
-    const failed = await build;
-    expect(failed).toMatchObject({ code: 0, result: "failed" });
-    expect(failed.stderr).toContain("error[TS2322]");
-    await made.asksOnce(failed);
+    const built = await build;
+    expect(built).toMatchObject({ code: 0, result: "built" });
+    expect(built.stdout).toContain("warning[TS2322]");
   },
 );
 

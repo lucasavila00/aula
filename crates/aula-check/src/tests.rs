@@ -583,7 +583,7 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
         chapter(1, vec![error("first")]),
         chapter(2, vec![error("second")]),
     ]);
-    let end = preview_end("v", vec![], checked, HashMap::new(), vec![]).unwrap();
+    let end = preview_end("v", vec![], vec![], checked, HashMap::new(), vec![]).unwrap();
     assert!(!end.ok);
     assert!(!end.lines.is_empty());
     assert_eq!(
@@ -595,6 +595,7 @@ fn the_end_of_a_preview_orders_its_chapters_and_stops_on_an_error() {
 
     let end = preview_end(
         "v",
+        vec![],
         vec![],
         check(vec![chapter(0, vec![]), chapter(1, vec![])]),
         HashMap::new(),
@@ -813,7 +814,8 @@ fn an_embed_has_its_clip_and_the_name_of_its_still() {
 fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
     let chapter = |name| chapter_of(name, sample_text(), &[], Some(measured()));
     let video = check(vec![chapter("01-a"), chapter("02-b")], vec![]);
-    let json: serde_json::Value = serde_json::from_str(&timeline_json(&video)).unwrap();
+    let json: serde_json::Value =
+        serde_json::from_str(&timeline_end(video, vec![], true).lines[0]).unwrap();
     assert_eq!(json["chapters"][1]["ambientMotion"], "drift");
     assert_eq!(json["chapters"][1]["pace"]["longestParagraph"]["place"]["line"], 4);
     // The sums of the chapters.
@@ -827,6 +829,7 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let run = |warnings_are_errors, json| CheckRun {
         label: "videos".into(),
         local_ids: vec!["v".into(), "w".into()],
+        types: vec![finding(Severity::Warning, "TS2322", "a type", None)],
         videos: vec![
             VideoOutcome::Checked { model: Box::new(check(vec![], vec![])) },
             VideoOutcome::Failed { local_id: "w".into(), findings: vec![warning("stopped", 3)] },
@@ -839,11 +842,11 @@ fn a_run_has_the_outcomes_of_its_videos_in_their_order() {
     let text = end(run(false, false));
     assert!(!text.ok);
     assert_eq!(text.lines.last().unwrap(), "next: aula timeline --video w");
-    assert!(text.lines.contains(&"videos: 2 videos, 0 errors, 2 warnings, 0 notes".into()));
+    assert!(text.lines.contains(&"videos: 2 videos, 0 errors, 3 warnings, 0 notes".into()));
     let json = end(run(true, true));
     let json: serde_json::Value = serde_json::from_str(&json.lines.join("\n")).unwrap();
-    assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &2.into()));
+    assert_eq!((&json["name"], &json["errors"]), (&"videos".into(), &3.into()));
     let found = json["findings"].as_array().unwrap().iter();
     let found: Vec<_> = found.map(|one| (one["localId"].as_str(), one["code"].as_str())).collect();
-    assert_eq!(found, [(Some("w"), Some("test")), (None, Some("music"))]);
+    assert_eq!(found, [(None, Some("TS2322")), (Some("w"), Some("test")), (None, Some("music"))]);
 }

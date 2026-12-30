@@ -221,14 +221,9 @@ impl Player {
         &self.pictures
     }
 
-    /// Frames per second.
-    pub fn fps(&self) -> f64 {
-        aula_stage::chapter::FPS
-    }
-
     /// Number of frames.
     pub fn frames(&self) -> usize {
-        (self.sampler.scene().seconds() * aula_stage::chapter::FPS).round() as usize
+        self.sampler.scene().frames()
     }
 
     /// Renders frame `frame` and returns its RGBA pixels (opaque: the scene clears the frame).
@@ -302,7 +297,7 @@ impl Player {
     }
 
     /// Renders frame `frame` as a review still: the picture of [`Player::png`], with (when
-    /// `guides`) the safe area ([`aula_stage::ambient_motion::SAFE_AREA`]) drawn over it as a thin
+    /// `guides`) the safe area ([`aula_mobject::SAFE_AREA`]) drawn over it as a thin
     /// dashed line, with its bottom edge at the top of the notice band, always reserved, and the
     /// top of the caption band as a second amber dashed line. Without `guides` it is the frame as
     /// the player and the export show it. With `clip`, its picture or its card shows in place of the
@@ -366,7 +361,7 @@ const CAPTION_GUIDE: [f32; 4] = [1.0, 0.72, 0.2, 0.85];
 /// ([`aula_mobject::CAPTION_BAND`], y −2) as a second dashed horizontal line, from the left edge
 /// to the right edge of the safe-area guide, in amber.
 fn guide(context: &mut RenderContext, w: f64, h: f64) {
-    let [hx, hy] = aula_stage::ambient_motion::SAFE_AREA.half();
+    let [hx, hy] = aula_mobject::SAFE_AREA.half();
     let per_unit = w / aula_mobject::FRAME_WIDTH;
     let (left, right) = (w / 2.0 - hx * per_unit, w / 2.0 + hx * per_unit);
     let (top, bottom) =
@@ -472,8 +467,7 @@ fn draw<'a>(
     over: impl FnOnce(&mut RenderContext),
 ) -> &'a [u8] {
     pictures.prepare(&sampler.scene(), scale(transform));
-    let seconds = f64::from(frame) / aula_stage::chapter::FPS;
-    sampler.frame(seconds, seconds, behind);
+    sampler.nth_frame(frame, behind);
     let scene: SceneView = sampler.scene();
     let commands = sampler.last();
     let (c, geometry) = (commands.commands, commands.geometry);
@@ -695,7 +689,7 @@ mod tests {
         let at = |p: &vello_cpu::Pixmap, x: usize, y: usize| {
             p.data_as_u8_slice()[(y * w + x) * 4..(y * w + x) * 4 + 3].to_vec()
         };
-        let [hx, hy] = aula_stage::ambient_motion::SAFE_AREA.half();
+        let [hx, hy] = aula_mobject::SAFE_AREA.half();
         let per_unit = w as f64 / aula_mobject::FRAME_WIDTH;
         let left = (w as f64 / 2.0 - hx * per_unit).floor() as usize;
         let top = (h as f64 / 2.0 - hy * per_unit).floor() as usize;

@@ -11,7 +11,6 @@ import {
   type Lexicon,
   AulaError,
   fault,
-  PAGE_TOKENS,
   runUserCode,
   TRACKS,
 } from "aula-engine";
@@ -165,7 +164,7 @@ export type ThemePart = {
 export const theme: Theme = {
   rules: {},
   picture: {
-    background: PAGE_TOKENS.dark["--aula-stage"],
+    background: "#0F1318",
     ink: "#FFFFFF",
     heading: "#ECE7DC",
     accent: "#E9B04A",

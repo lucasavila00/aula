@@ -5,8 +5,8 @@
 // 360px and a desktop.
 import type { Preview } from "@storybook/react-vite";
 
-import { PAGE_STYLE } from "aula-engine";
 import { KUMO_BODY } from "aula-ui/kumo";
+import { PAGE_STYLE } from "aula-ui/page-tokens";
 
 const style = document.createElement("style");
 style.textContent = PAGE_STYLE;

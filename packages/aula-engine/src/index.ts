@@ -19,8 +19,6 @@ export { READING_FORM, badReadings, readingProblem } from "./lexicon.ts";
 export { Lazy } from "./lazy.ts";
 export { once, memoryStorage } from "./run-storage.ts";
 export { getEngine, getEngineMemoized } from "./load.ts";
-export { faviconHref, faviconLink, inlineMark } from "./mark.ts";
-export { PAGE_STYLE, PAGE_STYLE_MEDIA, PAGE_TOKENS } from "./page-tokens.ts";
 export {
   FPS,
   stackHost,

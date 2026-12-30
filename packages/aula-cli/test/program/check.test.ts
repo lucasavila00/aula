@@ -7,10 +7,8 @@ import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "../aula-json.ts";
-import { aula, cachesWith, NO_PROGRAMS, ownDaemon, ROOT, said, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
-
-const newCache = await cachesWith("en");
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
@@ -260,8 +258,18 @@ test(
   },
 );
 
+/** `CHAPTER` with the id `id`. */
+const named = (id: string): string => CHAPTER.replace('id: "one"', `id: "${id}"`);
+
+/** The line of each finding in the text `text`. */
+const places = (text: string): string[] => text.match(/^ +\d+:\d+ .*$/gm) ?? [];
+
+/** A chapter that shows what the function `name` of `shared.ts` makes. */
+const using = (name: string): string =>
+  `import { ${name} } from "./shared.ts";\n${named(name).replace("m.Square()", `${name}()`)}`;
+
 test(
-  "a type error of an imported file stops check and build at its line",
+  "a type error of an imported file is an error of check and a warning of build, at its line",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
@@ -273,11 +281,11 @@ test(
         'import { size } from "a-kit";\nimport { side } from "./local-kit/side.ts";\nexport const used = [size, side];\nexport default {};\n',
       // aula does not read it.
       "tsconfig.json": '{ "compilerOptions": { "strict": false, "noCheck": true } }',
-      "no-metaphor.ts": CHAPTER.replace('  metaphor: "a square",\n', ""),
-      "option.ts": CHAPTER.replace("m.Square()", "m.Square({ sideLenght: 2 })"),
-      "name.ts": CHAPTER.replace("m.Square()", "m.Sqare()"),
+      "no-metaphor.ts": named("no-metaphor").replace('  metaphor: "a square",\n', ""),
+      "option.ts": named("option").replace("m.Square()", "m.Square({ sideLenght: 2 })"),
+      "name.ts": named("name").replace("m.Square()", "m.Sqare()"),
       // Its import has no file, so aula does not check its types.
-      "no-file.ts": `import { gone } from "./gone.ts";\nexport const text: string = 1;\nexport const used = gone;\n${CHAPTER}`,
+      "no-file.ts": `import { gone } from "./gone.ts";\nexport const text: string = 1;\nexport const used = gone;\n${named("no-file")}`,
       // No video imports it.
       "not-imported.ts": "export const text: string = 1;\n",
       "node_modules/a-kit/package.json": '{ "name": "a-kit", "type": "module", "exports": "./size.ts" }',
@@ -293,6 +301,19 @@ test(
         2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
+      no-metaphor.ts
+        2:16 error[api-error]: AulaChapter: the chapter has no metaphor
+             fix: give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"
+      option.ts
+        11:9 warning[test-warning]: a warning of a move
+      name.ts
+        12:25 error[type-error]: m.Sqare is not a function
+      no-file.ts
+        1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
+             fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+      one: 3 errors, 1 warning, 0 notes
+      project: 1 video, 7 errors, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check --video one
       exit 1
       "
     `);
@@ -305,10 +326,26 @@ test(
         2:28 error[TS2741]: Property 'metaphor' is missing in type '{ id: string; heading: SayTimelineItem; ambientMotion: "off"; timeline: () => TimelineItem[]; }' but required in type 'AulaChapterFields'.
       option.ts
         12:34 error[TS2561]: Object literal may only specify known properties, but 'sideLenght' does not exist in type 'Omit<RectangleOptions, "height" | "width"> & { sideLength?: number | null | undefined; }'. Did you mean to write 'sideLength'?
+      no-metaphor.ts
+        2:16 error[api-error]: AulaChapter: the chapter has no metaphor
+             fix: give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"
+      option.ts
+        11:9 warning[test-warning]: a warning of a move
+      name.ts
+        12:25 error[type-error]: m.Sqare is not a function
+      no-file.ts
+        1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
+             fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+      one: 3 errors, 1 warning, 0 notes
+      project: 1 video, 6 errors, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check --video one
       exit 1
       "
     `);
-    expect(said(await typed.run(["build", typed.out]))).toBe(checked);
+    // `build` has the same findings, with the types as warnings.
+    const built = said(await typed.run(["build", typed.out]));
+    expect(built).toContain("name.ts\n  12:25 warning[TS2551]: ");
+    expect(places(built)).toEqual(places(checked.replaceAll("error[TS", "warning[TS")));
     expect(said(await typed.run(["check", "--video", "one", "4"]))).toMatchInlineSnapshot(`
       "no-file.ts
         1:22 error[import-missing]: no file "./gone.ts" (looked for gone.ts)
@@ -320,27 +357,39 @@ test(
       "
     `);
     await using cloud = await startCloud();
-    const { json, stderr } = await buildCloud(cloud, typed);
-    // The output has the errors also when `build.json` has them.
-    expect(checked).toContain(stderr);
-    expect(stderr).toContain("error[TS2551]: Property 'Sqare' does not exist");
-    expect({ result: json?.result, error: json?.result === "failed" ? json.errors[0] : null }).toMatchInlineSnapshot(`
+    const { json, stdout } = await buildCloud(cloud, typed);
+    // The output has the findings also when `build.json` has them.
+    expect(stdout).toContain("warning[TS2551]: Property 'Sqare' does not exist");
+    expect({
+      result: json?.result,
+      error: json?.result === "failed" ? json.errors[0] : null,
+      warning: json?.warnings[0],
+    }).toMatchInlineSnapshot(`
       {
         "error": {
+          "chapterNumber": 1,
+          "file": "no-metaphor.ts",
+          "fix": "give the chapter a metaphor: metaphor: "the one picture that the chapter is built on"",
+          "line": 2,
+          "message": "AulaChapter: the chapter has no metaphor",
+          "rule": "api-error",
+          "video": "one",
+        },
+        "result": "failed",
+        "warning": {
           "file": "name.ts",
           "line": 12,
           "message": "Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?",
           "rule": "TS2551",
         },
-        "result": "failed",
       }
     `);
 
     // An import that aula refuses has the same error in each command.
     await typed.write({
-      "name.ts": CHAPTER,
-      "no-metaphor.ts": CHAPTER,
-      "option.ts": CHAPTER,
+      "name.ts": named("name"),
+      "no-metaphor.ts": named("no-metaphor"),
+      "option.ts": named("option"),
       "local-kit/side.ts": "export const load = (name: string) => import(`./${name}.ts`);\nexport const side = 1;\n",
     });
     const refused = said(await typed.run(["check"]));
@@ -356,7 +405,115 @@ test(
 );
 
 test(
-  "a type error of the theme is before the error of its code, and before a command of the title card",
+  "a shared file with a broken function stops only the chapter that calls it, and check blocks on its type error",
+  { tags: ["program"], timeout: 10_000 },
+  async () => {
+    const files = {
+      "theme.ts": NO_THEME,
+      "shared.ts":
+        'import { m } from "@beff/aula";\nexport const road = () => m.Square();\nexport const bridge = () => m.Sqare();\n',
+      "road.ts": using("road"),
+      "next-road.ts": using("road").replace('id: "road"', 'id: "next-road"'),
+      "bridge.ts": using("bridge"),
+    };
+    const videos = { one: videoIn(".", "road.ts", "next-road.ts", "bridge.ts") };
+    await using shared = await writtenProject({ "aula.json": aulaJson(videos, {}), ...files });
+    const run = async (command: string, ...args: string[]): Promise<string> =>
+      said(await shared.run([command, ...args.slice(0, -1), "--video", "one", ...args.slice(-1)]));
+    expect(await run("check", "1")).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      road.ts
+        12:9 warning[test-warning]: a warning of a move
+      one: 0 errors, 1 warning, 0 notes
+      project: 1 video, 1 error, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    expect(await run("check", "3")).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      bridge.ts
+        13:23 error[type-error]: m.Sqare is not a function
+      one: 1 error, 0 warnings, 0 notes
+      project: 1 video, 2 errors, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    // One time, with three chapters that import the file.
+    expect(said(await shared.run(["check"]))).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      road.ts
+        12:9 warning[test-warning]: a warning of a move
+      next-road.ts
+        12:9 warning[test-warning]: a warning of a move
+      bridge.ts
+        13:23 error[type-error]: m.Sqare is not a function
+      one: 1 error, 2 warnings, 0 notes
+      project: 1 video, 2 errors, 2 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
+      "
+    `);
+    expect(await run("preview", shared.out, "1")).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      <out>/road: stills/sheet-00.png, motion/sheet-00.png
+      one: 0 errors, 2 warnings, 0 open moves, 0 notes
+      exit 0
+      "
+    `);
+    expect(await run("preview", shared.out, "3")).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      bridge.ts
+        13:23 error[type-error]: m.Sqare is not a function
+      one: 1 error, 1 warning, 0 open moves, 0 notes
+      exit 1
+      "
+    `);
+    expect(await run("timeline", "3")).toMatchInlineSnapshot(`
+      "shared.ts
+        3:31 warning[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+      # The video one
+
+      ## bridge
+      Metaphor: a square
+      Ambient motion: off
+      One  bridge.ts
+          9       - paragraph
+         10       -   say  Vello draws a square.
+         11       -   show a square fades in (25%)
+                    13:23 error[type-error]: m.Sqare is not a function
+
+      one: 1 error, 1 warning, 0 open moves, 0 notes
+      exit 1
+      "
+    `);
+
+    // The level is that of the command, also after another command with the same files.
+    const works = { one: videoIn(".", "road.ts", "next-road.ts") };
+    await shared.write({ "aula.json": aulaJson(works, {}) });
+    const all = async (command: string, ...args: string[]): Promise<string> =>
+      said(await shared.run([command, ...args]));
+    const error = /^shared\.ts\n {2}3:31 error\[TS2551\][^]*1 error, 2 warnings, 0 notes\n[^]*\nexit 1\n$/;
+    const warning = /^shared\.ts\n {2}3:31 warning\[TS2551\][^]*0 errors, 3 warnings, 0 notes\n[^]*exit 0\n$/;
+    expect(await all("check")).toMatch(error);
+    expect(await all("build", shared.out)).toMatch(warning);
+    expect(await all("check")).toMatch(error);
+
+    // `warningsAreErrors` makes it an error of `build`, and not of `timeline`.
+    await shared.write({ "aula.json": aulaJson(works, { warningsAreErrors: true }) });
+    expect(await all("build", shared.out)).toMatch(/error\[TS2551\][^]*\nexit 1\n$/);
+    expect(await run("timeline", "1")).toMatch(/warning\[TS2551\][^]*\nexit 0\n$/);
+  },
+);
+
+test(
+  "a type error of the theme is above the error of its code, and a command of the title card shows it",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     await using typed = await writtenProject({
@@ -367,6 +524,7 @@ test(
     expect(said(await typed.run(["check"]))).toMatchInlineSnapshot(`
       "theme.ts
         2:3 error[TS2551]: Property 'Sqare' does not exist on type 'typeof import("@beff/aula")'. Did you mean 'Square'?
+        2:3 error[type-error]: m.Sqare is not a function
       exit 1
       "
     `);
@@ -375,6 +533,8 @@ test(
     expect(said(await typed.run(["check", "--video", "one", "0"]))).toMatchInlineSnapshot(`
       "theme.ts
         1:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      project: 1 video, 1 error, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
       exit 1
       "
     `);
@@ -429,52 +589,21 @@ test(
     const { code, stdout, stderr } = await typed.run(["check", "--video", "one", "1"]);
     expect({ code, stderr }).toEqual({ code: 0, stderr: "a warning\n" });
     expect(stdout).toMatch(/^the module\none\/chapter[^]*one: 0 errors/);
-    // A type error of the command: only that shows.
+    // A type error of the command.
     await typed.write({ "one/theme.ts": `${prints}${wrong}` });
     expect(said(await typed.run(["check", "--video", "one", "1"]))).toMatchInlineSnapshot(`
-      "one/theme.ts
+      "the module
+      one/theme.ts
         5:14 error[TS2322]: Type 'string' is not assignable to type 'number'.
+      one/chapter.ts
+        11:9 warning[test-warning]: a warning of a move
+      one: 0 errors, 1 warning, 0 notes
+      project: 1 video, 1 error, 1 warning, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      a warning
       exit 1
       "
     `);
-  },
-);
-
-test(
-  "a chapter with a type error prints nothing, also when it never ends, and the command saves nothing",
-  { tags: ["program"], timeout: 10_000 },
-  async () => {
-    await using typed = await writtenProject({
-      "aula.json": aulaJson(ONE, {}),
-      "theme.ts": NO_THEME,
-      "chapter.ts": `console.log("the chapter runs");\nwhile (true) {}\n${CHAPTER}export const text: string = 1;\n`,
-    });
-    await using daemon = await ownDaemon();
-    const AULA_CACHE = await newCache(typed.at("cache"));
-    const TMPDIR = typed.at("temporary");
-    await fs.mkdir(TMPDIR);
-    const kept = await fs.readdir(AULA_CACHE);
-    const one = ["--video", "one"];
-    const commands = [
-      ["check"],
-      ["timeline", ...one],
-      ["preview", typed.out, ...one],
-      ["export", path.join(typed.out, "a.mp4"), ...one],
-    ];
-    for (const args of commands) {
-      const { files, ...ran } = await aula(args, {
-        cwd: typed.cwd,
-        out: typed.out,
-        input: "",
-        env: { ...NO_PROGRAMS, ...daemon.env, AULA_CACHE, TMPDIR },
-      });
-      expect({ code: ran.code, stdout: ran.stdout, files: files.size }).toEqual({ code: 1, stdout: "", files: 0 });
-      expect(ran.stderr).toMatch(
-        /^chapter\.ts\n {2}\d+:14 error\[TS2322\]: Type 'number' is not assignable to type 'string'\.\n$/,
-      );
-      expect(await fs.readdir(TMPDIR)).toEqual([]);
-      expect(await fs.readdir(AULA_CACHE)).toEqual(kept);
-    }
   },
 );
 
@@ -509,8 +638,8 @@ test(
     });
     expect(said(await project.run(["check"]))).toContain("one: 0 errors");
     await project.write({ "chapter.ts": chapterWith(gone) });
-    const { stderr } = await project.run(["check"]);
-    const refused = [...stderr.matchAll(/error\[TS\d+\]: Cannot find name '(\w+)'/g)].map((match) => match[1]);
+    const { stdout } = await project.run(["check"]);
+    const refused = [...stdout.matchAll(/error\[TS\d+\]: Cannot find name '(\w+)'/g)].map((match) => match[1]);
     expect(refused).toEqual(gone);
   },
 );
