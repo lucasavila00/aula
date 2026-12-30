@@ -228,25 +228,23 @@ export const issuePrompt = (
 };
 
 /** What the comment of the prompt is on. */
-function onWhat(place: Comment["place"], revision: number | null | undefined): string {
+function onWhat(place: Comment["place"]): string {
   if (place == null) return "on the whole draft";
   const sentence = `on the sentence ${quoted(place.paragraph)} of the video ${quoted(place.title)}`;
-  if (place.says == null || revision == null || place.says.kind === "same") return sentence;
+  if (place.says == null || place.says.kind === "same") return sentence;
   const now = place.says.kind === "gone" ? "does not say any more" : `says as ${quoted(place.says.text)}`;
-  return `${sentence}, which revision ${String(revision)} ${now}`;
+  return `${sentence}, which revision ${String(place.says.revision)} ${now}`;
 }
 
 /** The prompt about an open comment on a draft. */
 export const commentPrompt = (
   { org, address, branch }: Pick<BranchProps, "org" | "address" | "branch">,
   { id, text, place }: Comment,
-  /** The number of the revision that the page shows. */
-  revision: number | null | undefined,
 ): PromptText => ({
   title: "Ask your agent about this comment",
   text: [
     `In the aula-cloud project with the address ${org}/${address}, do what the comment ${id} on the draft ${branch} asks.`,
-    `The comment is ${quoted(text)}, ${onWhat(place, revision)}.`,
+    `The comment is ${quoted(text)}, ${onWhat(place)}.`,
     "Read its answers with the tool comments. Correct the draft and push.",
     "Then close the comment with the tool answer, with the commit that you pushed.",
     "If you cannot do it, answer the comment and tell me.",

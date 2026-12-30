@@ -1714,8 +1714,12 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     assert_eq!((&comment["text"], &comment["revision"]), (&json!("Is it 110?"), &json!(1)));
     let says = |seconds: f64, revision: i64| {
         let link = format!("{}?at=two.1", link(revision));
-        json!({ "kind": "same", "chapter": "two", "number": 1, "seconds": seconds, "link": link })
+        json!({ "revision": revision, "kind": "same", "chapter": "two", "number": 1, "seconds": seconds,
+            "link": link })
     };
+    // A new comment on the page is about revision 1: it is the one that the page shows.
+    let page = install.page(PAGE).await.1;
+    assert_eq!(json!([page["commit"], page["commentCommit"]]), json!([second, first]));
     // Revision 2 is not ready: the page and the tool compare with revision 1.
     assert_eq!(comment["place"], place(says(7.5, 1)));
     assert_eq!(on_page(&video(1)).await, comment);
@@ -1744,8 +1748,8 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     let (kind, says) = (on_page(PAGE).await["place"]["says"].take(), of_agent(json!(null)).await);
     assert_eq!(kind, says["place"]["says"]);
     assert_eq!(
-        json!([kind["kind"], kind["text"], kind["seconds"]]),
-        json!(["changed", "It is 110.", 7.5])
+        json!([kind["revision"], kind["kind"], kind["text"], kind["seconds"]]),
+        json!([2, "changed", "It is 110.", 7.5])
     );
     // The page of revision 1 says what that revision says.
     assert_eq!(on_page(&video(1)).await, comment);
@@ -1753,8 +1757,11 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     // Revision 3 does not say it, and the comment still stops the publish.
     let third = install.commit("ana/edit", "third").await;
     install.passed("ana/edit", &third, day, json!([chapter("one", "Hello.")])).await;
-    assert_eq!(on_page(PAGE).await["place"], place(json!({ "kind": "gone" })));
-    assert_eq!(of_agent(json!(null)).await["place"], place(json!({ "kind": "gone" })));
+    assert_eq!(on_page(PAGE).await["place"], place(json!({ "revision": 3, "kind": "gone" })));
+    assert_eq!(
+        of_agent(json!(null)).await["place"],
+        place(json!({ "revision": 3, "kind": "gone" }))
+    );
     let (_, page) = install.page(PAGE).await;
     let why = "the draft has 4 open comments: close each one, then publish";
     assert_eq!(page["notPublishable"], why);
@@ -1766,12 +1773,32 @@ async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched()
     let answers = on_page(PAGE).await["answers"].take();
     assert_eq!(json!([answers[0]["did"], answers[0]["revision"]]), json!(["close", 3]));
 
-    // The page of another video has none of them. Three are open.
-    assert_eq!(below(3).await, (3, json!(1)));
+    // A sentence that is in the video two times: the next revision changes the one of the comment.
+    let twice = async |subject: &str, last: &str| {
+        let commit = install.commit("ana/edit", subject).await;
+        let chapters = [("one", "Hello."), ("two", "It is 100."), ("three", last)];
+        let chapters = chapters.map(|(id, text)| chapter(id, text));
+        install.passed("ana/edit", &commit, day, json!(chapters)).await;
+        commit
+    };
+    let fourth = twice("fourth", "Hello.").await;
+    let last = json!({ "localId": "bonds", "chapter": "three", "number": 1 });
+    assert_eq!(write(&fourth, last).await.0, StatusCode::SEE_OTHER);
+    let says = async || {
+        let comments = install.page(PAGE).await.1["comments"].take();
+        let says = &comments.as_array().unwrap().last().unwrap()["place"]["says"];
+        json!([says["revision"], says["kind"], says["chapter"], says["text"]])
+    };
+    assert_eq!(says().await, json!([4, "same", "three", null]));
+    twice("fifth", "Goodbye.").await;
+    assert_eq!(says().await, json!([5, "changed", "three", "Goodbye."]));
+
+    // The page of another video has none of them. Four are open.
+    assert_eq!(below(3).await, (4, json!(1)));
     install
         .edits_site(&third, |site| "bG9hbnMtbG9hbnMtbG9hbg".clone_into(&mut site.videos[0].link_id))
         .await;
-    assert_eq!(below(3).await, (0, json!(3)));
+    assert_eq!(below(3).await, (0, json!(4)));
 }
 
 /// The agent of Ana writes comments for her, and archives one that was a mistake. It cannot archive a comment

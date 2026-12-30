@@ -57,6 +57,19 @@ impl Sentence {
         let number = usize::try_from(self.number).unwrap_or_default();
         find_paragraph(video, &self.chapter, number, &self.paragraph)
     }
+
+    /// The place in `video` that has the sentence now, and what it says. `before` is the same video in a build that says the
+    /// sentence: the diff of the two says which sentence is in its place, also when the video says the same text two times.
+    /// The same text at another place is the sentence only when the diff has it as removed. `None`: the sentence is gone.
+    fn now(
+        &self,
+        before: Option<&SnapshotVideo>,
+        video: &SnapshotVideo,
+    ) -> Option<(Place, String)> {
+        let instead =
+            before.and_then(|before| paragraph_instead(before, self.find(before)?, video));
+        instead.or_else(|| Some((self.find(video)?, self.paragraph.clone())))
+    }
 }
 
 /// The revision of a draft that a page shows, for what it says in the place of a sentence.
@@ -810,7 +823,11 @@ impl Server {
             .into_iter()
             .map(|row| {
                 let at = videos.iter().position(|video| video.link_id == row.link_id);
-                let place = draft.get(&row.link_id).and_then(|said| row.find(&said.video));
+                let before = base.get(&row.link_id);
+                let now = draft
+                    .get(&row.link_id)
+                    .and_then(|said| row.sentence().now(before, &said.video));
+                let place = now.map(|(place, _)| place);
                 let place = place.map(|Place { chapter, number, .. }| (chapter, number));
                 let (title, says) = (titles.of(&row.link_id), says(&row));
                 ((at.unwrap_or(usize::MAX), place), DraftIssue { title, says, issue: row.issue() })
@@ -831,24 +848,15 @@ impl Server {
     ) -> DraftSays {
         let Some(said) = said else { return DraftSays::Gone };
         let video = &said.video;
-        let at = |place: Place| {
-            let page = self.revision_link(of.project, of.branch, of.revision, &video.id);
-            let chapter = video.chapters[place.chapter].id.clone();
-            let link = video_at(&page, &chapter, Some(place.number));
-            (chapter, place.number, seconds_at(said, of.narrator, place), link)
-        };
-        if let Some(place) = sentence.find(video) {
-            let (chapter, number, seconds, link) = at(place);
-            return DraftSays::Same { chapter, number, seconds, link };
-        }
-        let instead =
-            before.and_then(|before| paragraph_instead(before, sentence.find(before)?, video));
-        match instead {
-            Some((place, text)) => {
-                let (chapter, number, seconds, link) = at(place);
-                DraftSays::Changed { text, chapter, number, seconds, link }
-            }
-            None => DraftSays::Gone,
+        let Some((place, text)) = sentence.now(before, video) else { return DraftSays::Gone };
+        let page = self.revision_link(of.project, of.branch, of.revision, &video.id);
+        let (chapter, number) = (video.chapters[place.chapter].id.clone(), place.number);
+        let link = video_at(&page, &chapter, Some(number));
+        let seconds = seconds_at(said, of.narrator, place);
+        if text == sentence.paragraph {
+            DraftSays::Same { chapter, number, seconds, link }
+        } else {
+            DraftSays::Changed { text, chapter, number, seconds, link }
         }
     }
 

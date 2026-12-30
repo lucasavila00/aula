@@ -114,49 +114,41 @@ function didOf({ did, revision }: CommentAnswer): string | null | undefined {
   return revision == null ? "closed it" : `closed it in revision ${String(revision)}`;
 }
 
-/** What the revision `revision`, which the page shows, says at the place of a comment of the revision `watched`. */
-function sentenceOf(
-  { paragraph, says }: CommentPlace,
-  watched: number,
-  revision: number | null | undefined,
-): FeedbackSentence {
-  const now = `Revision ${String(revision)}`;
+/** What the video says at the place of a comment of the revision `watched`. */
+function sentenceOf({ paragraph, says }: CommentPlace, watched: number): FeedbackSentence {
   if (says?.kind === "changed") {
     return {
       kind: "changed",
       before: { name: `Revision ${String(watched)}`, text: paragraph },
-      after: { name: now, text: says.text },
+      after: { name: `Revision ${String(says.revision)}`, text: says.text },
     };
   }
-  return says?.kind === "gone" ? { kind: "gone", text: paragraph, by: now } : { kind: "says", text: paragraph };
+  return says?.kind === "gone"
+    ? { kind: "gone", text: paragraph, by: `Revision ${String(says.revision)}` }
+    : { kind: "says", text: paragraph };
 }
 
 /** The sentence in the revision that the page shows. Null: the revision does not have it. */
 const inRevision = ({ place }: Comment) => (place?.says == null || place.says.kind === "gone" ? null : place.says);
 
-/** The video and the sentence of a comment. The row plays the revision of the page at the sentence. */
-function placeOf(comment: Comment, revision: number | null | undefined): Feedback["place"] {
-  const { place, revision: watched } = comment;
+/** The video and the sentence of a comment. The row plays the revision of `says` at the sentence. */
+function placeOf(comment: Comment): Feedback["place"] {
+  const { place, revision } = comment;
   if (place == null) return null;
   const at = inRevision(comment);
   return {
     video: { title: place.title, seconds: at?.seconds, href: at?.link },
-    sentence: sentenceOf(place, watched, revision),
+    sentence: sentenceOf(place, revision),
   };
 }
 
 /** The place of a comment in the list below its video. An open one is below the time of its sentence, so the row has the
  * sentence only when the revision of the page does not say it. */
-function placeBelow(
-  comment: Comment,
-  revision: number | null | undefined,
-  byChapter: boolean,
-  video: BelowVideo,
-): Feedback["place"] {
-  const { place, revision: watched } = comment;
+function placeBelow(comment: Comment, byChapter: boolean, video: BelowVideo): Feedback["place"] {
+  const { place, revision } = comment;
   if (place == null || (byChapter && place.says?.kind === "same")) return null;
   return {
-    sentence: sentenceOf(place, watched, revision),
+    sentence: sentenceOf(place, revision),
     goTo: byChapter ? null : goToOf(inRevision(comment), video),
   };
 }
@@ -196,15 +188,15 @@ function OtherComments({
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { org, address, branch, commit, state, comments, takesComment },
-  revision,
+  draft: { org, address, branch, commentCommit, state, comments, takesComment },
   below,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commit" | "state" | "comments" | "takesComment">;
-  /** The number of the revision that the page shows. Null: no revision is ready. */
-  readonly revision: number | null | undefined;
+  readonly draft: Pick<
+    BranchProps,
+    "org" | "address" | "branch" | "commentCommit" | "state" | "comments" | "takesComment"
+  >;
   /** On the page of a video of the draft: `comments` has only those on the video, and the speech balloon of the video writes
    * one. */
   readonly below?:
@@ -217,6 +209,8 @@ export function DraftComments({
     | undefined;
 }) {
   const [starting, setStarting] = useState(false);
+  /** The commit of the page when the dialog opened: a new revision can come while the person writes. */
+  const [watched, setWatched] = useState(commentCommit);
   const {
     search,
     value: view,
@@ -233,7 +227,7 @@ export function DraftComments({
   const prompt = usePromptDialog(capabilities);
   const { words } = search;
   const placeIn = (comment: Comment): Feedback["place"] =>
-    below == null ? placeOf(comment, revision) : placeBelow(comment, revision, comment.open, below.video);
+    below == null ? placeOf(comment) : placeBelow(comment, comment.open, below.video);
   const found = comments
     .filter((comment) => {
       const said = [comment, ...comment.answers].flatMap(({ text, person }) => [text, person]);
@@ -260,7 +254,7 @@ export function DraftComments({
     });
     const askAgent = {
       name: "Ask agent",
-      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment, revision)),
+      onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment)),
     };
     return {
       name: `the comment of ${comment.person}`,
@@ -301,7 +295,14 @@ export function DraftComments({
       >
         {below?.video.way.button}
         {takesComment && below == null && (
-          <Button ref={start} variant="secondary" onClick={() => setStarting(true)}>
+          <Button
+            ref={start}
+            variant="secondary"
+            onClick={() => {
+              setWatched(commentCommit);
+              setStarting(true);
+            }}
+          >
             New comment
           </Button>
         )}
@@ -324,7 +325,8 @@ export function DraftComments({
           video={below.video}
           // The oldest first, as the issues of one sentence.
           rows={shown.toReversed().map((comment) => ({ item: itemOf(comment), at: inRevision(comment) }))}
-          lost={`Not in revision ${String(revision)}`}
+          // All of them are compared with the revision of the page.
+          lost={`Not in revision ${String(shown[0]?.place?.says?.revision)}`}
         />
       ) : (
         <FeedbackList capabilities={capabilities} codeMode={codeMode} words={words} items={shown.map(itemOf)} />
@@ -333,7 +335,7 @@ export function DraftComments({
       {dialog}
       <NewCommentDialog
         capabilities={capabilities}
-        draft={{ org, address, branch, commit }}
+        draft={{ org, address, branch, commit: watched }}
         open={starting}
         onOpenChange={setStarting}
       />

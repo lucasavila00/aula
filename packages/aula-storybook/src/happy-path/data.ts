@@ -419,6 +419,7 @@ export const draft = draftWith(changesOfDraft, {
   name: DRAFT,
   branch: BRANCH,
   commit: HEAD,
+  commentCommit: HEAD,
   newest: revisionOf(3, { ...pushed(2), time: TIME }, PASSED, draftLink(VIDEO)),
   older: [
     revisionOf(2, { ...pushed(1), time: "2026-12-19T13:41:00Z" }, PASSED, revisionLinkOf(2, VIDEO)),

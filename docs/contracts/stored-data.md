@@ -408,7 +408,7 @@ The last four are all there, or all null: the comment is then on the whole draft
 
 Index `draft_comments_draft` on `project`, `branch`.
 
-The database does not have what a later revision says there. aula-cloud finds the sentence each time in the revision that it shows, [as for an issue](#issues). When the sentence is not there, it compares the two revisions of the video: they say what is in its place.
+The database does not have what a later revision says there. aula-cloud finds the sentence each time in the revision that it shows ([ADR 54](../adr/54-a-comment-closes-only-when-someone-says-so.md)). It compares the two revisions of the video: they say what is in its place. When the sentence is removed, aula-cloud looks for the same text at another place of the video.
 
 ### `draft_comment_messages`
 

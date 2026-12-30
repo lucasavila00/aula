@@ -1014,6 +1014,7 @@ const draftPage = (at: Place): BranchProps => {
     name: draft.name,
     branch: draft.branch,
     commit: commit.hash,
+    commentCommit: (shown ?? commit).hash,
     newest,
     older,
     shown: shown == null ? null : commits.indexOf(shown) + 1,
