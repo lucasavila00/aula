@@ -2,7 +2,7 @@
 //! how large its folder can be. The other modules have the lock of a result and the cleaning of the folders, and they know
 //! nothing of aula.
 //!
-//! More than one program writes and cleans the folders: `aula`, whose background process (`crates/aula-daemon`) cleans them,
+//! More than one program writes and cleans the folders: `aula`, whose background process (`daemon` of `crates/aula-runtime`) cleans them,
 //! and the git + build server of aula-cloud (`crates/aula-cloud-git-build`). Each crate that writes a result takes the
 //! name of its folder from here.
 //!
@@ -17,7 +17,7 @@
 //! | Where | The limits |
 //! | --- | --- |
 //! | aula-cloud | `cache` of the settings file of the git + build server, with each folder (`CloudLimits`) |
-//! | A computer | `cache` of `~/.config/aula/config.jsonc` (`Config` of `crates/aula-daemon`), and `BUILT_IN` for the other folders |
+//! | A computer | `cache` of `~/.config/aula/config.jsonc` (`Config` of `aula_runtime::daemon`), and `BUILT_IN` for the other folders |
 
 use std::path::Path;
 

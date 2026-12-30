@@ -40,7 +40,7 @@ pub fn cdn_files(env: &Env) -> PathBuf {
 /// The origin from which a command gets the hosted files when it trusts only its person: the server of `Env::cloud`, or
 /// aula's host. The `cloud` of `aula.json` does not count here, because the project chooses it.
 #[must_use]
-pub fn hosted_origin(env: &Env) -> &str {
+pub(crate) fn hosted_origin(env: &Env) -> &str {
     env.cloud.as_deref().unwrap_or(HOSTED_ORIGIN)
 }
 

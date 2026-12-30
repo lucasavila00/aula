@@ -7,8 +7,9 @@
 //! picture, each with its colour, opacity and transform), which the web app draws with Canvas 2D
 //! and the export with vello_cpu.
 //!
-//! It is a separate crate so that this format stays apart from the engine. It knows no kit and
-//! no video: the engine component drives the chapter.
+//! `texture` makes the pixels of the pictures: how many come from the scene.
+//!
+//! It knows no kit and no video: the engine component drives the chapter.
 //!
 //! - The scene stores each animation once, as declared segments. Code that the engine cannot
 //!   describe (updaters, `alwaysRedraw`, animations in JavaScript) runs 240 times each second of a
@@ -26,6 +27,7 @@ mod looping;
 mod record;
 pub mod sample;
 pub mod scene;
+pub mod texture;
 mod weigh;
 
 pub use binary::SceneView;

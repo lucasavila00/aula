@@ -2,7 +2,7 @@
 // samples the picture at a time in seconds, in a small core wasm module (crates/aula-sampler, built to
 // generated/sampler.wasm by scripts/engine-build.ts). No TypeScript reads the bytes of a scene. The render
 // worker of the web app paints its commands with Canvas 2D; the export draws the same commands
-// with vello_cpu. The same module makes the textures of the pictures (crates/aula-texture), as the
+// with vello_cpu. The same module makes the textures of the pictures (crates/aula-scene/src/texture.rs), as the
 // export does.
 //
 // The commands are `u32` words; a number is the bits of an `f32`:
@@ -195,7 +195,7 @@ export class SamplerModule {
   /** The level of a draw of a texture whose level 0 is `width`×`height` pixels, for a picture of
    * `ownWidth`×`ownHeight` pixels with the transform `a b c d` (the pixels of the picture to the
    * pixels of the canvas), and `levels` levels: the whole part is the level, and the rest is the
-   * share of the next level to blend with it (crates/aula-texture, as the export). */
+   * share of the next level to blend with it (crates/aula-scene/src/texture.rs, as the export). */
   pick(
     width: number,
     height: number,
@@ -296,7 +296,7 @@ export class SceneSampler implements Disposable {
 
   /** The plan of the texture of each picture for an output of `scale` pixels for each pixel of
    * the scene: the largest size of the picture on screen in the chapter, at most 8192 pixels a
-   * side; null for a picture that never shows (crates/aula-texture, as the export). */
+   * side; null for a picture that never shows (crates/aula-scene/src/texture.rs, as the export). */
   plan(scale: number): (TexturePlan | null | undefined)[] {
     const e = this.#exports;
     const count = e.plan(this.#handle, scale);

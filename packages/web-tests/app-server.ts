@@ -32,7 +32,7 @@ export interface App {
 export interface Shown {
   component: string;
   props: (query: URLSearchParams, body: unknown) => object;
-  /** The prop that the browser keeps while its key stays the same (`Props::once` of `crates/aula-inertia`). */
+  /** The prop that the browser keeps while its key stays the same (`Props::once` of `aula_cloud_contract::inertia`). */
   once?: (() => { prop: string; key: string }) | null | undefined;
   url?: string | ((query: URLSearchParams) => string) | null | undefined;
   /** The status of an answer that the server makes before it compares the version: the error page of a path that does

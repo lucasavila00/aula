@@ -1,5 +1,5 @@
 //! `--isolation sandbox`: a command whose code the person does not trust. A daemon of its own gives it
-//! only some files and addresses (`Permissions` of `aula-daemon`), and this process looks at the time and the memory of that daemon.
+//! only some files and addresses (`Permissions` of `aula_runtime::daemon`), and this process looks at the time and the memory of that daemon.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -8,9 +8,9 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{fs, io, thread};
 
-use aula_daemon::contract::{Request, Run, write};
-use aula_daemon::{Config, Limits, watch};
 use aula_runtime::command::{Command, CommandName};
+use aula_runtime::daemon::contract::{Request, Run, write};
+use aula_runtime::daemon::{Config, Limits, watch};
 use aula_runtime::{Env, asset_cache, cdn_files};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};

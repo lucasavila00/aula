@@ -10,7 +10,6 @@ license.workspace = true
 [dependencies]
 aula-mobject.workspace = true
 aula-scene.workspace = true
-aula-texture.workspace = true
 fearless_simd = "1.3"
 fearless_simd_macros = "0.1"
 png = "0.18"

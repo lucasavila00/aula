@@ -13,9 +13,9 @@
 
 use std::collections::HashSet;
 
+use aula_cloud_contract::inertia::{answer, page_here};
 use aula_cloud_contract::{AUTHORIZE, AuthorizeProps};
 use aula_cloud_store::random;
-use aula_inertia::{answer, page_here};
 use axum::body::to_bytes;
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -113,7 +113,7 @@ pub async fn authorize(app: WebApp, (): (), request: Request, (): ()) -> Result<
     let server = &app.server;
     let (parts, body) = request.into_parts();
     if parts.method != Method::POST {
-        let request = aula_inertia::Request::new(&app, &parts);
+        let request = aula_cloud_contract::inertia::Request::new(&app, &parts);
         return match consent(server, parts.uri.query()) {
             Ok((props, headers)) => {
                 let page = page_here(&request, &props, headers);

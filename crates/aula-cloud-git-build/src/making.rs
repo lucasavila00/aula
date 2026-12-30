@@ -1,8 +1,8 @@
-//! Makes a build: the site with the build runner (`crates/aula-cloud-build`), and its new files in the bucket.
+//! Makes a build: the site with the build runner (`runner.rs`), and its new files in the bucket.
 
 use std::sync::Arc;
 
-use aula_cloud_build::{BuildFailure, Commit, Event, build};
+use crate::runner::{BuildFailure, Commit, Event, build};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::runs::{Run, RunId};

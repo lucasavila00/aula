@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-values"
-description = "The values of aula-cloud: the closed lists of its rows, the roles with their rights, the names of its settings, and the values of git."
+description = "The values of aula-cloud: the closed lists of its rows, the roles with their rights, the names of its settings, the values of git, and the calls between its two servers."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +8,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-contract.workspace = true
+http = "1"
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
+sha2.workspace = true
 ts-rs = "12"
 
 [lints]

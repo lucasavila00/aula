@@ -1,8 +1,8 @@
 //! Builds of a small project with the aula program of this checkout, from the push to the player.
-//! npm, the CDN and the speech are those of the tests of `crates/aula-cloud-build`.
+//! npm, the CDN and the speech are those of the tests of `crates/aula-cloud-git-build`.
 
 #[expect(dead_code, reason = "the tests of the build runner use the rest")]
-#[path = "../../../aula-cloud-build/tests/support/mod.rs"]
+#[path = "../../../aula-cloud-git-build/tests/support/mod.rs"]
 pub mod support;
 
 use std::collections::BTreeMap;
@@ -18,7 +18,6 @@ use std::time::{Duration, SystemTime};
 
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
-use aula_cloud_s2s_contract::Log;
 use aula_cloud_store::Failure;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::config::{Origin, Secrets};
@@ -30,6 +29,7 @@ use aula_cloud_store::stored::RunReport;
 use aula_cloud_values::AgentSetup;
 use aula_cloud_values::Right;
 use aula_cloud_values::git::CommitId;
+use aula_cloud_values::s2s::Log;
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use aula_git_server::Push;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -1024,7 +1024,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let failed = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
     assert_eq!(not_publishable(&install).await, json!([failed, id]));
     let report = install.report(id).await.unwrap();
-    let error = aula_cloud_build::text(&report.errors);
+    let error = aula_cloud_git_build::runner::text(&report.errors);
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
 

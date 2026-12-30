@@ -23,7 +23,7 @@ function loadCommand(kind: number, name: string): number {
   throw new Error(`${file} has no ${name}`);
 }
 
-// LC_UUID. The commands of one build share a process by this id of their program (crates/aula-daemon).
+// LC_UUID. The commands of one build share a process by this id of their program (crates/aula-runtime/src/daemon.rs).
 loadCommand(0x1b, "build id");
 
 /** Where the signature starts: LC_CODE_SIGNATURE. */

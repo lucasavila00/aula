@@ -1226,7 +1226,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
   );
 
   await step("a project with no aula fails, and no script of npm runs", async () => {
-    // The tests of crates/aula-cloud-build check what the code of a video reaches.
+    // crates/aula-cloud-git-build/tests/build.rs checks what the code of a video reaches.
     const noCli = await draftOf("finance", "no-cli");
     expect(noCli).toContain("the project has no @beff/aula-cli: add it to package.json");
     expect(noCli).not.toContain(NPM_SCRIPT);

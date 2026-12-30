@@ -1,13 +1,13 @@
 //! The page `/`: the organizations of the person. The page Settings of an organization, and the actions that make
 //! and change one.
 
+use aula_cloud_contract::inertia::{Reply, Request, failure, page_again, redirect};
 use aula_cloud_contract::{
     AutoJoin, CreateOrg, LeaveOrg, ListQuery, NameErrors, ORG_SETTINGS, OrgLink, OrgPath,
     OrgSettingsProps, OrgsProps, PEOPLE, RenameOrg, SetAutoJoin, TransferOrg,
 };
 use aula_cloud_store::orgs::{Org, OrgAddress};
 use aula_cloud_values::{Right, Role};
-use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::actions::page_of;

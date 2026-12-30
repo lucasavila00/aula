@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
+use aula_check::project_rules::paths::resolve;
 use aula_check::steps::DrawingAnswer;
 use aula_diagnostic::{Diagnostic, report};
-use aula_project_rules::paths::resolve;
 use serde::Serialize;
 
 use crate::checking::problems;
@@ -19,7 +19,7 @@ use crate::run::{State, call, load, string};
 /// What the program gets: `DrawInput` of `aula-project`.
 #[derive(Serialize)]
 struct Input<'a> {
-    project: &'a aula_project_rules::project::RunProject,
+    project: &'a aula_check::project_rules::project::RunProject,
     /// The name of the module of the code.
     file: &'a str,
 }

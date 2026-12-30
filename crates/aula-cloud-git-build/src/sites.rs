@@ -11,7 +11,7 @@ use std::fs::{self, File};
 use std::io;
 use std::path::Path;
 
-use aula_cloud_build::{BuildFailure, Site, Work};
+use crate::runner::{BuildFailure, Site, Work};
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, hash_of};
 use aula_cloud_store::projects::ProjectId;

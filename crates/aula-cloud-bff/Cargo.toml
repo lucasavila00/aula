@@ -14,8 +14,6 @@ aula-cloud-store.workspace = true
 aula-cloud-values.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
-aula-cloud-s2s-contract.workspace = true
-aula-inertia.workspace = true
 aula-site.workspace = true
 aula-voices.workspace = true
 aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
@@ -44,7 +42,6 @@ url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-aula-cloud-build.workspace = true
 aula-cloud-git-build.workspace = true
 aula-git-server.workspace = true
 cached-dag.workspace = true
