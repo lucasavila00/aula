@@ -75,7 +75,7 @@ async function exporting() {
   const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
   const cwd = await projectIn(at("project"), "short");
   const AULA_CACHE = await newCache(at("cache"));
-  const run = (args: readonly string[], program?: string) =>
+  const run = (args: readonly string[], program?: string | null | undefined) =>
     aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH }, program });
   return {
     at,
