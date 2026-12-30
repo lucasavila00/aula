@@ -27,8 +27,8 @@ import {
 import { getEngine, VIEWS } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
-import { installedProject } from "../aula-cli/test/copied-fixture.ts";
-import { AULA } from "../aula-cli/test/program.ts";
+import { installedProject } from "checkout-program/copied-fixture";
+import { AULA } from "checkout-program/program";
 
 const OUT = fileURLToPath(new URL("player-site/", import.meta.url));
 /** The videos that the stories show (src/happy-path/data.ts). */

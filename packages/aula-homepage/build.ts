@@ -56,7 +56,7 @@ const folder = resolve(process.env.INIT_CWD ?? process.cwd(), out);
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
-const css = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)), "utf8");
+const css = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")), "utf8");
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
   ["<!-- aula:mark -->", inlineMark(mark, "size-8 flex-none in-[footer]:size-6")],

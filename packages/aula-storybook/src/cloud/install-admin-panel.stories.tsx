@@ -12,8 +12,8 @@ import type {
   InstallPersonRow,
   InstallSettingsErrors,
   InstallSettingsProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
-import * as pages from "../../../aula-cloud-client/src/pages.tsx";
+} from "aula-cloud-client/contract";
+import * as pages from "aula-cloud-client";
 import { homePage } from "../happy-path/data.ts";
 import { ANA, BEN, CLARA, DIEGO } from "../happy-path/team.ts";
 

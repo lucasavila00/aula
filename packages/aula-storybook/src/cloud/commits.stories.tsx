@@ -2,7 +2,7 @@
 // of a project, with the author and time of each change.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Commits } from "../../../aula-cloud-client/src/pages.tsx";
+import { Commits } from "aula-cloud-client";
 
 import { commitsEmptyWriter, commitsFrom, commitsLongNames, commitsTypicalWriter } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

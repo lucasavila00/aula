@@ -250,6 +250,22 @@ const VIDEO_CODE = {
   },
 } as const;
 
+/** A package uses another one only by its name: no path leaves its folder (#3920). The packages whose paths are all right
+ * today, the tests and the scripts too (ADR 84). To add a package, first correct its paths. */
+const STAY_IN_PACKAGE = {
+  files: [
+    "packages/aula-cloud-client/**",
+    "packages/aula-homepage/**",
+    "packages/aula-inertia/**",
+    "packages/aula-method/**",
+    "packages/aula-storybook/**",
+    "examples/**",
+    "fixtures/**",
+    "projects/**",
+  ],
+  rules: { "aula/stay-in-package": "error" },
+} as const;
+
 export default defineConfig({
   plugins: ["typescript", "unicorn", "oxc", "import", "vitest"],
   jsPlugins: ["./packages/dev-scripts/lint-plugin.ts", ...REACT_PLUGINS],
@@ -576,7 +592,11 @@ export default defineConfig({
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cli/scripts/aula.ts",
         "packages/aula-cli/test/proxy.test.ts",
+        "packages/aula-cli/scripts/build-aula.ts",
+        "packages/aula-cli/scripts/program-licenses.ts",
         "packages/aula-cli/scripts/typescript.ts",
+        // It starts the program with the environment of the test.
+        "packages/checkout-program/src/*.ts",
         "packages/aula-cli/test/program/*.ts",
         "packages/dev-scripts/test/manim-parity.test.ts",
         "packages/dev-scripts/test/golden-frames.test.ts",
@@ -639,6 +659,7 @@ export default defineConfig({
         "packages/*/test/**/*.ts",
         "packages/*/test/**/*.tsx",
         "packages/*/scripts/**/*.ts",
+        "packages/checkout-program/src/*.ts",
         "packages/dev-scripts/**/*.ts",
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
@@ -708,6 +729,7 @@ export default defineConfig({
       },
     },
     VIDEO_CODE,
+    STAY_IN_PACKAGE,
   ],
   settings: {
     react: {

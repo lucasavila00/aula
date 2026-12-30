@@ -10,7 +10,7 @@
     "prepare": "sh .githooks/install",
     "aula": "aula",
     "build:bare": "pnpm --filter @beff/aula-cli build:bare",
-    "build:aula": "node packages/dev-scripts/build-aula.ts",
+    "build:aula": "node packages/aula-cli/scripts/build-aula.ts",
     "build:cloud-servers": "cargo build --release --locked -p aula-cloud-bff -p aula-cloud-git-build --target x86_64-unknown-linux-musl",
     "build:cloud-images": "pnpm build:cloud-servers && node packages/dev-scripts/build-cloud-images.ts",
     "build:engine": "pnpm --filter aula-engine build:engine",

@@ -8,8 +8,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
-import type { TextErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Branch } from "../../../aula-cloud-client/src/pages.tsx";
+import type { TextErrors } from "aula-cloud-client/contract";
+import { Branch } from "aula-cloud-client";
 
 import {
   draftAtStart,

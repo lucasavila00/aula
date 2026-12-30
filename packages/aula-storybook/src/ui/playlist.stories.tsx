@@ -3,7 +3,7 @@
 import { LayerCard } from "@cloudflare/kumo";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { type PlaylistRow, Playlists, type PlaylistStrings } from "../../../aula-ui/src/playlist.tsx";
+import { type PlaylistRow, Playlists, type PlaylistStrings } from "aula-ui/playlist";
 
 const still = (label: string): string =>
   `data:image/svg+xml,${encodeURIComponent(

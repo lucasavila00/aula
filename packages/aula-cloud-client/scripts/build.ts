@@ -34,7 +34,7 @@ const {
 });
 writeLicenses("/", card.moduleIds);
 const script = card.code.replaceAll("</script", "<\\/script");
-const style = readFileSync(join(PACKAGE, "../aula-ui/generated/app.css"), "utf8");
+const style = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")), "utf8");
 const page = readFileSync(join(PACKAGE, "src/card.html"), "utf8");
 for (const marker of ["<!-- CARD_FAVICON -->", "/* CARD_STYLE */", "/* CARD_SCRIPT */"]) {
   if (!page.includes(marker)) throw new Error(`src/card.html has no ${marker}`);

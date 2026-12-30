@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import { Orgs } from "../../../aula-cloud-client/src/pages.tsx";
+import { Orgs } from "aula-cloud-client";
 
 import { orgs, orgsEmpty } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

@@ -1,5 +1,5 @@
-import { markup } from "../../../aula-player/src/markup.ts";
-import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
+import { markup } from "@beff/aula-player/markup";
+import { uiStrings } from "@beff/aula-player/ui-catalog";
 
 /** Paints the player of the page in the frame, so the bar can be checked against it. */
 export const paintPlayer = async ({ canvasElement }: { canvasElement: HTMLElement }) => {

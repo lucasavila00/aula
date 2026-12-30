@@ -6,8 +6,8 @@ import * as fs from "node:fs/promises";
 import { ASSET_CACHE, hostedFile } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { AULA } from "../program.ts";
-import { aula, said, temporary } from "./run.ts";
+import { AULA } from "checkout-program/program";
+import { aula, said, temporary } from "checkout-program/run";
 
 /** What `aula music --json` prints (reference/cli.md of the method). */
 interface Library {

@@ -29,14 +29,14 @@ import {
   type SceneFile,
   videoText,
 } from "aula-engine";
-import { texts } from "../../aula-project/test/texts.ts";
-import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
+import { texts } from "aula-project/test/texts";
+import { loadFixture } from "aula-project/test/loaded-fixture";
 import { Capabilities } from "@beff/diy";
 import { expect, test } from "vitest";
 
-import { FRAMES, GOLDEN, type Golden } from "../../web-tests/golden-frames.ts";
+import { FRAMES, GOLDEN, type Golden } from "web-tests/golden-frames";
 import { drawFrame } from "./draw-frames.ts";
-import { type Bitmap, decodePng, diff, encodePng } from "../../aula-cli/test/png.ts";
+import { type Bitmap, decodePng, diff, encodePng } from "checkout-program/png";
 import {
   cueSpeech,
   narratedChapter,

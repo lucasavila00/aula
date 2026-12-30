@@ -131,8 +131,14 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. It has no page and no player: the program copies their finished files.",
-    imports: ["packages/aula", "packages/aula-engine", "packages/aula-project"],
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. It has no page and no player: the program copies their finished files.",
+    imports: [
+      "packages/aula",
+      "packages/aula-engine",
+      "packages/aula-method",
+      "packages/aula-project",
+      "packages/checkout-program",
+    ],
   },
   "packages/aula-engine": {
     why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
@@ -153,27 +159,32 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
-    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns.",
+    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. A test takes one of each kind of text from the fixtures.",
     imports: ["packages/aula", "packages/aula-engine"],
+    tests: ["fixtures"],
   },
   "packages/aula-storybook": {
-    why: "It is a tool that aula does not ship. It shows the screens of the player and of the aula-cloud web app in fixed states, with real videos in them. A screen can be a part that its package does not export, so it can open the files of each package.",
+    why: "It is a tool that aula does not ship. It shows the screens of the player and of the aula-cloud web app in fixed states, with real videos in them. A screen can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
   "packages/aula-ui": {
     why: "It is the look of aula's web pages: the stylesheet, the page colours and the mark, and the React parts that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine.",
     imports: [],
   },
+  "packages/checkout-program": {
+    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. aula-cli uses it, so it cannot use aula-cli.",
+    imports: ["packages/aula-engine"],
+  },
   "packages/dev-scripts": {
-    why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check of all the packages must be able to read all of them.",
+    why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
   "packages/tts-tests": {
-    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program with the test helper of dev-scripts. Only a tool can use another tool.",
+    why: "It is a test that aula does not ship. It compares the voice of the `aula` program with the voice of a page, so it starts the page's voice from aula-engine and the program from checkout-program. No package uses it.",
     imports: "all",
   },
   "packages/web-tests": {
-    why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the test helpers of aula-cli, and compares the pages with texts and values that the player and the web app do not export.",
+    why: "It is a test that aula does not ship. It opens the finished sites and the aula-cloud web app in real browsers. It builds them with the program of checkout-program, and shows the pages of aula-storybook. A page can be of any package, so it can use each one. As each other package, it imports only what they export.",
     imports: "all",
   },
   examples: {

@@ -1,7 +1,7 @@
 // The groups of the web tests: their spec files, their browsers and the workspace packages that
 // they test. playwright.config.ts makes a project `<group>-<browser>` of each, and the job `changes`
-// of CI (packages/dev-scripts/ci-jobs.ts) runs only the groups that a change can affect. It uses no
-// npm package: CI runs ci-jobs.ts with no `pnpm install`.
+// of CI (packages/dev-scripts/ci-jobs.ts) runs only the groups that a change can affect. It imports
+// nothing: that job installs only dev-scripts.
 
 export type Browser = "chromium" | "firefox" | "webkit";
 

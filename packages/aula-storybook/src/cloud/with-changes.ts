@@ -1,12 +1,7 @@
 // The pages with the changes that the server gives. Each file of `changes/` is an answer of the server: the test
 // `crates/aula-cloud-bff/src/pages/tests/changes.rs` compares it, and `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`
 // writes it. The parser of the page reads the page with its file, as the app does.
-import {
-  type BranchProps,
-  type CommitProps,
-  declaration,
-  type VersionProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { type BranchProps, type CommitProps, declaration, type VersionProps } from "aula-cloud-client/contract";
 
 const { Branch, Commit, Version } = declaration.components;
 

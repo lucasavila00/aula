@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { AULA } from "../aula-cli/test/program.ts";
+import { AULA } from "checkout-program/program";
 import { selectedGroups } from "./groups.ts";
 import { buildHosted } from "./hosted-site.ts";
 import {

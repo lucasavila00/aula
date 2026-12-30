@@ -1,20 +1,14 @@
 import { expect, type Locator } from "@playwright/test";
 
-import type {
-  BranchesProps,
-  CommitsProps,
-  HistoryProps,
-  RunRow,
-  RunsProps,
-} from "../../aula-cloud-client/src/generated/contract.ts";
+import type { BranchesProps, CommitsProps, HistoryProps, RunRow, RunsProps } from "aula-cloud-client/contract";
 import { type App, appServer } from "../app-server.ts";
 import { test } from "../test.ts";
 
 // The rows that open a page in the web app of aula-cloud. A browser decides what the link of a row covers, and what a middle
 // click does, so it runs in each one.
 
-/** The URL is not a literal: TypeScript does not check the React files of the Storybook with the options of this package. */
-const storybook = (file: string) => import(new URL(`../../aula-storybook/src/${file}.ts`, import.meta.url).href);
+/** The name is not a literal of the import: TypeScript does not check the React files of the Storybook with the options of this package. */
+const storybook = (file: string) => import(import.meta.resolve(`aula-storybook/${file}`));
 const {
   branchesTypicalWriter,
   commitsFrom,

@@ -1,13 +1,7 @@
 // The page Narration of the happy path: the voices that the builds and the computers of the team used from 23 November to
 // 22 December.
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
-import type {
-  DayCost,
-  NarrationProps,
-  PlanUse,
-  SpeechCall,
-  VoiceCost,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import { cloudApp } from "aula-cloud-client/app";
+import type { DayCost, NarrationProps, PlanUse, SpeechCall, VoiceCost } from "aula-cloud-client/contract";
 import { plain } from "../cloud/plain.ts";
 import { homePage, openItems } from "./data.ts";
 import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME } from "./team.ts";

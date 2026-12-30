@@ -1,8 +1,8 @@
 // The player's markup (`markup` of aula-player's src/markup.ts) with no video: its control bar, with
 // aula's mark at its right (#1532), in the language of a project. No load, no timer, no network.
-import { uiStrings } from "../../../aula-player/src/ui-catalog/index.ts";
+import { uiStrings } from "@beff/aula-player/ui-catalog";
 
-import { markup } from "../../../aula-player/src/markup.ts";
+import { markup } from "@beff/aula-player/markup";
 
 export interface PlayerFrameProps {
   /** The language of the project: `en`, `pt-BR` or `es`. */

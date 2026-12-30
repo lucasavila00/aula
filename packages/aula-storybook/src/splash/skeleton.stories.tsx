@@ -3,7 +3,7 @@
 // toolbar sets the mode and the viewport.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { SKELETONS } from "../../../aula-player/src/splash/skeleton.ts";
+import { SKELETONS } from "@beff/aula-player/skeleton";
 import { Skeleton } from "./skeleton.tsx";
 
 const meta = {

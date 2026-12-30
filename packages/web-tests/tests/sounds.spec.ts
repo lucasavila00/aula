@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { expect, type Page } from "@playwright/test";
 
-import { AULA } from "../../aula-cli/test/program.ts";
+import { AULA } from "checkout-program/program";
 import { test } from "../test.ts";
 
 // The page of the files of `aula speak` and of `aula music`, from the disk. The voice and the music are those of the site

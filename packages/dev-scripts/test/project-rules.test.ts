@@ -2,9 +2,9 @@
 // from the theme of a kit.
 import { expect, test } from "vitest";
 
-import { aulaJson, videoIn } from "../../aula-cli/test/aula-json.ts";
-import { said } from "../../aula-cli/test/program/run.ts";
-import { thumbnailWith, writtenProject } from "../../aula-cli/test/program/written.ts";
+import { aulaJson, videoIn } from "checkout-program/aula-json";
+import { said } from "checkout-program/run";
+import { thumbnailWith, writtenProject } from "checkout-program/written";
 
 /** The theme of the method with the settings `rules`. */
 const methodTheme = (rules: string): string => `import { m } from "@beff/aula";

@@ -1,12 +1,5 @@
 // The pages with code mode off, as the server gives them: with no detail of a build, no run, no commit and no hash.
-import type {
-  BranchesProps,
-  BranchProps,
-  Changes,
-  Check,
-  Revision,
-  VersionProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { BranchesProps, BranchProps, Changes, Check, Revision, VersionProps } from "aula-cloud-client/contract";
 
 const NO_HASH = { before: null, after: null };
 

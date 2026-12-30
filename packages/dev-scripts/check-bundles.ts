@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { BROWSERS } from "../aula-player/browsers.ts";
+import { BROWSERS } from "@beff/aula-player/browsers";
 
 const SITE = fileURLToPath(new URL("../aula-cli/web/site", import.meta.url));
 

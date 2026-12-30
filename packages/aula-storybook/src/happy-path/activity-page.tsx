@@ -2,8 +2,8 @@
 // of the week, as the server does.
 import { useState } from "react";
 
-import type { ActivityView } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Activity } from "../../../aula-cloud-client/src/pages.tsx";
+import type { ActivityView } from "aula-cloud-client/contract";
+import { Activity } from "aula-cloud-client";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { activityFrom } from "./activity.ts";
 

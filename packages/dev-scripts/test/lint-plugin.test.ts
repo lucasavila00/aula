@@ -24,9 +24,14 @@
 // parameter with no initializer is never reported anywhere; with an initializer it follows
 // the list. A default nested in a destructured parameter is reported only for a React
 // component's props in a `.tsx` file, as in q's rule.
+//
+// `aula/stay-in-package` (#3920): the tests give the text of a file to the real oxlint, because the rule reads the value of
+// a path from many forms of code.
+import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
 
@@ -862,4 +867,111 @@ test("a default nested in a destructured parameter is reported only for a React 
   expect(defaults(cwd, tsx).run([], [component])).toHaveLength(1);
   expect(defaults(cwd, tsx).run([], [lower])).toEqual([]);
   expect(defaults(cwd, ts).run([], [component])).toEqual([]);
+});
+
+/** The problems of `aula/stay-in-package` in a file with the text `source`: the packages that its paths go into. The
+ * real oxlint reads the file, as `packages/aula-ui/scripts/x.ts` of a repository with four folders. */
+async function leaves(source: string): Promise<string[]> {
+  await using folder = await fs.mkdtempDisposable(path.join(os.tmpdir(), "aula-stay-in-package-"));
+  const root = await fs.realpath(folder.path);
+  for (const name of ["packages/aula", "packages/aula-ui/scripts", "crates/aula-cdn", "fixtures"])
+    await fs.mkdir(path.join(root, name), { recursive: true });
+  await fs.writeFile(path.join(root, "packages/aula/package.json"), '{ "name": "@beff/aula" }');
+  await fs.writeFile(path.join(root, "packages/aula-ui/scripts/x.ts"), source);
+  const config = {
+    plugins: [],
+    categories: { correctness: "off" },
+    jsPlugins: [fileURLToPath(new URL("../lint-plugin.ts", import.meta.url))],
+    rules: { "aula/stay-in-package": "error" },
+  };
+  await fs.writeFile(path.join(root, "oxlint.json"), JSON.stringify(config));
+  const oxlint = fileURLToPath(new URL("../../../node_modules/.bin/oxlint", import.meta.url));
+  const { stdout } = spawnSync(oxlint, ["-c", "oxlint.json", "-f", "json", "packages"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  const { diagnostics }: { diagnostics: { message: string; labels: { span: { line: number } }[] }[] } =
+    JSON.parse(stdout);
+  return diagnostics
+    .toSorted((a, b) => (a.labels[0]?.span.line ?? 0) - (b.labels[0]?.span.line ?? 0))
+    .map(({ message }) => /goes into (\S+):/.exec(message)?.[1] ?? message);
+}
+
+/** The start of a file that finds paths. */
+const PATHS = `import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+`;
+
+/** A constant, so that the boundary test does not take the text of a test as an import of this file. */
+const AULA_SRC = "../../aula/src";
+
+test("an import by a path into another package is reported, in each form", async () => {
+  const lines = [
+    'import { a } from "../../aula/src/a.ts";',
+    'import type { B } from "../../aula/src/b.ts";',
+    'export { c } from "../../aula/src/c.ts";',
+    'export * from "../../aula/src/d.ts";',
+    `type E = import("${AULA_SRC}/e.ts").E;`,
+    `await import("${AULA_SRC}/f.ts");`,
+    'import.meta.resolve("../../aula/src/g.ts");',
+    'import.meta.glob(["./*.ts", "../../aula/src/*.ts"]);',
+    'require("../../aula/src/h.ts");',
+  ];
+  expect(await leaves(lines.join("\n"))).toEqual(lines.map(() => "packages/aula"));
+});
+
+test("a path to a file of another package or of a crate is reported one time, where it goes into the folder", async () => {
+  const source = `${PATHS}
+const AULA = path.join(ROOT, "packages/aula");
+path.join(AULA, "src/index.ts");
+path.resolve(import.meta.dirname, "..", "../aula/src");
+new URL("../../../crates/aula-cdn/hosted.tsv", import.meta.url);
+fs.readFileSync(\`\${ROOT}/fixtures/aula.json\`);
+fs.readFileSync(ROOT + "/fixtures/aula.json");
+const here = (file: string): string => fileURLToPath(new URL(file, import.meta.url));
+here("../../aula/package.json");
+`;
+  expect(await leaves(source)).toEqual([
+    "packages/aula",
+    "packages/aula",
+    "crates/aula-cdn",
+    "fixtures",
+    "fixtures",
+    "packages/aula",
+  ]);
+});
+
+test("a path from the root or from the folder of the package is reported in a call that reads or writes a file", async () => {
+  const source = `${PATHS}
+fs.readFileSync("packages/aula/package.json", "utf8");
+fs.promises.cp("src", "../aula/src");
+fs.readFileSync("packages/aula-ui/package.json");
+fs.readFileSync("packages/no-such-folder/package.json");
+`;
+  expect(await leaves(source)).toEqual(["packages/aula", "packages/aula"]);
+});
+
+test("a path with a variable in the place of the package goes into each package", async () => {
+  const source = `${PATHS}
+for (const name of ["aula", "aula-ui"]) path.join(ROOT, "packages", name, "package.json");
+`;
+  expect(await leaves(source)).toEqual(["packages/*"]);
+});
+
+test("a path in the package, to the root, to an unknown folder and to a package by its name is right", async () => {
+  const lines = [
+    'import { a } from "./a.ts";',
+    'import { b } from "../src/b.ts";',
+    'import { c } from "@beff/aula";',
+    'import config from "../../../vitest.config.ts";',
+    'import.meta.resolve("@beff/aula/test");',
+    'path.join(ROOT, "tsconfig.base.json");',
+    'path.join(ROOT, "packages/aula-ui/src");',
+    'new URL("../../../target/aula", import.meta.url);',
+    'new URL("../../aula/src", "https://aula.example/a/b/c/");',
+    'export const inFolder = (ROOT: string) => path.join(ROOT, "packages/aula");',
+  ];
+  expect(await leaves(`${PATHS}${lines.join("\n")}`)).toEqual([]);
 });

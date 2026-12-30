@@ -8,9 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
-import { AULA } from "./program.ts";
-import { aulaJson, ONE } from "./aula-json.ts";
-import { writeFiles } from "./program/run.ts";
+import { AULA } from "checkout-program/program";
+import { aulaJson, ONE } from "checkout-program/aula-json";
+import { writeFiles } from "checkout-program/run";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const FIXTURES = path.join(ROOT, "fixtures");

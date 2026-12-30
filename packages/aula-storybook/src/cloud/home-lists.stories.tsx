@@ -2,8 +2,8 @@
 // 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import type { OrgDraftsProps, OrgIssuesProps } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { OrgDrafts, OrgIssues } from "../../../aula-cloud-client/src/pages.tsx";
+import type { OrgDraftsProps, OrgIssuesProps } from "aula-cloud-client/contract";
+import { OrgDrafts, OrgIssues } from "aula-cloud-client";
 import { orgDrafts, orgIssues, orgNoDraft, orgNoIssue } from "../happy-path/lists.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 

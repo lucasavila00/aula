@@ -7,7 +7,7 @@ import { BrowserVoice } from "aula-engine/browser-voice";
 import { pageEngine, voiceWeights } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { programSpeech, savedSentences, spokenList } from "../../dev-scripts/test/program-voice.ts";
+import { programSpeech, savedSentences, spokenList } from "checkout-program/program-voice";
 import { GATES, medianFrameSnr, wholeSnr } from "../src/distance.ts";
 import { logMelDifference } from "../src/mel.ts";
 

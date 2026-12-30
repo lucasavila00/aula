@@ -9,7 +9,7 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { outputOf } from "./output-of.ts";
-import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, NO_PROGRAMS, projectIn, ROOT, temporary } from "checkout-program/run";
 
 const newCache = await cachesWith("en");
 

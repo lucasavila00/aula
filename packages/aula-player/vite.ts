@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
-import { createRequire } from "node:module";
+import { createRequire, findPackageJSON } from "node:module";
 import { basename, dirname, join, parse } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,7 +26,7 @@ const here = (path: string): string => fileURLToPath(new URL(path, import.meta.u
 
 /** The version of `@beff/aula` from its package.json, for the bug report and Info. */
 function aulaPackageVersion(): string {
-  const raw: unknown = JSON.parse(readFileSync(here("../aula/package.json"), "utf8"));
+  const raw: unknown = JSON.parse(readFileSync(findPackageJSON("@beff/aula", import.meta.url) ?? "", "utf8"));
   if (typeof raw !== "object" || raw == null) throw new Error("packages/aula/package.json is not an object");
   const version: unknown = Reflect.get(raw, "version");
   if (typeof version !== "string") throw new Error("packages/aula/package.json has no string version");
@@ -50,12 +50,12 @@ const MARK = readFileSync(createRequire(import.meta.url).resolve("aula-ui/mark.s
 
 /** The one Tailwind build of the repository (#2156), from aula-ui. The build copies it byte for
  * byte as an asset of its own, named by the hash of its content; no app runs Tailwind itself. */
-const STYLESHEET = here("../aula-ui/generated/app.css");
+const STYLESHEET = fileURLToPath(import.meta.resolve("aula-ui/app.css"));
 const stylesheetBytes = (): Buffer => readFileSync(STYLESHEET);
 const stylesheetName = (): string => `assets/app-${contentHash(stylesheetBytes())}.css`;
 
 /** The CSS of the layout of the skeletons, from the same Tailwind entry: it goes into the page. */
-const skeletonCss = (): string => readFileSync(here("../aula-ui/generated/skeleton.css"), "utf8");
+const skeletonCss = (): string => readFileSync(fileURLToPath(import.meta.resolve("aula-ui/skeleton.css")), "utf8");
 
 /** Copies the one stylesheet of the repository into the site and links it from the page. The link is at the end of the
  * body: a stylesheet in the head holds the first paint, and one in the body holds only what comes after it. So the

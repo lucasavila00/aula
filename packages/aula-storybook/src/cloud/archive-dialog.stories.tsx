@@ -1,7 +1,7 @@
 // The confirmation dialog of Archive, the vendored Kumo Artifacts dialog with the text of aula-cloud.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { DeleteDialog } from "../../../aula-cloud-client/src/kumo/artifacts/artifacts-actions.tsx";
+import { DeleteDialog } from "aula-cloud-client/artifacts-actions";
 
 const meta = {
   title: "Cloud/Archive dialog",

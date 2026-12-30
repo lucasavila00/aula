@@ -3,8 +3,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import type { NameErrors } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { OrgSettings } from "../../../aula-cloud-client/src/pages.tsx";
+import type { NameErrors } from "aula-cloud-client/contract";
+import { OrgSettings } from "aula-cloud-client";
 import { orgSettings, orgSettingsOfAdmin, orgSettingsOfReader } from "../happy-path/org-settings.ts";
 import { CLARA } from "../happy-path/team.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

@@ -1,7 +1,7 @@
 // The home page of a person with no sign-in. Look at the page at 1280 px and at 375 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Welcome } from "../../../aula-cloud-client/src/pages.tsx";
+import { Welcome } from "aula-cloud-client";
 
 import { welcome } from "./fixtures.ts";
 

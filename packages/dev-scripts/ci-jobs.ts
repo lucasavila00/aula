@@ -5,8 +5,8 @@
 // groups (packages/web-tests/groups.ts) that the change can affect, in the browsers of each.
 import path from "node:path";
 
-import { COMPONENT_INPUTS } from "../aula-engine/scripts/components.ts";
-import { BROWSER_NAMES, GROUPS, groupsOfFile, WEB_SHARDS } from "../web-tests/groups.ts";
+import { COMPONENT_INPUTS } from "aula-engine/components";
+import { BROWSER_NAMES, GROUPS, groupsOfFile, WEB_SHARDS } from "web-tests/groups";
 import { type Edge, folderOf } from "./workspace-graph.ts";
 
 /** The uses of a package that no import shows: `from` runs or bundles `to` by its path. */

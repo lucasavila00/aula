@@ -6,6 +6,7 @@
 // is not compiled. It writes in the version of aula as AULA_CLOUD_VERSION, for the bug
 // report of the error screen (src/main.tsx).
 import { readFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,7 +16,7 @@ import { defineConfig, type Plugin } from "vite";
 import { writeLicenses } from "./scripts/licenses.ts";
 
 const PACKAGE = fileURLToPath(new URL(".", import.meta.url));
-const aula: unknown = JSON.parse(readFileSync(join(PACKAGE, "../aula/package.json"), "utf8"));
+const aula: unknown = JSON.parse(readFileSync(findPackageJSON("@beff/aula", import.meta.url) ?? "", "utf8"));
 const version: unknown = Reflect.get(Object(aula), "version");
 if (typeof version !== "string") throw new Error("the package.json of @beff/aula has no version");
 
@@ -39,7 +40,7 @@ function stylesheet(): Plugin {
     name: "aula-cloud-client-stylesheet",
     apply: "build",
     generateBundle() {
-      const source = readFileSync(fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url)));
+      const source = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")));
       this.emitFile({ type: "asset", name: "app.css", originalFileName: "app.css", source });
     },
   };

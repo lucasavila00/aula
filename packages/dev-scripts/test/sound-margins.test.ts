@@ -18,7 +18,7 @@ import { AulaChapter, m, type NarrationLanguage, readChapter, renderChapter, say
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 
-import { predictedWords, programSpeech, savedSentences, spokenList } from "./program-voice.ts";
+import { predictedWords, programSpeech, savedSentences, spokenList } from "checkout-program/program-voice";
 import { resolvedVideo } from "@beff/aula/test";
 import { spokenSamples } from "./test-inputs.ts";
 import {

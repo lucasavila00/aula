@@ -1,5 +1,5 @@
 // The old and the new text of a sentence in parts, as the server gives them: here with one change.
-import type { ChangeSpan } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { ChangeSpan } from "aula-cloud-client/contract";
 
 /** The number of the first words that `one` and `other` have. */
 const same = (one: readonly string[], other: readonly string[]): number => {

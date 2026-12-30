@@ -19,6 +19,15 @@
     "directory": "packages/aula-player"
   },
   "type": "module",
+  "exports": {
+    "./browsers": "./browsers.ts",
+    "./skeleton": "./src/splash/skeleton.ts",
+    "./markup": "./src/markup.ts",
+    "./settings": "./src/settings.ts",
+    "./playback": "./src/playback.ts",
+    "./asset-cache": "./src/asset-cache.ts",
+    "./ui-catalog": "./src/ui-catalog/index.ts"
+  },
   "scripts": {
     "prepare": "beff -p beff.json && pnpm build",
     "build:parsers": "beff -p beff.json",

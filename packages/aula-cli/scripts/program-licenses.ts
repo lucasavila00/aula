@@ -1,4 +1,4 @@
-// `node packages/dev-scripts/program-licenses.ts <target> <system> <folder>` (pack-program.sh, after `pnpm build:aula`):
+// `node packages/aula-cli/scripts/program-licenses.ts <target> <system> <folder>` (pack-program.sh, after `pnpm build:aula`):
 // writes the licenses of all that is in the npm package of the aula program for <target> into <folder>:
 // - the license files of the player that the program has: the npm packages of the page, and Skia
 //   PathOps, the fonts and the Rust crates of the wasm. The commands use the
@@ -15,12 +15,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { inlinedPackages } from "aula-engine/npm-licenses";
+import { writeRustLicenses } from "aula-engine/rust-licenses";
 
-import { bundleBare } from "../aula-cli/scripts/build-bare.ts";
-import { typescriptPackage } from "../aula-cli/scripts/typescript.ts";
-import { writeRustLicenses } from "../aula-engine/scripts/rust-licenses.ts";
+import { bundleBare } from "./build-bare.ts";
+import { typescriptPackage } from "./typescript.ts";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+const root = fileURLToPath(new URL("../../..", import.meta.url));
 const [target, system, out] = process.argv.slice(2);
 if (target == null || system == null || out == null) {
   throw new Error("usage: program-licenses.ts <target> <system> <folder>");

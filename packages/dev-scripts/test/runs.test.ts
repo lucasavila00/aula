@@ -29,7 +29,7 @@ import {
   type TexCapability,
 } from "@beff/aula";
 
-import { loadFixture } from "../../aula-project/test/loaded-fixture.ts";
+import { loadFixture } from "aula-project/test/loaded-fixture";
 import { resolvedVideo } from "@beff/aula/test";
 import { drawChapters } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

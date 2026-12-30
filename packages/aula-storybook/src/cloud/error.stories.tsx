@@ -3,7 +3,7 @@
 // the same page.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Error } from "../../../aula-cloud-client/src/pages.tsx";
+import { Error } from "aula-cloud-client";
 
 import { errorConflict, errorNoPerson, errorNotFound, errorUnexpected } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";

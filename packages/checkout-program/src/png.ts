@@ -1,5 +1,5 @@
 // PNG files of 8-bit pixels, for the tests that compare pictures: the decoder reads the RGB and
-// RGBA files of the renderer, and the encoder writes the golden frames (golden-frames.test.ts).
+// RGBA files of the renderer, and the encoder writes the golden frames (packages/dev-scripts/test/golden-frames.test.ts).
 
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 import { PAGE_STYLE } from "aula-ui/page-tokens";
 
-import { MODE_SCRIPT } from "../aula-cloud-client/src/appearance.ts";
+import { MODE_SCRIPT } from "aula-cloud-client/appearance";
 import type { Has } from "./hosted-media.ts";
 import { fileHeaders, sendFile, siteServer } from "./site-server.ts";
 

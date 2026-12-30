@@ -3,7 +3,7 @@
 // (runs.ts, with code mode on) are the states of its build. changes.stories.tsx has each kind of change. Design is the frame of the design of #2410.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { Version } from "../../../aula-cloud-client/src/pages.tsx";
+import { Version } from "aula-cloud-client";
 
 import {
   versionNotBuilt,

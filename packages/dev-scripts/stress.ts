@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { PROGRAM } from "../aula-cli/scripts/program-file.ts";
+import { PROGRAM } from "checkout-program/program-file";
 import { BASELINE, CASES, type StressCase } from "./stress-cases.ts";
 import { writeStress } from "./stress-project.ts";
 import {

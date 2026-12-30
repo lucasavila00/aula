@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib";
 import { expect } from "@playwright/test";
 import type { VideoTimes } from "aula-engine/contract";
 
-import { SPINNER_DELAY_MS } from "../../aula-player/src/splash/skeleton.ts";
+import { SPINNER_DELAY_MS } from "@beff/aula-player/skeleton";
 import { press, twiceSpeed } from "../controls.ts";
 import { FIRST_LOAD, FULL_PLAYER, playerChunk, pageDataIn, PREBUILT_PLAYER, withNoHash } from "../site-names.ts";
 import { partOf, sendFile, siteServer } from "../site-server.ts";

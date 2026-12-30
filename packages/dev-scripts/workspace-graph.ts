@@ -1,7 +1,7 @@
 // The graph of the workspace packages: which package uses which, from the workspace dependencies
 // of each package.json and the import lines of the sources. The boundary test checks the imports
 // with it, and the job `changes` of CI (ci-jobs.ts) finds the packages that a change can affect.
-// It uses only `node:` modules and `git ls-files`: CI runs it with no `pnpm install`.
+// It uses only `node:` modules and `git ls-files`: that job installs only this package.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";

@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 
 import type { SceneFile } from "aula-engine";
 
-import type { Bitmap } from "../../aula-cli/test/png.ts";
-import { PROGRAM_TARGET, RUST_TESTS } from "../program-target.ts";
+import type { Bitmap } from "checkout-program/png";
+import { PROGRAM_TARGET } from "checkout-program/program-file";
+
+import { RUST_TESTS } from "../program-target.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 

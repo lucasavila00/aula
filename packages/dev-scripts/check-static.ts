@@ -27,7 +27,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 
-import { COMPONENT_OUTPUTS } from "../aula-engine/scripts/components.ts";
+import { COMPONENT_OUTPUTS } from "aula-engine/components";
 
 type Command = { command: string; args: string[]; cwd: string; env?: Record<string, string> | null | undefined };
 type Check = { name: string; fix: string; commands: Command[]; components?: true | null | undefined };

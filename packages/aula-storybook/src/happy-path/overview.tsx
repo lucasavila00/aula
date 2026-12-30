@@ -2,7 +2,7 @@
 // itself in a frame, so it has its own window (its width, its menus, its URL) and is not a copy.
 import { storyNameFromExport, toId } from "storybook/internal/csf";
 
-import type { SettingValues } from "../../../aula-player/src/settings.ts";
+import type { SettingValues } from "@beff/aula-player/settings";
 
 /** The mode of the page: light or dark. */
 export type Mode = SettingValues["mode"];

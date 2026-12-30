@@ -1,5 +1,5 @@
 // A loading screen of the page, as the build writes it into the page.
-import { skeletonMarkup, type SkeletonName, skeletonStyle } from "../../../aula-player/src/splash/skeleton.ts";
+import { skeletonMarkup, type SkeletonName, skeletonStyle } from "@beff/aula-player/skeleton";
 
 /** The skeleton `name` in `language`. `failed`: a script of the page did not load. */
 export function Skeleton({ name, language, failed }: { name: SkeletonName; language: string; failed: boolean }) {

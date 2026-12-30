@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { BROWSER_NAMES, GROUPS, runsIn, selectedGroups, WEB_SHARDS } from "../../web-tests/groups.ts";
+import { BROWSER_NAMES, GROUPS, runsIn, selectedGroups, WEB_SHARDS } from "web-tests/groups";
 import { ALL_JOBS, ciJobs, type CiJobs } from "../ci-jobs.ts";
 import { edges, FOLDERS, testFolders } from "../workspace-graph.ts";
 
@@ -44,7 +44,7 @@ const PLAYER_JOBS = [
       "--project=golden-chromium --project=offline-chromium --project=offline-firefox --project=player-webkit --project=site-webkit --project=golden-webkit --project=offline-webkit --workers=2",
   },
 ] as const;
-const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/ packages/tts-tests/" } as const;
+const WEB_TEST_JOBS = { ...NONE, lint: true, pack: true, vitest: "packages/dev-scripts/" } as const;
 
 test.each<[string, string[], CiJobs]>([
   ["the docs only", ["docs/adr/x.md", "README.md"], NONE],
@@ -68,7 +68,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/dev-scripts/ packages/tts-tests/",
+      vitest: "packages/dev-scripts/",
       web: "pages",
       webJobs: [
         {
@@ -87,7 +87,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-cloud-client/ packages/aula-storybook/ packages/dev-scripts/ packages/tts-tests/",
+      vitest: "packages/aula-cloud-client/ packages/aula-storybook/ packages/dev-scripts/",
       web: "cloud cloud-app",
       webJobs: [...CLOUD_APP_JOBS],
     },
@@ -95,7 +95,7 @@ test.each<[string, string[], CiJobs]>([
   [
     "a Storybook story",
     ["packages/aula-storybook/src/cloud/videos.stories.tsx"],
-    { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/" },
+    { ...NONE, lint: true, pack: true, vitest: "packages/aula-storybook/ packages/dev-scripts/" },
   ],
   [
     "the data of the stories",
@@ -104,7 +104,7 @@ test.each<[string, string[], CiJobs]>([
       ...NONE,
       lint: true,
       pack: true,
-      vitest: "packages/aula-storybook/",
+      vitest: "packages/aula-storybook/ packages/dev-scripts/",
       web: "cloud-app",
       webJobs: [...CLOUD_APP_JOBS],
     },

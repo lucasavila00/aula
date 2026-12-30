@@ -1,9 +1,9 @@
 // Each form of the row of an issue and of a comment (feedback-item.tsx), in the lists that have it (feedback-list.tsx).
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import type { Feedback } from "../../../aula-cloud-client/src/feedback-item.tsx";
-import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "../../../aula-cloud-client/src/feedback-list.tsx";
-import { type BelowVideo, useWayBack } from "../../../aula-cloud-client/src/way-back.tsx";
+import type { Feedback } from "aula-cloud-client/feedback-item";
+import { FeedbackByChapter, FeedbackInOrder, FeedbackList } from "aula-cloud-client/feedback-list";
+import { type BelowVideo, useWayBack } from "aula-cloud-client/way-back";
 import { NARRATOR, PARAGRAPHS } from "../happy-path/paragraphs.ts";
 import { spansOf } from "../happy-path/spans.ts";
 import { ADDRESS, ANA, BEN, CLARA, VIDEO_TITLE } from "../happy-path/team.ts";

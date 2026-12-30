@@ -34,7 +34,6 @@
         "consumer-pack-check.ts",
         "pack-sizes-check.ts",
         "types-pack-check.ts",
-        "program-licenses.ts",
         "mac-program-check.ts",
         "cloud-fixtures.ts",
         "cloud-sample.ts",
@@ -81,13 +80,16 @@
         "src/proxy.ts",
         // The JavaScript of the aula program: scripts/build-bare.ts bundles these by their paths.
         "src/bare/{drawing,serve}.ts",
+        // packages/dev-scripts/pack-program.sh runs it by its path.
+        "scripts/program-licenses.ts",
         // The projects that the tests of test/program/ give to the program by their paths.
         "test/fixtures/findings/**/*.ts",
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
         "test/fixtures/offline-site/*.ts",
       ],
-      // scripts/typescript.ts copies the files of the package of a system.
-      "ignoreDependencies": ["@typescript/typescript-*"],
+      // scripts/typescript.ts copies the files of the package of a system. scripts/build-bare.ts has the import of
+      // @beff/aula-method in the text of the entry that it bundles.
+      "ignoreDependencies": ["@typescript/typescript-*", "@beff/aula-method"],
     },
   },
 }

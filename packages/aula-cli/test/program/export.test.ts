@@ -5,9 +5,9 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { AULA } from "../program.ts";
+import { AULA } from "checkout-program/program";
 import { outputOf } from "./output-of.ts";
-import { SHORT, aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, type Ran, projectIn, startAula, temporary } from "checkout-program/run";
 
 const newCache = await cachesWith("en");
 

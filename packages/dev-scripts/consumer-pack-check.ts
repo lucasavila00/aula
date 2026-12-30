@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
 
-import { aulaJson, videoIn } from "../aula-cli/test/aula-json.ts";
+import { aulaJson, videoIn } from "checkout-program/aula-json";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));

@@ -2,9 +2,9 @@
 // player.
 import { screen, userEvent } from "storybook/test";
 
-import type { VideoProps } from "../../../aula-cloud-client/src/generated/contract.ts";
-import { Video } from "../../../aula-cloud-client/src/pages.tsx";
-import { playerFrame } from "../../../aula-cloud-client/src/player-messages.ts";
+import type { VideoProps } from "aula-cloud-client/contract";
+import { Video } from "aula-cloud-client";
+import { playerFrame } from "aula-cloud-client/player-messages";
 import { type PlayerMessage } from "aula-engine/contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { type Mode, storyUrl } from "./overview.tsx";

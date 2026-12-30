@@ -5,7 +5,7 @@
 // a project of these ten videos. The commits that fail have a real mistake. The texts of the server itself (the queue,
 // the store, and a stopped, a late and a refused build) are those of `crates/aula-cloud-bff/src/`.
 import { revisionOf } from "./revision.ts";
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { cloudApp } from "aula-cloud-client/app";
 import type {
   BranchProps,
   CodeChanges,
@@ -24,7 +24,7 @@ import type {
   RunsProps,
   TabVideos,
   VersionProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+} from "aula-cloud-client/contract";
 import { plain, plainDraft, plainVersion } from "./plain.ts";
 import * as happyPath from "../happy-path/data.ts";
 import {

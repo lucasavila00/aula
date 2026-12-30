@@ -1,5 +1,5 @@
 // The revisions of the drafts of the stories.
-import type { Check, Revision } from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { Check, Revision } from "aula-cloud-client/contract";
 
 /** A revision in code mode. `video` is the link of its first video: it counts only when the videos are ready. */
 export const revisionOf = (

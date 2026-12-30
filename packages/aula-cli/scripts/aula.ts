@@ -3,7 +3,7 @@
 // from the checkout. The npm package has src/proxy.ts in its place.
 import { existsSync } from "node:fs";
 
-import { PROGRAM } from "./program-file.ts";
+import { PROGRAM } from "checkout-program/program-file";
 
 if (!existsSync(PROGRAM)) {
   console.error(`${PROGRAM} is not there: run \`pnpm build:aula\``);

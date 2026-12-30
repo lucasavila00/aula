@@ -12,11 +12,11 @@ import type { NarrationLanguage } from "aula-engine";
 import { onTestFinished } from "vitest";
 import { ASSET_CACHE, narratorFiles } from "aula-engine/test";
 
-import { copiedFixture } from "../copied-fixture.ts";
-import { aulaJson, LINK_ID } from "../aula-json.ts";
-import { AULA } from "../program.ts";
+import { copiedFixture } from "./copied-fixture.ts";
+import { aulaJson, LINK_ID } from "./aula-json.ts";
+import { AULA } from "./program.ts";
 
-export const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
+export const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** `PATH` is a folder that is not there: the program needs no Node and no other program. */
 export const NO_PROGRAMS = { PATH: "/nonexistent" };
@@ -211,11 +211,4 @@ export async function ownDaemon() {
       await temp[Symbol.asyncDispose]();
     },
   };
-}
-
-/** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
-export async function liveFiles(): Promise<string[]> {
-  const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");
-  const { live }: { live: string[] } = JSON.parse(await fs.readFile(list, "utf8"));
-  return live;
 }

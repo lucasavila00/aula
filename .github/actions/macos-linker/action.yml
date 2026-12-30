@@ -1,6 +1,6 @@
 name: Set up the linker for macOS
 description: >
-  What builds the aula program for macOS on Linux x64 (packages/dev-scripts/build-aula.ts): the standard library of
+  What builds the aula program for macOS on Linux x64 (packages/aula-cli/scripts/build-aula.ts): the standard library of
   Rust for macOS, Zig (its C compiler and its linker) and cargo-zigbuild, from the Actions cache or from their
   releases, with their SHA-256 checked. There is no SDK of Apple.
 

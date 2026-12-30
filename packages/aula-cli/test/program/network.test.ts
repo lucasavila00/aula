@@ -5,10 +5,19 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { SERVER_VOICE } from "../fixtures/speech-wav.ts";
-import { AULA } from "../program.ts";
+import { SERVER_VOICE } from "checkout-program/speech-wav";
+import { AULA } from "checkout-program/program";
 import { buildCloud, type Cloud, startCloud } from "./cloud.ts";
-import { fixtureJson, GOOD, aula, NO_PROGRAMS, projectIn, startAula, temporary, temporaryIn } from "./run.ts";
+import {
+  fixtureJson,
+  GOOD,
+  aula,
+  NO_PROGRAMS,
+  projectIn,
+  startAula,
+  temporary,
+  temporaryIn,
+} from "checkout-program/run";
 
 /** An address that is not on this machine: only the server, as a proxy, answers for it. */
 const PROXIED = "http://cloud.test";

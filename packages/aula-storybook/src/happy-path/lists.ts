@@ -1,11 +1,6 @@
 // The long lists of the happy path: the archived projects of the organization, and the drafts of
 // "Explainer videos" after some months.
-import type {
-  BranchesProps,
-  OrgDraftsProps,
-  OrgIssuesProps,
-  VideosProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import type { BranchesProps, OrgDraftsProps, OrgIssuesProps, VideosProps } from "aula-cloud-client/contract";
 import { drafts, home, homePage, openItems } from "./data.ts";
 import { openIssuesOfAll } from "./issues.ts";
 import { ANA, BEN, CLARA, DIEGO } from "./team.ts";

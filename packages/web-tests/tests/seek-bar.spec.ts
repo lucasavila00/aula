@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { BUFFER } from "../../aula-player/src/playback.ts";
+import { BUFFER } from "@beff/aula-player/playback";
 import { openPlaylist, playlistItems } from "../test.ts";
 import { expect, test } from "@playwright/test";
 import { fakeVoice } from "../fake-voice.ts";

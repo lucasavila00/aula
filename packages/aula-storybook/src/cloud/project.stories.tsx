@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { userEvent, within } from "storybook/test";
 
-import { Project } from "../../../aula-cloud-client/src/pages.tsx";
+import { Project } from "aula-cloud-client";
 
 import {
   projectBuilding,

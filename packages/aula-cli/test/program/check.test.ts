@@ -6,9 +6,9 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
-import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "../aula-json.ts";
-import { aula, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
-import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
+import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "checkout-program/aula-json";
+import { aula, NO_PROGRAMS, ROOT, said, temporary } from "checkout-program/run";
+import { CHAPTER, NO_THEME, writtenProject } from "checkout-program/written";
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 

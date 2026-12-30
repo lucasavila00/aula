@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { reactCompiler } from "aula-engine/web";
 import { defineConfig, type Plugin } from "vite";
 
-const STYLESHEET = fileURLToPath(new URL("../aula-ui/generated/app.css", import.meta.url));
+const STYLESHEET = fileURLToPath(import.meta.resolve("aula-ui/app.css"));
 const read = (): string => readFileSync(STYLESHEET, "utf8");
 
 /** Serves the one stylesheet in the dev server, and copies it into the static build. */

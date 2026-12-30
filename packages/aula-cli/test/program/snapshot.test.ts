@@ -7,11 +7,21 @@ import path from "node:path";
 import type { SnapshotVideo } from "aula-engine/contract";
 import { expect, test } from "vitest";
 
-import { copiedFixture } from "../copied-fixture.ts";
+import { copiedFixture } from "checkout-program/copied-fixture";
 import { buildCloud, onlyVideo, startCloud } from "./cloud.ts";
-import { aulaJson, LINK_ID, listed, ONE, videoIn } from "../aula-json.ts";
-import { fixtureJson, aula, cachesWith, NO_PROGRAMS, type Ran, ROOT, said, temporary, writeFiles } from "./run.ts";
-import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
+import { aulaJson, LINK_ID, listed, ONE, videoIn } from "checkout-program/aula-json";
+import {
+  fixtureJson,
+  aula,
+  cachesWith,
+  NO_PROGRAMS,
+  type Ran,
+  ROOT,
+  said,
+  temporary,
+  writeFiles,
+} from "checkout-program/run";
+import { CHAPTER, NO_THEME, writtenProject } from "checkout-program/written";
 
 const newCache = await cachesWith("en");
 

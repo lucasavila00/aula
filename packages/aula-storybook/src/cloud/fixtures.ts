@@ -4,7 +4,7 @@ import ofCodeMode from "./changes/code-mode.json" with { type: "json" };
 import ofVersion from "./changes/of-version.json" with { type: "json" };
 import videoReplaced from "./changes/video-replaced.json" with { type: "json" };
 import { draftWith, versionWith } from "./with-changes.ts";
-import { cloudApp } from "../../../aula-cloud-client/src/app.ts";
+import { cloudApp } from "aula-cloud-client/app";
 import { revisionOf } from "./revision.ts";
 import type {
   BranchProps,
@@ -42,7 +42,7 @@ import type {
   ListedProjectProps,
   VideoParagraph,
   VideosProps,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+} from "aula-cloud-client/contract";
 import { plain, plainDrafts } from "./plain.ts";
 import { codeAt, codeChangesOf, type Files } from "./repository.ts";
 import { barOf, NO_RIGHTS } from "../happy-path/roles.ts";

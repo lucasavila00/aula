@@ -99,6 +99,9 @@ importers:
       '@beff/aula':
         specifier: workspace:*
         version: link:../aula
+      '@beff/aula-method':
+        specifier: workspace:*
+        version: link:../aula-method
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -117,6 +120,9 @@ importers:
       aula-project:
         specifier: workspace:*
         version: link:../aula-project
+      checkout-program:
+        specifier: workspace:*
+        version: link:../checkout-program
       rolldown:
         specifier: ~1.3.2
         version: 1.3.4
@@ -163,6 +169,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@beff/aula':
+        specifier: workspace:*
+        version: link:../aula
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
@@ -326,6 +335,10 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+    devDependencies:
+      fixture-videos:
+        specifier: workspace:*
+        version: link:../../fixtures
 
   packages/aula-storybook:
     dependencies:
@@ -338,6 +351,9 @@ importers:
       '@inertiajs/react':
         specifier: 3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      aula-cloud-client:
+        specifier: workspace:*
+        version: link:../aula-cloud-client
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -348,6 +364,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../aula-method
+      '@beff/aula-player':
+        specifier: workspace:*
+        version: link:../aula-player
       '@storybook/react-vite':
         specifier: ^11.0.5
         version: 11.0.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.5(@types/react@19.3.3)(prettier@2.8.8)(react@19.3.1))(typescript@7.1.2)(vite@8.4.0(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -363,6 +382,9 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      checkout-program:
+        specifier: workspace:*
+        version: link:../checkout-program
       example-kit:
         specifier: workspace:*
         version: link:../../examples
@@ -416,6 +438,12 @@ importers:
         specifier: ^4.3.5
         version: 4.3.5
 
+  packages/checkout-program:
+    dependencies:
+      aula-engine:
+        specifier: workspace:*
+        version: link:../aula-engine
+
   packages/dev-scripts:
     dependencies:
       '@beff/aula':
@@ -424,6 +452,9 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../aula-method
+      '@beff/aula-player':
+        specifier: workspace:*
+        version: link:../aula-player
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
@@ -433,12 +464,21 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      aula-project:
+        specifier: workspace:*
+        version: link:../aula-project
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      checkout-program:
+        specifier: workspace:*
+        version: link:../checkout-program
       es-check:
         specifier: ^9.9.1
         version: 9.9.1
+      web-tests:
+        specifier: workspace:*
+        version: link:../web-tests
     devDependencies:
       smol-toml:
         specifier: ^1.9.1
@@ -449,6 +489,9 @@ importers:
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      checkout-program:
+        specifier: workspace:*
+        version: link:../checkout-program
     devDependencies:
       onnxruntime-web:
         specifier: ^1.31.1
@@ -456,12 +499,24 @@ importers:
 
   packages/web-tests:
     dependencies:
+      '@beff/aula-player':
+        specifier: workspace:*
+        version: link:../aula-player
+      aula-cloud-client:
+        specifier: workspace:*
+        version: link:../aula-cloud-client
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
+      aula-storybook:
+        specifier: workspace:*
+        version: link:../aula-storybook
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      checkout-program:
+        specifier: workspace:*
+        version: link:../checkout-program
     devDependencies:
       '@modelcontextprotocol/conformance':
         specifier: 0.2.0

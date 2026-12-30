@@ -44,11 +44,11 @@ import {
   listening,
   streamsOf,
 } from "../cloud-setup.ts";
-import type { VideoProps } from "../../aula-cloud-client/src/generated/contract.ts";
+import type { VideoProps } from "aula-cloud-client/contract";
 import { voiceFiles } from "aula-engine/test";
-import { wrongHashes } from "../../aula-cli/test/fixtures/hashed-names.ts";
-import { copiedFixture } from "../../aula-cli/test/copied-fixture.ts";
-import { AULA } from "../../aula-cli/test/program.ts";
+import { wrongHashes } from "checkout-program/hashed-names";
+import { copiedFixture } from "checkout-program/copied-fixture";
+import { AULA } from "checkout-program/program";
 import { expectNarrator, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
 import { plays } from "../host-page.ts";

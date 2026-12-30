@@ -1,7 +1,7 @@
 // The state of a run, a commit and a branch, as each page of aula-cloud shows them. The toolbar gives the dark mode.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-import { BranchRef, RunStateLabel, CommitRef } from "../../../aula-cloud-client/src/git-parts.tsx";
+import { BranchRef, RunStateLabel, CommitRef } from "aula-cloud-client/git-parts";
 
 import { storyCapabilities } from "./inertia.tsx";
 

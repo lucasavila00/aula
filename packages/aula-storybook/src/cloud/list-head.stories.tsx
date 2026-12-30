@@ -4,13 +4,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
 
-import * as pages from "../../../aula-cloud-client/src/pages.tsx";
-import type {
-  ActivityView,
-  IssuesProps,
-  IssueView,
-  RunRow,
-} from "../../../aula-cloud-client/src/generated/contract.ts";
+import * as pages from "aula-cloud-client";
+import type { ActivityView, IssuesProps, IssueView, RunRow } from "aula-cloud-client/contract";
 import { draftInReview, history, projectIssues, projectIssuesClosed, video, withClosed } from "../happy-path/data.ts";
 import { homeAllArchived, homeOfBen, homeWithArchived, manyDrafts } from "../happy-path/lists.ts";
 import { closedOfVideo } from "../happy-path/issues.ts";

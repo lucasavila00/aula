@@ -6,9 +6,9 @@ import { buffer } from "node:stream/consumers";
 import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
 import { hostedFile } from "aula-engine/test";
 
-import { serverVoices, SPEECH_COST, speechWav } from "../fixtures/speech-wav.ts";
-import { aula, NO_PROGRAMS } from "./run.ts";
-import { startServer, type TestServer } from "./server.ts";
+import { serverVoices, SPEECH_COST, speechWav } from "checkout-program/speech-wav";
+import { aula, NO_PROGRAMS } from "checkout-program/run";
+import { startServer, type TestServer } from "checkout-program/server";
 
 /** What the server does with a request of a file: it gives the file, other bytes, an error, or 404 as an install of an older
  * version (`old`). */

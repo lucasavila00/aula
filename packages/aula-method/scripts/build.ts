@@ -4,6 +4,7 @@
 // workspace version, so a project has one engine: the version of the project's own @beff/aula
 // (changesets releases @beff/aula and @beff/aula-method together, at one version).
 import { readFileSync, writeFileSync } from "node:fs";
+import { findPackageJSON } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,7 +17,7 @@ const read = (path: string): object => {
 };
 const manifest = read(join(PACKAGE, "package.json"));
 const field = (key: string): unknown => Reflect.get(manifest, key);
-const aulaVersion = Reflect.get(read(join(PACKAGE, "../aula/package.json")), "version");
+const aulaVersion = Reflect.get(read(findPackageJSON("@beff/aula", import.meta.url) ?? ""), "version");
 if (typeof aulaVersion !== "string") throw new Error("packages/aula/package.json has no version");
 const published = {
   name: field("name"),

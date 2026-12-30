@@ -4,7 +4,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen, userEvent, within } from "storybook/test";
 
-import * as pages from "../../../aula-cloud-client/src/pages.tsx";
+import * as pages from "aula-cloud-client";
 import { CardFrame } from "../cloud/card-frame.tsx";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { ActivityPage } from "./activity-page.tsx";

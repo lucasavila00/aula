@@ -44,7 +44,7 @@ const own = (name: string): string => `aula_${name}`;
 /** The entry of the bundle: the videos get the `@beff/aula` and the `@beff/aula-method` of the program (`provided`). */
 const ENTRY = `
 import * as aula from "@beff/aula";
-import * as method from "../aula-method/src/index.ts";
+import * as method from "@beff/aula-method";
 export const provided = { "@beff/aula": aula, "@beff/aula-method": method };
 export { drawing } from "./src/bare/drawing.ts";
 export { serve } from "./src/bare/serve.ts";

@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { screen } from "storybook/test";
 
 import { storyCapabilities } from "./inertia.tsx";
-import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar.tsx";
+import { TopBar, type TopBarProps } from "aula-cloud-client/top-bar";
 import { barOf } from "../happy-path/roles.ts";
 
 /** A made-up commit. */
