@@ -870,11 +870,11 @@ async fn each_person_who_signs_in_gets_the_role_of_the_setting() {
     assert_eq!(role_of("eve").await.as_deref(), Some("writer"));
 }
 
-/// The members of `acme` and their roles, in the order of their ids.
-async fn members(install: &Install) -> Vec<String> {
+/// The members of the organization `org` and their roles, in the order of their ids.
+async fn members(install: &Install, org: &str) -> Vec<String> {
     let members = "SELECT person || ' ' || role FROM members JOIN org_addresses USING (org)
-                   WHERE address = 'acme' ORDER BY person";
-    sqlx::query_scalar(members).fetch_all(&install.server.store.database).await.unwrap()
+                   WHERE address = $1 ORDER BY person";
+    sqlx::query_scalar(members).bind(org).fetch_all(&install.server.store.database).await.unwrap()
 }
 
 /// What each person did, newest first, on the page of Ana.
@@ -937,10 +937,18 @@ async fn an_invited_person_is_a_member_at_once_or_at_their_first_sign_in() {
     server.sets(|settings| settings.can_auto_join = true).await;
     install.sql("UPDATE orgs SET auto_join = 'admin'").await;
     install.sign_in("dora").await;
-    assert_eq!(members(&install).await, ["ana owner", "carl admin", "dora writer"]);
+    assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin", "dora writer"]);
     assert_eq!(rows().await, [&*ana, &carl, &dora.replace("invited", "member")]);
 
-    // A person with a cancelled invitation does not join.
+    // A person with a cancelled invitation does not join. The invitation of another organization stays.
+    let owner = PersonId::of("ana".to_owned());
+    assert!(server.create_org(&address("beta"), "Beta", &owner).await.unwrap());
+    install
+        .sql(
+            "INSERT INTO invitations (org, email, role, invited_by, invited_at)
+             SELECT org, 'eve@example.com', 'writer', 'ana', now() FROM org_addresses WHERE address = 'beta'",
+        )
+        .await;
     server.sets(|settings| settings.can_auto_join = false).await;
     assert_eq!(invite("eve@example.com", "reader").await, there);
     let cancel = json!({ "email": "eve@example.com", "back": "/acme/people" });
@@ -948,7 +956,8 @@ async fn an_invited_person_is_a_member_at_once_or_at_their_first_sign_in() {
     let gone = install.act("people/cancel-invitation", cancel).await;
     assert_eq!(gone.0, StatusCode::NOT_FOUND);
     install.sign_in("eve").await;
-    assert_eq!(members(&install).await, ["ana owner", "carl admin", "dora writer"]);
+    assert_eq!(members(&install, "acme").await, ["ana owner", "carl admin", "dora writer"]);
+    assert_eq!(members(&install, "beta").await, ["ana owner", "eve writer"]);
 
     assert_eq!(
         done(&install).await,
@@ -1019,15 +1028,15 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
         // Each new person joins `acme` as a writer, but not a person who left.
         let email = format!("{person}@example.com");
         server.add_person(person, &email).await;
-        assert!(!members(install).await.iter().any(|row| row.starts_with(person)));
+        assert!(!members(install, "acme").await.iter().any(|row| row.starts_with(person)));
         let back = json!({ "email": email, "role": "reader" });
         assert_eq!(install.act("people/invite", back).await, there);
-        assert!(members(install).await.contains(&format!("{person} reader")));
+        assert!(members(install, "acme").await.contains(&format!("{person} reader")));
     }
 
     // The owner stays, and so does an admin who removes themselves: they leave on the page Settings.
     server.gives("dora", Role::Admin).await;
-    let before = members(install).await;
+    let before = members(install, "acme").await;
     assert_eq!(install.act("org/leave", json!({})).await.0, StatusCode::FORBIDDEN);
     for (by, person, status) in [
         ("dora", "ana", StatusCode::FORBIDDEN),
@@ -1037,7 +1046,7 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
     ] {
         assert_eq!(remove(by, person).await.0, status, "{by} removes {person}");
     }
-    assert_eq!(members(install).await, before);
+    assert_eq!(members(install, "acme").await, before);
     let (_, props) = install.page_of("dora", "/acme/people").await;
     let removable = props["people"]["items"].as_array().unwrap().iter();
     let removable: Vec<_> =
@@ -1051,6 +1060,23 @@ async fn a_person_who_leaves_or_is_removed_loses_access_at_the_next_request() {
     ] {
         assert!(done.contains(&text), "{done:?}");
     }
+
+    // A person of two organizations stays in the other one.
+    assert!(server.create_org(&address("beta"), "Beta", &ana()).await.unwrap());
+    install
+        .sql(
+            "INSERT INTO members (org, person, role)
+             SELECT org, person, 'writer' FROM org_addresses, (VALUES ('carl'), ('dora')) AS two (person)
+             WHERE address = 'beta'",
+        )
+        .await;
+    let left = install.act_of("carl", "org/leave", json!({})).await;
+    assert_eq!(left, (StatusCode::SEE_OTHER, json!("/")));
+    assert_eq!(members(install, "beta").await, ["ana owner", "carl writer", "dora writer"]);
+    assert_eq!(remove("ana", "dora").await, there);
+    assert_eq!(members(install, "beta").await, ["ana owner", "carl writer", "dora writer"]);
+    let of_acme = members(install, "acme").await;
+    assert!(!of_acme.iter().any(|row| row.starts_with("carl") || row.starts_with("dora")));
 }
 
 /// The activity has a new name and a new address of the organization, as those of a project.

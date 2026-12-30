@@ -17,6 +17,7 @@ const invited = (email: string, role: PersonRow["role"], by: string): PersonRow 
   removable: false,
 });
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
+const LONG_INVITED = "bernadette.montgomery-castellanos@international-division.acme-corporation.test";
 
 export const people: PeopleProps = {
   ...homePage,
@@ -44,7 +45,7 @@ export const longPeople: PeopleProps = {
   people: {
     items: [
       person(LONG_PERSON, "owner"),
-      invited(`b${LONG_PERSON}`, "reader", LONG_PERSON),
+      invited(LONG_INVITED, "reader", LONG_PERSON),
       ...Array.from({ length: 8 }, (_, at) =>
         person(
           `person-${String(at + 1)}@acme.test`,
