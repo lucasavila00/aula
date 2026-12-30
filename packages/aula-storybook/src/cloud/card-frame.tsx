@@ -1,5 +1,5 @@
 // The MCP cards of one call of `show` in Storybook: the card view of aula-cloud-client's card.ts, with the classes
-// of the one Tailwind build of the repository (#2156). A chat gives the card its width: the viewports "Card in a
+// of the stylesheet of the Storybook. A chat gives the card its width: the viewports "Card in a
 // chat" of the toolbar have a card of 320, 480 and 720 px.
 
 import type { Card } from "aula-cloud-client/contract";

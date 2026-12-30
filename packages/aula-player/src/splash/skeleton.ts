@@ -2,7 +2,7 @@
 // text and no progress: the first picture of a video needs a few small files.
 //
 // Its boxes have the classes of the page itself (src/layout.ts), so nothing moves when the video appears. The build puts
-// the CSS of these classes into the page (`generated/skeleton.css` of aula-ui), because the skeleton paints before the
+// the CSS of these classes into the page (`earlyStyles` of aula-ui), because the skeleton paints before the
 // stylesheet loads. A page has the skeleton of its own view: the page writer keeps one (`player_page` of aula-site).
 //
 // A ring appears in the middle after `SPINNER_DELAY_MS`: a usual load ends before it, and shows no spinner. It is CSS
