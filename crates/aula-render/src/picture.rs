@@ -541,7 +541,7 @@ mod tests {
                 .unwrap();
         let mut most: f64 = 0.0;
         for k in 0..100 {
-            let c = sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World).commands;
+            let c = sampler.nth_frame(k, Behind::World).commands;
             if let Some(i) =
                 c.iter().position(|&w| w == aula_scene::sample::op::PICTURE).filter(|&i| i > 0)
             {

@@ -6,7 +6,6 @@
 
 use aula_alloc::{Counting, measure};
 use aula_render::Behind;
-use aula_stage::chapter::FPS;
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -28,7 +27,7 @@ fn the_sampler_does_not_allocate_after_the_first_frame() {
     sampler.frame(0.0, 0.0, Behind::World);
     let ((), used) = measure(|| {
         for k in 1..frames {
-            sampler.frame(f64::from(k) / FPS, f64::from(k) / FPS, Behind::World);
+            sampler.nth_frame(k, Behind::World);
         }
     });
     assert_eq!(used.count, 0, "{frames} frames allocated {} times", used.count);

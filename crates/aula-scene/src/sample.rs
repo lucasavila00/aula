@@ -402,6 +402,12 @@ impl Sampler {
         self.sample(seconds, ambient_seconds, behind)
     }
 
+    /// The commands of frame `frame` of the export, at [`FPS`] and at 1×. `behind` is what screen space is over.
+    pub fn nth_frame(&mut self, frame: u32, behind: Behind) -> Frame<'_> {
+        let seconds = f64::from(frame) / FPS;
+        self.sample(seconds, seconds, behind)
+    }
+
     /// An owned copy of the frame at `seconds` of a text scene, with the words of its scene: the frame a
     /// slide paints over its picture ([`Sampler::frame_with_text`]). The ambient motion is the
     /// identity (the picture's sampler gives the ambient motion, at a depth).
@@ -1441,7 +1447,7 @@ mod tests {
 
     /// The number of the frames of the scene of `s`.
     fn frames(s: &Sampler) -> u32 {
-        (s.scene().seconds() * FPS).round() as u32
+        s.scene().frames() as u32
     }
 
     fn f(w: u32) -> f32 {

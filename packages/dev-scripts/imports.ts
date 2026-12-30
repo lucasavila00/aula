@@ -87,6 +87,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them.",
     imports: [],
   },
+  "crates/aula-render": {
+    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame, and draws an SVG file. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one, to have a scene to draw (aula-stage).",
+    imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-texture"],
+    tests: ["crates/aula-stage"],
+  },
   "crates/aula-scene": {
     why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file.",
     imports: ["crates/aula-mobject", "crates/aula-stage"],
