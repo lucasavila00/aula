@@ -13,9 +13,6 @@
     // The engine build asks rustc for its sysroot, to remap the paths of the standard library.
     "rustc",
   ],
-  // What Git ignores too (.gitignore): Claude Code's checkouts. Knip reads .gitignore by default;
-  // listing them keeps them out even without it.
-  "ignore": ["**/.claude/**"],
   "workspaces": {
     // Video code (the top-level folders examples/, fixtures/ and projects/): every file is an entry, so
     // knip reports no unused export or file there. A command loads a video by its folder path,

@@ -7,7 +7,6 @@ import type { WorkerScope } from "./serve.ts";
 /** The scope of this worker. */
 export const workerScope: WorkerScope = {
   postMessage: (message, transfer) => {
-    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
     self.postMessage(message, { transfer });
   },
   addEventListener: (type: string, listener: (event: never) => void) => {

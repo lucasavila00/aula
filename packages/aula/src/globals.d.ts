@@ -9,5 +9,4 @@ interface Console {
   error(...data: unknown[]): void;
 }
 
-// oxlint-disable-next-line no-var -- the global of a host
 declare var console: Console;

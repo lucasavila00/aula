@@ -16,7 +16,6 @@ export function Icon({ name, className }: { readonly name: IconName; readonly cl
       viewBox={`0 0 ${String(box)} ${String(box)}`}
       width={ICON_SIZE}
       // The shapes are constants of icon-html.ts.
-      // oxlint-disable-next-line react/no-danger -- constants of this package, not data
       dangerouslySetInnerHTML={{ __html: shapes }}
     />
   );

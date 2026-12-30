@@ -232,7 +232,6 @@ const VIDEO_CODE = {
     "no-restricted-properties": ["error", ...NO_REACT_EFFECT_PROPERTIES, ...NO_REACT_CONTEXT_PROPERTIES, NO_JSON_PARSE],
     "no-restricted-globals": "off",
     "no-empty": "off",
-    "no-underscore-dangle": "off",
     "no-shadow": "off",
     "import/first": "off",
     "import/no-anonymous-default-export": "off",
@@ -248,8 +247,6 @@ const VIDEO_CODE = {
     "aula/no-nullish-coalesce-noop": "off",
     "aula/no-inline-iife": "off",
     "aula/no-catch": "off",
-    // A chapter keeps its helpers next to the scene that uses them.
-    "unicorn/consistent-function-scoping": "off",
   },
 } as const;
 
@@ -312,38 +309,9 @@ export default defineConfig({
     "no-empty": "error",
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": "error",
-    "no-underscore-dangle": [
-      "error",
-      {
-        allow: [
-          "_tag",
-          // A using declaration can hold a resource until scope exit without reading it.
-          "_aulaRun",
-          "_busy",
-          "_chapterSlot",
-          "_clear",
-          "_cleared",
-          "_close",
-          "_closeClientBrowser",
-          "_closeOther",
-          "_connected",
-          "_held",
-          "_inner",
-          "_lazies",
-          "_move",
-          "_opened",
-          "_outer",
-          "_pass",
-          "_repo",
-          "_revoke",
-          "_run",
-          "_runStorage",
-          "_stop",
-          "_stopIssuer",
-          "_stopped",
-        ],
-      },
-    ],
+    // Off: each use of `_` and of a helper inside a function was right, and needed an exception (ADR 84).
+    "no-underscore-dangle": "off",
+    "unicorn/consistent-function-scoping": "off",
     "no-unused-vars": [
       "error",
       {
@@ -384,7 +352,6 @@ export default defineConfig({
           "packages/aula-player/src/wake.ts",
           "packages/aula-player/src/fill-screen.ts",
           "packages/aula-player/src/view.ts#embed",
-          "packages/aula-inertia/src/index.ts#decode",
         ],
       },
     ],
@@ -393,9 +360,6 @@ export default defineConfig({
       {
         files: [
           "packages/aula-engine/src/diagnostics.ts",
-          "packages/aula-engine/src/run.ts",
-          "packages/aula-engine/src/load.ts",
-          "packages/aula-player/src/services.ts",
         ],
       },
     ],
@@ -612,20 +576,14 @@ export default defineConfig({
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cli/scripts/aula.ts",
         "packages/aula-cli/test/proxy.test.ts",
-        "packages/aula-cli/src/bare/serve.ts",
-        "packages/aula-cli/scripts/build-bare.ts",
         "packages/aula-cli/scripts/typescript.ts",
-        "packages/aula-cli/test/program.ts",
         "packages/aula-cli/test/program/*.ts",
         "packages/dev-scripts/test/manim-parity.test.ts",
         "packages/dev-scripts/test/golden-frames.test.ts",
-        "packages/dev-scripts/test/draw-frames.ts",
         "packages/aula-engine/scripts/engine-build.ts",
         // The entry of the tests: the hosted files of its bag come from the asset cache.
         "packages/aula-engine/test/page-engine.ts",
         "packages/aula-engine/scripts/components-cache.ts",
-        "packages/aula-engine/scripts/rust-licenses.ts",
-        "packages/aula/scripts/*.ts",
         "packages/aula-method/scripts/*.ts",
         "packages/dev-scripts/*.ts",
         "packages/dev-scripts/test/*.ts",
@@ -645,10 +603,7 @@ export default defineConfig({
         // The web app of aula-cloud: its entry.
         "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
-        "packages/aula-player/vite.ts",
-        "packages/aula-player/src/workers/bitmap-worker.ts",
         "packages/aula-player/src/workers/paint-worker.ts",
-        "packages/aula-player/src/workers/voice-worker.ts",
         "packages/aula-player/src/workers/worker-scope.ts",
       ],
       rules: {
@@ -728,10 +683,10 @@ export default defineConfig({
         ],
       },
     },
-    // The visits from code: the look of a button for a link, the search of a list, the code browser, whose links are those of
+    // The visits from code: the look of a button for a link, the code browser, whose links are those of
     // Kumo, and the `onPlay` of a card that is a link.
     {
-      files: ["page-button.tsx", "use-list-search.ts", "code.tsx", "listed.tsx", "project.tsx"].map(
+      files: ["page-button.tsx", "code.tsx", "listed.tsx", "project.tsx"].map(
         (file) => `packages/aula-cloud-client/src/${file}`,
       ),
       rules: { "no-restricted-imports": ["error", { paths: [NO_REACT_EFFECTS, NO_REACT_CONTEXT, NO_MANUAL_MEMO] }] },

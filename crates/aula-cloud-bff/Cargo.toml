@@ -48,9 +48,5 @@ flate2.workspace = true
 ssri = "9"
 tar = { version = "0.4", default-features = false }
 
-# The tests use them in a file of crates/aula-cloud-build, which cargo-shear does not read.
-[package.metadata.cargo-shear]
-ignored = ["flate2", "ssri", "tar"]
-
 [lints]
 workspace = true

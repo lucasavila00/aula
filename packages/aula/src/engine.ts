@@ -712,7 +712,6 @@ export class Mobject {
     return this;
   }
   /** This node and every descendant, depth first. `recurse` has no effect, as in Manim. */
-  // oxlint-disable-next-line no-unused-vars -- Manim's parameter, which has no effect in Manim either
   getFamily(_recurse = true): Mobject[] {
     return [...listOf(this, "family")];
   }
@@ -1679,7 +1678,6 @@ export class Mobject {
   }
   /** Keeps a copy as `target` and returns it (Manim `generate_target`). Change the target,
    * then play `m.MoveToTarget(mob)`. A copy is always deep, so `useDeepcopy` has no effect. */
-  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: a copy is always deep
   generateTarget(_useDeepcopy = false): Mobject {
     return wrap(raw(this).generateTarget());
   }
@@ -1967,7 +1965,6 @@ export class Mobject {
   }
   /** `[start, end)` point indices of each subpath of `points` (Manim
    * `get_subpath_split_indices_from_points`). `nDims` has no effect: points have two numbers. */
-  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: points have two numbers
   getSubpathSplitIndicesFromPoints(points: readonly Point[], _nDims = 2): [number, number][] {
     return raw(this).getSubpathSplitIndicesFromPoints([...points], this.toleranceForPointEquality);
   }
@@ -2056,7 +2053,6 @@ export class Mobject {
   }
   /** Each mobject has one fill colour and one stroke colour: nothing to align (Manim
    * `align_rgbas`). */
-  // oxlint-disable-next-line no-unused-vars -- Manim's parameter: there is nothing to align
   alignRgbas(_vmobject: Mobject): this {
     return this;
   }
@@ -2524,7 +2520,6 @@ export class Animation {
   }
   /** Sets one family member at its progress (Manim `interpolate_submobject`). It does nothing
    * here: an animation that you write overrides it. */
-  // oxlint-disable-next-line no-unused-vars -- Manim's signature: an animation that you write uses them
   interpolateSubmobject(_submobject: Mobject, _startingSubmobject: Mobject, _alpha: number): this {
     return this;
   }

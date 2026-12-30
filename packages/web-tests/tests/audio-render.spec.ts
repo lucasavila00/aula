@@ -47,7 +47,6 @@ test("the player's processor plays the mix as it is, at the browser's default ra
       const recorderUrl = URL.createObjectURL(new Blob([recorder], { type: "text/javascript" }));
       /** A mix at `rate`: 0.1 s of silence, then 0.4 s of a seeded noise (every frequency of the
        * band). */
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function: it cannot use the test file's scope
       const mixAt = (rate: number): number[] => {
         let seed = 12_345;
         const next = (): number => {
