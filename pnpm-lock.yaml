@@ -87,9 +87,9 @@ importers:
         specifier: ^0.0.39
         version: 0.0.39
     devDependencies:
-      aula-either:
+      aula-contract:
         specifier: workspace:*
-        version: link:../aula-either
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -120,9 +120,6 @@ importers:
       aula-contract:
         specifier: workspace:*
         version: link:../aula-contract
-      aula-either:
-        specifier: workspace:*
-        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -153,6 +150,9 @@ importers:
       '@cloudflare/kumo':
         specifier: 2.22.0
         version: 2.22.0(@date-fns/tz@1.5.0)(@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(date-fns@4.4.0)(echarts@6.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@inertiajs/core':
+        specifier: 3.12.0
+        version: 3.12.0
       '@inertiajs/react':
         specifier: 3.12.0
         version: 3.12.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -168,12 +168,6 @@ importers:
       aula-contract:
         specifier: workspace:*
         version: link:../aula-contract
-      aula-either:
-        specifier: workspace:*
-        version: link:../aula-either
-      aula-inertia:
-        specifier: workspace:*
-        version: link:../aula-inertia
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
@@ -214,15 +208,10 @@ importers:
       '@beff/client':
         specifier: ^1.0.1
         version: 1.0.1
-      aula-either:
-        specifier: workspace:*
-        version: link:../aula-either
     devDependencies:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
-
-  packages/aula-either: {}
 
   packages/aula-engine:
     dependencies:
@@ -232,9 +221,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      aula-either:
+      aula-contract:
         specifier: workspace:*
-        version: link:../aula-either
+        version: link:../aula-contract
       mathjax-full:
         specifier: 3.2.2
         version: 3.2.2
@@ -252,34 +241,6 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
-
-  packages/aula-inertia:
-    dependencies:
-      '@beff/client':
-        specifier: ^1.0.1
-        version: 1.0.1
-      '@beff/diy':
-        specifier: ^0.0.39
-        version: 0.0.39
-      '@inertiajs/core':
-        specifier: 3.12.0
-        version: 3.12.0
-      aula-ui:
-        specifier: workspace:*
-        version: link:../aula-ui
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
 
   packages/aula-method:
     devDependencies:
@@ -344,9 +305,6 @@ importers:
       aula-contract:
         specifier: workspace:*
         version: link:../aula-contract
-      aula-either:
-        specifier: workspace:*
-        version: link:../aula-either
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine
@@ -374,9 +332,9 @@ importers:
       '@beff/diy':
         specifier: ^0.0.39
         version: 0.0.39
-      aula-either:
+      aula-contract:
         specifier: workspace:*
-        version: link:../aula-either
+        version: link:../aula-contract
       aula-engine:
         specifier: workspace:*
         version: link:../aula-engine

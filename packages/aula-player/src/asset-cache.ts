@@ -7,7 +7,7 @@
 // context (for example a site on a LAN address over http) has no Cache Storage and no
 // SubtleCrypto: it uses the network only.
 
-import { type Either, settled } from "aula-either";
+import { type Either, settled } from "aula-contract/either";
 import { FileError } from "aula-ui/crash";
 
 import { checkAsset } from "./asset-check.ts";

@@ -256,7 +256,7 @@ fn decode(text: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.into_owned())
 }
 
-/// The text of a segment in a link, as `encodeSegment` of `packages/aula-inertia` writes it.
+/// The text of a segment in a link, as `encodeSegment` of `packages/aula-cloud-client/src/inertia/` writes it.
 fn encode(text: &str) -> String {
     const ENCODED: &AsciiSet = &NON_ALPHANUMERIC
         .remove(b'-')

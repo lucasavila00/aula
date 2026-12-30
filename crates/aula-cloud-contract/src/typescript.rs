@@ -66,7 +66,7 @@ pub fn typescript() -> String {
 /// The parts of the file.
 #[derive(Default)]
 pub struct Declaration {
-    types: aula_typescript::File,
+    types: aula_contract::typescript::File,
     /// The names of the types that need a parser.
     checked: BTreeSet<String>,
     tables: String,

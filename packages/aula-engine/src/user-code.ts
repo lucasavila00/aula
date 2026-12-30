@@ -2,7 +2,7 @@
 // modules. That code can throw anything (a TypeError, the AulaError of a wrong engine argument,
 // the error of a WIT `result`); here the throw becomes a `Left`, and `diagnosticOf` (run.ts)
 // turns the `Left` into a diagnostic at its line.
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 
 /** Runs `f`, chapter or kit code: its value, or what it threw. */
 export function runUserCode<T>(f: () => T): Either<unknown, T> {

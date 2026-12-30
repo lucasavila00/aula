@@ -25,7 +25,7 @@ import { DRAFT_STATE, DraftBadge } from "./draft-badge.tsx";
 import { Face } from "./face.tsx";
 import { PageButton } from "./page-button.tsx";
 import { Icon } from "aula-ui/icon";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 
 /** What the bar shows, and what it does on a sign-out, a change of a choice or a copy. */
 export interface TopBarProps {

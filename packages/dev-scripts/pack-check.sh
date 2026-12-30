@@ -48,7 +48,7 @@ ls -l "$out"/*.tgz
 for package in $packages; do
   manifest=$(tar -xOzf "$out/$package.tgz" package/package.json)
   echo "$manifest"
-  if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-either|aula-video|aula-project|aula-player)"|workspace:' <<<"$manifest"; then exit 1; fi
+  if grep -E '"(devDependencies|scripts)"|"(aula-engine|aula-contract|aula-video|aula-project|aula-player)"|workspace:' <<<"$manifest"; then exit 1; fi
 done
 
 for package in $packages; do

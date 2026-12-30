@@ -22,4 +22,4 @@ aula's own work on data has no such layer. The voice, the drawing and the colour
 ## Shared types
 
 - The engine has a WIT file, which is its whole interface. The TypeScript types come from it.
-- Other data that Rust and TypeScript share is a Rust type, and so is a constant. `pnpm install` [writes it as TypeScript](../../crates/aula-typescript).
+- Other data that Rust and TypeScript share is a Rust type, and so is a constant. `pnpm install` [writes it as TypeScript](../../crates/aula-contract/src/typescript.rs).

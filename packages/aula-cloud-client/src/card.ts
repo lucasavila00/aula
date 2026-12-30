@@ -23,7 +23,7 @@ import {
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
 import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-contract";
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
 import {

@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Button, DropdownMenu, Input, LayerCard, LayerDialog, Select, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "aula-inertia/react";
+import { useAction } from "./inertia/react.tsx";
 import { type FormEvent, useId, useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";

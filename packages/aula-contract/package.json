@@ -2,21 +2,23 @@
   "name": "aula-contract",
   "version": "0.0.0",
   "private": true,
-  "description": "The TypeScript of the contracts: the types that the crates aula-contract and aula-cloud-contract declare, and the readers of the records of a player and its host.",
+  "description": "The TypeScript of the contracts: the types that the crates aula-contract and aula-cloud-contract declare, the readers of the records of a player and its host, and the type of a failure as a value.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./either": "./src/either.ts",
+    "./either/types": "./dist/either.d.ts",
     "./cloud-contract.txt": "./src/generated/cloud-contract.txt"
   },
   "scripts": {
     "prepare": "node scripts/build.ts",
-    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo"
+    "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
+    "build:types": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@beff/client": "^1.0.1",
-    "aula-either": "workspace:*"
+    "@beff/client": "^1.0.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.5"

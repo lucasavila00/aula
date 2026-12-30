@@ -1,5 +1,5 @@
 //! The server half of [Inertia](https://inertiajs.com) for axum: the typed declaration of the pages
-//! and the actions of a web app, and the protocol that the client of `packages/aula-inertia` speaks.
+//! and the actions of a web app, and the protocol that the client of `packages/aula-cloud-client/src/inertia/` speaks.
 //!
 //! It is our own because the Inertia crates of crates.io (`axum-inertia` and `inertia-axum`, for
 //! example) have no typed pages and actions, and their page JSON is not the one of our client.

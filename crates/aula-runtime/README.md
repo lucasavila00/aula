@@ -206,7 +206,7 @@ the name of the video needs no read of them.
 #### The voice
 
 The narration of a text: the neural G2P (`aula-voice-g2p`), the model of the narrator (`aula-voice-tts`), and what is
-between them (`aula-narration`). `aula-speech` puts them together, and this crate runs it as nodes of its graph. They are code and weights of aula, so they need no WebAssembly around them, and native
+between them (`aula-narration`). Its module `voice` puts them together, and this crate runs it as nodes of its graph. They are code and weights of aula, so they need no WebAssembly around them, and native
 code is faster: it uses the wide instructions of the CPU and one thread for each sentence.
 
 A command first gets the model files that it needs, as each other hosted file.

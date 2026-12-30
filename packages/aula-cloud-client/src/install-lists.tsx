@@ -2,7 +2,7 @@
 // a row are below its name.
 import type { Capabilities } from "@beff/diy";
 import { LayerCard, Link, Table } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Face } from "./face.tsx";

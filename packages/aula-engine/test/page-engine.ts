@@ -11,7 +11,7 @@ import { Capabilities } from "@beff/diy";
 
 import type { Assets, AssetsCapability, Highlight, HighlightCapability } from "../src/files.ts";
 import { Problems } from "../src/errors.ts";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 import type { NarrationLanguage, PinnedFile } from "../src/generated/site.ts";
 import type { Cue, Script, VideoText } from "../src/generated/narration.ts";
 import type { ClipSource, Diagnostic, Narration } from "../src/index.ts";

@@ -2,7 +2,7 @@
 // field, and a refusal shows at its field.
 import type { Capabilities } from "@beff/diy";
 import { Button, InputGroup, Select, Switch, Text } from "@cloudflare/kumo";
-import { useAction } from "aula-inertia/react";
+import { useAction } from "./inertia/react.tsx";
 import { type FormEvent, type ReactNode, useState } from "react";
 
 import { SETUPS as AGENTS } from "./agent-steps.tsx";

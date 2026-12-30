@@ -16,7 +16,6 @@ aula-project-rules.workspace = true
 aula-scene.workspace = true
 aula-script.workspace = true
 aula-timing.workspace = true
-aula-typescript.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true

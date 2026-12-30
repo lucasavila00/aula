@@ -18,8 +18,6 @@ import {
   type PropsOf,
 } from "./index.ts";
 
-export type { VisitOptions };
-
 /** A link that a server gave as text. */
 interface ServerLink {
   readonly href: string;

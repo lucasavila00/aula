@@ -119,7 +119,7 @@ fn bed_name(loaded: &Loaded) -> Result<Option<String>, Failed> {
     else {
         return Ok(None);
     };
-    Ok(Some(aula_music_library::pick(track, seed).map_err(mixing::no_music)?.name(track)))
+    Ok(Some(aula_sound::library::pick(track, seed).map_err(mixing::no_music)?.name(track)))
 }
 
 /// The scene of a thumbnail, or its findings.

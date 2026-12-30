@@ -21,8 +21,8 @@ path = "tests/alloc_peak.rs"
 harness = false
 
 [dependencies]
-aula-alloc.workspace = true
 aula-diagnostic.workspace = true
+aula-kernels = { workspace = true, features = ["test-support"] }
 aula-mobject.workspace = true
 aula-stage.workspace = true
 aula-timing.workspace = true

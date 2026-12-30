@@ -3044,7 +3044,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // A page that throws in its render stops the web app with the error screen of the player and
     // its bug report (#2266). Here the home page gets the component of another page: the check of
-    // its props (`resolve` of aula-inertia) refuses them.
+    // its props (`resolve` of packages/aula-cloud-client/src/inertia/react.tsx) refuses them.
     await page.route(ORG, async (route) => {
       const answer = await route.fetch();
       const body = (await answer.text()).replace('"component":"Videos"', '"component":"Run"');

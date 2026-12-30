@@ -1,9 +1,8 @@
 //! The voices of aula in native code ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)): their models, the speech and
 //! the times of a sentence, and the file that keeps the speech in the asset cache.
 //!
-//! It is a separate crate because two programs speak: the `aula` program (`crates/aula-runtime`), and the git + build server of
-//! aula-cloud (`crates/aula-cloud-git-build`), which does not have the runtime of the commands. So a sentence has the same
-//! samples and the same file in the two.
+//! Two programs speak: the `aula` program (`crates/aula-runtime`), and the git + build server of aula-cloud
+//! (`crates/aula-cloud-git-build`). A sentence has the same samples and the same file in the two.
 //!
 //! It starts no thread, gets no file from the network, and does not decide how many sentences run at the same time. The
 //! caller does this:
@@ -21,10 +20,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::{NarrationLanguage, PinnedFile, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_narration::lexicon::FrontEnd;
-use aula_narration::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_name};
-use aula_narration::stored::SpeechKey;
-use aula_narration::text::{Reader, check_symbols};
 use aula_script::pace::speech_by_level;
 use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::Engine;
@@ -32,6 +27,11 @@ use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use cached_dag::results::SPEECH_FOLDER;
 use cached_dag::{LockFiles, kept_file};
+
+use crate::lexicon::FrontEnd;
+use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_name};
+use crate::stored::SpeechKey;
+use crate::text::{Reader, check_symbols};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
 pub const SENTENCE_MEMORY: u64 = 120 << 20;

@@ -16,7 +16,7 @@ import {
   type AssetsCapability,
   type RunStorageCapability,
 } from "aula-engine";
-import type { Either } from "aula-either";
+import type { Either } from "aula-contract/either";
 import type { RunProject } from "aula-engine/project";
 
 /** Imports the module `file` of a project, as `RunProject` names it: its exports. */

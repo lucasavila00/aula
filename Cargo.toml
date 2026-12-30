@@ -1,27 +1,23 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-mobject (shapes, text, animations), aula-timing (the text of a chapter and when each part of it happens),
 # aula-stage (a chapter run, ambientMotion, audits),
-# aula-sound (the music, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# aula-sound (the music with its tracks and their files, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-caption (the picture of a caption, which aula-engine and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
-# aula-narration (the readings of the words, the speech of a sentence and the times of its words),
+# aula-narration (the readings of the words, the speech of a sentence and the times of its words, and the native voices),
 # aula-voices (the table of the narration languages and of the voices, and the files of each),
-# aula-music-library (the tracks of the music, and the files of their instruments),
 # aula-project-rules (the rules of a project: its aula.json, its link ids, its imports and its paths),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
-# aula-typescript (writes Rust types and constants as a TypeScript file).
 # aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
-# aula-speech (the voices of aula in native code: the speech of a sentence, and its file),
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the aula commands: their command line, V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
-# aula-alloc (an allocator that counts the allocations of a benchmark or a test),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
 # the folders of aula's results with their limits, and the cores and the memory of the computer),
 # aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
@@ -47,7 +43,6 @@ publish = false
 license = "MIT"
 
 [workspace.dependencies]
-aula-alloc = { path = "crates/aula-alloc" }
 aula-caption = { path = "crates/aula-caption" }
 aula-check = { path = "crates/aula-check" }
 aula-cdn = { path = "crates/aula-cdn" }
@@ -61,7 +56,6 @@ aula-contract = { path = "crates/aula-contract" }
 aula-daemon = { path = "crates/aula-daemon" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
-aula-speech = { path = "crates/aula-speech" }
 aula-spoken = { path = "crates/aula-spoken" }
 aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
@@ -71,7 +65,6 @@ aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
 aula-kernels = { path = "crates/aula-kernels" }
 aula-media = { path = "crates/aula-media" }
-aula-music-library = { path = "crates/aula-music-library" }
 aula-narration = { path = "crates/aula-narration" }
 aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }
@@ -80,7 +73,6 @@ aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
 aula-texture = { path = "crates/aula-texture" }
-aula-typescript = { path = "crates/aula-typescript" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
 aula-voices = { path = "crates/aula-voices" }
 cached-dag = { path = "crates/cached-dag" }

@@ -605,7 +605,7 @@ impl Checking {
         };
         known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {
-            let stems = aula_music_library::pick(track, seed).map_err(no_music)?.files;
+            let stems = aula_sound::library::pick(track, seed).map_err(no_music)?.files;
             Ok::<_, Failed>(VideoMusic { track: track.clone(), stems })
         });
         let one = OfVideo {

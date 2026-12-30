@@ -1,6 +1,6 @@
 // The errors of the engine, each with a diagnostic. A failure that goes up to the top is thrown where it happens, with its
 // message and fix (`fault`), or is the library's own error; nothing between it and the top-level handler
-// of the process touches it. A failure that a caller handles is an `Either` (aula-either).
+// of the process touches it. A failure that a caller handles is an `Either` (aula-contract/either).
 import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
 
 /** True for a diagnostic of the engine. */

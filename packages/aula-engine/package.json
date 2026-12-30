@@ -35,7 +35,7 @@
   "dependencies": {
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
-    "aula-either": "workspace:*",
+    "aula-contract": "workspace:*",
     "mathjax-full": "3.2.2"
   },
   "engines": {

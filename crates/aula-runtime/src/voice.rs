@@ -1,5 +1,5 @@
 //! The voice of a run: the script of a text, and the speech and the times of its sentences, as nodes of the graph of the run.
-//! `aula-speech` speaks, with the files of the asset cache. A run first gets each model file that is not there (`hosted`).
+//! `voice` of `aula-narration` speaks, with the files of the asset cache. A run first gets each model file that is not there (`hosted`).
 
 use std::cell::Cell;
 use std::io::ErrorKind;
@@ -15,7 +15,7 @@ use aula_narration::script::{Cue, Lexicon, Script, VideoText};
 use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
 use aula_narration::stored::SpeechKey;
 use aula_narration::text::Reader;
-use aula_speech::{Voice, g2p_file, new_g2p, weight_file};
+use aula_narration::voice::{Voice, g2p_file, new_g2p, weight_file};
 use cached_dag::results::MEASURED_FOLDER;
 use cached_dag::{Claim, LockFiles, claim, in_order, kept_file};
 use serde::Deserialize;

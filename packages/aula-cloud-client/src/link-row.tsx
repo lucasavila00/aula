@@ -1,7 +1,7 @@
 // A row of a table or of a list that opens a page. The row is one plain link, so what the browser does with a link works at
 // each place of it: a middle click, Ctrl+click, "Open link in new tab" and "Copy link address" (ADR 37).
 import { Table } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 import type { ReactNode } from "react";
 
 import type { CloudDecl } from "./app.ts";

@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, LayerDialog, Select, Text } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "aula-inertia/react";
+import { useAction } from "./inertia/react.tsx";
 import { useId, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";

@@ -1,5 +1,5 @@
 //! The voices of aula, for a program that knows only the contract of the speech server (`docs/contracts/speech-server.md`).
-//! This server speaks them itself, with the code of a build (`crates/aula-speech`), in the asset cache of the builds. So a
+//! This server speaks them itself, with the code of a build (`voice` of `crates/aula-narration`), in the asset cache of the builds. So a
 //! sentence has the sound and the file that a build of this version gives it.
 //!
 //! The sentences that run at the same time are those that the cores and the free memory of the server permit
@@ -24,7 +24,7 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::one_sentence;
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
-use aula_speech::{Models, SENTENCE_MEMORY, Voice, g2p_file, weight_file};
+use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice, g2p_file, weight_file};
 use cached_dag::{Claim, Disk, Error, LockFiles, Node, Queue, Runner, claim_as, machine};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};

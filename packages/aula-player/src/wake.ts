@@ -18,7 +18,7 @@
 //   make a request on each animation frame.
 // - When the page closes, the browser releases the lock.
 
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 
 /** The browser globals that the wake lock uses. `wakeLock` is undefined in a browser with no
  * Screen Wake Lock API. */

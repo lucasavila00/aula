@@ -7,7 +7,7 @@
 import "virtual:polyfills";
 
 import { PAGE_DATA_ID, VIDEO_PAGE_MARK } from "aula-engine";
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 import { FileError } from "aula-ui/crash";
 
 import { hostedPage, hostedRoot, hostStart, staticPage } from "./page-start.ts";

@@ -3,7 +3,7 @@ import type { Capabilities } from "@beff/diy";
 import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink } from "aula-inertia/react";
+import { InertiaLink } from "./inertia/react.tsx";
 import type { ReactNode } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";

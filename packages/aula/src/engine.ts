@@ -72,7 +72,7 @@ import {
   LARGE_BUFF as ENGINE_LARGE_BUFF,
   type SceneFile,
 } from "aula-engine";
-import { parseJson } from "aula-either";
+import { parseJson } from "aula-contract/either";
 import type { TransformOptions } from "./animations.ts";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";

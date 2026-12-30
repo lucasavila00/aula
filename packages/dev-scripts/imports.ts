@@ -1,6 +1,6 @@
 // The crates and the workspace packages, each with all that it can use. The boundary test (test/boundary.test.ts) fails on
 // every other use, on a name here that nothing uses, and on a crate or a package with no line. A name is a folder:
-// `aula-cli`, `aula-engine` and `aula-inertia` are each a crate and a package. Add a name to a line only when the use
+// `aula-cli`, `aula-contract` and `aula-engine` are each a crate and a package. Add a name to a line only when the use
 // belongs to the job of that crate or package. Each line needs its reason (`why`), and a line whose reason nobody can
 // write does not go in.
 
@@ -17,15 +17,11 @@ type Line = {
 
 /** The lines of the crates and the packages. */
 export const IMPORTS: Readonly<Record<string, Line>> = {
-  "crates/aula-alloc": {
-    why: "It counts the allocations of the program that installs it. It needs nothing: a benchmark or a test of any crate can then use it, and the count has no work of aula's own in it.",
-    imports: [],
-  },
   "crates/aula-bench": {
-    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter run (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It writes the chapters itself: aula-timing has the narration that a run needs, and aula-diagnostic the place of each call. It counts the memory of these steps with aula-alloc. No crate uses it, and aula does not ship it.",
+    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter run (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It writes the chapters itself: aula-timing has the narration that a run needs, and aula-diagnostic the place of each call. It counts the memory of these steps with the allocator that aula-kernels has for tests. No crate uses it, and aula does not ship it.",
     imports: [
-      "crates/aula-alloc",
       "crates/aula-diagnostic",
+      "crates/aula-kernels",
       "crates/aula-mobject",
       "crates/aula-render",
       "crates/aula-scene",
@@ -53,7 +49,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract"],
   },
   "crates/aula-check": {
-    why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters and finds the words with an unclear reading. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command: aula-project-rules makes this path. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter: aula-scene reads the saved scene, and aula-mobject has the length of the table of a rate function in it. The rules and the steps in JavaScript get and give parts of the model, so it writes their types with aula-typescript.",
+    why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters and finds the words with an unclear reading. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command: aula-project-rules makes this path. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter: aula-scene reads the saved scene, and aula-mobject has the length of the table of a rate function in it. The rules and the steps in JavaScript get and give parts of the model, so it writes their types with the TypeScript writer of aula-contract.",
     imports: [
       "crates/aula-contract",
       "crates/aula-diagnostic",
@@ -63,7 +59,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-scene",
       "crates/aula-script",
       "crates/aula-timing",
-      "crates/aula-typescript",
     ],
   },
   "crates/aula-cli": {
@@ -97,11 +92,11 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/cached-dag"],
   },
   "crates/aula-cloud-contract": {
-    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-values has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-values too.",
-    imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route. The pages show results of a build and start the player, and aula-contract has the types of these, and writes the types of this crate for the browser too: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-values has the types of these. A page also shows the state of a run or the role of a person, and a route names the right that it needs. The servers decide with the same values, so they are in aula-cloud-values too.",
+    imports: ["crates/aula-cloud-values", "crates/aula-contract", "crates/aula-inertia"],
   },
   "crates/aula-cloud-git-build": {
-    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request, aula-speech speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and cached-dag has their form too. An error in the log has its causes, which aula-diagnostic writes.",
+    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request and speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and cached-dag has their form too. An error in the log has its causes, which aula-diagnostic writes.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-build",
@@ -114,7 +109,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-git-server",
       "crates/aula-narration",
       "crates/aula-project-rules",
-      "crates/aula-speech",
       "crates/aula-voices",
       "crates/cached-dag",
     ],
@@ -132,8 +126,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-contract": {
-    why: "It has the data that aula gives to a program that it does not call: the records for a host of its videos, and the sounds in the page that a person opens after `aula speak`. It also has the form of `aula.json`, which a host reads too. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it writes its types with aula-typescript.",
-    imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
+    why: "It has the data that aula gives to a program that it does not call: the records for a host of its videos, and the sounds in the page that a person opens after `aula speak`. It also has the form of `aula.json`, which a host reads too. A build record has the problems that the build found, and a wrong `aula.json` is such a problem, so it needs the one form of a problem (aula-diagnostic). The player and the web pages read the records in TypeScript, so it also writes Rust types as a TypeScript file, and each crate that has such types uses it for this.",
+    imports: ["crates/aula-diagnostic"],
   },
   "crates/aula-daemon": {
     why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, in the type of aula-runtime: the client reads the command line one time, and this process does not read it again. aula-runtime also runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it divides the cores and the memory of the computer, which cached-dag reads. It lives longer than a command, so it also cleans the kept results: cached-dag knows their folders, and removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
@@ -178,14 +172,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the shapes, the text, the colours and the animations as plain geometry. A shape has no place in a chapter, no narration and no file format. The crates that add these things use it, so it can use none of them.",
     imports: [],
   },
-  "crates/aula-music-library": {
-    why: "It is the list of the tracks of aula's music, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form. An instrument must have the rate and the length of its track: aula-sound has these numbers, because the mix needs them too, and aula-media reads the file. The mix gets samples and also runs in the page, so aula-sound must not know the files, and this list is a crate of its own. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
-    imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-media", "crates/aula-sound"],
-    tests: ["crates/aula-voices"],
-  },
   "crates/aula-narration": {
-    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words and reads the IPA of an author. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input and reads their answer, so it needs their forms, and the caller runs them. aula-voices has the limit of a sentence, and the voice whose version is in the name of a stored speech. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages, a sentence and the start of a stored speech are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line (aula-diagnostic). The loaded project is in JavaScript and gives the text, so aula-typescript writes the types. The tests speak with the real models from aula's host (aula-cdn), and mix the speech with the tracks of aula-music-library.",
+    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words and reads the IPA of an author. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voices says which files the voice of a language has, and has the limit of a sentence and the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: cached-dag names its folder, and makes the name of the file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag also has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages, a sentence and the start of a stored speech are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
     imports: [
+      "crates/aula-cdn",
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-media",
@@ -193,16 +183,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-sound",
       "crates/aula-spoken",
       "crates/aula-timing",
-      "crates/aula-typescript",
       "crates/aula-voice-g2p",
       "crates/aula-voice-tts",
       "crates/aula-voices",
+      "crates/cached-dag",
     ],
-    tests: ["crates/aula-cdn", "crates/aula-music-library"],
   },
   "crates/aula-project-rules": {
-    why: "It says what is right in a project: the fields of its `aula.json`, the link id of each video, and the files that its code can import. aula-contract has the form of `aula.json`, because a host of the videos reads this file too. A mistake is a problem at its line, so it is a report of aula-diagnostic. The code can import a picture, a clip or a font, and aula-media knows these files by their names. The JavaScript that loads the project gets the list of its modules, so aula-typescript writes the type of this list. Each command on a project needs these rules, also one that makes no site, no sound and no picture, so it knows none of these.",
-    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-media", "crates/aula-typescript"],
+    why: "It says what is right in a project: the fields of its `aula.json`, the link id of each video, and the files that its code can import. aula-contract has the form of `aula.json`, because a host of the videos reads this file too. A mistake is a problem at its line, so it is a report of aula-diagnostic. The code can import a picture, a clip or a font, and aula-media knows these files by their names. The JavaScript that loads the project gets the list of its modules, and aula-contract writes the type of this list. Each command on a project needs these rules, also one that makes no site, no sound and no picture, so it knows none of these.",
+    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-media"],
   },
   "crates/aula-render": {
     why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one (aula-stage), with a narration (aula-timing) and the place of each call (aula-diagnostic), to have a scene to draw.",
@@ -210,7 +199,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["crates/aula-diagnostic", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-runtime": {
-    why: "It reads the command line of `aula` and runs each command: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints, a wrong argument too. aula-narration makes the script of each chapter, aula-voices says which voice speaks it and has the code of its language for the captions of an MP4 file, and aula-speech speaks it. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file. aula-music-library picks the music, and aula-sound mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. This crate itself plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that it names.",
+    why: "It reads the command line of `aula` and runs each command: it reads the files, starts the code of the project in V8, downloads, and writes the result. The rules and the calculations are in other crates, and it gives each its input, so it uses many. aula-project-rules says what is right in the project, and aula-contract has the form of `aula.json` and of the records that a build writes and of the data in the page of `aula speak` and `aula music`. aula-diagnostic is the form of each problem that a command prints, a wrong argument too. aula-narration makes the script of each chapter and speaks it. aula-voices says with which voice, and has the code of its language for the captions of an MP4 file. aula-timing has the times that come from the speech. aula-check makes the model that `aula check` prints. aula-scene packs the scene of a chapter in its file and reads it again, and aula-render draws its frames. aula-caption makes the captions of the player and of an MP4 file. aula-sound picks the music and mixes it with the voice. aula-media reads the clips and writes the sound files. aula-site makes the website of `aula build`. This crate itself plans the MP4 file of `aula export`: a clip in it must stay out of the band of the notice, and aula-mobject has the size of the frame and of this band. aula-cdn says where a model or an instrument is on aula's host. cached-dag runs the steps at the same time and keeps their results, in the folders that it names.",
     imports: [
       "crates/aula-caption",
       "crates/aula-cdn",
@@ -219,14 +208,12 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-diagnostic",
       "crates/aula-media",
       "crates/aula-mobject",
-      "crates/aula-music-library",
       "crates/aula-narration",
       "crates/aula-project-rules",
       "crates/aula-render",
       "crates/aula-scene",
       "crates/aula-site",
       "crates/aula-sound",
-      "crates/aula-speech",
       "crates/aula-timing",
       "crates/aula-voices",
       "crates/cached-dag",
@@ -255,35 +242,26 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-site": {
-    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-music-library picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults. The page plays clips, and aula-media says which files are clips. The page reads its types, so it writes them with aula-typescript.",
+    why: "It decides each file and each path of a website of videos. The records in these files have their form in aula-contract. A site list of another version, or an output folder that holds the project, stops the build, and aula-diagnostic reports it. A site names files of aula's host: aula-cdn has their list. A page that speaks loads the files of the voice of its language, and aula-voices says which files these are. A video with music loads its instruments, and aula-sound picks them from the seed of the video. The page can change the level of the music, and aula-sound has the form of the levels and of their defaults too. The page plays clips, and aula-media says which files are clips. The page reads its types, and aula-contract writes them as TypeScript.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-media",
-      "crates/aula-music-library",
       "crates/aula-sound",
-      "crates/aula-typescript",
       "crates/aula-voices",
     ],
   },
   "crates/aula-sound": {
-    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run.",
-    imports: ["crates/aula-kernels", "crates/aula-timing"],
-  },
-  "crates/aula-speech": {
-    why: "It speaks a sentence with a voice of aula, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-voices says which files the voice of a language has, and aula-cdn gives the URL of each and its place in the asset cache. aula-voice-g2p and aula-voice-tts are the two models: the first gives the sounds of the words, and the second speaks them. They know only their own input, so aula-narration makes that input from the sentence, and finds each word in the speech. The model gives silence around the speech. aula-script finds where the speech starts and ends, and it must do this before the equalizer of the model changes the levels, so it works here, between the two. A finished speech is a file that aula cleans: cached-dag has its folder, and makes the name of a kept file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag has the interface for this, so the models are read through it too. The sentence comes from a script or from a request to a server, and aula-contract has its form. A model that cannot be read stops the command, and the person sees why (aula-diagnostic).",
+    why: "It makes what a person hears: the music, its mix with the voice, and the file of the final sound. The music gets quieter where a person speaks or a clip plays, and aula-timing has these places. The filters and the change from decibels are the same as those of the voice model, so they come from aula-kernels. It gets the voice as samples, so it knows no model and no chapter run. It also has the list of the tracks, with the file of each instrument. The files are on aula's host: a hash that is not in the list of aula-cdn does not compile. The player gets the files of a video from its record, so aula-contract has their form, and aula-media reads the WAV file of an instrument. A test checks that each model and each instrument on aula's host has a user, and aula-voices names the models.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
-      "crates/aula-diagnostic",
-      "crates/aula-narration",
-      "crates/aula-script",
-      "crates/aula-voice-g2p",
-      "crates/aula-voice-tts",
-      "crates/aula-voices",
-      "crates/cached-dag",
+      "crates/aula-kernels",
+      "crates/aula-media",
+      "crates/aula-timing",
     ],
+    tests: ["crates/aula-voices"],
   },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
@@ -301,19 +279,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the text of a chapter, and when each word, clip and chapter starts. The captions, the sound and the texts of the commands read these times and run no chapter, so it must not know the objects or the run. Each line of the text knows its place in the chapter file, for the problems that aula reports there, and aula-diagnostic has the type of a place.",
     imports: ["crates/aula-diagnostic"],
   },
-  "crates/aula-typescript": {
-    why: "It writes Rust types as a TypeScript file. Each crate with such types gives them to it in a small program of its own. If it named these crates, no crate could write its types without all the others.",
-    imports: [],
-  },
   "crates/aula-voice-g2p": {
-    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
+    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels.",
     imports: ["crates/aula-kernels", "crates/aula-spoken"],
-    tests: ["crates/aula-alloc"],
   },
   "crates/aula-voice-tts": {
-    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels. Its test of the hot path counts allocations with aula-alloc.",
+    why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels.",
     imports: ["crates/aula-kernels"],
-    tests: ["crates/aula-alloc"],
   },
   "crates/aula-voices": {
     why: "It is the table of the narration languages and of the voices of aula, with the rules on them, for example that a voice speaks the language of its video. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. An author can choose a wrong voice in `aula.json`, and aula-diagnostic reports it at that line. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",
@@ -325,14 +297,14 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/aula": {
-    why: "It is the API that a chapter calls: the names, the defaults and the options of Manim. The objects, the clock and the scene are in Rust, and aula-engine is the one TypeScript door to them. The trace of a scene comes from the engine as JSON, and aula-either has the one reader of JSON. So it needs these two, and no command, player or project.",
-    imports: ["packages/aula-either", "packages/aula-engine"],
+    why: "It is the API that a chapter calls: the names, the defaults and the options of Manim. The objects, the clock and the scene are in Rust, and aula-engine is the one TypeScript door to them. The trace of a scene comes from the engine as JSON, and aula-contract has the one reader of JSON. So it needs these two, and no command, player or project.",
+    imports: ["packages/aula-contract", "packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-either. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and bundle-tools finds their licenses for the release. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract, and take pictures, sounds and videos of the fixtures.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-contract. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and bundle-tools finds their licenses for the release. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract too, and take pictures, sounds and videos of the fixtures.",
     imports: [
       "packages/aula",
-      "packages/aula-either",
+      "packages/aula-contract",
       "packages/aula-engine",
       "packages/aula-method",
       "packages/aula-player",
@@ -340,37 +312,22 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "packages/bundle-tools",
       "packages/checkout-program",
     ],
-    tests: ["fixtures", "packages/aula-contract"],
+    tests: ["fixtures"],
   },
   "packages/aula-cloud-client": {
-    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-inertia gives a page its data and sends its actions. aula-ui gives it the parts that look the same in the player. The log of a build and the answers of the server are text that can be wrong, and aula-either gives that failure as a value. Its files get the same names and licenses as those of the player, so bundle-tools makes them. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
-    imports: [
-      "packages/aula",
-      "packages/aula-contract",
-      "packages/aula-either",
-      "packages/aula-inertia",
-      "packages/aula-ui",
-      "packages/bundle-tools",
-    ],
+    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-ui gives it the parts that look the same in the player, and the one rule for a plain click on a link, which the links of Inertia need too. The log of a build and the answers of the server are text that can be wrong, and aula-contract gives that failure as a value too. Its files get the same names and licenses as those of the player, so bundle-tools makes them. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
+    imports: ["packages/aula", "packages/aula-contract", "packages/aula-ui", "packages/bundle-tools"],
   },
   "packages/aula-contract": {
-    why: "It is the TypeScript of the two contracts of Rust programs with web pages: that of aula with a host and with a page, and that of the server of aula-cloud with its web app. The two sides are separate programs, so neither can own the types. A record comes from the other program and can be wrong: the readers refuse it in one line, and aula-either reads its JSON with no throw. It must not know the engine, because a host shows a player and draws no video.",
-    imports: ["packages/aula-either"],
-  },
-  "packages/aula-either": {
-    why: "It has the type of a failure that a caller handles, and makes one from bad JSON and from a promise that fails. This is the same for any program, so it knows no diagnostic of aula and no engine: code with no video can then use it.",
+    why: "It is the TypeScript of the two contracts of Rust programs with web pages: that of aula with a host and with a page, and that of the server of aula-cloud with its web app. The two sides are separate programs, so neither can own the types. A record comes from the other program and can be wrong: the readers refuse it in one line. A failure that a caller handles is a value (`Either`), for bad JSON and for a promise that fails. The type is here because the web pages and the packages of the engine all need it, and this package needs none of them. It must not know the engine, because a host shows a player and draws no video.",
     imports: [],
   },
   "packages/aula-engine": {
-    why: "It loads the WebAssembly of the engine and gives it to TypeScript. A problem that the engine finds is no throw for the caller that handles it, and aula-either has the type of such a result. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
-    imports: ["packages/aula-either"],
+    why: "It loads the WebAssembly of the engine and gives it to TypeScript. A problem that the engine finds is no throw for the caller that handles it, and aula-contract has the type of such a result. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
+    imports: ["packages/aula-contract"],
   },
   "packages/aula-homepage": {
     why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
-    imports: ["packages/aula-ui"],
-  },
-  "packages/aula-inertia": {
-    why: "It is the browser half of the Inertia protocol: it declares the pages and the actions of a web app one time, with their types, and gives React what follows a link and what sends an action. It is for any web app, so the pages come from the app that uses it, and it knows nothing of aula-cloud. A link goes to the next page with no new load only on a plain click, and not with a key held. aula-ui has the one rule for this click, because its own links need it too.",
     imports: ["packages/aula-ui"],
   },
   "packages/aula-method": {
@@ -379,19 +336,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["packages/aula-engine"],
   },
   "packages/aula-player": {
-    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the sampler that draws a saved scene, the voice in the browser, and the data of a site. A host can show it in a frame, and aula-contract has the records and the messages that the two exchange. A download can fail while the video plays, and aula-either gives this failure as a value, so that the page can show it. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. The two web apps get the names of their files and their React Compiler from bundle-tools. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
-    imports: [
-      "packages/aula-contract",
-      "packages/aula-either",
-      "packages/aula-engine",
-      "packages/aula-ui",
-      "packages/bundle-tools",
-    ],
+    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the sampler that draws a saved scene, the voice in the browser, and the data of a site. A host can show it in a frame, and aula-contract has the records and the messages that the two exchange. A download can fail while the video plays, and aula-contract gives this failure as a value too, so that the page can show it. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. The two web apps get the names of their files and their React Compiler from bundle-tools. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
+    imports: ["packages/aula-contract", "packages/aula-engine", "packages/aula-ui", "packages/bundle-tools"],
     tests: ["fixtures", "packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
-    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. The code of a person can be wrong, and the caller must show each problem: a load gives them as an `Either` of aula-either. A test takes one of each kind of text from the fixtures.",
-    imports: ["packages/aula", "packages/aula-either", "packages/aula-engine"],
+    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. The code of a person can be wrong, and the caller must show each problem: a load gives them as an `Either` of aula-contract. A test takes one of each kind of text from the fixtures.",
+    imports: ["packages/aula", "packages/aula-contract", "packages/aula-engine"],
     tests: ["fixtures"],
   },
   "packages/aula-storybook": {

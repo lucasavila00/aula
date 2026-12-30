@@ -60,7 +60,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "aula-contract": "workspace:*",
-    "aula-either": "workspace:*",
     "aula-engine": "workspace:*",
     "aula-project": "workspace:*",
     "aula-ui": "workspace:*",

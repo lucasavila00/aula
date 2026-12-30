@@ -36,12 +36,12 @@ function errors(rules: Readonly<Record<string, Setting>> | undefined, from: stri
   );
 }
 
-/** JSON is parsed only by `parseJson` (`aula-either/src/index.ts`): a text from another program
+/** JSON is parsed only by `parseJson` (`aula-contract/src/either.ts`): a text from another program
  * is data in an `Either`. Tests, tooling and build scripts parse their own JSON in Node. */
 const NO_JSON_PARSE = {
   object: "JSON",
   property: "parse",
-  message: "Parse JSON with parseJson (aula-either): it returns Either<SyntaxError, unknown>.",
+  message: "Parse JSON with parseJson (aula-contract/either): it returns Either<SyntaxError, unknown>.",
 };
 
 /** No React effects (#1554): they run late, run twice and depend on the order of renders. The work
@@ -258,10 +258,8 @@ const STAY_IN_PACKAGE = {
     "packages/aula-cli/**",
     "packages/aula-cloud-client/**",
     "packages/aula-contract/**",
-    "packages/aula-either/**",
     "packages/aula-engine/**",
     "packages/aula-homepage/**",
-    "packages/aula-inertia/**",
     "packages/aula-method/**",
     "packages/aula-player/**",
     "packages/aula-project/**",
@@ -373,7 +371,7 @@ export default defineConfig({
           "packages/aula-cli/src/proxy.ts#installed",
           "packages/dev-scripts/test/manim-parity.ts#noPoints",
           "packages/aula-engine/src/user-code.ts",
-          "packages/aula-either/src/index.ts",
+          "packages/aula-contract/src/either.ts",
           "packages/aula-engine/src/engine-errors.ts",
           "packages/aula-engine/src/lazy.ts",
           "packages/aula-engine/src/run-storage.ts",
@@ -387,9 +385,7 @@ export default defineConfig({
     "aula/no-own-error-check": [
       "error",
       {
-        files: [
-          "packages/aula-engine/src/diagnostics.ts",
-        ],
+        files: ["packages/aula-engine/src/diagnostics.ts"],
       },
     ],
     "aula/keep-cause": "error",
@@ -649,7 +645,6 @@ export default defineConfig({
         "packages/aula/**/*.ts",
         "packages/aula-engine/**/*.ts",
         "packages/aula-contract/**/*.ts",
-        "packages/aula-either/**/*.ts",
         "packages/bundle-tools/**/*.ts",
         "packages/aula-cli/**/*.ts",
         "packages/aula-project/**/*.ts",
@@ -680,7 +675,7 @@ export default defineConfig({
         "packages/dev-scripts/**/*.ts",
         "packages/web-tests/**/*.ts",
         "packages/aula-player/vite.ts",
-        "packages/aula-either/src/index.ts",
+        "packages/aula-contract/src/either.ts",
         "packages/bundle-tools/src/*.ts",
         "packages/aula-cli/src/proxy.ts",
         "packages/aula-cloud-client/vite.config.ts",
@@ -711,7 +706,7 @@ export default defineConfig({
               NO_REACT_EFFECTS,
               NO_REACT_CONTEXT,
               NO_MANUAL_MEMO,
-              { name: "aula-inertia/react", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
+              { name: "./inertia/react.tsx", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
             ],
           },
         ],

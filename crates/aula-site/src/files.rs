@@ -258,7 +258,7 @@ fn hosted_files(
             .code("site-page")
     })?;
     for (track, seed) in projects.iter().filter_map(|project| project.music.as_ref()) {
-        let picked = aula_music_library::pick(track, seed)
+        let picked = aula_sound::library::pick(track, seed)
             .map_err(|message| Diagnostic::error(message).code("music-error"))?;
         files.extend(picked.files);
     }

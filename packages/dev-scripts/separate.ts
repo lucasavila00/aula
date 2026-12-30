@@ -1,7 +1,12 @@
-// The crates and the workspace packages that must be separate, each with the reason. A line goes in only when both of
-// its texts are true and concrete: they name the programs or the modules, and what goes wrong in one crate. The size,
-// "another job" and "it was always so" are no reasons. A crate or a package with no such reason has no line: it moves
-// into another one. The boundary test (test/boundary.test.ts) fails on a line whose folder does not exist. A name is a
+// The crates and the workspace packages that must be separate, each with the reason. One of these must be true:
+// 1. It is a program, a WebAssembly module, a bundle or a published package.
+// 2. Two programs or modules need it, and one of them must not get the rest.
+// 3. `pnpm install` runs it to write TypeScript types, and its other home would build V8.
+// 4. It has about 2,000 lines or more, and in one crate with its neighbour a small change would compile all of both
+//    again.
+// A line goes in only when both of its texts are true and concrete: they name the programs or the modules, and what goes
+// wrong in one crate. "Another job" and "it was always so" are no reasons. A crate or a package with no such reason has
+// no line: it moves into another one. The boundary test (test/boundary.test.ts) fails on a line whose folder does not exist. A name is a
 // folder, as in imports.ts, which says what each one can use.
 
 /** Why one crate or package is separate. */
@@ -60,7 +65,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The `aula` program, the two servers of aula-cloud and the three WebAssembly modules use its types. In any larger crate, a module of the page would get code that only a program needs, for example the voice models or the rules of a site. `pnpm install` also runs its program to write the types for TypeScript.",
     whyThisBoundary:
-      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages. It also has the data that a command puts in a page. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
+      "It has the form of `aula.json` and of the records that aula and a host of its videos exchange, with the small values in them, such as the languages. It also has the data that a command puts in a page, and the code that writes Rust types as TypeScript, because each crate with such types uses this one. It opens no file and makes no record: the crate that does this work is only in the programs that need it.",
   },
   "crates/aula-engine": {
     whySeparate:
@@ -72,11 +77,11 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The two models and the music use it. In aula-voice-tts, the module that draws and mixes in the page would get the voice model. In aula-sound, the text tool of aula-voice (another repository, which builds aula-voice-g2p) would get the music and an Opus encoder.",
     whyThisBoundary:
-      "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them.",
+      "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them. An allocator that counts is in it only for tests, because the two models have such a test.",
   },
   "crates/aula-media": {
     whySeparate:
-      "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, the voice module of the page would get an XML parser, but it reads no picture and no file.",
+      "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, which almost each crate uses, a change of how a file is read would compile almost all of aula again.",
     whyThisBoundary:
       "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-texture, which the servers must not get.",
   },
@@ -84,7 +89,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The `aula` program and the git + build server of aula-cloud use it. In aula-runtime, that server would get V8, and `pnpm install` would build V8 to write its types. In aula-script, the engine and the voice module of the page would get the model that reads text.",
     whyThisBoundary:
-      "It has what turns the text of a chapter into the input of a voice, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
+      "It has what turns the text of a chapter into the input of a voice, runs the models of aula, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
   },
   "crates/aula-render": {
     whySeparate:
@@ -120,7 +125,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The page mixes the music while a person watches, and the `aula` program mixes it for a file. In aula-runtime, the page could not use it. In aula-narration, the page would get the text model. In aula-timing, the engine would get an Opus encoder, but it makes no sound.",
     whyThisBoundary:
-      "It works on samples: the music, the mix, the loudness, the rate and Opus. The list of the tracks with their files is not in it, because the page gets these files from the record of its video. The voice comes as samples, so it needs no model.",
+      "It has the music with the list of its tracks, the mix, the loudness, the rate and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
   },
   "crates/aula-spoken": {
     whySeparate:
@@ -142,7 +147,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
   },
   "crates/aula-voices": {
     whySeparate:
-      "The two servers of aula-cloud show and check the names of the voices. In aula-speech or aula-narration, the frontend server would get the voice models. In aula-contract, the engine and the modules of the page would get the list of the voices and their files.",
+      "The two servers of aula-cloud show and check the names of the voices. In aula-narration, the frontend server would get the voice models. In aula-contract, the engine and the modules of the page would get the list of the voices and their files.",
     whyThisBoundary:
       "It has the names, the languages and the files of each voice, and the rules on them. It runs no model and reads no file, because the frontend server speaks no sentence.",
   },
@@ -166,9 +171,9 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
   },
   "packages/aula-contract": {
     whySeparate:
-      "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message.",
+      "The player and the web app of aula-cloud are two bundles that send messages to each other. In one of them, the other one would depend on a whole app. In aula-ui, the homepage would get the validators, but it exchanges no message. In aula-engine, the web app would depend on the engine, but it draws no video.",
     whyThisBoundary:
-      "It has the types that two Rust crates write at `pnpm install`, and the readers that refuse a wrong record. The types of the engine are not here: aula-engine has them, because the web app of aula-cloud must not depend on the engine.",
+      "It has the types that two Rust crates write at `pnpm install`, and the readers that refuse a wrong record. It also has `Either`, the type of a failure as a value, as an entry of its own: the web app and the packages of the engine all need it. The types of the engine are not here: aula-engine has them, because the web app of aula-cloud must not depend on the engine.",
   },
   "packages/aula-engine": {
     whySeparate:

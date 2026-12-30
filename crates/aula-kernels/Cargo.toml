@@ -7,6 +7,10 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# The allocator that counts (`allocations`): the tests of a hot path and the benchmark turn this on.
+test-support = []
+
 [dependencies]
 # musl's sin and cos, of f32 and f64 (the workspace already has libm 0.2.16).
 libm = "=0.2.16"

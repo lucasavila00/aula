@@ -4,7 +4,7 @@
 
 import type { Capabilities } from "@beff/diy";
 import { fault, once, type RunStorageCapability, type SceneFile } from "aula-engine";
-import { settled } from "aula-either";
+import { settled } from "aula-contract/either";
 import type { HttpCapability } from "aula-engine/capability";
 import { readVideoTimes, type SavedScene, type VideoTimes } from "aula-contract";
 import { FileError } from "aula-ui/crash";

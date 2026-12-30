@@ -11,7 +11,6 @@ license.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-media.workspace = true
-aula-typescript.workspace = true
 base64 = "0.23"
 serde = { version = "1", features = ["derive"] }
 ts-rs = "12"

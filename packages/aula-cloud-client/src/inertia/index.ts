@@ -1,12 +1,10 @@
 // The declaration of an Inertia app: each page, each action, and the parsers of their values.
-// `href` writes a link from that declaration. This entry has no React.
+// `href` writes a link from that declaration. This file has no React.
 
 import type { BeffParser, TypeOf } from "@beff/client";
 
-export type { BeffParser };
-
 /** The parsers of the page components of an app. */
-export type Components = Readonly<Record<string, BeffParser<unknown>>>;
+type Components = Readonly<Record<string, BeffParser<unknown>>>;
 
 /** One page of an app: the component that it shows, and the parsers of its query and its path. */
 interface PageDecl {
