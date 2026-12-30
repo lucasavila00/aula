@@ -1075,9 +1075,87 @@ test("a person uses an issue with the keyboard, and a search shows the part of a
   await page.keyboard.press("Enter");
   await expect(row).not.toContainText("reserves");
 
-  await page.getByRole("searchbox", { name: "Search issues" }).fill("reserves");
+  const field = page.getByRole("searchbox", { name: "Search issues" });
+  await field.fill("reserves");
   await expect(row.locator("mark")).toHaveText("reserves");
   await expect(row.getByRole("button", { name: /^Show/ })).toHaveCount(0);
+
+  // Each width cuts at its own place: a computer has this word already, and a phone does not.
+  await page.setViewportSize({ width: 390, height: 800 });
+  const early = `${"The money goes from one bank to the next one. ".repeat(4)}Nobody counts it. ${sentence}`;
+  items[0] = { ...issue, paragraph: early };
+  await page.goto(new URL(ISSUES, server.url).href);
+  await expect(row).toHaveText(/The money goes …\s+Show all$/, { useInnerText: true });
+  await field.fill("counts");
+  await expect(row).toHaveText(/The last bank keeps the reserves\.$/, { useInnerText: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(row).toHaveText(/Nobody counts it\. .*…\s+Show all$/, { useInnerText: true });
+});
+
+test("a published video that has other words for an issue shows the old sentence, and does not say that it is removed", async ({
+  page,
+}) => {
+  const ISSUES = "/acme/projects/finance/issues";
+  const issue = projectIssues.issues.items.find(({ at }) => at.kind === "sentence");
+  if (issue == null) throw new Error("no issue on a sentence");
+  const items: IssuesProps["issues"]["items"] = [{ ...issue, at: { kind: "noSentence" } }];
+  const old: IssuesProps["issues"] = { ...projectIssues.issues, items };
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [ISSUES]: { component: "Issues", props: () => ({ ...projectIssues, issues: old }) } },
+    () => true,
+  );
+  await page.goto(new URL(ISSUES, server.url).href);
+  const row = page.getByRole("region", { name: "Issues", exact: true }).locator(":scope > ul > li");
+  await expect(row).toContainText("Old sentence");
+  await expect(row).toContainText(issue.paragraph);
+  await expect(row).not.toContainText("Removed");
+  await expect(row).not.toContainText("Before: ");
+  await expect(row.getByRole("link", { name: /^Play/ })).toHaveCount(0);
+});
+
+test("a cut sentence shows each change, and the old and the new text show the same part", async ({ page }) => {
+  const [issue] = happyDraft.issues;
+  if (issue?.says == null) throw new Error("no issue with a sentence");
+  const { chapter, number, seconds } =
+    issue.says.kind === "gone" ? { chapter: "a", number: 1, seconds: 1 } : issue.says;
+  const link = "/acme/v/x";
+  const DRAFT = "/acme/projects/finance/drafts/a";
+  const far = "the money goes from one bank to the next one, and ".repeat(8);
+  const before = [
+    { text: "Red", changed: true },
+    { text: ` banks: ${far}`, changed: false },
+    { text: "nobody", changed: true },
+    { text: ` knows it: ${far}the end.`, changed: false },
+  ];
+  const after = [
+    { text: "Blue", changed: true },
+    { text: ` banks: ${far}`, changed: false },
+    { text: "everybody", changed: true },
+    { text: ` knows it: ${far}the end.`, changed: false },
+    { text: " Then it stops.", changed: true },
+  ];
+  const says = { kind: "changed", before, after, chapter, number, seconds, link } as const;
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [DRAFT]: { component: "Branch", props: () => ({ ...plain(happyDraft), issues: [{ ...issue, says }] }) } },
+    () => true,
+  );
+  await page.goto(new URL(DRAFT, server.url).href);
+  await page.getByRole("tab", { name: /^Issues/ }).click();
+  const sides = page.getByRole("region", { name: "Issues", exact: true }).getByRole("paragraph");
+  const [old, now] = [sides.filter({ hasText: "Before: " }), sides.filter({ hasText: "Now: " })];
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(old.locator("mark")).toHaveText(["Red", "nobody"]);
+    await expect(now.locator("mark")).toHaveText(["Blue", "everybody", " Then it stops."]);
+    const same = [/ banks: the money .+ … .+ /, / knows it: the money .+ … .+ the end\.$/];
+    for (const side of [old, now]) await expect(side.locator("span > span", { hasText: " … " })).toHaveText(same);
+    const [first, second] = await Promise.all(
+      [old, now].map((side) => side.locator("span > span", { hasText: " … " }).allTextContents()),
+    );
+    expect(first).toEqual(second);
+  }
 });
 
 test("the search of the home page filters while a person types, and Back from a video shows the same search", async ({

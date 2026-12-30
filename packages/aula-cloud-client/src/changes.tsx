@@ -13,6 +13,7 @@ import { InertiaLink } from "aula-inertia/react";
 import { clockOf } from "aula-ui/clock";
 
 import type {
+  ChangeSpan,
   Base,
   BeforeAfter,
   ChangeState,
@@ -26,6 +27,7 @@ import type {
 import { chapterLine, PLAYLIST_PART, playlistLine, plural, VIDEO_PART, videoRowLine } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import { CommitRef } from "./git-parts.tsx";
+import { Marked } from "./marked.tsx";
 import { ClosedRowsPart, RowsPart } from "./part.tsx";
 
 const KIND = {
@@ -149,24 +151,61 @@ function Watch({
   );
 }
 
-/** The look of the old and of the new text of a paragraph, here and in an issue or a comment (feedback-place.tsx). `mark` shows on a phone, and a screen reader says `name`. */
+/** The look of the old and of the new text of a paragraph, here and in an issue or a comment (feedback-place.tsx). A screen reader says `name` in the place of `mark`. */
 export const SIDE = {
   before: { name: "Before: ", mark: "−", paragraph: "bg-kumo-danger-tint", words: "bg-kumo-danger/20" },
   after: { name: "Now: ", mark: "+", paragraph: "bg-kumo-success-tint", words: "bg-kumo-success/20" },
 } as const;
+
+/** The words of the old or of the new text. Those that changed have a mark. */
+export function ChangedWords({
+  side,
+  spans,
+  words,
+}: {
+  readonly side?: keyof typeof SIDE | null | undefined;
+  readonly spans: readonly ChangeSpan[];
+  /** The words of the search of the list. */
+  readonly words?: readonly string[] | null | undefined;
+}) {
+  return spans.map(({ text, changed }, at) => {
+    const part = <Marked text={text} words={words} />;
+    return changed && side != null ? (
+      <mark key={at} className={`rounded-sm text-inherit ${SIDE[side].words}`}>
+        {part}
+      </mark>
+    ) : (
+      <span key={at}>{part}</span>
+    );
+  });
+}
+
+/** The box of the old or of the new text. */
+export function ChangeSide({ side, children }: { readonly side: keyof typeof SIDE; readonly children: ReactNode }) {
+  const { name, mark, paragraph } = SIDE[side];
+  return (
+    <p className={`m-0 flex gap-x-3 rounded-md px-3 py-2 text-[14px] leading-5 ${paragraph}`}>
+      <span className="sr-only">{name}</span>
+      <span aria-hidden className="w-2 shrink-0">
+        {mark}
+      </span>
+      {children}
+    </p>
+  );
+}
 
 /** The time of a paragraph, its link when it has one, then its words. */
 function Said({
   capabilities,
   said,
   link,
-  marked,
+  side,
 }: {
   capabilities: Capabilities<CloudInertiaCapability>;
   said: ParagraphText;
   link: string | null | undefined;
-  /** The class of its changed words. */
-  marked: string;
+  /** Null: its words did not change. */
+  side?: keyof typeof SIDE | null | undefined;
 }) {
   const time = clockOf(said.seconds);
   return (
@@ -179,41 +218,9 @@ function Said({
         <span className="w-10 shrink-0 text-kumo-subtle">{time}</span>
       )}
       <span className="max-w-[66ch] min-w-0 flex-1 wrap-anywhere">
-        {said.text.map(({ text, changed }, at) =>
-          changed ? (
-            <mark key={at} className={`rounded-sm text-inherit ${marked}`}>
-              {text}
-            </mark>
-          ) : (
-            <span key={at}>{text}</span>
-          ),
-        )}
+        <ChangedWords side={side} spans={said.text} />
       </span>
     </>
-  );
-}
-
-/** The old or the new text of a paragraph. */
-function Side({
-  capabilities,
-  side,
-  said,
-  link,
-}: {
-  capabilities: Capabilities<CloudInertiaCapability>;
-  side: keyof typeof SIDE;
-  said: ParagraphText;
-  link: string | null | undefined;
-}) {
-  const { name, mark, paragraph, words } = SIDE[side];
-  return (
-    <p className={`m-0 flex gap-x-3 rounded-md px-3 py-1.5 text-[14px] leading-5 ${paragraph}`}>
-      <span className="sr-only">{name}</span>
-      <span aria-hidden className="hidden w-2 shrink-0 upto640:inline">
-        {mark}
-      </span>
-      <Said capabilities={capabilities} said={said} link={link} marked={words} />
-    </p>
   );
 }
 
@@ -228,8 +235,16 @@ function Paragraph({
   paragraph: ParagraphChange;
   whole: boolean;
 }) {
-  const old = before != null && <Side capabilities={capabilities} side="before" said={before} link={null} />;
-  const now = after != null && <Side capabilities={capabilities} side="after" said={after} link={link} />;
+  const old = before != null && (
+    <ChangeSide side="before">
+      <Said capabilities={capabilities} side="before" said={before} link={null} />
+    </ChangeSide>
+  );
+  const now = after != null && (
+    <ChangeSide side="after">
+      <Said capabilities={capabilities} side="after" said={after} link={link} />
+    </ChangeSide>
+  );
   return (
     <div className={`grid gap-x-2 gap-y-1 ${whole ? "" : "grid-cols-2 upto640:grid-cols-1"}`}>
       {old}
@@ -252,7 +267,7 @@ function PlainParagraphs({
     return (
       said != null && (
         <p key={at} className="m-0 flex gap-x-3 px-3 text-[14px] leading-5 text-kumo-subtle">
-          <Said capabilities={capabilities} said={said} link={link} marked="" />
+          <Said capabilities={capabilities} said={said} link={link} />
         </p>
       )
     );

@@ -110,7 +110,7 @@ export function VideoIssues({
   );
   const itemOf = (issue: OpenIssue): Feedback => ({
     ...feedbackOf({ org, address }, issue),
-    place: issue.place == null ? { sentence: { kind: "gone", text: issue.paragraph } } : null,
+    place: issue.place == null ? { sentence: { kind: "said", text: issue.paragraph } } : null,
     menu: archived
       ? null
       : {

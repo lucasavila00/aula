@@ -24,7 +24,7 @@ function placeOf({ projectName, title, at, paragraph }: ListedIssue, ofProject: 
     };
   }
   const deleted = at.kind === "noVideo";
-  return { video: { project, title, deleted }, sentence: { kind: deleted ? "says" : "gone", text: paragraph } };
+  return { video: { project, title, deleted }, sentence: { kind: deleted ? "says" : "said", text: paragraph } };
 }
 
 export function ProjectIssues({

@@ -7,12 +7,11 @@ import { clockOf } from "aula-ui/clock";
 import { type MouseEvent, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import { ChangeBadge, SIDE } from "./changes.tsx";
+import { ChangeBadge, ChangedWords, ChangeSide, type SIDE } from "./changes.tsx";
 import type { ChangeSpan } from "./generated/contract.ts";
 import { Marked } from "./marked.tsx";
 import { PageButton } from "./page-button.tsx";
-import { matches } from "./search.ts";
-import { cutSentence, type CutSentence, textOfSpans } from "./sentence-cut.ts";
+import { cutSentence, type CutSentence, type Sides, textOfSpans } from "./sentence-cut.ts";
 
 /** The video of the row. */
 interface FeedbackVideo {
@@ -32,8 +31,10 @@ export type FeedbackSentence =
   | { readonly kind: "says"; readonly text: string }
   /** Another sentence is in its place. */
   | { readonly kind: "changed"; readonly before: NamedSentence; readonly after: NamedSentence }
-  /** `by` does not have the sentence: "Draft", or "Revision 3". Null: the published video. */
-  | { readonly kind: "gone"; readonly text: string; readonly by?: string | null | undefined };
+  /** The published video does not have these words. It can have other words in their place: the page does not know. */
+  | { readonly kind: "said"; readonly text: string }
+  /** `by` does not have the sentence, and no other one is in its place: "Draft", or "Revision 3". */
+  | { readonly kind: "gone"; readonly text: string; readonly by: string };
 
 interface NamedSentence {
   /** "Published", "Draft" or "Revision 3". */
@@ -116,115 +117,78 @@ function VideoName({
   );
 }
 
-/** The words of a sentence that show. `side`: it is the old or the new one of a change. */
-function Pieces({
-  of: { pieces, endOnWide, endOnPhone },
-  side,
-  words,
-}: Marking & {
-  readonly of: CutSentence;
-  readonly side?: keyof typeof SIDE | null | undefined;
-}) {
+/** The sentence as one width of the window shows it. */
+function Shown({ sentence, sides, words }: Marking & { readonly sentence: FeedbackSentence; readonly sides: Sides }) {
+  const [first = [], second = []] = sides;
+  if (sentence.kind === "changed") {
+    return (
+      <div className="flex flex-col gap-1">
+        <NamedSide side="before" name={sentence.before.name} spans={first} words={words} />
+        <NamedSide side="after" name={sentence.after.name} spans={second} words={words} />
+      </div>
+    );
+  }
+  if (sentence.kind === "gone") return <NamedSide side="before" spans={first} words={words} />;
   return (
-    <>
-      {pieces.map(({ text, changed, onlyWide }, at) => {
-        const part = <Marked text={text} words={words} />;
-        const hidden = onlyWide ? "upto640:hidden" : "";
-        return changed && side != null ? (
-          <mark key={at} className={`rounded-sm text-inherit ${SIDE[side].words} ${hidden}`}>
-            {part}
-          </mark>
-        ) : (
-          <span key={at} className={hidden}>
-            {part}
-          </span>
-        );
-      })}
-      {endOnWide && <span className="upto640:hidden"> …</span>}
-      {endOnPhone && <span className="hidden upto640:inline"> …</span>}
-    </>
+    <p className="m-0 text-kumo-default">
+      <Marked text={textOfSpans(first)} words={words} />
+    </p>
   );
 }
 
-/** A sentence that is not in the video any more, or the new one in its place. */
-function Side({
+function NamedSide({
   side,
   name,
-  of,
+  spans,
   words,
 }: Marking & {
   readonly side: keyof typeof SIDE;
   /** Which text has it. */
   readonly name?: string | null | undefined;
-  readonly of: CutSentence;
+  readonly spans: readonly ChangeSpan[];
 }) {
-  const { name: said, mark, paragraph } = SIDE[side];
   return (
-    <div className={`flex gap-3 rounded-md px-3 py-2 ${paragraph}`}>
-      <span aria-hidden="true" className="w-2 flex-none">
-        {mark}
-      </span>
-      <p className="m-0 min-w-0 flex-1 text-kumo-default">
-        <span className="sr-only">{said}</span>
+    <ChangeSide side={side}>
+      <span className="min-w-0 flex-1 text-kumo-default">
         {name != null && (
           <Badge variant="outline" className="float-right ml-3 upto640:float-none upto640:mr-2 upto640:ml-0">
             {name}
           </Badge>
         )}
-        <Pieces of={of} side={side} words={words} />
-      </p>
-    </div>
+        <ChangedWords side={side} spans={spans} words={words} />
+      </span>
+    </ChangeSide>
   );
 }
 
-const whole = (spans: readonly ChangeSpan[]): CutSentence => ({
-  pieces: spans.map((span) => ({ ...span, onlyWide: false })),
-  endOnWide: false,
-  endOnPhone: false,
-  cut: null,
-});
-
-/** The sentence. A long one is cut, and a button shows all of it. When the search finds a word that the cut hides, all of it
- * shows. */
+/** The sentence. A long one is cut, and a button shows all of it. A phone shows less than a computer. */
 function Sentence({ sentence, words }: Marking & { readonly sentence: FeedbackSentence }) {
   const [all, setAll] = useState(false);
-  const texts: readonly (readonly ChangeSpan[])[] =
+  const sides: Sides =
     sentence.kind === "changed"
       ? [sentence.before.spans, sentence.after.spans]
       : [[{ text: sentence.text, changed: false }]];
-  const short = texts.map(cutSentence);
-  const seen = short.map(({ pieces }) => textOfSpans(pieces.filter(({ onlyWide }) => !onlyWide)));
-  const hidesWord = (words ?? []).some((word) =>
-    texts.some((spans, at) => matches([word], [textOfSpans(spans)]) && !matches([word], [seen[at] ?? ""])),
+  const [computer, phone] = [cutSentence(sides, "computer", words), cutSentence(sides, "phone", words)];
+  const shown = (view: CutSentence) => (
+    <Shown sentence={sentence} sides={all && view.cut ? sides : view.sides} words={words} />
   );
-  const cut = short.some((one) => one.cut === "everywhere")
-    ? "everywhere"
-    : short.some((one) => one.cut != null)
-      ? "on a phone"
-      : null;
-  const [first, second] = all || hidesWord ? texts.map(whole) : short;
+  const isSame = computer.sides.every((spans, at) => textOfSpans(spans) === textOfSpans(phone.sides[at] ?? []));
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-1">
-        {first != null && sentence.kind === "says" && (
-          <p className="m-0 text-kumo-default">
-            <Pieces of={first} words={words} />
-          </p>
-        )}
-        {first != null && sentence.kind === "gone" && <Side side="before" of={first} words={words} />}
-        {first != null && second != null && sentence.kind === "changed" && (
-          <>
-            <Side side="before" name={sentence.before.name} of={first} words={words} />
-            <Side side="after" name={sentence.after.name} of={second} words={words} />
-          </>
-        )}
-      </div>
-      {cut != null && !hidesWord && (
+      {isSame ? (
+        shown(computer)
+      ) : (
+        <>
+          <div className="upto640:hidden">{shown(computer)}</div>
+          <div className="hidden upto640:block">{shown(phone)}</div>
+        </>
+      )}
+      {(computer.cut || phone.cut) && (
         <Button
           variant="ghost"
           size="xs"
           icon={all ? <CaretUpIcon aria-hidden="true" /> : <CaretDownIcon aria-hidden="true" />}
-          className={`-ml-1.5 self-start pointer-coarse:h-10 ${cut === "everywhere" ? "" : "hidden upto640:inline-flex"}`}
+          className={`-ml-1.5 self-start pointer-coarse:h-10 ${computer.cut ? "" : "hidden upto640:inline-flex"} ${phone.cut ? "" : "upto640:hidden"}`}
           aria-expanded={all}
           onClick={() => setAll(!all)}
         >
@@ -254,17 +218,17 @@ export function PlaceBox({
   place: { video, sentence, goTo },
 }: Marking & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
-  /** The heading of the list says that the video does not have the sentence: the row has only the sentence. */
+  /** The heading of the list says that the video does not have the sentence: the box does not say it again. */
   readonly underLost: boolean;
   readonly place: FeedbackPlace;
 }) {
-  if (underLost && sentence != null) return <Sentence sentence={sentence} words={words} />;
+  if (underLost && sentence?.kind === "gone") return <Sentence sentence={sentence} words={words} />;
   const state = sentence?.kind === "changed" ? "changed" : sentence?.kind === "gone" ? "removed" : null;
-  const by = sentence?.kind === "gone" ? sentence.by : null;
+  const isOld = sentence?.kind === "said" && !underLost;
   const left = video != null || goTo != null;
   return (
     <div className={`flex flex-col gap-3 p-4 upto640:p-3 ${BOX}`}>
-      {(left || state != null) && (
+      {(left || state != null || isOld) && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {goTo != null && <GoTo to={goTo} />}
           {video != null && <VideoName capabilities={capabilities} video={video} words={words} />}
@@ -281,8 +245,13 @@ export function PlaceBox({
           {state != null && (
             <span className={`flex flex-none items-center gap-1.5 ${left ? "ml-auto upto640:ml-0" : ""}`}>
               <ChangeBadge state={state} />
-              {by != null && <Badge variant="outline">{by}</Badge>}
+              {sentence?.kind === "gone" && <Badge variant="outline">{sentence.by}</Badge>}
             </span>
+          )}
+          {isOld && (
+            <Badge variant="outline" className={left ? "ml-auto flex-none upto640:ml-0" : "flex-none"}>
+              Old sentence
+            </Badge>
           )}
         </div>
       )}

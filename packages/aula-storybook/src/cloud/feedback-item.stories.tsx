@@ -66,7 +66,7 @@ const issues: readonly Feedback[] = [
   row("00000003", "The video does not say this sentence any more.", {
     place: {
       video: { title: VIDEO_TITLE },
-      sentence: { kind: "gone", text: SENTENCE },
+      sentence: { kind: "said", text: SENTENCE },
     },
     menu: issueMenu,
   }),

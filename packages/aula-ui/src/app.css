@@ -173,6 +173,8 @@
    * (`KUMO_BODY`: 10% black) 8.04:1. Kumo's red (`oklch(0.637 0.237 25)`) was 3.82:1, and 3.05:1
    * on the top. */
   --color-kumo-danger: var(--aula-error);
+  /* The green of the picture of a person: white letters on it are 5.4:1. Kumo's light one (emerald 600) was 3.7:1. */
+  --color-kumo-badge-green: var(--color-emerald-700);
 
   @keyframes making {
     to {
