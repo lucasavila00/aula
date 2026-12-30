@@ -2,7 +2,6 @@
 // machine in place of an aula-cloud install and of its speech server.
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import { setTimeout } from "node:timers/promises";
 
 import { expect, test } from "vitest";
 

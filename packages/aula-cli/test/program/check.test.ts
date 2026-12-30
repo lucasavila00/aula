@@ -7,10 +7,8 @@ import { expect, test } from "vitest";
 
 import { buildCloud, startCloud } from "./cloud.ts";
 import { aulaJson, inFolders, LINK_ID, ONE, videoIn } from "../aula-json.ts";
-import { aula, cachesWith, NO_PROGRAMS, ownDaemon, ROOT, said, temporary } from "./run.ts";
+import { aula, NO_PROGRAMS, ROOT, said, temporary } from "./run.ts";
 import { CHAPTER, NO_THEME, writtenProject } from "./written.ts";
-
-const newCache = await cachesWith("en");
 
 const FINDINGS = path.join(ROOT, "packages/aula-cli/test/fixtures/findings");
 
@@ -260,11 +258,20 @@ test(
   },
 );
 
+/** `CHAPTER` with the id `id`. */
+const named = (id: string): string => CHAPTER.replace('id: "one"', `id: "${id}"`);
+
+/** The line of each finding in the text `text`. */
+const places = (text: string): string[] => text.match(/^ +\d+:\d+ .*$/gm) ?? [];
+
+/** A chapter that shows what the function `name` of `shared.ts` makes. */
+const using = (name: string): string =>
+  `import { ${name} } from "./shared.ts";\n${named(name).replace("m.Square()", `${name}()`)}`;
+
 test(
   "a type error of an imported file is an error of check and a warning of build, at its line",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const named = (id: string): string => CHAPTER.replace('id: "one"', `id: "${id}"`);
     await using typed = await writtenProject({
       "aula.json": aulaJson(
         { one: { linkId: LINK_ID, ...videoIn(".", "no-metaphor.ts", "option.ts", "name.ts", "no-file.ts") } },
@@ -336,7 +343,6 @@ test(
       "
     `);
     // `build` has the same findings, with the types as warnings.
-    const places = (text: string): string[] => text.match(/^ +\d+:\d+ .*$/gm) ?? [];
     const built = said(await typed.run(["build", typed.out]));
     expect(built).toContain("name.ts\n  12:25 warning[TS2551]: ");
     expect(places(built)).toEqual(places(checked.replaceAll("error[TS", "warning[TS")));
@@ -402,8 +408,6 @@ test(
   "a shared file with a broken function stops only the chapter that calls it, and check blocks on its type error",
   { tags: ["program"], timeout: 10_000 },
   async () => {
-    const using = (name: string): string =>
-      `import { ${name} } from "./shared.ts";\n${CHAPTER.replace("m.Square()", `${name}()`).replace('"one"', `"${name}"`)}`;
     const files = {
       "theme.ts": NO_THEME,
       "shared.ts":

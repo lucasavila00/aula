@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use aula_cloud_build::{BuildFailure, Event, Site, client, download};
+use aula_cloud_build::{Event, Site, client, download};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use cached_dag::{Disk, Folder, FolderLimit, clean};
 use serde_json::json;
