@@ -234,7 +234,6 @@ export function FeedbackItem({
   readonly underLost?: boolean | null | undefined;
   readonly item: Feedback;
 }) {
-  const of = { capabilities, words, org, address };
   /** Without a box above it, the line starts below the words. */
   const steps = `m-0 list-none p-0 ${place == null ? "mt-2" : ""}`;
   return (
@@ -274,7 +273,7 @@ export function FeedbackItem({
               <Step key={draft.branch} icon={<GitBranchIcon size={16} aria-hidden="true" />}>
                 <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-x-2">
                   <span className="flex-none text-kumo-default">Closes with</span>
-                  <DraftLink {...of} {...draft} />
+                  <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />
                 </div>
               </Step>
             ))}
@@ -283,7 +282,7 @@ export function FeedbackItem({
         {answers != null && answers.length > 0 && (
           <ol className={steps}>
             {answers.map((answer, at) => (
-              <Answer key={at} {...of} answer={answer} />
+              <Answer key={at} capabilities={capabilities} words={words} org={org} address={address} answer={answer} />
             ))}
           </ol>
         )}

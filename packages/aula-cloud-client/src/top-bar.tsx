@@ -11,7 +11,7 @@
 // (automatic, light or dark), Code mode, About
 // (about-dialog.tsx) and sign out.
 
-import { DropdownMenu, LinkButton } from "@cloudflare/kumo";
+import { Button, DropdownMenu, LinkButton } from "@cloudflare/kumo";
 import type { Capabilities } from "@beff/diy";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState, useSyncExternalStore } from "react";
@@ -236,11 +236,16 @@ function Profile({
   return (
     <DropdownMenu>
       <DropdownMenu.Trigger
-        className="inline-flex size-7 flex-none cursor-pointer rounded-full border-0 bg-transparent p-0"
-        aria-label={data.user}
-      >
-        <Face email={data.user} agent={false} size={28} />
-      </DropdownMenu.Trigger>
+        render={
+          <Button
+            variant="ghost"
+            shape="circle"
+            size="sm"
+            aria-label={data.user}
+            icon={<Face email={data.user} agent={false} size={28} />}
+          />
+        }
+      />
       {/* Portal, Positioner and Popup, not Content: the name of the menu goes on the popup. */}
       <DropdownMenu.Portal>
         <DropdownMenu.Positioner align="end" sideOffset={6}>
