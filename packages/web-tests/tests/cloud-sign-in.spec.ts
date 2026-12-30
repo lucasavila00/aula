@@ -9,6 +9,7 @@ import { setTimeout } from "node:timers/promises";
 
 import { expect } from "@playwright/test";
 
+import { CLIENT } from "../app-server.ts";
 import {
   APP,
   appToken,
@@ -18,7 +19,6 @@ import {
   listening,
   LOW_LIMITS,
   mcp,
-  ROOT,
   test,
   webSession,
 } from "../cloud-setup.ts";
@@ -55,9 +55,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
     await using _stopped = await installed.start();
 
     // The files of the web app: for anyone.
-    const [script = ""] = readdirSync(join(ROOT, "packages/aula-cloud-client/dist/app")).filter((name) =>
-      name.endsWith(".js"),
-    );
+    const [script = ""] = readdirSync(join(CLIENT, "app")).filter((name) => name.endsWith(".js"));
     const file = await fetch(`${APP}/app/${script}`);
     expect(file.status).toBe(200);
     expect(Object.fromEntries(file.headers)).toMatchObject({

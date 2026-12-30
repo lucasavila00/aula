@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
 
+import { CLIENT } from "../app-server.ts";
 import {
   type Browser,
   expect,
@@ -29,6 +30,7 @@ import {
   ISSUER,
   mcp,
   ROOT,
+  VERSION,
   findHosted,
   signIn,
   webSession,
@@ -47,7 +49,7 @@ import {
 import type { VideoProps } from "aula-cloud-client/contract";
 import { voiceFiles } from "aula-engine/test";
 import { wrongHashes } from "checkout-program/hashed-names";
-import { copiedFixture } from "checkout-program/copied-fixture";
+import { copiedFixture, FIXTURES } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
 import { expectNarrator, press } from "../controls.ts";
 import { HOSTED_ORIGIN } from "../hosts.ts";
@@ -83,15 +85,10 @@ import { FIXTURES_SITE } from "../sites.ts";
 // player-package.spec.ts.
 
 /** The source of aula's mark: the favicon of the app. */
-const MARK = readFileSync(join(ROOT, "packages/aula-ui/src/mark.svg"), "utf8");
+const MARK = readFileSync(new URL(import.meta.resolve("aula-ui/mark.svg")), "utf8");
 
 /** The folder of the files of aula's CDN on aula's host. */
 const CDN_FOLDER = "aula-cdn/";
-
-/** The version of aula of this checkout: the app is on it. */
-const VERSION = String(
-  Reflect.get(Object(JSON.parse(readFileSync(join(ROOT, "packages/aula/package.json"), "utf8"))), "version"),
-);
 
 /** The voice of the test projects, which the speech server speaks. */
 const VOICE = { id: "kokoro/daniel", name: "Daniel" } as const;
@@ -360,7 +357,7 @@ const preview = (name: string, video: string): string => `${ORG}/projects/financ
 /** The text of the `aula.json` of the project `name`, with the title `heading` and the videos `videos` in one playlist. */
 const projectJson = (name: string, heading: string, videos: readonly string[]): string => {
   const { playlists: fixtures }: { playlists: { videos: { localId: string }[] }[] } = JSON.parse(
-    readFileSync(join(ROOT, "fixtures/aula.json"), "utf8"),
+    readFileSync(join(FIXTURES, "aula.json"), "utf8"),
   );
   const listed = fixtures
     .flatMap((playlist) => playlist.videos)
@@ -1193,7 +1190,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // fixtures, and an empty asset cache: the CLI must download the voice weights.
       const root = join(temp.path, "cloud-root");
       await copiedFixture("two-columns", join(root, "two-columns"), join(root, "shared/example-kit"));
-      await symlink(join(ROOT, "fixtures/node_modules"), join(root, "node_modules"));
+      await symlink(join(FIXTURES, "node_modules"), join(root, "node_modules"));
       await writeFile(
         join(root, "package.json"),
         JSON.stringify({ name: "cloud-root", private: true, type: "module" }),
@@ -1220,7 +1217,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       // `aula check` of the commit "warned" on a computer gives the warnings of its build.
       const warned = join(temp.path, "warned-root");
       gitOk(work, "worktree", "add", "--detach", warned, commits["warned"] ?? "");
-      await symlink(join(ROOT, "fixtures/node_modules"), join(warned, "node_modules"));
+      await symlink(join(FIXTURES, "node_modules"), join(warned, "node_modules"));
       const check = spawnSync(AULA, ["check", "--json"], { cwd: warned, env, encoding: "utf8", timeout: 300_000 });
       gitOk(work, "worktree", "remove", "--force", warned);
       const messages = [...check.stdout.matchAll(/"message": "([^"]*)"/g)].map(([, message]) => message);
@@ -1848,10 +1845,9 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       .locator('head link[rel="stylesheet"], head script[src]')
       .evaluateAll((all) => all.map((one) => one.getAttribute("href") ?? one.getAttribute("src") ?? ""));
     expect(files).toHaveLength(2);
-    const folder = join(ROOT, "packages/aula-cloud-client/dist");
-    const built = readdirSync(join(folder, "app"), { recursive: true, withFileTypes: true })
+    const built = readdirSync(join(CLIENT, "app"), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile() && !entry.parentPath.endsWith(".vite"))
-      .map((entry) => join(entry.parentPath, entry.name).slice(folder.length));
+      .map((entry) => join(entry.parentPath, entry.name).slice(CLIENT.length));
     expect(built).toEqual(expect.arrayContaining(files));
     const served = new Map<string, Buffer>();
     for (const file of built) {
@@ -2126,10 +2122,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await profile.click();
     await about.click();
     const dialog = page.getByRole("dialog", { name: "About" });
-    const release: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
-    await expect(
-      dialog.getByText(`aula-cloud ${String(Reflect.get(Object(release), "version"))}`, { exact: true }),
-    ).toBeVisible();
+    await expect(dialog.getByText(`aula-cloud ${VERSION}`, { exact: true })).toBeVisible();
     const built = gitOk(ROOT, "rev-parse", "HEAD");
     await expect(dialog.getByRole("link", { name: built.slice(0, 7), exact: true })).toHaveAttribute(
       "href",
@@ -4142,8 +4135,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const old = (await pageDataOf(ORG, session)).version;
-    const manifest: unknown = JSON.parse(await readFile(join(ROOT, "packages/aula/package.json"), "utf8"));
-    expect(old).toBe(Reflect.get(Object(manifest), "version"));
+    expect(old).toBe(VERSION);
     const deployed = old.replace(/\d+$/, (patch) => String(Number(patch) + 1));
     await installed.deploy(old, deployed);
     await expect.poll(async () => (await pageDataOf(ORG, session)).version, { timeout: 30_000 }).toBe(deployed);

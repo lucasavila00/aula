@@ -1,7 +1,7 @@
 // `pnpm golden:update`: makes the golden frames again (#925), after a change that changes a
 // frame on purpose. Look at the diff images of the failed CI run first.
 //
-// 1. The export's frames (packages/dev-scripts/test/fixtures/golden-frames/): Vitest draws them
+// 1. The export's frames (packages/web-tests/golden-frames/): Vitest draws them
 //    again here. The export gives the same pixels on every machine.
 // 2. The player's baselines (packages/web-tests/tests/golden.spec.ts-snapshots/): the browsers of
 //    this machine can draw other pixels than the browsers of CI, so CI makes them. The script
@@ -16,8 +16,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { GOLDEN } from "./golden-frames.ts";
+
 const root = fileURLToPath(new URL("../..", import.meta.url));
-const SNAPSHOTS = "packages/web-tests/tests/golden.spec.ts-snapshots";
+const SNAPSHOTS = path.join(import.meta.dirname, "tests/golden.spec.ts-snapshots");
 
 /** Runs `command` in the root, with its output on this terminal; throws when it fails. */
 function run(command: string, args: string[], env: Record<string, string>): void {
@@ -48,7 +50,9 @@ const given = runAt === -1 ? undefined : args[runAt + 1];
 
 if (given == null) {
   console.log("The export's golden frames:");
-  run("pnpm", ["exec", "vitest", "run", "packages/dev-scripts/test/golden-frames.test.ts"], { AULA_GOLDEN: "update" });
+  run("pnpm", ["exec", "vitest", "run", "packages/dev-scripts/test/golden-frames.test.ts"], {
+    AULA_GOLDEN: fileURLToPath(GOLDEN),
+  });
 }
 
 if (!args.includes("--export")) {
@@ -70,6 +74,6 @@ if (!args.includes("--export")) {
   // gh does not write over a file: it downloads to a new folder.
   using folder = mkdtempDisposableSync(path.join(tmpdir(), "aula-golden-"));
   run("gh", ["run", "download", id, "--name", "golden-frames-player", "--dir", folder.path], {});
-  for (const file of readdirSync(folder.path)) cpSync(path.join(folder.path, file), path.join(root, SNAPSHOTS, file));
+  for (const file of readdirSync(folder.path)) cpSync(path.join(folder.path, file), path.join(SNAPSHOTS, file));
 }
 console.log("Done: look at the changed files with `git status`, and commit them.");

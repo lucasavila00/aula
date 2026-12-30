@@ -21,13 +21,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { ASSET_EXTENSIONS } from "aula-engine";
 
 import { aulaJson, videoIn } from "checkout-program/aula-json";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 using tempFolder = mkdtempDisposableSync(join(tmpdir(), "aula-consumer-"));
 const temp = tempFolder.path;
 
@@ -210,7 +208,10 @@ writeFileSync(
   ) + "\n",
 );
 mkdirSync(join(install, "pictures"));
-copyFileSync(join(ROOT, "fixtures/image-scene/pictures/photo.png"), join(install, "pictures/photo.png"));
+copyFileSync(
+  new URL(import.meta.resolve("fixture-videos/image-scene/pictures/photo.png")),
+  join(install, "pictures/photo.png"),
+);
 writeFileSync(
   join(install, "chapter.ts"),
   `import { AulaChapter, paragraph, say, show, m } from "@beff/aula";

@@ -29,7 +29,7 @@ The group `one-vm` (Chromium only) uses the same images. It installs [`deploy/on
 
 ## Golden frames
 
-`packages/dev-scripts/test/fixtures/golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
+`golden-frames/frames.json` lists the golden frames: 427×240 PNG files of the fixtures.
 
 | Test                                           | Compares                                                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |

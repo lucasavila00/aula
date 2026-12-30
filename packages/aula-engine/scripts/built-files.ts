@@ -31,6 +31,9 @@ export const NOTICE_FILES: Readonly<Record<string, string>> = Object.fromEntries
 /** The path of the manifest of aula's host of files (crates/aula-cdn). */
 export const HOSTED_LIST = join(GENERATED, "hosted.tsv");
 
+/** The path of the interface of the engine component (crates/aula-engine). */
+export const ENGINE_WIT = join(GENERATED, "engine.wit");
+
 /** The paths of the wasm files. */
 export const wasmFiles = (): string[] =>
   readdirSync(GENERATED)
@@ -52,4 +55,5 @@ export function copyCrateFiles(root: string): void {
   mkdirSync(join(GENERATED, "notices"), { recursive: true });
   for (const [name, crate, file] of CRATE_NOTICES) copy(crate, file, notice(name));
   copy("aula-cdn", "hosted.tsv", HOSTED_LIST);
+  copy("aula-engine", "wit/engine.wit", ENGINE_WIT);
 }

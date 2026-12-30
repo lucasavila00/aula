@@ -24,7 +24,7 @@
     "test:web": "pnpm --filter web-tests test",
     "storybook": "pnpm --filter aula-storybook storybook",
     "build-storybook": "pnpm --filter aula-storybook build-storybook",
-    "golden:update": "node packages/dev-scripts/golden-update.ts",
+    "golden:update": "node packages/web-tests/golden-update.ts",
     "lint": "oxlint --type-aware --deny-warnings packages examples fixtures projects",
     "diy:check": "diy-cli -p diy.json",
     "knip": "knip",
