@@ -50,7 +50,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   },
   "crates/aula-check": {
     why: "It is the model of a check: each item of a video, with its times, its pace and the problems on it. Every command that checks a video prints this model. aula-narration reads the text of the chapters and finds the words with an unclear reading. aula-script says which text is a heading, and aula-timing has the times and the pace. A problem is a report of aula-diagnostic, and it names a file from the folder of the command. So it also has the paths of a project, with the other rules of one: the modules that its `aula.json` declares, and the files that its code can import. aula-contract has the form of `aula.json`, because a host reads it too, and aula-media knows a picture, a clip or a font by its name. A build also keeps the model as a snapshot, so that a person can see what changed between two builds. The snapshot has the form of aula-contract, because a host of the videos reads it. It has a hash of the picture of each chapter: aula-scene reads the saved scene, and aula-mobject has the length of the table of a rate function in it. The rules and the steps in JavaScript get and give parts of the model, so it writes their types with the TypeScript writer of aula-contract.",
-    imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-media", "crates/aula-mobject", "crates/aula-narration", "crates/aula-scene", "crates/aula-script", "crates/aula-timing"],
+    imports: [
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-media",
+      "crates/aula-mobject",
+      "crates/aula-narration",
+      "crates/aula-scene",
+      "crates/aula-script",
+      "crates/aula-timing",
+    ],
   },
   "crates/aula-cli": {
     why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it, and aula-runtime reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-runtime has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory of the computer, to limit its work, and cached-dag asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-check makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
