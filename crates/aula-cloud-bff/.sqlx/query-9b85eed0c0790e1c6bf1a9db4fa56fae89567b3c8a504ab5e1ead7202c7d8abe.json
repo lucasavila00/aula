@@ -1,0 +1,185 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT comments.id, comments.open, watched.number AS revision, watched.\"commit\", link_id, chapter,\n                 comments.number, paragraph, people.email, messages.platform, messages.at, messages.text, messages.did,\n                 newest.number AS message_revision\n               FROM draft_comments AS comments\n                 JOIN draft_comment_messages AS messages ON messages.comment = comments.id\n                 JOIN people ON people.id = messages.person\n                 JOIN revisions AS watched ON watched.project = comments.project AND watched.branch = comments.branch\n                   AND watched.\"commit\" = comments.\"commit\"\n                 JOIN revisions AS newest ON newest.project = comments.project AND newest.branch = comments.branch\n                   AND newest.\"commit\" = messages.\"commit\"\n               WHERE comments.project = $1 AND comments.branch = $2 AND comments.archived_at IS NULL\n               ORDER BY messages.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "open",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "open"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "commit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "commit"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "link_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "chapter",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "chapter"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "number",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "number"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "paragraph",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comments",
+            "name": "paragraph"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "platform",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comment_messages",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "draft_comment_messages",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comment_messages",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "did",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "draft_comment_messages",
+            "name": "did"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "message_revision",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "revisions",
+            "name": "number"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "9b85eed0c0790e1c6bf1a9db4fa56fae89567b3c8a504ab5e1ead7202c7d8abe"
+}

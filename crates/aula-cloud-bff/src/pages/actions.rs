@@ -4,14 +4,14 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    ArchiveProject, BranchPath, CloseDraft, CloseIssue, CreateProject, ListQuery, NameErrors,
-    PEOPLE, PROJECT, ProjectPath, PublishDraft, RenameDraft, RenameProject, Retry, Right,
-    RunAction, SetCodeMode, SetLevel, SetVisibility, StartThread, TextErrors, ThreadChange,
-    WriteIssue, WriteMessage, is_page,
+    AnswerComment, ArchiveProject, BranchPath, CloseDraft, CloseIssue, CommentChange,
+    CreateProject, ListQuery, NameErrors, PEOPLE, PROJECT, ProjectPath, PublishDraft, RenameDraft,
+    RenameProject, Retry, Right, RunAction, SentenceOf, SetCodeMode, SetLevel, SetVisibility,
+    TextErrors, WriteComment, WriteIssue, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId};
+use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
 use aula_cloud_store::tasks::TaskKind;
 use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
@@ -21,13 +21,13 @@ use super::changes::version_at;
 use super::drafts::draft_page;
 use super::view::{View, drafts_href, home, missing};
 use crate::answer::Failure;
-use crate::issues::{NewIssue, WrittenText};
+use crate::comments::{CommentOn, NO_TEXT, Write};
+use crate::issues::{NewIssue, Sentence, WrittenText};
 use crate::levels::Allowed;
 use crate::limits::no_build;
 use crate::records::clean_name;
 use crate::runs::{ReadRun, run_href};
 use crate::search::words_of;
-use crate::threads::{NO_MESSAGE, Write};
 
 fn bad(message: &str) -> Reply {
     failure(StatusCode::BAD_REQUEST, message)
@@ -208,19 +208,27 @@ pub async fn write_issue(
     let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
     let commit = commit.ok_or_else(|| bad("an issue is on a published version"))?;
     let by = Actor::web(&view.member.person.id);
-    let issue = NewIssue { commit: &commit, chapter: &chapter, number, text: &text, by };
+    let place = SentenceOf { local_id, chapter, number };
+    let found = sentence_of(&app, &project, &commit, &place).await?;
+    let (video_title, sentence) =
+        found.ok_or_else(|| missing("the version has no such paragraph"))?;
+    let issue = NewIssue { commit: &commit, sentence, video_title, text: &text, by };
+    app.server.write_issue(&project, issue).await?;
+    Ok(redirect(back))
+}
+
+/// The sentence `place` of the build of `commit`, with the title of its video. `None`: the build has no such sentence.
+async fn sentence_of(
+    app: &WebApp,
+    project: &Project,
+    commit: &CommitId,
+    place: &SentenceOf,
+) -> Result<Option<(String, Sentence)>, Failure> {
+    let SentenceOf { local_id, chapter, number } = place;
     let site = app.server.site_of(&project.id, commit.as_str()).await?;
-    let written = match site.as_ref().and_then(|site| site.video(&local_id)) {
-        Some(video) => {
-            let said = app.server.said(video).await?;
-            app.server.write_issue(&project, &said, issue).await?
-        }
-        None => None,
-    };
-    match written {
-        Some(_) => Ok(redirect(back)),
-        None => Err(missing("the version has no such paragraph")),
-    }
+    let Some(video) = site.as_ref().and_then(|site| site.video(local_id)) else { return Ok(None) };
+    let said = app.server.said(video).await?;
+    Ok(Sentence::of(&said, chapter, *number).map(|sentence| (said.video.title, sentence)))
 }
 
 /// Closes an issue, with why. The page `back` shows why the text is refused.
@@ -240,52 +248,65 @@ pub async fn close_issue(
     Ok(redirect(back))
 }
 
-/// Starts a thread of a draft.
-pub async fn start_thread(
+/// Writes a comment on a draft: on a sentence of the revision that the person watches, or on the whole draft.
+pub async fn write_comment(
     app: WebApp,
     view: View,
     _: Request,
-    body: StartThread,
+    body: WriteComment,
 ) -> Result<Reply, Reply> {
-    let StartThread { address, branch, text, back } = body;
-    write_in_thread(&app, &view, &address, &branch, Write::Start, &text, &back).await
-}
-
-/// Writes in a thread of a draft: an answer, or why it closes or opens again.
-pub async fn write_message(
-    app: WebApp,
-    view: View,
-    _: Request,
-    body: WriteMessage,
-) -> Result<Reply, Reply> {
-    let WriteMessage { address, branch, thread, text, does, back } = body;
-    let write = match does {
-        None => Write::Answer(&thread),
-        Some(ThreadChange::Close) => Write::Close(&thread),
-        Some(ThreadChange::Open) => Write::Reopen(&thread),
+    let WriteComment { address, branch, commit, place, text, back } = body;
+    let project = view.unarchived(&address).await?;
+    let commit = CommitId::parse(&commit);
+    let commit = commit.ok_or_else(|| bad("a comment needs the whole commit id"))?;
+    let sentence = match place {
+        None => None,
+        Some(place) => {
+            let found = sentence_of(&app, &project, &commit, &place).await?;
+            let (_, sentence) =
+                found.ok_or_else(|| missing("the revision has no such sentence"))?;
+            Some(sentence)
+        }
     };
-    write_in_thread(&app, &view, &address, &branch, write, &text, &back).await
+    let write = Write::Start(&CommentOn { commit: &commit, sentence });
+    write_on_draft(&app, &view, &project, &branch, write, &text, &back).await
 }
 
-/// Writes a message on a draft. The dialog on the page `back` shows why it cannot.
-async fn write_in_thread(
+/// Answers a comment on a draft: a text, or why it closes or opens again.
+pub async fn answer_comment(
+    app: WebApp,
+    view: View,
+    _: Request,
+    body: AnswerComment,
+) -> Result<Reply, Reply> {
+    let AnswerComment { address, branch, comment, text, does, back } = body;
+    let project = view.unarchived(&address).await?;
+    let write = match does {
+        None => Write::Answer(&comment),
+        Some(CommentChange::Close) => Write::Close(&comment),
+        Some(CommentChange::Open) => Write::Reopen(&comment),
+    };
+    write_on_draft(&app, &view, &project, &branch, write, &text, &back).await
+}
+
+/// Writes a text on a draft. The dialog on the page `back` shows why it cannot.
+async fn write_on_draft(
     app: &WebApp,
     view: &View,
-    address: &str,
+    project: &Unarchived<Project>,
     branch: &str,
     write: Write<'_>,
     text: &str,
     back: &str,
 ) -> Result<Reply, Reply> {
-    let project = view.unarchived(address).await?;
     is_draft(branch)?;
     let back = page_of(app, back)?;
-    let text = match WrittenText::parse(text, NO_MESSAGE) {
+    let text = match WrittenText::parse(text, NO_TEXT) {
         Ok(text) => text,
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
     let by = Actor::web(&view.member.person.id);
-    match app.server.write_message(&project, branch, write, &text, by).await? {
+    match app.server.write_comment(project, branch, write, &text, by).await? {
         Ok(_) => Ok(redirect(back)),
         Err(why) => Ok(text_refused(back, why)),
     }

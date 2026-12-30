@@ -52,10 +52,10 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         | Action::DraftPushed(Draft { project, branch, .. })
         | Action::DraftPublished(Draft { project, branch, .. })
         | Action::DraftClosed(Draft { project, branch, .. }) => (project, Target::Draft(branch)),
-        Action::ThreadStarted(on)
-        | Action::ThreadClosed(on)
-        | Action::ThreadReopened(on)
-        | Action::ThreadArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
+        Action::CommentStarted(on)
+        | Action::CommentClosed(on)
+        | Action::CommentReopened(on)
+        | Action::CommentArchived(on) => (&on.draft.project, Target::Draft(&on.draft.branch)),
         Action::IssueCreated(on) | Action::IssueArchived(on) | Action::IssueClosed { on, .. } => {
             (&on.project, Target::Issue(&on.issue))
         }
@@ -93,10 +93,10 @@ fn text(action: &Action, code_mode: bool) -> String {
         Action::TaskRetried(on) => format!("retried {}", file(on)),
         Action::RunStopped(on) => format!("stopped {}", run_text(on)),
         Action::RunMovedToTop(on) => format!("moved {} to the top of the queue", run_text(on)),
-        Action::ThreadStarted(on) => format!("commented on {}", text_of(&on.draft)),
-        Action::ThreadClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
-        Action::ThreadReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
-        Action::ThreadArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
+        Action::CommentStarted(on) => format!("commented on {}", text_of(&on.draft)),
+        Action::CommentClosed(on) => format!("closed a comment on {}", text_of(&on.draft)),
+        Action::CommentReopened(on) => format!("opened a comment again on {}", text_of(&on.draft)),
+        Action::CommentArchived(on) => format!("archived a comment on {}", text_of(&on.draft)),
         Action::DownloadRequested(on) => format!("asked for {}", file(on)),
         Action::FileDownloaded { on, size } if code_mode => {
             format!("downloaded the file of {}: {}", task_text(on), size_text(*size))

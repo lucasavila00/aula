@@ -12,7 +12,7 @@ aula-cloud has three places for data: git, the bucket and Postgres.
 | --- | --- |
 | **Git** | The source of the videos and its history: the commits, the branches and their heads. [ADR 31](31-cloud-git-owns-the-work.md) has the details. |
 | **The bucket** | Files that never change: all that a build makes, the log of a build that ended, and the files of the web app |
-| **Postgres** | What people and the servers do: the projects, the people, the issues, the threads, the settings, the queue and the states of its runs |
+| **Postgres** | What people and the servers do: the projects, the people, the issues, the comments, the settings, the queue and the states of its runs |
 
 ## A cache
 

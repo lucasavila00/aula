@@ -67,10 +67,10 @@ another site.
 
 `src/issues.rs` has the issues on the videos, and the list of the issues that a draft fixes.
 
-`src/threads.rs` has the threads of a draft: what a person writes about it before the publish. An open
-thread stops the publish. A message and a publish lock the row of the project, so a thread is never lost.
+`src/comments.rs` has the comments on a draft: what a person writes about it before the publish. An open
+comment stops the publish. A comment and a publish lock the row of the project, so a comment is never lost.
 
-`src/undo.rs` lets an agent archive an issue or a thread that it wrote, and nothing of a person.
+`src/undo.rs` lets an agent archive an issue or a comment that it wrote, and nothing of a person.
 
 `src/mcp.rs` has the tools of the agent, and `src/card.rs` the cards that the tool `show` puts in a
 chat. `src/limits.rs` counts the calls of the tools, and the sentences of the narration URLs.

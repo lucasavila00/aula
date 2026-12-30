@@ -8,13 +8,13 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use aula_cloud_contract::{
-    Captions, DraftThreads, MCP, ProjectIssues, RunErrors, RunState, RunWarnings,
+    Captions, DraftComments, MCP, ProjectIssues, RunErrors, RunState, RunWarnings,
 };
 use aula_cloud_s2s_contract::{AskSpeech, SpeechRefusal};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::downloads::Options;
 use aula_cloud_store::projects::{Address, Owner, Project, Unarchived};
-use aula_cloud_store::records::{current, open_threads};
+use aula_cloud_store::records::{current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
@@ -40,10 +40,11 @@ use serde_json::{Map, Value, json};
 
 use crate::activity::duration_text;
 use crate::answer::Failure;
+use crate::comments::{CommentOn, NO_TEXT, Write};
 use crate::downloads::size_text;
 use crate::git::{header_setting, remote};
 use crate::grants::{DOWNLOAD, SPEECH, download_url, narration_url};
-use crate::issues::{Named, NewIssue, WrittenText, paragraph, voice_of};
+use crate::issues::{Named, NewIssue, Sentence, WrittenText, paragraph, voice_of};
 use crate::levels::Member;
 use crate::log::plain;
 use crate::pages::video::{VideoAt, VideoOf};
@@ -51,10 +52,10 @@ use crate::pages::view::root;
 use crate::paging::page;
 use crate::projects::Closed;
 use crate::records::clean_name;
+use crate::revisions::ready;
 use crate::runs::ReadRun;
 use crate::server::Server;
 use crate::sign_in::Person;
-use crate::threads::{NO_MESSAGE, Write};
 use crate::{builds, card, limits};
 
 mod projects;
@@ -96,6 +97,15 @@ pub struct Tools {
 
 /// The text of a tool, or why it refuses the call. The agent reads the two.
 type Answer<T = String> = Result<Result<T, String>, Failure>;
+
+/// A sentence that an agent named.
+struct SaidAt {
+    sentence: Sentence,
+    /// The title of its video.
+    title: String,
+    /// Its voice, its time and its words, for the answer.
+    text: String,
+}
 
 /// The input of a tool that takes nothing.
 #[derive(JsonSchema)]
@@ -207,11 +217,13 @@ struct FixesInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct ThreadsInput {
+struct CommentsInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft, as project gives it.
     branch: String,
+    #[schemars(description = NARRATOR)]
+    narrator: Option<String>,
     /// The nextCursor of the answer before. With no cursor, the first page.
     cursor: Option<String>,
 }
@@ -222,22 +234,30 @@ struct AnswerInput {
     address: String,
     /// The branch of the draft, as project gives it.
     branch: String,
-    /// The id of the thread, as threads gives it.
-    thread: String,
+    /// The id of the comment, as comments gives it.
+    comment: String,
     /// What you changed, or your question.
     text: String,
-    /// The whole id of the commit that does what the thread asks. It closes the thread. With no commit, the thread stays open.
+    /// The whole id of the commit that does what the comment asks. It closes the comment. With no commit, the comment stays open.
     commit: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
-struct StartInput {
+struct WriteCommentInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
     /// The branch of the draft, as project gives it.
     branch: String,
-    /// What the person wants to say about the draft.
+    /// What the person wants to say about the draft, in their words. It does not have the sentence.
     text: String,
+    /// For a comment on a sentence: the link of the video of the draft, as draft or a card gives it. With no link, the comment is on the whole draft.
+    link: Option<String>,
+    /// With link: words of the sentence, as the narrator says them. Give sentence or seconds.
+    sentence: Option<String>,
+    /// With link: the time that the person sees in the player, in seconds: 1:02 is 62. Give sentence or seconds.
+    seconds: Option<f64>,
+    #[schemars(description = NARRATOR)]
+    narrator: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -258,7 +278,7 @@ struct WriteIssueInput {
 struct ArchiveInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
-    /// The id of the issue or of the thread, as write_issue, issues, start_thread or threads gives it.
+    /// The id of the issue or of the comment, as write_issue, issues, write_comment or comments gives it.
     id: String,
 }
 
@@ -305,9 +325,9 @@ impl ServerHandler for Tools {
             tool::<DownloadInput>("download", include_str!("mcp/download.txt")),
             tool::<IssuesInput>("issues", include_str!("mcp/issues.txt")).with_output_schema::<ProjectIssues>(),
             tool::<FixesInput>("fixes", include_str!("mcp/fixes.txt")),
-            tool::<ThreadsInput>("threads", include_str!("mcp/threads.txt")).with_output_schema::<DraftThreads>(),
+            tool::<CommentsInput>("comments", include_str!("mcp/comments.txt")).with_output_schema::<DraftComments>(),
             tool::<AnswerInput>("answer", include_str!("mcp/answer.txt")),
-            tool::<StartInput>("start_thread", include_str!("mcp/start_thread.txt")),
+            tool::<WriteCommentInput>("write_comment", include_str!("mcp/write_comment.txt")),
             tool::<WriteIssueInput>("write_issue", include_str!("mcp/write_issue.txt")),
             tool::<ArchiveInput>("archive", include_str!("mcp/archive.txt")),
             tool::<MakeNarrationUrlInput>("make_narration_url", include_str!("mcp/make_narration_url.txt")),
@@ -421,16 +441,16 @@ impl ServerHandler for Tools {
                 Ok(input) => self.fixes(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
-            "threads" => match read(input) {
-                Ok(input) => keep(self.threads(person, input).await, "threads", &mut data),
+            "comments" => match read(input) {
+                Ok(input) => keep(self.comments(person, input).await, "comments", &mut data),
                 Err(reason) => Ok(Err(reason)),
             },
             "answer" => match read(input) {
                 Ok(input) => self.answer(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
-            "start_thread" => match read(input) {
-                Ok(input) => self.start_thread(person, input).await,
+            "write_comment" => match read(input) {
+                Ok(input) => self.write_comment(person, input).await,
                 Err(reason) => Ok(Err(reason)),
             },
             "write_issue" => match read(input) {
@@ -896,9 +916,9 @@ impl Tools {
         Ok(Ok(format!("The draft {branch} fixes {count}.{}", issues_text(&now.issues))))
     }
 
-    /// A page of the open threads of a draft.
-    async fn threads(&self, person: &Person, input: ThreadsInput) -> Answer<card::Told> {
-        let ThreadsInput { address, branch, cursor } = &input;
+    /// A page of the open comments on a draft.
+    async fn comments(&self, person: &Person, input: CommentsInput) -> Answer<card::Told> {
+        let CommentsInput { address, branch, narrator, cursor } = &input;
         let project = match self.readable(person, address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(reason)),
@@ -906,114 +926,169 @@ impl Tools {
         if self.server.store.draft(&project.id, branch).await?.is_none() {
             return Ok(Err("the project has no such draft".to_owned()));
         }
-        let mut all = self.server.threads(&project.id, branch).await?;
-        all.retain(|thread| thread.open);
-        let threads = page(cursor.as_deref(), THREADS_OF_PAGE, all.len(), |range| {
+        let revisions = self.server.store.revisions(&project.id, branch).await?;
+        let shown = match ready(&revisions) {
+            Some((revision, build)) => {
+                self.server.passed(Some(build)).await?.map(|passed| (revision.number, passed.site))
+            }
+            None => None,
+        };
+        let shown = shown.as_ref().map(|(number, site)| (*number, site));
+        let mut all = self.server.comments(&project, branch, shown, narrator.as_deref()).await?;
+        all.retain(|comment| comment.open);
+        let comments = page(cursor.as_deref(), COMMENTS_OF_PAGE, all.len(), |range| {
             all.into_iter().skip(range.start).take(range.len()).collect()
         });
-        let threads = match threads {
-            Ok(threads) => threads,
+        let comments = match comments {
+            Ok(comments) => comments,
             Err(reason) => return Ok(Err(reason)),
         };
-        let data = serde_json::to_value(DraftThreads { threads })?;
+        let data = serde_json::to_value(DraftComments { comments })?;
         Ok(Ok(card::Told { text: data.to_string(), data }))
     }
 
-    /// Answers in a thread of a draft. With a commit, it closes the thread.
+    /// Answers a comment on a draft. With a commit, it closes the comment.
     async fn answer(&self, person: &Person, input: AnswerInput) -> Answer {
-        let AnswerInput { address, branch, thread, text, commit } = &input;
+        let AnswerInput { address, branch, comment, text, commit } = &input;
         let write = match commit {
-            None => Write::Answer(thread),
-            Some(commit) => Write::CloseWith { thread, commit },
+            None => Write::Answer(comment),
+            Some(commit) => Write::CloseWith { comment, commit },
         };
         let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
             Err(reason) => return Ok(Err(format!("answer refused: {reason}"))),
         };
-        let text = match WrittenText::parse(text, NO_MESSAGE) {
+        let text = match WrittenText::parse(text, NO_TEXT) {
             Ok(text) => text,
             Err(why) => return Ok(Err(format!("answer refused: {why}"))),
         };
         let by = Actor::agent(&person.id);
-        let written = self.server.write_message(&project, branch, write, &text, by).await?;
+        let written = self.server.write_comment(&project, branch, write, &text, by).await?;
         if let Err(why) = written {
             return Ok(Err(format!("answer refused: {why}")));
         }
         let done = match commit {
-            None => format!("Answered the thread {thread}. It is open."),
-            Some(commit) => format!("Closed the thread {thread} with the commit {commit}."),
+            None => format!("Answered the comment {comment}. It is open."),
+            Some(commit) => format!("Closed the comment {comment} with the commit {commit}."),
         };
-        Ok(Ok(format!("{done} {}", self.open_threads(&project, branch).await?)))
+        Ok(Ok(format!("{done} {}", self.open_comments(&project, branch).await?)))
     }
 
-    /// Starts a thread on a draft for the person.
-    async fn start_thread(&self, person: &Person, input: StartInput) -> Answer {
-        let StartInput { address, branch, text } = &input;
+    /// Writes a comment on a draft for the person: on a sentence of a video of a revision, or on the whole draft.
+    async fn write_comment(&self, person: &Person, input: WriteCommentInput) -> Answer {
+        let WriteCommentInput { address, branch, text, link, sentence, seconds, narrator } = &input;
+        let refused = |why: &str| Ok(Err(format!("write_comment refused: {why}")));
         let project = match self.unarchived(person, address).await? {
             Ok(project) => project,
-            Err(reason) => return Ok(Err(format!("start_thread refused: {reason}"))),
+            Err(reason) => return refused(&reason),
         };
-        let text = match WrittenText::parse(text, NO_MESSAGE) {
+        let text = match WrittenText::parse(text, NO_TEXT) {
             Ok(text) => text,
-            Err(why) => return Ok(Err(format!("start_thread refused: {why}"))),
+            Err(why) => return refused(why),
         };
-        let by = Actor::agent(&person.id);
-        Ok(match self.server.write_message(&project, branch, Write::Start, &text, by).await? {
-            Ok(id) => {
-                let open = self.open_threads(&project, branch).await?;
-                Ok(format!("Started the thread {id}. {open}"))
+        let Some(draft) = self.server.store.draft(&project.id, branch).await? else {
+            return refused("the project has no such draft");
+        };
+        let (commit, sentence, said) = match link {
+            None if sentence.is_some() || seconds.is_some() || narrator.is_some() => {
+                return refused("sentence, seconds and narrator need link");
             }
-            Err(why) => Err(format!("start_thread refused: {why}")),
-        })
+            None => (draft.newest.commit, None, String::new()),
+            Some(link) => {
+                let (_, at) = match card::linked(&self.server, person, link).await? {
+                    Ok(found) => found,
+                    Err(reason) => return refused(&reason),
+                };
+                let of_draft = at.of.draft().is_some_and(|of| of.branch == *branch);
+                if at.project.id != project.id || !of_draft {
+                    return refused(&format!(
+                        "{link} is not the link of a video of the draft {branch}: give a link that draft gives"
+                    ));
+                }
+                let narrator = narrator.as_deref();
+                match self.sentence(&at, link, sentence.as_deref(), *seconds, narrator).await? {
+                    Ok(SaidAt { sentence, text, .. }) => {
+                        (at.of.commit().clone(), Some(sentence), format!(" {text}."))
+                    }
+                    Err(why) => return refused(&why),
+                }
+            }
+        };
+        let write = Write::Start(&CommentOn { commit: &commit, sentence });
+        let by = Actor::agent(&person.id);
+        let id = match self.server.write_comment(&project, branch, write, &text, by).await? {
+            Ok(id) => id,
+            Err(why) => return refused(&why),
+        };
+        let open = self.open_comments(&project, branch).await?;
+        Ok(Ok(format!("Wrote the comment {id}.{said} {open}")))
+    }
+
+    /// The one sentence of the video `at`, with the link `link`, that an agent names with `words` of it or with its time in
+    /// `seconds` with the voice `narrator`, or why there is none.
+    async fn sentence(
+        &self,
+        at: &VideoAt,
+        link: &str,
+        words: Option<&str>,
+        seconds: Option<f64>,
+        narrator: Option<&str>,
+    ) -> Answer<SaidAt> {
+        let named = match (words, seconds) {
+            (Some(words), None) => Named::Words(words),
+            (None, Some(at)) => Named::At(at),
+            _ => return Ok(Err("give sentence or seconds, one of the two".to_owned())),
+        };
+        let site = self.server.site_of(&at.project.id, at.of.commit().as_str()).await?;
+        let Some(video) = site.as_ref().and_then(|site| site.video(&at.local_id)) else {
+            return Ok(Err(format!("{link} has no video that is ready")));
+        };
+        let said = self.server.said(video).await?;
+        let (voice, starts) = match voice_of(&said, narrator) {
+            Ok(voice) => voice,
+            Err(why) => return Ok(Err(why)),
+        };
+        let one = match paragraph(&said.video, starts, &named) {
+            Ok(one) => one,
+            Err(why) => return Ok(Err(why)),
+        };
+        let sentence = Sentence::of(&said, one.chapter, one.number);
+        let sentence = sentence.ok_or("a sentence of the video is not in it")?;
+        let text = format!("With the voice {voice}, the sentence is at {one}");
+        Ok(Ok(SaidAt { sentence, title: said.video.title.clone(), text }))
     }
 
     /// Writes an issue on a paragraph of the published video for the person.
     async fn write_issue(&self, person: &Person, input: WriteIssueInput) -> Answer {
         let WriteIssueInput { link, text, sentence: words, seconds, narrator } = &input;
         let refused = |why: &str| Ok(Err(format!("write_issue refused: {why}")));
-        let (_, VideoAt { project, of, local_id, .. }) =
-            match card::linked(&self.server, person, link).await? {
-                Ok(found) => found,
-                Err(reason) => return refused(&reason),
-            };
-        if !matches!(of, VideoOf::Published(_)) {
+        let (_, at) = match card::linked(&self.server, person, link).await? {
+            Ok(found) => found,
+            Err(reason) => return refused(&reason),
+        };
+        if !matches!(at.of, VideoOf::Published(_)) {
             return refused(&format!(
-                "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call start_thread"
+                "{link} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call write_comment"
             ));
         }
-        let path = project.path();
-        let Some(project) = Owner::of(project).open() else {
+        let path = at.project.path();
+        let Some(project) = Owner::of(at.project.clone()).open() else {
             return refused(&Closed::Archived.why(&path));
-        };
-        let named = match (words.as_deref(), *seconds) {
-            (Some(words), None) => Named::Words(words),
-            (None, Some(at)) => Named::At(at),
-            _ => return refused("give sentence or seconds, one of the two"),
         };
         let text = match WrittenText::parse(text, "an issue needs a text") {
             Ok(text) => text,
             Err(why) => return refused(why),
         };
-        let commit = of.commit();
-        let published = self.server.site_of(&project.id, commit.as_str()).await?;
-        let Some(found) = published.as_ref().and_then(|published| published.video(&local_id))
-        else {
-            return refused(&format!("the published version has no video {local_id}"));
-        };
-        let found = &self.server.said(found).await?;
-        let (voice, starts) = match voice_of(found, narrator.as_deref()) {
-            Ok(voice) => voice,
+        let narrator = narrator.as_deref();
+        let found = self.sentence(&at, link, words.as_deref(), *seconds, narrator).await?;
+        let SaidAt { sentence, title, text: said } = match found {
+            Ok(found) => found,
             Err(why) => return refused(&why),
         };
-        let said = match paragraph(&found.video, starts, &named) {
-            Ok(said) => said,
-            Err(why) => return refused(&why),
-        };
-        let (chapter, number, by) = (said.chapter, said.number, Actor::agent(&person.id));
-        let issue = NewIssue { commit, chapter, number, text: &text, by };
-        let id = self.server.write_issue(&project, found, issue).await?;
-        let id = id.ok_or("the published version changed")?;
-        Ok(Ok(format!("Wrote the issue {id}. With the voice {voice}, the sentence is at {said}")))
+        let (commit, by) = (at.of.commit(), Actor::agent(&person.id));
+        let issue = NewIssue { commit, sentence, video_title: title, text: &text, by };
+        let id = self.server.write_issue(&project, issue).await?;
+        Ok(Ok(format!("Wrote the issue {id}. {said}")))
     }
 
     /// Archives what the agent wrote.
@@ -1029,10 +1104,10 @@ impl Tools {
         })
     }
 
-    /// How many threads stop the publish of a draft.
-    async fn open_threads(&self, project: &Project, branch: &str) -> Result<String, Failure> {
-        let open = open_threads(&self.server.store.database, &project.id, branch).await?;
-        Ok(format!("The draft {branch} has {}.", plural(open, "open thread", "open threads")))
+    /// How many comments stop the publish of a draft.
+    async fn open_comments(&self, project: &Project, branch: &str) -> Result<String, Failure> {
+        let open = open_comments(&self.server.store.database, &project.id, branch).await?;
+        Ok(format!("The draft {branch} has {}.", plural(open, "open comment", "open comments")))
     }
 
     /// The project at `path`, for a tool that only reads, or why `person` cannot read it.
@@ -1167,8 +1242,8 @@ const FINDINGS_OF_PAGE: usize = 50;
 /// The most issues of an answer of the tool `issues`.
 const ISSUES_OF_PAGE: usize = 50;
 
-/// The most threads of an answer of the tool `threads`.
-const THREADS_OF_PAGE: usize = 50;
+/// The most comments of an answer of the tool `comments`.
+const COMMENTS_OF_PAGE: usize = 50;
 
 /// A value for the shell, inside double quotes.
 fn double_quote(value: &str) -> String {

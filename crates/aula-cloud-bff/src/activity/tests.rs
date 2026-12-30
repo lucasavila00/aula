@@ -87,19 +87,19 @@ fn a_stored_action_never_changes() {
             "archived an issue on the video Bonds in Finance course",
         ),
         (
-            r#"{"kind":"threadStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            r#"{"kind":"commentStarted","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","comment":"c"}"#,
             "commented on the draft Fix the intro in Finance course",
         ),
         (
-            r#"{"kind":"threadClosed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            r#"{"kind":"commentClosed","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","comment":"c"}"#,
             "closed a comment on the draft Fix the intro in Finance course",
         ),
         (
-            r#"{"kind":"threadReopened","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            r#"{"kind":"commentReopened","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","comment":"c"}"#,
             "opened a comment again on the draft Fix the intro in Finance course",
         ),
         (
-            r#"{"kind":"threadArchived","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","thread":"t"}"#,
+            r#"{"kind":"commentArchived","project":"p","projectName":"Finance course","branch":"intro","draftName":"Fix the intro","comment":"c"}"#,
             "archived a comment on the draft Fix the intro in Finance course",
         ),
         (

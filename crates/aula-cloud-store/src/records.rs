@@ -375,8 +375,8 @@ pub enum NotPublishable {
     NotBuilt,
     /// Its build failed.
     Failed,
-    /// It has this number of open threads.
-    OpenThreads(usize),
+    /// It has this number of open comments.
+    OpenComments(usize),
 }
 
 impl Display for NotPublishable {
@@ -386,7 +386,7 @@ impl Display for NotPublishable {
                 return write!(text, "the draft is published as version {version}");
             }
             Self::Missing(version) => return text.write_str(&not_in_draft(*version)),
-            Self::OpenThreads(count) => {
+            Self::OpenComments(count) => {
                 let count = plural(*count, "open comment", "open comments");
                 return write!(text, "the draft has {count}: close each one, then publish");
             }
@@ -405,14 +405,14 @@ impl Display for NotPublishable {
 }
 
 /// Why a draft cannot be published, or `None` when it can: it is open, its build passed, it has the newest version, and it
-/// has no open thread. Only after the build it is known that aula-cloud does not add the version. `missing` is the version
-/// that it does not have, `shown` the build of its head, and `open_threads` the number of its open threads. Git refuses
+/// has no open comment. Only after the build it is known that aula-cloud does not add the version. `missing` is the version
+/// that it does not have, `shown` the build of its head, and `open_comments` the number of its open comments. Git refuses
 /// more: a draft or a `main` that moved after the review.
 pub fn not_publishable(
     draft: &DraftRow,
     missing: Option<i64>,
     shown: ShownBuild<'_>,
-    open_threads: usize,
+    open_comments: usize,
 ) -> Option<NotPublishable> {
     if let Some((version, _)) = &draft.version {
         return Some(NotPublishable::Published(*version));
@@ -423,7 +423,7 @@ pub fn not_publishable(
     match shown {
         ShownBuild::Passed(_) => match missing {
             Some(version) => Some(NotPublishable::Missing(version)),
-            None => (open_threads > 0).then_some(NotPublishable::OpenThreads(open_threads)),
+            None => (open_comments > 0).then_some(NotPublishable::OpenComments(open_comments)),
         },
         ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
         ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => Some(NotPublishable::NotBuilt),
@@ -431,14 +431,14 @@ pub fn not_publishable(
     }
 }
 
-/// The number of the open threads of a draft.
-pub async fn open_threads(
+/// The number of the open comments of a draft.
+pub async fn open_comments(
     database: impl PgExecutor<'_>,
     project: &ProjectId,
     branch: &str,
 ) -> Result<usize> {
     let count = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count!" FROM draft_threads WHERE project = $1 AND branch = $2
+        r#"SELECT COUNT(*) AS "count!" FROM draft_comments WHERE project = $1 AND branch = $2
            AND open AND archived_at IS NULL"#,
         project.key(),
         branch,

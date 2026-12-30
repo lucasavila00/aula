@@ -964,9 +964,9 @@ async fn the_page_of_a_draft_compares_the_paragraph_of_each_issue() {
     assert_eq!(
         issues().await,
         [
-            json!(["Same", "Bonds", true, { "kind": "same", "chapter": "one", "number": 1, "link": link("one.1") }]),
+            json!(["Same", "Bonds", true, { "kind": "same", "chapter": "one", "number": 1, "seconds": 3.0, "link": link("one.1") }]),
             json!(["Changed", "Bonds", false, { "kind": "changed", "text": "It is 110.",
-                "chapter": "two", "number": 1, "link": link("two.1") }]),
+                "chapter": "two", "number": 1, "seconds": 7.5, "link": link("two.1") }]),
             json!(["Gone", "Bonds", false, { "kind": "gone" }]),
         ]
     );
@@ -1321,10 +1321,10 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     assert_eq!((rows(&first), &first["closed"], rows(&second)), (50, &json!(51), 1));
 }
 
-/// Persons and an agent work in two threads of a draft, and an open thread stops the publish. Then a thread and
+/// Persons and an agent answer two comments on a draft, and an open comment stops the publish. Then a comment and
 /// the publish come at the same time: one of the two is refused.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_open_thread_of_a_draft_stops_the_publish() {
+async fn an_open_comment_on_a_draft_stops_the_publish() {
     const SEE: StatusCode = StatusCode::SEE_OTHER;
     let install = Install::with(|settings| {
         settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
@@ -1333,40 +1333,38 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     install.finance().await;
     let day = "2026-12-01T10:00:00.000Z";
     let draft_page = |branch: &str| format!("/acme/projects/finance/drafts/{branch}");
-    let start = async |branch: &str, text: &str| {
-        let body = json!({ "address": "finance", "branch": branch, "text": text,
-            "back": draft_page(branch) });
-        install.act("thread/start", body).await
+    let start = async |branch: &str, commit: &str, text: &str| {
+        let body = json!({ "address": "finance", "branch": branch, "commit": commit, "place": null,
+            "text": text, "back": draft_page(branch) });
+        install.act("comment/write", body).await
     };
-    let write = async |thread: &Value, text: &str, does: Value| {
-        let body = json!({ "address": "finance", "branch": "ana/homework", "thread": thread,
+    let write = async |comment: &Value, text: &str, does: Value| {
+        let body = json!({ "address": "finance", "branch": "ana/homework", "comment": comment,
             "text": text, "does": does, "back": draft_page("ana/homework") });
-        install.act("thread/write", body).await
+        install.act("comment/answer", body).await
     };
     let publish = async |branch: &str, commit: &str| {
         let body = json!({ "address": "finance", "branch": branch, "commit": commit });
         install.act("draft/publish", body).await
     };
-    let threads = async || install.page(&draft_page("ana/homework")).await.1["threads"].take();
+    let comments = async || install.page(&draft_page("ana/homework")).await.1["comments"].take();
     let refused = |answer: &(StatusCode, Value)| answer.1["props"]["refused"].clone();
     let not_written = |answer: &(StatusCode, Value)| answer.1["props"]["errors"]["text"].clone();
     let done = (SEE, json!(draft_page("ana/homework")));
 
     let head = install.commit("ana/homework", "homework").await;
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
-    assert_eq!(threads().await, json!([]));
+    assert_eq!(comments().await, json!([]));
 
-    // Two threads: the publish says so.
-    assert_eq!(start("ana/homework", " Too fast.\nSlower. ").await, done);
-    assert_eq!(start("ana/homework", "Is the music too loud?").await, done);
-    let shown = threads().await;
+    // Two comments: the publish says so.
+    assert_eq!(start("ana/homework", &head, " Too fast.\nSlower. ").await, done);
+    assert_eq!(start("ana/homework", &head, "Is the music too loud?").await, done);
+    let shown = comments().await;
     let (fast, music) = (&shown[0]["id"], &shown[1]["id"]);
-    let message = &shown[0]["messages"][0];
-    assert_eq!(
-        (&message["text"], &message["person"], &message["commit"], &message["did"]),
-        (&json!("Too fast.\nSlower."), &json!(ANA), &json!(head), &json!("open"))
-    );
-    assert_eq!((&shown[0]["open"], &message["platform"]), (&json!(true), &json!("web")));
+    let time = &shown[0]["time"];
+    let expected = json!({ "id": fast, "open": true, "text": "Too fast.\nSlower.", "person": ANA, "platform": "web",
+        "time": time, "revision": 1, "place": null, "answers": [] });
+    assert_eq!(shown[0], expected);
     let answer = publish("ana/homework", &head).await;
     let why = "Publish refused: the draft has 2 open comments: close each one, then publish";
     assert_eq!(refused(&answer), why);
@@ -1378,22 +1376,25 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
 
     // The texts.
     let long = "é".repeat(10_001);
-    for (text, why) in [
-        (" \n", "a message needs a text"),
-        (long.as_str(), "the text has more than 10,000 characters"),
-    ] {
+    for (text, why) in
+        [(" \n", "write a text"), (long.as_str(), "the text has more than 10,000 characters")]
+    {
         for (status, page) in
-            [start("ana/homework", text).await, write(fast, text, json!("close")).await]
+            [start("ana/homework", &head, text).await, write(fast, text, json!("close")).await]
         {
             assert_eq!((status, &page["props"]["errors"]["text"]), (StatusCode::OK, &json!(why)));
         }
     }
+    // The commit is that of a revision of the draft.
+    let other = "a".repeat(40);
+    let unknown = start("ana/homework", &other, "Hello").await;
+    assert_eq!(not_written(&unknown), format!("the draft has no revision @{other}"));
     let unknown = write(&json!("3f2a91c4"), "Hello", json!(null)).await;
-    let why = "the draft has no thread 3f2a91c4: give an id that threads gives";
+    let why = "the draft has no comment 3f2a91c4: give an id that comments gives";
     assert_eq!(not_written(&unknown), why);
-    assert_eq!(not_written(&start("ana/none", "Hello").await), Value::Null);
+    assert_eq!(not_written(&start("ana/none", &head, "Hello").await), Value::Null);
 
-    // An answer, a close, and what a closed thread refuses.
+    // An answer, a close, and what a closed comment refuses.
     assert_eq!(write(fast, "At 0:40.", json!(null)).await, done);
     assert_eq!(write(fast, "It is slower now.", json!("close")).await, done);
     let id = fast.as_str().unwrap();
@@ -1406,34 +1407,33 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let why = "it is open".to_owned();
     assert_eq!(not_written(&write(fast, "Again", json!("open")).await), why);
 
-    // The agent reads the two threads.
+    // The agent reads the two comments.
     install.agent().await;
     let text = |answer: &Value| answer["content"][0]["text"].as_str().unwrap().to_owned();
     let draft = json!({ "address": "acme/finance", "branch": "ana/homework" });
-    let read = install.tool("threads", draft.clone()).await;
-    let read = &read["structuredContent"]["threads"];
-    assert_eq!((&read["total"], &read["items"]), (&json!(2), &threads().await));
+    let read = install.tool("comments", draft.clone()).await;
+    let read = &read["structuredContent"]["comments"];
+    assert_eq!((&read["total"], &read["items"]), (&json!(2), &comments().await));
     // The page and the tool give the same reason.
     let stops = async |open: &str| {
         let (_, page) = install.page(&draft_page("ana/homework")).await;
         let why = format!("the draft has {open}: close each one, then publish");
         assert_eq!(page["notPublishable"], why);
         let now = text(&install.tool("draft", draft.clone()).await);
-        let open = open.replace("comment", "thread");
         let why = format!(
-            "\n  cannot be published: the draft has {open}: call threads with this address and branch\n  draft page: "
+            "\n  cannot be published: the draft has {open}: call comments with this address and branch\n  draft page: "
         );
         assert!(now.contains(&why), "{now}");
     };
     stops("2 open comments").await;
     let none =
-        install.tool("threads", json!({ "address": "acme/finance", "branch": "main" })).await;
-    assert_eq!(text(&none), "threads refused:\nthe project has no such draft");
+        install.tool("comments", json!({ "address": "acme/finance", "branch": "main" })).await;
+    assert_eq!(text(&none), "comments refused:\nthe project has no such draft");
 
-    // It asks a question: the thread stays open. Then what a commit cannot do.
-    let answer = async |thread: &str, text: &str, commit: Option<&str>| {
+    // It asks a question: the comment stays open. Then what a commit cannot do.
+    let answer = async |comment: &str, text: &str, commit: Option<&str>| {
         let mut call = draft.clone();
-        call["thread"] = json!(thread);
+        call["comment"] = json!(comment);
         call["text"] = json!(text);
         if let Some(commit) = commit {
             call["commit"] = json!(commit);
@@ -1442,18 +1442,18 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         (answer["isError"] == true, answer["content"][0]["text"].as_str().unwrap().to_owned())
     };
     let on_draft = "The draft ana/homework has";
-    let said = format!("Answered the thread {id}. It is open. {on_draft} 2 open threads.");
+    let said = format!("Answered the comment {id}. It is open. {on_draft} 2 open comments.");
     assert_eq!(answer(id, "How slow?", None).await, (false, said));
     let push = "push your commit, then call answer again";
     let (other, main) = ("a".repeat(40), "the project has no such draft");
-    for (thread, text, commit, why) in [
-        (id, " ", None, "a message needs a text".to_owned()),
+    for (comment, text, commit, why) in [
+        (id, " ", None, "write a text".to_owned()),
         (id, long.as_str(), None, "the text has more than 10,000 characters".to_owned()),
         (
             "3f2a91c4",
             "Done",
             None,
-            "the draft has no thread 3f2a91c4: give an id that threads gives".to_owned(),
+            "the draft has no comment 3f2a91c4: give an id that comments gives".to_owned(),
         ),
         (id, "Done", Some(&head[..7]), "commit is the whole id of a commit".to_owned()),
         (
@@ -1467,16 +1467,17 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
             "Done",
             Some(&*head),
             format!(
-                "the draft had the commit {head} when the thread was opened: push a commit that does what the thread asks, then call answer with it"
+                "the draft had the commit {head} when the comment was opened: push a commit that does what the comment asks, then call answer with it"
             ),
         ),
     ] {
-        assert_eq!(answer(thread, text, commit).await, (true, format!("answer refused: {why}")));
+        assert_eq!(answer(comment, text, commit).await, (true, format!("answer refused: {why}")));
     }
-    let call = json!({ "address": "acme/finance", "branch": "main", "thread": id, "text": "Done" });
+    let call =
+        json!({ "address": "acme/finance", "branch": "main", "comment": id, "text": "Done" });
     assert_eq!(text(&install.tool("answer", call).await), format!("answer refused: {main}"));
 
-    // It pushes a commit: the old head is not the newest one now. The new head closes the thread.
+    // It pushes a commit: the old head is not the newest one now. The new head closes the comment.
     let old = head;
     let head = install.commit("ana/homework", "slower").await;
     install.passed("ana/homework", &head, day, json!([chapter("one", "Hello.")])).await;
@@ -1484,32 +1485,27 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         "answer refused: the commit {old} is not the newest commit of the draft ({head}): {push}"
     );
     assert_eq!(answer(id, "Done", Some(&old)).await, (true, why));
-    let said = format!("Closed the thread {id} with the commit {head}. {on_draft} 1 open thread.");
+    let said =
+        format!("Closed the comment {id} with the commit {head}. {on_draft} 1 open comment.");
     assert_eq!(answer(id, "I split the chapter.", Some(&head)).await, (false, said));
     let why =
         "answer refused: it is closed: a person opens it again on the page of the draft".to_owned();
     assert_eq!(answer(id, "Done", Some(&head)).await, (true, why));
     stops("1 open comment").await;
-    let closed = threads().await[0]["messages"].as_array().unwrap().last().unwrap().clone();
+    let closed = comments().await[0]["answers"].as_array().unwrap().last().unwrap().clone();
     assert_eq!(
-        (&closed["person"], &closed["platform"], &closed["commit"], &closed["did"]),
-        (&json!(ANA), &json!("mcp"), &json!(head), &json!("close"))
+        (&closed["person"], &closed["platform"], &closed["revision"], &closed["did"]),
+        (&json!(ANA), &json!("mcp"), &json!(2), &json!("close"))
     );
-    // A person closes the other thread.
+    // A person closes the other comment.
     assert_eq!(write(music, "No.", json!("close")).await, done);
-    let shown = threads().await;
-    let did: Vec<_> =
-        shown[0]["messages"].as_array().unwrap().iter().map(|one| &one["did"]).collect();
+    let shown = comments().await;
+    // Only the close of the agent has a revision.
+    let answers = shown[0]["answers"].as_array().unwrap().iter();
+    let did: Vec<_> = answers.map(|one| json!([one["did"], one["revision"]])).collect();
     assert_eq!(
-        did,
-        [
-            &json!("open"),
-            &json!(null),
-            &json!("close"),
-            &json!("open"),
-            &json!(null),
-            &json!("close")
-        ]
+        json!(did),
+        json!([[null, null], ["close", null], ["open", null], [null, null], ["close", 2]])
     );
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
     let props = install.activity_of("ana", "all").await;
@@ -1536,28 +1532,29 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let video = "/acme/projects/finance/revisions/1/videos/bonds/ana/homework?at=one.1".to_owned();
     assert_eq!(install.page(&video).await.1["draft"], "ana/homework");
     let from_video = async |text: &str| {
-        let body =
-            json!({ "address": "finance", "branch": "ana/homework", "text": text, "back": video });
-        install.act("thread/start", body).await
+        let place = json!({ "localId": "bonds", "chapter": "one", "number": 1 });
+        let body = json!({ "address": "finance", "branch": "ana/homework", "commit": old, "place": place,
+            "text": text, "back": video });
+        install.act("comment/write", body).await
     };
     let (_, page) = from_video(" \n").await;
     assert_eq!(
         (&page["component"], &page["props"]["errors"]["text"]),
-        (&json!("Video"), &json!("a message needs a text"))
+        (&json!("Video"), &json!("write a text"))
     );
-    let from_video_done =
-        from_video("Video \"Bonds\", chapter \"One\": \"Hello.\"\nSay who speaks.").await;
-    assert_eq!(from_video_done, (SEE, json!(video)));
-    let third = threads().await[2]["id"].clone();
-    assert_eq!(install.page(&video).await.1["threads"], threads().await);
+    assert_eq!(from_video("Say who speaks.").await, (SEE, json!(video)));
+    let third = comments().await[2]["id"].clone();
+    assert_eq!(install.page(&video).await.1["comments"].as_array().unwrap().len(), 3);
     assert_eq!(write(&third, "Done.", json!("close")).await, done);
-    let shown = threads().await;
+    let shown = comments().await;
 
-    // No thread is open: the publish works, and the threads stay as they are.
+    // No comment is open: the publish works, and the comments stay as they are.
     assert_eq!(reason("ana/homework").await, json!(null));
     assert_eq!(publish("ana/homework", &head).await, done);
     assert_eq!(reason("ana/homework").await, "the draft is published as version 1");
-    for answer in [start("ana/homework", "Late").await, write(music, "Late", json!("open")).await] {
+    for answer in
+        [start("ana/homework", &head, "Late").await, write(music, "Late", json!("open")).await]
+    {
         let why = "the draft is published: nobody writes on it";
         assert_eq!(not_written(&answer), why);
     }
@@ -1565,9 +1562,9 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(from_video("Late").await.1["props"]["errors"]["text"], why);
     let why = "answer refused: the draft is published: nobody writes on it";
     assert_eq!(answer(id, "Late", None).await, (true, why.to_owned()));
-    assert_eq!(threads().await, shown);
+    assert_eq!(comments().await, shown);
 
-    // A closed draft takes no message, and nobody publishes it. A push opens it again.
+    // A closed draft takes no text, and nobody publishes it. A push opens it again.
     install.git(&["fetch", "-q", "origin", "main"]);
     let main = install.git(&["rev-parse", "FETCH_HEAD"]);
     install.git(&["reset", "-q", "--hard", &main]);
@@ -1576,7 +1573,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     let close = json!({ "address": "finance", "branch": "ana/old", "commit": old });
     assert_eq!(install.act("draft/close", close).await.0, SEE);
     let why = "the draft is closed: nobody writes on it. A change opens the draft again";
-    assert_eq!(not_written(&start("ana/old", "Late").await), why);
+    assert_eq!(not_written(&start("ana/old", &old, "Late").await), why);
     let why = "the draft is closed: it opens again when your agent changes it";
     assert_eq!(reason("ana/old").await, why);
     let answer = publish("ana/old", &old).await;
@@ -1588,7 +1585,7 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     assert_eq!(reason("ana/old").await, json!(null));
     assert_eq!(publish("ana/old", &new).await, (SEE, json!(draft_page("ana/old"))));
 
-    // A thread and the publish at the same time.
+    // A comment and the publish at the same time.
     for round in 0..5 {
         install.git(&["fetch", "-q", "origin", "main"]);
         let base = install.git(&["rev-parse", "FETCH_HEAD"]);
@@ -1596,9 +1593,10 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
         let branch = format!("ana/race-{round}");
         let head = install.commit(&branch, &branch).await;
         install.passed(&branch, &head, day, json!([chapter("one", "Hello.")])).await;
-        let (published, started) = tokio::join!(publish(&branch, &head), start(&branch, "Wait."));
+        let (published, started) =
+            tokio::join!(publish(&branch, &head), start(&branch, &head, "Wait."));
         let page = install.page(&draft_page(&branch)).await.1;
-        let count = page["threads"].as_array().unwrap().len();
+        let count = page["comments"].as_array().unwrap().len();
         let state = (page["state"].as_str().unwrap(), count);
         match (published.0 == SEE, started.0 == SEE) {
             (true, false) => assert_eq!(state, ("published", 0)),
@@ -1610,10 +1608,146 @@ async fn an_open_thread_of_a_draft_stops_the_publish() {
     }
 }
 
-/// The agent of Ana starts threads for her, and archives one that was a mistake. It cannot archive a thread
-/// that has a message of a person or of the agent of another person.
+/// A comment on a sentence has the sentence and the revision that the person watched, and only the words of the person as its
+/// text. A later revision changes the sentence and then removes it: the pages and the tools say so, and the comment stays open.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agent_archives_only_the_threads_that_it_wrote() {
+async fn a_comment_keeps_its_sentence_and_the_revision_that_the_person_watched() {
+    const PAGE: &str = "/acme/projects/finance/drafts/ana/edit";
+    let install = Install::with(|settings| {
+        settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
+    })
+    .await;
+    install.agent().await;
+    install.finance().await;
+    let day = "2026-12-01T10:00:00.000Z";
+    let video = |revision: i64| {
+        format!("/acme/projects/finance/revisions/{revision}/videos/bonds/ana/edit")
+    };
+    let link = |revision: i64| format!("http://app.test{}", video(revision));
+    let chapters = |second: &str| json!([chapter("one", "Hello."), chapter("two", second)]);
+    let first = install.commit("ana/edit", "first").await;
+    install.passed("ana/edit", &first, day, chapters("It is 100.")).await;
+    let second = install.commit("ana/edit", "second").await;
+
+    // Ana watches revision 1 while the videos of revision 2 are not ready.
+    let write = async |commit: &str, place: Value| {
+        let body = json!({ "address": "finance", "branch": "ana/edit", "commit": commit, "place": place,
+            "text": "Is it 110?", "back": video(1) });
+        install.act("comment/write", body).await
+    };
+    let sentence =
+        |number: usize| json!({ "localId": "bonds", "chapter": "two", "number": number });
+    assert_eq!(write(&first, sentence(1)).await, (StatusCode::SEE_OTHER, json!(video(1))));
+    // A sentence that is not there, and a revision with no videos.
+    assert_eq!(write(&first, sentence(2)).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(write(&second, sentence(1)).await.0, StatusCode::NOT_FOUND);
+
+    // The agent names the same sentence for Ana: by its words, and by its time with a voice.
+    let input = |more: Value| {
+        let mut input = json!({ "address": "acme/finance", "branch": "ana/edit" });
+        input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        input
+    };
+    let said = async |more: Value| {
+        let mut call = input(more);
+        call["text"] = json!("Too fast.");
+        let answer = install.tool("write_comment", call).await;
+        answer["content"][0]["text"].as_str().unwrap().to_owned()
+    };
+    let by_words = said(json!({ "link": link(1), "sentence": "it is 100" })).await;
+    let at = |voice: &str, seconds: f64| {
+        format!("With the voice {voice}, the sentence is at {seconds:.1} s: \"It is 100.\". ")
+    };
+    assert!(by_words.contains(&at("nova", 7.5)), "{by_words}");
+    let by_time = said(json!({ "link": link(1), "seconds": 4, "narrator": "dora" })).await;
+    assert!(by_time.contains(&at("dora", 3.8)), "{by_time}");
+    let whole = said(json!({})).await;
+    assert!(whole.ends_with("The draft ana/edit has 4 open comments."), "{whole}");
+    let other = install.commit("ana/other", "other").await;
+    install.passed("ana/other", &other, day, chapters("It is 100.")).await;
+    let of_other = "http://app.test/acme/projects/finance/revisions/1/videos/bonds/ana/other";
+    for (more, why) in [
+        (json!({ "sentence": "Hello" }), "sentence, seconds and narrator need link".to_owned()),
+        (json!({ "link": link(1) }), "give sentence or seconds, one of the two".to_owned()),
+        (
+            json!({ "link": link(2), "seconds": 3 }),
+            format!("{} has no video that is ready", link(2)),
+        ),
+        (
+            json!({ "link": of_other, "seconds": 3 }),
+            format!(
+                "{of_other} is not the link of a video of the draft ana/edit: give a link that draft gives"
+            ),
+        ),
+    ] {
+        assert_eq!(said(more).await, format!("write_comment refused: {why}"));
+    }
+
+    // What the pages and the tool say of the first comment.
+    let place = |says: Value| {
+        json!({ "linkId": "Ym9uZHMtYm9uZHMtYm9uZA", "title": "Bonds", "chapter": "two", "number": 1,
+            "paragraph": "It is 100.", "says": says })
+    };
+    let on_page = async |path: &str| install.page(path).await.1["comments"][0].take();
+    let of_agent = async |narrator: Value| {
+        let read = install.tool("comments", input(json!({ "narrator": narrator }))).await;
+        read["structuredContent"]["comments"]["items"][0].clone()
+    };
+    let comment = on_page(PAGE).await;
+    assert_eq!((&comment["text"], &comment["revision"]), (&json!("Is it 110?"), &json!(1)));
+    let says = |seconds: f64, revision: i64| {
+        let link = format!("{}?at=two.1", link(revision));
+        json!({ "kind": "same", "chapter": "two", "number": 1, "seconds": seconds, "link": link })
+    };
+    // Revision 2 is not ready: the page and the tool compare with revision 1.
+    assert_eq!(comment["place"], place(says(7.5, 1)));
+    assert_eq!(on_page(&video(1)).await, comment);
+    assert_eq!(of_agent(json!(null)).await, comment);
+    assert_eq!(of_agent(json!("dora")).await["place"], place(says(3.75, 1)));
+    // By the agent, each comment has the same data.
+    let all = install.page(PAGE).await.1["comments"].take();
+    let facts = all.as_array().unwrap().iter();
+    let facts: Vec<_> =
+        facts.map(|one| json!([one["platform"], one["revision"], one["place"]])).collect();
+    assert_eq!(
+        facts[1..3],
+        [json!(["mcp", 1, place(says(7.5, 1))]), json!(["mcp", 1, place(says(7.5, 1))])]
+    );
+    assert_eq!(facts[3], json!(["mcp", 2, null]));
+
+    // Revision 2 says another sentence, in a video with another `localId`.
+    install.passed("ana/edit", &second, day, chapters("It is 110.")).await;
+    install.edits_site(&second, |site| "loans".clone_into(&mut site.videos[0].id)).await;
+    let (kind, says) = (on_page(PAGE).await["place"]["says"].take(), of_agent(json!(null)).await);
+    assert_eq!(kind, says["place"]["says"]);
+    assert_eq!(
+        json!([kind["kind"], kind["text"], kind["seconds"]]),
+        json!(["changed", "It is 110.", 7.5])
+    );
+    // The page of revision 1 says what that revision says.
+    assert_eq!(on_page(&video(1)).await, comment);
+
+    // Revision 3 does not say it, and the comment still stops the publish.
+    let third = install.commit("ana/edit", "third").await;
+    install.passed("ana/edit", &third, day, json!([chapter("one", "Hello.")])).await;
+    assert_eq!(on_page(PAGE).await["place"], place(json!({ "kind": "gone" })));
+    assert_eq!(of_agent(json!(null)).await["place"], place(json!({ "kind": "gone" })));
+    let (_, page) = install.page(PAGE).await;
+    let why = "the draft has 4 open comments: close each one, then publish";
+    assert_eq!(page["notPublishable"], why);
+
+    // The agent closes it with revision 3.
+    let done = json!({ "comment": comment["id"], "text": "I removed it.", "commit": third });
+    let closed = install.tool("answer", input(done)).await;
+    assert_ne!(closed["isError"], true, "{closed}");
+    let answers = on_page(PAGE).await["answers"].take();
+    assert_eq!(json!([answers[0]["did"], answers[0]["revision"]]), json!(["close", 3]));
+}
+
+/// The agent of Ana writes comments for her, and archives one that was a mistake. It cannot archive a comment
+/// that has a text of a person or of the agent of another person.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_archives_only_the_comments_that_it_wrote() {
     const PAGE: &str = "/acme/projects/finance/drafts/ana/homework";
     let install = Install::with(|settings| {
         settings.limits.mcp_tool_calls_per_person_per_hour = NonZeroU32::MAX;
@@ -1632,10 +1766,10 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     };
     let start = async |text: &str| {
         let more = json!({ "branch": "ana/homework", "text": text });
-        call("ana", "start_thread", more).await
+        call("ana", "write_comment", more).await
     };
     let archive = async |token: &str, id: &str| call(token, "archive", json!({ "id": id })).await;
-    let threads = async || install.page(PAGE).await.1["threads"].take();
+    let comments = async || install.page(PAGE).await.1["comments"].take();
     let publish = async || {
         let body = json!({ "address": "finance", "branch": "ana/homework", "commit": head });
         install.act("draft/publish", body).await
@@ -1648,49 +1782,52 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
     };
     let not_own = |id: &str| {
         format!(
-            "archive refused: the thread {id} has a text that you did not write: you can archive only what you wrote for the same person"
+            "archive refused: the comment {id} has a text that you did not write: you can archive only what you wrote for the same person"
         )
     };
 
-    // The agent starts a thread: the page says who wrote it, and it stops the publish.
-    assert_eq!(start(" ").await, "start_thread refused: a message needs a text");
-    // The text is that of a comment from a card of a chat.
-    let text = "Video \"Bonds\", chapter \"One\": \"Hello.\"\nToo slow.";
+    // The agent writes a comment: the page says who wrote it, and it stops the publish.
+    assert_eq!(start(" ").await, "write_comment refused: write a text");
+    let text = "Too slow.";
     let said = start(text).await;
-    let shown = threads().await;
-    let id = |thread: &Value| thread["id"].as_str().unwrap().to_owned();
+    let shown = comments().await;
+    let id = |comment: &Value| comment["id"].as_str().unwrap().to_owned();
     let mistake = id(&shown[0]);
     assert_eq!(
         said,
-        format!("Started the thread {mistake}. The draft ana/homework has 1 open thread.")
+        format!("Wrote the comment {mistake}. The draft ana/homework has 1 open comment.")
     );
-    let message = &shown[0]["messages"][0];
-    assert_eq!((&message["person"], &message["platform"]), (&json!(ANA), &json!("mcp")));
-    assert_eq!(message["text"], text);
+    let comment = &shown[0];
+    assert_eq!((&comment["person"], &comment["platform"]), (&json!(ANA), &json!("mcp")));
+    assert_eq!(comment["text"], text);
     let why = "Publish refused: the draft has 1 open comment: close each one, then publish";
     assert_eq!(publish().await.1["props"]["refused"], why);
 
-    // What it cannot archive: a thread of the agent of Ana for the agent of Bruno, a thread that Ana wrote on the page,
-    // and a thread of the agent with an answer of Ana.
+    // What it cannot archive: a comment of the agent of Ana for the agent of Bruno, a comment that Ana wrote on the page,
+    // and a comment of the agent with an answer of Ana.
     assert_eq!(archive("bruno", &mistake).await, not_own(&mistake));
-    write("thread/start", json!({})).await;
+    write("comment/write", json!({ "commit": head, "place": null })).await;
     start("Too fast.").await;
-    let shown = threads().await;
+    let shown = comments().await;
     let (of_ana, answered) = (id(&shown[1]), id(&shown[2]));
-    write("thread/write", json!({ "thread": answered, "does": null })).await;
+    write("comment/answer", json!({ "comment": answered, "does": null })).await;
     for one in [&of_ana, &answered] {
         assert_eq!(archive("ana", one).await, not_own(one));
-        write("thread/write", json!({ "thread": one, "does": "close" })).await;
+        write("comment/answer", json!({ "comment": one, "does": "close" })).await;
     }
-    let why = "archive refused: the project has no issue and no thread 3f2a91c4: give an id that issues or threads gives";
+    let why = "archive refused: the project has no issue and no comment 3f2a91c4: give an id that issues or comments gives";
     assert_eq!(archive("ana", "3f2a91c4").await, why);
 
-    // It archives the thread of its mistake. Nothing is deleted.
-    let before = threads().await;
-    assert_eq!(archive("ana", &mistake).await, format!("Archived the thread {mistake}."));
-    let shown = threads().await;
-    assert_eq!((&shown[0]["open"], &shown[0]["archived"]), (&json!(false), &json!(true)));
-    assert_eq!(shown[0]["messages"], before[0]["messages"]);
+    // It archives the comment of its mistake. No list has it, and nothing is deleted.
+    assert_eq!(archive("ana", &mistake).await, format!("Archived the comment {mistake}."));
+    let shown = comments().await;
+    let left: Vec<_> = shown.as_array().unwrap().iter().map(id).collect();
+    assert_eq!(left, [of_ana, answered]);
+    let there = sqlx::query_scalar::<_, i64>(
+        "SELECT count(*) FROM draft_comment_messages WHERE comment = $1",
+    );
+    let there = there.bind(&mistake).fetch_one(&install.server.store.database);
+    assert_eq!(there.await.unwrap(), 1);
     let props = install.activity_of("ana", "all").await;
     let row = &props["activity"]["items"][0];
     assert_eq!(
@@ -1698,20 +1835,20 @@ async fn an_agent_archives_only_the_threads_that_it_wrote() {
         (&json!(ANA), &json!("mcp"), &json!("archived a comment on the draft homework in finance"))
     );
 
-    // Nobody writes in an archived thread, and no thread is open.
-    let why = format!("archive refused: the thread {mistake} is archived already");
+    // Nobody answers an archived comment, and no comment is open.
+    let why = format!("archive refused: the comment {mistake} is archived already");
     assert_eq!(archive("ana", &mistake).await, why);
-    let why = "it is archived: nobody writes in it".to_owned();
+    let why = "its agent took it back: nobody writes in it".to_owned();
     for does in [json!(null), json!("close"), json!("open")] {
-        let (_, page) = write("thread/write", json!({ "thread": mistake, "does": does })).await;
+        let (_, page) = write("comment/answer", json!({ "comment": mistake, "does": does })).await;
         assert_eq!(page["props"]["errors"]["text"], why);
     }
-    let more = json!({ "branch": "ana/homework", "thread": mistake, "text": "Hello" });
+    let more = json!({ "branch": "ana/homework", "comment": mistake, "text": "Hello" });
     assert_eq!(call("ana", "answer", more).await, format!("answer refused: {why}"));
     let open = install
-        .tool("threads", json!({ "address": "acme/finance", "branch": "ana/homework" }))
+        .tool("comments", json!({ "address": "acme/finance", "branch": "ana/homework" }))
         .await;
-    assert_eq!(open["structuredContent"]["threads"]["total"], 0);
+    assert_eq!(open["structuredContent"]["comments"]["total"], 0);
     assert_eq!(publish().await, (StatusCode::SEE_OTHER, json!(PAGE)));
 }
 
@@ -1776,7 +1913,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
         (
             json!({ "sentence": "110", "link": of_draft }),
             no(&format!(
-                "{of_draft} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call start_thread"
+                "{of_draft} is the link of a video of a draft or of a version. Give the link of the published video, as project gives it. For a draft, call write_comment"
             )),
         ),
         (
@@ -2635,9 +2772,6 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     passed(&first, 1).await;
     let newest = json!({ "number": 1, "newest": 1, "state": "passed", "ready": null });
     assert_eq!(shown(1).await, newest);
-    let body =
-        json!({ "address": "finance", "branch": "ana/bonds", "text": "Too fast.", "back": DRAFT });
-    assert_eq!(install.act("thread/start", body).await.0, StatusCode::SEE_OTHER);
 
     // A push of three commits is one revision: its newest commit. The videos of revision 1 stay on the page.
     install.git(&["commit", "-q", "--allow-empty", "-m", "a"]);
@@ -2699,10 +2833,6 @@ async fn the_revisions_of_a_draft_say_which_videos_a_page_shows() {
     let text = now["content"][0]["text"].as_str().unwrap();
     let head = format!("(ana/bonds) in acme/finance: revision 2 @{second}, ");
     assert!(text.contains(&head), "{text}");
-    let threads = json!({ "address": "acme/finance", "branch": "ana/bonds" });
-    let threads = install.tool("threads", threads).await;
-    let message = &threads["structuredContent"]["threads"]["items"][0]["messages"][0];
-    assert_eq!((&message["revision"], &message["commit"]), (&json!(1), &json!(first)));
 
     // The video of revision 1 is not in revision 3: its page has the link of the draft.
     let third = install.commit("ana/bonds", "third").await;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT created_by AS \"person!: PersonId\", platform AS \"platform!\", archived_at IS NOT NULL AS \"archived!\",\n                      closed_by IS NOT NULL AS \"closed_by_person!\"\n               FROM issues WHERE id = $1\n               UNION ALL\n               SELECT person, platform, archived_at IS NOT NULL, FALSE\n               FROM draft_messages JOIN draft_threads ON draft_threads.id = thread WHERE thread = $1",
+  "query": "SELECT created_by AS \"person!: PersonId\", platform AS \"platform!\", archived_at IS NOT NULL AS \"archived!\",\n                      closed_by IS NOT NULL AS \"closed_by_person!\"\n               FROM issues WHERE id = $1\n               UNION ALL\n               SELECT person, platform, archived_at IS NOT NULL, FALSE\n               FROM draft_comment_messages JOIN draft_comments ON draft_comments.id = comment WHERE comment = $1",
   "describe": {
     "columns": [
       {
@@ -40,5 +40,5 @@
       null
     ]
   },
-  "hash": "1d052012b6176e7be62e1391c353b83eee68e02f44a61db44d4ff8634cdc3ebb"
+  "hash": "430d48817fc95c4610d20dbe2a8d0b65da1ce8d1bdc0484505e2e58e4acdcada"
 }

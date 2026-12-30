@@ -190,9 +190,9 @@ impl Tools {
             Some(NotPublishable::Missing(version)) => Some(format!(
                 "version {version} is not in this draft: merge main into it, and push"
             )),
-            Some(NotPublishable::OpenThreads(count)) => Some(format!(
-                "the draft has {}: call threads with this address and branch",
-                plural(count, "open thread", "open threads")
+            Some(NotPublishable::OpenComments(count)) => Some(format!(
+                "the draft has {}: call comments with this address and branch",
+                plural(count, "open comment", "open comments")
             )),
             _ => None,
         };

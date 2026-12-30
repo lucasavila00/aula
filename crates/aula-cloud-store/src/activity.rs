@@ -49,8 +49,8 @@ pub fn platform(column: &str) -> Platform {
 /// action. The column `project` of `activity` is its field `project`. An action with no such field is of no
 /// project, and only an admin sees it.
 ///
-/// A variant and its fields never change, and are never removed: rows have them. An action that needs other
-/// data gets a new variant, such as `ProjectRenamedV2`.
+/// Rows have each variant and its fields: none is removed, and a new name of one needs a migration of the rows. An action that needs
+/// other data gets a new variant, such as `ProjectRenamedV2`.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Action {
@@ -146,14 +146,14 @@ pub enum Action {
     },
     /// An issue that its agent took back.
     IssueArchived(OnVideo),
-    /// A new thread on a draft.
-    ThreadStarted(OnDraft),
-    /// The end of a thread.
-    ThreadClosed(OnDraft),
-    /// A closed thread that is open again.
-    ThreadReopened(OnDraft),
-    /// A thread that its agent took back.
-    ThreadArchived(OnDraft),
+    /// A new comment on a draft.
+    CommentStarted(OnDraft),
+    /// The end of a comment.
+    CommentClosed(OnDraft),
+    /// A closed comment that is open again.
+    CommentReopened(OnDraft),
+    /// A comment that its agent took back.
+    CommentArchived(OnDraft),
     /// A new narration URL. Only an old row has this and the next one.
     NarrationUrlMade(OnNarrationUrl),
     /// A narration URL that an admin expired.
@@ -212,14 +212,14 @@ pub struct OnRun {
     pub of: OnTask,
 }
 
-/// The thread of an action, and its draft. Its fields are fields of the variant, with the same rule.
+/// The comment of an action, and its draft. Its fields are fields of the variant, with the same rule.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct OnDraft {
     /// The draft.
     #[serde(flatten)]
     pub draft: Draft,
-    /// The id of the thread.
-    pub thread: String,
+    /// The id of the comment.
+    pub comment: String,
 }
 
 /// The narration URL of an action, with no secret. Its fields are fields of the variant, with the same rule.

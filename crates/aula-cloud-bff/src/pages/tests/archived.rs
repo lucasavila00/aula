@@ -235,9 +235,9 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
     let of_project = json!({ "address": "acme/finance" });
     let issues = install.tool("issues", of_project.clone()).await;
     let issue = issues["structuredContent"]["issues"]["items"][0]["id"].clone();
-    let threads = install.tool("threads", on_draft.clone()).await;
-    let thread = threads["structuredContent"]["threads"]["items"][0]["id"].clone();
-    assert!(issue.is_string() && thread.is_string(), "{issues} {threads}");
+    let comments = install.tool("comments", on_draft.clone()).await;
+    let comment = comments["structuredContent"]["comments"]["items"][0]["id"].clone();
+    assert!(issue.is_string() && comment.is_string(), "{issues} {comments}");
     let remote = install.tool("remote", of_project.clone()).await;
     let token = text_of(&remote).split_once("Bearer ").unwrap().1.split('"').next().unwrap();
     let build = install.run("finance", &finance.draft).await;
@@ -261,7 +261,7 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("show", json!({ "links": links })),
         ("watch", json!({ "link": links[0] })),
         ("issues", of_project.clone()),
-        ("threads", on_draft.clone()),
+        ("comments", on_draft.clone()),
         ("errors", json!({ "run": build })),
         ("warnings", json!({ "run": build })),
         // The web app stops a run of an archived project too.
@@ -308,8 +308,8 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
         ("retry", json!({ "run": build })),
         ("export", json!({ "link": links[0] })),
         ("fixes", with(json!({ "issues": [issue] }))),
-        ("answer", with(json!({ "thread": thread, "text": "Done." }))),
-        ("start_thread", with(json!({ "text": "Say it again." }))),
+        ("answer", with(json!({ "comment": comment, "text": "Done." }))),
+        ("write_comment", with(json!({ "text": "Say it again." }))),
         ("write_issue", json!({ "link": links[0], "text": "Slow.", "seconds": 3 })),
         ("archive", json!({ "address": "acme/finance", "id": issue })),
     ];
@@ -358,10 +358,13 @@ async fn the_agent_of_an_admin_reads_and_nobody_writes() {
             "issue/close",
             json!({ "address": "finance", "issue": issue, "text": "No.", "back": video }),
         ),
-        ("thread/start", with(json!({ "text": "Say it again.", "back": "/" }))),
         (
-            "thread/write",
-            with(json!({ "thread": thread, "text": "Done.", "does": null, "back": "/" })),
+            "comment/write",
+            with(json!({ "commit": draft, "place": null, "text": "Say it again.", "back": "/" })),
+        ),
+        (
+            "comment/answer",
+            with(json!({ "comment": comment, "text": "Done.", "does": null, "back": "/" })),
         ),
         ("run/retry", json!({ "run": build })),
     ];

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT branch FROM draft_threads WHERE id = $1 AND project = $2",
+  "query": "SELECT branch FROM draft_comments WHERE id = $1 AND project = $2",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "draft_threads",
+            "table": "draft_comments",
             "name": "branch"
           }
         }
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "46349e6cd210a04997a50c241edc457e40d81b7c0d2b35b9eb6feaac53f6d4e3"
+  "hash": "80cbec1935148391660b3106ee3633534bb001ccfca1ce4f9ab894afa3a97c5c"
 }

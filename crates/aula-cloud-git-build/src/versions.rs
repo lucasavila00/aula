@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use aula_cloud_s2s_contract::{Publish, Version};
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_threads};
+use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_comments};
 use aula_cloud_store::stored::{SITES, SiteFile};
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
@@ -28,7 +28,7 @@ impl GitBuild {
             None => None,
         };
         let mut change = self.store.database.begin().await?;
-        // A new message of a thread takes the same lock: it is counted here, or it finds a published draft. The next
+        // A new comment takes the same lock: it is counted here, or it finds a published draft. The next
         // publish waits until this version has its rows.
         if projects::lock(&mut change, &project).await?.is_none() {
             return Ok(Err(ARCHIVED.to_owned()));
@@ -36,7 +36,7 @@ impl GitBuild {
         let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
             return Ok(Err("the project has no such draft".to_owned()));
         };
-        let open = open_threads(&mut *change, &project, &draft).await?;
+        let open = open_comments(&mut *change, &project, &draft).await?;
         // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
         if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
             return Ok(Err(why.to_string()));

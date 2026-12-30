@@ -1,4 +1,4 @@
-# ADR 54: An issue closes only when someone says so
+# ADR 54: An issue or a comment closes only when someone says so
 
 An issue is a request of a person: what must change in a published video. It is always on a sentence of one video. The person gets an answer. aula-cloud never closes an issue by itself, because it cannot know if a change answers it.
 
@@ -16,4 +16,20 @@ An issue is a request of a person: what must change in a published video. It is 
 
 ## A comment on a draft
 
-A comment on a draft is not an issue: it is the talk about a change that is not published. The tools and the database call it a thread, with its answers. It closes in the same way, and at once: a person writes why, or an agent names the thread and the commit that does what it asks. An open thread stops the publish of its draft. An open issue on the published video does not.
+A comment on a draft is the talk about a change that is not published. It keeps its sentence as an issue does, and it closes at once.
+
+| | Issue | Comment |
+| --- | --- | --- |
+| It is on | A sentence of a published video | A sentence of a video of a draft, or the whole draft |
+| It keeps | The sentence, and the commit that the person watched | The same. With no sentence, only the commit |
+| Answers | One, when it closes | Many, from people and agents |
+| A person closes it | **Close**, with a reason | The same |
+| An agent closes it | `fixes`: the publish of the draft closes it | `answer` with the commit that does it: at once |
+| Open again | Never | Only a person |
+| It stops a publish | No | Yes, while it is open |
+| [Its agent took it back](55-an-agent-can-undo-only-its-own-action.md) | In no list | The same |
+
+- **The place is data.** A page or an agent names the video, the sentence and the revision. The server reads the sentence from that revision and stores it. The text has only the words of the person.
+- **The revision is the one that the person watched,** also when the draft has a newer one.
+- **Nothing is stored again for a later revision.** Each page finds the sentence in the revision that it shows: the same sentence, another sentence in its place, or none. The page of the draft and the tools use the newest revision that is ready.
+- **Nothing closes a comment by itself:** not a revision that changes or removes its sentence, and not the close of the draft. Nobody writes on a closed draft. A push opens the draft again, with its open comments.
