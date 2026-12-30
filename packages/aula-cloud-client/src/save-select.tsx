@@ -36,7 +36,7 @@ export function SaveSelect<Value extends string>({
   return (
     <Select<Value>
       aria-label={label}
-      className={`${width ?? "w-full"} ${pending ? "cursor-not-allowed opacity-50" : ""}`}
+      className={width ?? "w-full"}
       items={items}
       value={pending ? chosen : value}
       // Not `disabled`: the select would lose the focus of the keyboard at each choice. A read-only select still opens its list.
