@@ -193,7 +193,7 @@ export const issues: readonly Talk[] = [
 /** The rows of a list below a video, by sentence. */
 export const chapters: readonly {
   readonly heading: string;
-  readonly sentences: readonly { readonly time: string | null; readonly talks: readonly Talk[] }[];
+  readonly sentences: readonly { readonly time: string | null | undefined; readonly talks: readonly Talk[] }[];
 }[] = [
   {
     heading: "Not in revision 3",

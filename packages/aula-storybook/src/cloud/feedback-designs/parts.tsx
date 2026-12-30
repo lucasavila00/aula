@@ -112,7 +112,7 @@ export function Play({ time, title }: { readonly time: string; readonly title?: 
     </PageButton>
   );
 }
-export const timeOf = ({ seconds }: Place): string | null => (seconds == null ? null : clockOf(seconds));
+export const timeOf = ({ seconds }: Place): string | null | undefined => (seconds == null ? null : clockOf(seconds));
 
 /** A button that shows all of a text that `short` cuts. `phone`: only a phone cuts it. */
 export function Long({
