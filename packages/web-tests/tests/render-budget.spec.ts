@@ -99,7 +99,6 @@ test("while a chapter plays, the page writes its DOM only when something that sh
       attributeOldValue: true,
       characterData: true,
     });
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const shown = (selector: string): string => document.querySelector(selector)?.textContent ?? "";
     const result: Frames = { frames: 0, changed: 0, idleWrites: [], unexplainedWrites: [], texts: 0, seekWrites: [] };
     let markup = root.outerHTML;
@@ -110,7 +109,6 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const played = root.querySelector<HTMLElement>(".played");
     const bar = root.querySelector(".bar");
     const pixels = Math.round((bar?.clientWidth ?? seek.clientWidth) * (window.devicePixelRatio || 1));
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const barStep = (): number => {
       const scale = Number.parseFloat(/scaleX\(([\d.]+)\)/.exec(played?.style.transform ?? "")?.[1] ?? "0");
       return pixels > 0 ? Math.round(scale * pixels) : scale;
@@ -119,7 +117,6 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const making = root.querySelector<HTMLElement>(".making");
     // What the seek bar shows besides the playhead: the ready parts and the part being made
     // (view.ts paintReady), which change when the build makes more while the window counts.
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const barShown = (): string =>
       `${String(barStep())}|${ready?.style.backgroundImage ?? ""}|${ready?.getAttribute("data-span") ?? ""}|${making?.style.clipPath ?? ""}|${making?.getAttribute("data-span") ?? ""}`;
     // What shows as current: the chapter button, the transcript block and its word (view.ts).
@@ -128,7 +125,6 @@ test("while a chapter plays, the page writes its DOM only when something that sh
     const currentAll = [...root.querySelectorAll("[aria-current]")];
     const currentIds = new Map(currentAll.map((element, index) => [element, index] as const));
     let currentNext = currentAll.length;
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const current = (): string =>
       [...root.querySelectorAll('[aria-current="true"]')]
         .map((element) => {
@@ -139,7 +135,6 @@ test("while a chapter plays, the page writes its DOM only when something that sh
         .join(",");
     let shownBar = barShown();
     let markers = current();
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const describe = (records: MutationRecord[]): string =>
       records
         .map(

@@ -189,7 +189,6 @@ function usedWasm(): Plugin {
     generateBundle(_, bundle) {
       const code = Object.values(bundle).flatMap((file) => (file.type === "chunk" ? [file.code] : []));
       for (const name of Object.keys(bundle))
-        // oxlint-disable-next-line typescript/no-dynamic-delete -- the way to drop a file of a bundle
         if (name.endsWith(".wasm") && !code.some((text) => text.includes(basename(name)))) delete bundle[name];
     },
   };
@@ -450,7 +449,6 @@ function onePage(): Plugin {
       const tag = `<script type="module">${code}</script>`;
       const html = String(page.source).replace(/<script type="module"[^>]*><\/script>/, "");
       page.source = html.replace("</body>", () => `${tag}</body>`);
-      // oxlint-disable-next-line typescript/no-dynamic-delete -- the way to drop a file of a bundle
       delete bundle[script.fileName];
     },
   };

@@ -422,7 +422,6 @@ pub extern "C" fn texture_free() {
 
 /// The level of a draw ([`aula_texture::pick`]): the level, plus the share of the next one.
 #[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
 pub extern "C" fn pick(
     width: u32,
     height: u32,

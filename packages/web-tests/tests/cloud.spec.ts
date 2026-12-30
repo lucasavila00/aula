@@ -438,7 +438,6 @@ const linkOf = (row: Locator, name: string) => row.getByRole("link", { name, exa
 const expectWhiteText = async (button: Locator, token: string) => {
   const colours = () =>
     button.evaluate((element, name) => {
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
       const rgb = (colour: string): number[] => {
         const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
         if (!canvas) throw new Error("no canvas");

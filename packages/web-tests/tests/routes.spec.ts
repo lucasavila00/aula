@@ -615,7 +615,6 @@ test("the slides target moves at the click (#1324): the dot changes in the click
     const section = document.querySelector("section.slides");
     const next = section?.querySelector<HTMLButtonElement>(".next-slide");
     if (!section || !next) return { first: "", second: "" };
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
     next.click();
     await frame();

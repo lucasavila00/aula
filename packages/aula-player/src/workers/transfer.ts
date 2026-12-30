@@ -37,6 +37,5 @@ export function transferables(value: unknown): Transferable[] {
     for (const each of Object.values(item)) walk(each);
   };
   walk(value);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- it finds only ArrayBuffers, ports, canvases and bitmaps: each is Transferable
   return [...found] as Transferable[];
 }

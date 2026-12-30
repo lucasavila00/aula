@@ -264,7 +264,6 @@ test("a seek into a ready part plays with no wait; a seek outside a ready part w
   if (into == null) throw new Error(`no ready part to seek into: ${JSON.stringify(parts)}`);
   await page.evaluate(() => {
     window.sawBusy = [];
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright serializes this callback into the page: it can use nothing outside it
     const look = (): void => {
       const text = document.querySelector("main .busy")?.textContent ?? "";
       const at = document.querySelector<HTMLInputElement>(".seek")?.value ?? "";

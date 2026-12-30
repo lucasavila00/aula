@@ -65,7 +65,6 @@ interface Pair {
 async function contrasts(target: Page, pairs: Pair[]): Promise<{ name: string; ratio: number; least: number }[]> {
   return target.evaluate((given) => {
     type Rgba = [number, number, number, number];
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const parse = (color: string): Rgba => {
       const hex = /^#(\w\w)(\w\w)(\w\w)(\w\w)?$/.exec(color.trim());
       if (hex) {
@@ -93,7 +92,6 @@ async function contrasts(target: Page, pairs: Pair[]): Promise<{ name: string; r
       }
       return layers.reduceRight<Rgba>((under, layer) => over(layer, under), [255, 255, 255, 1]);
     };
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
     const linear = (v: number): number => {
       const s = v / 255;
       return s <= 0.040_45 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -345,7 +343,6 @@ async function captionLook(
   if (!stage || !track) return null;
   const drawn = await target.evaluate(
     async ([a, b]) => {
-      // oxlint-disable-next-line unicorn/consistent-function-scoping -- the page runs this function, with only its own scope
       const pixels = async (base64: string): Promise<ImageData> => {
         const img = new Image();
         await new Promise((resolve, reject) => {

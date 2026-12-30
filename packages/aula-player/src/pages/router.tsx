@@ -127,7 +127,6 @@ export interface ScrollPlatform {
   document: Document;
 }
 
-// oxlint-disable-next-line no-underscore-dangle -- TanStack keys its history entries by `__TSR_key`, in its defaultGetScrollRestorationKey.
 const keyOf = (location: ParsedLocation): string => location.state.__TSR_key ?? location.href;
 
 /** Gives a history entry its scroll back in full, not only as far as the document has grown

@@ -180,7 +180,6 @@ export type RuleSetting<Options> =
 
 /** The options of each rule id that the packages of a program ship: a package adds its ids by
  * declaration merging, derived from its `rules` record. */
-// oxlint-disable-next-line typescript/no-empty-interface -- a package adds its rule ids by declaration merging
 export interface RuleOptions {}
 
 /** The ids and options of a rules record, for a package to add to `RuleOptions` by declaration
