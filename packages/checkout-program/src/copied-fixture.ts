@@ -43,6 +43,7 @@ export async function installedProject(from: string, folder: string): Promise<vo
   await copy(from, folder);
   for (const [name, manifest] of Object.entries(PACKAGES)) {
     if (manifest == null) throw new Error(`the package ${name} is not there: run pnpm install`);
-    await copy(path.dirname(manifest), path.join(folder, "node_modules", name));
+    // The manifest is behind a link of pnpm: a copy of that link is a path out of the project.
+    await copy(await fs.realpath(path.dirname(manifest)), path.join(folder, "node_modules", name));
   }
 }
