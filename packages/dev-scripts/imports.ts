@@ -285,6 +285,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It has the example of a design kit: colours, a theme and components. It must be a kit that a user can copy, so it uses only @beff/aula, the public API.",
     imports: ["packages/aula"],
   },
+  fixtures: {
+    why: "It has small videos with known content, for the tests, the docs and the benchmarks of aula. A test then runs aula on what a user gives it, so a fixture is made with only what a user has: the API (@beff/aula), the method (@beff/aula-method) and a kit, here the example kit. The tests are in the packages that they test. A fixture that used a private package of aula would be a video that no user can write.",
+    imports: ["examples", "packages/aula", "packages/aula-method"],
+  },
   "projects/en": {
     why: "It has the real videos in English, made as a user makes them. A chapter calls @beff/aula, its rules and paragraphs come from @beff/aula-method, and its look comes from the example kit. A user can have the first two from npm and a kit of their own, so a private package of aula is wrong here.",
     imports: ["examples", "packages/aula", "packages/aula-method"],

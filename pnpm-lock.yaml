@@ -77,9 +77,6 @@ importers:
       '@beff/aula-method':
         specifier: workspace:*
         version: link:../packages/aula-method
-      aula-engine:
-        specifier: workspace:*
-        version: link:../packages/aula-engine
       example-kit:
         specifier: workspace:*
         version: link:../examples
