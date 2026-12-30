@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 import { AULA } from "../program.ts";
 import { outputOf } from "./output-of.ts";
-import { aula, cachesWith, FIRST_FRAMES, projectIn, type Ran, SHORT, startAula, temporary } from "./run.ts";
+import { SHORT, aula, cachesWith, type Ran, projectIn, startAula, temporary } from "./run.ts";
 
 const newCache = await cachesWith("en");
 
@@ -65,17 +65,18 @@ const VIDEO = {
   audio: { codec_name: "aac", sample_rate: "48000", channels: 1 },
 };
 
-/** Exports the video of ten seconds of one project with the script `ffmpeg`. */
-async function exporting(ffmpeg: string) {
+/** Exports the video of ten seconds of one project with an ffmpeg that encodes with no loss. */
+async function exporting() {
   const temp = await temporary();
   const { at } = temp;
   const out = at("out");
-  await fs.mkdir(at("bin"));
-  await fs.writeFile(at("bin/ffmpeg"), ffmpeg, { mode: 0o755 });
-  const PATH = `${at("bin")}:${process.env["PATH"] ?? ""}`;
+  await fs.mkdir(at("lossless"));
+  await fs.writeFile(at("lossless/ffmpeg"), LOSSLESS, { mode: 0o755 });
+  const PATH = `${at("lossless")}:${process.env["PATH"] ?? ""}`;
   const cwd = await projectIn(at("project"), "short");
   const AULA_CACHE = await newCache(at("cache"));
-  const run = (args: readonly string[]) => aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH } });
+  const run = (args: readonly string[], program?: string) =>
+    aula(args, { cwd, out, input: "", env: { AULA_CACHE, PATH }, program });
   return {
     at,
     run,
@@ -105,7 +106,7 @@ test(
   "export writes a video with the voice, the frames and the captions, and a second export speaks nothing",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    await using made = await exporting(LOSSLESS);
+    await using made = await exporting();
     const done = await made.export();
     expect({ ...done, files: [...done.files.keys()] }).toEqual({
       code: 0,
@@ -155,9 +156,26 @@ test(
   },
 );
 
+test("a new video has the rights of the umask of the person, and an old file keeps its own", LIMITS, async () => {
+  await using made = await exporting();
+  const file = made.at("a.mp4");
+  const args = ["export", file, "--video", SHORT, "--resolution", "720", "--fps", "30"];
+  /** The rights of the video that the person with this umask makes. */
+  const rights = async (umask: string): Promise<string> => {
+    const { code, stderr } = await made.run(["-c", `umask ${umask} && exec "$0" "$@"`, AULA, ...args], "sh");
+    expect([code, stderr]).toEqual([0, ""]);
+    return ((await fs.stat(file)).mode & 0o777).toString(8);
+  };
+  expect(await rights("077")).toBe("600");
+  await fs.rm(file);
+  expect(await rights("022")).toBe("644");
+  await fs.chmod(file, 0o640);
+  expect(await rights("022")).toBe("640");
+});
+
 // `script` gives the program a terminal. The one of macOS has other arguments.
 test.runIf(process.platform === "linux")("on a terminal, export says how many frames it drew", LIMITS, async () => {
-  await using made = await exporting(FIRST_FRAMES);
+  await using made = await exporting();
   const { code, stdout } = await made.onTerminal();
   expect([code, stdout]).toEqual([0, expect.stringContaining(`drew ${FRAMES}/${FRAMES} frames`)]);
   expect(stdout).toContain("writing the MP4 file");
@@ -167,7 +185,7 @@ test(
   "a video with a voice of aula-cloud: export gives an error, and with --narrator it speaks the voice of aula",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    await using made = await exporting(FIRST_FRAMES);
+    await using made = await exporting();
     const theme = 'export default { narration: { narrator: "acme/hugh" } };\n';
     await fs.writeFile(made.at("project/theme.ts"), theme);
     const refused = await made.export();
@@ -194,7 +212,7 @@ test(
 );
 
 test("export --captions picture draws the captions, also with the captions off in the theme", LIMITS, async () => {
-  await using made = await exporting(LOSSLESS);
+  await using made = await exporting();
   await fs.writeFile(made.at("project/theme.ts"), "export default { captions: { on: false } };\n");
   const done = await made.export("--captions", "picture", "--resolution", "720");
   expect([done.code, [...done.files.keys()]]).toEqual([0, ["a.mp4"]]);

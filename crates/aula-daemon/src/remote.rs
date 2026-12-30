@@ -1,16 +1,14 @@
 //! What the code of a command can do outside its isolate: it has the environment of its client, and writes to it.
 
-use std::io;
-use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::{env, io};
 
 use aula_command::CommandName;
 use aula_daemon_contract::{Answer, Run, Stream};
 use aula_runtime::{Disk, Env, Files, Host, MayFetch, StartFfmpeg};
-use rustix::fs::Mode;
-use rustix::process::umask;
+use rustix::fs::{Access, access};
 
 use crate::Permissions;
 use crate::commands::{Commands, Writer, answer};
@@ -19,7 +17,6 @@ use crate::permissions::refused;
 /// The host of one command.
 pub struct Remote {
     env: Env,
-    umask: u32,
     stdin: Option<String>,
     client: Writer,
     files: Arc<dyn Files>,
@@ -58,7 +55,6 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
     let memory = aula_machine::most_memory();
     let remote = Remote {
         env,
-        umask: run.umask,
         stdin: run.stdin,
         client,
         files: (commands.files)(files),
@@ -109,8 +105,8 @@ impl Host for Remote {
             let why = "a command with --isolation sandbox starts no other program (ffmpeg)";
             return Arc::new(|| Err(refused(why)));
         }
-        let (env, umask) = (self.env.clone(), self.umask);
-        Arc::new(move || start_ffmpeg(&env, umask))
+        let env = self.env.clone();
+        Arc::new(move || start_ffmpeg(&env))
     }
     fn tsc(&self) -> io::Result<PathBuf> {
         Ok(self.tsc.clone())
@@ -118,22 +114,15 @@ impl Host for Remote {
 }
 
 /// The command of the ffmpeg on the `PATH` of the client.
-#[expect(unsafe_code, reason = "a new process gets its umask only between its fork and its start")]
-fn start_ffmpeg(env: &Env, umask_of_client: u32) -> io::Result<Command> {
-    let mut command = Command::new("ffmpeg");
+///
+/// It has the whole path of the program, and no `pre_exec`: with them, `std` starts a program with `posix_spawn`. Else it copies the
+/// memory tables of this process with `fork`, which takes half a second when the process has 7 GB.
+fn start_ffmpeg(env: &Env) -> io::Result<Command> {
+    let path = env.variables.get("PATH").ok_or(io::ErrorKind::NotFound)?;
+    let mut files =
+        env::split_paths(path).map(|folder| Path::new(&env.cwd).join(folder).join("ffmpeg"));
+    let runs = |file: &PathBuf| file.is_file() && access(file, Access::EXEC_OK).is_ok();
+    let mut command = Command::new(files.find(runs).ok_or(io::ErrorKind::NotFound)?);
     command.env_clear().envs(&env.variables).current_dir(&env.cwd);
-    #[cfg_attr(
-        target_os = "linux",
-        expect(clippy::useless_conversion, reason = "the type of a mode is `u16` on macOS")
-    )]
-    let mask = umask_of_client.try_into().map_err(io::Error::other)?;
-    let mask = Mode::from_raw_mode(mask);
-    // SAFETY: the function is one system call, and it uses no memory of another thread.
-    unsafe {
-        command.pre_exec(move || {
-            umask(mask);
-            Ok(())
-        });
-    }
     Ok(command)
 }

@@ -213,22 +213,6 @@ export async function ownDaemon() {
   };
 }
 
-/** An ffmpeg that encodes only the first 3 frames of each video of a chapter and reads the others, with the next ffmpeg on the
- * PATH. It is for an export whose pictures the test does not look at: ffmpeg takes most of the time of an export. */
-export const FIRST_FRAMES = `#!/bin/sh
-PATH="\${PATH#*:}"
-case "$*" in *rawvideo*) ;; *) exec ffmpeg "$@" ;; esac
-for arg; do
-  shift
-  set -- "$@" "$arg"
-  if [ "$arg" = libx264 ]; then set -- "$@" -frames:v 3; fi
-done
-ffmpeg "$@"
-code=$?
-cat > /dev/null
-exit $code
-`;
-
 /** The files of the player that only a page whose browser speaks loads: the voice and its worker. */
 export async function liveFiles(): Promise<string[]> {
   const list = path.join(ROOT, "packages/aula-cli/web/site/.player.json");

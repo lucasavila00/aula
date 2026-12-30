@@ -559,7 +559,7 @@ pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// Gives the command that starts ffmpeg, with no argument: `Command::new("ffmpeg")` for the one on the PATH. `aula export`
 /// gives the arguments, and with them ffmpeg reads and writes each file that this process can. So a server that builds code of
-/// other people gives an error: `ErrorKind::PermissionDenied`.
+/// other people gives an error: `ErrorKind::PermissionDenied`. `ErrorKind::NotFound`: no ffmpeg is on the PATH.
 pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;
 
 /// The environment of a run.
