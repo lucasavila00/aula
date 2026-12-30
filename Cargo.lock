@@ -475,7 +475,6 @@ dependencies = [
  "aula-scene",
  "aula-script",
  "aula-stage",
- "aula-texture",
  "aula-timing",
  "glob-match",
  "serde_json",
@@ -580,7 +579,6 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-stage",
- "aula-texture",
  "aula-timing",
  "fearless_simd",
  "fearless_simd_macros",
@@ -643,7 +641,6 @@ dependencies = [
  "aula-mobject",
  "aula-scene",
  "aula-sound",
- "aula-texture",
  "aula-timing",
  "serde_json",
 ]
@@ -657,6 +654,11 @@ dependencies = [
  "aula-stage",
  "aula-timing",
  "flate2",
+ "gif",
+ "image-webp",
+ "jpeg-decoder",
+ "png",
+ "resvg",
  "sha2 0.10.9",
 ]
 
@@ -712,19 +714,6 @@ dependencies = [
  "aula-diagnostic",
  "aula-mobject",
  "aula-timing",
-]
-
-[[package]]
-name = "aula-texture"
-version = "0.1.0"
-dependencies = [
- "aula-mobject",
- "aula-scene",
- "gif",
- "image-webp",
- "jpeg-decoder",
- "png",
- "resvg",
 ]
 
 [[package]]

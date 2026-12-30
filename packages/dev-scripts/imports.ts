@@ -138,7 +138,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-engine": {
-    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it. aula-script estimates the narration before a voice speaks, in a language of aula-contract, and aula-timing has the text and the times. aula-caption makes the captions, and the texts of the slides break into lines in the same way. aula-media and aula-texture say if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
+    why: "It is the one door between the code of a chapter, which is JavaScript, and the Rust of aula: each call of the API comes here, and goes to the crate that does the work. aula-mobject has the shapes and the animations, aula-stage runs the chapter, and aula-scene records it and reads an SVG file. aula-script estimates the narration before a voice speaks, in a language of aula-contract, and aula-timing has the text and the times. aula-caption makes the captions, and the texts of the slides break into lines in the same way. aula-media says if a picture file is good at the call that names it, and aula-diagnostic reports each problem at its line.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",
@@ -148,7 +148,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-scene",
       "crates/aula-script",
       "crates/aula-stage",
-      "crates/aula-texture",
       "crates/aula-timing",
     ],
   },
@@ -194,8 +193,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-media"],
   },
   "crates/aula-render": {
-    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one (aula-stage), with a narration (aula-timing) and the place of each call (aula-diagnostic), to have a scene to draw.",
-    imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-texture"],
+    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. It also gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one (aula-stage), with a narration (aula-timing) and the place of each call (aula-diagnostic), to have a scene to draw.",
+    imports: ["crates/aula-mobject", "crates/aula-scene"],
     tests: ["crates/aula-diagnostic", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-runtime": {
@@ -220,7 +219,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-sampler": {
-    why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene, aula-texture makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, aula-timing has the places of the speech and of the chapters, and aula-kernels changes decibels into a factor. The times of the video come from the build in the form of aula-contract, and aula-media reads the WAV file of an instrument. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",
+    why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene and makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, aula-timing has the places of the speech and of the chapters, and aula-kernels changes decibels into a factor. The times of the video come from the build in the form of aula-contract, and aula-media reads the WAV file of an instrument. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",
@@ -228,7 +227,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-media",
       "crates/aula-scene",
       "crates/aula-sound",
-      "crates/aula-texture",
       "crates/aula-timing",
     ],
     tests: ["crates/aula-mobject"],
@@ -270,10 +268,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-stage": {
     why: "It runs a chapter: it moves the objects of aula-mobject on the times of the narration, which aula-timing has, and gives the facts of the picture after each step. A chapter can break a rule, and the author must see the line, so its problems are those of aula-diagnostic. It gives each step to a `FrameSink`, so it knows no file format, and it makes no sound.",
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-timing"],
-  },
-  "crates/aula-texture": {
-    why: "It reads the picture files of a scene, SVG too, and gives their pixels at the size on the screen, for the player and for the export. The scene has the largest size at which each picture shows, and aula-scene reads it: a picture is then made one time, before playback. A smaller picture is the mean of the pixels in linear light. aula-mobject has the colours of aula, with the change from sRGB to linear light that the contrast of a text uses too.",
-    imports: ["crates/aula-mobject", "crates/aula-scene"],
   },
   "crates/aula-timing": {
     why: "It has the text of a chapter, and when each word, clip and chapter starts. The captions, the sound and the texts of the commands read these times and run no chapter, so it must not know the objects or the run. Each line of the text knows its place in the chapter file, for the problems that aula reports there, and aula-diagnostic has the type of a place.",

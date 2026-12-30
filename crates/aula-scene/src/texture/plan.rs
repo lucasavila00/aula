@@ -1,8 +1,8 @@
 //! The plan of the textures of a scene, and the level of detail of one draw.
 
-use aula_scene::SceneView;
+use crate::SceneView;
 
-use crate::MAX_SIDE;
+use crate::texture::MAX_SIDE;
 
 /// The planned size of the texture of one picture.
 #[derive(Clone, Copy, Debug, PartialEq)]

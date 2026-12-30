@@ -83,7 +83,7 @@ export const SEPARATE: Readonly<Record<string, Separate>> = {
     whySeparate:
       "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, which almost each crate uses, a change of how a file is read would compile almost all of aula again.",
     whyThisBoundary:
-      "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-texture, which the servers must not get.",
+      "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-scene, which the servers must not get.",
   },
   "crates/aula-narration": {
     whySeparate:

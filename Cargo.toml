@@ -1,10 +1,9 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
 # Crates: aula-mobject (shapes, text, animations), aula-timing (the text of a chapter and when each part of it happens),
 # aula-stage (a chapter run, ambientMotion, audits),
-# aula-sound (the music with its tracks and their files, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
-# draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
+# aula-sound (the music with its tracks and their files, the mix with the voice, and the file of the final sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, frame k ->
+# draw commands, and the textures of the pictures), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
-# aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
 # aula-caption (the picture of a caption, which aula-engine and aula-sampler share).
 # aula-media (what a picture or a clip file is, from its header).
 # aula-check (the model of a check of a video, and what the commands print of it),
@@ -72,11 +71,10 @@ aula-render = { path = "crates/aula-render" }
 aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }
-aula-texture = { path = "crates/aula-texture" }
 aula-voice-tts = { path = "crates/aula-voice-tts" }
 aula-voices = { path = "crates/aula-voices" }
 cached-dag = { path = "crates/cached-dag" }
-# SVG pictures (crates/aula-texture/src/svg.rs): no text, no raster images in the file.
+# SVG pictures (crates/aula-scene/src/texture/svg.rs): no text, no raster images in the file.
 resvg = { version = "0.50", default-features = false }
 # Opus, in Rust: the final sounds (crates/aula-sound/src/opus.rs). It uses no vector instructions of a CPU, so each CPU gives
 # the same bytes. Another version can give other bytes for the same samples.

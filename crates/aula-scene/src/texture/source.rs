@@ -3,8 +3,8 @@
 
 use std::io::Cursor;
 
-use crate::level::Level;
-use crate::svg;
+use crate::texture::level::Level;
+use crate::texture::svg;
 
 /// A decoded picture file.
 pub enum Source {
