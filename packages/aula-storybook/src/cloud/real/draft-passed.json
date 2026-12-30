@@ -32,6 +32,7 @@
   "commit": "0c5dd18e557c8532c23e8022ab497068cb1a7b55",
   "state": "open",
   "version": null,
+  "buildErrors": [],
   "runs": [],
   "commits": [],
   "commitCount": 8,
@@ -52,6 +53,7 @@
     "videos": [
       {
         "localId": "what-is-aula-cloud",
+        "linkId": "3q2-7wAAECk0NTY3ODkxMg",
         "title": "What is aula-cloud?",
         "link": "https://videos.lucasavila.com/acme/projects/test123/revisions/1/videos/what-is-aula-cloud/lucas-aula-0-43-0-1220",
         "still": "",
@@ -79,6 +81,7 @@
     "videos": [
       {
         "localId": "what-is-aula-cloud",
+        "linkId": "3q2-7wAAECk0NTY3ODkxMg",
         "title": "What is aula-cloud?",
         "state": "added",
         "seconds": 58.166666666666664,
