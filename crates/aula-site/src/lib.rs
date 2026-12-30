@@ -5,7 +5,7 @@
 //! that a site has and the place of each. TypeScript has the types of a site from this crate, and the
 //! constants that a page or a build script reads (`src/bin/typescript.rs`).
 //!
-//! It is a separate crate because every file and every path of a site is made here and only here.
+//! Every file and every path of a site is made here and only here.
 //! The CLI reads the built page, gives it here with what its project says (`site_files`), and writes
 //! each file of the list; the page reads the paths from the site list and builds
 //! none. It also reads the folder of an earlier

@@ -3,7 +3,8 @@
 //   the crates of its Cargo.toml, and the packages of its package.json and of the import lines of its sources. A
 //   relative import that leaves its package counts as an import of the package where it lands. A tool (`"all"`) may
 //   import any package, and no line names a tool;
-// - each line of `SEPARATE` (../separate.ts), which says why a crate or a package is separate, names one that exists;
+// - each line of `SEPARATE` (../separate.ts), which says why a crate or a package is separate, names one that exists, and
+//   each crate and each package of packages/ has a line there;
 // - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
 //   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
 // - an import of a package names an entry of its `exports` (`.`, `./program`): no other subpath;
@@ -154,6 +155,16 @@ test("each line of SEPARATE names a crate or a package that exists", () => {
     .map(
       (name) =>
         `SEPARATE (packages/dev-scripts/separate.ts): ${name} has a line, but no such crate or package exists. Delete the line.`,
+    );
+  expect(bad).toEqual([]);
+});
+
+test("each crate and each package has a line in SEPARATE", () => {
+  const bad = [...CRATES.keys(), ...FOLDERS.filter((folder) => folder.startsWith("packages/"))]
+    .filter((folder) => SEPARATE[folder] == null)
+    .map(
+      (folder) =>
+        `${folder} has no line in SEPARATE (packages/dev-scripts/separate.ts), so nothing says why it is separate. docs/adr/21-every-boundary-is-chosen.md has the four reasons. If one is true, add the line: it names the programs or the modules, and what goes wrong in one crate. If none is true, make it a module of a crate or a package that uses it, or that it uses.`,
     );
   expect(bad).toEqual([]);
 });
