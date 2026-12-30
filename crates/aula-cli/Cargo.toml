@@ -15,9 +15,9 @@ path = "src/main.rs"
 aula-command.workspace = true
 aula-daemon.workspace = true
 aula-diagnostic.workspace = true
-aula-machine.workspace = true
 aula-project-rules.workspace = true
 aula-runtime.workspace = true
+cached-dag.workspace = true
 nix = { version = "0.32", default-features = false, features = ["signal"] }
 rustix = { version = "1", features = ["fs", "process", "stdio"] }
 serde_json.workspace = true

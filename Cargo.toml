@@ -22,9 +22,9 @@
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-alloc (an allocator that counts the allocations of a benchmark or a test),
-# cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, and its kept results: their lock and their cleaning),
+# cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
+# and the cores and the memory of the computer),
 # aula-results (where the kept results of aula are, and how large their folders can be),
-# aula-machine (the cores and the memory of the computer),
 # aula-command (the command line: the commands, their options and the help),
 # aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
 # command),
@@ -73,7 +73,6 @@ aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
 aula-kernels = { path = "crates/aula-kernels" }
-aula-machine = { path = "crates/aula-machine" }
 aula-media = { path = "crates/aula-media" }
 aula-music-library = { path = "crates/aula-music-library" }
 aula-narration = { path = "crates/aula-narration" }

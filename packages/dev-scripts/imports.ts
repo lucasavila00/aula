@@ -67,14 +67,14 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cli": {
-    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-daemon has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory, and aula-machine asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
+    why: "It is the `aula` program: it gives aula-runtime the terminal, the environment and the files, with the files of its release in it. aula-command reads the command line. A command that runs the code of a video goes to a daemon, so that each command runs in the same way. The same program is that daemon too: aula-daemon has the daemon, the messages to it, its limits and the settings of the computer. A command in the process of the program itself must know the cores and the memory of the computer, to limit its work, and cached-dag asks the system for them. `aula install` and `aula player` get a folder from the command line, and aula-project-rules makes its path absolute. A step that fails is a report of aula-diagnostic, as each other problem that aula prints.",
     imports: [
       "crates/aula-command",
       "crates/aula-daemon",
       "crates/aula-diagnostic",
-      "crates/aula-machine",
       "crates/aula-project-rules",
       "crates/aula-runtime",
+      "crates/cached-dag",
     ],
   },
   "crates/aula-cloud-build": {
@@ -91,7 +91,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     ],
   },
   "crates/aula-cloud-git-build": {
-    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request, aula-speech speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: aula-machine gives the cores and the memory, and cached-dag gives each sentence its turn and keeps its file. The person who installs it sets the limits of the kept files, and aula-results has their form. An error in the log has its causes, which aula-diagnostic writes.",
+    why: "It is the server that keeps the repositories of aula-cloud and makes the builds. aula-git-server answers git, and aula-cloud-build makes one site. Only the frontend server reaches it, and aula-cloud-s2s-contract has the calls. The two servers share the rows and the bucket of aula-cloud-store: the values in a row and the commits are those of aula-cloud-values. After a push, git shows the link of the page where a person reviews the draft. The paths of the pages are only in aula-cloud-contract, so the link stays correct when a path changes. A build leaves a report, a site and play files, and aula-contract has their forms. A video with the link id of another project is an error with a new link id to write, and aula-project-rules makes that text. It is also the speech server of the builds. aula-voices says which voices are of aula and which ones a paid server has. For a voice of aula, aula-narration makes the sentence from the text of the request, aula-speech speaks it, and aula-cdn has the form of the model files that this server downloads first. The sentences run beside the builds on one computer: cached-dag says how many cores and how much memory it has, gives each sentence its turn, and keeps its file. The person who installs it sets the limits of the kept files, and aula-results has their form. An error in the log has its causes, which aula-diagnostic writes.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-cloud-build",
@@ -102,7 +102,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-contract",
       "crates/aula-diagnostic",
       "crates/aula-git-server",
-      "crates/aula-machine",
       "crates/aula-narration",
       "crates/aula-project-rules",
       "crates/aula-results",
@@ -137,11 +136,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-typescript"],
   },
   "crates/aula-daemon": {
-    why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and this process does not read it again. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it asks aula-machine for the cores and the memory. It lives longer than a command, so it also cleans the kept results: aula-results knows their folders, and cached-dag removes the old ones. It reads the settings of the computer, and aula-contract has the form of a settings file.",
+    why: "It is the process that stays open, and runs each command for its client. It also has the messages between the two. The main message is the command to run, and aula-command has its type: the client reads the command line one time, and this process does not read it again. aula-runtime runs the command, and says which files and which address the code of a stranger can use. All the commands share one computer, so it divides the cores and the memory of the computer, which cached-dag reads. It lives longer than a command, so it also cleans the kept results: aula-results knows their folders, and cached-dag removes the old ones too. It reads the settings of the computer, and aula-contract has the form of a settings file.",
     imports: [
       "crates/aula-command",
       "crates/aula-contract",
-      "crates/aula-machine",
       "crates/aula-results",
       "crates/aula-runtime",
       "crates/cached-dag",
@@ -176,10 +174,6 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   },
   "crates/aula-kernels": {
     why: "It has the number loops that the voice model, the text-to-phonemes model and the music share. It works on slices of numbers. If it knew one of its users, the others would load that user too.",
-    imports: [],
-  },
-  "crates/aula-machine": {
-    why: "It asks the operating system for the cores and the memory of the computer or of the container. How to divide them is a decision of the program that asks, so it knows no work of aula.",
     imports: [],
   },
   "crates/aula-media": {
@@ -340,7 +334,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["crates/aula-voice-tts"],
   },
   "crates/cached-dag": {
-    why: "It runs a graph of work on the free cores and keeps the results in folders. The program gives it the nodes, the paths and the limits. It would be the same for a program that makes no videos, so it knows nothing of aula.",
+    why: "It runs a graph of work on the free cores and keeps the results in folders. The program gives it the nodes, the paths and the limits. A program takes its limits from the cores and the memory of the computer or of its container, so the crate also reads these numbers, and the program decides how to divide them. It would be the same for a program that makes no videos, so it knows nothing of aula.",
     imports: [],
   },
   "packages/aula": {

@@ -1,7 +1,5 @@
-//! The cores and the memory of the computer, or of the container of the process.
-//!
-//! It is a separate crate because two programs need them: the `aula` program (`crates/aula-daemon`), and the git + build server
-//! of aula-cloud (`crates/aula-cloud-git-build`), which does not have the runtime of the commands.
+//! The cores and the memory of the computer, or of the container of the process. A program divides them between its work, and
+//! gives a `Queue` its part.
 
 use std::{io, thread};
 

@@ -267,9 +267,9 @@ dependencies = [
  "aula-command",
  "aula-daemon",
  "aula-diagnostic",
- "aula-machine",
  "aula-project-rules",
  "aula-runtime",
+ "cached-dag",
  "libmimalloc-sys",
  "mimalloc",
  "nix",
@@ -374,7 +374,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-git-server",
- "aula-machine",
  "aula-narration",
  "aula-project-rules",
  "aula-results",
@@ -465,7 +464,6 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-contract",
- "aula-machine",
  "aula-results",
  "aula-runtime",
  "cached-dag",
@@ -541,13 +539,6 @@ version = "0.1.0"
 dependencies = [
  "libm",
  "serde_json",
-]
-
-[[package]]
-name = "aula-machine"
-version = "0.1.0"
-dependencies = [
- "sysinfo",
 ]
 
 [[package]]
@@ -1458,6 +1449,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "sysinfo",
  "tempfile",
  "tokio",
 ]

@@ -10,6 +10,7 @@ use std::time::Duration;
 use std::{process, thread};
 
 use aula_runtime::{Files, Kept, Module, Program, RunError, RunStop};
+use cached_dag::machine;
 
 use crate::contract::{Answer, Request, Run, Stream, read, write};
 use crate::remote;
@@ -57,10 +58,7 @@ impl Commands {
         let Some(Request::Run(run)) = read(&mut from)? else {
             return Err(io::Error::new(ErrorKind::InvalidData, "no command came"));
         };
-        let kept = Arc::new(Kept::new(
-            aula_machine::cores()?,
-            aula_machine::memory_within(run.max_memory),
-        ));
+        let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(run.max_memory)));
         let (client, stop) = (Arc::new(Mutex::new(to)), RunStop::default());
         self.run(&kept, *run, (from, client), &stop, || process::exit(1), None)?;
         Ok(())

@@ -143,6 +143,7 @@ use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
     write_player,
 };
+use cached_dag::machine;
 use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
@@ -315,7 +316,7 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
         process::exit(1);
     });
     let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(aula_machine::cores()?, aula_machine::memory_within(max_memory)));
+    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
     let cache = asset_cache(&home, &variables);
     let build_id = aula_daemon::contract::build_id(&daemon::program()?)?;
     let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
