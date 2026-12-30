@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT orgs.id AS \"id: OrgId\", address AS \"address: OrgAddress\", name, level\n               FROM members JOIN orgs ON orgs.id = members.org\n                 JOIN org_addresses ON org_addresses.org = orgs.id AND main\n               WHERE person = $1 ORDER BY name, address",
+  "query": "SELECT orgs.id AS \"id: OrgId\", address AS \"address: OrgAddress\", name, role AS \"role: RoleColumn\"\n               FROM members JOIN orgs ON orgs.id = members.org\n                 JOIN org_addresses ON org_addresses.org = orgs.id AND main\n               WHERE person = $1 ORDER BY name, address",
   "describe": {
     "columns": [
       {
@@ -38,12 +38,12 @@
       },
       {
         "ordinal": 3,
-        "name": "level",
+        "name": "role: RoleColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "members",
-            "name": "level"
+            "name": "role"
           }
         }
       }
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "639479fea688ea4338b7bf75a2d9196db1251ace5a38b2cbba50ba2be423063a"
+  "hash": "92128f3e2a547ac4be84cafa09fb77da8e120e90ce97d31e61489070ef558dad"
 }

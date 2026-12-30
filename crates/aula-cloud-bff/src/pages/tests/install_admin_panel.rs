@@ -1,5 +1,5 @@
 //! The Install Admin Panel: the settings of the install, its organizations, its people and its activity
-//! (`docs/adr/65-two-access-levels.md`). The config file names Maria and Carl. Ana is an admin of `acme`, and Bruno is a member.
+//! (`docs/adr/65-the-roles-in-an-organization.md`). The config file names Maria and Carl. Ana owns `acme`, and Bruno is a member.
 
 use std::future::pending;
 use std::time::Duration;
@@ -89,8 +89,6 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
         (&form["buildsPerPersonPerHour"], &form["canCreateOrgs"]),
         (&json!("10"), &json!(false))
     );
-    let acme = form["autoJoinOrg"].clone();
-    assert_eq!(props["orgs"], json!([{ "id": acme, "name": "ACME", "address": "acme" }]));
     let before = install.server.store.settings.now();
     assert_eq!(before, kept.now());
 
@@ -98,7 +96,7 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
         form,
         &json!({
             "speechDollarsPerPersonPerDay": " 12.50 ", "mcpToolCallsPerPersonPerHour": "2",
-            "canCreateOrgs": true, "agentSetups": ["claudeTeam"], "autoJoinOrg": null,
+            "canCreateOrgs": true, "agentSetups": ["claudeTeam"], "canAutoJoin": false,
         }),
     );
     let saved = install.save("maria", &changed).await;
@@ -137,7 +135,9 @@ async fn an_admin_changes_the_settings_and_each_server_uses_them_with_no_restart
             of_maria(
                 "changed the setting “Ways to connect” from Claude, then Claude Team to Claude Team"
             ),
-            of_maria("changed the setting “New people join” from ACME (acme) to No organization"),
+            of_maria(
+                "changed the setting “Organizations can add everyone who signs in” from on to off"
+            ),
             of_maria("changed the setting “People can make organizations” from off to on"),
             of_maria("changed the setting “Tool calls per hour” from 1 to 2"),
             of_maria("changed the setting “Speech per day” from $10 to $12.5"),
@@ -165,7 +165,6 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
         ("speechDollarsPerPersonPerHour", json!("0"), dollars),
         ("speechDollarsPerPersonPerDay", json!("1e3"), dollars),
         ("speechDollarsPerPersonPerWeek", json!("1000001"), dollars),
-        ("autoJoinOrg", json!("nothing"), "There is no such organization."),
         ("agentSetups", json!([]), setups),
         ("agentSetups", json!(["claude", "claude"]), setups),
     ] {
@@ -190,7 +189,7 @@ async fn a_wrong_value_is_refused_at_its_field_and_no_setting_changes() {
 async fn only_the_people_of_the_config_file_open_the_admin_panel() {
     let install = install().await;
     let form = install.form().await;
-    // Ana is an admin of the organization of `seedOrg`.
+    // Ana is the owner of an organization.
     for person in ["ana", "bruno"] {
         for path in [SETTINGS, ORGS, PEOPLE, ACTIVITY] {
             let (component, props) = install.page_of(person, path).await;
@@ -203,7 +202,7 @@ async fn only_the_people_of_the_config_file_open_the_admin_panel() {
     }
     assert_eq!(install.log_rows().await, []);
 
-    // Each person of the list opens the panel. In an organization, they have only the level of a member.
+    // Each person of the list opens the panel. In an organization, they have only the role of a member.
     install.sign_in("carl").await;
     for person in ["maria", "carl"] {
         assert_eq!(install.page_of(person, SETTINGS).await.0, "InstallSettings");
@@ -330,19 +329,6 @@ async fn the_activity_of_the_install_is_in_pages() {
     let changed =
         |from: u32| format!("changed the setting “Builds per hour” from {from} to {}", from + 1);
     assert_eq!(texts(&last), [changed(11), changed(10)]);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_activity_says_which_of_two_organizations_with_one_name_new_people_join() {
-    let install = install().await;
-    assert!(install.server.create_org(&address("other"), "ACME", &ana()).await.unwrap());
-    let (_, props) = install.page_of("maria", SETTINGS).await;
-    let orgs = props["orgs"].as_array().unwrap();
-    let id = &orgs.iter().find(|org| org["address"] == "other").unwrap()["id"];
-    let form = with(&props["settings"], &json!({ "autoJoinOrg": id }));
-    install.save("maria", &form).await;
-    let text = "changed the setting “New people join” from ACME (acme) to ACME (other)";
-    assert_eq!(install.log_rows().await, [(MARIA.to_owned(), text.to_owned())]);
 }
 
 /// The other bucket of the config does not exist.

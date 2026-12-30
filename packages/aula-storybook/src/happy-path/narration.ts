@@ -11,6 +11,7 @@ import type {
 import { plain } from "../cloud/plain.ts";
 import { homePage, openItems } from "./data.ts";
 import { ADDRESS, ANA, BEN, CLARA, DIEGO, PROJECT_NAME } from "./team.ts";
+import { barOf } from "./roles.ts";
 
 const LONG_PERSON = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 /** The people with a cost, the one with the highest cost first. */
@@ -110,10 +111,10 @@ export const narration: NarrationProps = {
   calls: { items: callsOf(null), previousCursor: null, nextCursor: "after:1" },
 };
 const ofBen = daysOf([BEN]);
-/** Ben, who has the level Write, sees only his own use. The project of his build is archived. */
+/** Ben, a writer, sees only his own use. The project of his build is archived. */
 export const narrationOfMember: NarrationProps = {
   ...narration,
-  bar: { ...homePage.bar, level: "write", user: BEN },
+  bar: { ...homePage.bar, ...barOf("writer"), user: BEN },
   plan: planOf(0.0052, 0.0052, 2.3),
   people: null,
   days: ofBen,

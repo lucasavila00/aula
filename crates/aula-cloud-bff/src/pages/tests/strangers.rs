@@ -902,12 +902,13 @@ async fn a_link_stays_and_opens_only_a_published_video_of_a_public_project() {
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
 
     // Another address.
+    let by = install.server.allowed(1, Right::RenameProject).await;
     let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&renamed, "Money", &money, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "Money", &money, &by).await.unwrap();
     assert_eq!(finance.link_id("bonds").await, link_id);
     assert_eq!(install.read(&link).await.status, StatusCode::OK);
     let finance_again = Address::parse("finance").unwrap();
-    install.server.rename_project(&renamed, "finance", &finance_again, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &finance_again, &by).await.unwrap();
 
     // The next version: the link plays it, and a person who watches the first one continues.
     let chapters = json!([chapter("one", "a")]);
@@ -1014,8 +1015,9 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!((&*component, &props["project"]["share"]), ("Project", &share));
 
     // An old address goes to the main one.
+    let by = install.server.allowed(1, Right::RenameProject).await;
     let (renamed, money) = (install.project("finance").await, Address::parse("money").unwrap());
-    install.server.rename_project(&renamed, "finance", &money, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &money, &by).await.unwrap();
     let answer = install.read(project).await;
     let main = Some("/acme/projects/money");
     assert_eq!((answer.status, answer.header("location")), (StatusCode::SEE_OTHER, main));
@@ -1023,7 +1025,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     install.closed(project).await;
     finance.set("public-listed").await;
     let address = Address::parse("finance").unwrap();
-    install.server.rename_project(&renamed, "finance", &address, &ana()).await.unwrap();
+    install.server.rename_project(&renamed, "finance", &address, &by).await.unwrap();
 
     // The next version has no `bonds`.
     let draft = install.commit("ana/no-bonds", "third").await;
@@ -1070,8 +1072,8 @@ impl Finance {
         assert!(
             install.server.create_project(&org, &new, address, Actor::web(&ana())).await.unwrap()
         );
-        let project = install.server.store.owner(&org, address).await.unwrap();
-        let id = project.and_then(Owner::open).unwrap().id.clone();
+        let project = install.server.store.project_at(&org, address).await.unwrap();
+        let id = project.unwrap().id.clone();
         let repositories = install.git_build.config.repositories();
         let bare = |key: &str| repositories.join(format!("{key}.git"));
         let to = bare(id.key());
@@ -1218,16 +1220,19 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     assert_eq!(install.read("/acme").await, welcome);
 }
 
-/// Each signed-in person opens the settings and changes the name and the address. The rest is for an admin.
+/// A writer opens the settings and changes the name and the address. The rest is for an organization admin.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_settings_of_a_project() {
     const PAGE: &str = "/acme/projects/finance/settings";
     let install = Install::new().await;
     install.create("finance").await;
     install.sign_in("bruno").await;
-    for (person, level) in [("ana", "admin"), ("bruno", "write")] {
+    for (person, archives) in [("ana", true), ("bruno", false)] {
         let (component, props) = install.page_of(person, PAGE).await;
-        assert_eq!((&*component, &props["bar"]["level"]), ("ProjectSettings", &json!(level)));
+        let rights = props["bar"]["rights"].as_array().unwrap();
+        assert_eq!(component, "ProjectSettings");
+        assert!(rights.contains(&json!("renameProject")));
+        assert_eq!(rights.contains(&json!("archiveProject")), archives);
         assert_eq!(props["app"], "http://app.test/acme");
         assert_eq!(props["project"]["visibility"], "private");
     }
@@ -1276,7 +1281,9 @@ async fn only_an_admin_makes_a_project_public() {
     let body = |visibility: &str| json!({ "address": "finance", "visibility": visibility, "back": "/acme/projects/finance" });
     let (status, page) =
         install.act_of("bruno", "project/visibility", body("public-unlisted")).await;
-    let why = json!("Only an organization admin can change who watches a project.");
+    let why = json!(
+        "The role Admin is necessary to change who watches a project. An organization admin can give it."
+    );
     assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &why));
     assert_eq!(
         install.page("/acme/projects/finance").await.1["project"]["visibilitySet"],

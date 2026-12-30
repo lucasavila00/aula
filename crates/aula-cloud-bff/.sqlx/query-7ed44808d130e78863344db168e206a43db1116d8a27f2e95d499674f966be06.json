@@ -1,14 +1,15 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE org_addresses SET main = FALSE WHERE org = $1 AND main",
+  "query": "UPDATE orgs SET auto_join = $1 WHERE id = $2",
   "describe": {
     "columns": [],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
     "nullable": []
   },
-  "hash": "d7921a8de23039d185e3c97989a890dd301eab5248e004cb98d7ab7ca4121c26"
+  "hash": "7ed44808d130e78863344db168e206a43db1116d8a27f2e95d499674f966be06"
 }

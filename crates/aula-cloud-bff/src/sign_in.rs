@@ -265,7 +265,7 @@ impl Started {
         )
         .fetch_one(&mut *database)
         .await?;
-        server.join_set_orgs(database, &person, &self.email).await?;
+        server.auto_join(database, &person).await?;
         let id = sqlx::query_scalar!(
             "INSERT INTO sign_ins (issuer, subject, upstream, confirmed_at, cookie)
              VALUES ($1, $2, $3, now(), $4) RETURNING id",

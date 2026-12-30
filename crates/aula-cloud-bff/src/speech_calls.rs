@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use aula_cloud_contract::{
-    DayCost, PROJECT, PageAfter, PersonCost, Speaker, Speakers, SpeechCall, SpeechFrom,
+    DayCost, PROJECT, PageAfter, PersonCost, Right, Speaker, Speakers, SpeechCall, SpeechFrom,
     SpeechResult, VoiceCost,
 };
 use aula_cloud_store::iso;
@@ -15,9 +15,9 @@ use aula_contract::Dollars;
 use chrono::{Days, NaiveDate, NaiveTime, Utc};
 
 use crate::answer::Failure;
-use crate::levels::{Level, Member};
 use crate::pages::view::path_of;
 use crate::paging::{Asked, asked, page_after};
+use crate::roles::Member;
 use crate::runs::run_href;
 use crate::server::Server;
 
@@ -34,12 +34,10 @@ pub struct Seen<'a> {
 }
 
 impl<'a> Seen<'a> {
-    /// An admin sees the rows of the person `asked`, or of all the people. Each other person sees only their own ones.
+    /// An organization admin sees the rows of the person `asked`, or of all the people. Each other person sees only their own ones.
     pub fn by(member: &'a Member, asked: Option<&'a str>) -> Self {
-        let person = match member.level {
-            Level::Admin => asked,
-            Level::Write => Some(member.person.id.key()),
-        };
+        let sees_all = member.role.has(Right::ReadAllNarration);
+        let person = if sees_all { asked } else { Some(member.person.id.key()) };
         Self { member, person }
     }
 }
@@ -199,9 +197,9 @@ impl Server {
         Ok(SpeechCost { days: days.collect(), voices })
     }
 
-    /// The people that `member` can choose. `None`: the member is no admin.
+    /// The people that `member` can choose. `None`: the member is no organization admin.
     pub async fn speakers(&self, member: &Member) -> Result<Option<Speakers>, Failure> {
-        if member.level != Level::Admin {
+        if !member.role.has(Right::ReadAllNarration) {
             return Ok(None);
         }
         let me = member.person.id.key();

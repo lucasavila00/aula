@@ -87,11 +87,7 @@ impl Running {
         let mut change = server.store.database.begin().await?;
         // `FOR UPDATE`: no person can stop the run between the read and the write.
         let row = sqlx::query!(
-            r#"SELECT stalled,
-                 EXISTS (SELECT 1 FROM tasks JOIN projects ON projects.id = project
-                   WHERE tasks.id = task AND archived_at IS NULL) AS "open!"
-               FROM runs WHERE id = $1 AND state = 'running'
-               FOR UPDATE"#,
+            "SELECT stalled FROM runs WHERE id = $1 AND state = 'running' FOR UPDATE",
             run.id.key(),
         );
         let Some(row) = row.fetch_optional(&mut *change).await? else { return Ok(()) };
@@ -116,12 +112,12 @@ impl Running {
             How::Stopped(errors) => (RunState::Stopped, errors),
             How::ServerStopped => {
                 // It is not a fault of the run, so it is not one of its `STALLED` times.
-                next = row.open.then_some(row.stalled);
+                next = Some(row.stalled);
                 let why = "the server stopped, for example in a deploy";
                 (RunState::Stopped, vec![stopped(why, next)])
             }
             How::Lost => {
-                next = (row.open && row.stalled < STALLED).then_some(row.stalled + 1);
+                next = (row.stalled < STALLED).then_some(row.stalled + 1);
                 let why = "the server stopped, or it lost the run";
                 (RunState::Stopped, vec![stopped(why, next)])
             }

@@ -18,6 +18,7 @@ import {
   projectTypicalWriter,
 } from "./fixtures.ts";
 import { projectLostIssues } from "../happy-path/data.ts";
+import { barOf } from "../happy-path/roles.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
 
 const meta = {
@@ -52,3 +53,11 @@ export const PublicShareOpen: Story = {
 
 /** The warning of an issue that lost its sentence. */
 export const LostIssues: Story = { args: projectLostIssues };
+
+/** The same page for a reader, who changes nothing, and for a writer. */
+export const Reader: Story = {
+  args: { ...projectCodeModeOff, bar: { ...projectCodeModeOff.bar, ...barOf("reader") } },
+};
+export const Writer: Story = {
+  args: { ...projectCodeModeOff, bar: { ...projectCodeModeOff.bar, ...barOf("writer") } },
+};

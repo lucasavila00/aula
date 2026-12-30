@@ -4,7 +4,7 @@
 use aula_cloud_contract::{DownloadState, DownloadsQuery, PageAfter, RunState};
 use aula_cloud_store::activity::{Action, Actor, OnTask, record};
 use aula_cloud_store::downloads::{self, Options};
-use aula_cloud_store::projects::{Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{New, RunId, why};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskKind, ask};
@@ -131,7 +131,7 @@ impl Server {
     /// Asks for the MP4 file of `video` of the build `passed`: the download, and its newest run.
     pub async fn export(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         passed: &Passed,
         video: &SiteVideo,
         options: Options,

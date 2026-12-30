@@ -6,7 +6,7 @@ import type { ClipboardCapability, CloudInertiaCapability, TextsCapability } fro
 import { answerOf, ISSUE_VIEWS } from "./closed-issues.tsx";
 import type { Feedback } from "./feedback-item.tsx";
 import { FeedbackList } from "./feedback-list.tsx";
-import type { IssuesProps, ListedIssue } from "./generated/contract.ts";
+import type { IssuesProps, ListedIssue, Right } from "./generated/contract.ts";
 import { feedbackOf, useClosing } from "./issues.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
 import { PageControls } from "./page-controls.tsx";
@@ -33,6 +33,7 @@ export function ProjectIssues({
   org,
   address,
   archived,
+  rights,
   counts,
   issues,
 }: Pick<IssuesProps, "issues"> & {
@@ -41,8 +42,9 @@ export function ProjectIssues({
   readonly org: string;
   /** The project of the list. Null: the list has the open issues of all the projects. */
   readonly address: string | null | undefined;
-  /** The project is archived: nobody writes or closes an issue. */
+  /** The project is archived: nobody writes an issue. */
   readonly archived: boolean;
+  readonly rights: readonly Right[];
   /** The numbers of the choice between the open and the closed ones. Null: the list has only the open ones. */
   readonly counts?: Pick<IssuesProps, "open" | "closed"> | null | undefined;
 }) {
@@ -109,7 +111,7 @@ export function ProjectIssues({
             place: placeOf(issue, address != null),
             drafts: issue.state.kind === "open" ? issue.state.drafts : null,
             answers: issue.state.kind === "closed" ? [answerOf(issue.state.answer, issue.state.time, true)] : null,
-            menu: archived || issue.state.kind === "closed" ? null : menuOf(issue),
+            menu: !rights.includes("closeIssue") || issue.state.kind === "closed" ? null : menuOf(issue),
           }))}
         />
       )}

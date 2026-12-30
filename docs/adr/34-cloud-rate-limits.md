@@ -16,7 +16,7 @@ A person can start work that costs time or money: a build, or a sentence of a vo
 | --- | --- |
 | Builds in one hour | A push, a retry of a build |
 | Dollars for speech in one hour, one day and one week | A push, a retry of a build, a sentence of a voice that costs money |
-| Sentences in one hour | A sentence of a [narration URL](65-two-access-levels.md#a-narration-url), also of a voice of aula |
+| Sentences in one hour | A sentence of a [narration URL](65-the-roles-in-an-organization.md#a-narration-url), also of a voice of aula |
 | Git write tokens in one hour | A call of the MCP tool `remote` |
 | MCP tool calls in one hour | A call of an MCP tool |
 
@@ -34,7 +34,7 @@ They protect the computer and the speech servers: the builds at the same time, t
 
 ## The settings
 
-- **The limits of a person are settings in Postgres.** An [install admin](65-two-access-levels.md#an-install-admin) changes them in the Install Admin Panel, because they change often and need no restart. [The install page](../cloud/install.md#the-settings) has them, with their first values.
+- **The limits of a person are settings in Postgres.** An [install admin](65-the-roles-in-an-organization.md#an-install-admin) changes them in the Install Admin Panel, because they change often and need no restart. [The install page](../cloud/install.md#the-settings) has them, with their first values.
 - **Each server keeps the settings in its memory and reads them again each minute.** The server that saves a change uses it at once. A read of them gives all of the settings of one moment, so it never sees a part of a change. An MCP call reads them for its limit, and again in its tool. No server tells another one about a change.
 - **When two install admins save at the same time, the last one wins.** There is no lock.
 - **The limits of the install are in [the config file](76-built-in-settings-only-on-a-computer.md) of the git + build server**, because they depend on its computer.

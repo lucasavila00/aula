@@ -99,13 +99,13 @@ async fn the_people_by_their_email() {
     let all: Vec<_> = (11..22).map(|n| format!("person-{n}@example.com")).collect();
     people.finds_in_pages("person", &all, 10).await;
 
-    // A change of a level keeps the search, and shows the page with the person.
-    let set = json!({ "person": "person-21", "level": "admin", "q": "person" });
+    // A change of a role keeps the search, and shows the page with the person.
+    let set = json!({ "person": "person-21", "role": "admin", "q": "person" });
     let there = "/acme/people?cursor=10&q=person";
-    assert_eq!(install.act("people/level", set).await, (StatusCode::SEE_OTHER, json!(there)));
+    assert_eq!(install.act("people/role", set).await, (StatusCode::SEE_OTHER, json!(there)));
     let (_, props) = install.page(there).await;
     assert_eq!(props["people"]["start"], 10);
-    assert_eq!(props["people"]["items"][0]["level"], "admin");
+    assert_eq!(props["people"]["items"][0]["role"], "admin");
 }
 
 /// Each run of a build has a number, a subject, a branch and a person. A list of the organization has the project too.

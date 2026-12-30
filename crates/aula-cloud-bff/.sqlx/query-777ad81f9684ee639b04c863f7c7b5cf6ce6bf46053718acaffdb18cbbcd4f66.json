@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, level, has_words($2, email) AS \"found!\"\n               FROM members JOIN people ON people.id = person WHERE org = $1 ORDER BY email, id",
+  "query": "SELECT id, email, role AS \"role: RoleColumn\", role_at,\n                 (SELECT setters.email FROM people setters WHERE setters.id = role_by) AS role_by\n               FROM members JOIN people ON people.id = person\n               WHERE org = $1 AND has_words($2, email) ORDER BY email, id",
   "describe": {
     "columns": [
       {
@@ -27,19 +27,30 @@
       },
       {
         "ordinal": 2,
-        "name": "level",
+        "name": "role: RoleColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "members",
-            "name": "level"
+            "name": "role"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "found!",
-        "type_info": "Bool",
+        "name": "role_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "members",
+            "name": "role_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "role_by",
+        "type_info": "Text",
         "origin": "Expression"
       }
     ],
@@ -53,8 +64,9 @@
       false,
       false,
       false,
+      true,
       null
     ]
   },
-  "hash": "aee527a2b6838d6b42edcac87a3637ae10ba88f3555373952dc0373a9797ceae"
+  "hash": "777ad81f9684ee639b04c863f7c7b5cf6ce6bf46053718acaffdb18cbbcd4f66"
 }

@@ -1,5 +1,5 @@
 //! The install admins, and what the Install Admin Panel lists: the organizations, the people, and what the install admins did
-//! (`docs/adr/65-two-access-levels.md`). Each read takes the proof that the person is an admin.
+//! (`docs/adr/65-the-roles-in-an-organization.md`). Each read takes the proof that the person is an admin.
 //!
 //! The right opens the panel and nothing else. A [`Person`] does not have it, so no other code can read it.
 

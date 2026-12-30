@@ -2,45 +2,26 @@
 //!
 //! # Who gets an archived project
 //!
-//! Two functions give the project of an address from outside. Nothing else reads an address.
+//! [`Server::readable`] gives the project of an address from outside to a person, for a page, a tool and an action. An archived one is only for
+//! a [`Reader`] who can read it. [`Server::readable_projects`] is the same for a list, and [`Server::unarchived_projects`] is for the
+//! lists of an organization that have no archived one. An archived project takes no new work: `Project::takes_new_work`.
 //!
-//! | Function | Who calls it | An archived project |
-//! | --- | --- | --- |
-//! | [`Server::unarchived`] | A write, and a page for a stranger | Never. It gives an [`Unarchived`], and a function that writes takes only this type. |
-//! | [`Server::readable`] | A read for a person | Only when the [`Reader`] of the person can read it. |
-//!
-//! [`Server::unarchived_projects`] and [`Server::readable_projects`] are the same two for a list.
 //! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one organization.
 
 use aula_cloud_contract::Visibility;
 use aula_cloud_s2s_contract::MakeRepository;
 use aula_cloud_store::activity::{Action, Actor, record};
 use aula_cloud_store::orgs::OrgId;
-use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Address, Project, ProjectId};
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::levels::{Allowed, Reader};
+use crate::roles::{Allowed, Reader};
 use crate::server::Server;
 
-/// Why an address gives no project to a person.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Closed {
-    /// No project has the address, or the person cannot read the archived project that has it.
-    Missing,
-    /// The person reads the project, and nobody changes it.
-    Archived,
-}
-
-impl Closed {
-    /// The text for a person or an agent that asked for `address`.
-    pub fn why(self, address: &str) -> String {
-        match self {
-            Self::Missing => format!("there is no project {address}"),
-            Self::Archived => format!("the project {address} is archived"),
-        }
-    }
+/// The text for a person or an agent that asked for `address`, when they can read no project there.
+pub fn no_project(address: &str) -> String {
+    format!("there is no project {address}")
 }
 
 /// The text of the column `visibility`.
@@ -53,33 +34,17 @@ const fn column(visibility: Visibility) -> &'static str {
 }
 
 impl Server {
-    /// The project that `address` opens for a write. For a person who cannot read an archived project, it is
-    /// `Closed::Missing`: the answer of an address that opens nothing.
-    pub async fn unarchived(
-        &self,
-        address: &str,
-        reader: &Reader,
-    ) -> Result<Result<Unarchived<Project>, Closed>> {
-        Ok(match self.store.owner(reader.org(), address).await? {
-            Some(Owner::Open(project)) => Ok(project),
-            Some(Owner::Archived(_)) if reader.reads_archived() => Err(Closed::Archived),
-            Some(Owner::Archived(_)) | None => Err(Closed::Missing),
-        })
-    }
-
     /// The project that `address` opens, when `reader` can read it.
     pub async fn readable(&self, address: &str, reader: &Reader) -> Result<Option<Project>> {
-        Ok(match self.store.owner(reader.org(), address).await? {
-            Some(Owner::Open(project)) => Some(project.into_inner()),
-            Some(Owner::Archived(project)) => reader.reads_archived().then_some(project),
-            None => None,
-        })
+        let project = self.store.project_at(reader.org(), address).await?;
+        Ok(project.filter(|project| project.archived.is_none() || reader.reads_archived()))
     }
 
     /// The projects of `org` that are not archived, in the order of their main addresses.
-    pub async fn unarchived_projects(&self, org: &OrgId) -> Result<Vec<Unarchived<Project>>> {
-        let projects = self.store.projects(org).await?.into_iter();
-        Ok(projects.filter_map(|project| Owner::of(project).open()).collect())
+    pub async fn unarchived_projects(&self, org: &OrgId) -> Result<Vec<Project>> {
+        let mut projects = self.store.projects(org).await?;
+        projects.retain(|project| project.archived.is_none());
+        Ok(projects)
     }
 
     /// The projects that `reader` can read, in the order of their main addresses. The archived ones are last.
@@ -156,10 +121,10 @@ impl Server {
     /// stay. `false` when `address` has another project: nothing changes then.
     pub async fn rename_project(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         name: &str,
         address: &Address,
-        person: &PersonId,
+        by: &Allowed,
     ) -> Result<bool, Failure> {
         let id = &project.id;
         let mut change = self.store.database.begin().await?;
@@ -200,7 +165,7 @@ impl Server {
         if was != name {
             let action =
                 Action::ProjectRenamed { project: project(), was, became: name.to_owned() };
-            record(&mut change, Actor::web(person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         if was_at != address.as_str() {
             let action = Action::ProjectAddressChanged {
@@ -209,7 +174,7 @@ impl Server {
                 was: was_at,
                 became: address.to_string(),
             };
-            record(&mut change, Actor::web(person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(true)
@@ -218,7 +183,7 @@ impl Server {
     /// Sets who can watch the published videos of a project.
     pub async fn set_visibility(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         visibility: Visibility,
         by: &Allowed,
     ) -> Result<(), Failure> {
@@ -231,7 +196,7 @@ impl Server {
              WHERE id = $2 AND visibility <> $1 RETURNING name",
             became,
             id.key(),
-            by.person.key(),
+            by.person.id.key(),
         )
         .fetch_optional(&mut *change)
         .await?;
@@ -239,24 +204,20 @@ impl Server {
             let project = id.key().to_owned();
             let action =
                 Action::ProjectVisibilityChanged { project, name: changed.name, visibility };
-            record(&mut change, Actor::web(&by.person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(())
     }
 
     /// Archives a project.
-    pub async fn archive(
-        &self,
-        project: &Unarchived<Project>,
-        by: &Allowed,
-    ) -> Result<(), Failure> {
+    pub async fn archive(&self, project: &Project, by: &Allowed) -> Result<(), Failure> {
         let id = &project.id;
         let mut change = self.store.database.begin().await?;
         let archived = sqlx::query!(
             "UPDATE projects SET archived_by = $1, archived_at = now()
              WHERE id = $2 AND archived_at IS NULL RETURNING name",
-            by.person.key(),
+            by.person.id.key(),
             id.key(),
         )
         .fetch_optional(&mut *change)
@@ -264,7 +225,7 @@ impl Server {
         if let Some(archived) = archived {
             let action =
                 Action::ProjectArchived { project: id.key().to_owned(), name: archived.name };
-            record(&mut change, Actor::web(&by.person), &action).await?;
+            record(&mut change, by.in_web_app(), &action).await?;
         }
         change.commit().await?;
         Ok(())

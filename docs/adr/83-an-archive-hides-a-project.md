@@ -17,7 +17,7 @@ A project that is finished must go out of the way. Nobody must lose it, and nobo
 | A new comment | **New comment** on a draft, and an answer |
 | A change of the settings of the project | Its name, its address, who watches it |
 
-**All the rest works** for an organization admin and the owner, with the rights of [their role](65-two-access-levels.md). Examples: stop or retry a run, publish or close a draft, close an issue, download, clone.
+**All the rest works** for an organization admin and the owner, with the rights of [their role](65-the-roles-in-an-organization.md). Examples: stop or retry a run, publish or close a draft, close an issue, download, clone.
 
 A push from before the archive builds and deploys as usual, also when its run starts after the archive.
 

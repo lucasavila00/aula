@@ -58,6 +58,7 @@ One row for each [organization](../cloud/install.md#the-organizations). A row is
 | --- | --- | --- | --- |
 | `id` | `TEXT`, primary key | No | A UUID. It never changes. |
 | `name` | `TEXT` | No | The name that people read. |
+| `auto_join` | `TEXT` | Yes | The role that each person gets at the sign-in when they are not a member: `reader`, `writer` or `admin`. Null: nobody joins in this way. It counts only when the install has `can_auto_join`. |
 
 A project is in one organization. These tables have the organization too: `project_addresses`, `link_ids`, `activity` and `speech_calls`. Each other row has the organization of its project. A foreign key on the project and the organization together makes a row with the organization of another project impossible.
 
@@ -75,7 +76,7 @@ The unique index `org_addresses_main` has `org` where `main` is true: an organiz
 
 ### `people`
 
-One row for each account. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their level, issues, comments and activity. Two accounts can have the same email, and nothing joins them.
+One row for each account. A row is never deleted. Only this table has an email: each other table has the id of the person. So a person whose email changes at the identity provider keeps their role, issues, comments and activity. Two accounts can have the same email, and nothing joins them.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -99,15 +100,15 @@ The primary key is (`issuer`, `subject`).
 
 ### `members`
 
-One row for each person in an organization. A sign-in makes it for the organization of `seedOrg` of the config (its admin), and for the one of the setting **New people join** (each person). The person who makes an organization gets one with the level `admin`.
+One row for each person in an organization. The person who makes an organization gets the role `owner`. A sign-in makes a row for each organization with `auto_join`, when the install has `can_auto_join`.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `org` | `TEXT`, foreign key of `orgs` | No | The organization. |
 | `person` | `TEXT`, foreign key of `people` | No | The account. |
-| `level` | `TEXT` | No | `write` or `admin` ([ADR 65](../adr/65-two-access-levels.md)). It does not count for the person of `seedOrg.orgAdminEmail`, who is always an admin of that organization. |
-| `level_by` | `TEXT`, foreign key of `people` | Yes | The admin who set the level. It is null when nobody changed the level. |
-| `level_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the level. |
+| `role` | `TEXT` | No | `reader`, `writer`, `admin` or `owner` ([ADR 65](../adr/65-the-roles-in-an-organization.md)). A unique index permits one `owner` in an organization. |
+| `role_by` | `TEXT`, foreign key of `people` | Yes | The person who set the role. It is null when nobody changed the role. |
+| `role_at` | `TIMESTAMPTZ` | Yes | The time of that change. It is null when nobody changed the role. |
 
 The primary key is (`org`, `person`).
 
@@ -157,7 +158,7 @@ The unique index `project_addresses_main` has `project` where `main` is 1: a pro
 
 ### `activity`
 
-One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an organization admin sees a row with no `project`. It shows the same action many times in a row on one day as one row.
+One row for each action of a person or an agent: a push, a publish, a rename and so on. The page **Activity** lists the rows of the signed-in person and their agent, or those of all the people, newest first. Only an organization admin sees the rows of the narration URLs. It shows the same action many times in a row on one day as one row.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
@@ -167,7 +168,7 @@ One row for each action of a person or an agent: a push, a publish, a rename and
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `platform` | `TEXT` | No | `web`: the person did it on a page. `mcp`: their agent did it with a tool. A push is `mcp`: its token comes from the tool `remote`. |
 | `action` | `JSONB` | No | An [`Action`](../../crates/aula-cloud-store/src/activity.rs), serde JSON, with the names of the time of the action. |
-| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a narration URL that was made or expired. Only old rows have these actions. |
+| `project` | `TEXT`, foreign key of `projects` with `org` | Yes | The project of the action. Postgres takes it from `action`. It is null for an action of no project: a new name (`orgRenamed`) or a new address (`orgAddressChanged`) of the organization, and a narration URL that was made or expired. Only old rows have the two actions of a narration URL. |
 
 A kind and its fields are never removed, because rows have them, and a new name of one needs a migration of the rows. An action that needs other data gets a new kind, such as `projectRenamedV2`.
 
@@ -442,7 +443,7 @@ One row: [the settings](../cloud/install.md#the-settings) that an install admin 
 | `max_file_megabytes` | `INTEGER` | No | The largest file in a push, in megabytes of 1,000,000 bytes. |
 | `max_project_media_megabytes` | `INTEGER` | No | The clips and the pictures of all the videos of a project together, in the same unit. |
 | `can_create_orgs` | `BOOLEAN` | No | Whether people can make organizations. |
-| `auto_join_org` | `TEXT`, foreign key of `orgs` | Yes | The organization that each person joins at the sign-in. Null: none. |
+| `can_auto_join` | `BOOLEAN` | No | Whether `auto_join` of the [organizations](#orgs) works. |
 | `agent_setups` | `TEXT[]` | No | The ways to connect an agent, in the order of the web app: `claude` and `claudeTeam`, one or more. |
 
 ### `install_activity`
@@ -482,7 +483,7 @@ The starts of the hourly limits. The next start of a person deletes their rows t
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
-| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. `sentence`: a sentence of a [narration URL](../adr/65-two-access-levels.md#a-narration-url). |
+| `kind` | `TEXT` | No | `tool`: an MCP tool call. `token`: a call of the tool `remote`, which makes a git token. `sentence`: a sentence of a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url). |
 | `person` | `TEXT`, foreign key of `people` | No | The person. |
 | `at` | `TIMESTAMPTZ` | No | The time. |
 

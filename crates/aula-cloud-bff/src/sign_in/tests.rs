@@ -1,9 +1,9 @@
 //! Each key of a sign-in, with each answer of the issuer. The refresh tokens of this issuer work one time.
 
+use aula_cloud_contract::Right;
 use std::time::Duration;
 
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::projects::Owner;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use chrono::{DateTime, Utc};
@@ -132,13 +132,8 @@ impl Keys {
         let client = register(server).await;
         let (access, refresh) = chat(server, &client).await;
         let mcp = newest(server).await;
-        let finance = server
-            .store
-            .owner(&server.acme().await, "finance")
-            .await
-            .unwrap()
-            .and_then(Owner::open)
-            .unwrap();
+        let finance =
+            server.store.project_at(&server.acme().await, "finance").await.unwrap().unwrap();
         let site = sqlx::query_scalar("SELECT site FROM builds");
         let site: String = site.fetch_one(&server.store.database).await.unwrap();
         Self {
@@ -146,12 +141,17 @@ impl Keys {
             session,
             card: path_of(&card_url(server, &server.member_of(mcp).await, &site, PICTURE).unwrap()),
             speech: path_of(
-                &narration_url(server, &server.member_of(mcp).await, Utc::now() + SPEECH).unwrap(),
+                &narration_url(
+                    server,
+                    &server.allowed(mcp, Right::UseNarrationUrl).await,
+                    Utc::now() + SPEECH,
+                )
+                .unwrap(),
             ),
             client,
             access,
             refresh,
-            git: server.git_token(&finance, mcp).await.unwrap(),
+            git: server.git_token(&server.allowed(mcp, Right::Push).await, &finance).await.unwrap(),
             site,
         }
     }
@@ -653,7 +653,7 @@ async fn two_tabs_sign_in_at_the_same_time_and_an_action_goes_back_to_its_page()
     }
 }
 
-/// The email of Ana changes at the issuer: her level, her actions and her code mode stay.
+/// The email of Ana changes at the issuer: her role, her actions and her code mode stay.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let issuer = Provider::start().await;
@@ -675,7 +675,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let session = browser(server, "").await;
     let (person, one) = bar(&session).await;
     assert_eq!((&person, &one["user"]), (&json!("ana@example.com"), &json!("ana@example.com")));
-    assert_eq!(one["level"], "admin");
+    assert_eq!(one["orgSettings"], true);
     // Only a sign-in has a new time of the last sign-in: a request and a question to the issuer do not.
     let last = async || {
         let last = "SELECT signed_in_at FROM people";
@@ -685,7 +685,6 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     let first = last().await;
     server.set_code_mode(&ana(), true).await.unwrap();
 
-    // The forced admin is an email, and not a person: Ana now has the level of her row.
     *issuer.email.lock().unwrap() = Some("ana.maria@example.com");
     let session = browser(server, "").await;
     let (person, two) = bar(&session).await;
@@ -693,7 +692,7 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
     assert!(second > first);
     let new = json!("ana.maria@example.com");
     assert_eq!((&person, &two["user"]), (&new, &new));
-    assert_eq!((&two["level"], &two["codeMode"]), (&json!("write"), &json!(true)));
+    assert_eq!((&two["orgSettings"], &two["codeMode"]), (&json!(true), &json!(true)));
     assert_eq!(count(server, "people").await, 1);
 
     // The question of each hour brings the new email too. With none, the old one stays.

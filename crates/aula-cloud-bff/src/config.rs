@@ -4,7 +4,6 @@ use std::path::Path;
 
 use aula_cloud_store::bucket::Place;
 use aula_cloud_store::config::{self, Elsewhere, ON_THE_PAGE, Origin, Secrets, necessary};
-use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_contract::NarrationLanguage;
 use serde::de::Error as _;
@@ -54,8 +53,6 @@ pub struct Config {
     /// The emails of the install admins, in lower case: one or more.
     #[serde(deserialize_with = "one_or_more")]
     pub install_admins: Vec<String>,
-    /// The organization that the server makes at its start.
-    pub seed_org: Seed,
     /// The URL of the git + build server.
     pub git_build_url: Url,
     /// The origin of aula's CDN.
@@ -71,24 +68,11 @@ pub struct Config {
     pub token_signing_secret: String,
 }
 
-/// An organization that the server makes at its start.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Seed {
-    /// Another address makes another organization.
-    pub address: OrgAddress,
-    /// What people read. The server writes it at each start.
-    pub name: String,
-    /// The email of the person who is always an admin of it, in lower case.
-    pub org_admin_email: String,
-}
-
 impl Config {
     /// The config of the file at `path`, and of the variables that `variable` gives.
     pub fn read(path: &Path, variable: impl Fn(&str) -> Option<String>) -> Result<Self, Failure> {
         let mut config: Self = config::read(path, &[OF_GIT_BUILD, ON_THE_PAGE])?;
-        let org_admin = &mut config.seed_org.org_admin_email;
-        for email in config.install_admins.iter_mut().chain([org_admin]) {
+        for email in &mut config.install_admins {
             *email = email.to_lowercase();
         }
         Ok(Self {
@@ -169,30 +153,18 @@ mod tests {
             fs::write(&config, file.replace(from, to)).unwrap();
             Config::read(&config, |_| Some(LONG.to_owned()))
         };
-        let seed = set("ana@example.com", "Ana@Example.com").ok().unwrap().seed_org;
-        assert_eq!(seed.org_admin_email, "ana@example.com");
         let admins = r#"["maria@example.com"]"#;
         let read = set(admins, r#"["Maria@Example.com", "ANA@example.com"]"#).ok().unwrap();
         assert_eq!(read.install_admins, ["maria@example.com", "ana@example.com"]);
 
-        // The two are required. An address cannot be the first part of a path of the app.
         for (from, to, why) in [
-            (r#""orgAdminEmail":"#, r#""adminEmail":"#, "unknown field `adminEmail`"),
-            (r#""orgAdminEmail": "ana@example.com","#, "", "missing field `orgAdminEmail`"),
             (r#""installAdmins": ["maria@example.com"],"#, "", "missing field `installAdmins`"),
             (admins, "[]", "installAdmins is empty: write one email or more"),
-            (r#""address": "acme""#, r#""address": "mcp""#, "uses the address mcp itself"),
-            (r#""address": "acme""#, r#""address": "A b""#, "address"),
         ] {
             let error = set(from, to).err().unwrap().to_string();
             assert!(error.contains(config.to_str().unwrap()), "{error}");
             assert!(error.contains(why), "{to}: {error}");
         }
-        let mut all: Value = aula_contract::settings_file::read(&file).unwrap();
-        all.as_object_mut().unwrap().remove("seedOrg");
-        fs::write(&config, all.to_string()).unwrap();
-        let error = Config::read(&config, |_| Some(LONG.to_owned())).err().unwrap().to_string();
-        assert!(error.contains("missing field `seedOrg`"), "{error}");
     }
 
     /// The names of the settings of `all` that `other` does not have.

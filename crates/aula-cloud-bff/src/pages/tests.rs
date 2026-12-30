@@ -1,5 +1,6 @@
 //! The pages and the actions of an install, with no build.
 
+use aula_cloud_contract::Right;
 use std::fs;
 use std::future::ready;
 use std::iter;
@@ -12,7 +13,7 @@ use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_s2s_contract::{CommitId, OneCommit, RepositoryId};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived, lock};
+use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
@@ -34,7 +35,7 @@ use url::Url;
 use crate::builds::tests::support::{SOON, until};
 use crate::builds::tests::{ended, git_config, git_limits, limits, origin, run_of, secrets};
 use crate::config::Config;
-use crate::orgs::tests::{CARL, MARIA, seed};
+use crate::orgs::tests::{CARL, MARIA};
 use crate::server::{Server, router};
 use crate::stores::bucket::{TestBucket, place};
 use crate::stores::database::Databases;
@@ -104,7 +105,6 @@ fn config(database_url: Url, bucket: &TestBucket, git_build_url: Url) -> Config 
         oidc_client_id: "aula".to_owned(),
         client_secret: "secret".to_owned(),
         install_admins: vec![MARIA.to_owned(), CARL.to_owned()],
-        seed_org: seed(),
         token_signing_secret: "the signing secret of the tests!".to_owned(),
         video_language: NarrationLanguage::En,
         database_url,
@@ -147,11 +147,25 @@ impl Install {
         Self::with_config(|_| (), change).await
     }
 
+    /// A new install: it has no organization. Ana signed in.
+    async fn with_no_org(change: impl FnOnce(&mut Settings)) -> Self {
+        let install = Self::start(|_| (), change).await;
+        install.sign_in("ana").await;
+        install
+    }
+
     /// An install whose config `of_file` changed, and whose settings `change` changed.
     pub async fn with_config(
         of_file: impl FnOnce(&mut Config),
         change: impl FnOnce(&mut Settings),
     ) -> Self {
+        let install = Self::start(of_file, change).await;
+        install.server.add_acme(ANA).await;
+        install.sign_in("ana").await;
+        install
+    }
+
+    async fn start(of_file: impl FnOnce(&mut Config), change: impl FnOnce(&mut Settings)) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
         fs::create_dir(folder.path().join("work")).unwrap();
@@ -164,7 +178,7 @@ impl Install {
         of_file(&mut config);
         let server = Server::open(config, web_app(folder.path(), OF_AULA)).await.unwrap();
         server
-            .starts_with(|settings| {
+            .sets(|settings| {
                 limits(10)(settings);
                 settings.mcp_tool_calls_per_person_per_hour = NonZeroU32::MIN;
                 change(settings);
@@ -196,7 +210,6 @@ impl Install {
                   ALTER TABLE tasks ALTER COLUMN id RESTART WITH 800000001",
             )
             .await;
-        install.sign_in("ana").await;
         install
     }
 
@@ -242,14 +255,8 @@ impl Install {
         self.project(address).await.id.clone()
     }
 
-    async fn project(&self, address: &str) -> Unarchived<Project> {
-        self.server
-            .store
-            .owner(&self.server.acme().await, address)
-            .await
-            .unwrap()
-            .and_then(Owner::open)
-            .unwrap()
+    async fn project(&self, address: &str) -> Project {
+        self.server.store.project_at(&self.server.acme().await, address).await.unwrap().unwrap()
     }
 
     /// Makes the project `finance`, with a clone: its repository.
@@ -1200,7 +1207,7 @@ async fn a_draft_fixes_an_issue_and_removes_the_paragraph_of_another() {
     // while the draft is published is refused.
     let database = &install.server.store.database;
     let mut held = database.begin().await.unwrap();
-    assert!(lock(&mut held, &install.id("finance").await).await.unwrap().is_some());
+    lock(&mut held, &install.id("finance").await).await.unwrap();
     let waiting = async |count: i64| {
         let sql = "SELECT COUNT(*) FROM pg_stat_activity
                    WHERE datname = current_database() AND wait_event_type = 'Lock'";
@@ -1368,7 +1375,8 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     let write = async |comment: &Value, text: &str, does: Value| {
         let body = json!({ "address": "finance", "branch": "ana/homework", "comment": comment,
             "text": text, "does": does, "back": draft_page("ana/homework") });
-        install.act("comment/answer", body).await
+        let action = if does.is_null() { "comment/answer" } else { "comment/change" };
+        install.act(action, body).await
     };
     let publish = async |branch: &str, commit: &str| {
         let body = json!({ "address": "finance", "branch": branch, "commit": commit });
@@ -1890,10 +1898,10 @@ async fn an_agent_archives_only_the_comments_that_it_wrote() {
     start("Too fast.").await;
     let shown = comments().await;
     let (of_ana, answered) = (id(&shown[1]), id(&shown[2]));
-    write("comment/answer", json!({ "comment": answered, "does": null })).await;
+    write("comment/answer", json!({ "comment": answered })).await;
     for one in [&of_ana, &answered] {
         assert_eq!(archive("ana", one).await, not_own(one));
-        write("comment/answer", json!({ "comment": one, "does": "close" })).await;
+        write("comment/change", json!({ "comment": one, "does": "close" })).await;
     }
     let why = "archive refused: the project has no issue and no comment 3f2a91c4: give an id that issues or comments gives";
     assert_eq!(archive("ana", "3f2a91c4").await, why);
@@ -1919,8 +1927,9 @@ async fn an_agent_archives_only_the_comments_that_it_wrote() {
     let why = format!("archive refused: the comment {mistake} is archived already");
     assert_eq!(archive("ana", &mistake).await, why);
     let why = "its agent took it back: nobody writes in it".to_owned();
-    for does in [json!(null), json!("close"), json!("open")] {
-        let (_, page) = write("comment/answer", json!({ "comment": mistake, "does": does })).await;
+    for (action, does) in [("answer", None), ("change", Some("close")), ("change", Some("open"))] {
+        let body = json!({ "comment": mistake, "does": does });
+        let (_, page) = write(&format!("comment/{action}"), body).await;
         assert_eq!(page["props"]["errors"]["text"], why);
     }
     let more = json!({ "branch": "ana/homework", "comment": mistake, "text": "Hello" });
@@ -2261,14 +2270,14 @@ async fn the_actions_of_a_project() {
     let answer = install.act("draft/close", draft(json!({ "commit": second }))).await;
     assert_eq!(answer, (SEE, json!("/acme/projects/finance/drafts")));
     let (_, props) = install.page(link).await;
-    assert_eq!((&props["state"], &props["takesComment"]), (&json!("closed"), &json!(false)));
+    assert_eq!(props["state"], "closed");
 
     // The code mode of the person.
     let on = json!({ "codeMode": true, "back": "/" });
     assert_eq!(install.act("code-mode", on).await, (SEE, json!("/")));
     assert_eq!(install.page("/acme").await.1["bar"]["codeMode"], true);
 
-    // Nobody changes an archived project, and it keeps its address. `archived.rs` has who reads it.
+    // An archived project keeps its address. `archived.rs` has who reads it, and what it refuses.
     let answer = install.act("project/archive", json!({ "address": "finance" })).await;
     assert_eq!(answer, (SEE, json!("/acme")));
     let archived = &install.page("/acme").await.1["projects"][0]["archived"];
@@ -2277,7 +2286,7 @@ async fn the_actions_of_a_project() {
     let errors = json!({ "address": "An archived project has this address. Change it." });
     assert_eq!(page["props"]["errors"], errors);
     let renamed = install.act("draft/rename", draft(json!({ "name": "Bonds" }))).await;
-    assert_eq!(renamed.0, StatusCode::FORBIDDEN);
+    assert_eq!(renamed.0, SEE);
 }
 
 /// Each address of a project opens it, and the app writes only the main one. The id is nowhere.
@@ -2416,7 +2425,7 @@ async fn an_address_has_one_project() {
     assert!(install.create("one").await && install.create("two").await);
     let (one, two) = (install.project("one").await, install.project("two").await);
     let new = Address::parse("new").unwrap();
-    let person = ana();
+    let person = install.server.allowed(1, Right::RenameProject).await;
     let renamed = tokio::join!(
         install.server.rename_project(&one, "One", &new, &person),
         install.server.rename_project(&two, "Two", &new, &person),
@@ -2702,46 +2711,49 @@ async fn the_health_of_the_server() {
     assert_eq!(health("10.1.2.3:8787").await, StatusCode::SERVICE_UNAVAILABLE);
 }
 
-/// Ana is the forced admin. Bruno signed in with the level `write`, and his browser stays the same.
+/// Ana is the owner. Bruno signed in as a writer, and his browser stays the same.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_admin_archives_a_project_and_changes_a_level() {
+async fn an_admin_archives_a_project_and_changes_a_role() {
     let install = Install::new().await;
     for address in ["finance", "money"] {
         assert!(install.create(address).await);
     }
     install.agent().await;
     install.sign_in("bruno").await;
-    let ana = |last: bool| json!({ "id": "ana", "email": ANA, "level": "admin", "forced": true, "lastAdmin": last, "levelSet": null });
-    let bruno = |level: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "level": level, "forced": false, "lastAdmin": false, "levelSet": set });
-    let set = |person: &str, level: &str| json!({ "person": person, "level": level });
+    let ana = json!({ "id": "ana", "email": ANA, "role": "owner", "roleSet": null });
+    let bruno = |role: &str, set: &Value| json!({ "id": "bruno", "email": BRUNO, "role": role, "roleSet": set });
+    let set = |person: &str, role: &str| json!({ "person": person, "role": role });
     let refused = |(status, page): (StatusCode, Value), why: &str| {
         assert_eq!((status, &page["props"]["message"]), (StatusCode::FORBIDDEN, &json!(why)));
     };
 
     // Only an admin sees the people.
     let (_, props) = install.page("/acme/people").await;
-    assert_eq!(props["people"]["items"], json!([ana(true), bruno("write", &json!(null))]));
-    let no_people = "Only an organization admin can see the people and change a level.";
+    assert_eq!(props["people"]["items"], json!([ana, bruno("writer", &json!(null))]));
+    let no_people = "The role Admin is necessary to see the people and change a role. An organization admin can give it.";
     let (component, props) = install.page_of("bruno", "/acme/people").await;
     let said = (&*component, &props["status"], &props["message"]);
     assert_eq!(said, ("Error", &json!(403), &json!(no_people)));
-    refused(install.act_of("bruno", "people/level", set("bruno", "admin")).await, no_people);
-    let no_archive = "Only an organization admin can archive a project.";
+    refused(install.act_of("bruno", "people/role", set("bruno", "admin")).await, no_people);
+    let no_archive =
+        "The role Admin is necessary to archive a project. An organization admin can give it.";
     let finance = json!({ "address": "finance" });
     refused(install.act_of("bruno", "project/archive", finance.clone()).await, no_archive);
 
-    // Nobody changes the level of the forced admin.
-    let forced = "The server sets the level of this person (orgAdminEmail).";
-    refused(install.act("people/level", set("ana", "write")).await, forced);
-    assert_eq!(install.act("people/level", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
+    // Nobody changes the role of the owner, and nobody gives it.
+    let one = "Only a transfer of the organization changes its owner.";
+    for (person, role) in [("ana", "writer"), ("ana", "owner"), ("bruno", "owner")] {
+        refused(install.act("people/role", set(person, role)).await, one);
+    }
+    assert_eq!(install.act("people/role", set("carla", "admin")).await.0, StatusCode::NOT_FOUND);
 
     // A change works at the next request of the person.
-    let done = install.act("people/level", set("bruno", "admin")).await;
+    let done = install.act("people/role", set("bruno", "admin")).await;
     assert_eq!(done, (StatusCode::SEE_OTHER, json!("/acme/people")));
     let (_, props) = install.page("/acme/people").await;
     let items = &props["people"]["items"];
-    assert_eq!(items[1]["levelSet"]["person"], ANA);
-    assert_eq!(*items, json!([ana(false), bruno("admin", &items[1]["levelSet"])]));
+    assert_eq!(items[1]["roleSet"]["person"], ANA);
+    assert_eq!(*items, json!([ana, bruno("admin", &items[1]["roleSet"])]));
     let archived = install.act_of("bruno", "project/archive", finance).await;
     assert_eq!(archived, (StatusCode::SEE_OTHER, json!("/acme")));
     let (_, home) = install.page("/acme").await;
@@ -2755,17 +2767,16 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     let list = install.tool("list", json!({})).await;
     let list = list["content"][0]["text"].as_str().unwrap();
     let at = archived["time"].as_str().unwrap();
-    let line = format!(
-        "only to read: finance (acme/finance), archived by {BRUNO} at {at}: no version yet"
-    );
+    let line =
+        format!("ARCHIVED: finance (acme/finance), archived by {BRUNO} at {at}: no version yet");
     assert!(list.contains(&line), "{list}");
 
-    // An admin who takes their own level away goes to the page Projects.
-    let gone = install.act_of("bruno", "people/level", set("bruno", "write")).await;
+    // An admin who takes their own role away goes to the page Projects.
+    let gone = install.act_of("bruno", "people/role", set("bruno", "writer")).await;
     assert_eq!(gone, (StatusCode::SEE_OTHER, json!("/acme")));
     let (_, props) = install.page("/acme/people").await;
     let row = &props["people"]["items"][1];
-    assert_eq!((&row["level"], &row["levelSet"]["person"]), (&json!("write"), &json!(BRUNO)));
+    assert_eq!((&row["role"], &row["roleSet"]["person"]), (&json!("writer"), &json!(BRUNO)));
     let money = json!({ "address": "money" });
     refused(install.act_of("bruno", "project/archive", money).await, no_archive);
 
@@ -2773,12 +2784,12 @@ async fn an_admin_archives_a_project_and_changes_a_level() {
     for at in 0..9 {
         install.sign_in(&format!("person-{at}")).await;
     }
-    let done = install.act("people/level", set("person-8", "admin")).await;
+    let done = install.act("people/role", set("person-8", "admin")).await;
     assert_eq!(done, (StatusCode::SEE_OTHER, json!("/acme/people?cursor=10")));
     let (_, page) = install.page("/acme/people?cursor=10").await;
     let people = &page["people"];
     assert_eq!((&people["start"], &people["total"]), (&json!(10), &json!(11)));
-    assert_eq!(people["items"][0]["level"], "admin");
+    assert_eq!(people["items"][0]["role"], "admin");
 }
 
 /// `git commit --amend` and `git rebase` keep the date of the commit, and a person can get a new email.

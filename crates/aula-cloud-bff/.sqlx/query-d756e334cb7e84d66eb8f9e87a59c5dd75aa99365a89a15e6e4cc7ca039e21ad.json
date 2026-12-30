@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE members SET role = $1, role_by = $3, role_at = now()\n             WHERE org = $4 AND person = $2 AND role NOT IN ($1, 'owner')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d756e334cb7e84d66eb8f9e87a59c5dd75aa99365a89a15e6e4cc7ca039e21ad"
+}

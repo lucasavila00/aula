@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT projects.id AS \"id: ProjectId\", org.address AS \"org: OrgAddress\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN org_addresses org ON org.org = projects.org AND org.main\n                 JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = $1 AND archived_at IS NULL",
+  "query": "SELECT projects.id AS \"id: ProjectId\", org.address AS \"org: OrgAddress\", main.address AS \"address: Address\", projects.name,\n                 projects.visibility AS \"visibility: VisibilityColumn\", archived_at, visibility_at,\n                 (SELECT email FROM people WHERE people.id = archived_by) AS archived_by,\n                 (SELECT email FROM people WHERE people.id = visibility_by) AS visibility_by\n               FROM projects JOIN org_addresses org ON org.org = projects.org AND org.main\n                 JOIN project_addresses main ON main.project = projects.id AND main.main WHERE projects.id = $1 FOR NO KEY UPDATE OF projects",
   "describe": {
     "columns": [
       {
@@ -110,5 +110,5 @@
       null
     ]
   },
-  "hash": "f3a0112ca460c54e4a757fc51ee0fdb3a487bc3e67c344ee94b91f4c0f6d875f"
+  "hash": "5712c5ebfe9dcf7df17e84cfa306ec98893233d0b0d3d1e6779c5560021d6591"
 }

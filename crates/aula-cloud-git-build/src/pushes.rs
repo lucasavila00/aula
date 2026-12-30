@@ -50,7 +50,7 @@ impl GitBuild {
     }
 
     /// Does what follows a branch that moved in git: writes its rows (`copy_from_git`), and then starts the
-    /// first build of a draft. An archived project gets the rows and no build.
+    /// first build of a draft.
     pub async fn follow(
         &self,
         project: &ProjectId,
@@ -70,10 +70,8 @@ impl GitBuild {
             }
             Copied::Draft(draft) => draft,
         };
-        let started = match self.store.unarchived_now(project).await? {
-            Some(project) => self.first_build(&project, &draft, by).await?,
-            None => Ok(None),
-        };
+        let project = self.store.project(project).await?;
+        let started = self.first_build(&project, &draft, by).await?;
         let (started, waits) =
             started.map_or_else(|why| (None, Some(why.to_owned())), |run| (run, None));
         Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
@@ -91,10 +89,7 @@ impl GitBuild {
         else {
             return Ok(Vec::new());
         };
-        // It was archived after the push.
-        let Some(project) = self.store.unarchived_now(&project).await? else {
-            return Ok(Vec::new());
-        };
+        let project = self.store.project(&project).await?;
         let mut lines = Vec::new();
         if let Some((build, run)) = started {
             let next = self.store.next_call(&project, &build, run).await?;

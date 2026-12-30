@@ -1,4 +1,4 @@
-// The pages of an archived project, as an admin sees them: with the mark Archived and no control that writes. The home page
+// The pages of an archived project, as an admin sees them: with the mark Archived, and with no New comment, no Answer and no Settings. The home page
 // with archived projects is in list-head.stories.tsx.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { userEvent, within } from "storybook/test";
@@ -37,11 +37,9 @@ export const ProjectPage: Story = {
     />
   ),
 };
-/** The comments of a draft that was open: the page has no Publish, and nobody comments or answers. */
+/** The comments of an open draft: nobody comments or answers, and a person can publish the draft. */
 export const DraftPage: Story = {
-  render: () => (
-    <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), takesComment: false, ...bag }} />
-  ),
+  render: () => <PageStory component={Branch} name="Branch" props={{ ...archived(draftInReview), ...bag }} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("tab", { name: /^Comments/ }));
   },
@@ -52,7 +50,7 @@ export const VideoOfProject: Story = {
     <VideoPage of={(frame) => ({ ...archived(video(frame)), share: null })} mode={modeOf(globals)} />
   ),
 };
-/** A video of a draft that was open: the bar has the state of the draft, and no Review and publish. */
+/** A video of an open draft. */
 export const VideoOfDraft: Story = {
   render: (_, { globals }) => <VideoPage of={(frame) => archived(videoOfDraft(frame))} mode={modeOf(globals)} />,
 };

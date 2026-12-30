@@ -134,7 +134,7 @@ Only the git + build server of aula-cloud asks the servers of `speechServers`. I
 | Who asks | The URL of the speech server |
 | --- | --- |
 | A build of aula-cloud | An address of the git + build server. It has a secret that works until the end of the build. |
-| A person with a [narration URL](../adr/65-two-access-levels.md#a-narration-url) | `<app>/<org address>/speech/<token>`. The token is the access, for one hour. The request has no cookie, but the person must still be signed in and a member of the organization. |
+| A person with a [narration URL](../adr/65-the-roles-in-an-organization.md#a-narration-url) | `<app>/<org address>/speech/<token>`. The token is the access, for one hour. The request has no cookie, but the person must still be signed in and a [writer](../adr/65-the-roles-in-an-organization.md) of the organization. |
 
 - Its list has every voice of the install: [the voices of aula](#the-voices-of-aula) first, and then those of the servers, in the order of the names of the servers. It asks for a sentence only the server of the voice.
 - When a server gives no correct list, aula-cloud uses the last list of that server, and the log has the reason. The last lists are only in memory: when there is none, for example after a start, the answer to `GET /voices` is `502`. It is also `502` when two servers have a voice with the same `id`, or when a server has a voice of the family `aula`. The text names the servers.
@@ -155,6 +155,7 @@ A narration URL that does not work gives one of these answers. The text is for a
 | Status | Text |
 | --- | --- |
 | `410` | This narration URL has ended. Make a new one with make_narration_url. |
+| `410` | The role Writer is necessary to use a narration URL. An organization admin can give it. |
 | `404` | aula-cloud does not know this narration URL. Make a new one with make_narration_url. |
 
 ### The voices of aula

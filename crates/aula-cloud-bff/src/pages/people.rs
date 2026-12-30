@@ -1,12 +1,12 @@
-//! The page of the people, only for an admin: each member of the organization, with their level.
+//! The page of the people, only for an admin: each member of the organization, with their role.
 
 use aula_cloud_contract::{ListQuery, OrgPath, PeopleProps};
 use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::view::{View, page_head};
-use crate::levels::Allowed;
 use crate::paging::at_url;
+use crate::roles::Allowed;
 use crate::search::words_of;
 
 pub async fn people(

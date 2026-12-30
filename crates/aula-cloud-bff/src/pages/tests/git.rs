@@ -1,5 +1,6 @@
 //! Git through the app, and the app with no git + build server, or with one that has other calls.
 
+use aula_cloud_contract::Right;
 use aula_cloud_s2s_contract::Log;
 
 use super::*;
@@ -32,7 +33,13 @@ impl Install {
     /// The `Authorization` header of a new token of the project `finance`.
     async fn token(&self) -> String {
         let project = self.project("finance").await;
-        format!("Bearer {}", self.server.git_token(&project, 2).await.unwrap())
+        format!(
+            "Bearer {}",
+            self.server
+                .git_token(&self.server.allowed(2, Right::Push).await, &project)
+                .await
+                .unwrap()
+        )
     }
 }
 
@@ -71,7 +78,9 @@ async fn git_needs_a_token_of_the_repository() {
     }
 
     install.sql("UPDATE projects SET archived_by = 'ana', archived_at = now()").await;
-    refused(&asks(server, REFS, &[token]).await, "the repository acme/finance is archived");
+    assert!(!asks(server, REFS, &[token]).await.1.contains("ERR"));
+    let push = "/acme/git/finance.git/info/refs?service=git-receive-pack";
+    refused(&asks(server, push, &[token]).await, "the project acme/finance is archived");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -85,9 +94,13 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
     let server = &install.server;
     let token = async |address: &str, sign_in: i64| {
         let project = install.project(address).await;
-        format!("Bearer {}", server.git_token(&project, sign_in).await.unwrap())
+        format!(
+            "Bearer {}",
+            server.git_token(&server.allowed(sign_in, Right::Push).await, &project).await.unwrap()
+        )
     };
     // Ana is an admin, and Bruno is not.
+    let ana_before = token("at-rest", 2).await;
     let (ana, bruno) = (token("private", 2).await, token("private", 3).await);
     let bruno_before = token("at-rest", 3).await;
     install
@@ -114,14 +127,19 @@ async fn with_no_valid_token_each_address_gets_the_same_answer() {
         for (address, token) in [
             ("missing", &ana),
             ("missing", &bruno),
+            ("at-rest", &ana),
             ("at-rest", &bruno),
             ("at-rest", &bruno_before),
             ("private", &bruno_before),
         ] {
             assert_eq!(answer(address, &[token]).await, nothing, "{address}");
         }
-        let archived = answer("at-rest", &[&ana]).await;
-        refused(&archived, "the repository acme/address is archived");
+        let archived = answer("at-rest", &[&ana_before]).await;
+        if service == "git-receive-pack" {
+            refused(&archived, "the project acme/address is archived");
+        } else {
+            assert!(archived.0 == StatusCode::OK && !archived.1.contains("ERR"), "{archived:?}");
+        }
         assert_eq!(answer("private", &[&bruno]).await.0, StatusCode::OK);
         assert!(!answer("private", &[&bruno]).await.1.contains("ERR"));
     }

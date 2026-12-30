@@ -37,7 +37,7 @@ pub async fn issues(
     })
 }
 
-/// The open issues of all the projects. No issue is of an archived project: nobody can close it.
+/// The open issues of all the projects. No issue is of an archived project.
 pub async fn org_issues(
     _: WebApp,
     view: View,
@@ -52,7 +52,7 @@ pub async fn org_issues(
         projects.push((project, published.map(|published| published.site)));
     }
     let projects: Vec<_> =
-        projects.iter().map(|(project, site)| (&**project, site.as_ref())).collect();
+        projects.iter().map(|(project, site)| (project, site.as_ref())).collect();
     let words = words_of(q.as_deref());
     let issues =
         server.listed_issues(&projects, true, &words, IssueView::Open, cursor.as_deref()).await?;

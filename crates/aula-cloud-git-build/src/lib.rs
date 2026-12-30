@@ -94,9 +94,6 @@ pub use s2s::router;
 use speech::Speech;
 pub use versions::take_link_ids;
 
-/// Why a project that was archived a moment ago does not change.
-const ARCHIVED: &str = "the project is archived";
-
 /// The longest wait for the bucket. The frontend server opened it before it wrote its config, so a longer wait is for a
 /// config that can be another one now: the next start reads it again.
 const LONGEST_FOR_BUCKET: Duration = Duration::from_secs(30);

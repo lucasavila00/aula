@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
 
 import { Marked } from "./marked.tsx";
 import type { CloudDecl } from "./app.ts";
-import type { ProjectCounts, ProjectRow, Video, Visibility } from "./generated/contract.ts";
+import type { ProjectCounts, ProjectRow, Video, Visibility, Right } from "./generated/contract.ts";
 import { DoneByLine } from "./done-by.tsx";
 import { countLine, plural } from "./page-texts.ts";
 import type { ClipboardCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -127,7 +127,7 @@ function CountLink({
 }
 
 /** The playlists of a project, one row for each, with a line between two rows. Each playlist and each
- * video has the menu of its prompts: they ask an agent for work, so an archived project has none. */
+ * video has the menu of its prompts: they ask an agent for work, so only a person who can push has them. */
 export function PlaylistRows({
   capabilities,
   codeMode,
@@ -135,12 +135,13 @@ export function PlaylistRows({
   address,
   name,
   playlists,
-  archived,
+  rights,
   shown,
   words,
   byLocalId,
   headingLevel,
-}: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility"> & {
+}: Omit<ProjectRow, "openDrafts" | "openIssues" | "visibility" | "archived"> & {
+  readonly rights: readonly Right[];
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
   /** The playlists and the videos that show. By default, all. */
@@ -182,7 +183,7 @@ export function PlaylistRows({
         </>
       )}
       renderMenu={(one, video) => {
-        if (archived != null) return null;
+        if (!rights.includes("push")) return null;
         const playlist = `the playlist ${quoted(one.title)}`;
         const all = playlists.find((_, at) => one.id === `${address}-${String(at)}`);
         const last = quoted(all?.videos.at(-1)?.title ?? "");
@@ -284,11 +285,13 @@ export function ProjectBox({
 export function ProjectPanel({
   capabilities,
   codeMode,
+  rights,
   shown: { project, playlists, more, byAddress, byLocalId },
   words,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability>;
   readonly codeMode: boolean;
+  readonly rights: readonly Right[];
   readonly shown: ShownProject;
   readonly words: readonly string[];
 }) {
@@ -324,6 +327,7 @@ export function ProjectPanel({
         capabilities={capabilities}
         codeMode={codeMode}
         {...rest}
+        rights={rights}
         shown={playlists}
         words={words}
         byLocalId={byLocalId}

@@ -31,7 +31,7 @@ use super::view::{
 };
 use crate::answer::Failure;
 use crate::builds::errors;
-use crate::issues::{DraftSaid, takes};
+use crate::issues::DraftSaid;
 use crate::paging::{at_url, page};
 use crate::revisions::ready;
 use crate::server::Server;
@@ -93,7 +93,7 @@ pub async fn org_drafts(
     _: SearchQuery,
 ) -> Result<OrgDraftsProps, Reply> {
     let projects = view.server.unarchived_projects(&view.member.org.id).await?;
-    let projects: Vec<&Project> = projects.iter().map(|project| &**project).collect();
+    let projects: Vec<&Project> = projects.iter().collect();
     let ids: Vec<_> = projects.iter().map(|project| project.id.key().to_owned()).collect();
     let rows = view.server.open_drafts_of(&ids).await?;
     Ok(OrgDraftsProps {
@@ -225,10 +225,7 @@ impl Server {
         let missing_version = missing_version(versions.first(), base.commit());
         let not_publishable =
             not_publishable(draft, missing_version, ShownBuild::of(builds), open_comments);
-        let waits = builds.is_empty()
-            && draft.is_open()
-            && project.archived.is_none()
-            && newest.person.is_none();
+        let waits = builds.is_empty() && draft.is_open() && newest.person.is_none();
         Ok(DraftNow {
             waits: waits.then_some(NO_PERSON),
             ready,
@@ -271,7 +268,6 @@ pub async fn draft_page(
         tab_videos(&project, shown, |video| server.revision_link(&project, branch, *number, video))
     });
     let version = draft.version.as_ref();
-    let takes_comment = takes(&project, Some(&draft)).writing().is_some();
     let code_changes = view.code_changes_from(request, &project, &now.base, head).await?;
     // The commits of a published draft are in its version.
     let repository = id.repository().clone();
@@ -304,7 +300,7 @@ pub async fn draft_page(
         closed: draft.closed.filter(|_| matches!(state, DraftState::Closed)),
         state,
         version: draft.version.as_ref().map(|(number, _)| *number),
-        retry: view.retry_of(&project, builds).await?,
+        retry: view.retry_of(builds).await?,
         waits: now.waits.map(|_| "The person who pushed it must sign in first.".to_owned()),
         build_errors,
         runs: squashed.runs,
@@ -317,7 +313,6 @@ pub async fn draft_page(
         code_changes,
         issues: now.issues,
         comments: now.comments,
-        takes_comment,
         not_publishable: now.not_publishable.map(|why| why.to_string()),
         refused,
         name: draft.name,
@@ -514,7 +509,7 @@ pub async fn commit(
         Some(build) => Some(CommitBuild {
             id: build.task.key(),
             runs: rows_of(&project, &server.runs_of(&[build.task]).await?),
-            retryable: server.retryable(&project, build.run).await?,
+            retryable: server.retryable(build.run).await?,
             new_speech: server.new_speech(build.task).await?,
         }),
         None => None,

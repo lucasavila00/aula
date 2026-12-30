@@ -129,8 +129,6 @@ impl GitBuild {
     /// Each branch whose rows are not those of git, and each open draft whose head has no build. `main` is the last one:
     /// the activity of a version has the name of its draft.
     async fn differences(&self, id: &ProjectId) -> Result<Vec<Difference>, Failure> {
-        // An archived project gets no build.
-        let archived = self.store.unarchived_now(id).await?.is_none();
         let refs = self.git.refs(id).await?;
         let rows = sqlx::query!(
             r#"SELECT drafts.branch, newest."commit" AS "head!", closed_at, EXISTS (SELECT 1 FROM builds JOIN tasks ON tasks.id = task
@@ -155,7 +153,7 @@ impl GitBuild {
             let followed = rows.get(branch).is_some_and(|row| {
                 row.head == head.as_str()
                     && row.closed_at == closed
-                    && (row.built || archived || closed.is_some())
+                    && (row.built || closed.is_some())
             });
             if !followed {
                 found.push(difference(branch, head, closed));

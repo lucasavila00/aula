@@ -4,14 +4,14 @@
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
 use aula_cloud_contract::{
-    AnswerComment, ArchiveProject, BranchPath, CloseDraft, CloseIssue, CommentChange,
-    CreateProject, ListQuery, NameErrors, PEOPLE, PROJECT, ProjectPath, PublishDraft, RenameDraft,
-    RenameProject, Retry, Right, RunAction, SentenceOf, SetCodeMode, SetLevel, SetVisibility,
-    TextErrors, WriteComment, WriteIssue, is_page,
+    AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft, CloseIssue,
+    CommentChange, CreateProject, ListQuery, NameErrors, PEOPLE, PROJECT, ProjectPath,
+    PublishDraft, RenameDraft, RenameProject, Retry, Right, RunAction, SentenceOf, SetCodeMode,
+    SetRole, SetVisibility, TextErrors, WriteComment, WriteIssue, is_page,
 };
 use aula_cloud_s2s_contract::CommitId;
 use aula_cloud_store::activity::Actor;
-use aula_cloud_store::projects::{Address, Owner, Project, ProjectId, Unarchived};
+use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskKind;
 use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
@@ -23,9 +23,9 @@ use super::view::{View, drafts_href, home, missing};
 use crate::answer::Failure;
 use crate::comments::{CommentOn, NO_TEXT, Write};
 use crate::issues::{NewIssue, Sentence, WrittenText};
-use crate::levels::Allowed;
 use crate::limits::no_build;
 use crate::records::clean_name;
+use crate::roles::Allowed;
 use crate::runs::{ReadRun, run_href};
 use crate::search::words_of;
 
@@ -42,13 +42,13 @@ async fn project_errors(
 ) -> Result<NameErrors, Failure> {
     let address = match address {
         Err(refused) => Some(refused.clone()),
-        Ok(address) => match server.store.owner(&member.org.id, address.as_str()).await? {
+        Ok(address) => match server.store.project_at(&member.org.id, address.as_str()).await? {
             None => None,
-            Some(Owner::Archived(_)) => {
-                Some("An archived project has this address. Change it.".to_owned())
+            Some(owner) if Some(&owner.id) == of => None,
+            Some(owner) => {
+                let what = if owner.archived.is_some() { "An archived" } else { "Another" };
+                Some(format!("{what} project has this address. Change it."))
             }
-            Some(Owner::Open(owner)) if Some(&owner.id) == of => None,
-            Some(Owner::Open(_)) => Some("Another project has this address. Change it.".to_owned()),
         },
     };
     Ok(NameErrors { name: name.is_empty().then_some("Type a name."), address })
@@ -84,7 +84,7 @@ fn is_draft(branch: &str) -> Result<(), Reply> {
 /// Makes a project. The home page shows why it cannot.
 pub async fn create(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: CreateProject,
 ) -> Result<Reply, Reply> {
@@ -92,7 +92,7 @@ pub async fn create(
     if let (false, Ok(address)) = (name.is_empty(), &address)
         && app
             .server
-            .create_project(&view.member.org.id, address, &name, Actor::web(&view.member.person.id))
+            .create_project(&view.member.org.id, address, &name, allowed.in_web_app())
             .await?
     {
         let path = ProjectPath { org: view.org().org, address: address.to_string() };
@@ -105,15 +105,15 @@ pub async fn create(
 /// Gives a project its name and its main address. The page `back` shows why it cannot.
 pub async fn rename(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: RenameProject,
 ) -> Result<Reply, Reply> {
-    let project = view.unarchived(&body.address).await?;
+    let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let (name, address) = (clean_name(&body.name), Address::parse(&body.new_address));
     if let (false, Ok(address)) = (name.is_empty(), &address)
-        && app.server.rename_project(&project, &name, address, &view.member.person.id).await?
+        && app.server.rename_project(&project, &name, address, &allowed).await?
     {
         // A page of the project moves to its main address.
         return Ok(redirect(back));
@@ -130,7 +130,7 @@ pub async fn archive(
     _: Request,
     body: ArchiveProject,
 ) -> Result<Reply, Reply> {
-    let project = view.unarchived(&body.address).await?;
+    let project = view.with_settings(&body.address).await?;
     app.server.archive(&project, &allowed).await?;
     Ok(redirect(home(&view.member.org.address)))
 }
@@ -142,7 +142,7 @@ pub async fn set_visibility(
     _: Request,
     body: SetVisibility,
 ) -> Result<Reply, Reply> {
-    let project = view.unarchived(&body.address).await?;
+    let project = view.with_settings(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     app.server.set_visibility(&project, body.visibility, &allowed).await?;
     Ok(redirect(back))
@@ -150,19 +150,19 @@ pub async fn set_visibility(
 
 pub async fn rename_draft(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: RenameDraft,
 ) -> Result<Reply, Reply> {
     let RenameDraft { address, branch, name, back } = &body;
-    let project = view.unarchived(address).await?;
+    let project = view.project(address).await?;
     let back = page_of(&app, back)?;
     is_draft(branch)?;
     let name = clean_name(name);
     if name.is_empty() {
         return Err(bad("a draft needs a name"));
     }
-    if !app.server.rename_draft(&project, branch, &name, &view.member.person.id).await? {
+    if !app.server.rename_draft(&project, branch, &name, &allowed).await? {
         return Err(missing("the project has no such draft"));
     }
     Ok(redirect(back))
@@ -171,17 +171,17 @@ pub async fn rename_draft(
 /// Publishes a draft at its head: a new version, with the name of the draft.
 pub async fn publish(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     request: Request,
     body: PublishDraft,
 ) -> Result<Reply, Reply> {
     let PublishDraft { address, branch, commit, back } = body;
-    let project = view.unarchived(&address).await?;
+    let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
     is_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
-    match app.server.git.publish(&project.id, &branch, commit, &view.member.person).await? {
+    match app.server.git.publish(&project.id, &branch, commit, &allowed.person).await? {
         Ok(()) => Ok(redirect(back)),
         Err(why) => {
             refused(&view, &request, &project, branch, &back, format!("Publish refused: {why}"))
@@ -198,7 +198,7 @@ pub async fn write_issue(
     body: WriteIssue,
 ) -> Result<Reply, Reply> {
     let WriteIssue { address, commit, local_id, chapter, number, text, back } = body;
-    let project = view.unarchived(&address).await?;
+    let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
     let text = match WrittenText::parse(&text, "Write what must change.") {
         Ok(text) => text,
@@ -213,8 +213,10 @@ pub async fn write_issue(
     let (video_title, sentence) =
         found.ok_or_else(|| missing("the version has no such paragraph"))?;
     let issue = NewIssue { commit: &commit, sentence, video_title, text: &text, by };
-    app.server.write_issue(&project, issue).await?;
-    Ok(redirect(back))
+    match app.server.write_issue(&project, issue).await? {
+        Ok(_) => Ok(redirect(back)),
+        Err(why) => Ok(text_refused(back, why)),
+    }
 }
 
 /// The sentence `place` of the build of `commit`, with the title of its video. `None`: the build has no such sentence.
@@ -234,17 +236,17 @@ async fn sentence_of(
 /// Closes an issue, with why. The page `back` shows why the text is refused.
 pub async fn close_issue(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: CloseIssue,
 ) -> Result<Reply, Reply> {
-    let project = view.unarchived(&body.address).await?;
+    let project = view.project(&body.address).await?;
     let back = page_of(&app, &body.back)?;
     let text = match WrittenText::parse(&body.text, "Write why you close the issue.") {
         Ok(text) => text,
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
-    app.server.close_issue(&project, &body.issue, &text, &view.member.person.id).await?;
+    app.server.close_issue(&project, &body.issue, &text, &allowed).await?;
     Ok(redirect(back))
 }
 
@@ -256,7 +258,7 @@ pub async fn write_comment(
     body: WriteComment,
 ) -> Result<Reply, Reply> {
     let WriteComment { address, branch, commit, place, text, back } = body;
-    let project = view.unarchived(&address).await?;
+    let project = view.project(&address).await?;
     let commit = CommitId::parse(&commit);
     let commit = commit.ok_or_else(|| bad("a comment needs the whole commit id"))?;
     let sentence = match place {
@@ -272,19 +274,31 @@ pub async fn write_comment(
     write_on_draft(&app, &view, &project, &branch, write, &text, &back).await
 }
 
-/// Answers a comment on a draft: a text, or why it closes or opens again.
+/// Answers a comment on a draft.
 pub async fn answer_comment(
     app: WebApp,
     view: View,
     _: Request,
     body: AnswerComment,
 ) -> Result<Reply, Reply> {
-    let AnswerComment { address, branch, comment, text, does, back } = body;
-    let project = view.unarchived(&address).await?;
+    let AnswerComment { address, branch, comment, text, back } = body;
+    let project = view.project(&address).await?;
+    let write = Write::Answer(&comment);
+    write_on_draft(&app, &view, &project, &branch, write, &text, &back).await
+}
+
+/// Closes a comment on a draft or opens it again, with a text that says why.
+pub async fn change_comment(
+    app: WebApp,
+    (view, _): (View, Allowed),
+    _: Request,
+    body: ChangeComment,
+) -> Result<Reply, Reply> {
+    let ChangeComment { address, branch, comment, text, does, back } = body;
+    let project = view.project(&address).await?;
     let write = match does {
-        None => Write::Answer(&comment),
-        Some(CommentChange::Close) => Write::Close(&comment),
-        Some(CommentChange::Open) => Write::Reopen(&comment),
+        CommentChange::Close => Write::Close(&comment),
+        CommentChange::Open => Write::Reopen(&comment),
     };
     write_on_draft(&app, &view, &project, &branch, write, &text, &back).await
 }
@@ -293,7 +307,7 @@ pub async fn answer_comment(
 async fn write_on_draft(
     app: &WebApp,
     view: &View,
-    project: &Unarchived<Project>,
+    project: &Project,
     branch: &str,
     write: Write<'_>,
     text: &str,
@@ -312,19 +326,19 @@ async fn write_on_draft(
     }
 }
 
-/// Gives a person a level. An admin who takes their own level away goes to the home page: they no longer see the people.
-pub async fn set_level(
+/// Gives a person a role. An organization admin who takes their own role away goes to the home page: they no longer see the people.
+pub async fn set_role(
     app: WebApp,
     (view, allowed): (View, Allowed),
     _: Request,
-    body: SetLevel,
+    body: SetRole,
 ) -> Result<Reply, Reply> {
-    let SetLevel { person, level, q } = body;
-    let cursor = app.server.set_level(&allowed, &person, level, &words_of(q.as_deref())).await?;
-    // An admin can change their own level: this reads it again.
+    let SetRole { person, role, q } = body;
+    let cursor = app.server.set_role(&allowed, &person, role, &words_of(q.as_deref())).await?;
+    // The person can change their own role: this reads it again.
     let member = app.server.member(&view.member.org, &view.member.person).await?;
     let member = member.ok_or_else(|| missing("not found"))?;
-    if !member.has(Right::ChangeLevels) {
+    if !member.role.has(Right::ChangeRoles) {
         return Ok(redirect(home(&member.org.address)));
     }
     Ok(redirect(PEOPLE.href(&view.org(), &ListQuery { q, cursor })))
@@ -335,46 +349,51 @@ async fn run_of(view: &View, number: i64) -> Result<ReadRun, Reply> {
     view.server.run(number, &[view.member.reader()]).await?.map_err(missing)
 }
 
-/// Stops a run, also of an archived project: it has a place in the queue.
-pub async fn stop(app: WebApp, view: View, _: Request, body: RunAction) -> Result<Reply, Reply> {
-    let back = page_of(&app, &body.back)?;
-    let ReadRun { run, .. } = run_of(&view, body.run).await?;
-    app.server.store.stop(&run, Actor::web(&view.member.person.id)).await.map_err(Failure::from)?;
-    Ok(redirect(back))
-}
-
-/// Puts a run that waits at the top of the queue, also of an archived project.
-pub async fn move_to_top(
+/// Stops a run.
+pub async fn stop(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     _: Request,
     body: RunAction,
 ) -> Result<Reply, Reply> {
     let back = page_of(&app, &body.back)?;
     let ReadRun { run, .. } = run_of(&view, body.run).await?;
-    app.server
-        .store
-        .move_to_top(&run, Actor::web(&view.member.person.id))
-        .await
-        .map_err(Failure::from)?;
+    app.server.store.stop(&run, allowed.in_web_app()).await.map_err(Failure::from)?;
+    Ok(redirect(back))
+}
+
+/// Puts a run that waits at the top of the queue.
+pub async fn move_to_top(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: RunAction,
+) -> Result<Reply, Reply> {
+    let back = page_of(&app, &body.back)?;
+    let ReadRun { run, .. } = run_of(&view, body.run).await?;
+    app.server.store.move_to_top(&run, allowed.in_web_app()).await.map_err(Failure::from)?;
     Ok(redirect(back))
 }
 
 /// Starts a new run of the build or the download of a run, and shows its page or the page `back`.
-pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<Reply, Reply> {
+pub async fn retry(
+    app: WebApp,
+    (view, allowed): (View, Allowed),
+    _: Request,
+    body: Retry,
+) -> Result<Reply, Reply> {
     let server = &app.server;
     let back = body.back.map(|back| page_of(&app, &back)).transpose()?;
     let found = run_of(&view, body.run).await?;
-    let project = found.unarchived().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
-    let (task, person) = (&found.run.task, &view.member.person);
+    let (project, task, person) = (&found.project, &found.run.task, &allowed.person);
     if let TaskKind::Build(_) = task.kind
         && let Some(why) = no_build(server, &view.settings, person).await?
     {
-        return Ok(text_refused(back.unwrap_or_else(|| run_href(&project, found.run.id)), why));
+        return Ok(text_refused(back.unwrap_or_else(|| run_href(project, found.run.id)), why));
     }
-    let next = server.store.retry(&project, task, Actor::web(&person.id)).await;
+    let next = server.store.retry(project, task, allowed.in_web_app()).await;
     match next.map_err(Failure::from)? {
-        Ok(next) => Ok(redirect(back.unwrap_or_else(|| run_href(&project, next)))),
+        Ok(next) => Ok(redirect(back.unwrap_or_else(|| run_href(project, next)))),
         // Another person was faster, or the page is old.
         Err(_) => Err(failure(StatusCode::CONFLICT, NO_RETRY)),
     }
@@ -383,16 +402,16 @@ pub async fn retry(app: WebApp, view: View, _: Request, body: Retry) -> Result<R
 /// Closes a draft at its head. The page of the draft shows why it cannot.
 pub async fn close(
     app: WebApp,
-    view: View,
+    (view, allowed): (View, Allowed),
     request: Request,
     body: CloseDraft,
 ) -> Result<Reply, Reply> {
     let CloseDraft { address, branch, commit, back } = body;
-    let project = view.unarchived(&address).await?;
+    let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
     is_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
-    match app.server.git.close(&project.id, &branch, commit, &view.member.person).await? {
+    match app.server.git.close(&project.id, &branch, commit, &allowed.person).await? {
         Ok(()) => Ok(redirect(drafts_href(&project))),
         Err(why) => {
             refused(&view, &request, &project, branch, &back, format!("Close refused: {why}")).await

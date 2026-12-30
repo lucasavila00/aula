@@ -195,7 +195,7 @@ pub async fn run(
         bar: view.bar_in_level(&project, level),
         head: page_head(&[&format!("Run {}", run.id), &project.name]),
         warnings,
-        retryable: server.retryable(&project, run.id).await?,
+        retryable: server.retryable(run.id).await?,
         run: RunDetail {
             row: row_of(&project, &run),
             errors: errors(report.as_ref()).to_vec(),

@@ -9,7 +9,8 @@
     },
     "draft": null,
     "user": "lucas@example.com",
-    "level": "admin",
+    "rights": ["makeProject", "renameProject", "push", "renameDraft", "publishDraft", "closeDraft", "setFixes", "closeIssue", "closeComment", "retryRun", "stopRun", "moveRun", "export", "useNarrationUrl", "readArchived", "archiveProject", "changeVisibility", "readAllNarration", "changeRoles", "changeOrgSettings", "renameOrg", "transferOrg"],
+    "orgSettings": true,
     "codeMode": false,
     "installAdmin": false,
     "archived": false,
@@ -266,7 +267,6 @@
     "kind": "first"
   },
   "comments": [],
-  "takesComment": false,
   "newest": {
     "number": 1,
     "subject": "A first video: what aula-cloud is for",

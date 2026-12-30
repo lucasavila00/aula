@@ -6,7 +6,7 @@
 //! Each path with data of an organization starts with its address. The rows of no organization come first: an organization
 //! cannot have an address that is the first part of one of them ([`is_reserved`]).
 
-use aula_inertia::UNLIMITED;
+use aula_inertia::{Kind, UNLIMITED};
 
 use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]
@@ -78,13 +78,8 @@ aula_inertia::routes! {
         page "/{org}/v/{linkId}" => WATCH(path: WatchPath, query: VideoQuery) -> VideoProps;
     }
 
-    // The rest of the web app.
+    // The pages of the web app.
     scope who: Person, cache: Nobody {
-        // The project.
-        page "/{org}/projects/{address}/settings" => PROJECT_SETTINGS(path: ProjectPath) -> ProjectSettingsProps;
-        action "/{org}/actions/project/create" => CREATE_PROJECT(path: OrgPath, body: CreateProject);
-        action "/{org}/actions/project/rename" => RENAME_PROJECT(path: OrgPath, body: RenameProject);
-
         // The drafts.
         page "/{org}/drafts" => ORG_DRAFTS(path: OrgPath, query: SearchQuery) -> OrgDraftsProps;
         page "/{org}/projects/{address}/drafts" => DRAFTS(path: ProjectPath, query: DraftsQuery) -> BranchesProps;
@@ -93,9 +88,6 @@ aula_inertia::routes! {
             => REVISION_VIDEO(path: RevisionVideoPath, query: RevisionVideoQuery) -> VideoProps;
         page "/{org}/projects/{address}/changes/{linkId}/{...branch}"
             => DRAFT_VIDEO_CHANGES(path: BranchVideoPath) -> VideoDiffProps;
-        action "/{org}/actions/draft/rename" => RENAME_DRAFT(path: OrgPath, body: RenameDraft);
-        action "/{org}/actions/draft/publish" => PUBLISH_DRAFT(path: OrgPath, body: PublishDraft);
-        action "/{org}/actions/draft/close" => CLOSE_DRAFT(path: OrgPath, body: CloseDraft);
 
         // The published versions.
         page "/{org}/projects/{address}/history" => HISTORY(path: ProjectPath, query: SearchQuery) -> HistoryProps;
@@ -115,7 +107,6 @@ aula_inertia::routes! {
         page "/{org}/projects/{address}/blob/{...path}" => BLOB(path: CodePath) -> CodeProps;
         // The bytes of a file at a ref: a picture on the Code page, Download and View raw.
         get "/{org}/projects/{address}/raw/{...path}" => RAW_CODE(path: CodePath);
-        action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
 
         // The runs of the builds and of the downloads.
         page "/{org}/runs" => RUNS(path: OrgPath, query: ListQuery) -> RunsProps;
@@ -124,9 +115,6 @@ aula_inertia::routes! {
         // The lines that the page of the run asks for: after those that it has.
         get "/{org}/projects/{address}/runs/{run}/log" => RUN_LOG(path: RunPath);
         get "/{org}/projects/{address}/runs/{run}/log.txt" => RAW_RUN_LOG(path: RunPath);
-        action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction);
-        action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction);
-        action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: Retry);
 
         // The MP4 files of the videos.
         page "/{org}/projects/{address}/downloads"
@@ -136,10 +124,6 @@ aula_inertia::routes! {
         // The issues of the published videos, and the comments on the drafts.
         page "/{org}/issues" => ORG_ISSUES(path: OrgPath, query: ListQuery) -> OrgIssuesProps;
         page "/{org}/projects/{address}/issues" => ISSUES(path: ProjectPath, query: IssuesQuery) -> IssuesProps;
-        action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
-        action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue);
-        action "/{org}/actions/comment/write" => WRITE_COMMENT(path: OrgPath, body: WriteComment);
-        action "/{org}/actions/comment/answer" => ANSWER_COMMENT(path: OrgPath, body: AnswerComment);
 
         // The activity.
         page "/{org}/activity" => ACTIVITY(path: OrgPath, query: ActivityQuery) -> ActivityProps;
@@ -148,13 +132,43 @@ aula_inertia::routes! {
         page "/{org}/narration" => NARRATION(path: OrgPath, query: NarrationQuery) -> NarrationProps;
     }
 
-    // What only an organization admin can do.
-    scope who: Admin, cache: Nobody {
-        action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
+    // What each role can do, a reader too.
+    scope who: EachRole, cache: Nobody {
+        action "/{org}/actions/issue/write" => WRITE_ISSUE(path: OrgPath, body: WriteIssue);
+        action "/{org}/actions/comment/write" => WRITE_COMMENT(path: OrgPath, body: WriteComment);
+        action "/{org}/actions/comment/answer" => ANSWER_COMMENT(path: OrgPath, body: AnswerComment);
+        action "/{org}/actions/code-mode" => SET_CODE_MODE(path: OrgPath, body: SetCodeMode);
+    }
+
+    // What needs a right.
+    scope who: With, cache: Nobody {
+        // The projects.
+        page "/{org}/projects/{address}/settings"
+            => PROJECT_SETTINGS(path: ProjectPath) -> ProjectSettingsProps, needs: Right::RenameProject;
+        action "/{org}/actions/project/create" => CREATE_PROJECT(path: OrgPath, body: CreateProject), needs: Right::MakeProject;
+        action "/{org}/actions/project/rename" => RENAME_PROJECT(path: OrgPath, body: RenameProject), needs: Right::RenameProject;
         action "/{org}/actions/project/archive" => ARCHIVE_PROJECT(path: OrgPath, body: ArchiveProject), needs: Right::ArchiveProject;
         action "/{org}/actions/project/visibility" => SET_VISIBILITY(path: OrgPath, body: SetVisibility), needs: Right::ChangeVisibility;
-        page "/{org}/people" => PEOPLE(path: OrgPath, query: ListQuery) -> PeopleProps, needs: Right::ChangeLevels;
-        action "/{org}/actions/people/level" => SET_LEVEL(path: OrgPath, body: SetLevel), needs: Right::ChangeLevels;
+
+        // The drafts, the issues and the comments.
+        action "/{org}/actions/draft/rename" => RENAME_DRAFT(path: OrgPath, body: RenameDraft), needs: Right::RenameDraft;
+        action "/{org}/actions/draft/publish" => PUBLISH_DRAFT(path: OrgPath, body: PublishDraft), needs: Right::PublishDraft;
+        action "/{org}/actions/draft/close" => CLOSE_DRAFT(path: OrgPath, body: CloseDraft), needs: Right::CloseDraft;
+        action "/{org}/actions/issue/close" => CLOSE_ISSUE(path: OrgPath, body: CloseIssue), needs: Right::CloseIssue;
+        action "/{org}/actions/comment/change" => CHANGE_COMMENT(path: OrgPath, body: ChangeComment), needs: Right::CloseComment;
+
+        // The runs.
+        action "/{org}/actions/run/stop" => STOP_RUN(path: OrgPath, body: RunAction), needs: Right::StopRun;
+        action "/{org}/actions/run/move-to-top" => MOVE_RUN_TO_TOP(path: OrgPath, body: RunAction), needs: Right::MoveRun;
+        action "/{org}/actions/run/retry" => RETRY_RUN(path: OrgPath, body: Retry), needs: Right::RetryRun;
+
+        // The people and the settings of the organization.
+        page "/{org}/people" => PEOPLE(path: OrgPath, query: ListQuery) -> PeopleProps, needs: Right::ChangeRoles;
+        action "/{org}/actions/people/role" => SET_ROLE(path: OrgPath, body: SetRole), needs: Right::ChangeRoles;
+        page "/{org}/settings" => ORG_SETTINGS(path: OrgPath) -> OrgSettingsProps, needs: Right::ChangeOrgSettings;
+        action "/{org}/actions/org/auto-join" => SET_AUTO_JOIN(path: OrgPath, body: SetAutoJoin), needs: Right::ChangeOrgSettings;
+        action "/{org}/actions/org/rename" => RENAME_ORG(path: OrgPath, body: RenameOrg), needs: Right::RenameOrg;
+        action "/{org}/actions/org/transfer" => TRANSFER_ORG(path: OrgPath, body: TransferOrg), needs: Right::TransferOrg;
     }
 
     // The servers for git and for the voices, the download of an MP4 file, and the player in another site. The handler
@@ -182,6 +196,19 @@ aula_inertia::routes! {
         get | options "/{org}/v/{linkId}/{site}/{...path}" => WATCH_FILE(path: LinkFilePath), needs: Credential::LinkId;
     }
 }
+
+/// An action says which right it needs, or that each role can do it.
+const _: () = {
+    let mut at = 0;
+    while at < ROUTES.len() {
+        let row = &ROUTES[at];
+        assert!(
+            !matches!((row.kind, &row.who), (Kind::Action, Who::Person)),
+            "an action is a row of `EachRole` or of `With`"
+        );
+        at += 1;
+    }
+};
 
 /// Whether `address` cannot be the address of an organization: it is the first part of a path of no organization.
 #[must_use]

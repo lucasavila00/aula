@@ -3,7 +3,7 @@
 
 use aula_cloud_store::activity::{Action, Actor, Draft, OnDraft, record};
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::{Project, Unarchived, lock};
+use aula_cloud_store::projects::{Project, lock};
 
 use crate::answer::Failure;
 use crate::server::Server;
@@ -34,7 +34,7 @@ impl Server {
     /// why not.
     pub async fn undo(
         &self,
-        project: &Unarchived<Project>,
+        project: &Project,
         id: &str,
         person: &PersonId,
     ) -> Result<Result<&'static str, String>, Failure> {
@@ -45,9 +45,7 @@ impl Server {
         };
         let mut change = self.store.database.begin().await?;
         // An answer of a person has the same lock: it is read here, or it finds an archived comment.
-        if lock(&mut change, &project.id).await?.is_none() {
-            return Ok(Err("the project is archived".to_owned()));
-        }
+        lock(&mut change, &project.id).await?;
         // An id is a UUID: only one of the two tables has it.
         let texts = sqlx::query_as!(
             Author,

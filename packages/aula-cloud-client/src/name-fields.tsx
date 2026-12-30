@@ -1,4 +1,4 @@
-// The fields of the dialogs of name-dialog.tsx and of the tab Settings: the name and the address of a project or of an
+// The fields of the dialogs of name-dialog.tsx and of the card of name-form.tsx: the name and the address of a project or of an
 // organization.
 import { Input, Text } from "@cloudflare/kumo";
 import type { Ref } from "react";

@@ -5,6 +5,7 @@ import { screen } from "storybook/test";
 
 import { storyCapabilities } from "./inertia.tsx";
 import { TopBar, type TopBarProps } from "../../../aula-cloud-client/src/top-bar.tsx";
+import { barOf } from "../happy-path/roles.ts";
 
 /** A made-up commit. */
 const HASH = "0123456789abcdef0123456789abcdef01234567";
@@ -15,7 +16,7 @@ const data: TopBarProps["data"] = {
   up: { project: null, href: "/acme", level: null },
   draft: null,
   user: "alice@acme.test",
-  level: "admin",
+  ...barOf("owner"),
   installAdmin: false,
   codeMode: false,
   archived: false,

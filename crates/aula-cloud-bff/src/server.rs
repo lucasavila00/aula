@@ -3,7 +3,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::{LONGEST, Store, database, open_database};
 use aula_diagnostic::causes;
 use axum::Router;
@@ -19,7 +18,6 @@ use crate::config::Config;
 use crate::git_build::GitBuild;
 use crate::issuer::Discovery;
 use crate::memory::Memory;
-use crate::orgs::seed_org;
 use crate::pages::WebApp;
 use crate::routes::Routes;
 use crate::web_app;
@@ -30,8 +28,6 @@ pub struct Server {
     pub config: Config,
     /// The database, the bucket and the settings that an install admin changes.
     pub store: Store,
-    /// The organization of `seedOrg`.
-    pub seed_org: OrgId,
     /// The JSON files of the builds that it read.
     pub memory: Memory,
     /// The git + build server.
@@ -62,11 +58,9 @@ impl Server {
             token: store.s2s_token().await?,
             contract: aula_cloud_s2s_contract::contract(),
         };
-        let seed_org = seed_org(&store, &config.seed_org).await?;
         // The last step: a server that cannot start does not change the config of the git + build server.
         config.shared().write(&store.database).await?;
         Ok(Arc::new(Self {
-            seed_org,
             config,
             store,
             memory: Memory::default(),

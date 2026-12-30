@@ -1,87 +1,41 @@
 //! The organizations of the install, and who is in each one: `docs/adr/77-organizations-own-the-projects.md`.
 //! `aula_cloud_store::orgs` has the rows.
 //!
-//! [`Server::memberships`] is the one place that says if a person is a member, and [`Server::level_of`] with which level.
-//! [`join`] is the one place that writes who is in an organization. `people.rs` changes the level of a member.
+//! [`Server::memberships`] is the one place that says if a person is a member, and with which role. This file writes who is in an
+//! organization, and who owns it. `people.rs` changes the other roles.
 
-use aula_cloud_contract::Level;
-use aula_cloud_store::Store;
+use aula_cloud_contract::{OrgMember, Role};
+use aula_cloud_store::activity::{Action, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
 use aula_cloud_store::people::PersonId;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
-use crate::config::Seed;
-use crate::levels::{Allowed, Member, column};
+use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// The organization of `seedOrg`. It is made when no organization has its address, or had it. The config gives it its name
-/// at each start.
-pub async fn seed_org(store: &Store, Seed { address, name, .. }: &Seed) -> Result<OrgId, Failure> {
-    let mut change = store.database.begin().await?;
-    if make_org(&mut change, address, name).await?.is_some() {
-        change.commit().await?;
-    }
-    let org = store.org(address.as_str()).await?;
-    let org = org.ok_or("the database does not have the organization of seedOrg")?;
-    sqlx::query!("UPDATE orgs SET name = $1 WHERE id = $2", name, org.id.key())
-        .execute(&store.database)
-        .await?;
-    Ok(org.id)
-}
-
-/// Puts a person in an organization with this level. A person who is there already keeps theirs.
-async fn join(
-    change: &mut PgConnection,
-    org: &OrgId,
-    person: &PersonId,
-    level: Level,
-) -> Result<()> {
-    sqlx::query!(
-        "INSERT INTO members (org, person, level) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-        org.key(),
-        person.key(),
-        column(level),
-    )
-    .execute(change)
-    .await?;
-    Ok(())
-}
-
 impl Server {
-    /// Puts a person who signs in, with `email`, in the organizations of the settings.
-    pub async fn join_set_orgs(
-        &self,
-        change: &mut PgConnection,
-        person: &PersonId,
-        email: &str,
-    ) -> Result<()> {
-        if self.is_forced_admin(&self.seed_org, email) {
-            // `level_of` makes this person an admin while the config names the email.
-            join(change, &self.seed_org, person, Level::Write).await?;
+    /// Puts a person who signs in, in each organization that adds everyone. A member keeps their role.
+    pub async fn auto_join(&self, change: &mut PgConnection, person: &PersonId) -> Result<()> {
+        if !self.store.settings.now().can_auto_join {
+            return Ok(());
         }
-        if let Some(org) = &self.store.settings.now().auto_join_org {
-            join(change, org, person, Level::Write).await?;
-        }
+        sqlx::query!(
+            "INSERT INTO members (org, person, role)
+             SELECT id, $1, auto_join FROM orgs WHERE auto_join IS NOT NULL
+             ON CONFLICT DO NOTHING",
+            person.key(),
+        )
+        .execute(change)
+        .await?;
         Ok(())
-    }
-
-    /// Whether the person with `email` is always an admin of `org`: then nobody can change the level.
-    pub fn is_forced_admin(&self, org: &OrgId, email: &str) -> bool {
-        self.seed_org == *org && self.config.seed_org.org_admin_email == email
-    }
-
-    /// The level of the member with `email` in `org`. `kept` is the column `level` of the member.
-    pub fn level_of(&self, org: &OrgId, email: &str, kept: &str) -> Level {
-        let is_admin = self.is_forced_admin(org, email) || kept == column(Level::Admin);
-        if is_admin { Level::Admin } else { Level::Write }
     }
 
     /// The person in each of their organizations, in the order of the names.
     pub async fn memberships(&self, person: &Person) -> Result<Vec<Member>> {
         let rows = sqlx::query!(
-            r#"SELECT orgs.id AS "id: OrgId", address AS "address: OrgAddress", name, level
+            r#"SELECT orgs.id AS "id: OrgId", address AS "address: OrgAddress", name, role AS "role: RoleColumn"
                FROM members JOIN orgs ON orgs.id = members.org
                  JOIN org_addresses ON org_addresses.org = orgs.id AND main
                WHERE person = $1 ORDER BY name, address"#,
@@ -91,11 +45,10 @@ impl Server {
         .await?;
         Ok(rows
             .into_iter()
-            .map(|row| {
-                let level = self.level_of(&row.id, &person.email, &row.level);
-                let in_seed_org = self.seed_org == row.id;
-                let org = Org { id: row.id, address: row.address, name: row.name };
-                Member { person: person.clone(), org, level, in_seed_org }
+            .map(|row| Member {
+                person: person.clone(),
+                org: Org { id: row.id, address: row.address, name: row.name },
+                role: row.role.0,
             })
             .collect())
     }
@@ -106,18 +59,7 @@ impl Server {
         Ok(memberships.into_iter().find(|member| member.org.id == org.id))
     }
 
-    /// Each organization of the install, in the order of the names.
-    pub async fn all_orgs(&self) -> Result<Vec<Org>> {
-        sqlx::query_as!(
-            Org,
-            r#"SELECT orgs.id AS "id: OrgId", address AS "address: OrgAddress", name
-               FROM orgs JOIN org_addresses ON org_addresses.org = orgs.id AND main ORDER BY name, address"#,
-        )
-        .fetch_all(&self.store.database)
-        .await
-    }
-
-    /// Makes an organization with `person` as its admin. `false` when an organization has `address`, or had it.
+    /// Makes an organization with `person` as its owner. `false` when an organization has `address`, or had it.
     pub async fn create_org(
         &self,
         address: &OrgAddress,
@@ -126,7 +68,13 @@ impl Server {
     ) -> Result<bool> {
         let mut change = self.store.database.begin().await?;
         let Some(org) = make_org(&mut change, address, name).await? else { return Ok(false) };
-        join(&mut change, &org, person, Level::Admin).await?;
+        sqlx::query!(
+            "INSERT INTO members (org, person, role) VALUES ($1, $2, 'owner')",
+            org.key(),
+            person.key(),
+        )
+        .execute(&mut *change)
+        .await?;
         change.commit().await?;
         Ok(true)
     }
@@ -135,33 +83,118 @@ impl Server {
     /// `address` is of another organization: nothing changes then.
     pub async fn rename_org(
         &self,
-        Allowed { org, .. }: &Allowed,
+        by: &Allowed,
         name: &str,
         address: &OrgAddress,
-    ) -> Result<bool> {
+    ) -> Result<bool, Failure> {
+        let org = &by.org.id;
         let mut change = self.store.database.begin().await?;
-        // The first write waits for another rename of the organization.
-        sqlx::query!("UPDATE orgs SET name = $1 WHERE id = $2", name, org.id.key())
-            .execute(&mut *change)
-            .await?;
+        // The first write waits for another rename of the organization, and gives the name that it wrote.
+        let was = sqlx::query_scalar!(
+            r#"UPDATE orgs SET name = $1 WHERE id = $2 RETURNING old.name AS "name!""#,
+            name,
+            org.key(),
+        )
+        .fetch_one(&mut *change)
+        .await?;
         sqlx::query!(
             "INSERT INTO org_addresses (address, org, main) VALUES ($1, $2, FALSE) ON CONFLICT DO NOTHING",
             address.as_str(),
-            org.id.key(),
+            org.key(),
         )
         .execute(&mut *change)
         .await?;
-        sqlx::query!("UPDATE org_addresses SET main = FALSE WHERE org = $1 AND main", org.id.key())
-            .execute(&mut *change)
-            .await?;
+        let was_at = sqlx::query_scalar!(
+            "UPDATE org_addresses SET main = FALSE WHERE org = $1 AND main RETURNING address",
+            org.key(),
+        )
+        .fetch_one(&mut *change)
+        .await?;
         let main = sqlx::query!(
             "UPDATE org_addresses SET main = TRUE WHERE address = $1 AND org = $2",
             address.as_str(),
-            org.id.key(),
+            org.key(),
         )
         .execute(&mut *change)
         .await?;
         if main.rows_affected() == 0 {
+            return Ok(false);
+        }
+        if was != name {
+            let action = Action::OrgRenamed { was, became: name.to_owned() };
+            record_of_org(&mut change, by.in_web_app(), org, &action).await?;
+        }
+        if was_at != address.as_str() {
+            let action = Action::OrgAddressChanged {
+                name: name.to_owned(),
+                was: was_at,
+                became: address.to_string(),
+            };
+            record_of_org(&mut change, by.in_web_app(), org, &action).await?;
+        }
+        change.commit().await?;
+        Ok(true)
+    }
+
+    /// The setting **Everyone who signs in joins** of `org`: the role that they get. `None`: it is off.
+    pub async fn auto_join_role(&self, org: &OrgId) -> Result<Option<Role>> {
+        let role = sqlx::query_scalar!(
+            r#"SELECT auto_join AS "role: RoleColumn" FROM orgs WHERE id = $1"#,
+            org.key(),
+        )
+        .fetch_one(&self.store.database)
+        .await?;
+        Ok(role.map(|column| column.0))
+    }
+
+    /// Sets the setting of [`Server::auto_join_role`].
+    pub async fn set_auto_join(&self, by: &Allowed, role: Option<Role>) -> Result<()> {
+        sqlx::query!(
+            "UPDATE orgs SET auto_join = $1 WHERE id = $2",
+            role.map(column),
+            by.org.id.key(),
+        )
+        .execute(&self.store.database)
+        .await?;
+        Ok(())
+    }
+
+    /// The members who can become the owner, in the order of their emails.
+    pub async fn members_but_owner(&self, org: &OrgId) -> Result<Vec<OrgMember>> {
+        sqlx::query_as!(
+            OrgMember,
+            "SELECT id, email FROM members JOIN people ON people.id = person
+             WHERE org = $1 AND role <> 'owner' ORDER BY email, id",
+            org.key(),
+        )
+        .fetch_all(&self.store.database)
+        .await
+    }
+
+    /// Makes the member with the id `to` the owner, and the owner an admin. `false`: `to` is not another member, or `by` is no
+    /// longer the owner. Nothing changes then.
+    pub async fn transfer_org(&self, by: &Allowed, to: &str) -> Result<bool> {
+        let (org, owner) = (by.org.id.key(), by.person.id.key());
+        let mut change = self.store.database.begin().await?;
+        // The old owner first: the organization never has two. Another transfer waits here, and then finds no owner to change.
+        let old = sqlx::query!(
+            "UPDATE members SET role = 'admin', role_by = $2, role_at = now()
+             WHERE org = $1 AND person = $2 AND person <> $3 AND role = 'owner'",
+            org,
+            owner,
+            to,
+        )
+        .execute(&mut *change)
+        .await?;
+        let new = sqlx::query!(
+            "UPDATE members SET role = 'owner', role_by = $2, role_at = now() WHERE org = $1 AND person = $3",
+            org,
+            owner,
+            to,
+        )
+        .execute(&mut *change)
+        .await?;
+        if old.rows_affected() == 0 || new.rows_affected() == 0 {
             return Ok(false);
         }
         change.commit().await?;

@@ -13,7 +13,7 @@ import { type Feedback, FeedbackItem } from "./feedback-item.tsx";
 import { FeedbackByChapter, FeedbackList } from "./feedback-list.tsx";
 import type { FeedbackSentence } from "./feedback-place.tsx";
 import { EmptyList, ListHead } from "./list-head.tsx";
-import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace } from "./generated/contract.ts";
+import type { BranchProps, Comment, CommentAnswer, CommentChange, CommentPlace, Right } from "./generated/contract.ts";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { plural } from "./page-texts.ts";
 import { usePromptDialog } from "./prompt-dialog.tsx";
@@ -53,7 +53,8 @@ function useWriting(
   instead: () => HTMLElement | null | undefined,
 ) {
   const { url } = usePage();
-  const write = useAction(capabilities, "/{org}/actions/comment/answer", { org });
+  const answer = useAction(capabilities, "/{org}/actions/comment/answer", { org });
+  const change = useAction(capabilities, "/{org}/actions/comment/change", { org });
   const [open, setOpen] = useState(false);
   /** What the dialog is about. It stays while the dialog closes. */
   const [about, setAbout] = useState<{ readonly writing: Writing; readonly comment: Comment } | null | undefined>(null);
@@ -71,14 +72,17 @@ function useWriting(
         {...words}
         capabilities={capabilities}
         textKey={{ kind, org, address, branch, comment: about.comment.id }}
-        pending={write.pending}
+        pending={answer.pending || change.pending}
         open={open}
         onOpenChange={setOpen}
         finalFocus={() => (button.current?.isConnected === true ? button.current : instead())}
         onSend={(text, sent) => {
-          const does = about.writing === "answer" ? null : about.writing;
-          const answer = { address, branch, comment: about.comment.id, text, does, back: url };
-          void write.submit(answer, { ...ONLY_COMMENTS, ...sent });
+          const { writing } = about;
+          const body = { address, branch, comment: about.comment.id, text, back: url };
+          const options = { ...ONLY_COMMENTS, ...sent };
+          void (writing === "answer"
+            ? answer.submit(body, options)
+            : change.submit({ ...body, does: writing }, options));
         }}
       >
         {last != null && (
@@ -182,15 +186,17 @@ function OtherComments({
 export function DraftComments({
   capabilities,
   codeMode,
-  draft: { org, address, branch, commentCommit, state, comments, takesComment },
+  rights,
+  draft: { org, address, branch, commentCommit, state, comments, archived },
   below,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | TextsCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<
-    BranchProps,
-    "org" | "address" | "branch" | "commentCommit" | "state" | "comments" | "takesComment"
-  >;
+  readonly rights: readonly Right[];
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "commentCommit" | "state" | "comments"> & {
+    /** The project is archived: nobody writes a new comment or an answer. */
+    readonly archived: boolean;
+  };
   /** On the page of a video of the draft: `comments` has only those on the video, and the speech balloon of the video writes
    * one. */
   readonly below?:
@@ -251,10 +257,17 @@ export function DraftComments({
       name: "Ask agent",
       onClick: () => prompt.ask(commentPrompt({ org, address, branch }, comment)),
     };
-    return {
-      name: `the comment of ${comment.person}`,
-      items: comment.open ? [item("Answer", "answer"), askAgent, item("Close", "close")] : [item("Open again", "open")],
-    };
+    const changes = rights.includes("closeComment");
+    const items = comment.open
+      ? [
+          ...(archived ? [] : [item("Answer", "answer")]),
+          ...(rights.includes("push") ? [askAgent] : []),
+          ...(changes ? [item("Close", "close")] : []),
+        ]
+      : changes
+        ? [item("Open again", "open")]
+        : [];
+    return items.length === 0 ? null : { name: `the comment of ${comment.person}`, items };
   };
   const itemOf = (comment: Comment): Feedback => ({
     ...textOf(comment),
@@ -264,8 +277,9 @@ export function DraftComments({
     revision: comment.revision,
     place: placeIn(comment),
     answers: comment.answers.map((answer) => ({ ...answer, kind: "text" })),
-    menu: takesComment ? menuOf(comment) : null,
+    menu: state === "open" ? menuOf(comment) : null,
   });
+  const takesComment = state === "open" && !archived;
   const how = below == null ? "press New comment" : "press the speech balloon in the controls of the video";
   const heading = below == null ? null : "Comments on the draft";
   const what = published ? "comment" : `${view} comment`;

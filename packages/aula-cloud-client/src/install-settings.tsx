@@ -20,9 +20,6 @@ import { Part } from "./part.tsx";
 /** The settings whose field is a text. */
 type Typed = { [Name in keyof Settings]: Settings[Name] extends string ? Name : never }[keyof Settings];
 
-/** The id of the choice of no organization. That of an organization is a UUID. */
-const NO_ORG = "none";
-
 /** The unit of a cost. */
 const DOLLARS = "US dollars";
 
@@ -49,8 +46,7 @@ function Fields({ children }: { readonly children: ReactNode }) {
 export function InstallSettingsForm({
   capabilities,
   settings,
-  orgs,
-}: Pick<InstallSettingsProps, "settings" | "orgs"> & {
+}: Pick<InstallSettingsProps, "settings"> & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
 }) {
   const save = useAction(capabilities, "/-/install-admin-panel/actions/settings/save", {});
@@ -121,24 +117,18 @@ export function InstallSettingsForm({
         </Fields>
       </Part>
       <Part title="Organizations">
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
           <Switch
             label={LABELS.canCreateOrgs}
             checked={form.canCreateOrgs}
             disabled={save.pending}
             onCheckedChange={(canCreateOrgs) => change({ canCreateOrgs })}
           />
-          <Select
-            label={LABELS.autoJoinOrg}
-            className="w-full"
-            items={{
-              [NO_ORG]: "No organization",
-              ...Object.fromEntries(orgs.map(({ id, name, address }) => [id, `${name} (${address})`])),
-            }}
-            value={form.autoJoinOrg ?? NO_ORG}
+          <Switch
+            label={LABELS.canAutoJoin}
+            checked={form.canAutoJoin}
             disabled={save.pending}
-            onValueChange={(id) => change({ autoJoinOrg: id === NO_ORG ? null : id })}
-            {...(errors.autoJoinOrg == null ? {} : { error: errors.autoJoinOrg })}
+            onCheckedChange={(canAutoJoin) => change({ canAutoJoin })}
           />
         </div>
       </Part>

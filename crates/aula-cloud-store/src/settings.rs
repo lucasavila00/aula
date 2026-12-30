@@ -16,7 +16,6 @@ use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
 use crate::Failure;
-use crate::orgs::OrgId;
 
 /// The time between two reads of a server.
 pub const EVERY: Duration = Duration::from_mins(1);
@@ -44,8 +43,8 @@ pub struct Settings {
     pub max_project_media_megabytes: NonZeroU32,
     /// Whether people can make organizations.
     pub can_create_orgs: bool,
-    /// The organization that each person joins when they sign in.
-    pub auto_join_org: Option<OrgId>,
+    /// Whether an organization can add everyone who signs in.
+    pub can_auto_join: bool,
     /// The ways to connect an agent that the web app shows, in this order. The first one is open. It has one or more.
     pub agent_setups: Vec<AgentSetup>,
 }
@@ -61,7 +60,7 @@ impl Settings {
             r#"SELECT builds_per_person_per_hour, git_tokens_per_person_per_hour, mcp_tool_calls_per_person_per_hour,
                  speech_calls_per_person_per_hour, speech_microdollars_per_person_per_hour,
                  speech_microdollars_per_person_per_day, speech_microdollars_per_person_per_week, max_file_megabytes,
-                 max_project_media_megabytes, can_create_orgs, auto_join_org AS "auto_join_org: OrgId", agent_setups
+                 max_project_media_megabytes, can_create_orgs, can_auto_join, agent_setups
                FROM settings"#
         )
         .fetch_one(database)
@@ -87,7 +86,7 @@ impl Settings {
             max_file_megabytes: count(row.max_file_megabytes)?,
             max_project_media_megabytes: count(row.max_project_media_megabytes)?,
             can_create_orgs: row.can_create_orgs,
-            auto_join_org: row.auto_join_org,
+            can_auto_join: row.can_auto_join,
             agent_setups: serde_json::from_value(row.agent_setups.into())?,
         })
     }
@@ -107,7 +106,7 @@ impl Settings {
                mcp_tool_calls_per_person_per_hour = $3, speech_calls_per_person_per_hour = $4,
                speech_microdollars_per_person_per_hour = $5, speech_microdollars_per_person_per_day = $6,
                speech_microdollars_per_person_per_week = $7, max_file_megabytes = $8, max_project_media_megabytes = $9,
-               can_create_orgs = $10, auto_join_org = $11, agent_setups = $12",
+               can_create_orgs = $10, can_auto_join = $11, agent_setups = $12",
             count(self.builds_per_person_per_hour)?,
             count(self.git_tokens_per_person_per_hour)?,
             count(self.mcp_tool_calls_per_person_per_hour)?,
@@ -118,7 +117,7 @@ impl Settings {
             count(self.max_file_megabytes)?,
             count(self.max_project_media_megabytes)?,
             self.can_create_orgs,
-            self.auto_join_org.as_ref().map(OrgId::key),
+            self.can_auto_join,
             &setups,
         )
         .execute(change)

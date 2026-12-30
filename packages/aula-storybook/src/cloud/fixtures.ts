@@ -21,7 +21,7 @@ import type {
   DownloadsProps,
   HistoryProps,
   Info,
-  Level,
+  Role,
   TabVideos,
   TopBarData,
   PageHead,
@@ -45,6 +45,7 @@ import type {
 } from "../../../aula-cloud-client/src/generated/contract.ts";
 import { plain, plainDrafts } from "./plain.ts";
 import { codeAt, codeChangesOf, type Files } from "./repository.ts";
+import { barOf, NO_RIGHTS } from "../happy-path/roles.ts";
 
 /** A list with no closed issue. */
 export const NO_CLOSED: ClosedIssues = { count: 0, page: null };
@@ -238,7 +239,7 @@ type PageBase = { readonly bar: TopBarData; readonly head: PageHead };
 
 type PageOptions = {
   readonly user?: string | null | undefined;
-  readonly level?: Level | null | undefined;
+  readonly role?: Role | null | undefined;
   readonly codeMode?: boolean | null | undefined;
   readonly draft?: TopBarData["draft"] | null | undefined;
 };
@@ -252,7 +253,7 @@ const page = (up: TopBarData["up"], options?: PageOptions | null | undefined): P
     up,
     draft: options?.draft,
     user: options?.user ?? AUTHOR,
-    level: options?.level ?? "admin",
+    ...barOf(options?.role ?? "owner"),
     installAdmin: false,
     codeMode: options?.codeMode ?? true,
     archived: false,
@@ -375,7 +376,6 @@ export const videosEmptyWriter: VideosProps = {
   org: "acme",
   orgName: "Acme",
   openItems: { drafts: 0, issues: 0 },
-  canRename: true,
   app: `${APP}/acme`,
   ...INSTALL,
   projects: [],
@@ -385,7 +385,6 @@ export const videosOneWriter: VideosProps = {
   org: "acme",
   orgName: "Acme",
   openItems: { drafts: 4, issues: 2 },
-  canRename: true,
   app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects.slice(0, 1),
@@ -395,7 +394,6 @@ export const videosTypicalWriter: VideosProps = {
   org: "acme",
   orgName: "Acme",
   openItems: { drafts: 4, issues: 2 },
-  canRename: true,
   app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects,
@@ -405,7 +403,6 @@ export const videosCodeModeOff: VideosProps = {
   org: "acme",
   orgName: "Acme",
   openItems: { drafts: 4, issues: 2 },
-  canRename: true,
   app: `${APP}/acme`,
   ...INSTALL,
   projects: typicalProjects,
@@ -507,7 +504,7 @@ export const projectLongNames: ProjectProps = {
     },
   ],
 };
-/** The settings of a private project, of an unlisted one, of one with a long name, and for a person with the level `write`. */
+/** The settings of a private project, of an unlisted one, of one with a long name, and for a person with the role Writer. */
 export const settingsPrivate: ProjectSettingsProps = { ...tabOf("demo-videos", TWO_PLAYLISTS), app: `${APP}/acme` };
 export const settingsUnlisted: ProjectSettingsProps = {
   ...settingsPrivate,
@@ -517,9 +514,9 @@ export const settingsUnlisted: ProjectSettingsProps = {
     visibilitySet: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
   },
 };
-export const settingsOfLevelWrite: ProjectSettingsProps = {
+export const settingsOfWriter: ProjectSettingsProps = {
   ...settingsUnlisted,
-  bar: { ...settingsUnlisted.bar, level: "write" },
+  bar: { ...settingsUnlisted.bar, ...barOf("writer") },
 };
 export const settingsLongName: ProjectSettingsProps = {
   ...tabOf(LONG_ADDRESS, { playlists: 1, videos: 1 }, { user: LONG_AUTHOR }),
@@ -718,7 +715,6 @@ export const branchEmptyWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -742,7 +738,6 @@ export const branchTypicalWriter: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -772,7 +767,6 @@ export const branchLongNames: BranchProps = {
   changes: null,
   base: VERSION_3,
   comments: [],
-  takesComment: true,
   issues: [],
   waits: null,
   notPublishable: null,
@@ -809,7 +803,6 @@ export const branchClosed: BranchProps = {
   closed: { person: LONG_AUTHOR, time: "2026-12-18T14:05:00.000Z" },
   waits: null,
   notPublishable: "the draft is closed: it opens again when your agent changes it",
-  takesComment: false,
 };
 // The Commits page.
 const typicalCommits: CommitRow[] = [
@@ -1177,7 +1170,7 @@ const barOfNoOrg: TopBarData = {
   ...page(null).bar,
   org: null,
   home: "/",
-  level: null,
+  ...NO_RIGHTS,
   codeMode: false,
 };
 /** The page `/` of a person in two organizations. */
@@ -1197,7 +1190,7 @@ export const orgsEmpty: OrgsProps = { ...orgs, orgs: [] };
 export const welcome: WelcomeProps = { signIn: "/login?next=%2Facme" };
 /** The page of that video for anyone with its link. */
 export const watchTypical: WatchProps = {
-  bar: { ...page(null).bar, user: null, level: null, codeMode: false },
+  bar: { ...page(null).bar, user: null, ...NO_RIGHTS, codeMode: false },
   head: {
     title: videoTypical.title,
     description: "A bank pays you for your money. See what the catalog is, and how a video gets there.",
@@ -1362,7 +1355,7 @@ export const errorUnexpected: ErrorProps = {
 /** The same when the server cannot read the person, and does not know the page before. */
 export const errorNoPerson: ErrorProps = {
   ...errorUnexpected,
-  bar: { ...page(null).bar, user: null, level: null, codeMode: false },
+  bar: { ...page(null).bar, user: null, ...NO_RIGHTS, codeMode: false },
   back: null,
 };
 
@@ -1478,7 +1471,6 @@ const liquidityDraft = (count: number, codeMode: boolean): BranchProps =>
     current: liquidityVideos(LIQUIDITY_HEAD, count, (video) => revisionLink("finance", LIQUIDITY_BRANCH, 2, video)),
     base: { kind: "version", number: 2, commit: DEMO_MAIN },
     comments: [],
-    takesComment: true,
     issues: [],
     waits: null,
     notPublishable: null,

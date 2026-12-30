@@ -1,4 +1,4 @@
-// The page Narration of the aula-cloud web app: for a person with the level Write, with a full plan, and with no sentence. The page of
+// The page Narration of the aula-cloud web app: for a writer, with a full plan, and with no sentence. The page of
 // an admin with the use of all the people is in the aula-cloud happy path.
 import type { Meta, StoryObj } from "@storybook/react-vite";
 

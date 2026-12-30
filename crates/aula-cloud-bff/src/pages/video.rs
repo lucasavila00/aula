@@ -38,8 +38,8 @@ use super::{Stranger, Visitor, WebApp};
 use crate::answer::Failure;
 use crate::embed::code;
 use crate::issues::{ClosedPage, DraftSaid, paragraphs_of, takes};
-use crate::levels::Reader;
 use crate::paging::at_url;
+use crate::roles::Reader;
 use crate::search::words_of;
 use crate::server::Server;
 use crate::strangers::Opened;
@@ -339,7 +339,7 @@ async fn video_page(
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
     let page = SiteFilePath { org: org.clone(), site: id, path: format!("{local_id}/") };
-    let takes = takes(project, of.draft()).writing();
+    let takes = takes(project, of.draft());
     let draft = of.draft().map(|draft| draft.branch.clone());
     let all = match of {
         VideoOf::Revision { draft, revision } => {

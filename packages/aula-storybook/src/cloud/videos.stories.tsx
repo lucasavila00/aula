@@ -16,6 +16,7 @@ import {
   videosTypicalWriter,
 } from "./fixtures.ts";
 import { PageStory, storyCapabilities } from "./inertia.tsx";
+import { barOf } from "../happy-path/roles.ts";
 
 const meta = {
   title: "Cloud/Videos",
@@ -75,16 +76,9 @@ export const NewProjectPending: Story = {
   ),
   play: inDialog("Customer training", "Create project"),
 };
-/** The dialog Rename organization, from the menu of the page. */
-export const RenameOrganization: Story = {
-  args: home,
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("button", { name: "More about Acme" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
-  },
-};
-/** The organization that the settings of the server name: nobody can rename it, so it has no menu. */
-export const OrganizationOfTheSettings: Story = { args: { ...home, canRename: false } };
+/** A reader makes no project. */
+export const Reader: Story = { args: { ...home, bar: { ...home.bar, ...barOf("reader") } } };
+export const ReaderEmpty: Story = { args: { ...home, projects: [], bar: { ...home.bar, ...barOf("reader") } } };
 const openConnect = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await userEvent.click(within(canvasElement).getByRole("button", { name: "Connect your agent" }));
 };

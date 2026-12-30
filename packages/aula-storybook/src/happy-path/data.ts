@@ -67,6 +67,7 @@ import {
   linkIdOf,
 } from "./team.ts";
 import { finishedReview, review } from "./comments.ts";
+import { barOf } from "./roles.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. The browser tests read this data in Node, with no
@@ -157,7 +158,7 @@ const page = (up: TopBarData["up"]): { readonly bar: TopBarData; readonly head: 
     up,
     draft: null,
     user: ANA,
-    level: "admin",
+    ...barOf("owner"),
     installAdmin: false,
     codeMode: false,
     archived: false,
@@ -274,7 +275,6 @@ export const home: VideosProps = {
   org: "acme",
   orgName: "Acme",
   openItems,
-  canRename: true,
   app: `${APP}/acme`,
   ...install,
   projects,
@@ -440,7 +440,6 @@ export const draft = draftWith(changesOfDraft, {
   codeChanges: CODE,
   issues: issuesOfPage(draftLink(VIDEO)),
   comments: finishedReview(draftLink(VIDEO)),
-  takesComment: true,
   waits: null,
   notPublishable: null,
   refused: null,
@@ -452,7 +451,6 @@ export const published: BranchProps = {
   version: 3,
   waits: null,
   notPublishable: "the draft is published as version 3",
-  takesComment: false,
 };
 export const draftNoComment: BranchProps = { ...draft, issues: [], comments: [] };
 export const draftTenIssues: BranchProps = { ...draft, issues: tenOfDraft(draftLink(VIDEO)) };

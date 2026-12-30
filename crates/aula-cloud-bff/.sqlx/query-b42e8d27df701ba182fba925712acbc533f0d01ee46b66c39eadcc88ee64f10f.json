@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO members (org, person, level) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+  "query": "UPDATE members SET role = 'owner', role_by = $2, role_at = now() WHERE org = $1 AND person = $3",
   "describe": {
     "columns": [],
     "parameters": {
@@ -12,5 +12,5 @@
     },
     "nullable": []
   },
-  "hash": "aa65500c1ffd346c64c8eb5ac83c78252a8fd7cca04c0d9bfddece70b88beaa5"
+  "hash": "b42e8d27df701ba182fba925712acbc533f0d01ee46b66c39eadcc88ee64f10f"
 }

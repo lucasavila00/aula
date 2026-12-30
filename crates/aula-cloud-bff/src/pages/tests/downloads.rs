@@ -271,7 +271,7 @@ async fn the_link_of_the_agent_downloads_the_file_with_no_sign_in() {
     let ended = "This link is no longer valid. Ask for a new one in the chat.\n";
     let late = download_url(
         &install.server,
-        &*install.project("finance").await,
+        &install.project("finance").await,
         TaskId::of(id),
         Utc::now(),
     )

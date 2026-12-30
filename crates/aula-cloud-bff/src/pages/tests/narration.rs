@@ -26,7 +26,7 @@ impl Install {
     }
 }
 
-/// Bruno has the level `write`.
+/// Bruno is a writer.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_member_sees_only_their_own_sentences_and_an_admin_sees_all() {
     let install = Install::new().await;
