@@ -62,6 +62,6 @@ a change needs no restart.
 
 ### The log
 
-Each line has the time in UTC. The log is also the stderr of the process, so it has what V8 and a panic write.
+Each line has the time in UTC. The reason of an end is there before a client can see that the daemon ends. The log is also the stderr of the process, so it has what V8 and a panic write.
 
 <!-- cargo-rdme end -->

@@ -212,6 +212,8 @@ impl Shared {
         if let Err(error) = removed {
             self.log.line(&format!("the socket stays: {error}"));
         }
+        // Before a client can see it: the error of the client shows the log.
+        self.log.line(&format!("takes no new command: {why}"));
         state.leaving = Some(why);
         drop(state);
         self.changed.notify_all();

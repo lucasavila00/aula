@@ -373,7 +373,8 @@ fn a_replaced_program_file_ends_the_daemon() {
     daemon.ends("the program file was replaced");
 }
 
-/// The memory of the process is one number for all its commands.
+/// The memory of the process is one number for all its commands. The log has the reason before the daemon ends: the client
+/// shows the log when its second daemon is also at its end.
 #[test]
 fn a_command_with_another_limit_of_memory_ends_the_daemon() {
     let daemon = Served::start("memory", LONG);
@@ -381,6 +382,7 @@ fn a_command_with_another_limit_of_memory_ends_the_daemon() {
     assert_eq!(next(&mut waits), started());
     let other = Run { max_memory: MAX_MEMORY / 2, ..daemon.command(0o022, "prints", "a.png") };
     assert_eq!(next(&mut daemon.ask(&Request::Run(Box::new(other)))), Some(Answer::OtherDaemon));
+    daemon.logs("takes no new command: a command has another limits.maxMemoryGigabytes");
     drop(waits);
     daemon.ends("a command has another limits.maxMemoryGigabytes");
 }
