@@ -37,4 +37,4 @@ pnpm build-storybook   # CI runs this
 
 - The draft and version stories read the props of pages of a live install from `src/cloud/real/` (`src/cloud/real.ts`). Keep a fixture of `fixtures.ts` only for a state that the live install does not have. To save the pages again, a signed-in person runs `cloud-fixtures.ts` (its header has the command), then looks at each file before the commit.
 - The Storybook build uses the shared React Compiler plugin (`aula-engine/web`) which compiles the React code of every package (ADR 35). Kumo stays as vendored.
-- It ships the one Tailwind stylesheet of the repository (`generated/app.css` of `aula-ui`, #2156) as `aula-app.css`, linked by `.storybook/preview-head.html`. It runs no Tailwind itself.
+- Its stylesheet `aula-app.css`, linked by `.storybook/preview-head.html`, has the classes of the stories, of the player and of the aula-cloud web app (`stylesheet` of `aula-ui`).

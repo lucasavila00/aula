@@ -51,7 +51,7 @@ export const withNoHash = (asked: readonly string[]): string[] =>
  * the size of each one with gzip. A name has no hash (prebuilt.spec.ts). */
 export const FIRST_LOAD: Readonly<Record<string, number>> = {
   "offline-site/": 8153,
-  "aula-npm/assets/app.css": 36_637,
+  "aula-npm/assets/app.css": 33_393,
   "aula-npm/assets/asset-cache.js": 13_301,
   "aula-npm/assets/bitmap-worker.js": 275,
   "aula-npm/assets/bitmaps.js": 1521,

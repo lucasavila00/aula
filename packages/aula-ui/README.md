@@ -12,8 +12,8 @@ colours, and aula's mark.
 | `src/playlist-page.tsx`, `src/up-link.tsx` | The entries `./playlist-page` and `./up-link`, which only the player uses: the page of a playlist (its head with **Play**, and the numbered list of its videos), and the link up to a playlist. They take their links and their texts as props. |
 | `src/page-header.tsx`, `src/surface.ts` | The entries `./page-header` and `./surface`: the head of a page (its type, its title, its text and its buttons), and the classes of the white box of a page, in the two apps. |
 | `src/crash.ts`, `src/crash-screen.tsx`, `src/report.ts` | The entries `./crash`, `./crash-screen` and `./report`: the error screen of the player and of the aula-cloud web app (#2266). `crashOf` gives the `Crash` of an error that no code handled (its message with one `caused by:` line for each cause, its place and its stack). `CrashScreen` shows it with **Reload**, **Copy a bug report** and the report in a closed block. `bugReport` writes the report in Markdown from the facts that the host gives. Each host passes its text, its facts and its actions.                                                                                                                                                                                                               |
-| `src/app.css`                                           | The one Tailwind entry of the repository: `@import "tailwindcss"`, the Kumo binding, one `@source` line for each package with classes, the one `@theme` with the tokens of every app, and the `@custom-variant` rules. It has no selector rules.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `scripts/css.ts`                                        | The one Tailwind build. It compiles `src/app.css` into `generated/app.css` (ignored by Git). It also makes `generated/skeleton.css`: only the classes that the skeletons of the player use, which its build puts into the page. `pnpm install` runs it in `prepare`; `pnpm --filter aula-ui build:css` runs it alone. Each app copies `generated/app.css`; no app runs Tailwind itself.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `src/app.css` | The one Tailwind entry of the repository: `@import "tailwindcss"`, the Kumo binding, the `@source` lines of this package and of Kumo, the one `@theme` with the tokens of every app, and the `@custom-variant` rules. It has no selector rules. |
+| `scripts/stylesheet.ts` | The entry `./stylesheet`, for the build of an app. `stylesheet` compiles `src/app.css` for the classes of the files that the app names. `earlyStyles` gives only the classes that a page needs before it loads its stylesheet: the player has them for its skeletons. |
 
 ## The page colours and the mark
 
@@ -34,8 +34,8 @@ These entries import no React, so a build script can use them alone.
   package and no app stylesheet.
 - Add an icon as one more entry of `ICONS` in `src/icon-html.ts`: copy its path from Phosphor when
   it has a good icon. Else write the SVG by hand in the same file.
-- Add the `@source` line of a new package with classes to `src/app.css`, and a new token to the one
-  `@theme` there.
+- A new app with classes calls `stylesheet` in its build and names its files. A new token goes in the one
+  `@theme` of `src/app.css`.
 - The apps use Kumo's colour classes (`text-kumo-default`, `bg-kumo-tint`,
   `border-kumo-line`). Do not add a second palette: a class with no token makes no CSS and no
   error, and the boundary test of `dev-scripts` fails on an `app-` colour class.
@@ -44,6 +44,6 @@ These entries import no React, so a build script can use them alone.
   each. The binding is `inline`, so it changes each `kumo-*` class. Kumo code that reads the
   custom property itself gets the same values from `KUMO_BODY` (`src/kumo.ts`), the classes of
   the `<body>`. The primary button has its own fill there, `--aula-accent-fill`, for its white text.
-- `pnpm --filter aula-ui typecheck` checks it, and `pnpm --filter aula-ui build:css` makes the stylesheet.
+- `pnpm --filter aula-ui typecheck` checks it.
 - A component is generic: it takes its data as props and names no host. A component of one app is in the package of that app.
 - A component uses Kumo when Kumo has it. The player and the cloud app both use Kumo ([ADR 37](../../docs/adr/37-one-design-system.md)).

@@ -12,8 +12,7 @@
 // The mark and the styles are not committed copies (#1533). Each form is derived here from its one
 // source, and shell.html holds a comment in the place of each:
 // - the favicon and the mark of the header and the footer, from aula's mark (`aula-ui/mark.svg`, #1532);
-// - the styles, from the one Tailwind build of the repository (generated/app.css of aula-ui,
-//   #2156) with the page tokens of the app (`aula-ui/page-tokens`, #1969).
+// - the styles, from `stylesheet` of aula-ui, for the classes of the pages, with the page tokens of the app (`aula-ui/page-tokens`, #1969).
 //
 // The build makes no media: the pictures are the files of pictures/, frames of the videos and
 // screenshots of the player and of aula-cloud. The name of each in the site has the hash of its
@@ -25,6 +24,7 @@ import { fileURLToPath } from "node:url";
 
 import { faviconLink, inlineMark } from "aula-ui/mark";
 import { PAGE_STYLE_MEDIA } from "aula-ui/page-tokens";
+import { stylesheet } from "aula-ui/stylesheet";
 
 /** The homepage: its fragment and its title. */
 const HOME = {
@@ -56,7 +56,10 @@ const folder = resolve(process.env.INIT_CWD ?? process.cwd(), out);
 
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const mark = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/mark.svg")), "utf8");
-const css = readFileSync(fileURLToPath(import.meta.resolve("aula-ui/app.css")), "utf8");
+const css = await stylesheet({
+  folder: import.meta.dirname,
+  files: ["build.ts", "*.html", "docs/*.html"],
+});
 const forms: [place: string, form: string][] = [
   ["<!-- aula:favicon -->", faviconLink(mark)],
   ["<!-- aula:mark -->", inlineMark(mark, "size-8 flex-none in-[footer]:size-6")],
