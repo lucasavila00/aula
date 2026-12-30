@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io;
 use std::time::Duration;
 
-use aula_cloud_contract::{ChangedFile, CodeChanges, CodeEntryKind, FileDiff, FileStatus};
-use aula_cloud_s2s_contract::{CommitId, text_of};
+use aula_cloud_git_values::{
+    ChangedFile, CodeChanges, CodeEntryKind, CommitId, FileDiff, FileStatus, text_of,
+};
 use similar::{ChangeTag, TextDiff};
 
 use crate::read::Repository;

@@ -28,6 +28,7 @@
 
 use std::collections::BTreeMap;
 
+use aula_cloud_git_values::{CodeChanges, CodeEntryKind, Squashed};
 use aula_contract::{ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
@@ -35,13 +36,11 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 mod access;
-mod commit_id;
 mod paths;
 mod routes;
 mod typescript;
 
 pub use access::*;
-pub use commit_id::CommitId;
 pub use paths::*;
 pub use routes::*;
 pub use typescript::typescript;
@@ -114,19 +113,6 @@ impl RunState {
     /// Whether the run is queued or running.
     pub const fn is_active(self) -> bool {
         matches!(self, Self::Queued | Self::Running)
-    }
-}
-
-impl CodeEntryKind {
-    /// Its mode, as git writes it.
-    pub fn mode(self) -> &'static str {
-        match self {
-            Self::Tree => "40000",
-            Self::Blob => "100644",
-            Self::Exec => "100755",
-            Self::Symlink => "120000",
-            Self::Gitlink => "160000",
-        }
     }
 }
 
@@ -874,59 +860,6 @@ pub struct DownloadPath {
     pub download: i64,
 }
 
-/// The changes of the files between two commits. The git + build server makes them, and a page shows them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct CodeChanges {
-    /// The changed files, in the order of their paths: the first ones when there are too many.
-    pub files: Vec<ChangedFile>,
-    /// How many other files changed.
-    pub omitted: usize,
-}
-
-/// A changed file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangedFile {
-    pub path: String,
-    /// The path before a rename.
-    pub old_path: Option<String>,
-    pub status: FileStatus,
-    /// The mode of git before the change. `null`: the file is new.
-    pub old_mode: Option<String>,
-    /// The mode of git after the change. `null`: the file is deleted.
-    pub new_mode: Option<String>,
-    pub diff: FileDiff,
-}
-
-/// What happened to a file. A renamed file has the same bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum FileStatus {
-    Added,
-    Modified,
-    Deleted,
-    Renamed,
-}
-
-/// The changed lines of a file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum FileDiff {
-    Text {
-        additions: usize,
-        deletions: usize,
-        /// The hunks of the unified diff, with no header.
-        patch: String,
-        /// The whole text before the change. Empty for a new file.
-        old: String,
-        /// The whole text after the change. Empty for a deleted file.
-        new: String,
-    },
-    Binary,
-    /// The file, or all the files before it, have too many bytes.
-    TooLarge,
-}
-
 data! {
     // The long lists.
     // `page` of `aula-cloud-bff` makes each one. The web app and the MCP server give this same type.
@@ -1528,12 +1461,6 @@ data! {
         pub sentences: i64,
         /// Its cost for a person, `$0.05`, with that of the sentences that failed.
         pub cost: String,
-    }
-    /// A commit of a draft: its id and the first line of its message.
-    #[derive(Debug, PartialEq, Eq, Deserialize)]
-    pub struct Squashed {
-        pub commit: CommitId,
-        pub subject: String,
     }
     /// A published version: the number of the commit of main (1 is the first), its title, the draft and
     /// the draft commit that was built and reviewed (`source`), who published it, the time of the commit
@@ -2171,9 +2098,6 @@ data! {
         pub name: String,
         pub kind: CodeEntryKind,
     }
-    /// What an entry of a folder is: a folder, a file, a program, a symbolic link, or a commit of another repository.
-    #[derive(Copy, Debug, PartialEq, Eq, Deserialize)]
-    pub enum CodeEntryKind { Tree, Blob, Exec, Symlink, Gitlink }
     /// What is at the path of a file.
     #[serde(tag = "kind")]
     pub enum CodeFile {

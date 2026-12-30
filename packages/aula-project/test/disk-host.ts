@@ -12,14 +12,19 @@ import { diskClips } from "aula-engine/test";
 const ROOT = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 
 /** The folders of the code that has no name: aula itself. */
-const OWN = ["packages/aula/", "packages/aula-engine/", "packages/aula-project/src/"];
+const OWN = [
+  import.meta.resolve("@beff/aula"),
+  import.meta.resolve("aula-engine"),
+  import.meta.resolve("aula-project"),
+].map((entry) => `${path.dirname(fileURLToPath(entry))}${path.sep}`);
 
 /** The host of the files of the workspace. */
 export const diskHost = (capabilities: Capabilities<RunStorageCapability>): Host => ({
   frames: (made) => stackFrames(capabilities, made),
   name: (file) => {
-    const at = path.relative(ROOT, file.startsWith("file:") ? fileURLToPath(file) : file);
-    return file === "" || at.startsWith("..") || OWN.some((folder) => at.startsWith(folder)) ? null : at;
+    const full = path.resolve(file.startsWith("file:") ? fileURLToPath(file) : file);
+    const at = path.relative(ROOT, full);
+    return file === "" || at.startsWith("..") || OWN.some((folder) => full.startsWith(folder)) ? null : at;
   },
   exists: (file) => fs.existsSync(path.resolve(ROOT, file)),
   media: (file) => {

@@ -28,7 +28,7 @@
     "./way-back": "./src/way-back.tsx"
   },
   "scripts": {
-    "prepare": "pnpm build:parsers",
+    "prepare": "node scripts/contract.ts && pnpm build:parsers",
     "build:parsers": "beff -p beff.json && beff -p beff.texts.json",
     "build": "node scripts/build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo && tsc --noEmit -p tsconfig.scripts.json"

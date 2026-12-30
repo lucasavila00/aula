@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_s2s_contract::{Publish, Version};
+use aula_cloud_git_values::Version;
+use aula_cloud_s2s_contract::Publish;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_comments};

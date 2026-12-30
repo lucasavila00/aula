@@ -1,15 +1,10 @@
-// The one list of the folders that `engine-build.ts` writes, and of the files and npm packages
-// that its output comes from. The engine build writes to these folders, and CI caches these
-// folders under a key made from these inputs (`components-cache.ts`), so the two cannot name
-// different folders.
+// The folder that `engine-build.ts` writes, and the files and npm packages that its output comes from. CI
+// caches this folder under a key made from these inputs (`components-cache.ts`), so the build and the cache cannot
+// name different folders.
 import { createHash } from "node:crypto";
 
-/** The output folders of the engine build, from the root of the checkout. */
-export const COMPONENT_OUTPUTS = {
-  engine: "packages/aula-engine/src/generated",
-  // Not a component: the pages and the actions of aula-cloud as TypeScript, from crates/aula-cloud-contract.
-  cloud: "packages/aula-cloud-client/src/generated",
-} as const;
+/** The folder of the output of the engine build, from the root of the checkout. */
+export const COMPONENTS = "packages/aula-engine/src/generated";
 
 /** The files that the components come from, as globs from the root of the checkout. */
 export const COMPONENT_INPUTS = [
@@ -20,6 +15,7 @@ export const COMPONENT_INPUTS = [
   ".cargo/config.toml",
   "packages/aula-engine/scripts/engine-build.ts",
   "packages/aula-engine/scripts/components.ts",
+  "packages/aula-engine/scripts/built-files.ts",
   "packages/aula-engine/scripts/rust-licenses.ts",
   "packages/aula-engine/licenses/**",
   "packages/aula-engine/beff.json",

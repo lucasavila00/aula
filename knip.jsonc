@@ -87,9 +87,8 @@
         // The site of the web tests' offline.spec.ts: `aula build` makes it by its folder path.
         "test/fixtures/offline-site/*.ts",
       ],
-      // scripts/typescript.ts copies the files of the package of a system. scripts/build-bare.ts has the import of
-      // @beff/aula-method in the text of the entry that it bundles.
-      "ignoreDependencies": ["@typescript/typescript-*", "@beff/aula-method"],
+      // scripts/typescript.ts copies the files of the package of a system.
+      "ignoreDependencies": ["@typescript/typescript-*"],
     },
   },
 }

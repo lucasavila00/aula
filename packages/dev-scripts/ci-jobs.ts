@@ -16,8 +16,6 @@ const USES_BY_PATH: readonly Omit<Edge, "where">[] = [
   { from: "projects/en", to: "packages/aula-cli" },
   { from: "projects/pt-br", to: "packages/aula-cli" },
   { from: "projects/es", to: "packages/aula-cli" },
-  // The CLI bundles the page of the player.
-  { from: "packages/aula-cli", to: "packages/aula-player" },
 ];
 
 const WEB_TESTS = "packages/web-tests";

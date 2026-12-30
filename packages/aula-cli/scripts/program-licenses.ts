@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { inlinedPackages } from "aula-engine/npm-licenses";
 import { writeRustLicenses } from "aula-engine/rust-licenses";
 
-import { bundleBare } from "./build-bare.ts";
+import { bundleBare, RELEASE } from "./build-bare.ts";
 import { typescriptPackage } from "./typescript.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -27,7 +27,7 @@ if (target == null || system == null || out == null) {
 }
 mkdirSync(out, { recursive: true });
 
-const player = join(root, "crates/aula-cli/dist/dist/web/site/aula-npm");
+const player = join(RELEASE, "dist/web/site/aula-npm");
 const notices = readdirSync(player).filter((name) => name.startsWith("third-party-licenses"));
 if (notices.length !== 2) throw new Error(`${player} does not have the license files of the player`);
 for (const name of notices) cpSync(join(player, name), join(out, name), { recursive: true });
@@ -53,5 +53,5 @@ writeRustLicenses(root, join(out, "rust-program-LICENSES.txt"), {
 const toolchain = execFileSync("rustc", ["--print", "sysroot"], { cwd: root, encoding: "utf8" }).trim();
 cpSync(join(toolchain, "share/doc/rust/COPYRIGHT-library.html"), join(out, "rust-std-COPYRIGHT.html"));
 if (target.endsWith("-musl")) {
-  cpSync(join(root, "packages/aula-engine/licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
+  cpSync(join(import.meta.dirname, "../licenses/musl-1.2.5/COPYRIGHT"), join(out, "musl-COPYRIGHT.txt"));
 }

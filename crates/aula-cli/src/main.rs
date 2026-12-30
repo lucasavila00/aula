@@ -76,7 +76,7 @@
 //!
 //! There is no program for Windows (WSL runs the Linux one) and none for a Mac with an Intel processor.
 //! `packages/dev-scripts/pack-program.sh` builds the program of a release. Linux builds the one for macOS too,
-//! with Zig and the names of the functions in `macos-sdk/` (`packages/aula-cli/scripts/build-aula.ts`). CI runs all
+//! with Zig and the names of the functions in `packages/aula-cli/macos-sdk/` (`packages/aula-cli/scripts/build-aula.ts`). CI runs all
 //! the tests on Linux x64, and one export of a video on each of the other two. On a Mac it also runs the tests of the
 //! daemon, one time each day.
 //!
@@ -111,8 +111,8 @@
 //! pnpm build:aula                  # makes target/aula and target/typescript
 //! ```
 //!
-//! It writes the files of the release into `crates/aula-cli/dist` (`pnpm build:bare`), it compiles their JavaScript
-//! (`aula-compile`), and then it builds the program. The build of the crate stops when `dist` is not there, or when git does not give the commit.
+//! It writes the files of the release into `packages/aula-cli/release` (`pnpm build:bare`), it compiles their JavaScript
+//! (`aula-compile`), and then it builds the program. The build of the crate stops when that folder is not there, or when git does not give the commit.
 //!
 //! `pnpm test rust` runs the tests of `aula-runtime`. The tests of the commands (the tag `program` of
 //! Vitest, `packages/aula-cli/test/program/`) start `target/aula`: run `pnpm build:aula` first. No test

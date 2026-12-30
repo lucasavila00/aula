@@ -18,8 +18,8 @@ runs:
       with:
         node-version: "24"
         cache: pnpm
-    # The folders and the key of the components cache come from packages/aula-engine/scripts/components.ts,
-    # the list that the engine build writes to: the cache cannot keep a folder that the build does
+    # The folder and the key of the components cache come from packages/aula-engine/scripts/components.ts,
+    # which the engine build uses too: the cache cannot keep a folder that the build does
     # not write.
     - id: components-cache
       shell: bash
@@ -27,7 +27,7 @@ runs:
     - id: components
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
-        path: ${{ steps.components-cache.outputs.paths }}
+        path: ${{ steps.components-cache.outputs.path }}
         key: ${{ steps.components-cache.outputs.key }}
     # With a second build, two files of one commit can have different players (engine.yml).
     - if: steps.components.outputs.cache-hit != 'true'
@@ -42,7 +42,7 @@ runs:
     # The same as `pnpm install`, but with no engine build. The prepare script of aula-engine is the
     # engine build, so the filter skips it. The prepare
     # script of @beff/aula writes src/generated/colors-palette.ts. Then the components must be in
-    # their folders: a wrong path fails the job.
+    # their folder: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts

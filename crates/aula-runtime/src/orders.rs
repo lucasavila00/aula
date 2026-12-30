@@ -169,7 +169,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
         }
     }
 
-    let entry = root().join("crates/aula-cli/dist/dist/src/run.js");
+    let entry = root().join("packages/aula-cli/release/dist/src/run.js");
     let text = fs::read_to_string(&entry).expect("pnpm build:bare made it");
     let entry = entry.to_string_lossy();
     let code = Some(compile(&text).expect("it has no syntax error").into());

@@ -26,14 +26,14 @@ jobs:
         # has no pnpm store to save.
         with:
           node-version: "24"
-      # The same key and folders as .github/actions/setup.
+      # The same key and folder as .github/actions/setup.
       - id: components-cache
         run: node packages/aula-engine/scripts/components-cache.ts
       # Only a lookup: nothing downloads.
       - id: components
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ${{ steps.components-cache.outputs.paths }}
+          path: ${{ steps.components-cache.outputs.path }}
           key: ${{ steps.components-cache.outputs.key }}
           lookup-only: true
       - if: steps.components.outputs.cache-hit != 'true'
@@ -48,5 +48,5 @@ jobs:
       - if: steps.components.outputs.cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ${{ steps.components-cache.outputs.paths }}
+          path: ${{ steps.components-cache.outputs.path }}
           key: ${{ steps.components-cache.outputs.key }}

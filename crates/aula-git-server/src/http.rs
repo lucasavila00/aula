@@ -10,7 +10,8 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use async_compression::tokio::bufread::GzipDecoder;
-use aula_cloud_s2s_contract::{CommitId, EMAIL, Exchange, PERSON, RepositoryId, Service, Step};
+use aula_cloud_git_values::{CommitId, RepositoryId};
+use aula_cloud_s2s_contract::{EMAIL, Exchange, PERSON, Service, Step};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -25,7 +26,9 @@ use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::command;
-use crate::hook::{FILE_LIMIT, HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text};
+use crate::hook::{
+    FILE_LIMIT, FILE_LIMIT_PLACE, HEADS, HOOK, HOOK_EMAIL, Head, Move, VERDICT, Verdict, heads_text,
+};
 use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 
@@ -49,6 +52,14 @@ pub struct Push {
     pub by: String,
 }
 
+/// How large a file of a push can be.
+pub struct FileLimit {
+    /// The most megabytes (10^6 bytes).
+    pub megabytes: NonZeroU32,
+    /// The last sentence of the refusal of a larger file: where a person changes the limit.
+    pub place: String,
+}
+
 /// What the git server asks of the server that uses it.
 pub trait Host: Send + Sync + 'static {
     /// Each commit of the repository that was the newest one of a push, with its draft. A push that
@@ -62,8 +73,8 @@ pub trait Host: Send + Sync + 'static {
     /// client is gone. It gives the lines that git shows to who pushed, with `remote:` before each one.
     fn pushed(&self, push: Push) -> impl Future<Output = Vec<String>> + Send;
 
-    /// The most megabytes (10^6 bytes) that a file of a push can have now. A push with a larger one is refused.
-    fn max_file_megabytes(&self) -> NonZeroU32;
+    /// The limit of a file of a push now. A push with a larger file is refused.
+    fn file_limit(&self) -> FileLimit;
 }
 
 struct Server<H> {
@@ -212,6 +223,7 @@ async fn push<H: Host>(
 ) -> io::Result<Body> {
     let hooks = server.hooks.path();
     let (verdict, heads) = (NamedTempFile::new_in(hooks)?, NamedTempFile::new_in(hooks)?);
+    let limit = server.host.file_limit();
     let mut command = stateless(headers);
     command
         .arg("-c")
@@ -221,7 +233,8 @@ async fn push<H: Host>(
         .env(HOOK_EMAIL, email)
         .env(VERDICT, verdict.path())
         .env(HEADS, heads.path())
-        .env(FILE_LIMIT, server.host.max_file_megabytes().to_string())
+        .env(FILE_LIMIT, limit.megabytes.to_string())
+        .env(FILE_LIMIT_PLACE, limit.place)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     let mut body = plain(headers, body);

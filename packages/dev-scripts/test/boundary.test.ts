@@ -414,12 +414,12 @@ test("no hand-written type mirrors a WIT type", () => {
   expect(bad).toEqual([]);
 });
 
-/** The module entries of a package: the `.ts` files of the `exports` of its package.json. */
+/** The module entries of a package: the `.ts` files of the `exports` of its package.json. A `.d.ts` file has no code. */
 function entries(folder: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(path.join(ROOT, folder, "package.json"), "utf8"));
   const exported: unknown = typeof manifest === "object" && manifest != null ? Reflect.get(manifest, "exports") : {};
   return Object.values(typeof exported === "object" && exported != null ? exported : {})
-    .filter((file): file is string => typeof file === "string" && file.endsWith(".ts"))
+    .filter((file): file is string => typeof file === "string" && /(?<!\.d)\.ts$/.test(file))
     .map((file) => path.join(folder, file));
 }
 

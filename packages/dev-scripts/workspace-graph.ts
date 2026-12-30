@@ -69,12 +69,12 @@ export function sources(folder: string): string[] {
 }
 
 /** The module specifiers of the import lines of a source: static imports and re-exports at the
- * start of a line, and dynamic imports. Import lines in template strings (fixtures) start with
+ * start of a line, dynamic imports and `import.meta.resolve`. Import lines in template strings (fixtures) start with
  * a backtick or a quote, so they do not count. */
 function specifiers(text: string): string[] {
   const statics = text.matchAll(/^\s*(?:import|export)\b[^;"'`]*?\bfrom\s*["']([^"']+)["']/gm);
   const bare = text.matchAll(/^\s*import\s*["']([^"']+)["']/gm);
-  const dynamic = text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g);
+  const dynamic = text.matchAll(/\bimport(?:\.meta\.resolve)?\(\s*["']([^"']+)["']\s*\)/g);
   return [...statics, ...bare, ...dynamic].map((m) => m[1] ?? "");
 }
 

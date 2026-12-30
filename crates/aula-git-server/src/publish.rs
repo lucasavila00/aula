@@ -5,11 +5,11 @@ use std::collections::{BTreeSet, HashSet};
 use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use aula_cloud_git_values::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
+
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository};
 use crate::repositories::{Error, Repositories};
-use aula_cloud_contract::Squashed;
-use aula_cloud_s2s_contract::{CommitId, RepositoryId, Version, not_in_draft};
 
 const NO_DRAFT: &str = "the project has no such draft";
 const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";

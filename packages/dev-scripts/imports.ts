@@ -50,8 +50,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-contract", "crates/aula-diagnostic", "crates/aula-results", "crates/cached-dag"],
   },
   "crates/aula-cloud-contract": {
-    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes.",
-    imports: ["crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
+    why: "It declares each page and each action of the web app of aula-cloud, for the server and for the browser. aula-inertia gives the form of a route, and aula-typescript writes the types for the browser. The pages show results of a build and start the player, and aula-contract has the types of these: a second form here could differ from what aula writes. The pages of the drafts and of the code show the commits and the changed files of a project, and aula-cloud-git-values has the types of these.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-contract", "crates/aula-inertia", "crates/aula-typescript"],
+  },
+  "crates/aula-cloud-git-values": {
+    why: "It has the values of git that the parts of aula-cloud give to each other: the ids, the commits, the versions, and the files with their changes. The git server, the store, the two servers and the web pages all use them, so it must know none of these, and it does not run git.",
+    imports: [],
+  },
+  "crates/aula-cloud-s2s-contract": {
+    why: "It has the calls of the frontend server of aula-cloud to its git + build server. Most calls ask what a repository has, so their data are the values of aula-cloud-git-values. The other call asks for speech: the git + build server gives the request to a speech server, and gives its answer back with the cost. aula-contract has the contract of a speech server, so the words, the cost and its header come from there.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-contract"],
   },
   "crates/aula-command": {
     why: "It turns the arguments of `aula` into a command, and does no I/O. A wrong argument is a problem that a person or an agent must correct, so it is a report of aula-diagnostic, as each other problem that aula finds. It must not use the crates that run a command: a client can then read a command line without the runtime.",
@@ -80,6 +88,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-diagnostic": {
     why: "It is the one form in which aula reports a problem. Each part of aula can find a problem, so each part must be able to use this crate, and it can use none of them.",
     imports: [],
+  },
+  "crates/aula-git-server": {
+    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of aula-cloud-git-values. The requests of the git clients come through the frontend server, and aula-cloud-s2s-contract says which paths these have and which headers name the person. It must not know the store, the web pages or the settings: the server that uses it gives it the limit of a file and the drafts.",
+    imports: ["crates/aula-cloud-git-values", "crates/aula-cloud-s2s-contract"],
   },
   "crates/aula-highlight": {
     why: "It gives the colours of source code: text goes in, and coloured lines come out. How the lines become a picture is the job of `m.Code` and of the engine, so it knows no object of aula.",
@@ -211,14 +223,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. It has no page and no player: the program copies their finished files.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests take pictures, sounds and videos of the fixtures.",
     imports: [
       "packages/aula",
       "packages/aula-engine",
       "packages/aula-method",
+      "packages/aula-player",
       "packages/aula-project",
       "packages/checkout-program",
     ],
+    tests: ["fixtures"],
   },
   "packages/aula-engine": {
     why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
@@ -236,7 +250,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "packages/aula-player": {
     why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
     imports: ["packages/aula-engine", "packages/aula-ui"],
-    tests: ["packages/aula", "packages/aula-project"],
+    tests: ["fixtures", "packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
     why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. A test takes one of each kind of text from the fixtures.",
@@ -252,8 +266,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/checkout-program": {
-    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. aula-cli uses it, so it cannot use aula-cli.",
-    imports: ["packages/aula-engine"],
+    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. The projects that it makes are copies of the fixtures, with the two packages that a fixture imports: the example kit and @beff/aula-method. aula-cli uses it, so it cannot use aula-cli.",
+    imports: ["examples", "fixtures", "packages/aula-engine", "packages/aula-method"],
   },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",

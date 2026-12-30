@@ -5,15 +5,12 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vitest";
+import { FIXTURES } from "checkout-program/copied-fixture";
 import { AULA } from "checkout-program/program";
 import { aulaJson, ONE } from "checkout-program/aula-json";
 import { writeFiles } from "checkout-program/run";
-
-const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-const FIXTURES = path.join(ROOT, "fixtures");
 
 /** Runs `aula` with `args` in `cwd`: its exit code, stdout and stderr. */
 function run(

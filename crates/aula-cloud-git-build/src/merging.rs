@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use aula_cloud_s2s_contract::CommitId;
+use aula_cloud_git_values::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::records::{self, current};

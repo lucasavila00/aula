@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import type http from "node:http";
 import { buffer } from "node:stream/consumers";
 
+import { HOSTED_LIST } from "aula-engine/built-files";
 import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
 import { hostedFile } from "aula-engine/test";
 
@@ -38,7 +39,7 @@ export interface Cloud extends TestServer {
 
 /** The SHA-256 of the files of aula's CDN, by their paths. */
 async function hostedFiles(): Promise<Map<string, string>> {
-  const table = await fs.readFile(new URL("../../../../crates/aula-cdn/hosted.tsv", import.meta.url), "utf8");
+  const table = await fs.readFile(HOSTED_LIST, "utf8");
   return new Map(
     table.split("\n").flatMap((line) => {
       const [key, sha256] = line.split("\t");

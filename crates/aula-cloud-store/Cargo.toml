@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 aula-cloud-contract.workspace = true
-aula-cloud-s2s-contract.workspace = true
+aula-cloud-git-values.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-voices.workspace = true

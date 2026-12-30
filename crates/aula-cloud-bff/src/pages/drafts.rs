@@ -5,12 +5,11 @@ use aula_cloud_contract::{
     Base, BranchPath, BranchProps, BranchRow, BranchVideoPath, BranchesProps, Changes, Check,
     Comment, CommitBuild, CommitDetail, CommitPath, CommitProps, CommitRow, CommitsProps,
     CommitsQuery, DiffFrom, DiffFromKind, DraftIssue, DraftQuery, DraftState, DraftsQuery,
-    OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow, SearchQuery, Squashed, TopBarLevel,
+    OrgDraftsProps, OrgPath, ProjectPath, Revision, RunRow, SearchQuery, TopBarLevel,
     VideoDiffProps,
 };
-use aula_cloud_s2s_contract::{
-    BranchOf, Call, Commit, CommitId, Log, OneCommit, SquashedBy, VersionCommits,
-};
+use aula_cloud_git_values::{Commit, CommitId, Squashed};
+use aula_cloud_s2s_contract::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{
