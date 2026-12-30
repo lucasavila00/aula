@@ -23,8 +23,7 @@
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
 # aula-alloc (an allocator that counts the allocations of a benchmark or a test),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, its kept results with their lock and their cleaning,
-# and the cores and the memory of the computer),
-# aula-results (where the kept results of aula are, and how large their folders can be),
+# the folders of aula's results with their limits, and the cores and the memory of the computer),
 # aula-command (the command line: the commands, their options and the help),
 # aula-daemon (the background process, which runs the commands of its clients, and the messages between it and the aula
 # command),
@@ -79,7 +78,6 @@ aula-narration = { path = "crates/aula-narration" }
 aula-project-rules = { path = "crates/aula-project-rules" }
 aula-script = { path = "crates/aula-script" }
 aula-render = { path = "crates/aula-render" }
-aula-results = { path = "crates/aula-results" }
 aula-runtime = { path = "crates/aula-runtime" }
 aula-scene = { path = "crates/aula-scene" }
 aula-site = { path = "crates/aula-site" }

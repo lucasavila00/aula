@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use aula_results::{BUILT_IN, folders};
+use cached_dag::results::{BUILT_IN, folders};
 use cached_dag::{Disk, clean};
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -12,7 +12,7 @@ const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 /// The files of a real disk, with the table of a computer.
 #[test]
 fn only_the_folders_of_the_results_are_cleaned() {
-    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("clean");
+    let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("results");
     let _ = fs::remove_dir_all(&cache);
     let write = |path: &str| {
         let path = cache.join(path);

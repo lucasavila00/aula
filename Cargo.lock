@@ -294,12 +294,12 @@ dependencies = [
  "aula-diagnostic",
  "aula-git-server",
  "aula-inertia",
- "aula-results",
  "aula-site",
  "aula-voices",
  "aws-lc-rs",
  "axum",
  "base64 0.23.1",
+ "cached-dag",
  "chrono",
  "flate2",
  "futures-util",
@@ -332,7 +332,6 @@ version = "0.1.0"
 dependencies = [
  "aula-contract",
  "aula-diagnostic",
- "aula-results",
  "axum",
  "cached-dag",
  "cap-std",
@@ -378,7 +377,6 @@ dependencies = [
  "aula-git-server",
  "aula-narration",
  "aula-project-rules",
- "aula-results",
  "aula-speech",
  "aula-voices",
  "axum",
@@ -466,7 +464,6 @@ version = "0.1.0"
 dependencies = [
  "aula-command",
  "aula-contract",
- "aula-results",
  "aula-runtime",
  "cached-dag",
  "nix",
@@ -624,14 +621,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "aula-results"
-version = "0.1.0"
-dependencies = [
- "cached-dag",
- "serde",
-]
-
-[[package]]
 name = "aula-runtime"
 version = "0.1.0"
 dependencies = [
@@ -647,7 +636,6 @@ dependencies = [
  "aula-narration",
  "aula-project-rules",
  "aula-render",
- "aula-results",
  "aula-scene",
  "aula-site",
  "aula-sound",
@@ -753,7 +741,6 @@ dependencies = [
  "aula-contract",
  "aula-diagnostic",
  "aula-narration",
- "aula-results",
  "aula-script",
  "aula-voice-g2p",
  "aula-voice-tts",

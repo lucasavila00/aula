@@ -1,9 +1,10 @@
 //! The results that aula keeps on the disk, so that the next command does not make them again: where each kind is, and
-//! how large its folder can be. `crates/cached-dag` has the rest: the lock of a result, and the cleaning of the folders.
+//! how large its folder can be. The other modules have the lock of a result and the cleaning of the folders, and they know
+//! nothing of aula.
 //!
-//! It is a separate crate because more than one program writes and cleans the folders: `aula`, whose background process
-//! (`crates/aula-daemon`) cleans them, and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does
-//! not have the runtime of the commands. Each crate that writes a result takes the name of its folder from here.
+//! More than one program writes and cleans the folders: `aula`, whose background process (`crates/aula-daemon`) cleans them,
+//! and the git + build server of aula-cloud (`crates/aula-cloud-git-build`). Each crate that writes a result takes the
+//! name of its folder from here.
 //!
 //! # The layers
 //!
@@ -20,8 +21,9 @@
 
 use std::path::Path;
 
-use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
+
+use crate::{Folder, FolderLimit};
 
 /// The folder of the speech in the asset cache. A file is the speech of a sentence.
 pub const SPEECH_FOLDER: &str = "aula-speech/";
@@ -40,7 +42,7 @@ pub const SOUND_FOLDER: &str = "aula-sound/";
 /// The folder of the npm packages of the projects in the asset cache of aula-cloud. A computer does not have it.
 pub const PACKAGES_FOLDER: &str = "aula-packages/";
 
-/// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`cached_dag::RECENT`] stays.
+/// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`RECENT`](crate::RECENT) stays.
 const LEAST_DAYS: u32 = 3;
 
 /// The limit of the folder of each layer that a computer has. `cache` of the settings file of a computer can have some of them:
