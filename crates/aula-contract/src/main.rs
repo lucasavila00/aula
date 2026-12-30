@@ -4,8 +4,7 @@
 
 use aula_contract::{
     BUILD_JSON, BuildJson, FILES, MIX_FOLDER, MODE_FRAME, PLAYER_FOLDER, PLAYS, PageMessage,
-    PlayFile, PlayerMessage, SPEECH_FOLDER, START_ID, STILL_PLACE, SnapshotVideo, Start,
-    VideoTimes,
+    PlayFile, PlayerMessage, START_ID, STILL_PLACE, SnapshotVideo, Start, VideoTimes,
 };
 use aula_typescript::File;
 
@@ -36,11 +35,6 @@ fn main() {
         &STILL_PLACE,
     );
     file.constant("PLAYER_FOLDER", "The folder of the player in a site.", &PLAYER_FOLDER);
-    file.constant(
-        "SPEECH_FOLDER",
-        "The folder of the speech in the cache of the CLI.",
-        &SPEECH_FOLDER,
-    );
     file.constant(
         "MIX_FOLDER",
         "The folder of the saved scenes, the final sounds and their times in a site.",

@@ -8,7 +8,6 @@ import {
   type ChapterSound,
   type PlayerVideo,
   type SavedScene,
-  SPEECH_FOLDER,
   type VideoTimes,
 } from "aula-engine/contract";
 import type { PageData } from "aula-engine/site";
@@ -170,7 +169,7 @@ test(
     expect(hosted.files.size).toBe(files.size + 2);
 
     // The samples of each kept sentence become silence: a sentence that is not silent is spoken again.
-    const speech = path.join(cache, SPEECH_FOLDER);
+    const speech = path.join(cache, "aula-speech");
     const quiet = new Map<string, Buffer>();
     for (const name of await fs.readdir(speech)) {
       const sound = await fs.readFile(path.join(speech, name));

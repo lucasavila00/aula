@@ -1,9 +1,9 @@
 //! The results that aula keeps on the disk, so that the next command does not make them again: where each kind is, and
 //! how large its folder can be. `crates/cached-dag` has the rest: the lock of a result, and the cleaning of the folders.
 //!
-//! It is a separate crate because two programs clean the folders: the background process of `aula`
-//! (`crates/aula-daemon`), and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does not have
-//! the runtime of the commands.
+//! It is a separate crate because more than one program writes and cleans the folders: `aula`, whose background process
+//! (`crates/aula-daemon`) cleans them, and the git + build server of aula-cloud (`crates/aula-cloud-git-build`), which does
+//! not have the runtime of the commands. Each crate that writes a result takes the name of its folder from here.
 //!
 //! # The layers
 //!
@@ -20,12 +20,25 @@
 
 use std::path::Path;
 
-use aula_contract::{
-    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, MEASURED_FOLDER, PACKAGES_FOLDER, RENDER_FOLDER,
-    SOUND_FOLDER, SPEECH_FOLDER,
-};
 use cached_dag::{Folder, FolderLimit};
 use serde::Deserialize;
+
+/// The folder of the speech in the asset cache. A file is the speech of a sentence.
+pub const SPEECH_FOLDER: &str = "aula-speech/";
+/// The folder of the measured speech of the cues in the asset cache.
+pub const MEASURED_FOLDER: &str = "aula-measured/";
+/// The folder of the asset cache with what each step of the check of a chapter gave.
+pub const CHECK_FOLDER: &str = "aula-check/";
+/// The folder of the asset cache with the drawing of each chapter and of the texts of the slides of each video.
+pub const DRAW_FOLDER: &str = "aula-draw/";
+/// The folder of the asset cache with the final sound of each chapter by each prebuilt voice.
+pub const CACHED_MIX_FOLDER: &str = "aula-mix/";
+/// The folder of the videos of the chapters of the MP4 files in the asset cache.
+pub const RENDER_FOLDER: &str = "aula-render/";
+/// The folder of the sounds of the MP4 files in the asset cache.
+pub const SOUND_FOLDER: &str = "aula-sound/";
+/// The folder of the npm packages of the projects in the asset cache of aula-cloud. A computer does not have it.
+pub const PACKAGES_FOLDER: &str = "aula-packages/";
 
 /// The least days of [`FolderLimit::unused_days`]: a file with a use in the time [`cached_dag::RECENT`] stays.
 const LEAST_DAYS: u32 = 3;
