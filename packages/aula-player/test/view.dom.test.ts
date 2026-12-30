@@ -5,7 +5,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 
-import { type CaptionBlock, captionAt, type Either } from "aula-engine";
+import { type CaptionBlock, captionAt } from "aula-engine";
+import type { Either } from "aula-either";
 import { library, playlistOf, playlistListing, video } from "./fixtures/listing.ts";
 import { openPage, showSync, type TestPage } from "./fixtures/page.ts";
 import type { WaitReason } from "../src/playback.ts";

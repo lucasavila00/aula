@@ -36,5 +36,5 @@ pnpm build-storybook   # CI runs this
 - The changes of a draft, a version and a commit are what the server says: `src/cloud/changes/` has one file for each case of the test `crates/aula-cloud-bff/src/pages/tests/changes.rs`. Do not edit a file. Change its case, run `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`, and look at the diff. The stories "Cloud/Changes" show each kind of change, and `packages/web-tests/tests/cloud-app.spec.ts` compares the words of each one.
 
 - The draft and version stories read the props of pages of a live install from `src/cloud/real/` (`src/cloud/real.ts`). Keep a fixture of `fixtures.ts` only for a state that the live install does not have. To save the pages again, a signed-in person runs `cloud-fixtures.ts` (its header has the command), then looks at each file before the commit.
-- The Storybook build uses the shared React Compiler plugin (`aula-engine/web`) which compiles the React code of every package (ADR 35). Kumo stays as vendored.
+- The Storybook build uses the shared React Compiler plugin (`bundle-tools/web`) which compiles the React code of every package (ADR 35). Kumo stays as vendored.
 - Its stylesheet `aula-app.css`, linked by `.storybook/preview-head.html`, has the classes of the stories, of the player and of the aula-cloud web app (`stylesheet` of `aula-ui`).

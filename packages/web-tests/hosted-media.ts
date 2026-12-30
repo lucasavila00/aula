@@ -13,7 +13,7 @@ import {
   type Start,
   START_ID,
   type VideoTimes,
-} from "aula-engine/contract";
+} from "aula-contract";
 
 import { videosOf } from "./hosted-site.ts";
 import { partOf, fileHeaders, siteServer } from "./site-server.ts";

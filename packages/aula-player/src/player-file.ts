@@ -3,7 +3,7 @@
 // version before it, so an open page can ask for a file that is not there. The failure is a
 // `FileError`: the page then compares its version with the server (ADR 43, app.ts).
 
-import { settled } from "aula-engine/errors";
+import { settled } from "aula-either";
 import { FileError } from "aula-ui/crash";
 
 /** The value of `load`, which loads the file of the player at `url`. A load that fails is a

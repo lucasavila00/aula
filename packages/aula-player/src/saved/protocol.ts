@@ -2,7 +2,7 @@
 // The page has the DOM, the settings and Web Audio. Both sides are aula's code, in the same run: the messages are read as
 // their types.
 
-import type { ParagraphTimes } from "aula-engine/contract";
+import type { ParagraphTimes } from "aula-contract";
 import type { BedMix } from "aula-engine";
 
 import type { HeardPiece, Place, VideoState } from "./state.ts";

@@ -5,7 +5,7 @@
 // because the entry script can be the file that is missing. It imports only leaf modules, so that
 // script stays small.
 
-import { parseJson, settled } from "aula-engine/errors";
+import { parseJson, settled } from "aula-either";
 
 import { RELOAD_MARK } from "./reload-mark.ts";
 import { siteKey } from "./site-key.ts";

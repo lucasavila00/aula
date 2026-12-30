@@ -5,7 +5,7 @@ import { screen, userEvent } from "storybook/test";
 import type { VideoProps } from "aula-cloud-client/contract";
 import { Video } from "aula-cloud-client";
 import { playerFrame } from "aula-cloud-client/player-messages";
-import { type PlayerMessage } from "aula-engine/contract";
+import { type PlayerMessage } from "aula-contract";
 import { PageStory, storyCapabilities } from "../cloud/inertia.tsx";
 import { type Mode, storyUrl } from "./overview.tsx";
 import { NARRATOR, PARAGRAPHS } from "./paragraphs.ts";

@@ -334,24 +334,45 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/aula": {
-    why: "It is the API that a chapter calls: the names, the defaults and the options of Manim. The objects, the clock and the scene are in Rust, and aula-engine is the one TypeScript door to them. So it needs aula-engine, and no command, player or project.",
-    imports: ["packages/aula-engine"],
+    why: "It is the API that a chapter calls: the names, the defaults and the options of Manim. The objects, the clock and the scene are in Rust, and aula-engine is the one TypeScript door to them. The trace of a scene comes from the engine as JSON, and aula-either has the one reader of JSON. So it needs these two, and no command, player or project.",
+    imports: ["packages/aula-either", "packages/aula-engine"],
   },
   "packages/aula-cli": {
-    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests take pictures, sounds and videos of the fixtures.",
+    why: "It is the JavaScript that the `aula` program runs for a step of a command. aula-project loads the videos of the project, @beff/aula runs their chapters, and aula-engine takes the files and the clips that the program gives. A step that cannot draw gives its problems back to the program as a value, an `Either` of aula-either. The program also gives its own @beff/aula-method to a video, so the build puts it in the program. The bundle has code of npm packages, and bundle-tools finds their licenses for the release. The script that builds the program puts it in the place that checkout-program names, and the tests start it from there. The build also puts the finished pages of aula-player in the program. The tests read what the program wrote for a host, in the types of aula-contract, and take pictures, sounds and videos of the fixtures.",
     imports: [
       "packages/aula",
+      "packages/aula-either",
       "packages/aula-engine",
       "packages/aula-method",
       "packages/aula-player",
       "packages/aula-project",
+      "packages/bundle-tools",
       "packages/checkout-program",
     ],
-    tests: ["fixtures"],
+    tests: ["fixtures", "packages/aula-contract"],
+  },
+  "packages/aula-cloud-client": {
+    why: "It is the web app of aula-cloud. It shows a player in a frame, and draws no video, so it needs no engine: the two exchange the messages of aula-contract, and the pages and the actions of its server are there too. aula-inertia gives a page its data and sends its actions. aula-ui gives it the parts that look the same in the player. The log of a build and the answers of the server are text that can be wrong, and aula-either gives that failure as a value. Its files get the same names and licenses as those of the player, so bundle-tools makes them. A bug report says the version of aula, and only the package.json of @beff/aula has it: no code of that package is in the app.",
+    imports: [
+      "packages/aula",
+      "packages/aula-contract",
+      "packages/aula-either",
+      "packages/aula-inertia",
+      "packages/aula-ui",
+      "packages/bundle-tools",
+    ],
+  },
+  "packages/aula-contract": {
+    why: "It is the TypeScript of the two contracts of Rust programs with web pages: that of a player with its host, and that of the server of aula-cloud with its web app. The two sides are separate programs, so neither can own the types. A record comes from the other program and can be wrong: the readers refuse it in one line, and aula-either reads its JSON with no throw. It must not know the engine, because a host shows a player and draws no video.",
+    imports: ["packages/aula-either"],
+  },
+  "packages/aula-either": {
+    why: "It has the type of a failure that a caller handles, and makes one from bad JSON and from a promise that fails. This is the same for any program, so it knows no diagnostic of aula and no engine: code with no video can then use it.",
+    imports: [],
   },
   "packages/aula-engine": {
-    why: "It loads the WebAssembly of the engine and gives it to TypeScript. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
-    imports: [],
+    why: "It loads the WebAssembly of the engine and gives it to TypeScript. A problem that the engine finds is no throw for the caller that handles it, and aula-either has the type of such a result. Each other package that needs the engine gets it here, so it can use none of them: the API, the project and the player are all built on it.",
+    imports: ["packages/aula-either"],
   },
   "packages/aula-homepage": {
     why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
@@ -363,13 +384,19 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["packages/aula-engine"],
   },
   "packages/aula-player": {
-    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the records of the contract, the sampler that draws a saved scene, and the voice in the browser. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
-    imports: ["packages/aula-engine", "packages/aula-ui"],
+    why: "It is the page that plays a video that aula built. It reads the saved files, and does not run the code of a video, so it needs no @beff/aula. aula-engine gives it the sampler that draws a saved scene, the voice in the browser, and the data of a site. A host can show it in a frame, and aula-contract has the records and the messages that the two exchange. A download can fail while the video plays, and aula-either gives this failure as a value, so that the page can show it. aula-ui gives it the page colours, the mark and the parts that look the same in the aula-cloud web app. The two web apps get the names of their files and their React Compiler from bundle-tools. Only its tests make a video to play: they write chapters with @beff/aula, and the text of the slides comes from aula-project.",
+    imports: [
+      "packages/aula-contract",
+      "packages/aula-either",
+      "packages/aula-engine",
+      "packages/aula-ui",
+      "packages/bundle-tools",
+    ],
     tests: ["fixtures", "packages/aula", "packages/aula-project"],
   },
   "packages/aula-project": {
-    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. A test takes one of each kind of text from the fixtures.",
-    imports: ["packages/aula", "packages/aula-engine"],
+    why: "It loads the code of a project and draws its thumbnail and the texts of its slides. The code of a project is written with @beff/aula, so this package runs it with the same API. aula-engine gives it the files of the host and the scenes that it returns. The code of a person can be wrong, and the caller must show each problem: a load gives them as an `Either` of aula-either. A test takes one of each kind of text from the fixtures.",
+    imports: ["packages/aula", "packages/aula-either", "packages/aula-engine"],
     tests: ["fixtures"],
   },
   "packages/aula-storybook": {
@@ -380,9 +407,20 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It is the look of aula's web pages: the stylesheet, the page colours and the mark, and the React parts that the player and the aula-cloud web app share. A part gets its texts, its links and its data from the app that shows it, so it knows no app, no contract and no engine.",
     imports: [],
   },
+  "packages/bundle-tools": {
+    why: "It has what the build of each bundle of aula does in the same way: it runs the React Compiler, gives each file a name with its hash, and finds the licenses of the npm packages. It gets files and modules of any bundle and knows no video, no page and no program. So it uses no other package, and the build of a page with no video can use it.",
+    imports: [],
+  },
   "packages/checkout-program": {
-    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the forms of the saved files. The projects that it makes are copies of the fixtures, with the two packages that a fixture imports: the example kit and @beff/aula-method. aula-cli uses it, so it cannot use aula-cli.",
-    imports: ["examples", "fixtures", "packages/aula-engine", "packages/aula-method"],
+    why: "It is the `aula` program that a checkout builds, for the tests and the tools: where it is, the projects that it runs on, and what it writes. It starts the program as a person does, so it needs no code of the program. aula-engine gives it the files of the narrators and the data of a site, and aula-contract the times of a video. The names of the files that the program writes must agree with their content: bundle-tools has the rule of these names, and the check of a finished site uses the same rule. The projects that it makes are copies of the fixtures, with the two packages that a fixture imports: the example kit and @beff/aula-method. aula-cli uses it, so it cannot use aula-cli.",
+    imports: [
+      "examples",
+      "fixtures",
+      "packages/aula-contract",
+      "packages/aula-engine",
+      "packages/aula-method",
+      "packages/bundle-tools",
+    ],
   },
   "packages/dev-scripts": {
     why: "It is a tool that aula does not ship. It has the build, the benchmarks and the checks of the whole repository, such as this list. A check can be of any package, so it can use each one. As each other package, it imports only what they export.",

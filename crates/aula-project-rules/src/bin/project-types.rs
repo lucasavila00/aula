@@ -7,7 +7,6 @@ use aula_typescript::File;
 fn main() {
     let mut file = File::default();
     file.add::<RunProject>();
-    let imports = "\nimport type { NarrationLanguage } from \"./contract.ts\";
-import type { Location } from \"./interfaces/aula-engine-types.js\";\n";
+    let imports = "\nimport type { Location, NarrationLanguage } from \"./interfaces/aula-engine-types.js\";\n";
     print!("{}", file.text("aula-project-rules", imports));
 }

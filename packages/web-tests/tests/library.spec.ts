@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
-import type { SavedScene, VideoTimes } from "aula-engine/contract";
+import type { SavedScene, VideoTimes } from "aula-contract";
 import { press } from "../controls.ts";
 import { fakeVoice, quietVoice } from "../fake-voice.ts";
 import { isSiteWeights } from "../hosts.ts";

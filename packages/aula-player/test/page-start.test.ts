@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 
-import type { Start } from "aula-engine/contract";
+import type { Start } from "aula-contract";
 
 import { hostedPage, hostedRoot, hostStart, staticPage, videoOf } from "../src/page-start.ts";
 

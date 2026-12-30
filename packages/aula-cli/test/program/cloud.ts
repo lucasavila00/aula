@@ -4,7 +4,7 @@ import type http from "node:http";
 import { buffer } from "node:stream/consumers";
 
 import { HOSTED_LIST } from "aula-engine/built-files";
-import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-engine/contract";
+import type { BuildJson, PlayFile, SiteVideo, SnapshotVideo } from "aula-contract";
 import { hostedFile } from "aula-engine/test";
 
 import { serverVoices, SPEECH_COST, speechWav } from "checkout-program/speech-wav";

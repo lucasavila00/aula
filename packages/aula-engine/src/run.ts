@@ -9,7 +9,8 @@
 // (`exists`), for the paragraph checks.
 import type { Capabilities } from "@beff/diy";
 
-import { AulaError, type Either, isDiagnostic } from "./errors.ts";
+import { AulaError, isDiagnostic } from "./errors.ts";
+import type { Either } from "aula-either";
 import { getEngine } from "./load.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
 import { runUserCode } from "./user-code.ts";

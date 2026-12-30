@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { PlayerVideo, VideoTimes } from "aula-engine/contract";
+import type { PlayerVideo, VideoTimes } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 

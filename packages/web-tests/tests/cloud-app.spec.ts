@@ -3,7 +3,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 
 import { expect, type Frame, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
-import type { PlayerVideo } from "aula-engine/contract";
+import type { PlayerVideo } from "aula-contract";
 import { PAGE_TOKENS } from "aula-ui/page-tokens";
 
 import type {

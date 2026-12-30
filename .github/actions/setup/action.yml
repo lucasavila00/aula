@@ -18,12 +18,10 @@ runs:
       with:
         node-version: "24"
         cache: pnpm
-    # The folder and the key of the components cache come from packages/aula-engine/scripts/components.ts,
-    # which the engine build uses too: the cache cannot keep a folder that the build does
-    # not write.
+    # The folders and the key of the components cache come from packages/dev-scripts/components.ts.
     - id: components-cache
       shell: bash
-      run: node packages/aula-engine/scripts/components-cache.ts
+      run: node packages/dev-scripts/components-cache.ts
     - id: components
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -39,12 +37,12 @@ runs:
         exit 1
     - if: inputs.rust == 'true'
       uses: ./.github/actions/rust
-    # The same as `pnpm install`, but with no engine build. The prepare script of aula-engine is the
-    # engine build, so the filter skips it. The prepare
+    # The same as `pnpm install`, but with no cargo. The prepare script of aula-engine is the engine build, and that of
+    # aula-contract writes the types of two crates, so the filters skip them. The prepare
     # script of @beff/aula writes src/generated/colors-palette.ts. Then the components must be in
     # their folder: a wrong path fails the job.
     - shell: bash
       run: |
         pnpm install --frozen-lockfile --ignore-scripts
-        pnpm -r --filter '!aula-engine' run prepare
-        node packages/aula-engine/scripts/components-cache.ts --check
+        pnpm -r --filter '!aula-engine' --filter '!aula-contract' run prepare
+        node packages/dev-scripts/components-cache.ts --check

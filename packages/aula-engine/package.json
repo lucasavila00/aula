@@ -13,7 +13,6 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./contract": "./src/contract.ts",
     "./parsers": "./src/parsers.ts",
     "./project": "./src/generated/project.ts",
     "./site": "./src/generated/site.ts",
@@ -23,13 +22,8 @@
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./browser-voice": "./src/browser-voice.ts",
-    "./web": "./scripts/web.ts",
-    "./bundled-names": "./scripts/bundled-names.ts",
-    "./npm-licenses": "./scripts/npm-licenses.ts",
-    "./components": "./scripts/components.ts",
     "./rust-licenses": "./scripts/rust-licenses.ts",
     "./built-files": "./scripts/built-files.ts",
-    "./cloud-contract.txt": "./src/generated/cloud-contract.txt",
     "./types": "./dist/index.d.ts"
   },
   "scripts": {
@@ -41,15 +35,13 @@
   "dependencies": {
     "@beff/client": "^1.0.1",
     "@beff/diy": "^0.0.39",
+    "aula-either": "workspace:*",
     "mathjax-full": "3.2.2"
   },
   "engines": {
     "node": ">=24.4"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.5",
-    "@rolldown/plugin-babel": "^0.3.2",
-    "@types/node": "^24.19.5",
-    "babel-plugin-react-compiler": "^1.0.0"
+    "@types/node": "^24.19.5"
   }
 }

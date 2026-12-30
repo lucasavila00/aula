@@ -3,7 +3,7 @@
 // has the mode, and the stylesheet picks the colours from it. The player in the frame of a video page gets
 // the mode from here (player-messages.ts).
 
-import type { PageMode } from "aula-engine/contract";
+import type { PageMode } from "aula-contract";
 
 /** The choice of the person. Automatic is the mode of the computer. */
 export type AppearanceChoice = "automatic" | PageMode;

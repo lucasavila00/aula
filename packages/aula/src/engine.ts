@@ -10,7 +10,6 @@ import { currentEngine, currentRun, engine, register, runTex, runShuffled } from
 import {
   AulaError,
   fault,
-  parseJson,
   type Asset,
   type AssetUse,
   type EngineClient,
@@ -73,6 +72,7 @@ import {
   LARGE_BUFF as ENGINE_LARGE_BUFF,
   type SceneFile,
 } from "aula-engine";
+import { parseJson } from "aula-either";
 import type { TransformOptions } from "./animations.ts";
 import type { Theme } from "./theme.ts";
 import { type ChapterFacts, type Notes, OrderRules, type ParagraphFacts, timedFindings } from "./rules.ts";

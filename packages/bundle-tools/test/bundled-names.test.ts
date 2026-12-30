@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 
 import { expect, test } from "vitest";
 
-import { namedFiles } from "../../scripts/bundled-names.ts";
+import { namedFiles } from "../src/bundled-names.ts";
 
 /** The names and the texts of an entry file, a chunk and a chapter with the text `chapter`. */
 const named = (chapter: string) =>

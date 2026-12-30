@@ -1,7 +1,7 @@
 // The entry file of the page of the sounds of `aula speak` and of `aula music` (vite.sounds.config.ts). A person opens the
 // page from the disk (`file://`): all its code is in the file, and it asks for nothing but the sounds next to it.
 import { printErrors } from "@beff/client";
-import { parseJson } from "aula-engine/errors";
+import { parseJson } from "aula-either";
 import { Parsers } from "aula-engine/parsers";
 import { type SoundList, SOUNDS_ID } from "aula-engine/site";
 import { createRoot } from "react-dom/client";

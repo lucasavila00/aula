@@ -5,7 +5,7 @@
 import { printErrors } from "@beff/client";
 
 import { type PageMessage, type PlayerMessage, type Start, START_ID, type VideoTimes } from "./generated/contract.ts";
-import { parseJson } from "./errors.ts";
+import { parseJson } from "aula-either";
 import { Parsers } from "./parsers.ts";
 
 export * from "./generated/contract.ts";
