@@ -1,8 +1,8 @@
 //! The contact sheets of `aula preview`: its pictures, and the sheets that tile them.
 
 use aula_diagnostic::Diagnostic;
-use aula_stage::EmbedKind;
-use aula_stage::timeline::motion_frames;
+use aula_timing::EmbedKind;
+use aula_timing::timeline::motion_frames;
 use serde::Deserialize;
 use ts_rs::TS;
 

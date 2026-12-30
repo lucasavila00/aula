@@ -8,8 +8,7 @@
 //! last sound of a sentence to the first sound of the next. [`pace_cue`] gives the same places with no
 //! audio: the predicted clock of `aula check`.
 
-use aula_stage::Clock;
-use aula_stage::chapter::FPS;
+use aula_timing::{Clock, FPS};
 
 use crate::narration::Spoken;
 

@@ -11,7 +11,7 @@ use aula_narration::script::Cue;
 use aula_site::{hosted_file, stems};
 use aula_stage::mix::{ChapterMix, Sound};
 use aula_stage::music::{Bed, Chapter, Ducks, Mix, Take};
-use aula_stage::timeline::{ChapterTimeline, sounds};
+use aula_timing::timeline::{ChapterTimeline, sounds};
 use serde::Serialize;
 
 use super::Checking;

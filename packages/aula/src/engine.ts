@@ -4909,7 +4909,7 @@ export interface ChapterRun {
   /** The scene (crates/aula-scene): the bytes that the sampler reads, and the files of its pictures. None when the
    * caller of `renderChapter` does not ask for it. */
   scene?: SceneFile | null | undefined;
-  /** The timeline of the chapter (crates/aula-stage/src/timeline.rs): its length with every
+  /** The timeline of the chapter (crates/aula-timing/src/timeline.rs): its length with every
    * wait, the narration on the clock of the picture, the place of the speech of each cue, the
    * clips and the frame where each move starts. */
   timeline: DrawnTimeline;

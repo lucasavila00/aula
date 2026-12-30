@@ -8,8 +8,10 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+aula-diagnostic.workspace = true
 aula-mobject.workspace = true
 aula-stage.workspace = true
+aula-timing.workspace = true
 sha2.workspace = true
 flate2.workspace = true
 

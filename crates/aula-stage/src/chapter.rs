@@ -93,13 +93,13 @@ use aula_mobject::zoomed::Zoomed;
 use aula_mobject::{Anim, Color, Mob, Stage};
 
 use crate::ambient_motion::AmbientMotion;
-use crate::clock::Clock;
 use crate::facts::StageFacts;
-use crate::narration::{Cue, Narration, sample_at, wait_sample};
-use crate::pace::Pace;
-use crate::text::{
+use aula_timing::narration::{Cue, Narration, sample_at, wait_sample};
+use aula_timing::pace::Pace;
+use aula_timing::text::{
     ChapterText, EMBED_TAIL, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
 };
+use aula_timing::{Clock, FPS};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -247,9 +247,6 @@ pub struct Played {
 /// The file behind an `embed` item, as the host read its header: what it is and its length in
 /// seconds.
 pub type ClipFile = Result<(EmbedKind, f64), String>;
-
-/// Frames per second of a chapter run and of its scene.
-pub const FPS: f64 = 60.0;
 
 /// The steps of each frame of a play or a wait in which code can change a shape (an updater,
 /// `always_redraw`, an animation of the host): the code runs 240 times each second. The sink keeps
@@ -767,7 +764,7 @@ impl Chapter {
             ),
             Some((_, Some(ambient_motion))) => self.ambient_motion = ambient_motion,
         }
-        let text = crate::text::written(&heading);
+        let text = aula_timing::text::written(&heading);
         if text.trim().is_empty() {
             self.problem(
                 "empty-heading",
@@ -856,7 +853,7 @@ impl Chapter {
     pub fn say_parts(&mut self, place: &Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
-        let written = crate::text::written(&parts);
+        let written = aula_timing::text::written(&parts);
         let text = written.as_str();
         if text.trim().is_empty() {
             self.problem(

@@ -5,13 +5,14 @@ use aula_mobject::anim::{animate, fade_in};
 use aula_mobject::camera_effect::{self, CameraEffect};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
-use aula_stage::narration::{Cue, Word};
-use aula_stage::{Chapter, Header, Narration};
+use aula_stage::{Chapter, Header};
+use aula_timing::Narration;
+use aula_timing::narration::{Cue, Word};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_stage::Location::new(file!(), line!(), column!())
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     };
 }
 

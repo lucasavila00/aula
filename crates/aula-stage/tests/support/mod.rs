@@ -1,12 +1,12 @@
 //! The narration of the tests, and the place of a call.
 
-use aula_stage::Narration;
-use aula_stage::narration::{Cue, Word};
+use aula_timing::Narration;
+use aula_timing::narration::{Cue, Word};
 
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_stage::Location::new(file!(), line!(), column!())
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     };
 }
 
@@ -25,7 +25,7 @@ pub fn narration() -> Narration {
         words,
     };
     let starts = [52000, 62000, 82000, 102000, 142000, 152000, 172000];
-    let words = aula_stage::words(text)
+    let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
         .map(|(text, start_frame)| Word { text: text.into(), start_frame })

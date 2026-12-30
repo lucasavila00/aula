@@ -1,10 +1,12 @@
 //! The pace of a chapter and of a video (#811), on a small chapter with known pauses, moves
 //! and waits.
 
+use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
-use aula_stage::narration::{Cue, Word};
-use aula_stage::pace::{Paragraph, Stretch};
-use aula_stage::{Chapter, Header, Location, Narration, Options, Pace};
+use aula_stage::{Chapter, Header, Options};
+use aula_timing::narration::{Cue, Word};
+use aula_timing::pace::{Paragraph, Stretch};
+use aula_timing::{Narration, Pace};
 
 /// 24 kHz: 400 samples a frame at 60 frames a second.
 const RATE: f64 = 24000.0;
@@ -19,7 +21,7 @@ fn line(n: u32) -> Location {
 
 /// A cue whose words start at `starts` (seconds), with its speech from the first word to `end`.
 fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
-    let words = aula_stage::words(text)
+    let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
         .map(|(text, &s)| Word { text: text.into(), start_frame: at(s) })

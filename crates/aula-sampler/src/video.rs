@@ -10,7 +10,7 @@ use aula_stage::loudness::Levels;
 use aula_stage::music::{Bed, Ducks, Mix, STEM_RATE, Take, track};
 use aula_stage::saved::{Chapter, File, SavedVideo};
 use aula_stage::spoken::{Cue, Script, Sentence};
-use aula_stage::timeline::Piece;
+use aula_timing::timeline::Piece;
 
 /// An open video.
 pub struct Video {

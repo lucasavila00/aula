@@ -1,6 +1,6 @@
 [package]
 name = "aula-stage"
-description = "The narration clock and the layout audits of the aula videos."
+description = "The run of a chapter on its narration, the facts of the stage and the sound of the aula videos."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,8 +15,8 @@ test-support = []
 aula-kernels.workspace = true
 aula-mobject.workspace = true
 aula-diagnostic.workspace = true
+aula-timing.workspace = true
 kodecs-opus.workspace = true
-serde = { version = "1", features = ["derive"] }
 
 [lints]
 workspace = true

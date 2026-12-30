@@ -93,8 +93,8 @@ use aula_scene::{Behind, Sampler};
 use aula_stage::music::{Ducks, Mix};
 use aula_stage::saved::{CLOCK, Piece, SavedVideo};
 use aula_stage::spoken::Sentence;
-use aula_stage::timeline::spans;
 use aula_texture::{Plan, Source, Texture};
+use aula_timing::timeline::spans;
 
 mod video;
 
@@ -679,7 +679,7 @@ pub extern "C" fn saved_piece_ptr() -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use aula_stage::chapter::FPS;
+    use aula_timing::FPS;
 
     use super::*;
 

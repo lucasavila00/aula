@@ -1,6 +1,6 @@
 # The Rust engine of aula: one workspace, one crate per responsibility.
-# Crates: aula-mobject (shapes, text, animations), aula-stage (narration clock, ambientMotion,
-# audits), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
+# Crates: aula-mobject (shapes, text, animations), aula-timing (the text of a chapter and when each part of it happens),
+# aula-stage (a chapter run, ambientMotion, audits, sound), aula-script (script and storyboard check), aula-diagnostic (the one error format), aula-scene (a chapter run -> the scene, and frame k ->
 # draw commands), aula-sampler (the sampler as a small core wasm module for the web app),
 # aula-render (the renderer: the frames of a scene with vello_cpu, contact sheets),
 # aula-texture (the textures of the pictures, which aula-render and aula-sampler share).
@@ -62,6 +62,7 @@ aula-diagnostic = { path = "crates/aula-diagnostic" }
 aula-speech = { path = "crates/aula-speech" }
 aula-spoken = { path = "crates/aula-spoken" }
 aula-stage = { path = "crates/aula-stage" }
+aula-timing = { path = "crates/aula-timing" }
 aula-voice-g2p = { path = "crates/aula-voice-g2p" }
 aula-inertia = { path = "crates/aula-inertia" }
 aula-git-server = { path = "crates/aula-git-server" }
@@ -157,6 +158,9 @@ opt-level = 3
 opt-level = 3
 # The resampler of the sound: with level 1, the test of the bands of the music took 2 to 4 minutes.
 [profile.dev.package.aula-stage]
+opt-level = 3
+# The clock and the pieces of the speech, which the loops of the sound call.
+[profile.dev.package.aula-timing]
 opt-level = 3
 # Level 1 for the crates below: their tests run as fast as with 3, and they compile faster.
 # The G2P parity tests tag and read about 500 texts.

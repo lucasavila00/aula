@@ -42,7 +42,7 @@ use aula_site::catalog;
 use aula_site::paths::{relative, resolve};
 use aula_site::project::RunVideo;
 use aula_site::stems;
-use aula_stage::timeline::Clip;
+use aula_timing::timeline::Clip;
 use cached_dag::both;
 use futures_util::future::{FutureExt, Shared};
 use futures_util::stream::{FuturesOrdered, StreamExt};

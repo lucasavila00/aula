@@ -5,9 +5,11 @@
 #[macro_use]
 mod support;
 
+use aula_diagnostic::Diagnostic;
 use aula_mobject::color::BLACK;
-use aula_stage::narration::Sentence;
-use aula_stage::{Chapter, Diagnostic, Header, Narration, Options};
+use aula_stage::{Chapter, Header, Options};
+use aula_timing::Narration;
+use aula_timing::narration::Sentence;
 use support::narration;
 
 /// [`narration`] where the samples of each sentence of the paragraph start `margin` samples

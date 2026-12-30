@@ -17,6 +17,7 @@ aula-script.workspace = true
 aula-site.workspace = true
 aula-spoken.workspace = true
 aula-stage.workspace = true
+aula-timing.workspace = true
 aula-typescript.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true

@@ -21,8 +21,7 @@
 //!
 //! Each sample is a sum of `f32` values in a fixed order, so every machine gives the same bits.
 
-use crate::chapter::FPS;
-use crate::clock::Clock;
+use aula_timing::{Clock, FPS};
 
 /// Seconds of a block: the length of a cross-fade, and half the length of a frame.
 pub const HOP: f64 = 0.015;

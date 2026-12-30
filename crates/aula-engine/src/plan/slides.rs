@@ -43,7 +43,7 @@ pub(crate) fn slide_layout(
 /// widest (a word wider than a line) and the tallest fit. The box is measured as the text is
 /// drawn: the lines of a paragraph as one text of `face`.
 fn layout(paragraphs: &[String], face: &FaceStyle) -> Result<SlideText, FontError> {
-    let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_stage::words(p)).collect();
+    let words: Vec<Vec<&str>> = paragraphs.iter().map(|p| aula_timing::words(p)).collect();
     let chosen = face.choose()?;
     let spans: Vec<Vec<Span>> =
         words.iter().map(|w| shape(w, chosen).iter().map(|word| word.span).collect()).collect();

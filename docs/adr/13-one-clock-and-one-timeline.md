@@ -5,7 +5,7 @@ Two copies of the same arithmetic can round in different ways.
 ## The clock
 
 - A time of the narration is an audio sample.
-- [`Clock`](../../crates/aula-stage/src/clock.rs) is the only code that goes between the samples, the seconds and the frames of the narration. It has one rounding rule.
+- [`Clock`](../../crates/aula-timing/src/clock.rs) is the only code that goes between the samples, the seconds and the frames of the narration. It has one rounding rule.
 - A scene is in seconds. Its starts and lengths are on a grid of 1/60 second (`FPS`).
 - The sampler paints any time. So the player shows as many pictures in a second as the screen permits.
 

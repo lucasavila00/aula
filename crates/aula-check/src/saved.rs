@@ -4,8 +4,8 @@
 use aula_contract::{ClipKind, ClipTimes, VideoSample, VideoTimes};
 use aula_narration::captions::{Block, CaptionedVideo};
 use aula_stage::music::RATE;
-use aula_stage::timeline::{Time, Video, VideoChapter, VideoClip, scene_frames, spans};
-use aula_stage::{Clock, EmbedKind};
+use aula_timing::timeline::{Time, Video, VideoChapter, VideoClip, scene_frames, spans};
+use aula_timing::{Clock, EmbedKind};
 
 /// The timeline of the video with the times `times` at `fps` video frames a second. `frames` has the number of the frames of
 /// the scene of each chapter.

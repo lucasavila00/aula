@@ -1,8 +1,9 @@
 //! The stills of a drawn chapter: its card frame, its review stills and the view of each
 //! paragraph (`drawn-timeline`).
 
-use aula_stage::timeline::ChapterTimeline;
-use aula_stage::{Chapter, ChapterText, Narration};
+use aula_stage::Chapter;
+use aula_timing::timeline::ChapterTimeline;
+use aula_timing::{ChapterText, Narration};
 
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
@@ -170,9 +171,10 @@ fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use aula_stage::narration::{Cue, Narration};
-    use aula_stage::timeline::Clip;
-    use aula_stage::{Clock, Embed, EmbedKind, Location, Move, ParagraphText};
+    use aula_diagnostic::Location;
+    use aula_timing::narration::{Cue, Narration};
+    use aula_timing::timeline::Clip;
+    use aula_timing::{Clock, Embed, EmbedKind, Move, ParagraphText};
 
     /// A cue from frame `start` to frame `end` (one sample a frame).
     fn cue(start: i64, end: i64) -> Cue {
@@ -208,7 +210,7 @@ mod tests {
     /// A timeline of `frames` frames with these cues (the heading first) and move starts, at
     /// one sample a frame.
     fn timeline(frames: i64, cues: Vec<Cue>, moves: Vec<i64>, clips: Vec<Clip>) -> ChapterTimeline {
-        let rate = aula_stage::chapter::FPS;
+        let rate = aula_timing::FPS;
         ChapterTimeline {
             clock: Clock { rate, fps: rate },
             samples: frames,

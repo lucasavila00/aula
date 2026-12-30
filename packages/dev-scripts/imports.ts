@@ -22,13 +22,15 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-bench": {
-    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter on its clock (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It counts the memory of these steps with aula-alloc. No crate uses it, and aula does not ship it.",
+    why: "It measures each step from the objects of a chapter to its drawn frames, so it calls the crate of each step: the objects (aula-mobject), the chapter run (aula-stage), the recorded scene (aula-scene) and the drawing (aula-render). It writes the chapters itself: aula-timing has the narration that a run needs, and aula-diagnostic the place of each call. It counts the memory of these steps with aula-alloc. No crate uses it, and aula does not ship it.",
     imports: [
       "crates/aula-alloc",
+      "crates/aula-diagnostic",
       "crates/aula-mobject",
       "crates/aula-render",
       "crates/aula-scene",
       "crates/aula-stage",
+      "crates/aula-timing",
     ],
   },
   "crates/aula-caption": {
@@ -88,17 +90,21 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "crates/aula-render": {
-    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one, to have a scene to draw (aula-stage).",
+    why: "It draws the frames of a scene as pictures. aula-scene reads the scene and gives the drawing commands of each frame. aula-texture gives the pixels of a picture at the size on the screen, the same pixels as in the player. A review picture also shows the safe area and the bands of the frame, and a text of its own, and aula-mobject has these. It draws a finished scene, so it does not know how a chapter runs: only its tests run one (aula-stage), with a narration (aula-timing) and the place of each call (aula-diagnostic), to have a scene to draw.",
     imports: ["crates/aula-mobject", "crates/aula-scene", "crates/aula-texture"],
-    tests: ["crates/aula-stage"],
+    tests: ["crates/aula-diagnostic", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-results": {
     why: "It has the name and the limit of each folder where aula keeps a result, so the crate that writes a result and the program that cleans the folders agree. cached-dag cleans a folder, and has the form of a folder with its limit, so this crate gives it the list in that form. No player and no host of the videos reads these folders, so their names are not in aula-contract.",
     imports: ["crates/cached-dag"],
   },
   "crates/aula-scene": {
-    why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file.",
-    imports: ["crates/aula-mobject", "crates/aula-stage"],
+    why: "It records a chapter as a scene file and reads the file again. The writer and the reader are together because they share one binary format. aula-stage runs the chapter and gives the objects of aula-mobject on each step to a `FrameSink`: the recorder is that sink, so this crate knows the two, and they do not know the file. The times of a scene are on the grid of the frames, and aula-timing has the frame rate. The sink gets the line of each call, and an object that is too large is a problem at that line, so aula-diagnostic gives the place.",
+    imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
+  },
+  "crates/aula-script": {
+    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each sentence. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. A line keeps its place in the chapter (aula-diagnostic), so that a wrong reading is reported there. It works on text and on samples, so it needs no voice and no picture.",
+    imports: ["crates/aula-diagnostic", "crates/aula-spoken", "crates/aula-timing"],
   },
   "crates/aula-spoken": {
     why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
@@ -107,6 +113,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
   "crates/aula-texture": {
     why: "It reads the picture files of a scene, SVG too, and gives their pixels at the size on the screen, for the player and for the export. The scene has the largest size at which each picture shows, and aula-scene reads it: a picture is then made one time, before playback. A smaller picture is the mean of the pixels in linear light. aula-mobject has the colours of aula, with the change from sRGB to linear light that the contrast of a text uses too.",
     imports: ["crates/aula-mobject", "crates/aula-scene"],
+  },
+  "crates/aula-timing": {
+    why: "It has the text of a chapter, and when each word, clip and chapter starts. The captions, the sound and the texts of the commands read these times and run no chapter, so it must not know the objects or the run. Each line of the text knows its place in the chapter file, for the problems that aula reports there, and aula-diagnostic has the type of a place.",
+    imports: ["crates/aula-diagnostic"],
   },
   "crates/aula-typescript": {
     why: "It writes Rust types as a TypeScript file. Each crate with such types gives them to it in a small program of its own. If it named these crates, no crate could write its types without all the others.",

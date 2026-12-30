@@ -28,6 +28,7 @@ aula-script.workspace = true
 aula-site.workspace = true
 aula-speech.workspace = true
 aula-stage.workspace = true
+aula-timing.workspace = true
 cached-dag.workspace = true
 cap-std = "4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }

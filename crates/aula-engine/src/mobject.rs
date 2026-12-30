@@ -340,7 +340,7 @@ pub fn constants() -> serde_json::Value {
         "pixelWidth": PIXEL_WIDTH,
         "white": hex(WHITE),
         "black": hex(BLACK),
-        "fps": aula_stage::chapter::FPS,
+        "fps": aula_timing::FPS,
         "ops": {
             "clear": op::CLEAR,
             "fill": op::FILL,

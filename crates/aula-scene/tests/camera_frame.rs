@@ -4,6 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use aula_diagnostic::Diagnostic;
 use aula_mobject::anim::{animate, restore};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::motion::{move_along_path, rotate};
@@ -12,14 +13,14 @@ use aula_mobject::{Color, FRAME_WIDTH, Mob, SCALE};
 use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
-use aula_stage::Diagnostic;
-use aula_stage::narration::Cue;
-use aula_stage::{Chapter, Header, Narration, Options};
+use aula_stage::{Chapter, Header, Options};
+use aula_timing::Narration;
+use aula_timing::narration::Cue;
 
 /// The place of the call: this test file and line.
 macro_rules! here {
     () => {
-        aula_stage::Location::new(file!(), line!(), column!())
+        aula_diagnostic::Location::new(file!(), line!(), column!())
     };
 }
 

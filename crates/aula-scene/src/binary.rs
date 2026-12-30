@@ -55,7 +55,7 @@ use crate::scene::{
 };
 use aula_mobject::camera_effect::CameraEffect;
 use aula_mobject::declare::Window;
-use aula_stage::chapter::FPS;
+use aula_timing::FPS;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"AULS");
 const HEADER_WORDS: usize = 32;

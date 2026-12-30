@@ -1,0 +1,19 @@
+[package]
+name = "aula-timing"
+description = "The text of a chapter, and when each part of it happens."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# The test helpers of the crate: tests turn this on.
+test-support = []
+
+[dependencies]
+aula-diagnostic.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[lints]
+workspace = true
