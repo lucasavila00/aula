@@ -8,12 +8,12 @@
 
 use std::time::{Duration, Instant};
 
-use aula_bench::alloc::{self, Allocations, measure};
+use aula_alloc::{Allocations, Counting, measure};
 use aula_bench::workload;
 use aula_render::Behind;
 
 #[global_allocator]
-static ALLOCATOR: alloc::Counting = alloc::Counting;
+static ALLOCATOR: Counting = Counting;
 
 struct Args {
     paragraphs: usize,

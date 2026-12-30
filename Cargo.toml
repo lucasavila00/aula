@@ -18,6 +18,7 @@
 # aula-browser-voice (that engine as a small core wasm module for the live player),
 # aula-engine (the engine component), aula-runtime (the runtime of the aula commands: V8 and the native code),
 # aula-cli (the aula program: the commands and the files of a release in one executable file),
+# aula-alloc (an allocator that counts the allocations of a benchmark or a test),
 # cached-dag (the work of any program as a graph of nodes, on its cores and in its memory, and its kept results: their lock and their cleaning),
 # aula-results (where the kept results of aula are, and how large their folders can be),
 # aula-machine (the cores and the memory of the computer),
@@ -43,7 +44,7 @@ publish = false
 license = "MIT"
 
 [workspace.dependencies]
-aula-bench = { path = "crates/aula-bench" }
+aula-alloc = { path = "crates/aula-alloc" }
 aula-caption = { path = "crates/aula-caption" }
 aula-check = { path = "crates/aula-check" }
 aula-cdn = { path = "crates/aula-cdn" }

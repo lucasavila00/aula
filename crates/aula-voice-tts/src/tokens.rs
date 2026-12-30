@@ -4,7 +4,7 @@
 /// Kokoro v1.0's token table: each phoneme and its token id. It is `model.vocab` of
 /// `tokenizer.json` of the ONNX export `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` at the
 /// revision `dd4401a9add81ac692d20e240d22ec9dda82cc29` (Apache-2.0).
-/// packages/dev-scripts/fixtures/kokoro-tokenizer.json is a copy of that file; a test reads it.
+/// tests/fixtures/kokoro-tokenizer.json is a copy of that file; a test reads it.
 /// The hyphen between two words is not Kokoro's: it has an id that Kokoro's table leaves free.
 pub const VOCAB: [(char, u32); 116] = [
     ('$', 0),
@@ -224,7 +224,7 @@ mod tests {
     /// The table is `model.vocab` of the pinned `tokenizer.json`, and the hyphen.
     #[test]
     fn the_table_is_the_pinned_tokenizer() {
-        let file = include_bytes!("../../../packages/dev-scripts/fixtures/kokoro-tokenizer.json");
+        let file = include_bytes!("../tests/fixtures/kokoro-tokenizer.json");
         let json: serde_json::Value = serde_json::from_slice(file).unwrap();
         let vocab = json["model"]["vocab"].as_object().expect("model.vocab");
         let mut table: Vec<(String, Option<u64>)> =
