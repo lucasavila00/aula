@@ -160,7 +160,7 @@
 //!
 //! ### The hosted files
 //!
-//! The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
+//! The asset cache is the folder `Env::cache`: `AULA_CACHE`, or `~/.cache/aula/assets`. It has each hosted file of aula
 //! (the list of `aula-cdn`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 //! with the client of the requests. The file gets its place only when its SHA-256 is right.
 //!
@@ -240,7 +240,7 @@
 //! the URL of each redirect.
 //!
 //! The trusted certificates are the list of Mozilla in `webpki-roots`. aula does not
-//! read the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+//! read the certificates of the system. `Env::extra_certificates` (the variable `NODE_EXTRA_CA_CERTS`) names
 //! a PEM file of `Host::files` with more trusted certificates: a server decides both. With a
 //! file that it cannot use, the run writes a warning and goes on.
 //!
@@ -426,7 +426,7 @@ pub use alone::host_call;
 pub use export_cloud::{ExportCloud, export_cloud};
 pub use files::{Disk, Files, Folders, Kind, ReadSeek};
 pub use host::Either;
-pub use hosted::{asset_cache, cdn_files};
+pub use hosted::cdn_files;
 pub use kept::{Kept, RunStop};
 pub use music::music;
 pub use player::write_player;
@@ -559,18 +559,22 @@ pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 /// other people gives an error: `ErrorKind::PermissionDenied`. `ErrorKind::NotFound`: no ffmpeg is on the PATH.
 pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;
 
-/// The environment of a run.
+/// The environment of a run. Each path is absolute: the process of the run can have another current folder.
 #[derive(Clone, Debug, Default)]
 pub struct Env {
     /// The current folder.
     pub cwd: String,
-    /// The home folder of the person.
-    pub home: String,
     /// The folder of the temporary files.
     pub temp: String,
+    /// The asset cache.
+    pub cache: PathBuf,
+    /// The file with the settings of the computer.
+    pub config: PathBuf,
+    /// A PEM file with more trusted certificates.
+    pub extra_certificates: Option<PathBuf>,
     /// Whether the output is a terminal.
     pub terminal: bool,
-    /// The environment variables.
+    /// The environment variables, for ffmpeg and the proxies. A path in them can be from the current folder.
     pub variables: BTreeMap<String, String>,
     /// The address of the server that builds: the hosted files come from it, and not from the `cloud` of `aula.json`.
     pub cloud: Option<String>,

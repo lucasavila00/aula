@@ -3,7 +3,7 @@
 //! file at its place is not checked again.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -21,20 +21,19 @@ use crate::outside::{Going, new_client, new_runtime};
 use crate::run::State;
 use crate::{Env, Files, Host};
 
-/// The folder where aula keeps its hosted files and its results, for a command with these `variables` in the home folder
-/// `home`: `AULA_CACHE`, or `~/.cache/aula/assets`.
-#[must_use]
-pub fn asset_cache(home: &str, variables: &BTreeMap<String, String>) -> PathBuf {
-    match variables.get("AULA_CACHE") {
-        Some(cache) => cache.into(),
-        None => [home, ".cache/aula/assets"].iter().collect(),
-    }
+/// The asset cache of the person who runs a test.
+#[cfg(test)]
+pub fn own_cache() -> PathBuf {
+    use std::env::var_os;
+    use std::path::Path;
+    let home = || Path::new(&var_os("HOME").expect("a home folder")).join(".cache/aula/assets");
+    var_os("AULA_CACHE").map_or_else(home, PathBuf::from)
 }
 
 /// The folder of the hosted files in the asset cache. The code of a project can read it.
 #[must_use]
 pub fn cdn_files(env: &Env) -> PathBuf {
-    asset_cache(&env.home, &env.variables).join(CDN_FOLDER)
+    env.cache.join(CDN_FOLDER)
 }
 
 /// The origin from which a command gets the hosted files when it trusts only its person: the server of `Env::cloud`, or
@@ -96,9 +95,7 @@ impl Failed {
 
 impl Hosted {
     pub fn new(host: &dyn Host) -> Self {
-        let env = host.env();
-        let folder = asset_cache(&env.home, &env.variables);
-        Self { folder, files: host.own_files(), downloads: HashMap::new() }
+        Self { folder: host.env().cache, files: host.own_files(), downloads: HashMap::new() }
     }
 
     /// The path of `file`.

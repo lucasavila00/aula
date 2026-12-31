@@ -19,8 +19,9 @@ use rustix::fs::Mode;
 use rustix::process::{Resource, Rlimit, getrlimit, setrlimit, setsid, umask};
 use rustix::stdio::{dup2_stdin, dup2_stdout};
 
+use crate::environment::{environment, socket_folder};
 use crate::release::{self, ENTRY, Release};
-use crate::{STEP, fix_time_zone_and_language, lower_priority, variables};
+use crate::{STEP, fix_time_zone_and_language, lower_priority};
 
 /// The version of the TypeScript next to the program.
 const TYPESCRIPT: &str = env!("AULA_TYPESCRIPT");
@@ -217,7 +218,7 @@ fn or_not_there(done: io::Result<()>) -> io::Result<()> {
 
 /// The daemon of this build. `None`: no daemon runs.
 fn running() -> Result<Option<UnixStream>, Box<dyn Error>> {
-    let place = Place::of(&variables(), &env::temp_dir(), &build_id(&program()?)?)?;
+    let place = Place::of(&socket_folder(&environment()?), &build_id(&program()?)?)?;
     connect(&place).map_err(|error| {
         format!("error: aula cannot open its socket {}: {error}", place.socket.display()).into()
     })

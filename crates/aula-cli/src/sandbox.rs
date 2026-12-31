@@ -11,26 +11,25 @@ use std::{fs, io, thread};
 use aula_runtime::command::{Command, CommandName};
 use aula_runtime::daemon::contract::{Request, Run, write};
 use aula_runtime::daemon::{Config, Limits, watch};
-use aula_runtime::{Env, asset_cache, cdn_files};
+use aula_runtime::{Env, cdn_files};
 
 use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
-use crate::environment;
 
 /// The most time of a command. aula-cloud ends a build after the same time.
 const TIME: Duration = Duration::from_secs(60 * 60);
 
 /// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
-/// origin of `--cloud`, and `config` has the settings of the computer.
+/// origin of `--cloud`, `config` has the settings of the computer, and `env` is the environment of this process.
 pub fn run(
     mut command: Command,
     args: Vec<String>,
     cloud: Option<String>,
     config: &Config,
+    env: Env,
 ) -> Result<i32, Box<dyn Error>> {
-    let env = environment()?;
     // The code reaches this new folder, and not the other temporary files of the person. The drop removes it.
-    let temp = tempfile::Builder::new().prefix("aula-").tempdir()?;
-    let cache = real(&asset_cache(&env.home, &env.variables))?;
+    let temp = tempfile::Builder::new().prefix("aula-").tempdir_in(&env.temp)?;
+    let cache = real(&env.cache)?;
     if command.name == CommandName::BuildCloud
         && let Some(out) = command.positional.first_mut()
     {
@@ -38,8 +37,10 @@ pub fn run(
     }
     let env = Env {
         temp: real(temp.path())?,
-        // The code gets no other variable of the person.
-        variables: BTreeMap::from([("AULA_CACHE".to_owned(), cache)]),
+        cache: cache.into(),
+        // The code gets nothing else of the person.
+        extra_certificates: None,
+        variables: BTreeMap::new(),
         ..env
     };
     fs::create_dir_all(cdn_files(&env))?;

@@ -34,6 +34,6 @@ pub fn host_in(name: &str, ids: &[&str]) -> (TestHost, Output) {
     let (mut host, output) = host(files);
     host.cwd = project.display().to_string();
     // The run keeps its checks there.
-    host.variables.insert("AULA_CACHE".to_owned(), format!("{}/cache", host.cwd));
+    host.cache = format!("{}/cache", host.cwd).into();
     (host, output)
 }

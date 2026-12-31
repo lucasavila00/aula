@@ -11,7 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
-use crate::{Kept, RunStop, asset_cache};
+use crate::{Kept, RunStop};
 use cached_dag::results::folders;
 use cached_dag::{CLEAN_EVERY, Disk, clean, machine};
 
@@ -335,8 +335,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
-    let config = Config::path(&run.home, &run.variables);
-    keep_clean(shared, asset_cache(&run.home, &run.variables), config);
+    keep_clean(shared, run.cache.clone(), run.config.clone());
     let start = Instant::now();
     shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
     let watched = stop.clone();

@@ -1,6 +1,5 @@
 //! Where the socket of a daemon is.
 
-use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs::{self, DirBuilder};
 use std::io::{self, ErrorKind};
@@ -25,21 +24,13 @@ pub struct Place {
 }
 
 impl Place {
-    /// The place of the daemon of the program with the build id `build_id`, for this user: in `$XDG_RUNTIME_DIR/aula`, or
-    /// in `aula-<user id>` of `temp`, the folder of the temporary files. It makes no file and no folder.
+    /// The place of the daemon of the program with the build id `build_id` in `folder`, the folder of the sockets of this
+    /// user. It makes no file and no folder.
     ///
     /// # Errors
     ///
     /// The path of the socket is longer than the system permits (`ErrorKind::InvalidInput`).
-    pub fn of(
-        variables: &BTreeMap<String, String>,
-        temp: &Path,
-        build_id: &str,
-    ) -> io::Result<Self> {
-        let folder = match variables.get("XDG_RUNTIME_DIR").filter(|folder| !folder.is_empty()) {
-            Some(runtime) => Path::new(runtime).join("aula"),
-            None => temp.join(format!("aula-{}", geteuid().as_raw())),
-        };
+    pub fn of(folder: &Path, build_id: &str) -> io::Result<Self> {
         // The whole id is too long for the path of a socket.
         let short: String = build_id.chars().take(16).collect();
         let socket = folder.join(format!("daemon-{short}.sock"));
@@ -89,20 +80,19 @@ mod tests {
 
     use super::*;
 
-    /// A new folder of the test `test`, for `XDG_RUNTIME_DIR`.
-    fn runtime(test: &str) -> (PathBuf, BTreeMap<String, String>) {
+    /// A new folder of the test `test`.
+    fn runtime(test: &str) -> PathBuf {
         let runtime = env::temp_dir().join(format!("aula-place-{test}-{}", process::id()));
         fs::create_dir(&runtime).expect("a folder");
-        let variables = [("XDG_RUNTIME_DIR".to_owned(), runtime.display().to_string())].into();
-        (runtime, variables)
+        runtime
     }
 
     const ID: &str = "0123456789abcdef0123";
 
     #[test]
     fn the_folder_is_for_the_user_only() {
-        let (runtime, variables) = runtime("own");
-        let place = Place::of(&variables, Path::new("/nonexistent"), ID).expect("a place");
+        let runtime = runtime("own");
+        let place = Place::of(&runtime.join("aula"), ID).expect("a place");
         place.make_folder().expect("a folder");
         let mode = fs::metadata(runtime.join("aula")).expect("a folder").permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
@@ -112,8 +102,8 @@ mod tests {
 
     #[test]
     fn a_folder_that_others_can_reach_is_refused() {
-        let (runtime, variables) = runtime("others");
-        let place = Place::of(&variables, Path::new("/nonexistent"), ID).expect("a place");
+        let runtime = runtime("others");
+        let place = Place::of(&runtime.join("aula"), ID).expect("a place");
         let refused = || place.make_folder().expect_err("no folder").kind();
         let at = runtime.join("aula");
         fs::create_dir(&at).expect("a folder");
@@ -130,18 +120,11 @@ mod tests {
 
     #[test]
     fn the_files_of_a_daemon_have_the_build_id_in_their_names() {
-        let of = |runtime: &str, temp: &str| {
-            let variables = [("XDG_RUNTIME_DIR".to_owned(), runtime.to_owned())].into();
-            Place::of(&variables, Path::new(temp), ID)
-        };
-        let place = of("/run/1", "/tmp").expect("a place");
+        let place = Place::of(Path::new("/run/1/aula"), ID).expect("a place");
         assert_eq!(place.socket, Path::new("/run/1/aula/daemon-0123456789abcdef.sock"));
         assert_eq!(place.lock, Path::new("/run/1/aula/daemon-0123456789abcdef.lock"));
         assert_eq!(place.log, Path::new("/run/1/aula/daemon-0123456789abcdef.log"));
-        // With no variable, it is in the temporary folder.
-        let socket = of("", "/tmp").expect("a place").socket;
-        assert_eq!(socket.parent().and_then(Path::parent), Some(Path::new("/tmp")));
-        let error = of(&"/a".repeat(50), "/tmp").expect_err("a long path");
+        let error = Place::of(Path::new(&"/a".repeat(50)), ID).expect_err("a long path");
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
     }
 }

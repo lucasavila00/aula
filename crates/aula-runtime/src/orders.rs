@@ -17,9 +17,9 @@ use aula_media::float_wav;
 use cached_dag::results::{CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER};
 
 use crate::command::{Line, read};
+use crate::hosted::own_cache;
 use crate::{
-    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, asset_cache,
-    compile,
+    Disk, Env, Files, Host, Kept, MayFetch, Module, Program, RunStop, StartFfmpeg, compile,
 };
 
 /// The number of start orders. Each is a whole build, and most of its time is the start of the isolates with the engine.
@@ -157,7 +157,7 @@ fn each_start_order_gives_the_same_files_and_texts() {
     project(&cwd);
     // The models of this computer, and no speech.
     fs::create_dir(&cache).expect("a new folder");
-    let own = asset_cache(&env::var("HOME").expect("a home folder"), &env::vars().collect());
+    let own = own_cache();
     for entry in fs::read_dir(own).expect("the asset cache").map_while(Result::ok) {
         if !entry.file_name().to_string_lossy().starts_with("aula-") {
             symlink(entry.path(), cache.join(entry.file_name())).expect("a new link");
@@ -196,9 +196,8 @@ fn each_start_order_gives_the_same_files_and_texts() {
         let host = InMemory {
             env: Env {
                 cwd: cwd.to_string_lossy().into_owned(),
-                home: temp.to_string_lossy().into_owned(),
                 temp: temp.to_string_lossy().into_owned(),
-                variables: [("AULA_CACHE".to_owned(), cache.to_string_lossy().into_owned())].into(),
+                cache: cache.clone(),
                 ..Env::default()
             },
             stdout: Rc::clone(&stdout),

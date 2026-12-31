@@ -26,15 +26,16 @@ use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
 
+use crate::Disk;
 use crate::checking::mix_memory;
 use crate::draw::{Encoder, PICTURES_MEMORY, Pictures, Scene, clip, clip_memory, pictures};
 use crate::export::plan::{ExportChapter, ShownClip, VideoFormat, chapter_args};
 use crate::export_cloud::Folder;
 use crate::ffmpeg::Stop;
+use crate::hosted::own_cache;
 use crate::isolates::ISOLATE_MEMORY;
 use crate::mp4::{Ffmpeg, SoundToEncode, sound_memory};
 use crate::nodes::NO_WORK;
-use crate::{Disk, asset_cache};
 
 /// The allocator of the program.
 #[global_allocator]
@@ -104,8 +105,7 @@ fn scene() -> Scene {
 /// a list: the voice stops at each comma. The models are there, and no work space: another sentence can use it at that moment.
 fn sentence() -> u64 {
     let language = NarrationLanguage::En;
-    let home = env::var("HOME").expect("a home folder");
-    let cache = asset_cache(&home, &env::vars().collect());
+    let cache = own_cache();
     let models = Arc::<Models>::default();
     let voice = Voice::new(language, cache, Arc::clone(&models), Arc::new(cached_dag::Disk));
     let sentence = |text: &str| {
@@ -295,8 +295,7 @@ fn checked() -> u64 {
     command.args(["-c", core]).arg(program).args(["check", "--isolation", "process"]);
     // The next check runs no code of the chapters that did not change: this one has a new cache.
     let cache = tempfile::tempdir().expect("a folder");
-    let home = env::var("HOME").expect("a home folder");
-    let of_all = asset_cache(&home, &env::vars().collect());
+    let of_all = own_cache();
     symlink(of_all.join("cdn"), cache.path().join("cdn")).expect("a link");
     command.env("AULA_CACHE", cache.path());
     let ran = command.current_dir(env!("AULA_FIXTURES")).output().expect("pnpm build:aula made it");
