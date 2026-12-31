@@ -228,6 +228,10 @@ export function rotateVector(vector: Point, angle: number): Point {
 /** A `dim` × `dim` matrix of 1 where `|row - col| < thickness`, else 0. */
 export function thickDiagonal(dim: number, thickness = 2): number[][] {
   const side = engine().count("thickDiagonal", "dim", dim, 0);
+  engine().product("thickDiagonal", [
+    ["dim", side],
+    ["dim", side],
+  ]);
   return Array.from({ length: side }, (_, r) =>
     Array.from({ length: side }, (_c, c) => (Math.abs(r - c) < thickness ? 1 : 0)),
   );

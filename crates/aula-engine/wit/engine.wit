@@ -178,9 +178,9 @@ interface engine {
   /// the gap between cells, the alignments, the sizes and the fill order of the grid.
   record grid-settings {
     /// The number of rows; none derives it from `row-alignments` or `row-heights`.
-    rows: option<u32>,
+    rows: option<f64>,
     /// The number of columns; none derives it from `col-alignments` or `col-widths`.
-    cols: option<u32>,
+    cols: option<f64>,
     /// The gap between cells on each axis: `[horizontal, vertical]`.
     buff: tuple<f64, f64>,
     /// The alignment in a cell when no row or column alignment applies.
@@ -735,6 +735,9 @@ interface engine {
   /// more, up to the limit. Each count of an author is a `f64` here, so that the engine refuses
   /// -1 or 2.5: a `u32` changes them to another number.
   count: func(call: string, param: string, n: f64, least: u32) -> result<u32, diagnostic>;
+  /// Refuses counts of `call` with a product over the limit. Each factor is the name of an
+  /// argument and its count.
+  product: func(call: string, factors: list<tuple<string, u32>>) -> result<_, diagnostic>;
   /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with
   /// `floor(2π (r + epsilon) / epsilon)` points on each ring.
   point-cloud-dot-points: func(epsilon: f64, radius: f64) -> result<list<point>, diagnostic>;

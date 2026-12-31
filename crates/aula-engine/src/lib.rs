@@ -606,7 +606,8 @@ impl Guest for Component {
         file_use::check_file(&used, &path, size).err()
     }
     fn expand_tabs(code: String, width: f64) -> Result<String, Diagnostic> {
-        Ok(aula_mobject::code::expand_tabs(&code, count("Code", "tabWidth", width, 0)?))
+        aula_mobject::code::expand_tabs(&code, count("Code", "tabWidth", width, 0)?)
+            .map_err(|e| bad_range("Code", &e))
     }
     fn code(code: HighlightedCode, settings: CodeSettings) -> Result<MobjectHandle, Diagnostic> {
         mobject::code(code, settings)
@@ -1047,6 +1048,11 @@ impl Guest for Component {
     }
     fn count(call: String, param: String, n: f64, least: u32) -> Result<u32, Diagnostic> {
         Ok(count(&call, &param, n, least as usize)?.get() as u32)
+    }
+    fn product(call: String, factors: Vec<(String, u32)>) -> Result<(), Diagnostic> {
+        let factors: Vec<(&str, usize)> =
+            factors.iter().map(|(name, n)| (name.as_str(), *n as usize)).collect();
+        aula_mobject::limits::product(&factors).map(|_| ()).map_err(|e| bad_range(&call, &e))
     }
     fn arange(
         call: String,

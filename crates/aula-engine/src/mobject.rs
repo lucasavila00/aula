@@ -772,8 +772,8 @@ impl GuestMobjectHandle for MobjectRes {
         let row_heights = check_sizes("rowHeights", o.row_heights)?;
         let col_widths = check_sizes("colWidths", o.col_widths)?;
         let options = aula_mobject::mobject::GridSettings {
-            rows: o.rows.map(|x| x as usize),
-            cols: o.cols.map(|x| x as usize),
+            rows: o.rows.map(|n| count(l, "rows", n, 0)).transpose()?,
+            cols: o.cols.map(|n| count(l, "cols", n, 0)).transpose()?,
             buff,
             cell_alignment,
             row_alignments: o.row_alignments,

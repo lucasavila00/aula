@@ -267,6 +267,59 @@ test("a count or a step that gives too much, or nothing, is an error before the 
   expect(line.insertNCurves(0).getNumCurves()).toBe(1);
 });
 
+test("counts that multiply have one limit for their product", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const cells = m.VGroup(m.Dot());
+  const vertices = Array.from({ length: 101 }, (_, i) => i);
+  const wrong: [make: () => unknown, message: string][] = [
+    [
+      () => cells.arrangeInGrid({ rows: 2 ** 30 }),
+      "Mobject.arrangeInGrid: rows must be a whole number up to 100 000; got the number 1073741824",
+    ],
+    [
+      () => cells.arrangeInGrid({ cols: -1 }),
+      "Mobject.arrangeInGrid: cols must be a whole number >= 0; got the number -1",
+    ],
+    [
+      // 65 536 * 65 536 is 0 in 32 bits.
+      () => cells.arrangeInGrid({ rows: 65_536, cols: 65_536 }),
+      "Mobject.arrangeInGrid: rows × cols is 65 536 × 65 536 = 4 294 967 296; the limit is 100 000",
+    ],
+    [
+      () => m.ArrowVectorField(([x]) => [x, 1], { xRange: [0, 999, 1], yRange: [0, 100, 1] }),
+      "ArrowVectorField: xRange × yRange is 1 000 × 101 = 101 000; the limit is 100 000",
+    ],
+    [
+      () => m.StreamLines(() => [1, 0], { xRange: [0, 90_000, 1], yRange: [0, 90_000, 1] }),
+      "StreamLines: xRange × yRange is 90 001 × 90 001 = 8 100 180 001; the limit is 100 000",
+    ],
+    [
+      () => m.StreamLines(() => [1, 0], { nRepeats: 100_000 }),
+      "StreamLines: nRepeats × xRange × yRange × virtualTime / dt is 100 000 × 33 × 17 × 61 = 3 422 100 000; the limit is 100 000",
+    ],
+    [
+      () => m.Graph(vertices, [], { layout: "spring", layoutConfig: { iterations: 1000 } }),
+      "Graph: the vertices × iterations is 101 × 1 000 = 101 000; the limit is 100 000",
+    ],
+    [() => m.thickDiagonal(317), "thickDiagonal: dim × dim is 317 × 317 = 100 489; the limit is 100 000"],
+    [
+      () => m.Text("\t\ta", { tabWidth: 60_000 }),
+      "Text: the tabs × tabWidth is 2 × 60 000 = 120 000; the limit is 100 000",
+    ],
+    [
+      () => m.Code({ codeString: "\t\ta", tabWidth: 60_000 }),
+      "Code: the tabs × tabWidth is 2 × 60 000 = 120 000; the limit is 100 000",
+    ],
+    [
+      () => m.Square().repeat(30_000),
+      "Mobject.repeat: count × the curves of the object is 30 000 × 4 = 120 000; the limit is 100 000",
+    ],
+  ];
+  for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
+  expect(m.thickDiagonal(316)).toHaveLength(316);
+  expect(() => cells.arrangeInGrid({ rows: 1000, cols: 100 })).not.toThrow();
+});
+
 test("curves added to a path of many curves keep the path", async () => {
   await using _run = await videoRun(await pageEngine());
   // 60 000 * 100 000 does not fit 32 bits.

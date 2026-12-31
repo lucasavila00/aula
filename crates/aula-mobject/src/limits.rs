@@ -84,6 +84,27 @@ impl Count {
     }
 }
 
+/// The product of counts that the engine multiplies, such as the cells of a grid: up to [`CURVES`],
+/// as one count. Each factor has its name in the words of the author. The error is the end of a
+/// sentence that starts with the name of the call. The engine has 32 bits, and two correct counts
+/// can have a larger product, so the calculation is in 128 bits.
+pub fn product(factors: &[(&str, usize)]) -> Result<Count, String> {
+    let total = factors.iter().fold(1u128, |all, &(_, n)| all.saturating_mul(n as u128));
+    if total <= CURVES as u128 {
+        return Ok(Count(total as usize));
+    }
+    let list = |part: &dyn Fn(&(&str, usize)) -> String| {
+        factors.iter().map(part).collect::<Vec<_>>().join(" × ")
+    };
+    Err(format!(
+        "{} is {} = {}; the limit is {}",
+        list(&|(name, _)| name.to_string()),
+        list(&|(_, n)| grouped(*n)),
+        spaced(&total.to_string()),
+        grouped(CURVES)
+    ))
+}
+
 /// The place in a list of `len` for step `i` of `steps`: `i * len / steps`. The engine has 32 bits, and
 /// the product of two counts within the limit does not fit a `usize` there.
 pub(crate) fn place(i: usize, len: usize, steps: usize) -> usize {

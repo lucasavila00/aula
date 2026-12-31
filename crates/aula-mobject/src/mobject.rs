@@ -23,7 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext, sign};
-use crate::limits::{Count, place};
+use crate::limits::{Count, place, product};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
@@ -463,9 +463,9 @@ fn axis_value(min: f64, max: f64, d: f64) -> f64 {
 #[derive(Clone, Debug)]
 pub struct GridSettings {
     /// The number of rows; none derives it from `row_alignments` or `row_heights`.
-    pub rows: Option<usize>,
+    pub rows: Option<Count>,
     /// The number of columns; none derives it from `col_alignments` or `col_widths`.
-    pub cols: Option<usize>,
+    pub cols: Option<Count>,
     /// The gap between cells on each axis: `[horizontal, vertical]`.
     pub buff: P,
     /// The alignment in a cell when no row or column alignment applies.
@@ -1494,8 +1494,8 @@ impl Mob {
             .as_ref()
             .map(|s| s.chars().count())
             .or_else(|| o.row_heights.as_ref().map(Vec::len));
-        let mut cols = o.cols.or(col_count);
-        let rows = o.rows.or(row_count);
+        let mut cols = o.cols.map(Count::get).or(col_count);
+        let rows = o.rows.map(Count::get).or(row_count);
         if rows.is_none() && cols.is_none() {
             cols = Some((mobs.len() as f64).sqrt().ceil() as usize);
         }
@@ -1515,7 +1515,7 @@ impl Mob {
             }
         });
         let (r, c) = (rows, cols);
-        if r.saturating_mul(c) < mobs.len() {
+        if product(&[("rows", r), ("cols", c)])?.get() < mobs.len() {
             return Err(format!(
                 "{r} rows and {c} columns have too few cells for {} submobjects",
                 mobs.len()
