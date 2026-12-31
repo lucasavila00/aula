@@ -1,6 +1,63 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "92c11673258ec77d83fdf9fc65c23a248b59c439",
-  "state": "ok",
-  "places": []
+  "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/tables.rs",
+      "line": 83,
+      "code": "                _ => cell[0],",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An unknown or missing col_alignments letter falls through to cell_alignment and is silently replaced instead of raising an error."
+    },
+    {
+      "file": "src/tables.rs",
+      "line": 89,
+      "code": "                _ => cell[1],",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An unknown or missing row_alignments letter falls through to cell_alignment and is silently replaced instead of raising an error."
+    },
+    {
+      "file": "src/mobject.rs",
+      "line": 1711,
+      "code": "            _ => Err(format!(\"{name}Alignments has an unknown character {:?}\", ch.to_string())),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error reports an unknown alignment character but does not list the valid row letters u, c, d or column letters l, c, r."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 207,
+      "code": "                _ => return Err(error(format!(\"unknown entity &{entity};\"), None)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error has no hint and does not list the markup entities &lt;, &gt;, &amp;, &quot; and &apos; that the author can write."
+    },
+    {
+      "file": "src/markup.rs",
+      "line": 223,
+      "code": "        return Err(error(format!(\"<{}> is not closed\", unclosed.tag), None));",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error says a tag is not closed but gives no hint with the closing form </tag> the author can write."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 114,
+      "code": "                _ => return Err(format!(\"expected a command at byte {}\", r.i)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error says a command is expected but does not list the SVG path command letters the author can write."
+    },
+    {
+      "file": "src/svg.rs",
+      "line": 195,
+      "code": "            _ => return Err(format!(\"the command {:?} is not supported\", c as char)),",
+      "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
+      "reason": "The error rejects an unsupported command but does not list the supported forms M L H V C S Q T Z."
+    },
+    {
+      "file": "src/fonts.rs",
+      "line": 581,
+      "code": "            .find(|f| f.gives(weight, italic) && f.italic == italic)",
+      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
+      "reason": "When a project family has both a static italic file and an upright variable file with an italic axis for the same weight, this silently picks the static italic file instead of reporting that two faces give the italic the author asked for."
+    }
+  ]
 }

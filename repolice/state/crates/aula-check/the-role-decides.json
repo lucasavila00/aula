@@ -1,28 +1,31 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/types.rs",
       "line": 232,
       "code": "pub struct Pace {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "This is the pace of a chapter or of a video with the derived numbers, and the engine has the same record: `record pace` in crates/aula-engine/wit/engine.wit has these same 13 fields and ships as `Pace` in the TypeScript of packages/aula-engine. Both crates also convert it from `aula_timing::pace::Pace` with the same derived numbers, so the type and its conversion live in two packages; the generated TS of the check imports the engine's `Pace`, while Rust keeps this second definition."
+      "reason": "This public struct repeats the engine's `pace` record (`Pace` in WIT and generated TypeScript) field for field and converts the same `aula_timing::pace::Pace` with the same derived numbers, so two packages have the same type.",
+      "true": true
     },
     {
       "file": "src/types.rs",
       "line": 267,
       "code": "pub struct PaceParagraph {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "The paragraph that speaks the most words, with its words, its seconds and its place. The engine has the same record, `record pace-paragraph` in crates/aula-engine/wit/engine.wit, with the same three fields, and both crates fill it from `aula_timing::pace::Pace`."
+      "reason": "This public struct repeats the engine's `pace-paragraph` record (`PaceParagraph`) with the same three fields and is filled from the same `aula_timing` paragraph, so another package has the same type.",
+      "true": true
     },
     {
       "file": "src/types.rs",
       "line": 279,
       "code": "pub struct PaceStretch {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "A stretch of a chapter, with its seconds, its start and its place. The engine has the same record, `record pace-stretch` in crates/aula-engine/wit/engine.wit, with the same three fields, and both crates fill it from `aula_timing::pace::Stretch`."
+      "reason": "This public struct repeats the engine's `pace-stretch` record (`PaceStretch`) with the same fields and is filled from the same `aula_timing::pace::Stretch`, so another package has the same type.",
+      "true": true
     }
   ]
 }
