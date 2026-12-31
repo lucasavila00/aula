@@ -29,10 +29,11 @@ const OF_WRITERS: [Name; 11] = [
     Name::MOVE_RUN_TO_TOP,
 ];
 /// The rows that a writer cannot use.
-const OF_ADMINS: [Name; 8] = [
+const OF_ADMINS: [Name; 9] = [
     Name::ARCHIVE_PROJECT,
     Name::SET_VISIBILITY,
     Name::PEOPLE,
+    Name::KNOWN_EMAILS,
     Name::SET_ROLE,
     Name::INVITE,
     Name::CANCEL_INVITATION,
@@ -219,6 +220,7 @@ impl Examples<'_> {
                 endpoint!(DOWNLOAD, DownloadPath { org, address, download: self.download })
             }
             Name::DOWNLOAD_LINK => endpoint!(DOWNLOAD_LINK, DownloadLinkPath { org, token }),
+            Name::KNOWN_EMAILS => endpoint!(KNOWN_EMAILS, of_org()),
             Name::RUN_LOG => endpoint!(RUN_LOG, RunPath { org, address, run }),
             Name::RAW_RUN_LOG => endpoint!(RAW_RUN_LOG, RunPath { org, address, run }),
             Name::LOGIN => endpoint!(LOGIN, ()),

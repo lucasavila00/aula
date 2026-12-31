@@ -113,6 +113,7 @@ impl Routes {
             RAW_CODE: endpoint_handler(code::raw),
             DOWNLOAD: endpoint_handler(downloads::file),
             DOWNLOAD_LINK: endpoint_handler(downloads::file_of_link),
+            KNOWN_EMAILS: endpoint_handler(people::known_emails),
             RUN_LOG: endpoint_handler(run_log::lines),
             RAW_RUN_LOG: endpoint_handler(run_log::raw),
             LOGIN: endpoint_handler(session::login),

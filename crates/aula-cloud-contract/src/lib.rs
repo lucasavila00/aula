@@ -1137,6 +1137,11 @@ data! {
         #[ts(optional = nullable)]
         pub address: Option<String>,
     }
+    /// The answer of `KNOWN_EMAILS`, with `?q=<text>`: the emails that have the words of the text, in their order. The first ones
+    /// only.
+    pub struct KnownEmails {
+        pub emails: Vec<String>,
+    }
     /// Why the server refused an invitation.
     pub struct InviteErrors {
         pub email: String,
@@ -2168,6 +2173,8 @@ data! {
         /// The name of the organization.
         pub org_name: String,
         pub open_items: OpenItems,
+        /// The link of the [`KnownEmails`] that the organization can invite: `KNOWN_EMAILS`.
+        pub known_emails: String,
         pub people: Page<PersonRow>,
     }
     /// A member of the organization, or a person who is invited.

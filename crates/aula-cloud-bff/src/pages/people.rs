@@ -2,12 +2,14 @@
 //! And its actions.
 
 use aula_cloud_contract::{
-    CancelInvitation, Invite, InviteErrors, ListQuery, OrgPath, PEOPLE, PeopleProps, PersonRow,
-    RemoveMember, SetRole,
+    CancelInvitation, Invite, InviteErrors, KNOWN_EMAILS, KnownEmails, ListQuery, OrgPath, PEOPLE,
+    PeopleProps, PersonRow, RemoveMember, SetRole,
 };
 use aula_cloud_rules::{Right, Role};
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
+use axum::response::{IntoResponse as _, Response};
+use axum::{Json, extract};
 
 use super::WebApp;
 use super::actions::page_of;
@@ -16,6 +18,7 @@ use crate::answer::Failure;
 use crate::paging::at_url;
 use crate::roles::Allowed;
 use crate::search::words_of;
+use crate::session::parameter;
 
 pub async fn people(
     _: WebApp,
@@ -32,6 +35,7 @@ pub async fn people(
         org: view.org().org,
         org_name: view.member.org.name.clone(),
         open_items: view.open_items().await?,
+        known_emails: KNOWN_EMAILS.href(&view.org()),
         people,
     })
 }
@@ -62,6 +66,18 @@ pub async fn set_role(
         return Ok(redirect(home(&member.org.address)));
     }
     Ok(redirect(page_with(&view, &allowed, q, |row| row.id.as_ref() == Some(&person)).await?))
+}
+
+/// The emails that the dialog of an invitation suggests for the text `?q=<text>`.
+pub async fn known_emails(
+    app: WebApp,
+    (_, allowed): (View, Allowed),
+    request: extract::Request,
+    _: OrgPath,
+) -> Result<Response, Failure> {
+    let words = words_of(parameter(request.uri().query(), "q").as_deref());
+    let emails = app.server.known_emails(&allowed, &words).await?;
+    Ok(Json(KnownEmails { emails }).into_response())
 }
 
 /// Whether `text` has the form of an email: a text, an `@` and a text, with no space.

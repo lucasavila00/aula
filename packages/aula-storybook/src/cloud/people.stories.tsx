@@ -33,6 +33,27 @@ export const Invites: Story = {
     await screen.findByRole("dialog");
   },
 };
+const LONG_KNOWN = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
+/** The field suggests the emails that the server knows. */
+export const InviteSuggests: Story = {
+  args: people,
+  render: (args) => (
+    <PageStory
+      component={People}
+      name="People"
+      props={args}
+      http={async () =>
+        Response.json({ emails: [LONG_KNOWN, "eva@acme.test", "gabriel@acme.test", "paula@acme.test"] })
+      }
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Invite" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await userEvent.type(dialog.getByRole("combobox", { name: "Email" }), "a");
+    await screen.findByRole("option", { name: "eva@acme.test" });
+  },
+};
 /** The refusal of the server is at the field, which has the focus. */
 export const InvitesMember: Story = {
   args: people,
@@ -49,7 +70,7 @@ export const InvitesMember: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Invite" }));
     const dialog = within(await screen.findByRole("dialog"));
-    await userEvent.type(dialog.getByRole("textbox", { name: "Email" }), BEN);
+    await userEvent.type(dialog.getByRole("combobox", { name: "Email" }), BEN);
     await userEvent.click(dialog.getByRole("button", { name: "Invite" }));
   },
 };

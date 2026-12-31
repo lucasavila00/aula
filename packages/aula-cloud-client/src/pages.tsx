@@ -1760,8 +1760,9 @@ export function InstallActivity({
 export function People({
   capabilities,
   people,
+  knownEmails,
   ...page
-}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+}: PeopleProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | HttpCapability> }) {
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search people",
     views: ONE_VIEW,
@@ -1774,7 +1775,7 @@ export function People({
       tab="people"
       title="People"
       tag={<PageTag kind={PAGE_KIND["/{org}/people"]} place="title" />}
-      actions={<InvitePerson capabilities={capabilities} org={page.org} />}
+      actions={<InvitePerson capabilities={capabilities} org={page.org} knownEmails={knownEmails} />}
     >
       <ListHead search={search} />
       {people.items.length === 0 ? (

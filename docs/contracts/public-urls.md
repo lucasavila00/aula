@@ -80,6 +80,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `<org>/activity`                                                               | The actions in all projects: those of the person, or those of all.        |
 | `<org>/narration` | What is left of the plan of the person, the cost of the last 30 days, and each sentence of a voice. An organization admin sees those of all the people. Another person sees only their own ones. |
 | `<org>/people`                                                                 | Each member of the organization and each person who is invited, and their role. Only for an organization admin: another member gets `403`. |
+| `<org>/people/known-emails?q=<text>` | The emails that the dialog of an invitation suggests, as JSON. Only for an organization admin. |
 | `<org>/settings` | For the owner: the name and the address of the organization, and its transfer. For an admin and the owner: [the role of everyone who signs in](../adr/65-the-roles-in-an-organization.md#everyone-who-signs-in-joins), when the install permits it. For each member but the owner: to leave. |
 | `<org>/runs`, `P/runs`                                                         | The runs of all projects or of one project: the queue, then those that ended. |
 | `P/runs/<run>`                                          | One run of a build or of a download                                       |

@@ -2650,6 +2650,84 @@ test("the server searches the people: the list is that of the last text, and eac
   await expect(page).toHaveURL(new URL(PEOPLE, server.url).href);
 });
 
+/** The server suggests those of `known` that have the text. This gives the texts that the page asked for. */
+const suggestsEmails = async (page: Page, known: readonly string[]): Promise<string[]> => {
+  const asked: string[] = [];
+  await page.route("**/acme/people/known-emails?*", async (route) => {
+    const text = new URL(route.request().url()).searchParams.get("q") ?? "";
+    asked.push(text);
+    await route.fulfill({ json: { emails: known.filter((email) => email.includes(text)) } });
+  });
+  return asked;
+};
+
+test("the field of an invitation suggests the emails that the server knows, and takes another one", async ({
+  page,
+}) => {
+  const PEOPLE = "/acme/people";
+  const [ZOE, ZARA, FREE] = ["zoe@acme.test", "zara@other.test", "zoe@new.test"];
+  const bodies: unknown[] = [];
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [PEOPLE]: { component: "People", props: () => people },
+      "/acme/actions/people/invite": {
+        component: "People",
+        url: PEOPLE,
+        props: (_, body) => {
+          bodies.push(body);
+          return people;
+        },
+      },
+    },
+    () => true,
+  );
+  const asked = await suggestsEmails(page, [ZARA, ZOE]);
+  await page.goto(new URL(PEOPLE, server.url).href);
+  const dialog = page.getByRole("dialog", { name: "Invite a person" });
+  const email = dialog.getByRole("combobox", { name: "Email" });
+  const options = page.getByRole("option");
+  const invite = page.getByRole("button", { name: "Invite", exact: true });
+
+  // A click on an email writes it in the field.
+  await invite.click();
+  await expect(email).toBeFocused();
+  await expect(options).toHaveCount(0);
+  await page.keyboard.type("z");
+  await expect(options).toHaveText([ZARA, ZOE]);
+  await options.filter({ hasText: ZOE }).click();
+  await expect(email).toHaveValue(ZOE);
+  await expect(options).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Invite" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The keys do the same. Escape closes only the list.
+  await invite.click();
+  await page.keyboard.type("za");
+  await expect(options).toHaveText([ZARA]);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.type("r");
+  await expect(options).toHaveText([ZARA]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(email).toHaveValue(ZARA);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+
+  // An email that is not in the list.
+  await invite.click();
+  await page.keyboard.type("zoe");
+  await expect(options).toHaveText([ZOE]);
+  await page.keyboard.type("@new.test");
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  expect(bodies).toEqual([ZOE, ZARA, FREE].map((one) => ({ email: one, role: "reader", q: null })));
+  expect(asked).toContain(FREE);
+});
+
 test("an organization admin invites a person, cancels an invitation and removes a member, and a member leaves", async ({
   page,
 }) => {
@@ -2699,6 +2777,7 @@ test("an organization admin invites a person, cancels an invitation and removes 
     },
     () => true,
   );
+  await suggestsEmails(page, []);
   for (const width of [1280, 390]) {
     rows = [owner, ben];
     bodies.length = 0;
@@ -2711,7 +2790,7 @@ test("an organization admin invites a person, cancels an invitation and removes 
 
     await page.getByRole("button", { name: "Invite" }).click();
     const dialog = page.getByRole("dialog", { name: "Invite a person" });
-    const email = dialog.getByRole("textbox", { name: "Email" });
+    const email = dialog.getByRole("combobox", { name: "Email" });
     await expect(email).toBeFocused();
     await page.keyboard.type(WRONG);
     await page.keyboard.press("Enter");

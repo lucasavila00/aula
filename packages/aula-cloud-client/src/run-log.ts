@@ -1,10 +1,10 @@
 // The log of a run in the browser: the lines that the page has, and the request for the next ones. The server
 // (`run_log.rs`) gives only the lines after those that the page has.
 import type { Capabilities } from "@beff/diy";
-import { parseJson, settled } from "aula-contract/either";
 
 import type { HttpCapability } from "./capabilities.ts";
 import { type RunLog, runLogParser, type Finding, type LogLine } from "./generated/contract.ts";
+import { jsonAt } from "./json-answer.ts";
 
 /** What the page knows of the log now. */
 export interface ShownLog extends Pick<RunLog, "lines" | "until"> {
@@ -21,12 +21,6 @@ export interface LogStore {
   readonly more: () => void;
 }
 
-/** The answer of the server for the link `url`, with its text. */
-async function answerOf(capabilities: Capabilities<HttpCapability>, url: string) {
-  const answer = await capabilities.http(url, { redirect: "manual" });
-  return { answer, text: await answer.text() };
-}
-
 /** The log at the link `url`. A request that fails changes no line: the next one asks for the same lines. */
 export function logStore(capabilities: Capabilities<HttpCapability>, url: string): LogStore {
   const changes = new Set<() => void>();
@@ -38,19 +32,12 @@ export function logStore(capabilities: Capabilities<HttpCapability>, url: string
     for (const changed of changes) changed();
   };
   const load = async (): Promise<void> => {
-    const got = await settled(answerOf(capabilities, `${url}?after=${String(next)}`));
-    // The network or the server failed.
-    if (got._tag === "Left" || got.right.answer.status >= 500) {
-      show({ ...shown, behind: true });
+    const got = await jsonAt(capabilities, `${url}?after=${String(next)}`);
+    if (got._tag === "Left") {
+      if (got.left === "failed") show({ ...shown, behind: true });
       return;
     }
-    const { answer, text } = got.right;
-    // The sign-in ended: the next visit of the page goes to the sign-in.
-    if (answer.type === "opaqueredirect") return;
-    if (!answer.ok) throw new Error(`the log of the run: ${String(answer.status)} ${text}`);
-    const json = parseJson(text);
-    if (json._tag === "Left") throw json.left;
-    const log = runLogParser.parse(json.right);
+    const log = runLogParser.parse(got.right);
     next = log.next;
     show({
       lines: log.lines.length === 0 ? shown.lines : [...shown.lines, ...log.lines],

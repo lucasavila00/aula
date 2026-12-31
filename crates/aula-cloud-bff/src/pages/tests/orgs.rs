@@ -188,6 +188,8 @@ impl Two {
             Name::ACTIVITY => "?view=all",
             // Carl is the owner of `beta`, so the filter of a person works for him.
             Name::NARRATION => "?person=ana",
+            // An organization admin sees each email of the install (ADR 65), also that of Ana.
+            Name::KNOWN_EMAILS => "?q=dora",
             _ => "",
         };
         format!("{path}{query}")
@@ -888,6 +890,45 @@ async fn done(install: &Install) -> Vec<String> {
     let items = props["activity"]["items"].as_array().unwrap();
     let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), text_of_action(row));
     items.iter().map(text).collect()
+}
+
+/// The emails that the dialog of an invitation suggests: those of the install, but not those of the organization.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_gets_the_known_emails_that_are_not_in_the_organization() {
+    const KNOWN: &str = "/acme/people/known-emails";
+    let install = Install::new().await;
+    for person in ["bruno", "carl", "dora"] {
+        install.sign_in(person).await;
+    }
+    // Carl and Dora are only in `beta`, which invited two emails. `acme` invited one of these too.
+    install
+        .sql(
+            "DELETE FROM members WHERE person IN ('carl', 'dora');
+             INSERT INTO orgs (id, name) VALUES ('beta', 'Beta');
+             INSERT INTO members (org, person, role) VALUES ('beta', 'carl', 'owner'), ('beta', 'dora', 'reader');
+             INSERT INTO invitations (org, email, role, invited_by, invited_at)
+             SELECT 'beta', email, 'reader', 'carl', now() FROM unnest(ARRAY['eve@other.test', 'zoe@other.test']) email;
+             INSERT INTO invitations (org, email, role, invited_by, invited_at)
+             SELECT id, 'zoe@other.test', 'reader', 'ana', now() FROM orgs WHERE name = 'ACME'",
+        )
+        .await;
+    let emails = async |query: &str| -> Value {
+        let (status, body) = install.get(&format!("{KNOWN}{query}")).await;
+        assert_eq!(status, StatusCode::OK);
+        serde_json::from_slice::<Value>(&body).unwrap()["emails"].take()
+    };
+    // Not Ana and Bruno, who are members, and not Zoe, who is invited.
+    assert_eq!(emails("").await, json!(["carl@example.com", "dora@example.com", "eve@other.test"]));
+    assert_eq!(emails("?q=Dora%40EX").await, json!(["dora@example.com"]));
+    assert_eq!(emails("?q=ana").await, json!([]));
+    assert_eq!(emails("?q=zoe").await, json!([]));
+
+    // The list has a limit.
+    install
+        .sql("INSERT INTO people (id, email) SELECT 'p' || n, 'p' || n || '@many.test' FROM generate_series(1, 9) n")
+        .await;
+    let many: Vec<_> = (1..=8).map(|n| format!("p{n}@many.test")).collect();
+    assert_eq!(emails("?q=many").await, json!(many));
 }
 
 #[tokio::test(flavor = "multi_thread")]
