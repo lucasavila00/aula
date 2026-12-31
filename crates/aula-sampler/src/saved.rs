@@ -359,11 +359,6 @@ impl SavedVideo {
         self.loader.take(file)
     }
 
-    /// True while a request is in work.
-    pub fn loading(&self) -> bool {
-        self.loader.working()
-    }
-
     /// Makes the next piece after the position. None when the pieces to [`AHEAD`] are made, when a part of the next one is
     /// not loaded, or when the player has no rate. An error when a file is not a sound.
     pub fn make(&mut self) -> Result<Option<Piece>, String> {
@@ -587,7 +582,6 @@ mod tests {
             }
             asked.extend(plan.start);
         }
-        assert!(!sound.loading());
         let kept = sound.pieces();
         out.retain(|index, _| kept.contains(index));
         asked

@@ -20,6 +20,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
     "./test": "./test/test-inputs.ts"
   },
   "files": [

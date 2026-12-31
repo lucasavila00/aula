@@ -1,6 +1,7 @@
 // The scene of a drawing (`AulaDrawing`): the thumbnail of a video, or the code on stdin of `aula draw`.
 
-import * as Engine from "@beff/aula";
+import type { AulaDrawing, LazyVideo, VideoPart } from "@beff/aula";
+import { invalidDrawing, isAulaDrawing, renderDrawing, resolveVideo } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import {
   type Diagnostic,
@@ -19,17 +20,17 @@ import { type LoadModule, partOf, themesOf } from "./loaded-project.ts";
 /** The drawing that is the default export of the module `part`. A Left has the error of the module. */
 async function loadedDrawing(
   capabilities: Capabilities<RunStorageCapability>,
-  part: Engine.VideoPart,
+  part: VideoPart,
   host: Host,
-): Promise<Either<Diagnostic[], Engine.AulaDrawing>> {
+): Promise<Either<Diagnostic[], AulaDrawing>> {
   const loaded = await importUserModule(part.load);
   const drawing = loaded._tag === "Left" ? null : propertyOf(loaded.right, "default");
-  if (Engine.isAulaDrawing(drawing)) return { _tag: "Right", right: drawing };
+  if (isAulaDrawing(drawing)) return { _tag: "Right", right: drawing };
   const invalid = (): unknown => {
     const message =
       drawing == null ? "the module has no default export" : "the default export of the module is not an AulaDrawing";
     const [line, col] = host.defaultExport?.(part.file) ?? [1, 0];
-    return Engine.invalidDrawing(message, null, { id: part.file, line, col });
+    return invalidDrawing(message, null, { id: part.file, line, col });
   };
   const error = loaded._tag === "Left" ? loaded.left : invalid();
   return { _tag: "Left", left: [diagnosticOf(capabilities, error, part.file, host)] };
@@ -39,13 +40,13 @@ async function loadedDrawing(
  * errors. Call it in an open `videoRun`. */
 export async function drawingScene(
   capabilities: Capabilities<RunStorageCapability>,
-  look: Pick<Engine.LazyVideo, "theme" | "language">,
-  part: Engine.VideoPart,
+  look: Pick<LazyVideo, "theme" | "language">,
+  part: VideoPart,
   host: Host,
 ): Promise<Either<Diagnostic[], SceneFile>> {
   const drawing = await loadedDrawing(capabilities, part, host);
   if (drawing._tag === "Left") return drawing;
-  const run = Engine.renderDrawing(look, drawing.right, { host });
+  const run = renderDrawing(look, drawing.right, { host });
   if (!run.ok || run.value == null) return { _tag: "Left", left: run.diagnostics };
   return { _tag: "Right", right: run.value.scene };
 }
@@ -69,7 +70,7 @@ export async function drawnCode(
   if (themes._tag === "Left") return themes;
   const part = partOf(file, load);
   // The code has the look of a video with only the theme of the project.
-  const look = Engine.resolveVideo({
+  const look = resolveVideo({
     localId: "drawing",
     title: "Drawing",
     place: { id: file, line: 1, col: 1 },

@@ -49,7 +49,7 @@ fn cubic_point(c: &[P; 4], t: f64) -> P {
 }
 
 /// The part of the cubic `c` between parameters `t0` and `t1` (de Casteljau).
-pub fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
+pub(crate) fn cubic_partial(c: &[P; 4], t0: f64, t1: f64) -> [P; 4] {
     let mut right = *c;
     if t1 <= t0 {
         return [cubic_point(c, t0); 4];

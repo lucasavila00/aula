@@ -1,19 +1,16 @@
 import { expect, test } from "vitest";
 import {
-  checkChapter,
   AulaChapter,
   m,
   paragraph as coreParagraph,
-  readChapter,
-  renderChapter,
   say,
   show,
   type OpenMove,
   type TimelineItem,
   type NoOptions,
   type Rule,
-  videoRun,
 } from "@beff/aula";
+import { checkChapter, readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration, stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";
@@ -201,7 +198,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, project, [text], 1);
-  const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
+  const drawn = renderChapter(project, 1, { host, narration }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];
 }

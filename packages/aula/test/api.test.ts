@@ -1,7 +1,8 @@
 // The calls of the Manim API on the engine component: options objects, points, animate, updaters, begin and finish, fades and groups.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 test("calls: no new, positional arguments, then one options object", async () => {

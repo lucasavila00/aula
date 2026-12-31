@@ -2,7 +2,7 @@
 //! picture outside a soft shape, its area. The light gives it the colour of the background, and the
 //! focus blurs it.
 //!
-//! The two are the same thing for the stage. An effect has one leaf ([`Kind::CameraEffect`]) for each
+//! The two are the same thing for the stage. An effect has one leaf (`Kind::CameraEffect`) for each
 //! area that is on: with a new area, the old leaf goes out while the new one comes in. A leaf draws
 //! nothing itself: `aula-scene` records it as any shape, and the sampler gives it to the painters.
 //! The numbers of a leaf are in its style, so the animations of a shape are those of an effect:
@@ -150,7 +150,7 @@ impl State {
 
 /// The effects of the camera on the stage ([`Stage::camera_effects`]).
 #[derive(Debug)]
-pub struct CameraEffects {
+pub(crate) struct CameraEffects {
     light: State,
     focus: State,
     /// All the leaves, for the frame sink.
@@ -203,7 +203,7 @@ impl CameraEffects {
 }
 
 impl Mob {
-    /// The effect that the leaf is of ([`Kind::CameraEffect`]); none for a copy of it.
+    /// The effect that the leaf is of (`Kind::CameraEffect`); none for a copy of it.
     pub fn camera_effect(&self) -> Option<CameraEffect> {
         match self.node().kind {
             Kind::CameraEffect(effect) => Some(effect),

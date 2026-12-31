@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use aula_bench::workload;
 use aula_kernels::allocations::{Allocations, Counting, measure};
-use aula_render::Behind;
+use aula_scene::Behind;
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
@@ -74,7 +74,8 @@ fn main() {
         }
     });
     // The draw of every 10th frame at the size of a video.
-    let mut player = aula_render::Player::of(&recording.scene([0.0, 0.0, 0.0])).expect("a scene");
+    let no_picture = |name: &str| Err(format!("no picture {name}"));
+    let mut player = aula_render::Player::load(scene.clone(), no_picture).expect("a scene");
     player.rgba(0, 1280, 720, None, Behind::World);
     let drawn: Vec<u32> = (1..frames).step_by(10).collect();
     let (draw_time, draw_used, ()) = timed(RUNS.min(3), || {

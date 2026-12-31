@@ -3,7 +3,8 @@
 // the scene's foreground, replace, clear and updaters.
 import { expect, test } from "vitest";
 
-import { m, renderChapter, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration, readScene, type SceneFile } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -519,6 +520,14 @@ test("the scene: foreground, replace, clear, top-level mobjects and the clock", 
       "time": 0.6,
     }
   `);
+});
+
+test("alignOnBorder, toEdge and shiftOntoScreen stop at the top of the band of the notice", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const square = () => m.Square({ sideLength: 1 });
+  const edge = square().toEdge(m.DOWN).getCenter();
+  expect(square().alignOnBorder(m.DOWN).getCenter()).toEqual(edge);
+  expect(round(square().shift([0, -20]).shiftOntoScreen().getCenter())).toEqual(round(edge));
 });
 
 test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", async () => {

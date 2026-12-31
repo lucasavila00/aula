@@ -1,7 +1,7 @@
 // The drawing of `aula draw` as one function: the native code (crates/aula-runtime/src/drawing.rs) opens the project, calls
 // it, and draws the scene that it gives.
 
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { diagnosticsOf, memoryStorage } from "aula-engine";
 import { settled } from "aula-contract/either";
 import { type DrawInput, drawnCode } from "aula-project";

@@ -9,29 +9,22 @@ use crate::wav::{Wav, wav};
 /// The formats that an `embed` plays, for the messages.
 const MEDIA_FORMATS: &str = "MP4 (H.264, AAC) or WebM (VP8 or VP9, Opus or Vorbis) video; WAV (PCM) or MP3 sound; PNG or JPEG picture";
 
-/// What a file is: a video, a sound or a picture (the picture of a sound), its format and, for a
+/// What a file is: a video, a sound or a picture (the picture of a sound) and, for a
 /// video and a sound, its length in seconds.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Clip {
     /// A video: `mp4` or `webm`.
     Video {
-        /// The container.
-        format: &'static str,
         /// The length in its header.
         seconds: f64,
     },
     /// A sound: `wav` or `mp3`.
     Sound {
-        /// The container.
-        format: &'static str,
         /// The length in its header.
         seconds: f64,
     },
     /// A picture: `png` or `jpeg`.
-    Image {
-        /// The format.
-        format: &'static str,
-    },
+    Image,
 }
 
 type Found = Result<Clip, String>;
@@ -50,10 +43,10 @@ pub fn probe_clip(file: impl Read + Seek) -> io::Result<Found> {
 
 fn probe(b: &(impl Bytes + ?Sized)) -> Found {
     if has_at(b, 0, b"\x89PNG\r\n\x1a\n") {
-        return Ok(Clip::Image { format: "png" });
+        return Ok(Clip::Image);
     }
     if has_at(b, 0, &[0xff, 0xd8, 0xff]) {
-        return Ok(Clip::Image { format: "jpeg" });
+        return Ok(Clip::Image);
     }
     if has_at(b, 0, b"RIFF") && has_at(b, 8, b"WAVE") {
         return probe_wav(b);
@@ -87,7 +80,7 @@ fn probe_wav(b: &(impl Bytes + ?Sized)) -> Found {
         return Err(format!("is a WAV file that is not PCM (format {code})"));
     }
     let seconds = length_of(data.len() as f64 / f64::from(byte_rate))?;
-    Ok(Clip::Sound { format: "wav", seconds })
+    Ok(Clip::Sound { seconds })
 }
 
 // --- MP3 ------------------------------------------------------------------------------------
@@ -175,10 +168,7 @@ fn probe_mp3(b: &(impl Bytes + ?Sized)) -> Option<Found> {
     let mut words = (first_at + 4..first_at + 41).filter_map(|at| bytes(b, at).ok());
     let tag = words.any(|word: [u8; 4]| word == *b"Xing" || word == *b"Info");
     let sound = samples - if tag && frames > 1 { u64::from(first.samples) } else { 0 };
-    Some(
-        length_of(sound as f64 / f64::from(first.rate))
-            .map(|seconds| Clip::Sound { format: "mp3", seconds }),
-    )
+    Some(length_of(sound as f64 / f64::from(first.rate)).map(|seconds| Clip::Sound { seconds }))
 }
 
 // --- MP4 ------------------------------------------------------------------------------------
@@ -336,7 +326,7 @@ fn probe_mp4(b: &(impl Bytes + ?Sized)) -> Found {
     {
         return Err(format!("has the audio codec {audio}, and aula plays AAC (mp4a) in MP4"));
     }
-    Ok(Clip::Video { format: "mp4", seconds: length_of(seconds)? })
+    Ok(Clip::Video { seconds: length_of(seconds)? })
 }
 
 // --- WebM -----------------------------------------------------------------------------------
@@ -480,7 +470,7 @@ fn probe_webm(b: &(impl Bytes + ?Sized)) -> Found {
     if !video {
         return Err("has no video track: a sound is a WAV or MP3 file".into());
     }
-    Ok(Clip::Video { format: "webm", seconds: length_of(seconds)? })
+    Ok(Clip::Video { seconds: length_of(seconds)? })
 }
 
 #[cfg(test)]

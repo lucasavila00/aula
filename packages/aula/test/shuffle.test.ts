@@ -2,17 +2,8 @@
 // and the web app run the same chapter many times, and each run must draw the same picture.
 import { expect, test } from "vitest";
 
-import {
-  checkChapter,
-  AulaChapter,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { checkChapter, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

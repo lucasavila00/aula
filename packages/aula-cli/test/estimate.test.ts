@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { AulaChapter, paragraph, readChapter, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, paragraph, say, show } from "@beff/aula";
+import { readChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration } from "aula-engine";
 import type { ThemePart } from "@beff/aula";
 import { resolvedVideo } from "@beff/aula/test";

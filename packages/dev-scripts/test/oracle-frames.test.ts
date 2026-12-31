@@ -10,7 +10,7 @@
 //   of its curves changes: there the two differ by the move of a part of one step.
 
 import { Capabilities } from "@beff/diy";
-import { renderChapter, videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula/commands";
 import {
   FPS,
   chapterNames,

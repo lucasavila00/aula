@@ -14,7 +14,7 @@ use crate::convert::{kind, location, timeline_record};
 /// The timeline of a drawn chapter, with its card frame, its stills and its paragraphs.
 pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
     let timeline = chapter.timeline();
-    let title = chapter.position().0 == 0;
+    let title = chapter.is_title();
     let text = chapter.text();
     DrawnTimeline {
         card_frame: card_frame(&timeline) as u32,

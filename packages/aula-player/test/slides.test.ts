@@ -2,7 +2,8 @@
 // with no shadow, centred and sized to the band's inner box; the sampler moves them into the
 // band), at the one size and lines of its video (`slideLayout` of the engine).
 
-import { m, videoRun } from "@beff/aula";
+import { m } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { getEngine, OP, OP_WORDS, type FrameCommands, getSamplerMemoized, stackHost } from "aula-engine";
 import { expect, test } from "vitest";
 

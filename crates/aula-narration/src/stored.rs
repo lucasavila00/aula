@@ -108,7 +108,7 @@ fn pcm(speech: &SentenceSpeech) -> impl Iterator<Item = i16> {
 /// The WAV file of `speech`, with the samples of its stored speech ([`bytes`]).
 #[must_use]
 pub fn wav(speech: &SentenceSpeech) -> Vec<u8> {
-    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), SAMPLE_RATE as u32, 1)
+    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), SAMPLE_RATE as u32)
 }
 
 /// The speech of `bytes` ([`bytes`]).

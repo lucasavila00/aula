@@ -5,19 +5,15 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  checkChapter,
   m,
   paragraph,
-  readChapter,
-  renderChapter,
   say,
-  playlistFindings,
   show,
   type NarrationLanguage,
   type Rule,
   type TimelineItem,
-  videoRun,
 } from "../src/index.ts";
+import { checkChapter, readChapter, renderChapter, playlistFindings, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo, type TestVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";
@@ -93,7 +89,7 @@ test("the clock calls timedMove for each move and timedChapter for the chapter",
   const text = readChapter(project, 1, {}).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, project, [text], 1);
-  expect(lines(renderChapter(project, 1, { narration, lint: true }).diagnostics)).toEqual([
+  expect(lines(renderChapter(project, 1, { narration }).diagnostics)).toEqual([
     "warning every-hook 16: move timed",
     "warning every-hook 10: timed chapter 1",
   ]);

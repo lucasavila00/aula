@@ -3,7 +3,8 @@
 // alignTo a point, the width and height setters, Arc's arcCenter and Text's t2c.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 const BLUE: m.Color = "#58C4DD";

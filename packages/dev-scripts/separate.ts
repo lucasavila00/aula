@@ -93,12 +93,14 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the loops on slices of numbers, the filters and the reader of a weight file. The layers of one model and the notes of the music are not here, because only one user needs each of them. An allocator that counts is in it only for tests, because the two models have such a test.",
   },
   "crates/aula-media": {
+    kind: "logic",
     whySeparate:
       "The engine, the page, the `aula` program and the two servers of aula-cloud use it. In aula-sound, the engine would get an Opus encoder. In aula-contract, which almost each crate uses, a change of how a file is read would compile almost all of aula again.",
     whyThisBoundary:
       "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-scene, which the servers must not get.",
   },
   "crates/aula-mobject": {
+    kind: "logic",
     whySeparate:
       "It has about 16,300 lines. In aula-stage or in aula-scene, each change of how a chapter runs or of the scene file would compile all the shapes, the fonts and the animations again. In aula-engine, the renderer and the page could not use it.",
     whyThisBoundary:
@@ -112,6 +114,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has what turns the text of a chapter into the input of a voice, runs the models of aula, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
   },
   "crates/aula-render": {
+    kind: "logic",
     whySeparate:
       "Only native programs draw with it. In the crates of the scene, the engine and the sampler of the page would get its CPU renderer, vello_cpu, but the page draws on a canvas. In aula-runtime, the benchmark of the drawing would build V8.",
     whyThisBoundary:
@@ -125,6 +128,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the command line, V8, all that a command does with files, the network and other programs, and the background process that runs the commands of its clients. That process only gives a command its environment and its end, so it needs the code of the commands. The calculations that a server, the page or the engine also needs are in other crates, because none of these three can have V8.",
   },
   "crates/aula-sampler": {
+    kind: "logic",
     whySeparate:
       "It is a WebAssembly module of its own: each page that plays a video loads it. In aula-engine, the page would download the whole API of the chapters. With aula-browser-voice, it would also download the voice model when no voice speaks in the browser.",
     whyThisBoundary:
@@ -166,6 +170,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the rules and the tables that write a text as words, with the marks of a sentence. Text goes in and text comes out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
   },
   "crates/aula-stage": {
+    kind: "logic",
     whySeparate:
       "It has about 3,400 lines. In aula-mobject, each change of how a chapter runs would compile the 16,300 lines of the shapes again. In aula-scene, each change of the scene file would compile the chapter run again.",
     whyThisBoundary:
@@ -207,10 +212,11 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has all that two pieces of work can compete for: the cores, the memory, the lock of a file and the space of a folder. The names and the limits of the folders are in aula-contract, because they are of aula, and this crate works for any program. What a piece of work does is in the crate that gives it.",
   },
   "packages/aula": {
+    kind: "logic",
     whySeparate:
       "It is a published package: a video, a kit or a method imports it. In @beff/aula-cli, a person who writes a kit would have to install the whole `aula` program. That package also contains @beff/aula-method, which imports this API, so the two would need each other.",
     whyThisBoundary:
-      "It has what the author of a video calls. A choice of how to make a video is in @beff/aula-method, because a project can choose another method. The entries that only aula's own code uses are in aula-engine, because npm does not have them.",
+      "It has what the author of a video calls. A choice of how to make a video is in @beff/aula-method, because a project can choose another method. The functions that only a command calls need the classes of this API, so they are here too, in the entry `./commands`. npm does not have this entry, and the program does not give it to a video.",
   },
   "packages/aula-cli": {
     kind: "app",

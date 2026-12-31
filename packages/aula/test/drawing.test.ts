@@ -2,7 +2,8 @@
 import { expect, test } from "vitest";
 
 import { stackFrames } from "aula-engine";
-import { AulaDrawing, renderDrawing, videoRun } from "../src/index.ts";
+import { AulaDrawing } from "../src/index.ts";
+import { renderDrawing, videoRun } from "../src/commands.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 

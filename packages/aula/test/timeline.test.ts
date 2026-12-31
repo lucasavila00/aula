@@ -7,15 +7,14 @@ import {
   AulaChapter,
   paragraph,
   pronounce,
-  readChapter,
   say,
   show,
   tagText,
   type OpenMove,
   type Pronounce,
   type TimelineItem,
-  videoRun,
 } from "../src/index.ts";
+import { readChapter, videoRun } from "../src/commands.ts";
 import { stackFrames } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

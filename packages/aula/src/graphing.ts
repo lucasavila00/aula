@@ -572,15 +572,6 @@ function originShift(r: readonly [number, number, number]): number {
   return r[0] > 0 ? r[0] : r[1] < 0 ? r[1] : 0;
 }
 
-/** Manim's `shift_onto_screen`: moves an edge that is out of the frame onto it. */
-function shiftOntoScreen(mobject: Mobject, buff: number): void {
-  for (const v of [UP, DOWN, LEFT, RIGHT]) {
-    const half = (v[0] === 0 ? FRAME_HEIGHT : FRAME_WIDTH) / 2;
-    const edge = mobject.getCriticalPoint(v);
-    if (edge[0] * v[0] + edge[1] * v[1] > half - buff) mobject.toEdge(v, { buff });
-  }
-}
-
 /** A function of x that `plot` drew (Manim `ParametricFunction` with `underlying_function`). */
 export class PlotMobject extends Mobject {
   /** The function (Manim `underlying_function`). */
@@ -719,8 +710,7 @@ export abstract class CoordinateSystem extends Mobject {
   ): Mobject {
     const mobject = createLabelTex(this.getXAxis(), label);
     mobject.nextTo(axis.getEdgeCenter(edge), direction, { buff });
-    shiftOntoScreen(mobject, MED_SMALL_BUFF);
-    return mobject;
+    return mobject.shiftOntoScreen({ buff: MED_SMALL_BUFF });
   }
   /** A label at the right end of the x axis (Manim `get_x_axis_label`): a string is a `MathTex`. */
   getXAxisLabel(
@@ -985,7 +975,7 @@ export abstract class CoordinateSystem extends Mobject {
       }
     } else point = this.inputToGraphPoint(xVal, graph);
     labelMob.nextTo(point, direction, { buff });
-    shiftOntoScreen(labelMob, MED_SMALL_BUFF);
+    labelMob.shiftOntoScreen({ buff: MED_SMALL_BUFF });
     if (dot) labelMob.add(Dot(point, dotConfig));
     return labelMob;
   }

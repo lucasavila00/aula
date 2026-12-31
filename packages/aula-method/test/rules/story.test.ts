@@ -7,7 +7,6 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  checkChapter,
   paragraph,
   say,
   show,
@@ -15,8 +14,8 @@ import {
   type ParagraphFacts,
   type TimelineItem,
   type ThemePart,
-  videoRun,
 } from "@beff/aula";
+import { checkChapter, videoRun } from "@beff/aula/commands";
 import { stackFrames } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";

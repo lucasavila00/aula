@@ -8,7 +8,7 @@
 //! Each ambient motion is a **slow periodic pulse** with a fixed period and a fixed amplitude:
 //!
 //! - **A function of the time only.** The view of the ambient motion is a function of the time since
-//!   the chapter starts ([`pulse`]). The length of the chapter, the moves, the holds and the
+//!   the chapter starts. The length of the chapter, the moves, the holds and the
 //!   clips do not change it. A short chapter and a long chapter move the same at the same time.
 //! - **In real time at every speed.** The web player at speed `k` draws frame `n` with the
 //!   ambient motion of frame `n / k` (issue #1247): the period and the speed of an ambient motion are the same in
@@ -16,13 +16,13 @@
 //!   so the safe area holds.
 //! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a cosine about
 //!   the rest. Each chapter starts at rest, with no speed: a sway goes to its first side on a
-//!   half cosine ([`AmbientMotion::start`]). The card of the next chapter covers the cut.
-//! - **Bounded.** The ambient motion never goes past its most ([`AmbientMotion::most`]).
+//!   half cosine (`AmbientMotion::start`). The card of the next chapter covers the cut.
+//! - **Bounded.** The ambient motion never goes past its most.
 //!
-//! The scene has a key at each rest and at each most ([`keys`]), with the Bézier ease of a
-//! sine between them ([`EASE`], [`EASE_OUT`], [`EASE_IN`]): the export and the web app draw the same curve.
+//! The scene has a key at each rest and at each most (`keys`), with the Bézier ease of a
+//! sine between them ([`EASE`], `EASE_OUT`, `EASE_IN`): the export and the web app draw the same curve.
 //!
-//! [`AMBIENT_MOTIONS`] has the values of each ambient motion: tune them there.
+//! `AMBIENT_MOTIONS` has the values of each ambient motion: tune them there.
 //!
 //! ## The safe area
 //!
@@ -30,15 +30,13 @@
 //! ambient motion (`off` too), must stay in the **safe area** ([`aula_mobject::SAFE_AREA`]): the frame less a margin on
 //! each side. The margin is the smallest one for which no ambient motion, at any frame, moves a point of the
 //! safe area out of the frame. So the choice of an ambient motion never changes the result of `check`. The margin is a
-//! constant: after a change to [`AMBIENT_MOTIONS`] that needs another margin, a test fails and gives it.
-
-use std::f64::consts::PI;
+//! constant: after a change to `AMBIENT_MOTIONS` that needs another margin, a test fails and gives it.
 
 use aula_timing::Clock;
 
 /// How an ambient motion moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
+pub(crate) enum Shape {
     /// No motion.
     Still,
     /// A raised cosine: from rest to the most and back to rest, in each period.
@@ -49,7 +47,7 @@ pub enum Shape {
 
 /// An ambient motion: a named periodic movement of the content.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct AmbientMotion {
+pub(crate) struct AmbientMotion {
     /// The name that `AulaChapter({ ambientMotion })` gives.
     pub name: &'static str,
     /// How the ambient motion moves.
@@ -70,7 +68,7 @@ pub struct AmbientMotion {
 /// moves the edges most. Each half of a period is one slow move of 24 s or more, so it turns back at most once in 24 s, with no speed at the turn. The periods
 /// (48 s or more, 0.021 Hz or less) are far below the 0.2 to 0.4 Hz where an oscillating zoom
 /// makes viewers sick. The amplitudes set the safe area ([`aula_mobject::SAFE_AREA`]).
-pub const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
+pub(crate) const AMBIENT_MOTIONS: [AmbientMotion; 3] = [
     // A slow zoom in and back: 1.00, 1.02, 1.00 in 48 s (24 s in, 24 s out). At most 0.13 % a
     // second: 1.25 px a second at the left and right edges of a 1080p frame.
     AmbientMotion {
@@ -100,65 +98,38 @@ pub const EASE: [f64; 4] = [0.37, 0.0, 0.63, 1.0];
 
 /// The ease of a quarter of a sine from rest to one side: full speed at rest, no speed at the
 /// side.
-pub const EASE_OUT: [f64; 4] = [0.61, 1.0, 0.88, 1.0];
+pub(crate) const EASE_OUT: [f64; 4] = [0.61, 1.0, 0.88, 1.0];
 
 /// The ease of a quarter of a sine from one side back to rest: no speed at the side, full speed
 /// at rest.
-pub const EASE_IN: [f64; 4] = [0.12, 0.0, 0.39, 0.0];
+pub(crate) const EASE_IN: [f64; 4] = [0.12, 0.0, 0.39, 0.0];
 
 impl AmbientMotion {
     /// The ambient motion of `name`, if there is one.
-    pub fn named(name: &str) -> Option<&'static AmbientMotion> {
+    pub(crate) fn named(name: &str) -> Option<&'static AmbientMotion> {
         AMBIENT_MOTIONS.iter().find(|m| m.name == name)
     }
 
     /// The ambient motion with no motion.
-    pub fn off() -> &'static AmbientMotion {
+    pub(crate) fn off() -> &'static AmbientMotion {
         &AMBIENT_MOTIONS[2]
     }
 
     /// The names of the ambient motions, as a list for a message: `breathe`, `drift`, ….
-    pub fn names() -> String {
+    pub(crate) fn names() -> String {
         AMBIENT_MOTIONS.iter().map(|m| format!("`{}`", m.name)).collect::<Vec<_>>().join(", ")
-    }
-
-    /// The views at the most of the motion: one for a pulse, the two sides for a sway, none
-    /// for an ambient motion with no motion.
-    pub fn most(&self) -> Vec<View> {
-        match self.shape {
-            Shape::Still => vec![],
-            Shape::Pulse => vec![self.at(1.0)],
-            Shape::Sway => vec![self.at(1.0), self.at(-1.0)],
-        }
     }
 
     /// The time, in seconds, that a sway takes from rest to its first side: a half cosine with
     /// no speed at rest. Its speed and its acceleration at the side are those of the sway that
     /// follows. 0 for the other shapes, which start at rest by themselves.
-    pub fn start(&self) -> f64 {
+    pub(crate) fn start(&self) -> f64 {
         if self.shape == Shape::Sway { self.period / (2.0 * 2.0_f64.sqrt()) } else { 0.0 }
     }
 
     /// The view at `amount` of the most (-1 to 1).
     fn at(&self, amount: f64) -> View {
         View { zoom: amount * self.zoom, shift: [amount * self.shift[0], amount * self.shift[1]] }
-    }
-}
-
-/// The view of `ambient_motion`, `seconds` after the chapter starts: the exact curve that
-/// the keys of [`keys`] follow.
-pub fn pulse(ambient_motion: &AmbientMotion, seconds: f64) -> View {
-    let phase = 2.0 * PI * seconds / ambient_motion.period;
-    let start = ambient_motion.start();
-    match ambient_motion.shape {
-        Shape::Still => View::default(),
-        Shape::Pulse => ambient_motion.at((1.0 - phase.cos()) / 2.0),
-        Shape::Sway if seconds < start => {
-            ambient_motion.at((1.0 - (PI * seconds / start).cos()) / 2.0)
-        }
-        Shape::Sway => {
-            ambient_motion.at((2.0 * PI * (seconds - start) / ambient_motion.period).cos())
-        }
     }
 }
 
@@ -172,16 +143,6 @@ pub struct View {
     pub shift: [f64; 2],
 }
 
-impl View {
-    fn lerp(&self, to: &View, e: f64) -> View {
-        let mix = |a: f64, b: f64| a + (b - a) * e;
-        View {
-            zoom: mix(self.zoom, to.zoom),
-            shift: [mix(self.shift[0], to.shift[0]), mix(self.shift[1], to.shift[1])],
-        }
-    }
-}
-
 /// One key of the ambient motion: its view at an output frame, and the ease to the next key.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Key {
@@ -189,14 +150,14 @@ pub struct Key {
     pub frame: i64,
     /// The view there.
     pub view: View,
-    /// The ease from this key to the next ([`EASE`], [`EASE_OUT`] or [`EASE_IN`]).
+    /// The ease from this key to the next ([`EASE`], `EASE_OUT` or `EASE_IN`).
     pub ease: [f64; 4],
 }
 
 /// The keys of the ambient motion `ambient_motion` for a chapter of `end` output frames at `fps`: a key
 /// at each rest and at each most (and at each crossing of a sway), from frame 0 to the first key at or after `end`. None for
 /// `off`, or for a chapter with no frames.
-pub fn keys(ambient_motion: &AmbientMotion, end: i64, fps: f64) -> Vec<Key> {
+pub(crate) fn keys(ambient_motion: &AmbientMotion, end: i64, fps: f64) -> Vec<Key> {
     if ambient_motion.shape == Shape::Still || end < 1 {
         return vec![];
     }
@@ -266,30 +227,68 @@ pub fn ease(curve: [f64; 4], t: f64) -> f64 {
     bezier(y1, y2, (lo + hi) / 2.0)
 }
 
-/// The view of the ambient motion of `keys` at output frame `frame` (not always whole), as a player
-/// draws it.
-pub fn view_at(keys: &[Key], frame: f64) -> View {
-    let Some(first) = keys.first() else { return View::default() };
-    if frame <= first.frame as f64 {
-        return first.view;
-    }
-    for pair in keys.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        if frame <= b.frame as f64 {
-            let t = (frame - a.frame as f64) / (b.frame - a.frame) as f64;
-            return a.view.lerp(&b.view, ease(a.ease, t));
-        }
-    }
-    keys[keys.len() - 1].view
-}
-
 #[cfg(test)]
 mod tests {
     use aula_mobject::{FRAME_HEIGHT, FRAME_WIDTH, SAFE_AREA, SafeArea};
 
+    use std::f64::consts::PI;
+
     use super::*;
 
     const FPS: f64 = 60.0;
+
+    /// The views at the most of a motion: one for a pulse, the two sides for a sway, none
+    /// for an ambient motion with no motion.
+    fn most(m: &AmbientMotion) -> Vec<View> {
+        match m.shape {
+            Shape::Still => vec![],
+            Shape::Pulse => vec![m.at(1.0)],
+            Shape::Sway => vec![m.at(1.0), m.at(-1.0)],
+        }
+    }
+
+    /// The view of `ambient_motion`, `seconds` after the chapter starts: the exact curve that
+    /// the keys of [`keys`] follow.
+    fn pulse(ambient_motion: &AmbientMotion, seconds: f64) -> View {
+        let phase = 2.0 * PI * seconds / ambient_motion.period;
+        let start = ambient_motion.start();
+        match ambient_motion.shape {
+            Shape::Still => View::default(),
+            Shape::Pulse => ambient_motion.at((1.0 - phase.cos()) / 2.0),
+            Shape::Sway if seconds < start => {
+                ambient_motion.at((1.0 - (PI * seconds / start).cos()) / 2.0)
+            }
+            Shape::Sway => {
+                ambient_motion.at((2.0 * PI * (seconds - start) / ambient_motion.period).cos())
+            }
+        }
+    }
+
+    /// The view at share `e` of the way from one view to another.
+    fn lerp(from: &View, to: &View, e: f64) -> View {
+        let mix = |a: f64, b: f64| a + (b - a) * e;
+        View {
+            zoom: mix(from.zoom, to.zoom),
+            shift: [mix(from.shift[0], to.shift[0]), mix(from.shift[1], to.shift[1])],
+        }
+    }
+
+    /// The view of the ambient motion of `keys` at output frame `frame` (not always whole), as a player
+    /// draws it.
+    fn view_at(keys: &[Key], frame: f64) -> View {
+        let Some(first) = keys.first() else { return View::default() };
+        if frame <= first.frame as f64 {
+            return first.view;
+        }
+        for pair in keys.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            if frame <= b.frame as f64 {
+                let t = (frame - a.frame as f64) / (b.frame - a.frame) as f64;
+                return lerp(&a.view, &b.view, ease(a.ease, t));
+            }
+        }
+        keys[keys.len() - 1].view
+    }
 
     /// The views to which an ambient motion moves the content, whatever the shape of its curve: the exact curve
     /// ([`pulse`]) and the curve that a player draws from the keys ([`keys`], [`view_at`]), at each
@@ -300,7 +299,7 @@ mod tests {
         let end = (120.0 * fps) as i64;
         let keys = keys(ambient_motion, end, fps);
         let mut views = vec![View::default()];
-        views.extend(ambient_motion.most());
+        views.extend(most(ambient_motion));
         views.extend(keys.iter().map(|k| k.view));
         for q in 0..=end * 4 {
             let frame = q as f64 / 4.0;
@@ -384,7 +383,7 @@ mod tests {
     #[test]
     fn off_has_no_key() {
         assert!(keys(ambient_motion("off"), 600, FPS).is_empty());
-        assert!(ambient_motion("off").most().is_empty());
+        assert!(most(ambient_motion("off")).is_empty());
     }
 
     #[test]
@@ -471,7 +470,7 @@ mod tests {
         let start = ambient_motion("drift").start();
         assert!((at("drift", start).shift[0] - 0.11).abs() < 1e-12);
         assert!((at("drift", start + 64.0).shift[0] + 0.11).abs() < 1e-12);
-        assert_eq!(ambient_motion("drift").most().len(), 2);
+        assert_eq!(most(ambient_motion("drift")).len(), 2);
     }
 
     /// The highest mean speed of the content (in units a second) that a player draws for ambient motion

@@ -195,11 +195,6 @@ impl Loader {
         Ok(())
     }
 
-    /// True while a request is in work.
-    pub fn working(&self) -> bool {
-        !self.work.is_empty()
-    }
-
     /// True when each part of the sound of `from` to `to` is loaded.
     pub fn has(&self, from: f64, to: f64) -> bool {
         self.missing(|kind| if kind == Kind::Sound { from } else { to }, to).is_empty()

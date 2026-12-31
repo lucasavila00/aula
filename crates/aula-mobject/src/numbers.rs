@@ -1,7 +1,7 @@
 //! Numbers as text (Manim `DecimalNumber` and `Integer`): the value is formatted as Python's
 //! `"{:+,.Nf}"` and drawn with [`crate::text::text_styled`] in the face that the number asks the
 //! resolver for (the body role unless it names another family or role). The node is a
-//! [`Kind::Text`] that keeps its value and format, so [`Mob::set_value`] can redraw it.
+//! `Kind::Text` that keeps its value and format, so [`Mob::set_value`] can redraw it.
 
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
@@ -40,7 +40,7 @@ impl Default for Number {
 
 /// Manim's `_get_num_string`: Python's `"{:+,.Nf}".format(value)`, with no minus sign
 /// before a number that rounds to zero.
-pub fn format_number(n: &Number) -> String {
+pub(crate) fn format_number(n: &Number) -> String {
     let digits = format!("{:.*}", n.num_decimal_places, n.value.abs());
     let (int, frac) = match digits.split_once('.') {
         Some((i, f)) => (i.to_string(), Some(f.to_string())),

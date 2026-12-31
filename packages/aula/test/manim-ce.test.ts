@@ -23,7 +23,7 @@ import {
 import { expect, test } from "vitest";
 
 import * as m from "../src/manim.ts";
-import { videoRun } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 interface Entry {

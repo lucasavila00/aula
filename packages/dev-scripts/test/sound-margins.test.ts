@@ -14,7 +14,8 @@
 
 import { fault, Lazy, stackFrames, videoText } from "aula-engine";
 import { PreparedVoice } from "@beff/aula-voice/prepared";
-import { AulaChapter, m, type NarrationLanguage, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, m, type NarrationLanguage, say, show } from "@beff/aula";
+import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { paragraph } from "@beff/aula-method";
 import { expect, test } from "vitest";
 

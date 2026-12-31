@@ -2,7 +2,8 @@
 // style methods, cap and joint styles, and applyFunction with Manim's handle scaling.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));

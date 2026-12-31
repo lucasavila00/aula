@@ -44,7 +44,7 @@ impl Chapter {
 
 /// `narration` with silence in it: `waits` are `(sample, samples)`, each `samples` of
 /// silence before audio sample `sample`. Each time at or after a wait comes later by it.
-pub(crate) fn delayed(narration: &Narration, waits: &[(i64, i64)]) -> Narration {
+fn delayed(narration: &Narration, waits: &[(i64, i64)]) -> Narration {
     let shift = |at: i64| at + waits.iter().filter(|w| w.0 <= at).map(|w| w.1).sum::<i64>();
     Narration {
         sample_rate: narration.sample_rate,

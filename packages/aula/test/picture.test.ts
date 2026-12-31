@@ -6,17 +6,8 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { fileAsset, type Host, stackFrames } from "aula-engine";
-import {
-  checkChapter,
-  AulaChapter,
-  m,
-  paragraph,
-  say,
-  show,
-  type TimelineItem,
-  type Rule,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show, type TimelineItem, type Rule } from "../src/index.ts";
+import { checkChapter, videoRun } from "../src/commands.ts";
 import { sceneOf } from "./scene.ts";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
@@ -154,7 +145,7 @@ describe("aula check", () => {
       `error ${String(IMAGE_LINE)}: m.Image: "notes.txt" is not a picture: PNG, JPEG, WebP, GIF or SVG`,
     ]);
     expect(await check("huge.png")).toEqual([
-      `error ${String(IMAGE_LINE)}: m.Image: "huge.png" is 10.0 MB, and the limit is 10.0 MB`,
+      `error ${String(IMAGE_LINE)}: m.Image: "huge.png" is 10.1 MB, and the limit is 10.0 MB`,
     ]);
   });
 

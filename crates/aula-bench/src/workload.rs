@@ -16,8 +16,8 @@ use aula_mobject::shapes::{ArrowOpts, arrow, brace, circle, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
-use aula_stage::chapter::Timed;
-use aula_stage::{Chapter, FrameSink, Header, Options};
+use aula_stage::{Chapter, FrameSink, Play};
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
@@ -80,8 +80,8 @@ fn label(content: &str, size: f64, y: f64) -> Mob {
 
 /// The moves of one paragraph.
 fn paragraph(s: &mut Chapter) {
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), SENTENCES[0]).unwrap();
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain(SENTENCES[0])]).unwrap();
     s.show(&here!(), "a title and a box appear", Some("30%")).unwrap();
     let title = label("The request line", 32.0, 2.4);
     let boxed =
@@ -90,7 +90,7 @@ fn paragraph(s: &mut Chapter) {
     let method = label("GET /index.html HTTP/1.1", 24.0, 0.4);
     s.play(&here!(), fade_in(&method)).unwrap();
 
-    s.say(&here!(), SENTENCES[1]).unwrap();
+    s.say(&here!(), vec![SayPart::plain(SENTENCES[1])]).unwrap();
     s.show(&here!(), "the line becomes its parts", Some("40%")).unwrap();
     let parts = label("method path version", 24.0, 0.4);
     s.play(&here!(), transform(&method, &parts)).unwrap();
@@ -101,9 +101,9 @@ fn paragraph(s: &mut Chapter) {
         }),
     )
     .unwrap();
-    s.hold(&here!(), Some(1.0)).unwrap();
+    s.wait(&here!(), Some(1.0)).unwrap();
 
-    s.say(&here!(), SENTENCES[2]).unwrap();
+    s.say(&here!(), vec![SayPart::plain(SENTENCES[2])]).unwrap();
     s.show(&here!(), "the headers and a ring", Some("30%")).unwrap();
     let ring = circle(0.7).set_stroke(Color::hex("#58C4DD"), 4.0, 1.0).move_to([-3.0, -1.6]);
     let rule = line([-5.0, -2.8], [5.0, -2.8]).set_stroke(WHITE, 3.0, 1.0);
@@ -126,21 +126,12 @@ fn paragraph(s: &mut Chapter) {
 
 /// The chapter, on `sink`.
 fn run(paragraphs: usize, stretch: f64, sink: Box<dyn FrameSink>) {
-    let mut s = Chapter::new(
-        &narration(paragraphs, stretch),
-        1,
-        2,
-        BLACK,
-        Options { lint: false },
-        Some(sink),
-    );
+    let mut s = Chapter::new(&narration(paragraphs, stretch), 1, 2, BLACK, Some(sink));
     s.header(
         &here!(),
-        Header {
-            heading: "A request reaches the server.",
-            metaphor: "a letter",
-            ambient_motion: "off",
-        },
+        vec![SayPart::plain("A request reaches the server.")],
+        "a letter",
+        Some("off"),
     );
     for _ in 0..paragraphs {
         paragraph(&mut s);
@@ -192,17 +183,15 @@ pub fn redraw(draw: Option<Draw>) -> usize {
     let steps = Rc::new(Cell::new(0));
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording));
-    let mut s = Chapter::new(&narration(1, 1.0), 1, 2, BLACK, Options { lint: false }, Some(sink));
+    let mut s = Chapter::new(&narration(1, 1.0), 1, 2, BLACK, Some(sink));
     s.header(
         &here!(),
-        Header {
-            heading: "A request reaches the server.",
-            metaphor: "a letter",
-            ambient_motion: "off",
-        },
+        vec![SayPart::plain("A request reaches the server.")],
+        "a letter",
+        Some("off"),
     );
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), SENTENCES[0]).unwrap();
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain(SENTENCES[0])]).unwrap();
     s.show(&here!(), "a box moves", Some("4s")).unwrap();
     let boxed = rectangle(1.0, 1.0).move_to([-1.0, 0.0]);
     let progress = ValueTracker::new(0.0);
@@ -217,9 +206,10 @@ pub fn redraw(draw: Option<Draw>) -> usize {
     let shifted = animate(&boxed, |m| {
         m.shift([4.0, 1.0]);
     });
-    s.play(&here!(), vec![shifted, progress.animate_to(1.0)].run_time(4.0)).unwrap();
+    s.play(&here!(), Play { anims: vec![shifted, progress.animate_to(1.0)], run_time: Some(4.0) })
+        .unwrap();
     for sentence in &SENTENCES[1..] {
-        s.say(&here!(), sentence).unwrap();
+        s.say(&here!(), vec![SayPart::plain(sentence)]).unwrap();
     }
     s.finish().unwrap();
     steps.get()

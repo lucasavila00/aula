@@ -20,7 +20,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { renderChapter, videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula/commands";
 import {
   type AssetsCapability,
   type HighlightCapability,

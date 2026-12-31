@@ -4,7 +4,8 @@ import path from "node:path";
 
 import { expect, test } from "vitest";
 
-import { checkChapter, AulaChapter, m, paragraph, pronounce, readChapter, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, pronounce, say, show } from "../src/index.ts";
+import { checkChapter, readChapter, videoRun } from "../src/commands.ts";
 import type { Card } from "../src/engine.ts";
 import { diagnosticOf, runUserCode, stackFrames, videoText } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";

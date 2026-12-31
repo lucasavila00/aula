@@ -330,7 +330,7 @@ impl Mob {
     /// Manim `TipableVMobject.add_tip(tip_length, tip_width, at_start)`: a filled triangle
     /// tip in the stroke colour, pointing along the last (or first) curve, and the path
     /// rescaled so that it ends at the tip's base. A tip at the end makes the node an arrow
-    /// ([`Kind::Arrow`]), or an axis for a number line ([`Kind::Axis`]): the tip is its first
+    /// (`Kind::Arrow`), or an axis for a number line (`Kind::Axis`): the tip is its first
     /// child. False for a node without its own path.
     pub fn add_tip(&self, tip_length: f64, tip_width: f64, at_start: bool) -> bool {
         crate::looping::reshapes(self);

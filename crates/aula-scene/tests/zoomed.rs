@@ -12,7 +12,8 @@ use aula_mobject::{Color, Mob, SCALE};
 use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Cue;
 use aula_timing::narration::Narration;
 
@@ -45,14 +46,14 @@ fn chapter(
     let narration = Narration { sample_rate: 24000.0, end: 240000, cues };
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
-    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: mode });
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, Some(sink));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(mode));
     let part = rectangle(0.4, 0.2).set_fill(Color::hex(RED), 1.0).shift(PART);
     let logo = rectangle(1.0, 0.5).set_fill(Color::hex(GREEN), 1.0).shift(PART);
     s.add(&part);
     s.add_fixed_in_frame(&[logo]).unwrap();
-    s.paragraph(&here!(), vec![])?;
-    s.say(&here!(), "The zoomed display shows it.")?;
+    s.paragraph(&here!(), vec![], 0.0, None)?;
+    s.say(&here!(), vec![SayPart::plain("The zoomed display shows it.")])?;
     s.show(&here!(), "a zoomed display shows the box larger", Some("6s"))?;
     play(&mut s, &part)?;
     s.finish()?;
@@ -160,7 +161,7 @@ fn pixel(p: [f64; 2]) -> [f64; 2] {
 fn the_zoomed_display_shows_the_part_larger() {
     let scene = chapter("off", |s, part| {
         zoom(s, part);
-        s.hold(&here!(), None)
+        s.wait(&here!(), None)
     })
     .unwrap();
     let mut sampler = sampler(&scene);
@@ -246,7 +247,7 @@ fn a_zoomed_display_in_screen_space_is_an_error() {
         for own in [frame, Mob::group([display])] {
             assert_eq!(s.add_fixed_in_frame(&[own]).unwrap_err().code, "zoomed-display-fixed");
         }
-        s.hold(&here!(), None)
+        s.wait(&here!(), None)
     })
     .unwrap();
 }

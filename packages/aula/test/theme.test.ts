@@ -4,7 +4,8 @@
 import { expect, test } from "vitest";
 
 import { fileAsset, AulaError, runUserCode } from "aula-engine";
-import { m, videoRun, type Rule } from "../src/index.ts";
+import { m, type Rule } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { lazyVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 

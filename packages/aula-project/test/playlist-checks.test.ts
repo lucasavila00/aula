@@ -1,4 +1,4 @@
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import type { Rule, VideoFacts } from "@beff/aula";
 import { expect, test } from "vitest";
 

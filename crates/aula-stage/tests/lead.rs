@@ -4,13 +4,17 @@
 
 #[macro_use]
 mod support;
+#[path = "support/waits.rs"]
+mod waits;
 
 use aula_diagnostic::Diagnostic;
 use aula_mobject::color::BLACK;
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::Sentence;
 use support::narration;
+use waits::waits;
 
 /// [`narration`] where the samples of each sentence of the paragraph start `margin` samples
 /// before its first word: a voice keeps some of its audio before the first sound of a sentence.
@@ -44,17 +48,21 @@ fn draw(lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
 
 /// [`draw`] on the narration `n`.
 fn draw_on(n: &Narration, lead: f64, card: f64, first: &str) -> Result<Drawn, Diagnostic> {
-    let mut s = Chapter::new(n, 1, 2, BLACK, Options { lint: true }, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.hold(&here!(), Some(card))?;
-    s.paragraph_with_lead(&here!(), vec![], lead, None)?;
-    s.say(&here!(), "A line ends there.")?;
+    let mut s = Chapter::new(n, 1, 2, BLACK, None);
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.wait(&here!(), Some(card))?;
+    s.paragraph(&here!(), vec![], lead, None)?;
+    s.say(&here!(), vec![SayPart::plain("A line ends there.")])?;
     s.show(&here!(), "something appears", Some(first))?;
-    s.hold(&here!(), None)?;
-    s.say(&here!(), "It then restarts.")?;
+    s.wait(&here!(), None)?;
+    s.say(&here!(), vec![SayPart::plain("It then restarts.")])?;
     s.show(&here!(), "the second line rises", Some("25%"))?;
     s.finish()?;
-    Ok(Drawn { starts: s.move_starts().to_vec(), waits: s.waits(), seconds: s.chapter_seconds() })
+    Ok(Drawn {
+        starts: s.move_starts().to_vec(),
+        waits: waits(&s, n),
+        seconds: s.chapter_seconds(),
+    })
 }
 
 #[test]

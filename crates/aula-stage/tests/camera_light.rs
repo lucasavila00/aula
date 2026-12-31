@@ -5,7 +5,8 @@ use aula_mobject::anim::{animate, fade_in};
 use aula_mobject::camera_effect::{self, CameraEffect};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
-use aula_stage::{Chapter, Header};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
@@ -48,10 +49,9 @@ fn narration() -> Narration {
 /// The light comes on a part in the third move, `second` is on another part in the fourth one, and the fifth one ends
 /// it: one span, from the start of the third move to the end of the fifth one.
 fn check_one_span(second: CameraEffect) {
-    let options = aula_stage::Options { lint: false };
-    let mut s = Chapter::new(&narration(), 1, 3, BLACK, options, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph_with_lead(&here!(), vec![], 0.0, None).unwrap();
+    let mut s = Chapter::new(&narration(), 1, 3, BLACK, None);
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     let (one, two) = (label("one"), label("two"));
     let frame = s.camera_frame();
     let auto =
@@ -70,7 +70,7 @@ fn check_one_span(second: CameraEffect) {
         vec![camera_effect::restore(second)],
     ];
     for play in moves {
-        s.say(&here!(), "It moves.").unwrap();
+        s.say(&here!(), vec![SayPart::plain("It moves.")]).unwrap();
         s.show(&here!(), "a part changes", Some("25%")).unwrap();
         s.play(&here!(), play).unwrap();
     }

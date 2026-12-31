@@ -2,17 +2,8 @@
 // length, and the longer one wins: the picture holds, or the narration waits.
 import { expect, test } from "vitest";
 
-import {
-  checkChapter,
-  AulaChapter,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { checkChapter, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { ChapterRun, TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {

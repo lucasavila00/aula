@@ -2,7 +2,8 @@
 // paths, simple_functions and space_ops.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 const round = (x: number): number => Math.round(x * 1e4) / 1e4;
