@@ -3,6 +3,7 @@
 use std::io;
 use std::sync::Arc;
 
+use aula_cloud_git::{FileLimit, Head, Host, Push};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
@@ -14,7 +15,6 @@ use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::{Failure, database};
 use aula_diagnostic::causes;
-use aula_git_server::{FileLimit, Head, Host, Push};
 use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -33,7 +33,7 @@ type Server = State<Arc<GitBuild>>;
 ///
 /// The folder of the hook of git cannot be made.
 pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
-    let git = aula_git_server::router(server.repositories.clone(), Git(server.clone()))?;
+    let git = aula_cloud_git::router(server.repositories.clone(), Git(server.clone()))?;
     let calls = Router::new()
         .route(READ_FILE, post(file))
         .route(ASK_SPEECH, post(ask_speech))

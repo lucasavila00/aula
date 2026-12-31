@@ -27,7 +27,7 @@
 //! use std::process::ExitCode;
 //!
 //! fn main() -> ExitCode {
-//!     if let Some(code) = aula_git_server::pre_receive() {
+//!     if let Some(code) = aula_cloud_git::pre_receive() {
 //!         return code;
 //!     }
 //!     // Start the server.

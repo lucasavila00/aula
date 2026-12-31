@@ -5,12 +5,12 @@
 
 use std::io;
 
+use aula_cloud_git::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
 use aula_cloud_rules::drafts::is_draft;
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_git_server::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
 /// Reads the disk or runs git. The other requests go on.

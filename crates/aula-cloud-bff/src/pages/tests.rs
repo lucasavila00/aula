@@ -9,6 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
+use aula_cloud_git::Publish;
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
 use aula_cloud_rules::git::{CommitId, RepositoryId};
 use aula_cloud_rules::s2s::OneCommit;
@@ -20,7 +21,6 @@ use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::{REPORTS, SITES};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
-use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};
 use axum::extract;
 use axum::http::{Request, Response, StatusCode, header};

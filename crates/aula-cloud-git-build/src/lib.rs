@@ -55,10 +55,10 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use crate::runner::{Install, Work};
+use aula_cloud_git::Repositories;
 use aula_cloud_store::settings::EVERY;
 use aula_cloud_store::shared_config::SharedConfig;
 use aula_cloud_store::{Failure, Store, open_database};
-use aula_git_server::Repositories;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};

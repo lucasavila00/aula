@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use aula_cloud_git::{Merged, MergedSide};
 use aula_cloud_rules::drafts::is_behind;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
@@ -12,7 +13,6 @@ use aula_cloud_store::stored::SITES;
 use aula_contract::NarrationLanguage;
 use aula_contract::aula_json::{self, AulaJson, DeclaredVideo};
 use aula_diagnostic::causes;
-use aula_git_server::{Merged, MergedSide};
 
 use crate::GitBuild;
 use crate::drafts::By;
@@ -259,7 +259,7 @@ mod tests {
         json["playlists"][playlist]["videos"].as_array_mut().unwrap()
     }
 
-    /// The table of `docs/adr/81-a-merge-keeps-each-video-as-it-was.md`. `crates/aula-git-server/tests/git.rs` has its
+    /// The table of `docs/adr/81-a-merge-keeps-each-video-as-it-was.md`. `crates/aula-cloud-git/tests/git.rs` has its
     /// two rows with no merge: the draft has the version, and git has a conflict.
     #[test]
     fn a_merge_keeps_each_video_or_not() {

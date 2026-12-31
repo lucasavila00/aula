@@ -258,6 +258,13 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
     whyThisBoundary:
       "It has the paths, the data and the rights of the pages and the actions, and it writes them as TypeScript. The protocol and the router are in aula-inertia, because they are the same for any web app. The crate reads no row and has no handler: these need the database, and are in the store and in the servers.",
   },
+  "crates/aula-cloud-git": {
+    kind: "app",
+    whySeparate:
+      "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
+    whyThisBoundary:
+      "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
+  },
   "crates/aula-cloud-git-build": {
     kind: "app",
     whySeparate:
@@ -278,13 +285,6 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
       "The two servers of aula-cloud read and write the same tables and the same bucket. In one of the servers, the other one could not use it. In aula-cloud-contract, each `pnpm install` would build the clients of Postgres and S3 only to write TypeScript types.",
     whyThisBoundary:
       "It has the rows, the files of the bucket and the settings that both servers read. A query that only one server makes can stay in that server. The data of a page is not here, because aula-cloud-contract writes it as TypeScript with no database.",
-  },
-  "crates/aula-git-server": {
-    kind: "app",
-    whySeparate:
-      "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
-    whyThisBoundary:
-      "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
   },
   "crates/aula-inertia": {
     kind: "library",

@@ -181,7 +181,7 @@ aula_inertia::routes! {
     // The servers for git and for the voices, the download of an MP4 file, and the player in another site. The handler
     // checks the credential.
     scope who: CredentialHolderInOrg, cache: Nobody {
-        // The rest of the path is of git: `aula-git-server` reads it, and makes the link of a project.
+        // The rest of the path is of git: `aula-cloud-git` reads it, and makes the link of a project.
         any "/{org}/git/{...path}" => GIT(path: GitPath), needs: Credential::GitToken, max_body: UNLIMITED;
         // The speech server of a narration URL (docs/contracts/speech-server.md).
         get "/{org}/speech/{token}/voices" => NARRATION_VOICES(path: NarrationPath), needs: Credential::NarrationUrl;

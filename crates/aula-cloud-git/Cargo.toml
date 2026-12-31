@@ -1,5 +1,5 @@
 [package]
-name = "aula-git-server"
+name = "aula-cloud-git"
 description = "The git server of aula-cloud, on the git program: clone, fetch and push over HTTP, the rules of a push, Publish and Close."
 version.workspace = true
 edition.workspace = true

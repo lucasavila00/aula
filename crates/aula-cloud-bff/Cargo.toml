@@ -43,9 +43,9 @@ url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
+aula-cloud-git.workspace = true
 aula-cloud-git-build = { workspace = true, features = ["test-support"] }
 aula-cloud-store = { workspace = true, features = ["test-support"] }
-aula-git-server.workspace = true
 cached-dag.workspace = true
 
 [lints]
