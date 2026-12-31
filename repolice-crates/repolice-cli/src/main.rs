@@ -25,7 +25,7 @@
 //! The prompts of the two agents are [`accuser.md`](prompts/accuser.md) and [`defender.md`](prompts/defender.md).
 //!
 //! **A broken place is a bug, and the agent that started the run corrects it.** It does not send the places to a person, and
-//! does not ask what to do: [`fixer.md`](prompts/fixer.md). The file that says `broken` can go to main before the correction.
+//! does not ask what to do: [`fixer.md`](prompts/fixer.md).
 //!
 //! # What it does not do
 //!
@@ -42,8 +42,8 @@
 //! { "workspaces": ["Cargo.toml", "package.json"], "exclude": ["crates/old"] }
 //! ```
 //!
-//! A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/readme.md` and the package `crates/list`
-//! are the pair `crates/list/readme`, and its state is in `repolice/state/crates/list/readme.json`. Only the program writes
+//! A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/errors.md` and the package `crates/list`
+//! are the pair `crates/list/errors`, and its state is in `repolice/state/crates/list/errors.json`. Only the program writes
 //! this file. Commit the rules and the packages before `todo`, `accuse` and `defend`: they use the hashes of the last
 //! commit.
 mod repo;
