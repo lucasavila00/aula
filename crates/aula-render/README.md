@@ -16,7 +16,7 @@ It is one crate because all of it needs vello_cpu, and the commands of a frame d
   has it.
 - **To encode a video.** It gives the pixels of a frame, and `aula-runtime` gives them to ffmpeg.
 - **To decode a clip.** A review still shows a clip as a card, or as the picture of its sound.
-- **To choose the frames of a review.** `aula-check` says which frames a contact sheet has, and their names.
+- **To choose the frames of a review.** `aula-runtime` says which frames a contact sheet has, and their names.
 
 It opens no file: the scene and the files of its pictures come in as bytes, and a PNG file goes out as bytes.
 

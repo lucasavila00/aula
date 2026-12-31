@@ -21,17 +21,6 @@ pub struct RunPlan {
     pub chapters: Option<Vec<u32>>,
 }
 
-/// One job of `aula preview`.
-#[derive(Clone, Debug)]
-pub struct PreviewJob {
-    /// The index of the chapter: 0 is the title card.
-    pub chapter: u32,
-    /// The folder of its pictures.
-    pub folder: String,
-    /// The paragraph to draw (1 is the first one): the whole chapter when none.
-    pub cue: Option<u32>,
-}
-
 /// The error of a wrong argument.
 fn wrong_argument(message: impl Into<String>) -> Diagnostic {
     Diagnostic::error(message).code("wrong-argument")
@@ -62,9 +51,6 @@ pub fn run_videos(
     Err(wrong_argument(message).hint(hint))
 }
 
-/// The target of `preview` that draws the thumbnail of the video: `<out>/thumbnail.png`.
-const THUMBNAIL: &str = "thumbnail";
-
 /// The targets `given` (`<chapter>`, `<chapter>:<line>`) of `check` and `timeline`, for a video of `count` chapters, with no
 /// title card: every chapter and the title card when none is given.
 ///
@@ -76,7 +62,7 @@ pub fn run_targets(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> 
         let targets = (0..=count).map(|chapter| RunTarget { chapter, line: None }).collect();
         return Ok(RunPlan { targets, chapters: None });
     }
-    plan_of(count, given.iter())
+    plan_of(count, given)
 }
 
 /// The values of `all`, each one time, at its first place.
@@ -91,7 +77,7 @@ pub(crate) fn unique<T: PartialEq>(all: impl Iterator<Item = T>) -> Vec<T> {
 }
 
 /// The plan of the targets `given`.
-fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<RunPlan, Diagnostic> {
+fn plan_of(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> {
     let mut targets = vec![];
     for target in given {
         let (chapter, line) = split_line(target);
@@ -109,47 +95,6 @@ fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<Ru
     let targets = unique(targets.into_iter());
     let chapters = unique(targets.iter().map(|one| one.chapter));
     Ok(RunPlan { targets, chapters: Some(chapters) })
-}
-
-/// The targets `given` (`<chapter>`, `<chapter>:<line>`, `thumbnail`) of `aula preview`, and whether it draws the thumbnail.
-/// With only `thumbnail` given, there is no target and no chapter.
-///
-/// # Errors
-///
-/// A chapter is not a number of the video.
-pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), Diagnostic> {
-    if given.is_empty() {
-        return Ok((run_targets(count, given)?, true));
-    }
-    let plan = plan_of(count, given.iter().filter(|target| *target != THUMBNAIL))?;
-    Ok((plan, given.iter().any(|target| target == THUMBNAIL)))
-}
-
-/// The jobs of `aula preview`: each of `targets` with its folder and the cue of its paragraph. `names` has the name of each
-/// chapter, the title card first, and `text` gives the text of a chapter.
-///
-/// # Errors
-///
-/// A line is in no paragraph.
-pub fn preview_jobs(
-    targets: &[RunTarget],
-    names: &[String],
-    text: impl Fn(u32) -> Option<ChapterText>,
-) -> Result<Vec<PreviewJob>, Diagnostic> {
-    let job = |&RunTarget { chapter, line }: &RunTarget| {
-        let name = names.get(chapter as usize).map_or("", String::as_str);
-        let cue = match line {
-            None => None,
-            Some(line) => {
-                let text = text(chapter)
-                    .ok_or_else(|| wrong_argument(format!("no text of chapter {name}")))?;
-                Some(paragraph_cue(&text, name, line)?)
-            }
-        };
-        let folder = line.map_or_else(|| name.to_owned(), |line| format!("{name}-L{line}"));
-        Ok(PreviewJob { chapter, folder, cue })
-    };
-    targets.iter().map(job).collect()
 }
 
 /// A target `<chapter>:<line>` as its chapter and its line; any other target as a chapter.
@@ -215,10 +160,6 @@ mod tests {
 
     use super::*;
 
-    fn names() -> Vec<String> {
-        ["title", "intro", "middle"].map(String::from).to_vec()
-    }
-
     fn given(targets: &[&str]) -> Vec<String> {
         targets.iter().map(|t| t.to_string()).collect()
     }
@@ -237,40 +178,6 @@ mod tests {
         let some = vec![(2, Some(14)), (1, None), (2, None)];
         assert_eq!(plan(&["2:14", "1", "2"]), (some, Some(vec![2, 1])));
         assert_eq!(plan(&["0"]), (vec![(0, None)], Some(vec![0])));
-    }
-
-    #[test]
-    fn preview_can_have_the_thumbnail_and_no_chapter() {
-        let plan = |targets: &[&str]| {
-            let (plan, thumbnail) = preview_targets(2, &given(targets)).unwrap();
-            (planned(plan), thumbnail)
-        };
-        assert_eq!(plan(&["thumbnail"]), ((vec![], Some(vec![])), true));
-        assert_eq!(plan(&[]), ((vec![(0, None), (1, None), (2, None)], None), true));
-        assert_eq!(plan(&["thumbnail", "0"]), ((vec![(0, None)], Some(vec![0])), true));
-        assert_eq!(plan(&["1"]), ((vec![(1, None)], Some(vec![1])), false));
-    }
-
-    #[test]
-    fn preview_jobs_have_the_cue_of_the_paragraph_of_a_line() {
-        let chapter = ChapterText {
-            place: None,
-            heading: String::new(),
-            heading_parts: vec![],
-            metaphor: String::new(),
-            paragraphs: vec![ParagraphText {
-                place: Some(Location { file: "chapter.ts".into(), line: 5, col: 3 }),
-                notes: vec![],
-                pause: None,
-                says: vec![],
-                moves: vec![],
-                embeds: vec![],
-            }],
-        };
-        let plan = run_targets(2, &given(&["2:5", "0", "1"])).unwrap();
-        let run = preview_jobs(&plan.targets, &names(), |_| Some(chapter.clone())).unwrap();
-        let jobs: Vec<_> = run.iter().map(|j| (j.chapter, j.folder.as_str(), j.cue)).collect();
-        assert_eq!(jobs, [(2, "middle-L5", Some(1)), (0, "title", None), (1, "intro", None)]);
     }
 
     #[test]
@@ -295,27 +202,22 @@ mod tests {
             run_targets(2, &given(&["x:3"])).unwrap_err().message.split(':').next(),
             Some("no chapter 'x'")
         );
-        assert!(preview_targets(2, &given(&["x:3"])).is_err());
     }
 
     #[test]
     fn a_line_of_the_title_card_is_an_error() {
-        let targets = given(&["1", "0:14"]);
-        let preview = preview_targets(2, &targets).map(|(plan, _)| plan);
-        for plan in [run_targets(2, &targets), preview] {
-            let d = plan.unwrap_err();
-            assert_eq!(d.code.as_deref(), Some("wrong-argument"));
-            assert_eq!(
-                d.message,
-                "'0:14' is line 14 of chapter 0: chapter 0 is the title card, which has no lines"
-            );
-            assert_eq!(
-                d.hint.as_deref(),
-                Some(
-                    "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:14"
-                )
-            );
-        }
+        let d = run_targets(2, &given(&["1", "0:14"])).unwrap_err();
+        assert_eq!(d.code.as_deref(), Some("wrong-argument"));
+        assert_eq!(
+            d.message,
+            "'0:14' is line 14 of chapter 0: chapter 0 is the title card, which has no lines"
+        );
+        assert_eq!(
+            d.hint.as_deref(),
+            Some(
+                "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:14"
+            )
+        );
     }
 
     #[test]

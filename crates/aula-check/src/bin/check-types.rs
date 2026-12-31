@@ -3,7 +3,6 @@
 
 use aula_check::project::ProjectFacts;
 use aula_check::project_rules::project::RunProject;
-use aula_check::sheets::PreviewDrawn;
 use aula_check::steps::{
     ChapterRead, ChapterStep, DrawingAnswer, ListedVideo, LoadedVideo, ProjectStep, RuleFindings,
     SceneDrawn,
@@ -23,7 +22,6 @@ fn main() {
     file.add::<DrawingAnswer>();
     file.add::<RuleFindings>();
     file.add::<ChapterDrawn>();
-    file.add::<PreviewDrawn>();
     file.add::<SceneDrawn>();
     let imports = "\nimport type { VideoText } from \"./narration.ts\";
 import type { ChapterText, Diagnostic, Location, NarrationLanguage } from \"./interfaces/aula-engine-types.js\";

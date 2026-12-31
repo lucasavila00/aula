@@ -10,7 +10,7 @@ use std::slice;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use aula_check::project_rules::modules::{
-    is_code_file, is_known_file, is_relative, missing_file, outside_file, unknown_file,
+    is_code_file, is_known_file, missing_file, outside_file, unknown_file,
 };
 use aula_check::project_rules::paths::{relative, resolve};
 use aula_check::project_rules::project::FilePlace;
@@ -19,7 +19,7 @@ use aula_media::{Clip, extension, is_asset_file, probe_clip};
 use sha2::{Digest as _, Sha256};
 
 use super::once::Once;
-use super::packages::{Package, Packages};
+use super::packages::{Package, Packages, is_relative};
 use super::{
     Converted, ERROR, common_js, convert, dynamic, error_of, is_declaration, module_error,
     only_types,

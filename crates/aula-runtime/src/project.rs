@@ -9,7 +9,7 @@ use aula_check::project_rules::paths::{relative, resolve};
 use aula_check::project_rules::project::{
     DeclaredProject, RunProject, RunVideo, declared, no_aula_json,
 };
-use aula_check::targets::{preview_targets, run_targets, run_videos};
+use aula_check::targets::{run_targets, run_videos};
 use aula_contract::link_id::Random;
 use aula_diagnostic::Diagnostic;
 use aula_media::Clip;
@@ -20,6 +20,7 @@ use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, rea
 use crate::load::{FileId, Graph, Reach, TREE};
 use crate::modules;
 use crate::run::{State, string};
+use crate::sheets::preview_targets;
 use crate::types::questions;
 use crate::update::check_version;
 use crate::web::{bytes, method, number};

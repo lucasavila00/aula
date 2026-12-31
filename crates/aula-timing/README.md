@@ -14,7 +14,7 @@ and the page read the times, and must not get the run of a chapter or a voice.
 
 - **How a time is decided.** A move or a clip can make the speech wait, and that looks right here, because it changes each
   time after it. `aula-stage` has it: only the run of a chapter has a wait. This crate has the result.
-- **A rule of one user.** Which still pictures a preview has is in `aula-check`, and where a chapter starts in the sound of
+- **A rule of one user.** Which still pictures a preview has is in `aula-runtime`, and where a chapter starts in the sound of
   a faster player is in `aula-sampler`.
 
 Its API has no picture, no voice and no file.

@@ -15,8 +15,7 @@ It is not in `aula-cli`, which has the finished JavaScript in it: here the tests
 - **A fact of the process that starts it.** The files of aula, the environment, the output and the program file come from
   the caller. To read a variable or an argument of the process looks right here, but a daemon runs the commands of many clients, each with
   its own environment.
-- **A decision that needs no file.** What is right in a project and the text of a report are in `aula-check`: a type that no
-  command opens the outside for goes there.
+- **A rule of a project, or a part of a check.** They are in `aula-check`.
 - **A way around the sandbox.** A caller chooses the sandbox or not (`Run::in_sandbox`). It cannot give a command another
   list of folders or addresses.
 

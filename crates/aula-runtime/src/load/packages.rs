@@ -12,7 +12,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_check::project_rules::modules::{is_relative, package_of};
 use aula_diagnostic::Diagnostic;
 use oxc_resolver::{FileMetadata, FileSystem, ResolveError, ResolveOptions, ResolverGeneric};
 use serde_json::Value;
@@ -263,6 +262,20 @@ impl Packages {
         }
         package(name, &format!("does not give {specifier:?}"), &fix)
     }
+}
+
+/// The name of the package of `specifier`, and the path in it: `@a/b/c` is `@a/b` and `c`.
+pub(super) fn package_of(specifier: &str) -> (&str, &str) {
+    let parts = if specifier.starts_with('@') { 2 } else { 1 };
+    match specifier.match_indices('/').nth(parts - 1) {
+        Some((at, _)) => (&specifier[..at], &specifier[at + 1..]),
+        None => (specifier, ""),
+    }
+}
+
+/// Whether `specifier` is a relative path, and not the name of a package.
+pub(super) fn is_relative(specifier: &str) -> bool {
+    matches!(specifier, "." | "..") || specifier.starts_with("./") || specifier.starts_with("../")
 }
 
 /// The error of a file of the package `name`.
