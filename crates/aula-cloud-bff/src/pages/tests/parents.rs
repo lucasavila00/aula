@@ -86,16 +86,26 @@ async fn the_playlist_of_a_video_is_that_of_the_same_revision_or_version() {
 async fn a_commit_links_to_its_revision_or_to_its_version() {
     let finance = Finance::new().await;
     let install = &finance.install;
-    let link = async |commit: &str| {
-        let (_, props) = install.page(&format!("{PROJECT}/commit/{commit}")).await;
+    let link = async |branch: &str, commit: &str| {
+        let (_, props) = install.page(&format!("{PROJECT}/commits/{branch}/{commit}")).await;
         assert_eq!(props["changes"]["videos"][0]["link"], props["commit"]["video"]);
         props["commit"]["video"].clone()
     };
-    let of_draft = link(&finance.draft).await;
+    let of_draft = link("ana/more-bonds", &finance.draft).await;
     assert_eq!(path(&of_draft), format!("{PROJECT}/revisions/1/videos/bonds/ana/more-bonds"));
-    let of_version = link(&finance.main).await;
+    let of_version = link("main", &finance.main).await;
     assert_eq!(path(&of_version), format!("{PROJECT}/history/1/videos/bonds"));
-    // The commit of a build that is no revision.
-    install.sql("UPDATE revisions SET \"commit\" = 'none' WHERE branch = 'ana/more-bonds'").await;
-    assert_eq!(link(&finance.draft).await, json!(null));
+    // The commit is a revision of the older draft only.
+    let source = sqlx::query_scalar::<_, String>("SELECT source FROM versions");
+    let source = source.fetch_one(&install.server.store.database).await.unwrap();
+    let of_older = link("ana/bonds", &source).await;
+    assert_eq!(path(&of_older), format!("{PROJECT}/revisions/1/videos/bonds/ana/bonds"));
+    assert_eq!(link("ana/more-bonds", &source).await, json!(null));
+    // A commit that the branch does not have, and a branch that is not there.
+    for path in [("main", &finance.draft), ("ana/bonds", &finance.draft), ("none", &finance.draft)]
+    {
+        let (component, props) =
+            install.page(&format!("{PROJECT}/commits/{}/{}", path.0, path.1)).await;
+        assert_eq!((component.as_str(), &props["status"]), ("Error", &json!(404)), "{path:?}");
+    }
 }

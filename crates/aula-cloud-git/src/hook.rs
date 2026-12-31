@@ -1,6 +1,6 @@
 //! The `pre-receive` hook: the rules of a push. Git runs it after it reads the pack, and keeps the
-//! new objects apart until it ends. The server gives it the email of the token, the file of the
-//! heads and the file of its verdict in the environment.
+//! new objects apart until it ends. The server gives it the email of the token and the file of
+//! its verdict in the environment.
 
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
@@ -19,28 +19,10 @@ pub(crate) const HOOK: &str = "pre-receive";
 pub(crate) const HOOK_EMAIL: &str = "AULA_GIT_EMAIL";
 /// The variable with the path of the file of the verdict.
 pub(crate) const VERDICT: &str = "AULA_GIT_VERDICT";
-/// The variable with the path of the file of the heads: a line of `heads_text` for each `Head`.
-pub(crate) const HEADS: &str = "AULA_GIT_HEADS";
 /// The variable with the most megabytes that a file can have.
 pub(crate) const FILE_LIMIT: &str = "AULA_GIT_MAX_FILE_MEGABYTES";
 /// The variable with the sentence that says where a person changes this limit.
 pub(crate) const FILE_LIMIT_PLACE: &str = "AULA_GIT_FILE_LIMIT_PLACE";
-
-/// A commit that was the newest one of a push, and its draft.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Head {
-    /// The commit.
-    pub commit: CommitId,
-    /// The draft: the name of its branch.
-    pub draft: String,
-    /// The name of the draft that people read, in one line.
-    pub name: String,
-}
-
-/// The file of the heads: `<commit> <draft> <name>` in each line.
-pub(crate) fn heads_text(heads: &[Head]) -> String {
-    heads.iter().map(|Head { commit, draft, name }| format!("{commit} {draft} {name}\n")).collect()
-}
 
 /// What the hook says of a push.
 pub(crate) enum Verdict {
@@ -108,24 +90,17 @@ fn check() -> io::Result<bool> {
         |name| env::var(name).map_err(|error| io::Error::other(format!("{name}: {error}")));
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
-    let heads = fs::read_to_string(variable(HEADS)?)?;
     let megabytes = variable(FILE_LIMIT)?.parse().map_err(io::Error::other)?;
     let limit = FileLimit { megabytes, place: variable(FILE_LIMIT_PLACE)? };
     let folder = PathBuf::from(variable("GIT_DIR")?);
-    let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &heads, &limit)?;
+    let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &limit)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
     Ok(matches!(verdict, Verdict::Accepted { .. }))
 }
 
 /// The rules of a push (`docs/contracts/git.md`) to the repository `folder`. `input` has one line for each ref. `limit` is
 /// that of a file.
-fn verdict(
-    input: &str,
-    folder: PathBuf,
-    email: &str,
-    heads: &str,
-    limit: &FileLimit,
-) -> io::Result<Verdict> {
+fn verdict(input: &str, folder: PathBuf, email: &str, limit: &FileLimit) -> io::Result<Verdict> {
     let refused = |reason: &str| Ok(Verdict::Refused(reason.to_owned()));
     let mut lines = input.lines();
     let (Some(line), None) = (lines.next(), lines.next()) else {
@@ -193,9 +168,12 @@ fn verdict(
             "the draft {draft} has commits that this push does not have: merge them (git pull --no-rebase) and push again, or push to a new name, for example {draft}-2"
         )));
     }
-    if let Some(owner) = owner(&Repository::open(folder)?, &refs, draft, new, heads)? {
+    // A commit of `main` is a version, and no draft (`docs/adr/56-a-commit-has-one-build.md`).
+    let versions = Repository::open(folder)?.versions_in(&refs)?;
+    if let Some(version) = versions.iter().find(|version| version.commit == *new) {
         return Ok(Verdict::Refused(format!(
-            "This commit is already {owner}.\nMake a commit first, then push the new draft."
+            "This commit is already published as version {}.\nMake a commit first, then push the new draft.",
+            version.number
         )));
     }
     let FileLimit { megabytes, place } = limit;
@@ -225,25 +203,6 @@ fn large_file(git: &Git<'_>, new: &CommitId, most: u32) -> io::Result<Option<Str
     let path = named.lines().find_map(|line| line.strip_prefix(id)?.strip_prefix(' '));
     let path = path.ok_or_else(|| io::Error::other(format!("git gave no path of {id}")))?;
     Ok(Some(path.to_owned()))
-}
-
-/// Where `new` is already: the commit of a version, or the newest one of a push to another draft than `draft`
-/// (`docs/adr/56-a-commit-has-one-draft-or-one-version.md`).
-fn owner(
-    repository: &Repository,
-    refs: &Refs,
-    draft: &str,
-    new: &CommitId,
-    heads: &str,
-) -> io::Result<Option<String>> {
-    let versions = repository.versions_in(refs)?;
-    if let Some(version) = versions.iter().find(|version| version.commit == *new) {
-        return Ok(Some(format!("published as version {}", version.number)));
-    }
-    let of =
-        heads.lines().filter_map(|line| line.strip_prefix(new.as_str())?.get(1..)?.split_once(' '));
-    let mut others = of.filter(|(other, _)| *other != draft);
-    Ok(others.next().map(|(other, name)| format!("in the draft \"{name}\" ({other})")))
 }
 
 /// Whether one of the two refs is a folder of the other one.

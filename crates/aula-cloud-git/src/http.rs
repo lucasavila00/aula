@@ -24,9 +24,7 @@ use tokio::process::{ChildStdout, Command};
 use tokio_util::io::{ReaderStream, StreamReader};
 
 use crate::git::{BRANCH, command};
-use crate::hook::{
-    FILE_LIMIT, FILE_LIMIT_PLACE, HEADS, HOOK, HOOK_EMAIL, Head, VERDICT, Verdict, heads_text,
-};
+use crate::hook::{FILE_LIMIT, FILE_LIMIT_PLACE, HOOK, HOOK_EMAIL, VERDICT, Verdict};
 use crate::pkt::{FLUSH, REPORT, TEXT, band, payloads, pkt, read_line};
 use crate::repositories::Repositories;
 
@@ -67,13 +65,6 @@ pub struct FileLimit {
 
 /// What [`GitHttp`] asks of the server that uses it.
 pub trait Host: Send + Sync + 'static {
-    /// Each commit of the repository that was the newest one of a push, with its draft. A push that
-    /// `pushed` got is in it when that call ended.
-    fn heads(
-        &self,
-        repository: &RepositoryId,
-    ) -> impl Future<Output = io::Result<Vec<Head>>> + Send;
-
     /// A push moved a draft. The client gets its answer when this ends. It runs also when the
     /// client is gone. It gives the lines that git shows to who pushed, with `remote:` before each one.
     fn pushed(&self, push: Push) -> impl Future<Output = Vec<String>> + Send;
@@ -223,8 +214,7 @@ async fn push<H: Host>(
     body: Body,
 ) -> io::Result<Body> {
     let hooks = server.hooks.path();
-    let (verdict, heads) = (NamedTempFile::new_in(hooks)?, NamedTempFile::new_in(hooks)?);
-    let limit = server.host.file_limit();
+    let verdict = NamedTempFile::new_in(hooks)?;
     let mut command = stateless(headers);
     command
         .arg("-c")
@@ -233,9 +223,6 @@ async fn push<H: Host>(
         .arg(folder)
         .env(HOOK_EMAIL, email)
         .env(VERDICT, verdict.path())
-        .env(HEADS, heads.path())
-        .env(FILE_LIMIT, limit.megabytes.to_string())
-        .env(FILE_LIMIT_PLACE, limit.place)
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
     let mut body = plain(headers, body);
@@ -248,7 +235,8 @@ async fn push<H: Host>(
             tokio::io::copy(&mut body, &mut file).await?;
             file.rewind().await?;
             let _turn = server.turn(&repository).lock_owned().await;
-            std::fs::write(heads.path(), heads_text(&server.host.heads(&repository).await?))?;
+            let limit = server.host.file_limit();
+            command.env(FILE_LIMIT, limit.megabytes.to_string()).env(FILE_LIMIT_PLACE, limit.place);
             let git = command.stdin(file.into_std().await).spawn()?.stdout.take();
             let git = git.ok_or_else(|| io::Error::other("git has no pipes"))?;
             let report = relay(git, &mut client).await?;

@@ -149,8 +149,9 @@ async fn only_an_admin_opens_the_pages() {
     assert_eq!(props["takes"], json!(null));
     let (_, props) = install.page("/acme/projects/finance/runs").await;
     assert_eq!(props["runs"]["items"].as_array().unwrap().len(), 2);
-    let (_, props) =
-        install.page(&format!("/acme/projects/finance/commit/{}", finance.draft)).await;
+    let (_, props) = install
+        .page(&format!("/acme/projects/finance/commits/ana/more-bonds/{}", finance.draft))
+        .await;
     assert_eq!(props["commit"]["build"]["retryable"], json!(false));
     let activity = install.activity_of("ana", "all").await;
     assert_eq!(activity["activity"]["items"][0]["text"]["link"]["href"], "/acme/projects/finance");

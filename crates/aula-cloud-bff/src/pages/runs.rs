@@ -106,7 +106,8 @@ pub fn task_href(project: &Project, run: &ListedRun) -> String {
         return download_href(project, run.task);
     }
     let ProjectPath { org, address } = path_of(project);
-    COMMIT.href(&CommitPath { org, address, commit: run.commit.clone() }, &())
+    let (branch, commit) = (run.branch.clone(), run.commit.clone());
+    COMMIT.href(&CommitPath { org, address, branch, commit }, &())
 }
 
 fn row_of(project: &Project, run: &ListedRun) -> RunRow {
@@ -202,6 +203,6 @@ pub async fn run(
             log: RUN_LOG.href(&path),
             raw_log: RAW_RUN_LOG.href(&path),
         },
-        commit: run.commit,
+        commit: run.commit.to_string(),
     })
 }

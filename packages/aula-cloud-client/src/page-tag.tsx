@@ -18,7 +18,7 @@ export const PAGE_KIND = {
   "/{org}/projects/{address}/runs": "codeMode",
   "/{org}/projects/{address}/runs/{run}": "codeMode",
   "/{org}/projects/{address}/commits/{...branch}": "codeMode",
-  "/{org}/projects/{address}/commit/{commit}": "codeMode",
+  "/{org}/projects/{address}/commits/{...branch}/{commit}": "codeMode",
   "/{org}/projects/{address}/tree": "codeMode",
   "/{org}/projects/{address}/tree/{...path}": "codeMode",
   "/{org}/projects/{address}/blob/{...path}": "codeMode",

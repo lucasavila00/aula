@@ -31,8 +31,6 @@ pub struct Build {
     pub task: TaskId,
     /// The number of the run.
     pub run: RunId,
-    /// The branch of the draft whose push asked for it first, or `main` when the caller asked for the build of a commit of `main`.
-    pub branch: String,
     /// The id of its commit.
     pub commit: String,
     /// Its state.
@@ -124,7 +122,7 @@ impl From<StateColumn> for RunState {
 
 /// A column with the id of a commit.
 #[derive(Debug)]
-pub(crate) struct CommitColumn(CommitId);
+pub struct CommitColumn(CommitId);
 
 impl Type<Postgres> for CommitColumn {
     fn type_info() -> PgTypeInfo {
@@ -263,7 +261,7 @@ macro_rules! builds {
         sqlx::query_as!(
             Build,
             r#"SELECT tasks.id AS "task: TaskId", runs.id AS "run: RunId",
-                 branch, "commit", state AS "state: StateColumn",
+                 "commit", state AS "state: StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,
                  CASE state WHEN 'passed' THEN site END AS site, report, warnings, created_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
@@ -319,7 +317,6 @@ async fn builds_of(
     for build in &mut builds {
         if build.commit != commit {
             commit.clone_into(&mut build.commit);
-            "main".clone_into(&mut build.branch);
         }
     }
     Ok(builds)
@@ -366,34 +363,32 @@ impl Store {
         .await
     }
 
-    /// The draft whose newest revision has the commit `commit`.
-    pub async fn draft_at(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<DraftRow>> {
+    /// The drafts whose newest revision has the commit `commit`, the one with the first push first.
+    pub async fn drafts_at(&self, project: &ProjectId, commit: &CommitId) -> Result<Vec<DraftRow>> {
         drafts!(
-            r#"WHERE drafts.project = $1 AND newest."commit" = $2"#,
+            r#"WHERE drafts.project = $1 AND newest."commit" = $2 ORDER BY pushed_at, drafts.branch"#,
             project.key(),
             commit.as_str(),
         )
-        .fetch_optional(&self.database)
+        .fetch_all(&self.database)
         .await
     }
 
-    /// The branch and the number of the revision with the commit `commit`.
+    /// The number of the revision of the draft `branch` with the commit `commit`.
     pub async fn revision_at(
         &self,
         project: &ProjectId,
+        branch: &str,
         commit: &str,
-    ) -> Result<Option<(String, i64)>> {
-        let row = sqlx::query!(
-            r#"SELECT branch, number FROM revisions WHERE project = $1 AND "commit" = $2"#,
+    ) -> Result<Option<i64>> {
+        sqlx::query_scalar!(
+            r#"SELECT number FROM revisions WHERE project = $1 AND branch = $2 AND "commit" = $3"#,
             project.key(),
+            branch,
             commit,
-        );
-        let row = row.fetch_optional(&self.database).await?;
-        Ok(row.map(|row| (row.branch, row.number)))
+        )
+        .fetch_optional(&self.database)
+        .await
     }
 
     /// The revisions of a draft, newest first, each with the runs of its build, newest first.

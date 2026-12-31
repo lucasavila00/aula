@@ -513,7 +513,7 @@ async fn the_lists_have_the_runs_of_builds_and_of_downloads() {
         assert_eq!(props["queue"]["runs"].as_array().unwrap().len(), 1, "{list}");
         assert_eq!(shown(&props["queue"]["runs"][0]["run"]), film(file.run, "queued"), "{list}");
         let row = &props["runs"]["items"][1];
-        let href = format!("/acme/projects/finance/commit/{source}");
+        let href = format!("/acme/projects/finance/commits/ana/bonds/{source}");
         assert_eq!((&row["kind"], &row["href"]), (&json!("build"), &json!(href)), "{list}");
         assert_eq!(row["run"], finance.run, "{list}");
     }

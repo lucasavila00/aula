@@ -106,7 +106,8 @@ async fn the_code_of_a_project() {
     }
 
     // The changes of a commit. The page of the commit always has them, and that of a draft or of a version with code mode on.
-    let pages = [format!("drafts/{DRAFT}"), format!("commit/{second}"), "history/1".to_owned()];
+    let pages =
+        [format!("drafts/{DRAFT}"), format!("commits/{DRAFT}/{second}"), "history/1".to_owned()];
     for page in [&pages[0], &pages[2]] {
         assert_eq!(code(page).await["codeChanges"], json!(null), "{page}");
     }

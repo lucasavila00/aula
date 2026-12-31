@@ -64,6 +64,7 @@ export const app = defineApp({
   pages: {
     "/": { component: "Home" },
     "/kitchens/{kitchen}/recipes/{...recipe}": { component: "Recipe" },
+    "/kitchens/{kitchen}/recipes/{...recipe}/{step}": { component: "Recipe" },
     "/kitchens/{kitchen}/reviews/{...recipe}": { component: "Reviews", search: ReviewsSearch },
     "/kitchens/{kitchen}/prints/{edition}/{kind}/{n}": { component: "Print", params: PrintParams },
   },

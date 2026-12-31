@@ -151,9 +151,9 @@ async fn read(
         }
         ShownBuild::Active(_) => State::Loading,
         ShownBuild::Ended(_) => State::Error,
-        ShownBuild::None => match server.draft_to_build(project, commit).await? {
-            Some(_) => State::Loading,
-            None => State::Error,
+        ShownBuild::None => match server.will_build(project, commit).await? {
+            true => State::Loading,
+            false => State::Error,
         },
     };
     let link = format!("{}{}", server.config.app_url.url, at.href);
@@ -211,8 +211,9 @@ async fn card(server: &Server, linked: Linked) -> Result<(String, Card), Failure
     }
     let commit = of.commit();
     let versions = server.store.versions(&project.id).await?;
-    let version = version_at(&versions, commit).map(|version| version.number);
-    let base = base_of(server, &project, &versions, commit).await?;
+    let branch = of.draft().map_or("main", |draft| &draft.branch);
+    let version = version_at(&versions, branch, commit).map(|version| version.number);
+    let base = base_of(server, &project, &versions, branch, commit).await?;
     let mut page = link.clone();
     let mut draft = None;
     if let VideoOf::Revision { draft: row, revision } = &of

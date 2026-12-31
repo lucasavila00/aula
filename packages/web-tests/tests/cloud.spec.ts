@@ -889,16 +889,6 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     },
   );
 
-  await step("a second draft with the same commit is refused, and the commit keeps its one build", async () => {
-    const copy = git(work, "push", "origin", `${base}:refs/heads/copy`);
-    expect(copy.status).not.toBe(0);
-    expect(copy.output).toContain(
-      '(This commit is already in the draft "two columns" (maria/two-columns).\nMake a commit first, then push the new draft.)',
-    );
-    expect(refOf(work, "refs/heads/copy")).toBe("");
-    expect(await runsOf(financeId, base)).toHaveLength(1);
-  });
-
   await step("each push starts a build", async () => {
     // A second project, of one video: its build runs with those of finance. Its folder has the
     // source and no git repository, as after `aula install`: only the commands of remote push it.
@@ -2016,7 +2006,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       "two-columns › chapter 1two-columns/a-bank-in-two-columns.ts:6part 1 is slowFix: say it in fewer words",
     );
     // The commit page of the failed draft has the state of its build, with the link of its newest run.
-    await page.goto(`${ORG}/projects/finance/commit/${brokenCommit}`);
+    await page.goto(`${ORG}/projects/finance/commits/broken/${brokenCommit}`);
     const failedState = page.getByRole("link", { name: "Failed", exact: true }).first();
     await expect(failedState).toHaveAttribute("href", brokenRun);
     await failedState.click();
@@ -2047,7 +2037,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(brokenRow).toContainText(/Revision 1\s*Failed/);
     await bobRow.click();
     await page.waitForURL(`${ORG}/projects/finance/drafts/bob/columns`);
-    await page.goto(`${ORG}/projects/finance/commit/${bob}`);
+    await page.goto(`${ORG}/projects/finance/commits/bob/columns/${bob}`);
     // The top bar of a commit has the link to its project, with code mode off and on.
     const bar = page.locator(".aula-top-bar");
     const up = bar.getByRole("link", { name: "Project finance", exact: true });
@@ -2256,7 +2246,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(up).toHaveText("Project finance/Runs");
     await expect(up.getByRole("link", { name: "Up to Runs" })).toHaveAttribute("href", runs);
     await content.getByRole("link", { name: base.slice(0, 7), exact: true }).click();
-    await page.waitForURL(`${ORG}/projects/finance/commit/${base}`);
+    await page.waitForURL(`${ORG}/projects/finance/commits/maria/two-columns/${base}`);
     await expect(up).toHaveText(/^Project finance\/(?!Runs|History)/);
     await expect(up.getByRole("link").last()).toHaveAttribute("href", draft);
     await content.getByRole("link", { name: "maria/two-columns", exact: true }).last().click();
@@ -2279,7 +2269,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(linkOf(passedRow, `Run ${passedRun.split("/").at(-1) ?? ""}`)).toHaveAttribute("href", passedRun);
     await expect(passedRow.getByRole("link", { name: /^Build \d+$/ })).toHaveAttribute(
       "href",
-      `/acme/projects/finance/commit/${base}`,
+      `/acme/projects/finance/commits/maria/two-columns/${base}`,
     );
     await expect(linkOf(passedRow, "maria/two-columns")).toHaveAttribute(
       "href",
@@ -2319,7 +2309,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
 
     // The parts go from the list of the runs to the commit, to its run and to its draft.
     await failedRow.getByRole("link", { name: /^Build \d+$/ }).click();
-    await page.waitForURL(`${ORG}/projects/finance/commit/${broken}`);
+    await page.waitForURL(`${ORG}/projects/finance/commits/broken/${broken}`);
     await expect(page).toHaveTitle(/ · finance · aula-cloud$/);
     await page.getByRole("main").getByRole("link", { name: "Failed", exact: true }).first().click();
     await page.waitForURL(`${APP}${failedRun}`);
@@ -2437,7 +2427,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       expect(now).toContain(`@${carol}, pushed by alice@example.com\n  passed `);
       expect(now).toContain(`: ${preview("carol/columns", "two-columns")}\n`);
       // The commit page lists both runs, newest first. A commit whose newest run passed has no Retry.
-      await page.goto(`${ORG}/projects/finance/commit/${carol}`);
+      await page.goto(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
       const build = page.getByRole("region", { name: /^Build \d+$/ });
       const last = await runOf(financeId, carol, 2);
       await expect(build.getByRole("row").filter({ hasText: /Passed|Stopped/ })).toHaveText([
@@ -2454,13 +2444,13 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await build.getByRole("link", { name: `Run ${String(first)}`, exact: true }).click();
       await page.waitForURL(`${APP}${await runPageOf(carol, 1)}`);
       await content.getByRole("link", { name: carol.slice(0, 7), exact: true }).click();
-      await page.waitForURL(`${ORG}/projects/finance/commit/${carol}`);
+      await page.waitForURL(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
       const parent = gitOk(work, "rev-parse", `${carol}^`).trim();
       await content
         .getByRole("link", { name: parent.slice(0, 7), exact: true })
         .first()
         .click();
-      await page.waitForURL(`${ORG}/projects/finance/commit/${parent}`);
+      await page.waitForURL(`${ORG}/projects/finance/commits/carol/columns/${parent}`);
     },
   );
 
@@ -2489,7 +2479,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await expect(page.getByText("Passed", { exact: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toHaveCount(0);
     // The page of the commit has the run that is not ended.
-    await page.goto(`${ORG}/projects/finance/commit/${carol}`);
+    await page.goto(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
     const build = page.getByRole("region", { name: /^Build \d+$/ });
     const retryOfCommit = build.getByRole("button", { name: /^Retry build \d+$/ });
     await expect(build).toContainText(`Run ${String(third)}`);
@@ -2499,7 +2489,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await page.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(page.getByRole("main")).toContainText("alice@example.com stopped this run");
     await expect(page.getByRole("button", { name: /^Retry build \d+$/ })).toBeEnabled();
-    await page.goto(`${ORG}/projects/finance/commit/${carol}`);
+    await page.goto(`${ORG}/projects/finance/commits/carol/columns/${carol}`);
     await expect(retryOfCommit).toBeEnabled();
     await local.run(
       `DELETE FROM runs WHERE id = ${String(third)};
@@ -3271,14 +3261,14 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     const draftCommits = page.getByRole("region", { name: "Commits", exact: true });
     await expect(draftCommits.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute(
       "href",
-      `/acme/projects/finance/commit/${bob}`,
+      `/acme/projects/finance/commits/bob/columns/${bob}`,
     );
     await expect(draftCommits.getByRole("link", { name: "All commits of the branch", exact: true })).toHaveAttribute(
       "href",
       "/acme/projects/finance/commits/bob/columns",
     );
     await draftCommits.getByRole("link", { name: "bob/columns", exact: true }).click();
-    await page.waitForURL(`${ORG}/projects/finance/commit/${bob}`);
+    await page.waitForURL(`${ORG}/projects/finance/commits/bob/columns/${bob}`);
     // A version has the runs of the build of its draft.
     await page.goto(`${ORG}/projects/finance/history/1`);
     await page.getByRole("tab", { name: "Runs Code mode", exact: true }).click();

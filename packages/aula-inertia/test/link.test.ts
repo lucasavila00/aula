@@ -20,5 +20,11 @@ test("href writes the parameters and the query of a link", () => {
   expect(app.href({ to: "/kitchens/{kitchen}/recipes/{...recipe}", params: { kitchen: "r", recipe: "@a/b" } })).toBe(
     "/kitchens/r/recipes/@a/b",
   );
+  expect(
+    app.href({
+      to: "/kitchens/{kitchen}/recipes/{...recipe}/{step}",
+      params: { kitchen: "r", recipe: "a/b", step: "3" },
+    }),
+  ).toBe("/kitchens/r/recipes/a/b/3");
   expect(app.href({ to: "/" })).toBe("/");
 });

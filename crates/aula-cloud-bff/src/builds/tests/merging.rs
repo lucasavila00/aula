@@ -85,7 +85,9 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     install.takes(&start);
     install.fakes.files.insert("notes.md".to_owned(), "No video reaches it.".to_owned());
     install.stop_queue().await;
-    push_draft(&install, "finance", "notes", Some(&main)).await;
+    let (notes, _) = push_draft(&install, "finance", "notes", Some(&main)).await;
+    // Another draft has the same commit, and so the same build.
+    install.shares("same-notes", &notes).await;
     publish(&install, adds_three).await;
 
     let revision = |number: i64, what: &str| (number, what.to_owned(), ANA.to_owned());
@@ -98,8 +100,13 @@ async fn a_new_version_comes_into_the_drafts_of_other_videos() {
     assert!(why.starts_with("version 2 is not in this draft: "), "{why}");
 
     install.start_queue();
-    until(BUILT, "the merge after the build", async || install.newest("notes").await == added)
-        .await;
+    until(BUILT, "the merge after the build", async || {
+        install.newest("notes").await == added && install.newest("same-notes").await == added
+    })
+    .await;
+    // No build of this commit ends after this push.
+    install.shares("late-notes", &notes).await;
+    assert_eq!(install.newest("late-notes").await, added);
     // The merge has its build, and a person publishes it: the version has the changes of the two drafts.
     let project = install.finance().await;
     let merged =

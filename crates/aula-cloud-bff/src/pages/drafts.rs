@@ -11,9 +11,7 @@ use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
 use aula_cloud_rules::publish::{NotPublishable, PublishFacts, not_publishable};
-use aula_cloud_rules::s2s::{
-    BranchOf, Call, Log, NewestCommits, OneCommit, SquashedBy, VersionCommits,
-};
+use aula_cloud_rules::s2s::{Call, Log, NewestCommits, OneCommit, SquashedBy, VersionCommits};
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -204,7 +202,7 @@ impl Server {
         let site = ready.as_ref().filter(|(number, _)| *number == newest.number);
         let site = site.map(|(_, passed)| &passed.site);
         let published = self.published(id).await?.map(|published| published.site);
-        let base = base_of(self, project, &versions, &newest.commit).await?;
+        let base = base_of(self, project, &versions, branch, &newest.commit).await?;
         let before = self.before(project, &base, published).await?;
         let href = |link_id: &str| Some(video_href(project, branch, link_id));
         let link = |video: &str| Some(self.revision_link(project, branch, newest.number, video));
@@ -342,7 +340,7 @@ pub async fn video(
         draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
     let href = |link_id: &str| Some(video_href(&project, branch, link_id));
-    let base = base_of(&app.server, &project, &versions, &head).await?;
+    let base = base_of(&app.server, &project, &versions, branch, &head).await?;
     let site = app.server.site_of(&project.id, head.as_str()).await?;
     let link = |video: &str| Some(app.server.revision_link(&project, branch, number, video));
     let changes = app.server.changes(&project, &base, site.as_ref(), link, href).await?;
@@ -491,9 +489,10 @@ pub async fn commit(
 ) -> Result<CommitProps, Reply> {
     let server = &app.server;
     let project = view.project(&path.address).await?;
-    let id = CommitId::parse(&path.commit).ok_or_else(|| missing("not found"))?;
+    let CommitPath { branch, commit: id, .. } = path;
     let repository = project.id.repository().clone();
-    let commit = server.git.call(OneCommit { repository, commit: id.clone() }).await?;
+    let commit = OneCommit { repository, branch: branch.clone(), commit: id.clone() };
+    let commit = server.git.call(commit).await?;
     let commit = commit.ok_or_else(|| missing("no commit at this link"))?;
     let builds = server.store.builds_of(&project.id, id.as_str()).await?;
     let passed = server.passed(current(&builds)).await?;
@@ -506,14 +505,6 @@ pub async fn commit(
         }),
         None => None,
     };
-    let branch = match newest(&builds) {
-        Some(build) => build.branch.clone(),
-        None => server
-            .git
-            .call(BranchOf { repository: project.id.repository().clone(), commit: id.clone() })
-            .await?
-            .ok_or_else(|| missing("no commit at this link"))?,
-    };
     let draft = records::draft(&server.store.database, &project.id, &branch).await?;
     let name = draft.as_ref().map_or(&branch, |draft| &draft.name).clone();
     let versions = server.store.versions(&project.id).await?;
@@ -525,16 +516,14 @@ pub async fn commit(
     let newest = draft
         .filter(|_| !is_head)
         .map(|DraftRow { newest, .. }| Squashed { commit: newest.commit, subject: newest.subject });
-    let base = base_of(server, &project, &versions, &id).await?;
+    let base = base_of(server, &project, &versions, &branch, &id).await?;
     let site = passed.as_ref().map(|passed| &passed.site);
-    // A commit that is no revision and no version has no page of its videos.
+    // A commit that is no revision of the draft and no version has no page of its videos.
     let version = versions.iter().find(|version| version.commit == id);
-    let revision = server.store.revision_at(&project.id, id.as_str()).await?;
-    let link = |video: &str| match (version, &revision) {
+    let revision = server.store.revision_at(&project.id, &branch, id.as_str()).await?;
+    let link = |video: &str| match (version, revision) {
         (Some(version), _) => Some(server.version_link(&project, version.number, video)),
-        (None, Some((branch, number))) => {
-            Some(server.revision_link(&project, branch, *number, video))
-        }
+        (None, Some(number)) => Some(server.revision_link(&project, &branch, number, video)),
         (None, None) => None,
     };
     let changes = server.changes(&project, &base, site, link, |_| None).await?;

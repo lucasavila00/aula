@@ -28,7 +28,7 @@ const RUN: RunRow = {
   kind: "build",
   id: 122,
   detail: "Add the docs page",
-  href: `${PROJECT}/commit/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3`,
+  href: `${PROJECT}/commits/feature/add-docs/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3`,
   branch: "feature/add-docs",
   state: "queued",
   place: 1,
@@ -62,13 +62,13 @@ const LISTS: Record<string, { component: string; props: object; opens: string; o
     props: branchesTypicalWriter,
     opens: `/acme/projects/${draft.address}/drafts/${draft.branch}`,
   },
-  Commits: { component: "Commits", props: commitsFrom(0), opens: `${PROJECT}/commit/${commit.hash}` },
+  Commits: { component: "Commits", props: commitsFrom(0), opens: `${PROJECT}/commits/main/${commit.hash}` },
   Runs: { component: "Runs", props: runs, opens: `${PROJECT}/runs/456`, other: `${PROJECT}/drafts/feature/add-docs` },
   History: {
     component: "History",
     props: historyCodeMode,
     opens: `${PROJECT}/history/${String(version.number)}`,
-    other: `${PROJECT}/commit/${version.commit}`,
+    other: `${PROJECT}/commits/main/${version.commit}`,
   },
 };
 

@@ -67,7 +67,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |
 | `P/issues` | The issues of the videos: the open ones, or the closed ones. |
 | `P/changes/<link id>/<branch>`                                            | Video changes in a draft                                                  |
-| `P/commits/<branch>`, `P/commit/<commit>`                                 | Branch history and one commit                                             |
+| `P/commits/<branch>`, `P/commits/<branch>/<commit>`                       | Branch history, and one commit of it with its whole hash. A commit that the history does not have gets `404`. `main` is a branch too |
 | `P/revisions/<revision>/videos/<video>/<branch>`                         | A video of a revision of a draft                                          |
 | `P/history`, `P/history/<version>`, `P/history/<version>/changes/<link id>` | Published versions, one version and its changes to a video                |
 | `P/history/<version>/videos/<video>`                                      | A video of a version                                                      |

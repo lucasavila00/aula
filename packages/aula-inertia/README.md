@@ -58,7 +58,7 @@ A part with a look, or a rule that only one product needs. A link that looks as 
 
 ## How it works
 
-- A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path, and only at the end. The path of an action can have them too: `useAction` and `post` take their values as texts.
+- A path parameter `{name}` is one segment. A rest parameter `{...name}` is one or more segments, and a path has at most one. The path of an action can have them too: `useAction` and `post` take their values as texts.
 - `InertiaLink`, `visitLink` and `navigate` take a typed link (`to`, `params`, `search`), or the `href` that a server gave as text. They follow that text as it is.
 - `pushLink` is for another state of the page on the screen: its click makes no request.
 - `visitQuery` visits another query of the page on the screen. The answer changes only the names of the query that the visit is about: the person can change the others before the answer comes.

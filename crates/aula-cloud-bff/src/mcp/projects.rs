@@ -121,7 +121,7 @@ impl Tools {
             };
             write!(text, "\n    {name} ({branch}) revision {number}, pushed by {by}: {state}")?;
             if let Some(Passed { site, .. }) = server.passed(current(&builds)).await? {
-                let base = base_of(server, &project, &versions, commit).await?;
+                let base = base_of(server, &project, &versions, branch, commit).await?;
                 let older;
                 let line = match (&base, &published) {
                     (Base::None, _) => Some(NO_BASE.to_owned()),

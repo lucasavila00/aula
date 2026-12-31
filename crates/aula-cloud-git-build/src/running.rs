@@ -150,7 +150,7 @@ impl Running {
         change.commit().await?;
         run.tell_end(state, &report.errors, &report.steps);
         if let (RunState::Passed, TaskKind::Build(build)) = (state, &run.task.kind) {
-            server.add_version(&run.task.project, &build.branch).await;
+            server.add_version_at(&run.task.project, &build.commit).await;
         }
         Ok(())
     }

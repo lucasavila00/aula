@@ -326,7 +326,7 @@ async fn the_builds_start_in_the_order_of_their_places() {
     // The builds that wait, as the pages give them.
     let waiting = async || -> Vec<_> {
         let builds = install.server.queue().await.unwrap().into_iter();
-        builds.filter_map(|build| Some((build.place?, build.commit))).collect()
+        builds.filter_map(|build| Some((build.place?, build.commit.to_string()))).collect()
     };
     let expected = |builds: &[&String]| -> Vec<_> {
         (1..).zip(builds).map(|(place, commit)| (place, (*commit).clone())).collect()

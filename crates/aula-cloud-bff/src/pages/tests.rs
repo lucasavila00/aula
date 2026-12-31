@@ -448,7 +448,8 @@ impl Install {
         let project = self.id(address).await;
         let of_git = CommitId::parse(commit).unwrap();
         // The commit of the sign-in tests is not in git.
-        let of_git = OneCommit { repository: project.repository().clone(), commit: of_git };
+        let repository = project.repository().clone();
+        let of_git = OneCommit { repository, branch: branch.to_owned(), commit: of_git };
         let of_git = self.server.git.call(of_git).await.unwrap();
         let subject = of_git
             .map_or(String::new(), |of_git| of_git.message.lines().next().unwrap().to_owned());
@@ -460,28 +461,26 @@ impl Install {
         let of_build = self.keeps(SITES, site).await;
         let database = &self.server.store.database;
         // A commit of `main` has the build of the draft: this gives that build other videos.
-        let of_draft = r#"SELECT draft, source FROM versions WHERE project = $1 AND "commit" = $2"#;
-        let of_draft: Option<(String, String)> = sqlx::query_as(of_draft)
+        let of_draft = r#"SELECT source FROM versions WHERE project = $1 AND "commit" = $2"#;
+        let of_draft: Option<String> = sqlx::query_scalar(of_draft)
             .bind(project.key())
             .bind(commit)
             .fetch_optional(database)
             .await
             .unwrap();
-        let (branch, commit) =
-            of_draft.as_ref().map_or((branch, commit), |(draft, source)| (&**draft, &**source));
+        let commit = of_draft.as_deref().unwrap_or(commit);
         let old = "DELETE FROM tasks WHERE key = $1 || '@' || $2";
         sqlx::query(old).bind(project.key()).bind(commit).execute(database).await.unwrap();
         sqlx::query(
             r#"WITH task AS (
-                 INSERT INTO tasks (project, kind, key) VALUES ($1, 'build', $1 || '@' || $3) RETURNING id
+                 INSERT INTO tasks (project, kind, key) VALUES ($1, 'build', $1 || '@' || $2) RETURNING id
                ), build AS (
-                 INSERT INTO builds (task, branch, "commit", subject, site) SELECT id, $2, $3, $6, $7 FROM task
+                 INSERT INTO builds (task, "commit", subject, site) SELECT id, $2, $5, $6 FROM task
                )
                INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
-               SELECT id, 'ana', 'mcp', 'passed', $4, $5::TIMESTAMPTZ, $5::TIMESTAMPTZ FROM task"#,
+               SELECT id, 'ana', 'mcp', 'passed', $3, $4::TIMESTAMPTZ, $4::TIMESTAMPTZ FROM task"#,
         )
         .bind(project.key())
-        .bind(branch)
         .bind(commit)
         .bind(self.keeps(REPORTS, &result).await)
         .bind(at)
@@ -779,7 +778,8 @@ async fn a_project_with_a_version_and_a_draft() {
     let (_, props) = install.page("/acme/projects/finance/commits/ana/more-bonds").await;
     let commits = &props["commits"];
     assert_eq!((&commits["items"][1]["hash"], &commits["total"]), (&json!(first), &json!(2)));
-    let (_, props) = install.page(&format!("/acme/projects/finance/commit/{second}")).await;
+    let (_, props) =
+        install.page(&format!("/acme/projects/finance/commits/ana/more-bonds/{second}")).await;
     let retryable = &props["commit"]["build"]["retryable"];
     assert_eq!((&props["name"], retryable), (&json!("More bonds"), &json!(false)));
     assert_eq!(props["info"], info);
@@ -891,7 +891,7 @@ async fn a_project_with_a_version_and_a_draft() {
     let of_published = level("Two bonds", "/acme/projects/finance/drafts/ana/bonds");
     let history = level("History", "/acme/projects/finance/history");
     let runs = level("Runs", "/acme/projects/finance/runs");
-    let commit = |id: &str| format!("/acme/projects/finance/commit/{id}");
+    let commit = |branch: &str, id: &str| format!("/acme/projects/finance/commits/{branch}/{id}");
     let run = async |id: &str| {
         format!("/acme/projects/finance/runs/{}", install.run("finance", id).await)
     };
@@ -902,10 +902,12 @@ async fn a_project_with_a_version_and_a_draft() {
         }
         for (path, up) in [
             ("/acme/projects/finance/commits/ana/more-bonds".to_owned(), &of_draft),
-            (commit(&second), &of_draft),
-            (commit(&third), &of_draft),
-            (commit(&first), &of_published),
-            (commit(main), &history),
+            (commit("ana/more-bonds", &second), &of_draft),
+            (commit("ana/more-bonds", &third), &of_draft),
+            // The two drafts have this commit.
+            (commit("ana/more-bonds", &first), &of_draft),
+            (commit("ana/bonds", &first), &of_published),
+            (commit("main", main), &history),
             (of_second.clone(), &runs),
             (of_main.clone(), &runs),
         ] {
@@ -926,7 +928,7 @@ async fn a_project_with_a_version_and_a_draft() {
         .sql(
             r#"INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
                SELECT task, 'ana', 'web', 'failed', report, '2026-12-04T11:00:00.000Z', '2026-12-04T11:00:00.000Z'
-               FROM builds JOIN runs USING (task)
+               FROM build_names JOIN runs ON task = build
                WHERE branch = 'ana/more-bonds' AND created_at < '2026-12-04T10:00:00.000Z'"#,
         )
         .await;
@@ -2287,7 +2289,7 @@ async fn the_actions_of_a_project() {
     );
     // The page of an older commit has the newest one.
     let newest = props["commits"]["items"][0]["hash"].clone();
-    let (_, props) = install.page(&format!("/acme/projects/finance/commit/{first}")).await;
+    let (_, props) = install.page(&format!("{history}/{first}")).await;
     let newest = json!({ "commit": newest, "subject": "commit 10" });
     assert_eq!((&props["newest"], &props["commit"]["parent"]), (&newest, &json!(null)));
 
@@ -2389,7 +2391,7 @@ async fn the_addresses_of_a_project() {
         .map(|rest| ("/acme/projects/", rest.to_owned()))
         .collect();
     paths.extend([
-        ("/acme/projects/", format!("/commit/{draft}")),
+        ("/acme/projects/", format!("/commits/ana/bonds/{draft}")),
         ("/acme/projects/", format!("/runs/{run}")),
         ("/acme/projects/", "/revisions/1/videos/bonds/ana/bonds?at=one.1".to_owned()),
         ("/acme/projects/", "/history/1/videos/bonds?at=one.1".to_owned()),
@@ -2512,7 +2514,7 @@ async fn the_activity_of_all_projects() {
     let again = install.act("run/retry", json!({ "run": run })).await;
     let next = run_of(&install.server, &project, &page, 2).await;
     assert_eq!(again, (SEE, json!(format!("/acme/projects/course/runs/{next}"))));
-    let page = format!("/acme/projects/course/commit/{page}");
+    let page = format!("/acme/projects/course/commits/intro/{page}");
     let ready = install.commit("intro", "fourth").await;
     let chapters = json!([chapter("one", "a")]);
     install.passed("intro", &ready, "2026-12-01T10:00:00.000Z", chapters).await;
@@ -2683,14 +2685,17 @@ async fn the_runs_are_in_pages() {
     // Two builds have each time.
     let add = async |from: i64, to: i64| {
         let rows = r#"WITH copy AS (
-               SELECT 'copy-' || i AS copy, i, project, branch, site, runs.*
+               SELECT lpad(i::TEXT, 40, '0') AS copy, i, project, site, runs.*
                FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id,
                  generate_series($1::BIGINT, $2::BIGINT) AS i WHERE "commit" = $3
              ), new AS (
                INSERT INTO tasks (project, kind, key) SELECT project, 'build', copy FROM copy RETURNING id, key
              ), build AS (
-               INSERT INTO builds (task, branch, "commit", subject, site)
-               SELECT new.id, branch, copy, i::TEXT, site FROM copy JOIN new ON key = copy
+               INSERT INTO builds (task, "commit", subject, site)
+               SELECT new.id, copy, i::TEXT, site FROM copy JOIN new ON key = copy
+             ), revision AS (
+               INSERT INTO revisions (project, branch, number, "commit", subject, pushed_at)
+               SELECT project, 'ana/bonds', i, copy, i::TEXT, now() FROM copy ON CONFLICT DO NOTHING
              )
              INSERT INTO runs (task, asked_by, platform, state, report, created_at, ended_at)
              SELECT new.id, asked_by, platform, state, report, created_at + (i / 2) * interval '1 minute', ended_at
@@ -3053,15 +3058,19 @@ async fn a_page_names_the_person_who_pushed_published_or_closed() {
     let (_, props) = install.page(page).await;
     assert_eq!(json!([props["newest"]["author"], props["closed"]]), json!([BRUNO, null]));
     let (_, props) = install.page("/acme/projects/finance/commits/bruno/loans").await;
-    for (at, commit) in [&second, main.as_str()].into_iter().enumerate() {
+    for (at, (branch, commit)) in
+        [("bruno/loans", &*second), ("main", main.as_str())].into_iter().enumerate()
+    {
         assert_eq!(
             json!([props["commits"]["items"][at]["hash"], props["commits"]["items"][at]["author"]]),
             json!([commit, BRUNO])
         );
-        let (_, props) = install.page(&format!("/acme/projects/finance/commit/{commit}")).await;
+        let page = format!("/acme/projects/finance/commits/{branch}/{commit}");
+        let (_, props) = install.page(&page).await;
         assert_eq!(props["commit"]["author"], BRUNO);
     }
-    let (_, props) = install.page(&format!("/acme/projects/finance/commit/{first}")).await;
+    let (_, props) =
+        install.page(&format!("/acme/projects/finance/commits/ana/bonds/{first}")).await;
     assert_eq!(props["commit"]["author"], ANA);
     let given = install.tool("project", json!({ "address": "acme/finance" })).await;
     let given = given["content"][0]["text"].as_str().unwrap();
@@ -3125,7 +3134,7 @@ async fn each_page_has_a_title() {
             "Commits of Two bonds · Finance course · aula-cloud",
         ),
         (
-            &format!("/acme/projects/finance/commit/{commit}"),
+            &format!("/acme/projects/finance/commits/ana/bonds/{commit}"),
             "Explain two bonds · Finance course · aula-cloud",
         ),
         (
@@ -3149,7 +3158,8 @@ async fn each_page_has_a_title() {
     // A run knows the subject of the commit of its build.
     let (_, props) = install.page(&format!("/acme/projects/finance/runs/{run}")).await;
     assert_eq!(props["run"]["detail"], "Explain two bonds");
-    let (_, props) = install.page(&format!("/acme/projects/finance/commit/{commit}")).await;
+    let (_, props) =
+        install.page(&format!("/acme/projects/finance/commits/ana/bonds/{commit}")).await;
     let texts = (&props["commit"]["subject"], &props["commit"]["body"]);
     assert_eq!(texts, (&json!("Explain two bonds"), &json!("With a table.")));
 }

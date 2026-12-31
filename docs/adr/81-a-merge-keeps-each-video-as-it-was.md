@@ -34,7 +34,7 @@ So a person who reviewed a video in the draft, or in the published version, saw 
 
 ## The algorithm
 
-aula-cloud does this after each publish for each open draft, and after each build of a draft that passed.
+aula-cloud does this after each publish for each open draft, and after each build that passed for each open draft whose head it is. A push of a commit whose build passed already does it too.
 
 1. Stop when the draft is not open, has the newest version, or its head has no build that passed.
 2. git merges the head of the draft and the newest version into a tree, with the base that git finds. No ref moves. Stop at a conflict, or when the two have no common commit.

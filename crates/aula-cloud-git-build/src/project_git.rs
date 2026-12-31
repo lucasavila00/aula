@@ -122,26 +122,6 @@ impl ProjectGit {
         })
     }
 
-    /// The branch of a commit: `main` for a version, the draft of the version that squashed the commit, or else the
-    /// first branch whose history has it. `None`: no branch has it.
-    pub(crate) async fn branch_of(
-        &self,
-        project: &ProjectId,
-        commit: &CommitId,
-    ) -> Result<Option<String>, Failure> {
-        self.read(project, |git| {
-            let versions = git.versions()?;
-            if versions.iter().any(|version| version.commit == *commit) {
-                return Ok(Some("main".to_owned()));
-            }
-            let has = |version: &&Version| version.squashed.iter().any(|one| one.commit == *commit);
-            match versions.iter().find(has) {
-                Some(version) => Ok(Some(version.draft.clone())),
-                None => git.branch_with(commit),
-            }
-        })
-    }
-
     /// The path of each file of a commit.
     pub(crate) async fn paths(
         &self,

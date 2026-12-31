@@ -112,8 +112,22 @@ impl GitBuild {
         }
     }
 
+    /// Calls [`GitBuild::add_version`] for each open draft whose newest commit is `commit`, after its build passed.
+    pub(crate) async fn add_version_at(&self, project: &ProjectId, commit: &CommitId) {
+        match self.store.drafts_at(project, commit).await {
+            Ok(drafts) => {
+                for draft in drafts.iter().filter(|draft| draft.is_open()) {
+                    self.add_version(project, &draft.branch).await;
+                }
+            }
+            Err(error) => {
+                eprintln!("aula-cloud error: the drafts at {commit} of {}: {error}", project.key());
+            }
+        }
+    }
+
     /// Merges the newest version into the draft `branch`, when the draft does not have it and the merge keeps each
-    /// video. The merge is a new head of the draft, as that of a push. The build of a draft that passes calls it again. The
+    /// video. The merge is a new head of the draft, as that of a push. Its build calls it again when it passes. The
     /// log has its error: the publish or the build before it is done.
     pub(crate) async fn add_version(&self, project: &ProjectId, branch: &str) {
         if let Err(failure) = self.try_add_version(project, branch).await {

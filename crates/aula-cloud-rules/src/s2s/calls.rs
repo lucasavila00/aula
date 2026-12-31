@@ -37,7 +37,6 @@ calls! {
     BaseOf: "/base" => Option<CommitId>,
     SquashedBy: "/squashed" => NewestCommits,
     VersionCommits: "/version-commits" => NewestCommits,
-    BranchOf: "/branch-of" => Option<String>,
     Tree: "/tree" => Option<Vec<Entry>>,
     Paths: "/paths" => Option<Vec<String>>,
     ChangesOf: "/changes" => CodeChanges,
@@ -61,11 +60,13 @@ pub struct Log {
     pub at: String,
 }
 
-/// The commit `commit`.
+/// The commit `commit`, when the history of the branch `branch` has it.
 #[derive(Serialize, Deserialize, TS)]
 pub struct OneCommit {
     /// The repository.
     pub repository: RepositoryId,
+    /// The name of the branch: a draft, or `main`.
+    pub branch: String,
     /// The commit.
     pub commit: CommitId,
 }
@@ -108,16 +109,6 @@ pub struct NewestCommits {
     pub commits: Vec<Commit>,
     /// The number of all of them.
     pub count: usize,
-}
-
-/// The branch of `commit`: `main` for a version, the draft of the version that squashed it, or else the first branch
-/// whose history has it.
-#[derive(Serialize, Deserialize, TS)]
-pub struct BranchOf {
-    /// The repository.
-    pub repository: RepositoryId,
-    /// The commit.
-    pub commit: CommitId,
 }
 
 /// The entries of the folder `id`. The id of a commit gives its root folder.

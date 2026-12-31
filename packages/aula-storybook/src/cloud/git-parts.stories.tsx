@@ -49,8 +49,8 @@ export const States: Story = {
 export const CommitAndBranch: Story = {
   render: () => (
     <div className="flex flex-col items-start gap-3">
-      <CommitRef {...PART} commit={COMMIT} />
-      <CommitRef {...PART} commit={COMMIT} link={false} />
+      <CommitRef {...PART} branch="main" commit={COMMIT} />
+      <CommitRef {...PART} branch="main" commit={COMMIT} link={false} />
       <BranchRef {...PART} branch="feature/add-docs" />
       <BranchRef {...PART} branch="main" />
       <BranchRef {...PART} branch="feature/add-a-very-long-branch-name-that-describes-the-whole-change" />

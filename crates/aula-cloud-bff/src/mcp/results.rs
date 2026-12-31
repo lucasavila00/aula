@@ -28,7 +28,9 @@ impl Server {
         if newest.is_some_and(|newest| newest.commit == *commit || newest.source == *commit) {
             return Ok(Some(format!("For the videos or the errors, call project with {path}.")));
         }
-        let draft = self.store.draft_at(&project.id, commit).await?;
+        // Each draft with this commit shows this build. One that a person can still publish comes first.
+        let drafts = self.store.drafts_at(&project.id, commit).await?;
+        let draft = drafts.iter().find(|draft| draft.is_open()).or(drafts.first());
         Ok(draft.map(|draft| call_draft(&path, &draft.branch)))
     }
 

@@ -679,8 +679,8 @@ const rowOf = (draft: StoryDraft, commit: StoryCommit, run: Run, n: number): Run
   id: taskOf(commit.hash),
   detail: commit.subject,
   href: cloudApp.href({
-    to: "/{org}/projects/{address}/commit/{commit}",
-    params: { org: "acme", address: ADDRESS, commit: commit.hash },
+    to: "/{org}/projects/{address}/commits/{...branch}/{commit}",
+    params: { org: "acme", address: ADDRESS, branch: draft.branch, commit: commit.hash },
   }),
   branch: draft.branch,
   state: run.state,
@@ -738,8 +738,8 @@ const otherRow = (branch: string, hash: string, at: string, subject: string): Ru
   address: "team-onboarding",
   projectName: "Team onboarding",
   href: cloudApp.href({
-    to: "/{org}/projects/{address}/commit/{commit}",
-    params: { org: "acme", address: "team-onboarding", commit: hash },
+    to: "/{org}/projects/{address}/commits/{...branch}/{commit}",
+    params: { org: "acme", address: "team-onboarding", branch, commit: hash },
   }),
 });
 const OTHER_ROWS = [

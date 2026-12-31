@@ -64,6 +64,13 @@ struct Print {
     n: i64,
 }
 
+#[derive(Deserialize, Serialize)]
+struct Step {
+    kitchen: String,
+    recipe: String,
+    step: i64,
+}
+
 #[derive(Serialize)]
 struct ErrorProps {
     status: u16,
@@ -85,6 +92,9 @@ impl Props for HomeProps {
 }
 impl Props for Recipe {
     const COMPONENT: &str = "Recipe";
+}
+impl Props for Step {
+    const COMPONENT: &str = "Step";
 }
 impl Props for ReviewsProps {
     const COMPONENT: &str = "Reviews";
@@ -167,6 +177,7 @@ fn name_of<T>() -> &'static str {
 aula_inertia::routes! {
     scope who: Person, cache: Nobody {
         page "/" => HOME() -> HomeProps;
+        page "/kitchens/{kitchen}/recipes/{...recipe}/{step}" => STEP(path: Step) -> Step;
         page "/kitchens/{kitchen}/recipes/{...recipe}" => RECIPE(path: Recipe) -> Recipe;
         page "/kitchens/{kitchen}/reviews/{...recipe}" => REVIEWS(path: Recipe, query: ReviewsSearch) -> ReviewsProps;
         page "/kitchens/{kitchen}/prints/{edition}/{kind}/{n}" => PRINT(path: Print) -> Print;
@@ -237,6 +248,10 @@ async fn home(_: Server, _: String, _: Request, (): (), (): ()) -> Result<HomePr
 }
 
 async fn recipe(_: Server, _: String, _: Request, path: Recipe, (): ()) -> Result<Recipe, Reply> {
+    Ok(path)
+}
+
+async fn step(_: Server, _: String, _: Request, path: Step, (): ()) -> Result<Step, Reply> {
     Ok(path)
 }
 
@@ -350,6 +365,7 @@ const HEADERS: [&str; 7] =
 async fn each_request_gets_its_answer() {
     let handlers = Handlers {
         HOME: page_handler(home),
+        STEP: page_handler(step),
         RECIPE: page_handler(recipe),
         REVIEWS: page_handler(reviews),
         PRINT: page_handler(print),
@@ -409,6 +425,7 @@ fn a_table_has_the_data_of_its_rows() {
     });
     let expected = [
         "HOME Page Person GET,HEAD",
+        "STEP Page Person GET,HEAD",
         "RECIPE Page Person GET,HEAD",
         "REVIEWS Page Person GET,HEAD",
         "PRINT Page Person GET,HEAD",
@@ -432,6 +449,7 @@ fn a_table_has_the_data_of_its_rows() {
     declare_actions(&mut client);
     let expected = [
         "/ Home () ()",
+        "/kitchens/{kitchen}/recipes/{...recipe}/{step} Step Step ()",
         "/kitchens/{kitchen}/recipes/{...recipe} Recipe Recipe ()",
         "/kitchens/{kitchen}/reviews/{...recipe} Reviews Recipe ReviewsSearch",
         "/kitchens/{kitchen}/prints/{edition}/{kind}/{n} Print Print ()",

@@ -1,21 +1,10 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT branch, \"commit\" AS \"commit: CommitColumn\", subject FROM builds WHERE task = $1",
+  "query": "SELECT \"commit\" AS \"commit: CommitColumn\", subject FROM builds WHERE task = $1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "branch",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "builds",
-            "name": "branch"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "commit: CommitColumn",
         "type_info": "Text",
         "origin": {
@@ -26,7 +15,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 1,
         "name": "subject",
         "type_info": "Text",
         "origin": {
@@ -44,9 +33,8 @@
     },
     "nullable": [
       false,
-      false,
       false
     ]
   },
-  "hash": "414426c20169de7e501d4c699846d7126bdeaebbc94cf608dbc64ffb934e7cab"
+  "hash": "6c5d10581dbbfb65b96ed5e85b9aa1118218ce9d2e603dbc4955973cacb736d0"
 }

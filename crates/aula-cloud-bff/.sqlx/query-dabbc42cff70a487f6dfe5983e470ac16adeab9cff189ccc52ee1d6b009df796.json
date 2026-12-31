@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task) AS \"version!\",\n                 builds.\"commit\", branch, subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) WHERE project = $1 AND runs.id = $2",
+  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 names.name AS \"version!\", builds.\"commit\" AS \"commit: CommitColumn\", names.branch AS \"branch!\", subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id)\n                 JOIN build_names AS names ON names.build = builds.task WHERE tasks.id = ANY($1) ORDER BY runs.id DESC",
   "describe": {
     "columns": [
       {
@@ -95,11 +95,16 @@
         "ordinal": 8,
         "name": "version!",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "build_names",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 9,
-        "name": "commit",
+        "name": "commit: CommitColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -110,11 +115,11 @@
       },
       {
         "ordinal": 10,
-        "name": "branch",
+        "name": "branch!",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "build_names",
             "name": "branch"
           }
         }
@@ -261,8 +266,7 @@
     ],
     "parameters": {
       "Left": [
-        "Text",
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
@@ -274,9 +278,9 @@
       false,
       false,
       false,
-      null,
+      true,
       false,
-      false,
+      true,
       false,
       false,
       null,
@@ -293,5 +297,5 @@
       null
     ]
   },
-  "hash": "12a9b70ec4900ff081c6130c6955a4cfa8e6fecd60e7bb4f79c0dc6306ca4421"
+  "hash": "dabbc42cff70a487f6dfe5983e470ac16adeab9cff189ccc52ee1d6b009df796"
 }
