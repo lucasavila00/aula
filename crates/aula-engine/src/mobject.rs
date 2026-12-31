@@ -1021,7 +1021,7 @@ fn not_a_number(l: &str) -> Diagnostic {
 pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<MobjectHandle, Diagnostic> {
     let l = "DecimalNumber";
     let number = aula_mobject::numbers::Number {
-        value: value,
+        value,
         num_decimal_places: o.num_decimal_places as usize,
         include_sign: o.include_sign,
         group_with_commas: o.group_with_commas,
@@ -1082,7 +1082,7 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagno
         label_direction,
         line_to_number_buff: o.line_to_number_buff.unwrap_or(MED_SMALL_BUFF),
         num_decimal_places: o.num_decimal_places as usize,
-        numbers_to_exclude: numbers_to_exclude,
+        numbers_to_exclude,
         numbers_to_include: o.numbers_to_include,
     })
     .map_err(|e| match e {

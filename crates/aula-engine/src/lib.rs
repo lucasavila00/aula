@@ -1347,7 +1347,7 @@ impl Guest for Component {
         let radii = &radii.unwrap_or_else(|| vec![0.5]);
         let ps = aula_mobject::shapes::round_corners(
             &m,
-            &radii,
+            radii,
             evenly_distribute_anchors.unwrap_or(false),
             count(
                 "Polygram.roundCorners",
