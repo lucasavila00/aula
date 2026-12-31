@@ -29,7 +29,7 @@
 //! | The AI | Accuser | Defender |
 //! | --- | --- | --- |
 //! | Claude | Sonnet | Opus |
-//! | GLM | GLM 5.3 Flash | GLM 5.4 |
+//! | GLM | GLM 5.3 | GLM 5.4 |
 //!
 //! **A broken place is a bug, and the agent that started the run corrects it.** It does not send the places to a person, and
 //! does not ask what to do: [`fixer.md`](prompts/fixer.md).
