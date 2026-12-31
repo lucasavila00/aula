@@ -779,7 +779,7 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
   if (reverseRateFunction === false) {
     return engineAnimation(
       Animation,
-      engine().uncreate(raw(mobject), false),
+      engine().create(raw(mobject)),
       mobject,
       { ...rest, remover: rest.remover ?? true },
       {
@@ -787,7 +787,7 @@ export function Uncreate(mobject: Mobject, opts: AnimationOptions = {}): Animati
       },
     );
   }
-  const a = engineAnimation(Animation, engine().uncreate(raw(mobject), reverseRateFunction), mobject, rest, {
+  const a = engineAnimation(Animation, engine().uncreate(raw(mobject)), mobject, rest, {
     lagRatio: 1,
     remover: true,
   });

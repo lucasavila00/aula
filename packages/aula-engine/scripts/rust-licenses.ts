@@ -10,16 +10,16 @@
 // V8 that its library has, at the commits of its submodules; the crates of github.com/oxc-project
 // and github.com/Nugine/simd), for that one version, so a new version stops the build until
 // someone checks its license again. Any other crate with no license file stops the build.
-// - engine-build.ts writes the file (`writeRustLicenses`) next to the engine component, so it
+// - engine-build.ts writes the file of the wasm (`writeRustLicenses`) next to the engine component, so it
 //   always matches the wasm; the player copies it.
-// - program-licenses.ts of aula-cli writes the file of the program into its release archive.
+// - `pnpm --filter aula-engine rust-licenses <crate> <target> <file>` writes the file of the aula program: the crates that
+//   <crate> compiles for <target>. <file> is an absolute path. program-licenses.ts of aula-cli runs it for a release.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The name of the file, in the engine's generated folder and in dist/licenses/. */
-export const RUST_LICENSES_FILE = "rust-crates-LICENSES.txt";
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** A binary that aula ships, or several: their crates, and the target of cargo. */
 interface Shipped {
@@ -75,9 +75,9 @@ function isMetadata(value: unknown): value is Metadata {
 }
 
 /** The third-party crates compiled into `shipped`, sorted by name and version. */
-function shippedCrates(root: string, { roots, target }: Shipped): Crate[] {
+function shippedCrates({ roots, target }: Shipped): Crate[] {
   const json = execFileSync("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", target], {
-    cwd: root,
+    cwd: ROOT,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
   });
@@ -160,8 +160,8 @@ const RULE = "=".repeat(80);
 const header = (crate: { name: string; version: string }): string => `Crate: ${crate.name} ${crate.version}`;
 
 /** Writes the license file of the crates compiled into `shipped` to `path`. */
-export function writeRustLicenses(root: string, path: string, shipped: Shipped): void {
-  const crates = shippedCrates(root, shipped);
+export function writeRustLicenses(path: string, shipped: Shipped): void {
+  const crates = shippedCrates(shipped);
   const missing: string[] = [];
   const entries = crates.map((crate) => {
     const top = `${RULE}\n${header(crate)}\nLicense: ${crate.license}\n${RULE}\n\n`;
@@ -182,4 +182,17 @@ export function writeRustLicenses(root: string, path: string, shipped: Shipped):
     throw new Error(`These crates have no license file in their source: ${missing.join(", ")}`);
   }
   writeFileSync(path, shipped.intro + entries.join("\n"));
+}
+
+if (import.meta.main) {
+  const [crate, target, file] = process.argv.slice(2);
+  if (crate == null || target == null || file == null) {
+    throw new Error("usage: rust-licenses.ts <crate> <target> <file>");
+  }
+  writeRustLicenses(file, {
+    roots: [crate],
+    target,
+    intro:
+      "The Rust crates compiled into the aula program, each with its license and the license files of its source.\n\n",
+  });
 }

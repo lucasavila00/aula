@@ -61,7 +61,7 @@ const animated = (kind: number) => kind === KIND.TRANSFORM || kind === KIND.MORP
 function partEnds(scene: SceneFile): number[] {
   // The circle: of the layers that an animation draws, the one that shows last.
   const circle = readScene(tested, scene)
-    .layers.filter((l) => l.segments.some((s) => animated(s.kind)))
+    .filter((l) => l.segments.some((s) => animated(s.kind)))
     .reduce<SceneLayer | undefined | null>((last, l) => (last == null || l.start > last.start ? l : last), undefined);
   if (circle == null) throw new Error("no layer grows");
   const grows = circle.segments.findIndex((s) => animated(s.kind));
@@ -356,7 +356,7 @@ test("an updater that becomes a group of the same shape moves its dot during a m
   expect(run.diagnostics).toEqual([]);
   // `become` keeps the dot of the holder (#901 step 5): one layer (not one for each frame), whose
   // place moves through the move.
-  const { layers } = readScene(tested, run.value?.scene ?? { bytes: new Uint8Array(), pictures: [] });
+  const layers = readScene(tested, run.value?.scene ?? { bytes: new Uint8Array(), pictures: [] });
   const dots = layers.filter(
     (l) => (l.flags & LAYER.FIXED_IN_FRAME) === 0 && l.segments.some((s) => s.kind === KIND.KEYS),
   );

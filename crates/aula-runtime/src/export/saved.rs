@@ -36,8 +36,6 @@ pub fn saved_video(times: &VideoTimes, frames: &[usize], fps: u32) -> CaptionedV
         let blocks = saved.captions.iter().map(|block| Block {
             start: time(block.start),
             end: time(block.end),
-            from: chapter.frame(&clock, time(block.start)),
-            to: chapter.frame(&clock, time(block.end)),
             lines: block.lines.clone(),
             shape: block.shape.clone(),
             words: block.words.iter().map(|w| (w.text.clone(), w.start.map(time))).collect(),

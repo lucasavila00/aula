@@ -1,6 +1,6 @@
 // The aula engine as a WebAssembly component: shapes, animations, the narration clock
 // (`chapter`), the scene recording and the pure text rules. The TypeScript layer
-// (packages/aula/engine/) gives these Manim CE's names and option objects; here an
+// (packages/aula/src/) gives these Manim CE's names and option objects; here an
 // `option<...>` argument is absent for the Manim default, and every other argument is
 // required. Every call that can fail returns `result<_, diagnostic>`.
 package aula:engine;
@@ -218,19 +218,8 @@ interface engine {
     bounds: func() -> option<tuple<point, point>>;
     /// The call of the author is `Mobject.getCriticalPoint`.
     critical: func(direction: point) -> result<point, diagnostic>;
-    center: func() -> point;
-    left-point: func() -> point;
-    right-point: func() -> point;
-    top-point: func() -> point;
-    bottom-point: func() -> point;
-    x: func() -> f64;
-    y: func() -> f64;
     width: func() -> f64;
     height: func() -> f64;
-    left: func() -> f64;
-    right: func() -> f64;
-    top: func() -> f64;
-    bottom: func() -> f64;
     start: func() -> result<point, diagnostic>;
     end: func() -> result<point, diagnostic>;
     /// The first and the last control point of the own path; none with no points.
@@ -244,7 +233,6 @@ interface engine {
     point-from-proportion: func(alpha: f64) -> result<point, diagnostic>;
     apply-points: func(f: u32) -> result<_, diagnostic>;
     shift: func(vector: point) -> result<_, diagnostic>;
-    scale: func(scale-factor: f64) -> result<_, diagnostic>;
     /// The call of the author is `Mobject.scale`.
     scale-about: func(scale-factor: f64, about-point: point) -> result<_, diagnostic>;
     /// The call of the author is `Mobject.scale`.
@@ -254,10 +242,8 @@ interface engine {
     stretch-to-fit-width: func(width: f64, about-edge: point) -> result<_, diagnostic>;
     scale-to-fit-width: func(width: f64) -> result<_, diagnostic>;
     scale-to-fit-height: func(height: f64) -> result<_, diagnostic>;
-    rotate: func(angle: f64) -> result<_, diagnostic>;
     /// The call of the author is `Mobject.rotate`.
     rotate-about: func(angle: f64, about-point: point) -> result<_, diagnostic>;
-    move-to: func(point-or-mobject: point) -> result<_, diagnostic>;
     to-corner: func(corner: point, buff: f64) -> result<_, diagnostic>;
     to-edge: func(edge: point, buff: f64) -> result<_, diagnostic>;
     align-to: func(other: borrow<mobject-handle>, direction: point) -> result<_, diagnostic>;
@@ -1089,9 +1075,8 @@ interface engine {
   /// `fade-transform` member by member, as one animation.
   fade-transform-pieces: func(a: borrow<mobject-handle>, b: borrow<mobject-handle>, stretch: option<bool>, dim-to-match: option<u32>) -> result<animation-handle, diagnostic>;
   create: func(m: borrow<mobject-handle>) -> animation-handle;
-  /// `reverse-rate-function`: the rate runs backwards: true by default. With false, the
-  /// animation is `create`.
-  uncreate: func(m: borrow<mobject-handle>, reverse-rate-function: option<bool>) -> animation-handle;
+  /// `create` with the rate backwards. It removes `m` at the end.
+  uncreate: func(m: borrow<mobject-handle>) -> animation-handle;
   /// `reverse`: the last part first, and `m` is removed at the end. False by default.
   write: func(m: borrow<mobject-handle>, reverse: option<bool>) -> animation-handle;
   /// Manim `Unwrite(m, reverse)`: `write` with the rate function backwards, then removed.
@@ -1299,8 +1284,6 @@ interface engine {
   /// `asset-missing` when it is not there (no `size`), else `asset-file` when its `size` in bytes is
   /// over the limit of `used`, else none. With no place: the host puts it at the line of the use.
   check-file: func(used: string, path: string, size: option<u64>) -> option<diagnostic>;
-  /// A time of a chapter or of a video: its audio sample, and its seconds. Rust makes `seconds`.
-  record time { sample: u32, seconds: f64 }
   /// A piece of the speech of a cue: `samples` samples from sample `from` of the speech go at
   /// sample `at` of the chapter.
   record piece { %from: u32, at: u32, samples: u32 }
@@ -1343,7 +1326,7 @@ interface engine {
   /// next move starts, or before the last picture of the chapter fades out), `E<line>` of an `embed` (the first frame of its clip) or `title` of the
   /// title card (its card frame). `cue` is the local cue (0 the heading, n paragraph n), `frame`
   /// the frame of the chapter's scene.
-  record still { name: string, cue: u32, place: option<location>, note: string, frame: u32, embed: option<still-embed> }
+  record still { name: string, cue: u32, note: string, frame: u32, embed: option<still-embed> }
   /// One paragraph of a chapter: its frames `[from, to)` (from its cue, or from its first move
   /// when a lead starts it earlier, to the start of the next paragraph or the end of the
   /// chapter), the frame of its still (the last frame that shows only its completed picture,
@@ -1351,33 +1334,6 @@ interface engine {
   /// its alt text (the notes of its moves) and whether it has an `embed`. A paragraph past the
   /// narrated ones has the window and the still of the last narrated one.
   record paragraph-view { window: tuple<u32, u32>, still: u32, alt: string, has-embed: bool }
-  /// The speech of one cue in the video: from its first to its last sample.
-  record video-cue { start: time, end: time }
-  /// A clip in the video.
-  record video-clip { path: string, image: option<string>, kind: embed-kind, start: time, end: time }
-  /// A written word of a caption block, and the start of its speech (none in an estimate: it
-  /// has no word times).
-  record caption-word { text: string, start: option<time> }
-  /// A caption block: its start and end, the video frames of its chapter that show it
-  /// (`from` to `to`, indices of `video-chapter.frames`), its one or two lines that fit the
-  /// caption box in the house font, and its words. A block ends at the end of a sentence or
-  /// before a word that would not fit. `shape` is what a player draws it from: the places of the
-  /// glyphs of its lines, in the numbers that crates/aula-caption writes and reads.
-  record caption-block { start: time, end: time, %from: u32, to: u32, lines: list<string>, words: list<caption-word>, shape: list<s32> }
-  /// One chapter of the video: where it starts and ends, the frame of its scene for each video
-  /// frame (empty for an estimate), its cues, its clips and its caption blocks.
-  record video-chapter {
-    start: time,
-    end: time,
-    frames: list<u32>,
-    cues: list<video-cue>,
-    clips: list<video-clip>,
-    captions: list<caption-block>,
-  }
-  /// The timeline of a video: the rate of its samples, its end, its chapters, and the outlines of
-  /// the glyphs of its captions, each one time, in the numbers that crates/aula-caption writes and reads.
-  record timed-video { sample-rate: f64, end: time, chapters: list<video-chapter>, outlines: list<s32> }
-
   /// One narration chapter being built: the items of the chapter format.
   resource chapter-handle {
     /// The text pass of chapter `chapter` of `count`: no move, no narration, no frames, no checks.
@@ -1520,33 +1476,22 @@ interface engine {
   /// The file `bytes` of a picture of a scene. Its `name` is its SHA-256 in lowercase hexadecimal.
   record scene-picture { name: string, bytes: list<u8> }
   /// One key shape of a segment of a scene: its progress in the segment (0 to 1), true when the
-  /// shape changes in one step after it, its outline, the place (`x`, `y`) of the first point of the
-  /// outline, and its paint (as that of the segment).
-  record scene-key { at: f64, step: bool, outline: u32, x: f32, y: f32, paint: list<f32> }
+  /// shape changes in one step after it, the place (`x`, `y`) of the first point of its outline, and
+  /// its paint (as that of the segment).
+  record scene-key { at: f64, step: bool, x: f32, y: f32, paint: list<f32> }
   /// One segment of a layer of a scene: it draws the layer after the second `from` (the first one
-  /// also before it). `kind` is its kind and `data` the word where its data starts. `paint` is
-  /// the paint at its start (of a border-fill segment, of the border): the fill red, green, blue
-  /// and opacity, then the stroke red, green, blue, opacity and width. `keys` are the key shapes of
-  /// a segment that code drew.
-  record scene-segment { %from: f64, kind: u32, data: u32, paint: list<f32>, keys: list<scene-key> }
-  /// One layer of a scene, from the bottom: the seconds where it shows (`start` to before
-  /// `stop`), its flags (in screen space 1, picture 2, loop 32), the cap and the join of a shape
-  /// (`cap | join << 8`) or the picture of a picture layer, and its segments in time order.
-  record scene-layer { start: f64, stop: f64, %flags: u32, extra: u32, parent: option<u32>, segments: list<scene-segment> }
-  /// The parts of a scene that its checks and tests read: its layers, its words (its outlines
-  /// and the data of its segments) and the word where each outline starts.
-  record scene-parts { layers: list<scene-layer>, words: list<u32>, outlines: list<u32> }
-  /// The parts of the scene file `scene` (crates/aula-scene), or why it is not a scene of this
-  /// build. It allocates: for checks and tests, not for play.
-  read-scene: func(scene: list<u8>) -> result<scene-parts, diagnostic>;
+  /// also before it). `paint` is the paint at its start (of a border-fill segment, of the border): the
+  /// fill red, green, blue and opacity, then the stroke red, green, blue, opacity and width. `keys` are
+  /// the key shapes of a segment that code drew.
+  record scene-segment { %from: f64, kind: u32, paint: list<f32>, keys: list<scene-key> }
+  /// One layer of a scene: the seconds where it shows (`start` to before `stop`), its flags (in
+  /// screen space 1, picture 2, loop 32) and its segments in time order.
+  record scene-layer { start: f64, stop: f64, %flags: u32, segments: list<scene-segment> }
+  /// The layers of the scene file `scene` (crates/aula-scene), from the bottom, or why it is not a scene
+  /// of this build. For tests: it allocates.
+  read-scene: func(scene: list<u8>) -> result<list<scene-layer>, diagnostic>;
 
   // text rules (pure)
-  /// The timeline of a video of `chapters` at `fps` video frames a second
-  /// (crates/aula-timing/src/timeline.rs): each chapter starts at the sum of the samples before it,
-  /// at the rate of the first chapter, and has the video frames from the frame of its start
-  /// to the frame of the next start. The captions break their lines with the grammar of
-  /// `language`, the language of the narration.
-  video-timeline: func(chapters: list<drawn-timeline>, fps: f64, language: narration-language) -> timed-video;
   /// The estimated narration of each chapter of a video, the title card first, with no narrator: from the
   /// written title and the written texts of the chapters, at the rate of `language`. For the tests.
   estimate-narration: func(language: narration-language, title: string, texts: list<chapter-text>, paragraph-pause: f64, sentence-pause: f64) -> list<narration>;

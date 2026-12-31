@@ -15,21 +15,18 @@
 // (rust-licenses.ts), and the files of the crates that another package reads (built-files.ts).
 // `pnpm build:engine` and the package's `prepare` run it. A published package ships the built
 // components.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copyCrateFiles, ENGINE_WIT } from "./built-files.ts";
+import { CRATE_NOTICES, ENGINE_WIT, GENERATED, HOSTED_LIST, RUST_LICENSES } from "./built-files.ts";
 import { buildCoreModule, cargo, stripNames } from "./core-module-build.ts";
 import { numberArgumentsSource } from "./number-arguments.ts";
-import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
+import { WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-
-/** The folder of the engine component. */
-const ENGINE = fileURLToPath(new URL("../src/generated", import.meta.url));
 
 /** The JSON that the `constants` binary of the engine prints, with the names of the generated file. */
 interface GeneratedConstants {
@@ -93,7 +90,7 @@ const constantText = (value: unknown): string =>
 /** The TypeScript values of the engine's constants, with no import of the engine. */
 function constantsSource(c: GeneratedConstants): string {
   return [
-    "// Written by scripts/engine-build.ts from `constants` of the engine (crates/aula-engine/src/mobject.rs).",
+    "// Written by scripts/engine-build.ts from the program `constants` (crates/aula-engine/src/bin/constants.rs).",
     "// Do not edit: `pnpm build:engine` replaces it. It has no import of the engine.",
     "",
     `export const ORIGIN: [number, number] = ${pointText(c.origin)};`,
@@ -249,10 +246,10 @@ async function buildEngine(): Promise<void> {
     // `process.env.JCO_DEBUG`) on each call into the engine.
     runtimeProfile: "checked",
   });
-  rmSync(ENGINE, { recursive: true, force: true });
+  rmSync(GENERATED, { recursive: true, force: true });
   const interfaces = new Map<string, string>();
   for (const [name, bytes] of Object.entries(files)) {
-    const path = join(ENGINE, name);
+    const path = join(GENERATED, name);
     mkdirSync(dirname(path), { recursive: true });
     // jco writes a top-level `"use components";` for browser telemetry. It has no
     // effect at run time. Bundlers warn that they may drop it, so remove it here.
@@ -269,7 +266,7 @@ async function buildEngine(): Promise<void> {
       writeFileSync(path, name.endsWith(".wasm") ? stripNames(bytes) : bytes);
     }
   }
-  writeFileSync(join(ENGINE, "component-types.ts"), componentTypesSource(interfaces));
+  writeFileSync(join(GENERATED, "component-types.ts"), componentTypesSource(interfaces));
 }
 
 /** What the native program `bin` of the crate `crate` prints. */
@@ -284,14 +281,14 @@ function printed(crate: string, bin: string): string {
  * into the engine's generated folder. */
 function writeConstants(): void {
   const constants: GeneratedConstants = JSON.parse(printed("aula-engine", "constants"));
-  writeFileSync(join(ENGINE, "constants.ts"), constantsSource(constants));
+  writeFileSync(join(GENERATED, "constants.ts"), constantsSource(constants));
 }
 
 /** Writes the Rust types that TypeScript also uses, and the validators of those of this package. */
 function writeTypes(): void {
-  writeFileSync(join(ENGINE, "site.ts"), printed("aula-site", "typescript"));
-  writeFileSync(join(ENGINE, "narration.ts"), printed("aula-narration", "narration-types"));
-  writeFileSync(join(ENGINE, "check.ts"), printed("aula-check", "check-types"));
+  writeFileSync(join(GENERATED, "site.ts"), printed("aula-site", "typescript"));
+  writeFileSync(join(GENERATED, "narration.ts"), printed("aula-narration", "narration-types"));
+  writeFileSync(join(GENERATED, "check.ts"), printed("aula-check", "check-types"));
   const beff = spawnSync(join(ROOT, "node_modules/.bin/beff"), ["-p", "beff.json"], {
     cwd: join(ROOT, "packages/aula-engine"),
     stdio: "inherit",
@@ -299,13 +296,31 @@ function writeTypes(): void {
   if (beff.status !== 0) throw new Error("beff could not make the validators of aula-engine (see the errors above)");
 }
 
+/** Copies the files of the crates that another package reads. */
+function copyCrateFiles(): void {
+  const args = ["metadata", "--format-version", "1", "--locked", "--no-deps"];
+  const { packages }: { packages: { name: string; manifest_path: string }[] } = JSON.parse(
+    execFileSync("cargo", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }),
+  );
+  const folders = new Map(packages.map((crate) => [crate.name, dirname(crate.manifest_path)]));
+  const copy = (crate: string, file: string, to: string): void => {
+    const folder = folders.get(crate);
+    if (folder == null) throw new Error(`the workspace has no crate ${crate}`);
+    copyFileSync(join(folder, file), to);
+  };
+  mkdirSync(join(GENERATED, "notices"), { recursive: true });
+  for (const [name, crate, file] of CRATE_NOTICES) copy(crate, file, join(GENERATED, "notices", name));
+  copy("aula-cdn", "hosted.tsv", HOSTED_LIST);
+  copy("aula-engine", "wit/engine.wit", ENGINE_WIT);
+}
+
 writeSccacheConfig(ROOT, process.env);
 await buildEngine();
 writeConstants();
 writeTypes();
 // After the engine, which clears the folder.
-buildCoreModule({ crate: "aula-sampler", file: "sampler", type: "SamplerExports" }, ENGINE);
+buildCoreModule({ crate: "aula-sampler", file: "sampler", type: "SamplerExports" }, GENERATED);
 // The licenses of the Rust crates in the wasm files, that of @beff/aula-voice too (rust-licenses.ts).
-writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);
-copyCrateFiles(ROOT);
-writeFileSync(join(ENGINE, "number-arguments.ts"), numberArgumentsSource(readFileSync(ENGINE_WIT, "utf8")));
+writeRustLicenses(RUST_LICENSES, WASM);
+copyCrateFiles();
+writeFileSync(join(GENERATED, "number-arguments.ts"), numberArgumentsSource(readFileSync(ENGINE_WIT, "utf8")));

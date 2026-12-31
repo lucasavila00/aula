@@ -1,17 +1,8 @@
 // aula-engine: the TypeScript side of the engine component: `engineClient`, the run of a chapter on the
 // engine (stack frames, the host, diagnostics), the sampler, the assets, the errors, the text rules
 // of the engine, the lexicon and the voice ids. `@beff/aula` builds the authoring API on it.
-export {
-  ASSET_EXTENSIONS,
-  takesFile,
-  assetName,
-  fileAsset,
-  isAsset,
-  notAsset,
-  ownModule,
-  resolveAsset,
-} from "./asset.ts";
-export { captionAt } from "./caption.ts";
+export { ASSET_EXTENSIONS, assetName, fileAsset, isAsset, notAsset, ownModule, resolveAsset } from "./asset.ts";
+export { type CaptionBlock, captionAt } from "./caption.ts";
 export { diagnosticsOf } from "./diagnostics.ts";
 export { AulaError, Problems, fault, isDiagnostic, placeOf } from "./errors.ts";
 export { PAGE_DATA_ID } from "./site.ts";
@@ -77,7 +68,6 @@ export type {
   CameraEffectChange,
   CameraFact,
   CapStyle,
-  CaptionBlock,
   ChapterHandle,
   FinishedChapter,
   ChapterText,
@@ -112,12 +102,9 @@ export type {
   TextFact,
   TextRole,
   TextSlant,
-  Time,
   TimedMove,
   TimedParagraph,
-  TimedVideo,
   TrackerHandle,
-  VideoChapter,
 } from "./generated/component-types.ts";
 export type { Lexicon, Reading } from "./lexicon.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
@@ -153,6 +140,6 @@ export type {
   ViewName,
 } from "./generated/site.ts";
 export type { ChapterResult, ClipSource, Host, MediaSource, StackFrame } from "./run.ts";
-export type { VideoPiece } from "./saved-video.ts";
+export type { Time, VideoPiece } from "./saved-video.ts";
 export type { Behind, FrameCommands, SceneInfo, TextureLevel } from "./sampler.ts";
 export type { TexCapability, TexClient } from "./tex.ts";

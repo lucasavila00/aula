@@ -5,17 +5,16 @@
 //   same engine and data (packages/aula-player/vite.ts);
 // - `npm-packages-LICENSES.txt`: the npm packages of the commands;
 // - `typescript-LICENSE.txt` and `typescript-NOTICE.txt`: the native TypeScript next to the program;
-// - `rust-program-LICENSES.txt`: the Rust crates of the program, V8 with its parts too (rust-licenses.ts);
+// - `rust-program-LICENSES.txt`: the Rust crates of the program, V8 with its parts too (rust-licenses.ts of aula-engine);
 // - `rust-std-COPYRIGHT.html`: the standard library of Rust, from the toolchain;
 // - `musl-COPYRIGHT.txt`: the C library, on Linux. On macOS it is that of the system.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { inlinedPackages } from "aula-ui/npm-licenses";
-import { writeRustLicenses } from "aula-engine/rust-licenses";
 
 import { bundleBare, RELEASE } from "./build-bare.ts";
 import { typescriptPackage } from "./typescript.ts";
@@ -44,12 +43,8 @@ writeFileSync(
 cpSync(join(typescriptPackage(system), "LICENSE"), join(out, "typescript-LICENSE.txt"));
 cpSync(join(typescriptPackage(system), "NOTICE.txt"), join(out, "typescript-NOTICE.txt"));
 
-writeRustLicenses(root, join(out, "rust-program-LICENSES.txt"), {
-  roots: ["aula-cli"],
-  target,
-  intro:
-    "The Rust crates compiled into the aula program, each with its license and the license files of its source.\n\n",
-});
+const rust = ["rust-licenses", "aula-cli", target, resolve(out, "rust-program-LICENSES.txt")];
+execFileSync("pnpm", ["--silent", "--filter", "aula-engine", ...rust], { cwd: root, stdio: "inherit" });
 const toolchain = execFileSync("rustc", ["--print", "sysroot"], { cwd: root, encoding: "utf8" }).trim();
 cpSync(join(toolchain, "share/doc/rust/COPYRIGHT-library.html"), join(out, "rust-std-COPYRIGHT.html"));
 if (target.endsWith("-musl")) {

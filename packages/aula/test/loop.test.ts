@@ -14,7 +14,6 @@ import {
   FRAME_WIDTH,
   type FrameCommands,
   fileAsset,
-  getEngine,
   getSamplerMemoized,
   type Host,
   readScene,
@@ -117,7 +116,7 @@ const projectOf = async (
     ],
   });
 
-/** The shapes of each frame of the chapter of `project`, the kinds of the segments of its scene, and its timeline. */
+/** The shapes of each frame of the chapter of `project`, and the kinds of the segments of its scene. */
 async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: Host | null | undefined) {
   const engine = await pageEngine();
   const read = readChapter(project, 1, {});
@@ -125,15 +124,14 @@ async function framesOf(project: Awaited<ReturnType<typeof projectOf>>, host?: H
   const narration = estimateNarration(engine, project, [read.value], 1);
   const run = renderChapter(project, 1, { narration, ...(host == null ? {} : { host }) });
   if (run.value?.scene == null) throw new Error(run.diagnostics.map((d) => d.message).join("\n"));
-  const { timeline } = run.value;
   const file = run.value.scene;
   using sampler = (await getSamplerMemoized(engine)).load(file);
   const { info } = sampler;
   const frames = Array.from({ length: Math.round(info.seconds * FPS) }, (_, k) =>
     shapesOf(sampler.frame(k / FPS, k / FPS, "world"), info),
   );
-  const kinds = readScene(engine, file).layers.flatMap((l) => l.segments.map((s) => s.kind));
-  return { frames, kinds, timeline };
+  const kinds = readScene(engine, file).flatMap((l) => l.segments.map((s) => s.kind));
+  return { frames, kinds };
 }
 
 /** The timeline of a chapter in which no play is. */
@@ -462,22 +460,14 @@ test.each(["breathe", "drift"] as const)(
   },
 );
 
-test("each picture of an export at 30 a second has the loop at the place of its time", async () => {
+test("each second frame has the loop at the place of its time", async () => {
   await using _opened = await videoRun(await pageEngine());
-  const engine = await pageEngine();
-  const { frames, timeline } = await framesOf(
-    await projectOf(still, (s) => {
-      s.add(m.Loop(around(0.7)));
-      s.wait(3);
-    }),
-  );
-  // The frames that `aula export --fps 30` reads of the scene.
-  const { chapters } = getEngine(engine).engine.videoTimeline([timeline], 30, "en");
-  const read = [...(chapters[0]?.frames ?? [])];
-  const shown = read.filter((k) => k < 3 * FPS);
-  expect(shown).toHaveLength(90);
-  for (const [j, k] of shown.entries()) {
-    expect(Math.abs(k - 2 * j)).toBeLessThanOrEqual(1);
+  const frames = await play((s) => {
+    s.add(m.Loop(around(0.7)));
+    s.wait(3);
+  });
+  // An export at 30 frames a second reads these frames of the scene.
+  for (let k = 0; k < 3 * FPS; k += 2) {
     expect(away(one(frames, (k + 1) / FPS, RED), turned((k + 1) / FPS / 0.7))).toBeLessThan(0.002);
   }
 });

@@ -17,12 +17,12 @@
 // bundler drops the function and the import. An import of Node that stays stops this script.
 import { execFileSync } from "node:child_process";
 import { isAscii } from "node:buffer";
-import { cpSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { findPackageJSON } from "node:module";
-import { basename, dirname, join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { wasmFiles } from "aula-engine/built-files";
+import { GENERATED } from "aula-engine/built-files";
 import { build, type Plugin } from "rolldown";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
@@ -126,7 +126,9 @@ async function writeBare(out: string): Promise<void> {
   await bundleBare(join(src, "run.js"));
   writeTypes(join(src, "types"));
   const copy = (from: string, to: string): void => cpSync(from, join(out, to), { recursive: true });
-  for (const file of wasmFiles()) copy(file, join("dist/src/generated", basename(file)));
+  for (const file of readdirSync(GENERATED)) {
+    if (file.endsWith(".wasm")) copy(join(GENERATED, file), join("dist/src/generated", file));
+  }
   const folderOf = (file: string): string => dirname(fileURLToPath(file));
   cpSync(folderOf(import.meta.resolve("@beff/aula-player/site/index.html")), join(out, "dist/web/site"), {
     recursive: true,

@@ -39,6 +39,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has only the exports that the page calls to speak a sentence. The model is in aula-voice-tts, because the native programs speak with it too. How a word sounds is not here: the build saves the phonemes, so the page does not download a second model for them.",
   },
   "crates/aula-caption": {
+    kind: "logic",
     whySeparate:
       "The engine, the page and the `aula` program use it. In aula-script, the module that speaks in the page and the git + build server of aula-cloud would get the shapes and the fonts. In aula-scene, each change of a record or of the tables that write numbers as words would compile the scene and the renderer again, about 10,000 lines that use neither.",
     whyThisBoundary:
@@ -80,6 +81,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the form of a problem, the text of a report, and the text of an error with its causes. Which problem it is, and its fix, is in the crate that finds it, because only that crate knows what is right. It knows no JavaScript and no command.",
   },
   "crates/aula-engine": {
+    kind: "logic",
     whySeparate:
       "It is the WebAssembly module that the code of a chapter calls. This code can come from other people, and the module keeps a crash or too much memory inside. In aula-runtime, it would be native code with no such layer. In a crate that it uses, the page would get the whole API of the chapters.",
     whyThisBoundary:
@@ -233,8 +235,9 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the types that the Rust crate of the same name writes at `pnpm install`, and the readers that refuse a wrong record. It also has `Either`, the type of a failure as a value, as an entry of its own: the web app and the packages of the engine all need it. The types of the engine are not here: aula-engine has them, because the web app of aula-cloud must not depend on the engine.",
   },
   "packages/aula-engine": {
+    kind: "logic",
     whySeparate:
-      "The player and the commands load the WebAssembly modules from it, and the player must not get the API of the chapters. In @beff/aula, the fixtures could also import these private entries: they would work in this repository and fail for a user, because the npm package does not have them.",
+      "The player and the commands load the WebAssembly modules from it, and the player must not get the API of the chapters. In @beff/aula, each page that plays a video would depend on the names, the defaults and the options that only an author calls.",
     whyThisBoundary:
       "It has the modules that `pnpm install` builds from Rust, their types, and the code that loads and calls them. The names and the defaults that an author sees are in @beff/aula, because the player plays a video with no code of its author.",
   },

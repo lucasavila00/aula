@@ -336,8 +336,8 @@ pub fn export_plan(all: &CaptionedVideo, options: &ExportOptions<'_>) -> ExportP
                             height,
                         );
                         ExportCaption {
-                            from: block.from as usize,
-                            to: block.to as usize,
+                            from: chapter.frame(&video.clock, block.start) as usize,
+                            to: chapter.frame(&video.clock, block.end) as usize,
                             commands: drawn.commands,
                             geometry: drawn.geometry,
                         }
@@ -470,8 +470,6 @@ mod tests {
         Block {
             start: time(0.0),
             end: time(1.5),
-            from: 0,
-            to: 89,
             lines: vec!["Hello there".into()],
             // One line of one word with one glyph.
             shape: vec![1, 1, 1500, 0, 0, 1, 0, 0, 0],
@@ -529,7 +527,7 @@ mod tests {
         let steps = plan(&video(vec![]), Some(Captions::Picture));
         let captions = &steps.chapters[0].1.captions;
         assert_eq!(captions.len(), 1);
-        assert_eq!((captions[0].from, captions[0].to), (0, 89));
+        assert_eq!((captions[0].from, captions[0].to), (0, 90));
         assert!(!captions[0].commands.is_empty());
         assert!(!steps.ffmpeg.join(" ").contains("mov_text"));
     }

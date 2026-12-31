@@ -53,7 +53,7 @@ test("the card fades out before the first word, and a logo in screen space stays
   expect(drawn.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   if (drawn.value?.scene == null) throw new Error("the chapter did not draw");
   expect(new Set(found)).toEqual(new Set([0]));
-  const { layers } = readScene(tested, drawn.value.scene);
+  const layers = readScene(tested, drawn.value.scene);
   const logo = layers.filter((layer) => (layer.flags & LAYER.FIXED_IN_FRAME) !== 0);
   expect(logo).toHaveLength(1);
   const end = Math.max(...layers.map((layer) => layer.stop));

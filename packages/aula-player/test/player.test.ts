@@ -84,8 +84,6 @@ const videoBlocks = (blocks: readonly LocalBlock[], start: number): CaptionBlock
   blocks.map((b) => ({
     start: videoTime(start + b.start),
     end: videoTime(start + b.end),
-    from: Math.round(b.start * 60),
-    to: Math.round(b.end * 60),
     lines: b.lines,
     shape: new Int32Array(),
     words: b.words.map((w) => ({ text: w.text, start: videoTime(start + w.start) })),

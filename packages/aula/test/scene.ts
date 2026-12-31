@@ -157,7 +157,7 @@ export async function sceneOf(
     last = seen;
     lights.push(lightAt(stored.frame(k / FPS, k / FPS, "world")));
   }
-  const segments = readScene(engine, file).layers.flatMap((l) => l.segments);
+  const segments = readScene(engine, file).flatMap((l) => l.segments);
   const kinds = Object.entries(KIND).flatMap(([name, kind]) => (segments.some((s) => s.kind === kind) ? [name] : []));
   return {
     kinds,

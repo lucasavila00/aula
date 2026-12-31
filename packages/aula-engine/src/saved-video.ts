@@ -4,9 +4,14 @@
 
 import { problemOf, stage } from "./core-module.ts";
 import { fault } from "./errors.ts";
-import type { Time } from "./generated/interfaces/aula-engine-engine.js";
 import type { BedMix } from "./generated/site.ts";
 import type { SamplerExports } from "./generated/sampler-exports.ts";
+
+/** A time of the video: its audio sample, and its seconds. Rust makes `seconds`. */
+export interface Time {
+  sample: number;
+  seconds: number;
+}
 
 /** A sentence that the voice speaks: its place in the video, and its tokens followed by the frames of each one. */
 export interface SpokenSentence {

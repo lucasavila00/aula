@@ -1,7 +1,6 @@
-//! The `mobject` and `value-tracker` resources, text, `always-redraw`, the arrow options
-//! and the constants.
+//! The `mobject` and `value-tracker` resources, text, `always-redraw` and the
+//! arrow options.
 
-use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_FONT_SIZE, MED_SMALL_BUFF};
 use aula_mobject::geometry::js_number;
 use aula_mobject::graphing::NumberLineError;
@@ -290,92 +289,6 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
     })
 }
 
-/// Directions, frame size and the engine's colours, and the numbers of the scene format, as the
-/// JSON object that the build of the TypeScript package writes as `src/generated/constants.ts`
-/// (`cargo run --bin constants`).
-pub fn constants() -> serde_json::Value {
-    use aula_media::FileUse;
-    use aula_mobject::color::PURE_YELLOW;
-    use aula_mobject::defaults;
-    use aula_mobject::{
-        DL, DOWN, DR, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, PIXEL_WIDTH, RIGHT, UL,
-        UP, UR,
-    };
-    use aula_scene::binary::{FIXED_IN_FRAME, LOOP, PICTURE as LAYER_PICTURE, kind};
-    use aula_scene::sample::op;
-    use serde_json::json;
-    json!({
-        "origin": point(ORIGIN),
-        "up": point(UP),
-        "down": point(DOWN),
-        "left": point(LEFT),
-        "right": point(RIGHT),
-        "ul": point(UL),
-        "ur": point(UR),
-        "dl": point(DL),
-        "dr": point(DR),
-        "frameWidth": FRAME_WIDTH,
-        "frameHeight": FRAME_HEIGHT,
-        "noticeBand": NOTICE_BAND,
-        "pixelWidth": PIXEL_WIDTH,
-        "white": hex(WHITE),
-        "black": hex(BLACK),
-        "fps": aula_timing::FPS,
-        "ops": {
-            "clear": op::CLEAR,
-            "fill": op::FILL,
-            "stroke": op::STROKE,
-            "picture": op::PICTURE,
-            "area": op::AREA,
-            "focus": op::FOCUS,
-            "light": op::LIGHT,
-            "clip": op::CLIP,
-            "unclip": op::UNCLIP,
-            "empty": op::EMPTY,
-        },
-        "opWords": {
-            "clear": op::CLEAR_WORDS,
-            "fill": op::FILL_WORDS,
-            "stroke": op::STROKE_WORDS,
-            "picture": op::PICTURE_WORDS,
-            "area": op::AREA_WORDS,
-            "focus": op::FOCUS_WORDS,
-            "light": op::LIGHT_WORDS,
-            "clip": op::CLIP_WORDS,
-            "unclip": op::UNCLIP_WORDS,
-            "empty": op::EMPTY_WORDS,
-        },
-        "kinds": {
-            "hold": kind::HOLD,
-            "transform": kind::TRANSFORM,
-            "morph": kind::MORPH,
-            "keys": kind::KEYS,
-            "partial": kind::PARTIAL,
-            "borderFill": kind::BORDER_FILL,
-            "along": kind::ALONG,
-        },
-        "layers": {
-            "fixedInFrame": FIXED_IN_FRAME,
-            "picture": LAYER_PICTURE,
-            "loop": LOOP,
-        },
-        "named": {
-            "DEFAULT_FONT_SIZE": DEFAULT_FONT_SIZE,
-            "DEFAULT_STROKE_WIDTH": defaults::DEFAULT_STROKE_WIDTH,
-            "DEFAULT_DOT_RADIUS": defaults::DEFAULT_DOT_RADIUS,
-            "DEFAULT_ARROW_TIP_LENGTH": DEFAULT_ARROW_TIP_LENGTH,
-            "SMALL_BUFF": defaults::SMALL_BUFF,
-            "MED_SMALL_BUFF": MED_SMALL_BUFF,
-            "MED_LARGE_BUFF": defaults::MED_LARGE_BUFF,
-            "LARGE_BUFF": defaults::LARGE_BUFF,
-            "PURE_YELLOW": hex(PURE_YELLOW),
-            "FILE_USES": FileUse::ALL.map(|used| {
-                json!({ "use": used.name(), "extensions": used.extensions() })
-            }),
-        },
-    })
-}
-
 macro_rules! label {
     ($name:literal) => {
         concat!("Mobject.", $name)
@@ -491,44 +404,11 @@ impl GuestMobjectHandle for MobjectRes {
     fn critical(&self, d: (f64, f64)) -> Result<(f64, f64), Diagnostic> {
         Ok(point(self.m().critical(xy(d))))
     }
-    fn center(&self) -> (f64, f64) {
-        point(self.m().get_center())
-    }
-    fn left_point(&self) -> (f64, f64) {
-        point(self.m().get_left())
-    }
-    fn right_point(&self) -> (f64, f64) {
-        point(self.m().get_right())
-    }
-    fn top_point(&self) -> (f64, f64) {
-        point(self.m().get_top())
-    }
-    fn bottom_point(&self) -> (f64, f64) {
-        point(self.m().get_bottom())
-    }
-    fn x(&self) -> f64 {
-        self.m().x()
-    }
-    fn y(&self) -> f64 {
-        self.m().y()
-    }
     fn width(&self) -> f64 {
         self.m().width()
     }
     fn height(&self) -> f64 {
         self.m().height()
-    }
-    fn left(&self) -> f64 {
-        self.m().left()
-    }
-    fn right(&self) -> f64 {
-        self.m().right()
-    }
-    fn top(&self) -> f64 {
-        self.m().top()
-    }
-    fn bottom(&self) -> f64 {
-        self.m().bottom()
     }
     fn start(&self) -> Result<(f64, f64), Diagnostic> {
         self.points_of_its_own(label!("getStart"))?;
@@ -579,10 +459,6 @@ impl GuestMobjectHandle for MobjectRes {
         self.m().shift(xy(v));
         Ok(())
     }
-    fn scale(&self, k: f64) -> Result<(), Diagnostic> {
-        self.m().scale(k);
-        Ok(())
-    }
     fn scale_about(&self, k: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
         self.m().scale_about(k, xy(about));
         Ok(())
@@ -619,16 +495,8 @@ impl GuestMobjectHandle for MobjectRes {
         self.m().scale_to_fit_height(h);
         Ok(())
     }
-    fn rotate(&self, angle: f64) -> Result<(), Diagnostic> {
-        self.m().rotate(angle);
-        Ok(())
-    }
     fn rotate_about(&self, angle: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
         self.m().rotate_about(angle, xy(about));
-        Ok(())
-    }
-    fn move_to(&self, p: (f64, f64)) -> Result<(), Diagnostic> {
-        self.m().move_to(xy(p));
         Ok(())
     }
     fn to_corner(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
