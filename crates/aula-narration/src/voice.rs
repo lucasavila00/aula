@@ -241,12 +241,11 @@ impl Voice {
             self.runs(|engine| {
                 let spoken = engine.speak(&call.tokens, &call.options());
                 let spoken = spoken.map_err(|error| failed(&error))?;
-                let equalize = |samples: &mut [f32]| engine.equalize(samples);
                 let rate = engine.rate();
                 let hertz = rate.hertz().into();
-                let (samples, sound) =
-                    speech_by_level(&spoken.audio, &sentence.plain, hertz, equalize)
-                        .map_err(|error| failed(&error))?;
+                let (mut samples, sound) = speech_by_level(&spoken.audio, &sentence.plain, hertz)
+                    .map_err(|error| failed(&error))?;
+                engine.equalize(&mut samples);
                 Ok(Said { samples, sound, frames: Frames { tokens: spoken.durations, rate } })
             })
         };

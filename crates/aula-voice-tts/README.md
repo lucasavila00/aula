@@ -33,7 +33,6 @@ Its API has no file, no clock and no thread: a call runs on the thread of the ca
 | `tokens::is_sound`, `is_stress`, `is_nasal`, `MAX_CALL_PHONEMES` | What each phoneme is, and how many of them a call takes | |
 | `warp`, `WARP_RATE` | The place of each word in the sound of a voice that gives no lengths, from the sound of a voice of aula | `librosa.sequence.dtw` |
 | `weight_file` | The weight file of a release of aula-voice | |
-| `align_words`, `Phone`, `Span`, `tokens::spoken_words` | The words of a sentence in its sound | |
 
 With the feature `test-support`, `synthetic_weight_file` makes a small model with random weights, and `Engine::spectrum`
 gives the numbers before the last transform.

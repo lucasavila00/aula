@@ -29,7 +29,6 @@
 //! | `tokens::is_sound`, `is_stress`, `is_nasal`, `MAX_CALL_PHONEMES` | What each phoneme is, and how many of them a call takes | |
 //! | `warp`, `WARP_RATE` | The place of each word in the sound of a voice that gives no lengths, from the sound of a voice of aula | `librosa.sequence.dtw` |
 //! | `weight_file` | The weight file of a release of aula-voice | |
-//! | `align_words`, `Phone`, `Span`, `tokens::spoken_words` | The words of a sentence in its sound | |
 //!
 //! With the feature `test-support`, `synthetic_weight_file` makes a small model with random weights, and `Engine::spectrum`
 //! gives the numbers before the last transform.
@@ -55,7 +54,6 @@
 //! | Say which voices aula has, and where their files are | `aula-voices` |
 //! | The loops on the numbers, and the reader of safetensors | `aula-kernels` |
 
-mod align;
 mod config;
 mod engine;
 mod eq;
@@ -72,8 +70,6 @@ mod tests;
 pub mod tokens;
 mod warp;
 mod weights;
-
-pub use align::{Phone, Span, align_words};
 
 pub use config::G2p;
 pub use engine::{Engine, Error, Options, Speech};
