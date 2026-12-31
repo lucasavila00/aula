@@ -1,5 +1,47 @@
 # @beff/aula
 
+## 0.62.0
+
+### Minor Changes
+
+- 2f8da5d: aula gives an error for a text or an option that it cannot use as you wrote it.
+
+  **Before:** aula dropped or changed some of them with no message. `<span color=#FF0000>` had no colour, `slant: "italics"` was upright, a wrong name in `edgeConfig` had no effect, and `3:16` was always read as a time.
+
+  **Now:** each one is an error that shows what you wrote and what to write.
+
+  | You write                                                                         | What to do                                                                         |
+  | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | An attribute of `MarkupText` with no quotes, with a wrong name, or two times      | Write `<span foreground="#FF0000">`                                                |
+  | A wrong word for an option with a fixed list of words, such as `slant: "italics"` | Write one of the words that the error lists                                        |
+  | A name in the options of a `Graph` that is not one of its vertices or edges       | Correct the name. `"b,a"` is the edge `"a,b"` of a `Graph`, and not of a `DiGraph` |
+  | A `layout` with no position for a vertex                                          | Give the position                                                                  |
+  | A number of a `NumberLine` with more decimal places than its label                | Set `decimalNumberConfig.numDecimalPlaces`                                         |
+  | `9:30` or `3:16` in a `say`                                                       | `9:30 am` (`9h30` in Portuguese and Spanish), or the words                         |
+  | `V = abc` or `mc²` in a `say`                                                     | `V = a b c`, `m c²`, or the full name                                              |
+  | `sentencePauseSeconds` or `paragraphPauseSeconds` below 0.35                      | 0.35 or more                                                                       |
+  | `aula preview 0:14`                                                               | `aula preview 0`: the title card has no lines                                      |
+
+### Patch Changes
+
+- f41f0f2: The type `Diagnostic` has no field `source` now. It was always empty: a problem gives the place of its line in `location`.
+- beddc36: `alignOnBorder` and `shiftOntoScreen` stop at the top of the band of the notice. **Before:** they moved an object to the bottom edge of the frame, and the notice of the video could cover it. **Now:** they use the same bottom edge as `toEdge` and `toCorner`.
+- 0de45d9: The engine has each function one time, and the types of `@beff/aula` lose the records that no video can use.
+
+  **Before:** the engine had a second function for some work that another one does, for example for the left edge of an object. The types of `@beff/aula` also had the timeline of a whole video, which only the tests of aula made.
+
+  **Now:** these types are gone: `TimedVideo`, `VideoChapter`, `VideoCue`, `VideoClip`, `CaptionWord`, `SceneParts` and `SceneData`. `CaptionBlock` has no `from` and no `to`. All that a video calls stays: `getLeft`, `scale`, `rotate`, `Uncreate` and the others. The pictures, the sound and the files of a video do not change.
+
+- ead3361: The types of `@beff/aula` have only what an author calls.
+
+  **Before:** they also had the functions with which the `aula` program loads, checks and draws a video. A video could import them, but only the program can use them.
+
+  **Now:** these 22 values are gone: `isAulaChapter`, `noticeText`, `resolveChapters`, `resolveVideo`, `invalidDrawing`, `isAulaDrawing`, `checkChapter`, `checkFonts`, `checkLexicon`, `readChapter`, `renderChapter`, `renderScene`, `traceScene`, `exampleCards`, `renderDrawing`, `withProjectFonts`, `videoRun`, `projectFindings`, `playlistFindings`, `rulesOf`, `themePartProblems` and `badPart`.
+
+  All the types stay. These values stay too: `m`, `AulaChapter`, `AulaDrawing`, `embed`, `paragraph`, `pronounce`, `say`, `show`, `tagText`, `endsSentence`, `matchesGlob`, `TRACKS` and `NOTICE_BAND_SHARE`.
+
+- 2f7dc8d: The README says which functions a video cannot import, and which work only the `aula` program does.
+
 ## 0.61.0
 
 ### Minor Changes
