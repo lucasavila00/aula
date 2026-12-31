@@ -47,7 +47,9 @@ pub fn written(parts: &[SayPart]) -> String {
 }
 
 /// The byte length of the inline form (`[word](/sounds/)`) at the start of `text`, if
-/// it starts with one. The word has no space and no square bracket; the sounds have no `/`.
+/// it starts with one. The word has no space and no square bracket; the sounds have no `/`. The voices find the same form
+/// with `aula_spoken::inline_form`: this crate has no rules of a language, because a change of one would compile the
+/// chapter run again. A test of aula-script compares the two.
 fn inline_len(text: &str) -> Option<usize> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;

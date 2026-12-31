@@ -22,11 +22,10 @@
 //! `ipa` gives the sounds of a word in the standard International Phonetic Alphabet (IPA) as the symbols of the voices of
 //! aula. The stress mark of the standard is before the syllable, and that of these symbols is before the vowel.
 
-pub mod en;
-pub mod es;
-pub mod ipa;
-pub mod numbers;
-pub mod pt;
+mod en;
+mod es;
+mod numbers;
+mod pt;
 
 /// The language of a cue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +40,7 @@ pub enum Language {
 
 /// The gender of the noun after a number: "um quilômetro", "uma hora".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Gender {
+pub(crate) enum Gender {
     /// "um", "un".
     Masculine,
     /// "uma", "una".
@@ -131,7 +130,7 @@ pub fn readable(text: &str) -> String {
 /// when the word also has its opening mark (`lead`), and `before` ends with one mark of a sentence or a clause.
 fn end_with(before: &mut String, lead: &str, trail: &str) {
     let stop = |c: char| FINAL.contains(c) || CLAUSE.contains(c);
-    let ended = before.trim_end_matches(|c| CLOSING.contains(c)).ends_with(|c| FINAL.contains(c));
+    let ended = without_closing(before).ends_with(|c| FINAL.contains(c));
     let kept = |c: &char| if stop(*c) { !ended } else { lead.is_empty() };
     let trail: String = trail.chars().filter(kept).collect();
     if trail.starts_with(stop) {
@@ -141,25 +140,8 @@ fn end_with(before: &mut String, lead: &str, trail: &str) {
 }
 
 /// The words of each written word of a cue, in `language`.
-pub fn spoken(words: &[&str], language: Language) -> Vec<String> {
+fn spoken(words: &[&str], language: Language) -> Vec<String> {
     read(words, language).into_iter().map(|said| said.words).collect()
-}
-
-/// `text` as the G2P of `language` reads it: `words`, its written words, after the spoken step.
-/// `before` and `after` are the lexicon of the caller ([`say_words`]).
-pub fn say_text(
-    text: &str,
-    words: &[&str],
-    language: Language,
-    before: impl Fn(&str) -> String,
-    after: impl Fn(&str) -> String,
-) -> String {
-    let mut said = say_words(words, language, before, after);
-    if said == words && !text.contains('[') {
-        return text.to_string();
-    }
-    said.retain(|w| !w.is_empty());
-    said.join(" ")
 }
 
 /// What is said for each of `words`, the written words of a text, after the spoken step: nothing when a word next to it has
@@ -326,7 +308,8 @@ pub fn has_inline_form(word: &str) -> bool {
 }
 
 /// The word, the phonemes and the byte length of the inline form `[word](/phonemes/)` at the start
-/// of `text`, if it starts with one.
+/// of `text`, if it starts with one. aula-timing cannot import this crate, so its `text` finds the same form for the words
+/// of a chapter. A test of aula-script compares the two.
 pub fn inline_form(text: &str) -> Option<(&str, &str, usize)> {
     let rest = text.strip_prefix('[')?;
     let close = rest.find(|c: char| c == ']' || c == '[' || c.is_whitespace())?;
@@ -346,7 +329,12 @@ pub const FINAL: &str = ".!?…";
 pub const CLAUSE: &str = ",;:";
 
 /// The closing marks that can come after the mark of a sentence or a clause.
-pub const CLOSING: &str = "\"”’')]»";
+const CLOSING: &str = "\"”’')]»";
+
+/// `word` with no closing marks at its end: its last character is then the mark of a sentence or a clause, or a letter.
+pub fn without_closing(word: &str) -> &str {
+    word.trim_end_matches(|c| CLOSING.contains(c))
+}
 
 /// The short word that can end a sentence.
 const ETC: &str = "etc.";

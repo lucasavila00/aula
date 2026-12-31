@@ -43,7 +43,7 @@ Four rules go with the kinds:
 
 A decision that two programs make is a function of the logic, on plain values. A decision of one program stays in that program.
 
-[`separate.ts`](../../packages/dev-scripts/separate.ts) has the kind of each crate and package of aula-cloud, and of its libraries. CI refuses an import that the kind does not permit: the code then moves. CI does not see a number or a text of the product in a library. Only question 1 finds it.
+[`separate.ts`](../../packages/dev-scripts/separate.ts) has the kind of each crate and package of aula-cloud, of its libraries, and of the speech and the sound of aula. CI refuses an import that the kind does not permit: the code then moves. CI does not see a number or a text of the product in a library. Only question 1 finds it.
 
 ## When code is its own crate or package
 

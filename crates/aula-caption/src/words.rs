@@ -7,7 +7,7 @@ use std::rc::Rc;
 use aula_mobject::fonts::Chosen;
 use aula_mobject::path::Path;
 use aula_mobject::text::{glyphs, text_width};
-use aula_spoken::{CLAUSE, CLOSING};
+use aula_spoken::{CLAUSE, without_closing};
 
 /// The units of one em of the shaped data. The house font has 1000 units in an em, and the handles
 /// of its curves are at thirds of them, so each of its numbers is whole.
@@ -61,11 +61,6 @@ fn split(spans: &[Span], limit: f64) -> usize {
     soft.or_else(|| (1..spans.len()).find(fits)).unwrap_or_else(|| longest(spans, limit))
 }
 
-/// `word` with no closing marks at its end.
-pub fn unclosed(word: &str) -> &str {
-    word.trim_end_matches(|c| CLOSING.contains(c))
-}
-
 /// A shaped word: its width, and its glyphs.
 #[derive(Clone, Debug)]
 pub struct Word {
@@ -98,7 +93,7 @@ fn span(word: &str, width: f64, next: Option<&&str>, face: Chosen) -> Span {
     let gap = next.map_or(0.0, |next| {
         text_width(&format!("{word} {next}"), face) - width - text_width(next, face)
     });
-    let soft = unclosed(word).ends_with(|c| CLAUSE.contains(c));
+    let soft = without_closing(word).ends_with(|c| CLAUSE.contains(c));
     Span { width: units(width), gap: units(gap), soft }
 }
 

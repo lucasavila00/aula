@@ -1,7 +1,7 @@
-//! The standard IPA as the symbols of the voices.
+//! The standard IPA as the symbols of the G2P.
 
 use aula_spoken::Language::{self, English, Portuguese, Spanish};
-use aula_spoken::ipa::symbols;
+use aula_voice_g2p::ipa::symbols;
 
 const ALL: [Language; 3] = [English, Portuguese, Spanish];
 

@@ -1,4 +1,4 @@
-//! The sounds of a word in the standard International Phonetic Alphabet (IPA), as the symbols of the voices of aula.
+//! The sounds of a word in the standard International Phonetic Alphabet (IPA), as the symbols that the G2P writes.
 //!
 //! The neural G2P writes IPA with some habits of its own, and the voices learned them:
 //!
@@ -15,7 +15,7 @@
 //! | `ʁ`, `h`: the "r" of "rato" | `x` | Portuguese |
 //! | `ã` | `ɐ̃` | Portuguese |
 
-use crate::Language;
+use aula_spoken::Language;
 
 /// The symbols that the neural G2P of a language writes.
 struct Table {
@@ -271,7 +271,7 @@ fn sound_end(rest: &str, length: usize) -> usize {
     end
 }
 
-/// The symbols of the voices of aula for `sounds`: one or more words of `language` in the standard IPA, with spaces
+/// The symbols of the G2P for `sounds`: one or more words of `language` in the standard IPA, with spaces
 /// between them.
 ///
 /// A stress mark that is already before the vowel stays there, so the symbols of the G2P give themselves.
@@ -291,7 +291,7 @@ pub fn symbols(language: Language, sounds: &str) -> Result<String, String> {
 }
 
 /// True when `c` is a mark of a sentence that the G2P of `language` writes.
-pub fn is_mark(language: Language, c: char) -> bool {
+pub(crate) fn is_mark(language: Language, c: char) -> bool {
     Table::of(language).marks.contains(c)
 }
 

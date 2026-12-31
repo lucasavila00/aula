@@ -22,8 +22,8 @@ type Kind =
   /** Code of the product that opens the outside: a program, or a part that programs share. It imports all. */
   | "app";
 
-/** The lines of aula. */
-const AULA: Readonly<Record<string, Separate>> = {
+/** The lines of aula. A line with no `kind` is of a crate or a package whose kind is not found yet (#3982). */
+const AULA: Readonly<Record<string, Separate & { kind?: Kind }>> = {
   "crates/aula-bench": {
     whySeparate:
       "It is two programs that aula does not ship: the benchmark, and the one that draws frames for the tests. In aula-render, the `aula` program would get the allocator that counts and the code of the fixed chapter, because Cargo gives the dependencies of each program to its whole crate. In aula-runtime, each benchmark would build V8.",
@@ -31,6 +31,7 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It has the fixed chapter and what measures it, from the shapes to the pixels. A benchmark of a whole command is in packages/dev-scripts, because it starts the finished `aula` program.",
   },
   "crates/aula-browser-voice": {
+    kind: "logic",
     whySeparate:
       "It is a WebAssembly module of its own. A page loads it only when a voice speaks in the browser. In the module of aula-sampler, each page that plays a video would download the voice model too, also with a voice that the build saved.",
     whyThisBoundary:
@@ -79,6 +80,7 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It has the functions of its WIT file, and changes their values to those of the Rust crates. The shapes and the scene are not in it, because the page draws a saved scene with the same code, and the page has no engine.",
   },
   "crates/aula-kernels": {
+    kind: "library",
     whySeparate:
       "The two models and the music use it. In aula-voice-tts, the module that draws and mixes in the page would get the voice model. In aula-sound, the text tool of aula-voice (another repository, which builds aula-voice-g2p) would get the music and an Opus encoder.",
     whyThisBoundary:
@@ -97,6 +99,7 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It has the shapes, the text and the animations of Manim, as functions of a time. The words of a chapter and their times are not here: aula-stage puts the two together, so a test of a shape needs no narration.",
   },
   "crates/aula-narration": {
+    kind: "logic",
     whySeparate:
       "The `aula` program and the git + build server of aula-cloud use it. In aula-runtime, that server would get V8, and `pnpm install` would build V8 to write its types. In aula-script, the engine and the voice module of the page would get the model that reads text.",
     whyThisBoundary:
@@ -127,6 +130,7 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It writes a chapter as a scene, reads the scene, and makes the pixels of its pictures. The writer and the reader share one binary form. The size of the pixels comes from the scene, and the page and the `aula` program need the same pixels. To draw them is not in it, because the page uses a canvas and the program uses vello_cpu.",
   },
   "crates/aula-script": {
+    kind: "logic",
     whySeparate:
       "The engine, the voice module of the page and the native programs use it. In aula-narration, the first two would get the model that reads text. In aula-spoken, the text tool of aula-voice (another repository) would get the types of the contract and of the times, which it does not use.",
     whyThisBoundary:
@@ -139,16 +143,18 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It decides the names, the content and the types of the files of a site. It does not write them on the disk: aula-runtime does this for a command, and the frontend server only needs the names and the types of files that exist.",
   },
   "crates/aula-sound": {
+    kind: "logic",
     whySeparate:
       "The page mixes the music while a person watches, and the `aula` program mixes it for a file. In aula-runtime, the page could not use it. In aula-narration, the page would get the text model. In aula-timing, the engine would get an Opus encoder, but it makes no sound.",
     whyThisBoundary:
       "It has the music with the list of its tracks, the mix, the loudness, the rate and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
   },
   "crates/aula-spoken": {
+    kind: "library",
     whySeparate:
       "The text model, the engine and the voice module of the page use it. In aula-voice-g2p, the engine and the page would get the text model. In aula-script, the text tool of aula-voice (another repository) would get the types of the contract and of the times: it builds aula-voice-g2p to make its texts as aula does.",
     whyThisBoundary:
-      "It has the rules and the tables that write a text as words, with the marks of a sentence. Text goes in and text comes out, with no other crate. The phonemes that a model finds are in aula-voice-g2p, and the times of a sentence are in aula-script.",
+      "It has the rules and the tables that write a text as words, with the marks of a sentence. Text goes in and text comes out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
   },
   "crates/aula-stage": {
     whySeparate:
@@ -157,24 +163,28 @@ const AULA: Readonly<Record<string, Separate>> = {
       "It moves the shapes on the words of a chapter and checks the result. It gives each step to a `FrameSink` and does not know what keeps it. So the form of the scene file is in aula-scene.",
   },
   "crates/aula-timing": {
+    kind: "logic",
     whySeparate:
       "The engine, the two modules of the page and the native programs use it. In aula-stage, the module that speaks in the page and the git + build server of aula-cloud would get the shapes and the fonts. In aula-script, each change of the tables that write numbers as words would compile the chapter run, the scene and the renderer again, about 13,000 lines. In aula-diagnostic, each change of the times of a chapter would compile the servers of aula-cloud again.",
     whyThisBoundary:
       "It has the text of a chapter and when each part of it happens, as plain data. How long a sentence is without a voice is in aula-script, and with a voice it is in aula-narration: the two need the words of a language, and the users of a time do not.",
   },
   "crates/aula-voice-g2p": {
+    kind: "library",
     whySeparate:
       "The page speaks with aula-voice-tts and gets the phonemes from the build. In that crate, the page would get this second model too. In aula-narration, the text tool of aula-voice (another repository) would build the voice model and the music only to read a text.",
     whyThisBoundary:
-      "It has the model from text to phonemes, with the step that prepares its text. The words that an author or a language list reads in another way are in aula-narration, because they need no model.",
+      "It has the model from text to phonemes, with the step that prepares its text and the table of the phonemes of each language. The standard IPA of an author becomes these phonemes with the same table. The words that an author or a language list reads in another way are in aula-narration, because they need no model.",
   },
   "crates/aula-voice-tts": {
+    kind: "library",
     whySeparate:
       "The voice module of the page and the native programs run it. In aula-narration, the page would get the text model and the rules of the readings. In aula-kernels, the module that draws in the page would get the voice model.",
     whyThisBoundary:
       "It has the model from phonemes to samples. It opens no file and does not know which voice it is: a page downloads the weights, and a program reads them from its folder. The text model is not in it, because the page does not need one.",
   },
   "crates/aula-voices": {
+    kind: "logic",
     whySeparate:
       "The two servers of aula-cloud show and check the names of the voices. In aula-narration, the frontend server would get the voice models. In aula-contract, the engine and the modules of the page would get the list of the voices and their files.",
     whyThisBoundary:
@@ -331,4 +341,4 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
 };
 
 /** The lines of the crates and the packages. */
-export const SEPARATE: Readonly<Record<string, Separate>> = { ...AULA, ...AULA_CLOUD };
+export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind }>> = { ...AULA, ...AULA_CLOUD };

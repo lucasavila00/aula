@@ -6,6 +6,7 @@
 //!
 //! It has its own reference (the Python model of aula-voice) and its own parity tests.
 
+pub mod ipa;
 pub mod neural;
 
 /// The rows of the parity tests: a text, a tab, and the phonemes that the Python model of aula-voice gives it.
