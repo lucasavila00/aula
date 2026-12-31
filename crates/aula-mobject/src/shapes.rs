@@ -7,6 +7,7 @@ use std::rc::Rc;
 use crate::color::{Color, WHITE};
 use crate::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_STROKE_WIDTH, MED_SMALL_BUFF};
 use crate::geometry::{P, Vec2Ext, arc_geometry, js_number, line_intersection, sign};
+use crate::limits::{Breach, Count, curve_count};
 use crate::mobject::{ImageFile, Kind, Mob, Style};
 use crate::path::{Path, Subpath, path_length, straight};
 
@@ -73,7 +74,7 @@ pub fn image(file: ImageFile) -> Mob {
 }
 
 /// Manim's `Arc` default: 9 anchors, so 8 cubics.
-pub const ARC_COMPONENTS: usize = 9;
+pub const ARC_COMPONENTS: Count = Count::fixed::<9>();
 
 /// Cubic curves of a circular arc, built as Manim's `Arc` builds them: `num_components`
 /// anchors evenly spaced on the unit circle, handles along the tangents, then scaled by
@@ -83,9 +84,9 @@ fn arc_curves(
     radius: f64,
     start: f64,
     angle: f64,
-    num_components: usize,
+    num_components: Count,
 ) -> (P, Vec<[P; 3]>) {
-    let n = num_components.max(2);
+    let n = num_components.get().max(2);
     let step = angle / (n - 1) as f64;
     let k = 4.0 / 3.0 * (step / 4.0).tan();
     let unit = |i: usize| {
@@ -130,7 +131,7 @@ pub fn rounded_path(width: f64, height: f64, radius: f64) -> Path {
     let mut curves: Vec<[P; 3]> = Vec::new();
     let mut last: Option<P> = None;
     for (centre, a) in corners {
-        let (s, arc) = arc_curves(centre, r, a, FRAC_PI_2, 2);
+        let (s, arc) = arc_curves(centre, r, a, FRAC_PI_2, Count::fixed::<2>());
         if let Some(l) = last {
             curves.push(straight(l, s));
         } else {
@@ -146,7 +147,7 @@ pub fn rounded_path(width: f64, height: f64, radius: f64) -> Path {
 
 /// A circular arc (Manim `Arc`), counter-clockwise from `start_angle` by `angle`, of
 /// `num_components - 1` cubics.
-pub fn arc(radius: f64, start_angle: f64, angle: f64, num_components: usize) -> Mob {
+pub fn arc(radius: f64, start_angle: f64, angle: f64, num_components: Count) -> Mob {
     let (start, curves) = arc_curves([0.0, 0.0], radius, start_angle, angle, num_components);
     shape(Path::single(Subpath { start, curves, closed: false })).named("Arc")
 }
@@ -205,7 +206,7 @@ pub fn cubic_bezier(start: P, h1: P, h2: P, end: P) -> Mob {
 /// length, else of the curve count. An open path starts and ends with a dash.
 pub fn dashed_pattern(
     mobject: &Mob,
-    num_dashes: usize,
+    num_dashes: Count,
     ratio: f64,
     offset: f64,
     equal_lengths: bool,
@@ -219,7 +220,7 @@ pub fn dashed_pattern(
     let piece =
         |a: f64, b: f64| if equal_lengths { whole.subcurve(a, b) } else { whole.partial(a, b) };
     let mut spans: Vec<(f64, f64)> = vec![];
-    let n = num_dashes;
+    let n = num_dashes.get();
     if n > 0 {
         let dash = ratio / n as f64;
         let void = if closed {
@@ -539,8 +540,8 @@ pub fn put_ends_on(m: &Mob, (s0, e0): (P, P), (start, end): (P, P)) -> Mob {
     m.scale_about(k, s0).rotate_about(angle, s0).shift(start.sub(s0))
 }
 
-fn arc_with_angle(start: P, end: P, radius: f64, angle: f64, num_components: usize) -> (Mob, f64) {
-    let m = arc(radius, 0.0, angle, num_components.max(2));
+fn arc_with_angle(start: P, end: P, radius: f64, angle: f64, num_components: Count) -> (Mob, f64) {
+    let m = arc(radius, 0.0, angle, num_components);
     if angle == 0.0 {
         let mut ps = Vec::with_capacity(4);
         push_straight(&mut ps, [-1.0, 0.0], [1.0, 0.0]);
@@ -556,7 +557,7 @@ pub fn arc_between_points(
     end: P,
     radius: Option<f64>,
     angle: f64,
-    num_components: usize,
+    num_components: Count,
 ) -> Result<(Mob, f64), String> {
     let mut angle = angle;
     if let Some(radius) = radius {
@@ -601,7 +602,7 @@ pub fn tangential_arc(
     line2: &Mob,
     radius: f64,
     corner: P,
-    num_components: usize,
+    num_components: Count,
 ) -> Result<(Mob, f64), String> {
     let at = line_intersection((line1.start(), line1.end()), (line2.start(), line2.end()))
         .ok_or_else(|| "TangentialArc: the lines are parallel".to_string())?;
@@ -718,10 +719,13 @@ pub fn round_corners(
     m: &Mob,
     radii: &[f64],
     evenly_distribute_anchors: bool,
-    components_per_rounded_corner: usize,
-) -> Vec<P> {
+    components_per_rounded_corner: Count,
+) -> Result<Vec<P>, Breach> {
     let mut out: Vec<P> = Vec::new();
-    for group in vertex_groups(m) {
+    let groups = vertex_groups(m);
+    let corners: usize = groups.iter().map(Vec::len).sum();
+    curve_count(corners * components_per_rounded_corner.get(), m.class_name())?;
+    for group in groups {
         let n = group.len();
         if n == 0 {
             continue;
@@ -741,8 +745,7 @@ pub fn round_corners(
             angle *= sign(cross(d1, d2));
             let start = v2.sub(normalize(d1).mul(cut));
             let end = v2.add(normalize(d2).mul(cut));
-            let (a, _) =
-                arc_with_angle(start, end, 1.0, angle, components_per_rounded_corner.max(2));
+            let (a, _) = arc_with_angle(start, end, 1.0, angle, components_per_rounded_corner);
             arcs.push(a);
         }
         let real: Vec<&Mob> = arcs.iter().filter(|a| a.points().len() > 4).collect();
@@ -768,6 +771,7 @@ pub fn round_corners(
             } else {
                 1
             };
+            curve_count((out.len() / 4).saturating_add(k), m.class_name())?;
             for j in 0..k {
                 let a = from.lerp(to, j as f64 / k as f64);
                 let b = from.lerp(to, (j + 1) as f64 / k as f64);
@@ -775,7 +779,7 @@ pub fn round_corners(
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// Manim `Rectangle` and `Square`'s grid lines: adds a group of lines to `m` for each step
@@ -787,13 +791,14 @@ pub fn add_grid(
     grid_xstep: Option<f64>,
     grid_ystep: Option<f64>,
     color: Option<Color>,
-) {
+) -> Result<(), String> {
     let corner: P = [-width / 2.0, height / 2.0];
     let mut lines: Vec<Mob> = Vec::new();
     // The lines that `ends` gives, each `step` further along a side of length `side`.
-    let mut rule = |side: f64, step: Option<f64>, ends: fn(f64, P) -> (P, P)| {
-        let Some(step) = step.map(f64::abs).filter(|step| *step > 0.0) else { return };
-        let group = Mob::group((1..(side / step) as usize).map(|i| {
+    let mut rule = |side: f64, step: Option<f64>, name: &str, ends: fn(f64, P) -> (P, P)| {
+        let Some(step) = step.map(f64::abs).filter(|step| *step > 0.0) else { return Ok(()) };
+        let n = Count::of_steps(step, side / step).map_err(|e| format!("{name} {e}"))?;
+        let group = Mob::group((1..n.get()).map(|i| {
             let (a, b) = ends(i as f64 * step, [width, height]);
             line(corner.add(a), corner.add(b))
         }));
@@ -804,12 +809,14 @@ pub fn add_grid(
             });
         }
         lines.push(group);
+        Ok::<(), String>(())
     };
-    rule(width, grid_xstep, |x, [_, height]| ([x, 0.0], [x, -height]));
-    rule(height, grid_ystep, |y, [width, _]| ([0.0, -y], [width, -y]));
+    rule(width, grid_xstep, "gridXstep", |x, [_, height]| ([x, 0.0], [x, -height]))?;
+    rule(height, grid_ystep, "gridYstep", |y, [width, _]| ([0.0, -y], [width, -y]))?;
     if !lines.is_empty() {
         m.add(&Mob::group(lines));
     }
+    Ok(())
 }
 
 /// The control points of a box around `mobjects`, `buff` out, with corners of `corner_radius`
@@ -1020,7 +1027,8 @@ mod tests {
 }
 
 /// Manim's `regular_vertices`: `n` points on a circle of `radius` from `start_angle`.
-fn regular_vertices(n: usize, radius: f64, start_angle: f64) -> Vec<P> {
+fn regular_vertices(n: Count, radius: f64, start_angle: f64) -> Vec<P> {
+    let n = n.get();
     (0..n)
         .map(|k| {
             let a = start_angle + TAU * k as f64 / n as f64;
@@ -1043,13 +1051,13 @@ fn start_of(n: usize, start_angle: Option<f64>) -> f64 {
 
 /// Manim `RegularPolygon(n, radius, start_angle)`: `start_angle` defaults to 90° for an odd `n`
 /// and 0° for an even `n`.
-pub fn regular_polygon(n: usize, radius: f64, start_angle: Option<f64>) -> Mob {
-    polygon(&regular_vertices(n, radius, start_of(n, start_angle))).named("RegularPolygon")
+pub fn regular_polygon(n: Count, radius: f64, start_angle: Option<f64>) -> Mob {
+    polygon(&regular_vertices(n, radius, start_of(n.get(), start_angle))).named("RegularPolygon")
 }
 
 /// Manim `Triangle(radius, start_angle)`: an equilateral triangle, pointing up by default.
 pub fn triangle(radius: f64, start_angle: Option<f64>) -> Mob {
-    regular_polygon(3, radius, start_angle).named("Triangle")
+    regular_polygon(Count::fixed::<3>(), radius, start_angle).named("Triangle")
 }
 
 /// Manim `Star(n, outer_radius, inner_radius, density, start_angle)`. With no `inner_radius`,
@@ -1057,12 +1065,13 @@ pub fn triangle(radius: f64, start_angle: Option<f64>) -> Mob {
 /// (density 2 for `n` 5 is a pentagram's): a density that is not above 0 and below `n / 2` is
 /// an error then.
 pub fn star(
-    n: usize,
+    count: Count,
     outer_radius: f64,
     inner_radius: Option<f64>,
     density: f64,
     start_angle: f64,
 ) -> Result<Mob, String> {
+    let n = count.get();
     let inner_angle = TAU / (2 * n) as f64;
     let inner_radius = match inner_radius {
         Some(r) => r,
@@ -1076,8 +1085,8 @@ pub fn star(
             outer_radius / (inner_angle.cos() * inverse_x)
         }
     };
-    let outer = regular_vertices(n, outer_radius, start_angle);
-    let inner = regular_vertices(n, inner_radius, start_angle + inner_angle);
+    let outer = regular_vertices(count, outer_radius, start_angle);
+    let inner = regular_vertices(count, inner_radius, start_angle + inner_angle);
     let points: Vec<P> = outer.iter().zip(&inner).flat_map(|(a, b)| [*a, *b]).collect();
     Ok(polygon(&points).named("Star"))
 }
@@ -1095,34 +1104,34 @@ mod polygon_tests {
 
     #[test]
     fn hexagon_starts_at_zero() {
-        let h = regular_polygon(6, 1.0, None);
+        let h = regular_polygon(Count::fixed::<6>(), 1.0, None);
         assert!((h.right() - 1.0).abs() < 1e-9);
     }
 
     #[test]
     fn radius_and_start_angle() {
-        let h = regular_polygon(4, 2.0, Some(FRAC_PI_2 / 2.0));
+        let h = regular_polygon(Count::fixed::<4>(), 2.0, Some(FRAC_PI_2 / 2.0));
         let first = h.node().path.first_point().unwrap();
         assert!((first[0] - 2f64.sqrt()).abs() < 1e-9 && (first[1] - 2f64.sqrt()).abs() < 1e-9);
         let t = triangle(2.0, Some(0.0));
         assert!((t.right() - 2.0).abs() < 1e-9);
         // A square has 4 sides and the side back to the first vertex, of no length.
-        assert_eq!(regular_polygon(4, 1.0, None).node().path.tuples().len(), 4);
+        assert_eq!(regular_polygon(Count::fixed::<4>(), 1.0, None).node().path.tuples().len(), 4);
     }
 
     #[test]
     fn density_and_inner_radius() {
-        let pentagram = star(5, 1.0, None, 2.0, FRAC_PI_2).unwrap();
+        let pentagram = star(Count::fixed::<5>(), 1.0, None, 2.0, FRAC_PI_2).unwrap();
         let points: Vec<P> = pentagram.node().path.points().collect();
         // The inner radius of a pentagram is 1/φ² of the outer one.
         let inner = points[3];
         let expected = 0.381_966_011_250_105_1;
         assert!((inner.norm() - expected).abs() < 1e-9, "{inner:?}");
-        let fat = star(5, 1.0, None, 1.0, FRAC_PI_2).unwrap();
+        let fat = star(Count::fixed::<5>(), 1.0, None, 1.0, FRAC_PI_2).unwrap();
         assert!(fat.node().path.points().nth(3).unwrap().norm() > expected);
-        let given = star(6, 1.0, Some(0.5), 9.0, 0.0).unwrap();
+        let given = star(Count::fixed::<6>(), 1.0, Some(0.5), 9.0, 0.0).unwrap();
         assert!((given.node().path.points().nth(3).unwrap().norm() - 0.5).abs() < 1e-9);
-        assert!(star(5, 1.0, None, 3.0, 0.0).unwrap_err().contains("density 3"));
+        assert!(star(Count::fixed::<5>(), 1.0, None, 3.0, 0.0).unwrap_err().contains("density 3"));
     }
 
     #[test]
@@ -1137,7 +1146,7 @@ mod polygon_tests {
 
     #[test]
     fn star_has_ten_corners() {
-        let s = star(5, 0.2, None, 2.0, FRAC_PI_2).unwrap();
+        let s = star(Count::fixed::<5>(), 0.2, None, 2.0, FRAC_PI_2).unwrap();
         assert!((s.top() - 0.2).abs() < 1e-9);
         assert!(s.node().path.points().count() > 10);
     }

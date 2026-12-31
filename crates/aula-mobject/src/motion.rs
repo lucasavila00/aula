@@ -10,6 +10,7 @@ use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::color::{Color, color_at};
 use crate::geometry::P;
 use crate::graphing::arange;
+use crate::limits::Count;
 use crate::mobject::Mob;
 use crate::path::Path;
 use crate::random::Random;
@@ -505,15 +506,18 @@ pub fn vectorized_rgba_gradient(
 pub fn field_ranges(
     x: Option<(f64, f64, Option<f64>)>,
     y: Option<(f64, f64, Option<f64>)>,
-) -> (Vec<f64>, Vec<f64>) {
-    let full = |r: Option<(f64, f64, Option<f64>)>, half: f64| -> Vec<f64> {
+) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let full = |r: Option<(f64, f64, Option<f64>)>, half: f64, name: &str| {
         let (lo, hi, d) = match r {
             Some((lo, hi, step)) => (lo, hi, step.unwrap_or(0.5)),
             None => ((-half).floor(), half.ceil(), 0.5),
         };
-        arange(lo, hi + d, d)
+        arange(lo, hi + d, d).map_err(|e| format!("{name} {e}"))
     };
-    (full(x, crate::FRAME_WIDTH / 2.0), full(y, crate::FRAME_HEIGHT / 2.0))
+    Ok((
+        full(x, crate::FRAME_WIDTH / 2.0, "xRange")?,
+        full(y, crate::FRAME_HEIGHT / 2.0, "yRange")?,
+    ))
 }
 
 /// The step of a field range: its third value, or 0.5.
@@ -538,13 +542,13 @@ pub fn stream_lines(
     x_range: Option<(f64, f64, Option<f64>)>,
     y_range: Option<(f64, f64, Option<f64>)>,
     noise_factor: Option<f64>,
-    n_repeats: usize,
+    n_repeats: Count,
     dt: f64,
     virtual_time: f64,
-    max_anchors_per_line: usize,
+    max_anchors_per_line: Count,
     padding: f64,
-) -> Vec<StreamLine> {
-    let (xs, ys) = field_ranges(x_range, y_range);
+) -> Result<Vec<StreamLine>, String> {
+    let (xs, ys) = field_ranges(x_range, y_range)?;
     let (x_step, y_step) = (field_step(x_range), field_step(y_range));
     let noise = noise_factor.unwrap_or(y_step / 2.0);
     let mut random = Random::new(0);
@@ -558,15 +562,16 @@ pub fn stream_lines(
             || p[1] < y_min - padding
             || p[1] > y_max + padding - y_step
     };
-    let max_steps = ((virtual_time / dt).ceil() + 1.0) as usize;
+    let max_steps = Count::of_steps(dt, (virtual_time / dt).ceil() + 1.0)
+        .map_err(|e| format!("virtualTime {e}"))?;
     let mut out = Vec::new();
-    for _ in 0..n_repeats {
+    for _ in 0..n_repeats.get() {
         for &x in &xs {
             for &y in &ys {
                 let (r1, r2) = (random.next(), random.next());
                 let start = [x - noise / 2.0 + noise * r1, y - noise / 2.0 + noise * r2];
                 let mut points = vec![start];
-                for _ in 0..max_steps {
+                for _ in 0..max_steps.get() {
                     let last = *points.last().unwrap_or(&start);
                     let v = func(last);
                     let next = [last[0] + v[0] * dt, last[1] + v[1] * dt];
@@ -575,7 +580,7 @@ pub fn stream_lines(
                     }
                     points.push(next);
                 }
-                let every = (points.len() / max_anchors_per_line).max(1);
+                let every = (points.len() / max_anchors_per_line.get()).max(1);
                 let anchors: Vec<P> = points.into_iter().step_by(every).collect();
                 if anchors.len() < 2 {
                     continue;
@@ -585,7 +590,7 @@ pub fn stream_lines(
             }
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]

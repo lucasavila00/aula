@@ -1279,10 +1279,11 @@ export class FlashAnimation extends Animation {
   timeWidth = 1;
   /** The lines, as a VGroup (Manim `create_lines`). */
   createLines(): Mobject {
-    const lines = Array.from({ length: this.numLines }, (_, i) =>
+    const numLines = engine().count("Flash", "numLines", this.numLines, 0);
+    const lines = Array.from({ length: numLines }, (_, i) =>
       Line(this.point, [this.point[0] + this.lineLength, this.point[1]])
         .shift([this.flashRadius, 0])
-        .rotate((i * TAU) / this.numLines, { aboutPoint: this.point }),
+        .rotate((i * TAU) / numLines, { aboutPoint: this.point }),
     );
     return VGroup(lines).setColor(this.color).setStroke({ width: this.lineStrokeWidth });
   }
@@ -1345,7 +1346,7 @@ export function ShowPassingFlashWithThinningStrokeWidth(
   opts: AnimationOptions & { nSegments?: number | null | undefined; timeWidth?: number | null | undefined } = {},
 ): Animation {
   const { nSegments: givenNSegments, timeWidth: givenTimeWidth, remover: givenRemover, ...rest } = opts;
-  const nSegments = givenNSegments ?? 10;
+  const nSegments = engine().count("ShowPassingFlashWithThinningStrokeWidth", "nSegments", givenNSegments ?? 10, 1);
   const timeWidth = givenTimeWidth ?? 0.1;
   const remover = givenRemover ?? true;
   const width = vmobject.getStrokeWidth();
@@ -1463,7 +1464,7 @@ export function Blink(
   const { timeOn: givenTimeOn, timeOff: givenTimeOff, blinks: givenBlinks, hideAtEnd: givenHideAtEnd, ...rest } = opts;
   const timeOn = givenTimeOn ?? 0.5;
   const timeOff = givenTimeOff ?? 0.5;
-  const blinks = givenBlinks ?? 1;
+  const blinks = engine().count("Blink", "blinks", givenBlinks ?? 1, 0);
   const hideAtEnd = givenHideAtEnd ?? false;
   const on = (): Animation => UpdateFromFunc(mobject, (m) => m.setOpacity(1), { runTime: timeOn });
   const off = (): Animation => UpdateFromFunc(mobject, (m) => m.setOpacity(0), { runTime: timeOff });
@@ -1744,7 +1745,7 @@ export function Broadcast(
     ...rest
   } = opts;
   const focalPoint = givenFocalPoint ?? ORIGIN;
-  const nMobs = givenNMobs ?? 5;
+  const nMobs = engine().count("Broadcast", "nMobs", givenNMobs ?? 5, 0);
   const initialOpacity = givenInitialOpacity ?? 1;
   const finalOpacity = givenFinalOpacity ?? 0;
   const initialWidth = givenInitialWidth ?? 0;

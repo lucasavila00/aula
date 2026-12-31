@@ -2,6 +2,7 @@
 
 use std::f64::consts::{PI, TAU};
 
+use crate::limits::Count;
 use crate::mobject::Mob;
 
 /// A point or vector in frame units.
@@ -416,11 +417,12 @@ fn gcd(a: usize, b: usize) -> usize {
 /// The vertex groups of the regular star polygon {num_vertices/density} (Manim
 /// `RegularPolygram`).
 pub fn regular_groups(
-    num_vertices: usize,
-    density: usize,
+    num_vertices: Count,
+    density: Count,
     radius: f64,
     start_angle: Option<f64>,
 ) -> Vec<Vec<P>> {
+    let (num_vertices, density) = (num_vertices.get(), density.get());
     let gons = gcd(num_vertices, density);
     if gons == 0 {
         return vec![];

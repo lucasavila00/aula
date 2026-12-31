@@ -7,6 +7,7 @@
 //! the same [`Breach`].
 
 use crate::anim::Anim;
+use crate::geometry::js_number;
 use crate::mobject::Mob;
 
 /// The most levels of nested groups: a group in a group in a group, and so on.
@@ -27,9 +28,68 @@ pub struct Breach {
     pub code: &'static str,
 }
 
+/// A count that decides how many curves or objects the engine makes: a whole number up to [`CURVES`].
+/// The field is private, so a number of an author becomes a count only through the check of
+/// [`Count::new`]. A function that makes that many things takes a `Count`, not a `usize`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Count(usize);
+
+impl Count {
+    /// The count `n` of an author. The error is the end of a sentence that starts with the name of
+    /// the argument.
+    pub fn new(n: f64, least: usize) -> Result<Count, String> {
+        if n.fract() != 0.0 || n < least as f64 {
+            return Err(format!(
+                "must be a whole number >= {least}; got the number {}",
+                js_number(n)
+            ));
+        }
+        if n > CURVES as f64 {
+            return Err(format!(
+                "must be a whole number up to {}; got the number {}",
+                grouped(CURVES),
+                js_number(n)
+            ));
+        }
+        Ok(Count(n as usize))
+    }
+
+    /// A count that is in the code: a compile error when it is over the limit.
+    pub const fn fixed<const N: usize>() -> Count {
+        const { assert!(N <= CURVES) };
+        Count(N)
+    }
+
+    /// How many values a range gives: `n` steps of `step`. The error is the end of a sentence that
+    /// starts with the name of the range.
+    pub fn of_steps(step: f64, n: f64) -> Result<Count, String> {
+        if step.is_nan() || step <= 0.0 {
+            return Err(format!("must have a step > 0; got the number {}", js_number(step)));
+        }
+        if n > CURVES as f64 {
+            return Err(format!(
+                "has a step of {}, which gives {} values; the limit is {}",
+                js_number(step),
+                // The engine has 32 bits: a `usize` cannot hold each number of an author.
+                if n < 1e15 { spaced(&n.to_string()) } else { js_number(n) },
+                grouped(CURVES)
+            ));
+        }
+        Ok(Count(n as usize))
+    }
+
+    /// The number.
+    pub const fn get(self) -> usize {
+        self.0
+    }
+}
+
 /// `n` with a space between each group of three digits: `100 001`.
 pub fn grouped(n: usize) -> String {
-    let digits = n.to_string();
+    spaced(&n.to_string())
+}
+
+fn spaced(digits: &str) -> String {
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
@@ -96,7 +156,11 @@ pub fn animation_depth(anims: &[Anim]) -> Result<(), Breach> {
 /// The error when the own path of `m` has more than [`CURVES`] curves. `class` names the object
 /// in the message.
 pub fn curves(m: &Mob, class: &str) -> Result<(), Breach> {
-    let count: usize = m.node().path.subpaths.iter().map(|s| s.curves.len()).sum();
+    curve_count(m.node().path.subpaths.iter().map(|s| s.curves.len()).sum(), class)
+}
+
+/// The error when one object of `class` gets `count` curves, more than [`CURVES`].
+pub fn curve_count(count: usize, class: &str) -> Result<(), Breach> {
     if count <= CURVES {
         return Ok(());
     }

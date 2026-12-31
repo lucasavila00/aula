@@ -23,6 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext, sign};
+use crate::limits::Count;
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
@@ -1605,8 +1606,8 @@ impl Mob {
         for n in 0..s1.len().max(s2.len()) {
             let a = nth_subpath(&s1, n);
             let b = nth_subpath(&s2, n);
-            p1.extend(crate::path::insert_n_curves(&a, b.len().saturating_sub(a.len()) / 4));
-            p2.extend(crate::path::insert_n_curves(&b, a.len().saturating_sub(b.len()) / 4));
+            p1.extend(crate::path::with_more_curves(&a, b.len().saturating_sub(a.len()) / 4));
+            p2.extend(crate::path::with_more_curves(&b, a.len().saturating_sub(b.len()) / 4));
         }
         let _ = self.set_points(&p1);
         let _ = other.set_points(&p2);
@@ -1615,7 +1616,8 @@ impl Mob {
 
     /// Adds `n` children: faded copies of the children, spread evenly (Manim
     /// `add_n_more_submobjects`).
-    pub fn add_n_more_submobjects(&self, n: usize) -> Mob {
+    pub fn add_n_more_submobjects(&self, n: Count) -> Mob {
+        let n = n.get();
         if n == 0 {
             return self.clone();
         }

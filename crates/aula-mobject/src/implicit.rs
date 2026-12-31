@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::geometry::{P, Vec2Ext};
+use crate::limits::Count;
 
 /// A place in half cells of the fine grid: a corner has two even numbers, the middle of an edge
 /// has one odd number, and the centre of a cell has two.
@@ -34,12 +35,12 @@ fn crosses(a: f64, b: f64) -> bool {
 /// `2 ** min_depth` cells on each side, and at most `max_quads` cells.
 pub fn implicit_curves(
     min_depth: f64,
-    max_quads: f64,
+    max_quads: Count,
     (x0, x1): (f64, f64),
     (y0, y1): (f64, f64),
     mut f: impl FnMut(P) -> f64,
 ) -> Vec<Vec<P>> {
-    let side = 2f64.powf(min_depth).min(max_quads.sqrt()).max(2.0) as usize;
+    let side = 2f64.powf(min_depth).min((max_quads.get() as f64).sqrt()).max(2.0) as usize;
     let last = side * COARSE;
     let point = |[x, y]: P| [x0 + (x1 - x0) * x / last as f64, y0 + (y1 - y0) * y / last as f64];
     let mut known: HashMap<Place, f64> = HashMap::new();
@@ -193,7 +194,7 @@ mod tests {
     use super::*;
 
     fn curves(f: impl FnMut(P) -> f64) -> Vec<Vec<P>> {
-        implicit_curves(5.0, 1500.0, (-3.0, 3.0), (-2.0, 2.0), f)
+        implicit_curves(5.0, Count::fixed::<1500>(), (-3.0, 3.0), (-2.0, 2.0), f)
     }
 
     #[test]

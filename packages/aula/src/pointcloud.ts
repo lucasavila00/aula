@@ -46,11 +46,6 @@ function lerpRgba(a: Rgba, b: Rgba, t: number): Rgba {
   return [at(0), at(1), at(2), at(3)];
 }
 
-/** NumPy's `arange(start, stop, step)`. */
-function arange(start: number, stop: number, step: number): number[] {
-  return Array.from(engine().arange(start, stop, step));
-}
-
 /** A cloud of points: Manim's `PMobject`. Its submobjects are the colour runs of its own
  * points (the nodes of the squares), then the clouds that `add` gives it. */
 export class PMobjectMobject extends Mobject {
@@ -352,7 +347,10 @@ export class Mobject1DMobject extends PMobjectMobject {
     const points =
       length === 0
         ? [start]
-        : arange(0, 1, this.epsilon / length).map((t): Point => add(start, mul(sub(end, start), t)));
+        : Array.from(
+            engine().arange("Mobject1D", "the line (in steps of 1 / density)", 0, 1, this.epsilon / length),
+            (t): Point => add(start, mul(sub(end, start), t)),
+          );
     return this.addPoints(points, color == null ? {} : { color });
   }
 }

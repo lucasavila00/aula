@@ -188,9 +188,9 @@ function placesOf(step: number): number {
   return s.includes(".") ? (s.split(".")[1]?.length ?? 0) : 0;
 }
 
-/** NumPy's `arange(start, stop, step)`. */
-function arange(start: number, stop: number, step: number): number[] {
-  return Array.from(engine().arange(start, stop, step));
+/** NumPy's `arange(start, stop, step)` of the range `param` of `call`. */
+function arange(call: string, param: string, start: number, stop: number, step: number): number[] {
+  return Array.from(engine().arange(call, param, start, stop, step));
 }
 
 /** The settings that a NumberLine keeps for its methods. */
@@ -321,11 +321,12 @@ export class NumberLineMobject extends LineMobject {
     const [xMin, x, step] = this.#s.xRange;
     const xMax = this.#s.includeTip ? x : x + 1e-6;
     let range: number[];
-    if ((xMin < xMax && xMax < 0) || (xMax > xMin && xMin > 0)) range = arange(xMin, xMax, step);
+    if ((xMin < xMax && xMax < 0) || (xMax > xMin && xMin > 0))
+      range = arange("NumberLine", "xRange", xMin, xMax, step);
     else {
       const start = this.#s.excludeOriginTick ? step : 0;
-      const low = arange(start, Math.abs(xMin) + 1e-6, step).map((v) => -v);
-      const high = arange(start, xMax, step);
+      const low = arange("NumberLine", "xRange", start, Math.abs(xMin) + 1e-6, step).map((v) => -v);
+      const high = arange("NumberLine", "xRange", start, xMax, step);
       range = [...new Set([...low, ...high].map((v) => (Object.is(v, -0) ? 0 : v)))].toSorted((a, b) => a - b);
     }
     return range.map((v) => this.#s.scaling.function(v));
@@ -598,7 +599,7 @@ export class PlotMobject extends Mobject {
 
 /** A smooth curve through `point(t)` at `t` from `range[0]` to `range[1]` every `range[2]`. */
 function curveThrough(point: (t: number) => Point, range: readonly [number, number, number]): Mobject {
-  const ts = [...arange(range[0], range[1], range[2]), range[1]];
+  const ts = [...arange("plot", "xRange", range[0], range[1], range[2]), range[1]];
   const samples = ts.map(point).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]));
   if (samples.length < 2) return wrong("plot", "the function has fewer than two finite points in the range");
   return polyline(samples).setPointsSmoothly(samples);
@@ -832,7 +833,7 @@ export abstract class CoordinateSystem extends Mobject {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- without pairs, each item is a colour
     const colors = pivoted?.map((p) => p[0]) ?? (colorscale as readonly ParsableManimColor[]);
     const range = axis === 0 ? this.xRange : this.yRange;
-    const xs = [...arange(t[0], t[1], t[2]), t[1]];
+    const xs = [...arange("plot", "xRange", t[0], t[1], t[2]), t[1]];
     const values = xs.map((x) => (axis === 0 ? x : graph.underlyingFunction(x)));
     const fallback = axis === 0 ? t[1] : graph.underlyingFunction(t[1]);
     engine().colorScaleGraph(
