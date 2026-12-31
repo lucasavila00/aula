@@ -13,23 +13,6 @@
 //! | `program` | The program of a version of aula |
 //! | `export` | The MP4 file of a video, from its saved files |
 //!
-//! ```no_run
-//! use aula_cloud_git_build::runner::{Commit, Event, Install, Work, build, player};
-//! # async fn example(install: Install, commit: Commit<'_>) -> Result<(), aula_cloud_git_build::runner::BuildFailure> {
-//! let work = Work::new(tempfile::tempdir()?)?;
-//! let report = build(&install, commit, &work, |event| match event {
-//!     Event::Started(step) => println!("{}", step.name()),
-//!     Event::Line(line) => println!("  {line}"),
-//! })
-//! .await;
-//! let site = report.result?;
-//! let folder = Work::new(tempfile::tempdir()?)?;
-//! let list = player(&install, &site, &folder, &mut |line| println!("  {line}")).await?;
-//! println!("{} videos, {} files of the player", site.built.videos.len(), list.files.len());
-//! # Ok(())
-//! # }
-//! ```
-//!
 //! ## The steps
 //!
 //! The caller gets each step when it starts. The web app shows its name.
@@ -109,7 +92,7 @@ use reqwest::Client;
 use url::Url;
 
 pub use program::program;
-pub use registry::{client, download};
+pub use registry::client;
 pub use run::{export, player};
 pub use steps::{BuildFailure, Event, Report, Say, State, Step, text};
 pub use work::Work;

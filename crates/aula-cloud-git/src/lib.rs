@@ -110,5 +110,5 @@ mod repositories;
 pub use hook::{Head, pre_receive};
 pub use http::{FileLimit, GitHttp, Host, Person, Push};
 pub use publish::{Merged, MergedSide, Publish};
-pub use read::{Refs, Repository};
+pub use read::{Refs, Repository, Version};
 pub use repositories::{Error, Repositories};

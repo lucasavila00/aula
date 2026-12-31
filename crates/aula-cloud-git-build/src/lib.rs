@@ -78,7 +78,7 @@ mod players;
 mod project_git;
 mod pushes;
 pub mod queue;
-pub mod runner;
+mod runner;
 mod running;
 mod s2s;
 mod sites;
@@ -94,7 +94,7 @@ use checks::Round;
 use config::Config;
 pub use drafts::By;
 use own_voices::OwnVoices;
-pub use project_git::ProjectGit;
+use project_git::ProjectGit;
 pub use s2s::router;
 use speech::Speech;
 pub use versions::take_link_ids;
@@ -110,7 +110,7 @@ pub struct GitBuild {
     /// What its config file says.
     pub config: Config,
     /// The config of the frontend server, as it was at the start.
-    pub shared: SharedConfig,
+    shared: SharedConfig,
     /// The port where it listens: a build asks it for the speech.
     port: u16,
     /// The voices and the sentences of the speech servers.
@@ -128,9 +128,9 @@ pub struct GitBuild {
     /// The git repositories of the projects, for the git server and for a build.
     repositories: Repositories,
     /// What all else asks of git.
-    pub git: ProjectGit,
+    git: ProjectGit,
     /// What is the same for each build.
-    pub install: Install,
+    install: Install,
     /// Whether the server stops: the queue starts no run.
     pub stopping: watch::Sender<bool>,
     /// The lock of the folder `data`. Each task that uses the server keeps it.

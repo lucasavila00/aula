@@ -527,6 +527,7 @@ async fn record(
     // Postgres has no text with this character.
     let [voice, text] = [voice, text].map(|text| text.replace('\0', "\u{fffd}"));
     let cost = i64::try_from(cost.micros())?;
+    let result = serde_json::to_value(result)?;
     let row = match asker {
         Asker::Build(id) => sqlx::query!(
             "INSERT INTO speech_calls (org, person, at, run, voice, text, result, cost_microdollars)
@@ -535,7 +536,7 @@ async fn record(
             id.key(),
             voice,
             text,
-            result.name(),
+            result.as_str(),
             cost,
         ),
         Asker::Person { org, person } => sqlx::query!(
@@ -545,7 +546,7 @@ async fn record(
             person,
             voice,
             text,
-            result.name(),
+            result.as_str(),
             cost,
         ),
     };

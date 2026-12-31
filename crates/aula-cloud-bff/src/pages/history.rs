@@ -11,7 +11,7 @@ use aula_inertia::{Reply, Request};
 
 use super::WebApp;
 use super::changes::base_of_version;
-use super::drafts::NO_CHANGES;
+use super::drafts::{COMMITS, NO_CHANGES};
 use super::runs::rows_of;
 use super::view::{View, info, missing, page_head, path_of, tab_videos, version_of};
 
@@ -106,7 +106,7 @@ pub async fn version(
     let changes = changes.map(|changes| view.shown_changes(changes));
     let code_changes = view.code_changes_from(&request, &project, &base, &version.source).await?;
     let repository = project.id.repository().clone();
-    let call = VersionCommits { repository, commit: version.commit.clone() };
+    let call = VersionCommits { repository, commit: version.commit.clone(), most: COMMITS };
     let squashed = view.squashed(&project, &versions, call).await?;
     let build = newest(&builds).filter(|_| view.member.person.code_mode);
     let tasks: Vec<_> = build.map(|build| build.task).into_iter().collect();

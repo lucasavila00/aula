@@ -189,7 +189,7 @@ impl Install {
         let mut fakes = support::Server::start().await;
         fakes.keep_program();
         let (databases, bucket) = (Databases::new().await, TestBucket::new().await);
-        let speech = at_fakes(&fakes.install.app);
+        let speech = at_fakes(&fakes.app);
         let sockets = [socket(), socket()];
         let (server, git_build, listen) =
             Self::serve(&fakes, &databases, &bucket, (limits, of_git), &speech, "052", &sockets)
@@ -245,7 +245,7 @@ impl Install {
         let port = listener.local_addr().unwrap().port();
         let database = databases.url(names);
         let folder = fakes.at("");
-        let app = &fakes.install.app;
+        let app = &fakes.app;
         let git_listener = on(git_socket);
         let of_git = git_listener.local_addr().unwrap();
         let config = Config {
@@ -273,7 +273,7 @@ impl Install {
         let app_of_git = aula_cloud_git_build::router(&git_build).unwrap();
         let git = tokio::spawn(async move { axum::serve(git_listener, app_of_git).await });
         // The program of this checkout is in no release.
-        let programs = &git_build.install.programs;
+        let programs = &git_build.config.builds_folder.join("programs");
         if !programs.join(format!("aula-{}", support::version())).exists() {
             support::keep_program(programs);
         }
@@ -777,7 +777,8 @@ async fn only_a_new_sentence_is_spoken() {
     let version = support::version();
     let (rest, last) = version.split_at(version.len() - 1);
     let next = format!("{rest}{}", if last == "9" { "8" } else { "9" });
-    let folder = install.git_build.install.programs.join(format!("aula-{next}"));
+    let folder =
+        install.git_build.config.builds_folder.join("programs").join(format!("aula-{next}"));
     fs::create_dir(&folder).unwrap();
     // The files and not a link: the program knows the types of TypeScript by their real folder.
     let typescript = support::aula().with_file_name("typescript");
@@ -1028,7 +1029,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     let failed = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
     assert_eq!(not_publishable(&install).await, json!([failed, id]));
     let report = install.report(id).await.unwrap();
-    let error = aula_cloud_git_build::runner::text(&report.errors);
+    let error = report.errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
     let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
     assert!(error.contains(expected), "{error}");
 
@@ -1773,7 +1774,7 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
 async fn the_server_cleans_the_results_in_the_asset_cache() {
     let install = Install::new(1).await;
     let [speech, package, cdn] = ["aula-speech/a", "aula-packages/a", "cdn/a"]
-        .map(|file| install.git_build.install.cache.join(file));
+        .map(|file| install.git_build.config.builds_folder.join("cache").join(file));
     for file in [&speech, &package, &cdn] {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, "a").unwrap();

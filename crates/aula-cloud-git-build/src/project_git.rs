@@ -5,8 +5,9 @@
 
 use std::io;
 
-use aula_cloud_git::{Error, Merged, Publish, Refs, Repositories, Repository};
-use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
+use aula_cloud_git::{Error, Merged, Publish, Refs, Repositories, Repository, Version};
+use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed};
+use aula_cloud_rules::s2s::NewestCommits;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
@@ -19,7 +20,7 @@ fn reading<T>(read: impl FnOnce() -> T) -> T {
 
 /// The git of the projects.
 #[derive(Clone)]
-pub struct ProjectGit(Repositories);
+pub(crate) struct ProjectGit(Repositories);
 
 /// What git knows of the head of a draft.
 pub(crate) struct DraftHead {
@@ -71,9 +72,11 @@ impl ProjectGit {
                 return Ok(None);
             };
             let Some(commit) = git.commit(head)? else { return Ok(None) };
+            let versions = git.versions()?;
+            let versions = versions.iter().map(|one| (&one.commit, &*one.published_by));
             Ok(Some(DraftHead {
                 subject: commit.subject_and_body().0,
-                person: commit.person(&git.versions()?).to_owned(),
+                person: commit.person(versions).to_owned(),
                 time: time_of(commit.author.time),
                 closed: refs.closed(branch, head).map(time_of),
                 commit: commit.id,
@@ -95,25 +98,28 @@ impl ProjectGit {
         self.read(project, |git| Ok(git.base(commit)?.map(|version| version.commit)))
     }
 
-    /// The commits that a publish of `commit` puts in its version, oldest first.
+    /// The answer to [`aula_cloud_rules::s2s::SquashedBy`].
     pub(crate) async fn squashed(
         &self,
         project: &ProjectId,
         commit: &CommitId,
-    ) -> Result<Vec<Squashed>, Failure> {
-        self.read(project, |git| git.squashed(commit))
+        most: usize,
+    ) -> Result<NewestCommits, Failure> {
+        self.read(project, |git| newest(git, &git.squashed(commit)?, most))
     }
 
-    /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
-    /// no version.
+    /// The answer to [`aula_cloud_rules::s2s::VersionCommits`].
     pub(crate) async fn version_commits(
         &self,
         project: &ProjectId,
         commit: &CommitId,
-    ) -> Result<Vec<Squashed>, Failure> {
-        let versions = self.versions(project).await?;
-        let version = versions.into_iter().find(|version| version.commit == *commit);
-        Ok(version.map(|version| version.squashed).unwrap_or_default())
+        most: usize,
+    ) -> Result<NewestCommits, Failure> {
+        self.read(project, |git| {
+            let versions = git.versions()?;
+            let version = versions.iter().find(|version| version.commit == *commit);
+            newest(git, version.map_or(&[], |version| &version.squashed), most)
+        })
     }
 
     /// The branch of a commit: `main` for a version, the draft of the version that squashed the commit, or else the
@@ -155,7 +161,7 @@ impl ProjectGit {
     }
 
     /// Publishes the head of a draft, or says why git refuses it.
-    pub async fn publish(
+    pub(crate) async fn publish(
         &self,
         project: &ProjectId,
         publish: &Publish<'_>,
@@ -196,6 +202,16 @@ impl ProjectGit {
     ) -> Result<Result<(), String>, Failure> {
         refused(reading(|| self.0.close(project.repository(), branch, commit)))
     }
+}
+
+/// The newest `most` commits of `squashed`, which has the oldest first. A commit that is not in the repository is only in the
+/// number.
+fn newest(git: &Repository, squashed: &[Squashed], most: usize) -> io::Result<NewestCommits> {
+    let mut commits = Vec::new();
+    for Squashed { commit, .. } in squashed.iter().rev().take(most) {
+        commits.extend(git.commit(commit)?);
+    }
+    Ok(NewestCommits { commits, count: squashed.len() })
 }
 
 /// Splits why git refuses a change from an error.

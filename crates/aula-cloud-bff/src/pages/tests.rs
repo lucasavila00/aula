@@ -40,7 +40,7 @@ use crate::config::Config;
 use crate::orgs::tests::{CARL, MARIA};
 use crate::server::{Server, router};
 use crate::web_app::WebApp;
-use aula_cloud_git_build::test_support::{SOON, until};
+use aula_cloud_git_build::test_support::{self as support, SOON, until};
 use aula_cloud_store::test_support::bucket::{TestBucket, place};
 use aula_cloud_store::test_support::database::Databases;
 
@@ -333,7 +333,7 @@ impl Install {
     /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
-        self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
+        support::publish(&self.git_build, &project, publish).await;
         let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
         let main = self.git(&["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]);
         sqlx::query(

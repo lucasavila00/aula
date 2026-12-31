@@ -6,11 +6,11 @@ use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aula_cloud_rules::drafts::DraftState;
-use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed, Version};
+use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed};
 use aula_cloud_rules::publish::NotPublishable;
 
 use crate::git::{BRANCH, Git, MAIN};
-use crate::read::{ARCHIVE, Refs, Repository};
+use crate::read::{ARCHIVE, Refs, Repository, Version};
 use crate::repositories::{Error, Repositories};
 
 const NO_DRAFT: &str = "the project has no such draft";

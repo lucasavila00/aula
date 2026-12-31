@@ -69,8 +69,8 @@ impl Repository {
             Ok(ChangedFile {
                 path: change.path().to_owned(),
                 status: change.status(),
-                old_mode: change.old.as_ref().map(|(_, file)| file.kind.mode().to_owned()),
-                new_mode: change.new.as_ref().map(|(_, file)| file.kind.mode().to_owned()),
+                old_mode: change.old.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
+                new_mode: change.new.as_ref().map(|(_, file)| mode(file.kind).to_owned()),
                 diff: self.diff(&change, &mut left)?,
                 old_path: change
                     .old
@@ -180,4 +180,15 @@ fn diff_of(old: String, new: String) -> FileDiff {
     let (additions, deletions) = (count(ChangeTag::Insert), count(ChangeTag::Delete));
     let patch = diff.unified_diff().context_radius(3).to_string();
     FileDiff::Text { additions, deletions, patch, old, new }
+}
+
+/// The mode of an entry, as git writes it.
+const fn mode(kind: CodeEntryKind) -> &'static str {
+    match kind {
+        CodeEntryKind::Tree => "40000",
+        CodeEntryKind::Blob => "100644",
+        CodeEntryKind::Exec => "100755",
+        CodeEntryKind::Symlink => "120000",
+        CodeEntryKind::Gitlink => "160000",
+    }
 }
