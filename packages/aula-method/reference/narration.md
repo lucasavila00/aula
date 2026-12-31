@@ -78,7 +78,9 @@ A word is a run with no space.
 
 ## Pronunciation
 
-Captions show the text as you write it. Before a voice speaks, aula writes each number and each sign as words. It reads only a form with one meaning, for each voice:
+Captions show the text as you write it. Before a voice speaks, aula writes each number and each sign as words: `123` is "one hundred and twenty three". This step is the front end of the voice. The model of the voice learned only from the words that this step writes, so it never gets a digit or a sign.
+
+The step is only for convenience: you write `$20`, and the caption shows `$20`. It does not choose a meaning for you. It reads only a form with one meaning, for each voice:
 
 | Kind | Write | A person says |
 | --- | --- | --- |
