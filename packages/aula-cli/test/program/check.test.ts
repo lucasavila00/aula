@@ -1185,41 +1185,31 @@ const moving = (move: string) =>
     "chapter.ts": CHAPTER.replace('s.warn("test-warning", "a warning of a move");', move),
   });
 
-/** `text` with no place in the source of Rust. */
-const noRust = (text: string): string => text.replaceAll(/panicked at \S+/g, "panicked at <rust>");
+/** A move whose updater calls itself through the engine: the call stack is full in a call of the engine, and that stops
+ * the engine. */
+const RECURSION = "s.add(m.Dot().addUpdater((dot) => dot.update()));";
 
-// The engine has no more memory, or an engine bug: the engine traps, and no call can enter it again (#2971).
+// The engine has no more memory, or the call stack is full in it: no call can enter it again (#2971).
 test(
   "an error that stops the engine in a callback is at its line, with the video and the chapter",
   { tags: ["program"], timeout: 30_000 },
   async () => {
-    // Rust cannot make a list of 2 GB.
-    await using trap = await moving("s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));");
-    expect(noRust(said(await trap.run(["check"])))).toMatchInlineSnapshot(`
+    // Each object is within the limits. All of them together need more than the 4 GB that WebAssembly can have: Rust
+    // gets no memory, and the engine traps.
+    await using memory = await moving(
+      "const line = m.Line([0, 0], [1, 0]).insertNCurves(99_000); s.add(m.Dot().addUpdater(() => { const kept = [line]; for (;;) kept.push(line.copy()); }));",
+    );
+    expect(said(await memory.run(["check"])).replace(/it holds \d+ MB/, "it holds <n> MB")).toMatchInlineSnapshot(`
       "chapter.ts
-        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
-              fix: an engine bug, not a chapter error: report it with the chapter line
+        11:144 error[limit-memory]: the engine needs more memory than it can have: it holds <n> MB, and the limit is 4096 MB
+               fix: make fewer objects in this chapter, or objects with fewer points, or divide the chapter into two chapters
       stops: 1 error, 0 warnings, 0 notes
       project: 1 video, 1 error, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video stops
       exit 1
       "
     `);
-    expect(noRust(said(await trap.run(["build", trap.out])))).toMatchInlineSnapshot(`
-      "chapter.ts
-        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
-              fix: an engine bug, not a chapter error: report it with the chapter line
-      stops: 1 error, 0 warnings, 0 notes
-      project: 1 video, 1 error, 0 warnings, 0 notes
-      exit 1
-      "
-    `);
-    expect(JSON.parse((await trap.run(["check", "--json"])).stdout)).toMatchObject({
-      errors: 1,
-      findings: [{ code: "engine-stopped", location: { file: "chapter.ts", line: 11 } }],
-    });
-    // The updater calls itself through the engine.
-    await using recursion = await moving("s.add(m.Dot().addUpdater((dot) => dot.update()));");
+    await using recursion = await moving(RECURSION);
     expect(said(await recursion.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
         11:45 error[range-error]: Maximum call stack size exceeded
@@ -1230,6 +1220,19 @@ test(
       exit 1
       "
     `);
+    expect(said(await recursion.run(["build", recursion.out]))).toMatchInlineSnapshot(`
+      "chapter.ts
+        11:45 error[range-error]: Maximum call stack size exceeded
+              fix: too much recursion or a loop that never ends
+      stops: 1 error, 0 warnings, 0 notes
+      project: 1 video, 1 error, 0 warnings, 0 notes
+      exit 1
+      "
+    `);
+    expect(JSON.parse((await recursion.run(["check", "--json"])).stdout)).toMatchObject({
+      errors: 1,
+      findings: [{ code: "range-error", location: { file: "chapter.ts", line: 11 } }],
+    });
     // The updater calls a function that calls itself, with no call of the engine: the line is that of the function.
     await using inFunction = await moving(
       "const f = (n: number): number => 1 + f(n + 1); s.add(m.Dot().addUpdater(() => { f(0); }));",
@@ -1303,8 +1306,7 @@ test(
       "aula.json": aulaJson({ stops: videoIn("stops", ...three), goes: videoIn("goes", ...three) }, {}),
       "theme.ts": NO_THEME,
       "stops/a.ts": writes("a", 200),
-      // Rust cannot make a list of 2 GB: the engine traps.
-      "stops/b.ts": chapter("b", "s.add(m.Dot().addUpdater(() => m.VMobject().insertNCurves(2 ** 25)));"),
+      "stops/b.ts": chapter("b", RECURSION),
       "stops/c.ts": writes("c", 1),
       "goes/a.ts": writes("d", 100),
       "goes/b.ts": writes("e", 10),
@@ -1312,7 +1314,7 @@ test(
     });
     const { code, stdout, stderr } = await project.run(["check"]);
     expect(code).toBe(1);
-    expect(stdout.replaceAll(/panicked at \S+/g, "panicked at <rust>")).toMatchInlineSnapshot(`
+    expect(stdout).toMatchInlineSnapshot(`
       "a
       c
       d
@@ -1322,8 +1324,8 @@ test(
       e
       f
       stops/b.ts
-        11:51 error[engine-stopped]: the engine stopped: panicked at <rust> capacity overflow
-              fix: an engine bug, not a chapter error: report it with the chapter line
+        11:45 error[range-error]: Maximum call stack size exceeded
+              fix: too much recursion or a loop that never ends
       stops: 1 error, 0 warnings, 0 notes
       goes/a.ts
         11:87 warning[test-warning]: d
