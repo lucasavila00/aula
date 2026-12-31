@@ -267,6 +267,7 @@ fn a_plain_number_is_a_year_or_a_quantity() {
         "Pages of 1024–2048 bytes.",
         "A 1024-byte page.",
         "We read 1984 people.",
+        "By 1990 prices had doubled.",
     ] {
         let unclear = read(text, English).unwrap_err();
         assert!(unclear[0].reason.contains("a year or a quantity"), "{text}: {unclear:?}");
@@ -274,6 +275,8 @@ fn a_plain_number_is_a_year_or_a_quantity() {
     for (text, words) in [
         ("The 1945 elections.", "The nineteen forty five elections."),
         ("In 1945 soldiers returned.", "In nineteen forty five soldiers returned."),
+        // What the error proposes.
+        ("By 1990, prices had doubled.", "By nineteen ninety, prices had doubled."),
         ("In May 1968 students marched.", "In May nineteen sixty eight students marched."),
         ("From 1914 to 1918.", "From nineteen fourteen to nineteen eighteen."),
         ("He left in 1879 with two bags.", "He left in eighteen seventy nine with two bags."),

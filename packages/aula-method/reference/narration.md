@@ -100,7 +100,7 @@ A form with more than one meaning is the error `say-unread` of `aula check` and 
 | `10-20` | A range, a score, a difference or a code | `10–20`, `10 − 20`, "ten twenty" |
 | `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
 | `1/3` | A fraction or a date | `⅓`, "one third" |
-| `1024 files` in English | A year or a quantity | `1,024 files`, `the 1945 elections` |
+| `1024 files` in English | A year or a quantity | `1,024 files`, or a comma after a year: `By 1990, prices` |
 | `24/7`, `3:2` | A fraction, a date, a choice, a ratio or a score | the words |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |

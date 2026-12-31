@@ -167,7 +167,7 @@ refusals! {
         [r#"write the words, for example "less than""#, r#"write the words, for example "menor que""#, r#"write the words, for example "menor que""#];
     UNSPOKEN_HYPHEN: "a hyphen between spaces is a pause or a minus", [r#"write "—" for a pause"#, r#"write "—" for a pause"#, r#"write "—" for a pause"#];
     YEAR_QUANTITY: "it is a year or a quantity",
-        [r#"write "1,024" for a quantity, or "the 1945 elections" for a year"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
+        [r#"write "1,024" for a quantity, or a comma after a year ("By 1990, prices")"#, r#"write a comma after a year, or the group of a quantity ("1.015")"#, r#"write a comma after a year, or the quantity in words"#];
 }
 
 /// A form that is not clear.
