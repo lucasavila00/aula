@@ -5,12 +5,10 @@ use std::io::ErrorKind;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::{fs, io};
 
 use aula_diagnostic::Diagnostic;
-use aula_runtime::{Disk, Files, INSTALL_COMMAND, Kind, TSCONFIG};
-
-/// The disk, with the umask of the person.
-const DISK: Disk = Disk { umask: 0 };
+use aula_runtime::{INSTALL_COMMAND, TSCONFIG};
 
 /// The package managers, by the name of their lockfile.
 const LOCKFILES: [(&str, &str); 5] = [
@@ -99,7 +97,7 @@ impl Install<'_> {
         let hint = format!("ask the person to allow writes to {}", self.folder.display());
         self.step(&format!("write {name}"), hint, || {
             make_parent(&file)?;
-            DISK.write(&file, text.as_bytes()).map_err(|error| error.to_string())
+            fs::write(&file, text).map_err(|error| error.to_string())
         });
     }
 
@@ -122,7 +120,7 @@ impl Install<'_> {
     /// Links each skill of the installed `@beff/aula-method`.
     fn skills(&mut self) {
         let skills = self.folder.join(SKILLS);
-        let mut skills = match DISK.list(&skills) {
+        let mut skills = match folders_in(&skills) {
             Ok(skills) => skills,
             Err(_) if self.dry_run => {
                 let folders = SKILL_FOLDERS.join(" and ");
@@ -138,9 +136,8 @@ impl Install<'_> {
                 return self.fail(format!("cannot read the skills in {SKILLS}: {error}"), hint);
             }
         };
-        skills.retain(|(_, kind)| *kind == Kind::Folder);
-        skills.sort_by(|(a, _), (b, _)| a.cmp(b));
-        for (skill, _) in skills {
+        skills.sort();
+        for skill in skills {
             for folder in SKILL_FOLDERS {
                 self.link(folder, &skill);
             }
@@ -153,9 +150,9 @@ impl Install<'_> {
         let at = self.folder.join(&name);
         let target = self.folder.join(SKILLS).join(skill);
         let text = format!("link {name} to {SKILLS}/{skill}");
-        let found = DISK.stat(&at, false).ok().map(|(kind, _)| kind);
-        if let Some(kind @ (Kind::File | Kind::Folder)) = found {
-            let kind = if kind == Kind::File { "a file" } else { "a folder" };
+        let found = at.symlink_metadata().ok();
+        if let Some(found) = found.as_ref().filter(|found| !found.is_symlink()) {
+            let kind = if found.is_dir() { "a folder" } else { "a file" };
             let hint = format!("remove or rename {name}, then run {INSTALL_COMMAND} again");
             return self.fail(format!("cannot {text}: {name} is {kind}, not a link"), hint);
         }
@@ -164,7 +161,7 @@ impl Install<'_> {
         );
         let removed = found.is_none()
             || self.step(&format!("remove {name}"), hint.clone(), || {
-                DISK.remove_file(&at).map_err(|error| error.to_string())
+                fs::remove_file(&at).map_err(|error| error.to_string())
             });
         if removed {
             self.step(&text, hint, || {
@@ -183,9 +180,21 @@ fn package_manager(folder: &Path) -> &'static str {
         .map_or("npm", |(_, manager)| manager)
 }
 
+/// The names of the folders in `folder`, in any order. A link to a folder is not one.
+fn folders_in(folder: &Path) -> io::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    Ok(names)
+}
+
 /// True when a file, a folder or a link is at `path`.
 fn exists(path: &Path) -> bool {
-    DISK.stat(path, false).is_ok()
+    path.symlink_metadata().is_ok()
 }
 
 /// Runs a command of the package manager in `folder`, with its output on the output of this program.
@@ -204,7 +213,7 @@ fn start(command: &str, args: &[String], folder: &Path) -> Result<(), String> {
 /// Makes the folder of `path`, and gives it.
 fn make_parent(path: &Path) -> Result<&Path, String> {
     let parent = path.parent().unwrap_or(Path::new("/"));
-    DISK.make_folder(parent)
+    fs::create_dir_all(parent)
         .map_err(|error| format!("cannot make the folder {}: {error}", parent.display()))?;
     Ok(parent)
 }

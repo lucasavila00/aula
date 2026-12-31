@@ -1,40 +1,89 @@
-//! The runtime of the aula commands: native code, and V8 isolates for the code of a project.
+//! # What it is
 //!
-//! aula ships as a program with JavaScript modules and the WebAssembly that they load. This crate does the commands for the
-//! `aula` command and for the aula-cloud server, with no Node. JavaScript runs only the code of a project, on the engine. The
-//! module of the program exports three things:
+//! The commands of the `aula` program: it runs one command to its end and gives its output and its exit code. It is the part of
+//! the program that opens the outside: files, the network, V8, `tsc` and `ffmpeg`. It knows the words of a command and of a
+//! project: argument, video, chapter, voice, sandbox.
+//!
+//! It is not in `aula-cli`, which has the finished JavaScript in it: here the tests build and run with no JavaScript of a release.
+//!
+//! # What it refuses
+//!
+//! - **A fact of the process that starts it.** The files of aula, the environment, the output and the program file come from
+//!   the caller. To read a variable or an argument of the process looks right here, but a daemon runs the commands of many clients, each with
+//!   its own environment.
+//! - **A decision that needs no file.** What is right in a project and the text of a report are in `aula-check`: a type that no
+//!   command opens the outside for goes there.
+//! - **A way around the sandbox.** A caller chooses the sandbox or not (`Run::in_sandbox`). It cannot give a command another
+//!   list of folders or addresses.
+//!
+//! # What it exports
+//!
+//! `Commands` runs a command that runs the code of a project. It gets the files of aula as data, and reads one message, the `Run` of a
+//! client:
+//!
+//! ```no_run
+//! use std::fs::File;
+//! use std::time::Duration;
+//!
+//! use aula_runtime::Release;
+//! use aula_runtime::daemon::Commands;
+//!
+//! # fn example(from: File, to: File) -> std::io::Result<()> {
+//! static FILES: &[(&str, &[u8])] = &[("run.js", b"export const provided = {};")];
+//!
+//! let commands = Commands {
+//!     release: Release { folder: "/dev/null/aula", files: FILES, entry: "run.js" },
+//!     version: "1.0.0".to_owned(),
+//!     build_id: "0123".to_owned(),
+//!     program: "/usr/bin/aula".into(),
+//!     step: Duration::from_secs(60),
+//! };
+//! commands.once(from, to)?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! | Export | Why the commands have it |
+//! | --- | --- |
+//! | `Release` | The files of aula, in the memory of the program: the JavaScript, the WebAssembly and the built pages. A command finds them at a folder that no disk can have |
+//! | `daemon` | `Commands` and `Daemon` run the commands of clients. `contract` has their messages, `Config` the settings of the computer, and `watch` and `until_over` end a process over its limits |
+//! | `command` | The command line: `read` makes a `Command` of the arguments, or the text of a help |
+//! | `Env` | The environment of a command: its folders, its variables and its terminal |
+//! | `ThisProcess`, with `music`, `write_player` and `export_cloud` | The commands that run no code of a project. They need no client, so they run in the process of the caller |
+//! | `host_call` | `aula --host <function>`: a function of native code, with no isolate. The tests in Node call it |
+//! | `compile` | The bytecode of the module of the program, which its build makes |
+//! | `TSCONFIG`, `INSTALL_COMMAND` | What `aula install` writes, and how a person starts it. A message of another command names it too |
+//!
+//! Only the tests of this crate use these from outside. They run a command on files and an output of their own:
+//!
+//! | Export | What a test does with it |
+//! | --- | --- |
+//! | `Program`, `Module`, `RunError` | Runs one command with the JavaScript of the test, and looks at its error |
+//! | `Host`, `MayFetch`, `StartFfmpeg` | Gives the run its environment, its output and its addresses |
+//! | `Files`, `Disk`, `Folders`, `Kind`, `ReadSeek` | Gives the run its files, and sees each read |
+//! | `Kept`, `RunStop` | Shares what the process keeps between two runs, and stops a run |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Start the process, read its environment, connect to the daemon, and install aula | `aula-cli` |
+//! | The rules of a project, the model of a check and the text of a report | `aula-check` |
+//! | The order of the work, and the lock and the cleaning of the asset cache | `cached-dag` |
+//! | The names and the limits of the folders of the asset cache | `aula-contract` |
+//! | Read a text and speak it | `aula-narration`, with the models of `aula-voice-g2p` and `aula-voice-tts` |
+//! | Draw a frame | `aula-render` |
+//! | The pages of a static site | `aula-site` |
+//!
+//! # How it works
+//!
+//! The module of the program (`Release::entry`) exports three things:
 //!
 //! | Export | What it is |
 //! | --- | --- |
 //! | `provided` | The packages that a project imports from the program: `@beff/aula` and `@beff/aula-method` |
 //! | `serve(declared, host)` | Loads the open project, and gives the function that does a step on it (see The steps) |
 //! | `drawing(input, host)` | Gives the scene of the code on stdin, for `aula draw` |
-//!
-//! ```no_run
-//! use std::collections::BTreeMap;
-//! use std::num::NonZeroU32;
-//! use std::sync::Arc;
-//! use std::time::Duration;
-//!
-//! use aula_runtime::command::{Command, CommandName};
-//!
-//! # fn example(text: String, my_host: impl aula_runtime::Host + 'static) -> Result<(), aula_runtime::RunError> {
-//! let modules = BTreeMap::from([("main.js".to_owned(), text.into())]);
-//! let program = aula_runtime::Program {
-//!     modules: &modules,
-//!     entry: "main.js",
-//!     version: "1.0.0",
-//!     build_id: "0123",
-//!     memory: 16 << 30,
-//!     step: Duration::from_secs(10),
-//!     speech_requests_at_once: NonZeroU32::new(8).unwrap(),
-//!     kept: Arc::new(aula_runtime::Kept::new(8, 16 << 30)),
-//!     stop: aula_runtime::RunStop::default(),
-//! };
-//! let exit_code = program.run(&Command::new(CommandName::Check), my_host)?;
-//! # Ok(())
-//! # }
-//! ```
 //!
 //! ## What the code can use
 //!
@@ -424,14 +473,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 pub use alone::host_call;
-pub use export_cloud::{ExportCloud, export_cloud};
-pub use files::{Disk, Files, Folders, Kind, ReadSeek};
-pub use host::Either;
-pub use hosted::cdn_files;
+pub use export_cloud::export_cloud;
+pub use files::{Disk, Files, Folders, Kind, ReadSeek, Release};
 pub use kept::{Kept, RunStop};
 pub use music::music;
 pub use player::write_player;
 pub use update::INSTALL_COMMAND;
+
+use serde::{Deserialize, Serialize};
 
 use crate::command::Command;
 
@@ -493,7 +542,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// # Errors
 ///
 /// The source has a syntax error.
-pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
+pub fn compile(text: &str) -> Result<Vec<u8>, String> {
     run::compile(text)
 }
 
@@ -506,6 +555,27 @@ impl Program<'_> {
     /// The code throws, it goes over a limit, or another thread stops it.
     pub fn run(&self, command: &Command, host: impl Host + 'static) -> Result<i32, RunError> {
         run::run(self, command, Box::new(host))
+    }
+}
+
+/// The process of a command that runs no code of a project: `music`, `write_player`, `export_cloud` and `host_call` get it. They
+/// reach the whole disk and each address, because only a person or a server that is trusted starts them.
+#[derive(Clone, Debug)]
+pub struct ThisProcess {
+    /// The files of aula.
+    pub release: Release,
+    /// The environment of the process.
+    pub env: Env,
+    /// Writes a text to the output, as it is.
+    pub stdout: fn(&str) -> io::Result<()>,
+    /// As `stdout`, for messages.
+    pub stderr: fn(&str) -> io::Result<()>,
+}
+
+impl ThisProcess {
+    /// The release and the disk. A new file has the rights of the umask of the process.
+    fn files(&self) -> Arc<dyn Files> {
+        self.release.over(Arc::new(Disk::default()))
     }
 }
 
@@ -560,8 +630,8 @@ pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 /// other people gives an error: `ErrorKind::PermissionDenied`. `ErrorKind::NotFound`: no ffmpeg is on the PATH.
 pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;
 
-/// The environment of a run. Each path is absolute: the process of the run can have another current folder.
-#[derive(Clone, Debug, Default)]
+/// The environment of a command. Each path is absolute: the daemon has another current folder than its client.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Env {
     /// The current folder.
     pub cwd: String,
@@ -573,12 +643,10 @@ pub struct Env {
     pub config: PathBuf,
     /// A PEM file with more trusted certificates.
     pub extra_certificates: Option<PathBuf>,
-    /// Whether the output is a terminal.
+    /// Whether the stderr of the command is a terminal.
     pub terminal: bool,
     /// The environment variables, for ffmpeg and the proxies. A path in them can be from the current folder.
     pub variables: BTreeMap<String, String>,
-    /// The address of the server that builds: the hosted files come from it, and not from the `cloud` of `aula.json`.
-    pub cloud: Option<String>,
 }
 
 /// Why a run gave no exit code.

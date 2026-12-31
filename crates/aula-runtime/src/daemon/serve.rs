@@ -320,7 +320,7 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         return answer(&writer, &Answer::OtherDaemon);
     }
     let stop = RunStop::default();
-    let shown = Running { cwd: run.cwd.clone(), args: run.args.clone() };
+    let shown = Running { cwd: run.env.cwd.clone(), args: run.args.clone() };
     let entry = Command { shown, stop: stop.clone(), close: Arc::clone(&close) };
     let number = {
         let mut state = shared.state();
@@ -332,9 +332,9 @@ fn command(shared: &Arc<Shared>, client: Client, run: Run) -> io::Result<()> {
         state.running.insert(number, entry);
         number
     };
-    keep_clean(shared, run.cache.clone(), run.config.clone());
+    keep_clean(shared, run.env.cache.clone(), run.env.config.clone());
     let start = Instant::now();
-    shared.log.line(&format!("run {number}: {}: aula {}", run.cwd, run.args.join(" ")));
+    shared.log.line(&format!("run {number}: {}: aula {}", run.env.cwd, run.args.join(" ")));
     let watched = stop.clone();
     let (Daemon { commands, place, .. }, kept) = (&shared.daemon, &shared.kept);
     // The connection of the client also ends with `close`.

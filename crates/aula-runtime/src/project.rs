@@ -48,7 +48,7 @@ impl Project {
     /// `code`.
     fn read(
         files: Arc<dyn Files>,
-        Env { cwd, cloud, .. }: Env,
+        Env { cwd, .. }: Env,
         folder: &str,
         command: &Command,
         code: Option<String>,
@@ -85,7 +85,8 @@ impl Project {
         let written_code = code.as_ref().map(|(path, text)| (&**path, text.clone()));
         let graph = Graph::new(files, &cwd, folder, written_code, provided);
         let listed = |path: &str| graph.listed(path).map(|id| id.to_string());
-        let declared = declared(&cwd, folder, written.as_deref(), listed, random, cloud)?;
+        let declared =
+            declared(&cwd, folder, written.as_deref(), listed, random, command.cloud.clone())?;
         let local_ids = match command.name {
             CommandName::Draw => vec![],
             name => {

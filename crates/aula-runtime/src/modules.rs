@@ -42,9 +42,19 @@ impl Modules {
 
     /// The absolute path of `path`, which starts at the folder of the module with the commands.
     pub fn next_to_entry(&self, path: &str) -> String {
-        let url = Url::parse(&self.entry).and_then(|entry| entry.join(path));
-        url.map_or_else(|_| path.to_owned(), |url| url.path().to_owned())
+        joined(&self.entry, path)
     }
+}
+
+/// The absolute path of `path`, which starts at the folder of the module `name`.
+pub fn next_to(name: &str, path: &str) -> String {
+    joined(&url_of(name), path)
+}
+
+/// The path of the URL `path`, from the URL `base`.
+fn joined(base: &str, path: &str) -> String {
+    let url = Url::parse(base).and_then(|base| base.join(path));
+    url.map_or_else(|_| path.to_owned(), |url| url.path().to_owned())
 }
 
 /// The URL of the module `name` of the caller.

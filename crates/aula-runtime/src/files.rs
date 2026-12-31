@@ -2,15 +2,19 @@
 //! a program of the person has it, and `Folders` is some folders and nothing else.
 #![expect(clippy::missing_errors_doc, reason = "each error is that of the system")]
 
+use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{self, Read, Seek, Write};
+use std::io::{self, Cursor, Read, Seek, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use cached_dag::{LockFiles, mark_used, take_lock};
 use cap_std::ambient_authority;
 use cap_std::fs::Dir;
+
+use crate::Module;
+use crate::modules::next_to;
 
 /// A file that is read in parts, from any place in it.
 pub trait ReadSeek: Read + Seek {}
@@ -317,6 +321,136 @@ impl Files for Folders {
         let (root, path) = self.find(path)?;
         let real = root.folder.canonicalize(path)?;
         Ok(if real == Path::new(".") { root.path.clone() } else { root.path.join(real) })
+    }
+}
+
+/// The files of aula itself: the JavaScript that runs the code of a project, the WebAssembly and the built pages. The program
+/// has them in its memory.
+#[derive(Clone, Copy, Debug)]
+pub struct Release {
+    /// The folder at which a run finds the files. No disk can have a file there: `/dev/null/aula`.
+    pub folder: &'static str,
+    /// The path of each file from the folder, and its bytes.
+    pub files: &'static [(&'static str, &'static [u8])],
+    /// The path from the folder of the JavaScript module that exports `provided`, `serve` and `drawing`. The file
+    /// `<entry>.code` is what `compile` made of it. With no such file, V8 compiles the module at each start.
+    pub entry: &'static str,
+}
+
+impl Release {
+    /// The path of the module of the program.
+    pub(crate) fn entry(&self) -> String {
+        format!("{}/{}", self.folder, self.entry)
+    }
+
+    /// The module of the program, by its path.
+    pub(crate) fn modules(&self) -> io::Result<BTreeMap<String, Module>> {
+        let text = self.file(Path::new(self.entry))?;
+        let text = str::from_utf8(text).map_err(io::Error::other)?.into();
+        let code = self.file(Path::new(&format!("{}.code", self.entry))).ok().map(Into::into);
+        Ok([(self.entry(), Module { text, code })].into())
+    }
+
+    /// The path of `page`, which starts at the folder of the module of the program.
+    pub(crate) fn page(&self, page: &str) -> PathBuf {
+        next_to(&self.entry(), page).into()
+    }
+
+    /// These files, and `disk` for each path that is not below their folder. A write below the folder goes to `disk`,
+    /// which refuses it: the release does not change.
+    pub(crate) fn over(self, disk: Arc<dyn Files>) -> Arc<dyn Files> {
+        Arc::new(WithRelease { release: self, disk })
+    }
+
+    /// The path of `path` from the folder of the release. `None` for a path of the disk.
+    fn inside<'a>(&self, path: &'a Path) -> Option<&'a Path> {
+        path.strip_prefix(self.folder).ok()
+    }
+
+    fn file(&self, path: &Path) -> io::Result<&'static [u8]> {
+        let found = self.files.iter().find(|(name, _)| Path::new(name) == path);
+        found.map(|(_, bytes)| *bytes).ok_or_else(not_there)
+    }
+
+    /// The entries of the folder `path` of the release.
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+        let mut found = BTreeMap::new();
+        for (name, _) in self.files {
+            let Ok(rest) = Path::new(name).strip_prefix(path) else { continue };
+            let mut parts = rest.components();
+            if let Some(Component::Normal(name)) = parts.next() {
+                let kind = if parts.next().is_some() { Kind::Folder } else { Kind::File };
+                found.insert(name.to_string_lossy().into_owned(), kind);
+            }
+        }
+        if found.is_empty() { Err(not_there()) } else { Ok(found.into_iter().collect()) }
+    }
+}
+
+/// The error of the system for a path with nothing.
+fn not_there() -> io::Error {
+    rustix::io::Errno::NOENT.into()
+}
+
+/// What `Release::over` gives.
+struct WithRelease {
+    release: Release,
+    disk: Arc<dyn Files>,
+}
+
+impl Files for WithRelease {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        match self.release.inside(path) {
+            Some(path) => self.release.file(path).map(<[u8]>::to_vec),
+            None => self.disk.read(path),
+        }
+    }
+    fn open(&self, path: &Path) -> io::Result<Box<dyn ReadSeek>> {
+        match self.release.inside(path) {
+            Some(path) => self.release.file(path).map(|bytes| Box::new(Cursor::new(bytes)) as _),
+            None => self.disk.open(path),
+        }
+    }
+    fn list(&self, path: &Path) -> io::Result<Vec<(String, Kind)>> {
+        match self.release.inside(path) {
+            Some(path) => self.release.list(path),
+            None => self.disk.list(path),
+        }
+    }
+    fn stat(&self, path: &Path, follow: bool) -> io::Result<(Kind, u64)> {
+        let Some(path) = self.release.inside(path) else { return self.disk.stat(path, follow) };
+        match self.release.file(path) {
+            Ok(bytes) => Ok((Kind::File, bytes.len() as u64)),
+            Err(_) => self.release.list(path).map(|_| (Kind::Folder, 0)),
+        }
+    }
+    fn real(&self, path: &Path) -> io::Result<PathBuf> {
+        match self.release.inside(path) {
+            // The release has no links.
+            Some(_) => self.stat(path, true).map(|_| path.to_owned()),
+            None => self.disk.real(path),
+        }
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn Write>> {
+        self.disk.create(path)
+    }
+    fn make_folder(&self, path: &Path) -> io::Result<()> {
+        self.disk.make_folder(path)
+    }
+    fn remove_file(&self, path: &Path) -> io::Result<()> {
+        self.disk.remove_file(path)
+    }
+    fn remove_folder(&self, path: &Path) -> io::Result<()> {
+        self.disk.remove_folder(path)
+    }
+    fn mark_used(&self, path: &Path) -> io::Result<()> {
+        self.disk.mark_used(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.disk.rename(from, to)
+    }
+    fn lock(&self, path: &Path) -> io::Result<Option<File>> {
+        self.disk.lock(path)
     }
 }
 

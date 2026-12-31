@@ -2,14 +2,11 @@
 //! small one: the code on stdin has only the name of a function of it. A test
 //! waits for a message, for a line of the log, for the end of a file or for the end of the daemon.
 
-use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::num::NonZeroU32;
 use std::os::unix::fs::symlink;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
@@ -18,6 +15,7 @@ use std::{env, fs, process};
 use aula_runtime::command::{Command, CommandName};
 use aula_runtime::daemon::contract::{Answer, Place, Request, Run, Status, Stream, read, write};
 use aula_runtime::daemon::{Commands, Daemon};
+use aula_runtime::{Env, Release};
 use rustix::fs::Mode;
 use rustix::process::umask;
 
@@ -67,8 +65,6 @@ struct Served {
     folder: PathBuf,
     log: Receiver<String>,
     thread: JoinHandle<io::Result<()>>,
-    /// The next commands panic.
-    panics: Arc<AtomicBool>,
 }
 
 impl Served {
@@ -96,17 +92,14 @@ impl Served {
         ] {
             fs::write(folder.join(name), text).expect("a file");
         }
-        let panics = Arc::<AtomicBool>::default();
-        let for_files = Arc::clone(&panics);
         let commands = Commands {
-            modules: [("main.js".to_owned(), COMMANDS.to_owned().into())].into(),
-            entry: "main.js",
+            release: Release {
+                folder: "/dev/null/aula",
+                files: const { &[("main.js", COMMANDS.as_bytes())] },
+                entry: "main.js",
+            },
             version: "1.0.0".to_owned(),
             build_id: "0123".to_owned(),
-            files: Box::new(move |files| {
-                assert!(!for_files.load(Ordering::Relaxed), "a panic of the test");
-                files
-            }),
             program,
             step: LONG,
         };
@@ -121,7 +114,7 @@ impl Served {
         };
         let (lines, log) = channel();
         let thread = thread::spawn(move || daemon.serve(listener, Lines(lines)));
-        Self { folder, log, thread, panics }
+        Self { folder, log, thread }
     }
 
     fn ask(&self, request: &Request) -> UnixStream {
@@ -140,13 +133,13 @@ impl Served {
         Run {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
-            cwd: self.folder.to_string_lossy().into_owned(),
-            temp: "/tmp".to_owned(),
-            cache: self.folder.join("cache"),
-            config: self.folder.join("config.jsonc"),
-            extra_certificates: None,
-            terminal: false,
-            variables: BTreeMap::new(),
+            env: Env {
+                cwd: self.folder.to_string_lossy().into_owned(),
+                temp: "/tmp".to_owned(),
+                cache: self.folder.join("cache"),
+                config: self.folder.join("config.jsonc"),
+                ..Env::default()
+            },
             umask: 0o022,
             stdin: Some(format!("export default '{name}';")),
             sandbox: false,
@@ -220,21 +213,8 @@ fn a_command_that_throws_does_not_end_the_others() {
     };
     assert!(text.starts_with("Error: no\n"), "{text}");
     assert_eq!(next(&mut throws), end(1));
-    daemon.logs("run 2: ended with 1 ");
-    daemon.panics.store(true, Ordering::Relaxed);
-    let mut panics = daemon.run("prints");
-    let Some(Answer::Out { to: Stream::Stderr, text }) = next(&mut panics) else {
-        panic!("no error");
-    };
-    let log = daemon.folder.join("s.log");
-    assert!(
-        text.starts_with("a defect of aula: ") && text.contains("a panic of the test"),
-        "{text}"
-    );
-    assert!(text.ends_with(&format!("\nthe log: {}\n", log.display())), "{text}");
-    assert_eq!(next(&mut panics), end(1));
     // A command gives its exit code before the daemon takes it out of the status.
-    daemon.logs("run 3: ended with 1 ");
+    daemon.logs("run 2: ended with 1 ");
     let answer = next(&mut daemon.ask(&Request::Status));
     let Some(Answer::Status(Status { pid, running, build_id, .. })) = answer else {
         panic!("no status");

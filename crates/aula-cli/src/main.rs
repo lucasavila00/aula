@@ -1,15 +1,42 @@
-//! The `aula` program: the commands of a release in an executable file, with no Node.
+//! # What it is
 //!
-//! The program has all the files of its release in it: the JavaScript that runs the code of a project, the WebAssembly
-//! and the player. [`aula-runtime`](../aula-runtime) does the commands. This crate gives it the terminal, the environment
-//! and the files:
+//! The `aula` program: the commands of a release in one executable file, with no Node. It knows what a process knows: its
+//! arguments, its environment, its terminal, its signals and its limits.
 //!
-//! | Path | Files |
+//! All the files of the release are in it: the JavaScript that runs the code of a project, the WebAssembly and the player. So
+//! it is not in `aula-runtime`: it compiles again after each change of that JavaScript and after each commit.
+//!
+//! # What it refuses
+//!
+//! - **The work of a command.** It gives a command its environment and prints its answer. `aula install` is the only work here: it
+//!   starts the package manager of the person and makes links, and needs nothing of the other commands.
+//! - **The rule of the sandbox.** What the code of a project can reach looks right in `src/sandbox.rs`, but one place has the
+//!   whole rule: `daemon` of `aula-runtime`. This crate makes the temporary folder and watches the process.
+//!
+//! # What it exports
+//!
+//! It is a program, so it exports no Rust. A person or an agent calls the commands of `aula --help`, and `aula-runtime` reads
+//! their arguments. Only other programs of aula call these:
+//!
+//! | Arguments | What they do | Who calls it |
+//! | --- | --- | --- |
+//! | `aula --commit` | It prints the hash of the commit that the program is made from. | The scripts that check the packages of a release |
+//! | `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `clip`, `clipImage`, `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`. | The tests that run in Node |
+//! | `aula daemon run <socket> <max memory>` | It is the daemon (`daemon` of `aula-runtime`): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. Its work uses at most `<max memory>` bytes. | `aula`, when no daemon runs |
+//! | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. | `aula --isolation process` and `sandbox` |
+//!
+//! The example `aula-compile` compiles the JavaScript of the program with its V8. The build of the program runs it.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
 //! | --- | --- |
-//! | `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-//! | Each other path | The disk, or the folders of the sandbox |
+//! | Read the arguments, and do each command but `install` | `aula-runtime` |
+//! | Put the files of the release over the disk | `Release` of `aula-runtime`. This crate gives it the list of the files and their bytes |
+//! | Decide what is right in a project, and write the report | `aula-check` |
+//! | Make the JavaScript and the pages of the release | `packages/aula-cli` and `packages/aula-player` |
 //!
-//! `src/install.rs` does the steps of `aula install`: it starts the package manager and makes links.
+//! # How it works
 //!
 //! It starts two other programs:
 //!
@@ -17,17 +44,6 @@
 //! | --- | --- | --- |
 //! | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 //! | `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
-//!
-//! ## The arguments that this crate reads
-//!
-//! `command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
-//!
-//! | Arguments | What they do |
-//! | --- | --- |
-//! | `aula --commit` | It prints the hash of the commit that the program is made from. |
-//! | `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`: the tests that run in Node use them. |
-//! | `aula daemon run <socket>` | It is the daemon ([`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
-//! | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 //!
 //! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
 //! [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
@@ -49,8 +65,7 @@
 //! | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 //! | `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 //!
-//! `build-cloud` is always in the sandbox, and it takes no `--isolation`. It says when each of its steps starts, and the process
-//! of the command then starts its clock again. The speech has no limit of its time. Only native code reaches the folder that it
+//! `build-cloud` is always in the sandbox, and it takes no `--isolation`. Only native code reaches the folder that it
 //! writes, and the speech server.
 //!
 //! With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
@@ -60,8 +75,7 @@
 //! ## The time zone and the language
 //!
 //! The code of a video sees the time zone UTC and the language `en-US` on each computer. V8 reads them from the
-//! environment of the process, so the program sets `TZ` and `LC_ALL` at its start. `ffmpeg` and `host.env` get the values
-//! of the person.
+//! environment of the process, so the daemon sets `TZ` and `LC_ALL` at its start. `ffmpeg` gets the values of the person.
 //!
 //! ## Systems
 //!
@@ -123,25 +137,22 @@ mod sandbox;
 
 use std::error::Error;
 use std::io::{self, ErrorKind, Write};
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::Path;
 use std::sync::mpsc::channel;
 use std::time::Duration;
 use std::{env, process, thread};
 
 use aula_check::project_rules::paths::resolve;
-use aula_diagnostic::report;
+use aula_diagnostic::{Diagnostic, report};
 use aula_runtime::command::{Command, CommandName, Isolation, Line};
+use aula_runtime::daemon::contract::build_id;
 use aula_runtime::daemon::{Config, Limits, until_over};
-use aula_runtime::{
-    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, export_cloud, write_player,
-};
-use cached_dag::machine;
+use aula_runtime::{Env, ThisProcess, export_cloud, host_call, music, write_player};
 use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
 use environment::environment;
-use release::{PLAYER, Release, SOUNDS};
+use release::RELEASE;
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
 /// call. The feature `override` gives this one to V8 and to the C code too.
@@ -156,7 +167,7 @@ const LOW_PRIORITY: i32 = 10;
 const STEP: Duration = Duration::from_secs(60);
 
 /// The code of a video gets the same time and the same language on each computer. V8 reads them from the environment of
-/// the process. The message of a command has the variables of the person, which `ffmpeg` and `host.env` get.
+/// the process. The message of a command has the variables of the person, which `ffmpeg` gets.
 #[expect(unsafe_code, reason = "V8 has no other way for the language")]
 fn fix_time_zone_and_language() {
     // SAFETY: the process has one thread.
@@ -182,47 +193,23 @@ fn print(mut to: impl Write, text: &str) -> io::Result<()> {
     }
 }
 
-/// The host of `aula --host` and of `aula music`, which run no code of a video.
-struct Terminal {
-    env: Env,
-    files: Arc<dyn Files>,
+/// This process, for a command that runs no code of a video.
+fn this_process(env: Env) -> ThisProcess {
+    let stdout = |text: &str| print(io::stdout().lock(), text);
+    let stderr = |text: &str| print(io::stderr().lock(), text);
+    ThisProcess { release: RELEASE, env, stdout, stderr }
 }
 
-impl Terminal {
-    fn new(env: Env) -> Self {
-        Self { env, files: Arc::new(Release(Arc::new(Disk::default()))) }
+/// Prints the result of a command, a text or its errors: the exit code.
+fn finish(done: Result<String, Vec<Diagnostic>>) -> Result<i32, Box<dyn Error>> {
+    match done {
+        Ok(text) => print(io::stdout().lock(), &format!("{text}\n"))?,
+        Err(problems) => {
+            print(io::stderr().lock(), &report::text(&problems))?;
+            return Ok(1);
+        }
     }
-}
-
-impl Host for Terminal {
-    fn env(&self) -> Env {
-        self.env.clone()
-    }
-    fn stdout(&mut self, text: &str) -> io::Result<()> {
-        print(io::stdout().lock(), text)
-    }
-    fn stderr(&mut self, text: &str) -> io::Result<()> {
-        print(io::stderr().lock(), text)
-    }
-    fn stdin(&mut self) -> io::Result<String> {
-        Err(only_with_a_video())
-    }
-    fn files(&self) -> Arc<dyn Files> {
-        Arc::clone(&self.files)
-    }
-    fn may_fetch(&self) -> MayFetch {
-        Arc::new(|_| Ok(()))
-    }
-    fn ffmpeg(&self) -> StartFfmpeg {
-        Arc::new(|| Err(only_with_a_video()))
-    }
-    fn tsc(&self) -> io::Result<PathBuf> {
-        Err(only_with_a_video())
-    }
-}
-
-fn only_with_a_video() -> io::Error {
-    io::Error::new(ErrorKind::Unsupported, "only a command that runs the code of a video has this")
+    Ok(0)
 }
 
 /// Runs `aula install`: the exit code.
@@ -237,68 +224,14 @@ fn install(command: &Command) -> Result<i32, Box<dyn Error>> {
     Ok(i32::from(!done.failed.is_empty()))
 }
 
-/// Runs `aula player`: the exit code.
-fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
-    let cwd = env::current_dir()?;
-    let folder = command.positional.first().map_or("", String::as_str);
-    let out = resolve(&cwd.to_string_lossy(), folder);
-    let files = Release(Arc::new(Disk::default()));
-    match write_player(&files, Path::new(PLAYER), Path::new(&out)) {
-        Ok(line) => {
-            print(io::stdout().lock(), &format!("{line}\n"))?;
-            Ok(0)
-        }
-        Err(problems) => {
-            print(io::stderr().lock(), &report::text(&problems))?;
-            Ok(1)
-        }
-    }
-}
-
-/// Runs `aula music`: the exit code.
-fn music(command: &Command, env: Env) -> Result<i32, Box<dyn Error>> {
-    lower_priority()?;
-    let mut host = Terminal::new(env);
-    match aula_runtime::music(&mut host, Path::new(SOUNDS), command) {
-        Ok(text) => {
-            print(io::stdout().lock(), &format!("{text}\n"))?;
-            Ok(0)
-        }
-        Err(problems) => {
-            print(io::stderr().lock(), &report::text(&problems))?;
-            Ok(1)
-        }
-    }
-}
-
-/// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout. The process ends when it uses more than
-/// `max_memory` with its `ffmpeg`.
-fn export_of_cloud(command: &Command, env: Env, max_memory: u64) -> Result<i32, Box<dyn Error>> {
-    lower_priority()?;
-    let Env { cwd, temp, cache, .. } = env;
-    let to_stdout: fn(&str) = |text| {
-        // A closed output does not stop the work.
-        let _ = print(io::stdout().lock(), text);
-    };
-    let ffmpeg = Arc::new(|| Ok(process::Command::new("ffmpeg")));
+/// Ends this process when it uses more than `max_memory` with the programs that it starts.
+fn end_over(max_memory: u64) {
     thread::spawn(move || {
         let (_runs, ended) = channel();
         let over = until_over(process::id(), Limits::new(max_memory), &ended);
         eprintln!("{}", over.map_or_else(|error| error.to_string(), Option::unwrap_or_default));
         process::exit(1);
     });
-    let files = Arc::new(Disk::default());
-    let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
-    let build_id = aula_runtime::daemon::contract::build_id(&daemon::program()?)?;
-    let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
-    let made = export_cloud(command, &with);
-    match made {
-        Ok(()) => Ok(0),
-        Err(problems) => {
-            print(io::stderr().lock(), &report::text(&problems))?;
-            Ok(1)
-        }
-    }
 }
 
 /// Runs `aula <args>`: the exit code.
@@ -311,7 +244,7 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         }
         ["--host", name] => {
             let given = serde_json::from_reader(io::stdin().lock())?;
-            println!("{}", aula_runtime::host_call(Terminal::new(environment()?), name, given)?);
+            println!("{}", host_call(&this_process(environment()?), name, given)?);
             return Ok(0);
         }
         ["daemon", "run", "--once"] => return daemon::once(),
@@ -341,9 +274,19 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         CommandName::Daemon if command.positional == ["stop"] => daemon::stop(),
         CommandName::Daemon => daemon::status(),
         CommandName::Install => install(&command),
-        CommandName::Music => music(&command, env),
-        CommandName::Player => player(&command),
-        CommandName::ExportCloud => export_of_cloud(&command, env, config.max_memory()),
+        CommandName::Music => {
+            lower_priority()?;
+            finish(music(&this_process(env), &command))
+        }
+        CommandName::Player => finish(write_player(&this_process(env), &command)),
+        // A server reads its progress on stdout.
+        CommandName::ExportCloud => {
+            lower_priority()?;
+            let max_memory = config.max_memory();
+            end_over(max_memory);
+            let build_id = build_id(&daemon::program()?)?;
+            finish(export_cloud(&this_process(env), &command, &build_id, max_memory))
+        }
         // A server runs the code of other people: no option changes this.
         CommandName::BuildCloud => sandbox::run(command, args, &config, env),
         CommandName::Check

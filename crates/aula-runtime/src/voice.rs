@@ -17,12 +17,12 @@ use cached_dag::{Claim, LockFiles, claim, in_order};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
-use crate::Host;
+use crate::ThisProcess;
 use crate::chapters::Failed;
 use crate::checking::tell;
 use crate::files::lock_files;
 use crate::host::Failure;
-use crate::hosted::{self, Arrival, Hosted, get_alone};
+use crate::hosted::{self, Arrival, get_alone};
 use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
@@ -234,13 +234,13 @@ impl Narrator {
 
 /// What `voice.script` gives, with no isolate.
 pub(crate) fn script_alone(
-    host: &mut dyn Host,
+    process: &ThisProcess,
     call: &VoiceCall,
     text: &VideoText,
 ) -> Result<Script, Diagnostic> {
-    get_alone(host, call.g2p())?;
-    let Hosted { files, folder, .. } = Hosted::new(host);
-    let voice = Voice::new(call.language, folder, Arc::<Models>::default(), lock_files(&files));
+    get_alone(process, call.g2p())?;
+    let (cache, files) = (process.env.cache.clone(), lock_files(&process.files()));
+    let voice = Voice::new(call.language, cache, Arc::<Models>::default(), files);
     let parts = (0..text.parts()).map(|part| voice.read(text, part)).collect::<Result<_, _>>()?;
     Ok(text.script(parts, call.language))
 }

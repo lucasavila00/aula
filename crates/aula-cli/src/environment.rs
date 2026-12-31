@@ -32,7 +32,6 @@ pub fn environment() -> io::Result<Env> {
         config: settings.join("aula/config.jsonc"),
         extra_certificates: path("NODE_EXTRA_CA_CERTS"),
         terminal: io::stderr().is_terminal(),
-        cloud: None,
         cwd,
         variables,
     })

@@ -21,12 +21,13 @@
 //! ## A daemon for one command
 //!
 //! `Commands::once` runs one command for one client, on any two streams. It has no socket, no log and no idle time. The
-//! code that runs the command, and the host that the command gets (`src/remote.rs`), are the same.
+//! code that runs the command, and the host that the command gets (`src/daemon/remote.rs`), are the same.
 //!
 //! ## Code that a person does not trust
 //!
 //! | Part | What it does |
 //! | --- | --- |
+//! | `Run::in_sandbox` | It takes from a command all that the code must not have of the person. The client calls it. |
 //! | `Permissions` | The files and the addresses that the host gives a command with `Run::sandbox` |
 //! | `watch` | It ends the process of a command that goes over its memory or its time. The process that started it calls it. |
 //!
@@ -52,7 +53,7 @@
 //!
 //! ## The settings of the computer
 //!
-//! `Config` (`src/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
+//! `Config` (`src/daemon/config.rs`) reads `~/.config/aula/config.jsonc`, and no other code does: a new setting of the computer goes
 //! there. The `aula` command reads the file at its start, and stops when it is wrong. The daemon reads it before each cleaning, so
 //! a change needs no restart.
 //!

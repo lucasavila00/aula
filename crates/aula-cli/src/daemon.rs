@@ -8,7 +8,6 @@ use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 use std::{env, iter};
 
@@ -20,7 +19,7 @@ use rustix::process::{Resource, Rlimit, getrlimit, setrlimit, setsid, umask};
 use rustix::stdio::{dup2_stdin, dup2_stdout};
 
 use crate::environment::{environment, socket_folder};
-use crate::release::{self, ENTRY, Release};
+use crate::release::{self, RELEASE};
 use crate::{STEP, fix_time_zone_and_language, lower_priority};
 
 /// The version of the TypeScript next to the program.
@@ -128,11 +127,9 @@ pub fn once() -> Result<i32, Box<dyn Error>> {
 /// What runs the commands of the program file `program`.
 fn commands(program: PathBuf) -> Result<Commands, Box<dyn Error>> {
     Ok(Commands {
-        modules: release::modules()?,
-        entry: ENTRY,
+        release: RELEASE,
         version: release::version()?,
         build_id: build_id(&program)?,
-        files: Box::new(|files| Arc::new(Release(files))),
         program,
         step: STEP,
     })

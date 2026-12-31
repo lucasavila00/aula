@@ -1,7 +1,6 @@
 //! What runs a command: the same code in the daemon that stays open and in a process for one command.
 
 use std::any::Any;
-use std::collections::BTreeMap;
 use std::io::{self, ErrorKind, Read, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -9,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::{process, thread};
 
-use crate::{Files, Kept, Module, Program, RunError, RunStop};
+use crate::{Kept, Program, Release, RunError, RunStop};
 use cached_dag::machine;
 
 use crate::daemon::contract::{Answer, Request, Run, Stream, read, write};
@@ -18,20 +17,19 @@ use crate::daemon::serve::lock;
 
 /// The commands of the program.
 pub struct Commands {
-    /// Their JavaScript.
-    pub modules: BTreeMap<String, Module>,
-    /// The name of the module that exports `run`.
-    pub entry: &'static str,
+    /// The files of aula: the JavaScript of the commands is one of them.
+    pub release: Release,
     /// The version of aula.
     pub version: String,
     /// The build id of the program.
     pub build_id: String,
-    /// The files of the release, and for each other path those that it gets.
-    pub files: Box<dyn Fn(Arc<dyn Files>) -> Arc<dyn Files> + Send + Sync>,
     /// The program file of this process. `tsc` is `typescript/tsc` next to it.
     pub program: PathBuf,
     /// The most time of a step of the code (`Program::step`).
     pub step: Duration,
+    /// Each command panics.
+    #[cfg(test)]
+    pub panics: bool,
 }
 
 /// Where the answers go. The code of a command and its thread write to it.
@@ -112,11 +110,14 @@ impl Commands {
         let speech_requests_at_once = run.speech_requests_at_once;
         let (remote, memory) = remote::of(self, run, Arc::clone(client))
             .map_err(|error| RunError::Code(error.to_string()))?;
-        let Self { modules, entry, version, build_id, step, .. } = self;
+        #[cfg(test)]
+        assert!(!self.panics, "a panic of the test");
+        let Self { release, version, build_id, step, .. } = self;
+        let modules = release.modules().map_err(|error| RunError::Code(error.to_string()))?;
         let (kept, stop) = (Arc::clone(kept), stop.clone());
         let program = Program {
-            modules,
-            entry,
+            modules: &modules,
+            entry: &release.entry(),
             version,
             build_id,
             memory,
@@ -133,4 +134,67 @@ fn text_of_panic(panic: &(dyn Any + Send)) -> String {
     let text = panic.downcast_ref::<String>().map(String::as_str);
     let text = text.or_else(|| panic.downcast_ref::<&str>().copied());
     text.unwrap_or("a thread panicked").to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::empty;
+
+    use super::*;
+    use crate::Env;
+    use crate::command::{Command, CommandName};
+
+    /// The answers to a command of `commands`.
+    fn answers(commands: &Commands, kept: &Arc<Kept>) -> Vec<Answer> {
+        let run = Run {
+            command: Command::new(CommandName::Check),
+            args: vec!["check".to_owned()],
+            env: Env { cwd: "/dev/null".to_owned(), ..Env::default() },
+            umask: 0o022,
+            stdin: None,
+            sandbox: false,
+            max_memory: 4 << 30,
+            speech_requests_at_once: std::num::NonZeroU32::MIN,
+        };
+        let written = Arc::<Mutex<Vec<u8>>>::default();
+        let client = (empty(), Arc::clone(&written) as Writer);
+        let log = Path::new("/a/s.log");
+        let ran = commands.run(kept, run, client, &RunStop::default(), || (), Some(log));
+        assert_eq!(ran.unwrap(), Some(1));
+        let written = lock(&written);
+        let mut written = &written[..];
+        std::iter::from_fn(|| read(&mut written).unwrap()).collect()
+    }
+
+    /// The process then runs the next command.
+    #[test]
+    fn a_panic_is_the_error_of_its_command() {
+        const FILES: &[(&str, &[u8])] = &[("main.js", b"export const provided = {};")];
+        let release = Release { folder: "/dev/null/aula", files: FILES, entry: "main.js" };
+        let mut commands = Commands {
+            release,
+            version: "1.0.0".to_owned(),
+            build_id: "0123".to_owned(),
+            program: "/a/aula".into(),
+            step: Duration::from_secs(10),
+            panics: true,
+        };
+        let kept = Arc::new(Kept::new(1, 4 << 30));
+        let error = |answers: &[Answer]| {
+            let [
+                Answer::Started,
+                Answer::Out { to: Stream::Stderr, text },
+                Answer::End { code: 1 },
+            ] = answers
+            else {
+                panic!("{answers:?}");
+            };
+            text.clone()
+        };
+        let text = error(&answers(&commands, &kept));
+        assert_eq!(text, "a defect of aula: a panic of the test\nthe log: /a/s.log\n");
+        commands.panics = false;
+        let text = error(&answers(&commands, &kept));
+        assert!(text.contains("aula.json"), "{text}");
+    }
 }

@@ -338,7 +338,7 @@ pub(super) fn of_phrase(
         let lines = sentences.into_iter().map(line).collect();
         let speaker = first.ask(move |scope| {
             let state = State::of(scope);
-            let call = VoiceCall { language, cloud: state.host.env().cloud };
+            let call = VoiceCall { language, cloud: command.cloud };
             let narrator = Narrator::new(state, None, &call)?;
             Ok::<_, Failure>(Speaker::new(state, narrator, language))
         });

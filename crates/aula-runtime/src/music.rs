@@ -17,8 +17,8 @@ use crate::checking::{bed_of, music_error, problems};
 use crate::command::Command;
 use crate::hosted::get_all_alone;
 use crate::player::write_in;
-use crate::sounds::write_page;
-use crate::{Files, Host};
+use crate::sounds::{SOUNDS_PAGE, write_page};
+use crate::{Files, ThisProcess};
 
 /// The seed of a mix when the command names none.
 const SEED: &str = "aula";
@@ -138,20 +138,16 @@ fn wanted(command: &Command) -> Result<Vec<&'static Track>, Diagnostic> {
     Ok(vec![track])
 }
 
-/// `aula music`: the text to print. `page` is the built page of the sounds.
+/// `aula music`: the text to print.
 ///
 /// # Errors
 ///
 /// The library has no such track, a file does not download, or the command cannot write a file.
-pub fn music(
-    host: &mut dyn Host,
-    page: &Path,
-    command: &Command,
-) -> Result<String, Vec<Diagnostic>> {
-    made(host, page, command).map_err(problems)
+pub fn music(process: &ThisProcess, command: &Command) -> Result<String, Vec<Diagnostic>> {
+    made(process, command).map_err(problems)
 }
 
-fn made(host: &mut dyn Host, page: &Path, command: &Command) -> Result<String, Failed> {
+fn made(process: &ThisProcess, command: &Command) -> Result<String, Failed> {
     let mut library = Library {
         license: LICENSE,
         license_url: aula_sound::library::license_url(),
@@ -163,8 +159,8 @@ fn made(host: &mut dyn Host, page: &Path, command: &Command) -> Result<String, F
     let mut lines = match command.positional.first() {
         None => vec![list(&library)],
         Some(out) => {
-            let out = resolve(&host.env().cwd, out);
-            let (files, lines) = write_mixes(host, page, Path::new(&out), command)?;
+            let out = resolve(&process.env.cwd, out);
+            let (files, lines) = write_mixes(process, Path::new(&out), command)?;
             library.files = Some(files);
             lines
         }
@@ -178,8 +174,7 @@ fn made(host: &mut dyn Host, page: &Path, command: &Command) -> Result<String, F
 
 /// Writes a file of each track and seed of `command` into `out`, and their page: the files, and the lines to print.
 fn write_mixes(
-    host: &mut dyn Host,
-    page: &Path,
+    process: &ThisProcess,
     out: &Path,
     command: &Command,
 ) -> Result<(Vec<MixFile>, Vec<String>), Failed> {
@@ -198,8 +193,8 @@ fn write_mixes(
         .map(|file| (file.sha256, hosted_file(file, None)))
         .collect();
     let (hashes, takes): (Vec<_>, Vec<_>) = takes.into_iter().unzip();
-    let paths: BTreeMap<_, _> = hashes.into_iter().zip(get_all_alone(host, takes)?).collect();
-    let files = host.files();
+    let paths: BTreeMap<_, _> = hashes.into_iter().zip(get_all_alone(process, takes)?).collect();
+    let files = process.files();
     let files: &dyn Files = &*files;
     let (mut made, mut lines, mut sounds) = (Vec::new(), Vec::new(), Vec::<SoundFile>::new());
     for (track, seed, pick) in mixes {
@@ -227,6 +222,7 @@ fn write_mixes(
         }
         made.push(MixFile { path, track: track.id, seed: seed.clone(), takes: pick.takes });
     }
-    lines.push(write_page(files, page, out, &SoundList { title: "Music".to_owned(), sounds })?);
+    let page = process.release.page(SOUNDS_PAGE);
+    lines.push(write_page(files, &page, out, &SoundList { title: "Music".to_owned(), sounds })?);
     Ok((made, lines))
 }

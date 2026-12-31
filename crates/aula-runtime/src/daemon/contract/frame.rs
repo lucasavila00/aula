@@ -56,22 +56,24 @@ pub fn read<T: DeserializeOwned>(from: &mut impl Read) -> io::Result<Option<T>> 
 mod tests {
     use std::num::NonZeroU32;
 
-    use crate::command::{Command, CommandName};
-
     use super::*;
+    use crate::Env;
+    use crate::command::{Command, CommandName};
     use crate::daemon::contract::{Answer, Request, Run, Stream};
 
     fn run() -> Request {
         Request::Run(Box::new(Run {
             command: Command::new(CommandName::Draw),
             args: vec!["draw".to_owned(), "a.png".to_owned()],
-            cwd: "/work".to_owned(),
-            temp: "/tmp".to_owned(),
-            cache: "/home/a/cache".into(),
-            config: "/home/a/config.jsonc".into(),
-            extra_certificates: None,
-            terminal: true,
-            variables: [("NAME".to_owned(), "é\n".to_owned())].into(),
+            env: Env {
+                cwd: "/work".to_owned(),
+                temp: "/tmp".to_owned(),
+                cache: "/home/a/cache".into(),
+                config: "/home/a/config.jsonc".into(),
+                extra_certificates: None,
+                terminal: true,
+                variables: [("NAME".to_owned(), "é\n".to_owned())].into(),
+            },
             umask: 0o022,
             stdin: Some("export default 1;".to_owned()),
             sandbox: false,

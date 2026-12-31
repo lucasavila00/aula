@@ -63,7 +63,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whySeparate:
       "It is the `aula` program. Its build puts the finished JavaScript of a release in the program, and also the hash of the commit. So it compiles again after each change of that JavaScript and after each commit, and it does not compile before `pnpm build:bare`. In one crate with aula-runtime, all the code of the commands would have these two problems.",
     whyThisBoundary:
-      "It has what needs the files of the release or the process itself: the start, the terminal, the sandbox and the installation. The work of a command is in aula-runtime, whose Rust tests then run with no JavaScript of a release.",
+      "It has what needs the files of the release or the process itself: the start, the terminal, the watch of the sandbox and the installation. The work of a command, and the rule of what the sandbox permits, are in aula-runtime, whose Rust tests then run with no JavaScript of a release.",
   },
   "crates/aula-contract": {
     kind: "logic",
