@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::lexicon::{self, FrontEnd};
-use crate::script::{Cue, Script, SpokenSentence, VideoText, sentences_of};
+use crate::script::{Cue, Lexicon, Script, Source, SpokenSentence, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
 use crate::voice::{Models, Voice};
 
@@ -67,7 +67,7 @@ impl Model {
 
     /// The phonemes of `text` from the G2P.
     fn read(&self, text: &str) -> String {
-        self.0.reads(|reader| reader.phonemes(text)).unwrap()
+        self.0.reads(|model| model.reader().phonemes(text)).unwrap()
     }
 
     /// The phonemes and the token ids that the voice gets for `text`, with the pads.
@@ -590,10 +590,29 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
             error(7, "a@b.com"),
         ]
     );
-    let phrase = sentences_of("In [sic] it is.", &[], EN).unwrap_err();
-    assert_eq!(phrase.code.as_deref(), Some("say-unread"));
-    let reading = sentences_of("The [gif](/dʒɪf ɪf/) is.", &[], EN).unwrap_err();
-    assert_eq!(reading.code.as_deref(), Some("say-unread"));
+    // The errors of a request have the words of its caller.
+    let request =
+        |text| sentences_of(text, &[], &Lexicon::default(), EN, Source::Request).unwrap_err();
+    let refused = request("Write to __init__ now.");
+    assert_eq!(refused.code.as_deref(), Some("say-unread"));
+    assert_eq!(
+        refused.message,
+        "the text: \"__init__\" is not clear: it is not a form that aula reads aloud"
+    );
+    assert_eq!(
+        refused.hint.as_deref(),
+        Some(
+            "write the words that a person says; or give its sounds in `ipa`, with the number of the word"
+        )
+    );
+    assert_eq!(request("The [gif](/dʒɪf ɪf/) is.").code.as_deref(), Some("say-unread"));
+    // Sounds do not say where the sentence ends, so the fix does not offer them.
+    let point = request("He joined the U.S. Army.");
+    assert!(point.message.starts_with("the text: \"U.S.\" is not clear"), "{}", point.message);
+    assert!(!point.hint.unwrap().contains("`ipa`"));
+    for empty in ["", " \n "] {
+        assert_eq!(request(empty).message, "the text has no words");
+    }
 
     let read = [
         (

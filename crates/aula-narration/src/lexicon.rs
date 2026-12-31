@@ -15,7 +15,7 @@
 use std::ops::Range;
 
 use aula_contract::{NarrationLanguage, WordSounds};
-use aula_diagnostic::{Diagnostic, Location, plural};
+use aula_diagnostic::{Diagnostic, plural};
 use aula_text_to_words::{Language, OPENING, Unclear, is_end_mark, text_to_words};
 use aula_timing::{SayPart, has_inline_form, inline_form};
 use aula_voice_g2p::ipa;
@@ -23,7 +23,7 @@ use aula_voice_g2p::neural::Given;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::say::SpokenPart;
+use crate::say::{SayTexts, SpokenPart, say_texts};
 
 /// The words of one language and their sounds in the standard IPA: the stress mark is before the syllable.
 struct Words {
@@ -477,24 +477,45 @@ fn shared<'a>(said: &'a str, written: &[&str]) -> Vec<Vec<&'a str>> {
     out
 }
 
+/// Where a text comes from: its errors use the words of the one who wrote it.
+#[derive(Clone, Copy, Debug)]
+pub enum Source {
+    /// The code of a video.
+    Video,
+    /// A request for speech: `ipa` has the sounds of its words.
+    Request,
+}
+
 /// The errors of a cue: the parts of `words` with no clear words, each with the number of its first written word.
-pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, Diagnostic)> {
+pub(crate) fn unread_words(
+    words: &[&str],
+    front_end: FrontEnd,
+    source: Source,
+) -> Vec<(usize, Diagnostic)> {
     let unclear = said(words, front_end).err().unwrap_or_default();
-    unclear.into_iter().map(|(word, one)| (word, unread(&one))).collect()
+    unclear.into_iter().map(|(word, one)| (word, unread(&one, source))).collect()
 }
 
 /// The error of a part of a text with no clear words.
-fn unread(unclear: &Unclear) -> Diagnostic {
+fn unread(unclear: &Unclear, source: Source) -> Diagnostic {
     let Unclear { text, reason, fix, .. } = unclear;
     // The sounds of a word do not say if its point ends the sentence.
     let one_word =
         !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']') && !text.ends_with('.');
-    let name = format!(
-        "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
-    );
-    Diagnostic::error(format!("say: {text:?} is not clear: {reason}"))
+    let (what, sounds) = match source {
+        Source::Video => (
+            "say",
+            format!(
+                "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
+            ),
+        ),
+        Source::Request => {
+            ("the text", "; or give its sounds in `ipa`, with the number of the word".to_owned())
+        }
+    };
+    Diagnostic::error(format!("{what}: {text:?} is not clear: {reason}"))
         .code("say-unread")
-        .hint(format!("{fix}{}", if one_word { &name } else { "" }))
+        .hint(format!("{fix}{}", if one_word { &sounds } else { "" }))
 }
 
 /// A text as the G2P gets it, and its words that have their phonemes.
@@ -523,7 +544,8 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 }
 
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
-    said(words, front_end).map_err(|unclear| unread(&unclear[0].1))
+    // The words of a request are clear here: `sentences_of` read them.
+    said(words, front_end).map_err(|unclear| unread(&unclear[0].1, Source::Video))
 }
 
 fn for_g2p(said: Said, front_end: FrontEnd) -> Result<ForG2p, Diagnostic> {
@@ -719,16 +741,16 @@ pub(crate) fn middle(t: &str, front_end: FrontEnd) -> &str {
 
 /// An entry of the project lexicon.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub(crate) struct LexiconEntry {
+pub struct LexiconEntry {
     /// The written word.
-    pub(crate) word: String,
+    pub word: String,
     /// Its sounds, in the International Phonetic Alphabet.
-    pub(crate) ipa: String,
+    pub ipa: String,
 }
 
 /// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
 /// project and its sounds. The narrator speaks a word of it as a `pronounce` word: the
-/// script splits each `say` at its words (`Project::split`), so the written word keeps its
+/// script splits each `say` at its words (`Lexicon::split`), so the written word keeps its
 /// word time. It comes before the tables of this file, which do not read a word in the
 /// inline form.
 ///
@@ -737,7 +759,7 @@ pub(crate) struct LexiconEntry {
 /// starts with a lowercase letter also matches the word with a capital first letter (the start
 /// of a sentence).
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Project {
+pub struct Lexicon {
     /// Each key and its sounds.
     words: Vec<(String, String)>,
     /// True when a word can have a possessive `'s` ([`FrontEnd::has_possessive`]).
@@ -758,11 +780,21 @@ fn capital(word: &str) -> String {
     chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
-impl Project {
+impl Lexicon {
+    /// That of `entries`, for the texts of `language`.
+    ///
+    /// # Errors
+    ///
+    /// The first entry that is not correct: its key is not one word, or the language does not have a sound of its reading.
+    pub fn of(entries: &[LexiconEntry], language: NarrationLanguage) -> Result<Self, Diagnostic> {
+        let (lexicon, problems) = project(entries, FrontEnd::of(language));
+        problems.into_iter().next().map_or(Ok(lexicon), Err)
+    }
+
     /// The lexicon of `words` (a key and its sounds), for text of `front_end`. A later key replaces
     /// an earlier one, as in a JavaScript object.
-    fn new(words: Vec<(String, String)>, front_end: FrontEnd) -> Project {
-        Project { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
+    fn new(words: Vec<(String, String)>, front_end: FrontEnd) -> Lexicon {
+        Lexicon { words: words.into_iter().rev().collect(), possessive: front_end.has_possessive() }
     }
 
     /// The sounds of `word`: its key, or the key in lower case of a word with a capital first
@@ -789,6 +821,22 @@ impl Project {
         let s = core.char_indices().rev().nth(1).map(|(i, _)| i)?;
         let sounds = self.find(&core[..s])?;
         (possessive_at(&core[s..]).len() == core.len() - s).then(|| with_s(sounds))
+    }
+
+    /// `text` with each word of the lexicon in the inline form. A word that has a reading keeps it.
+    ///
+    /// # Errors
+    ///
+    /// A word of the lexicon is joined to another word.
+    pub(crate) fn read(&self, text: &str) -> Result<String, Diagnostic> {
+        let parts = self.split(text).into_iter().map(|(text, sounds)| match sounds {
+            Some(sounds) => SpokenPart::Pronounce { written: text, sounds },
+            None => SpokenPart::Text(text),
+        });
+        let SayTexts { spoken, problems, .. } = say_texts(&parts.collect::<Vec<_>>());
+        problems.into_iter().next().map_or(Ok(spoken), |(code, message, hint)| {
+            Err(Diagnostic::error(message).code(code).hint(hint))
+        })
     }
 
     /// The parts of `text`: plain text (none), and each word of the lexicon with its sounds.
@@ -872,7 +920,7 @@ fn bad_reading(place: &str, word: &str, why: &str) -> Diagnostic {
 /// the error.
 pub(crate) fn spoken_parts(
     part: &SayPart,
-    lexicon: &Project,
+    lexicon: &Lexicon,
     front_end: FrontEnd,
 ) -> Result<Vec<SpokenPart>, Diagnostic> {
     let written = &part.text;
@@ -888,29 +936,24 @@ pub(crate) fn spoken_parts(
     Ok(parts.collect())
 }
 
-/// The project lexicon of `entries`, and the problems of its entries, at `place`. An entry
-/// with a problem is left out of the lexicon.
-pub(crate) fn project(
-    entries: &[LexiconEntry],
-    place: &Location,
-    front_end: FrontEnd,
-) -> (Project, Vec<Diagnostic>) {
+/// The project lexicon of `entries`, and the problems of its entries. An entry with a problem is left out of the lexicon.
+pub(crate) fn project(entries: &[LexiconEntry], front_end: FrontEnd) -> (Lexicon, Vec<Diagnostic>) {
     let mut words = Vec::new();
     let mut problems = Vec::new();
     for LexiconEntry { word, ipa } in entries {
         if !is_project_key(word) {
             let key = Diagnostic::error(format!("lexicon: the key {word:?} is not one word"));
-            problems.push(key.code("lexicon-key").at(place.clone()).hint(
+            problems.push(key.code("lexicon-key").hint(
                 "write one word with no space, no square bracket and no mark at its start or end: the match finds the marks around the word and a possessive `'s`",
             ));
             continue;
         }
         match reading(ipa, front_end) {
             Ok(sounds) => words.push((word.clone(), sounds)),
-            Err(why) => problems.push(bad_reading("lexicon", word, &why).at(place.clone())),
+            Err(why) => problems.push(bad_reading("lexicon", word, &why)),
         }
     }
-    (Project::new(words, front_end), problems)
+    (Lexicon::new(words, front_end), problems)
 }
 
 #[cfg(test)]
@@ -1000,16 +1043,16 @@ mod server_tests {
 
 #[cfg(test)]
 mod project_tests {
-    use super::{FrontEnd, Project, inline, is_project_key};
+    use super::{FrontEnd, Lexicon, inline, is_project_key};
 
     /// The English lexicon of `words`: a key and its sounds.
-    fn lexicon(words: &[(&str, &str)]) -> Project {
+    fn lexicon(words: &[(&str, &str)]) -> Lexicon {
         let words = words.iter().map(|(w, p)| (w.to_string(), p.to_string())).collect();
-        Project::new(words, FrontEnd::British)
+        Lexicon::new(words, FrontEnd::British)
     }
 
     /// `text` with each word of `lexicon` in the inline form `[word](/sounds/)`.
-    fn apply(lexicon: &Project, text: &str) -> String {
+    fn apply(lexicon: &Lexicon, text: &str) -> String {
         let part = |(t, sounds): (String, Option<String>)| match sounds {
             Some(sounds) => inline(&t, &sounds),
             None => t,
@@ -1017,7 +1060,7 @@ mod project_tests {
         lexicon.split(text).into_iter().map(part).collect()
     }
 
-    fn project() -> Project {
+    fn project() -> Lexicon {
         lexicon(&[
             ("aula", "ˈaʊlə"),
             ("Mobject", "ˈɛm ˈɒbʤɪkt"),
@@ -1092,10 +1135,10 @@ mod project_tests {
     #[test]
     fn a_word_has_a_possessive_only_in_english() {
         let words = vec![("Felix".to_string(), "fˈilɪks".to_string())];
-        let portuguese = Project::new(words.clone(), FrontEnd::Portuguese);
+        let portuguese = Lexicon::new(words.clone(), FrontEnd::Portuguese);
         assert_eq!(apply(&portuguese, "Felix's Felix"), "Felix's [Felix](/fˈilɪks/)");
         assert_eq!(
-            Project::new(words, FrontEnd::British).split("Felix's"),
+            Lexicon::new(words, FrontEnd::British).split("Felix's"),
             vec![("Felix's".to_string(), Some("fˈilɪksɪz".to_string()))]
         );
     }

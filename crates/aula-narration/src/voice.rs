@@ -1,4 +1,4 @@
-//! The voices of aula in native code ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)): the readings of a text, the
+//! The voices of aula in a program ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)): the readings of a text, the
 //! speech and the times of a sentence, and the files that keep them in the asset cache. A caller sees no model.
 //!
 //! Two programs speak: the `aula` program (`crates/aula-runtime`), and the git + build server of aula-cloud
@@ -14,53 +14,36 @@
 
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use aula_cdn::{HostedFile, hosted_file};
 use aula_contract::NarrationLanguage;
 use aula_contract::asset_cache::{MEASURED_FOLDER, SPEECH_FOLDER};
 use aula_diagnostic::Diagnostic;
-use aula_script::pace::speech_by_level;
-use aula_voice_g2p::neural::NeuralG2p;
-use aula_voice_tts::Engine;
-use aula_voices::live_voice;
-use aula_voices::text_models::text_model;
 use cached_dag::{LockFiles, kept_file};
 
-use crate::cue::MEASURES;
-use crate::lexicon::FrontEnd;
+use crate::models::{TextModel, VoiceModel, failed, g2p_file, weight_file};
 use crate::script::{Part, SpokenSentence, VideoText};
-use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_of};
+use crate::speech::{Call, Frames, SentenceTime, SpokenSpeech, predict};
 use crate::stored::SpeechKey;
-use crate::text::{Reader, check_symbols};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
 pub const SENTENCE_MEMORY: u64 = 150 << 20;
-
-/// The model file of the G2P of `language`. `cloud` is the origin of the aula-cloud install that has it.
-#[must_use]
-pub fn g2p_file(language: NarrationLanguage, cloud: Option<&str>) -> HostedFile {
-    hosted_file(&text_model(language), cloud)
-}
-
-/// The weight file of the voice of `language`, as `g2p_file`.
-#[must_use]
-pub fn weight_file(language: NarrationLanguage, cloud: Option<&str>) -> HostedFile {
-    hosted_file(&live_voice(language).weights, cloud)
-}
 
 /// No code panics while it has the lock of a value that is half changed.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// What a measured cue has of its speech: a part of the name of its file, so a file has all of them.
+const MEASURES: [&str; 4] = ["loudness", "mids", "highs", "the sound at the rate of the video"];
+
 /// The models of a process.
 #[derive(Default)]
 pub struct Models {
     /// By the path of the file in its asset cache, which has the SHA-256 of the content: two asset caches use one model.
-    voices: ByKey<String, Engine>,
-    g2ps: ByKey<NarrationLanguage, NeuralG2p>,
+    voices: ByKey<String, VoiceModel>,
+    g2ps: ByKey<NarrationLanguage, TextModel>,
 }
 
 /// The place of each model. It is empty until a call read the model.
@@ -72,15 +55,15 @@ trait Model: Sized {
     fn another(&self) -> Self;
 }
 
-impl Model for Engine {
+impl Model for VoiceModel {
     fn another(&self) -> Self {
-        self.another()
+        Self(self.0.another())
     }
 }
 
-impl Model for NeuralG2p {
+impl Model for TextModel {
     fn another(&self) -> Self {
-        self.another()
+        Self { front_end: self.front_end, g2p: self.g2p.another() }
     }
 }
 
@@ -139,28 +122,6 @@ impl Models {
     }
 }
 
-fn failed(error: &impl ToString) -> Diagnostic {
-    Diagnostic::error(error.to_string())
-}
-
-/// The bytes of the model file `file`.
-fn read(files: &dyn LockFiles, file: &Path) -> Result<Vec<u8>, Diagnostic> {
-    files.read(file).map_err(|error| failed(&format!("cannot read {}: {error}", file.display())))
-}
-
-/// The G2P of `language` in the model file `file`.
-fn new_g2p(
-    files: &dyn LockFiles,
-    language: NarrationLanguage,
-    file: &Path,
-) -> Result<NeuralG2p, Diagnostic> {
-    let front_end = FrontEnd::of(language);
-    let g2p = NeuralG2p::new(front_end.language(), &read(files, file)?);
-    let g2p = g2p.map_err(|error| failed(&error))?;
-    check_symbols(front_end, g2p.symbols())?;
-    Ok(g2p)
-}
-
 /// The live voice of a language, for a thread.
 pub struct Voice {
     /// The language.
@@ -209,32 +170,32 @@ impl Voice {
     ///
     /// The G2P cannot be read. A problem of the text is in the part.
     pub fn read(&self, text: &VideoText, part: usize) -> Result<Part, Diagnostic> {
-        self.reads(|reader| Ok(text.read(part, reader)))
+        self.reads(|model| Ok(text.read(part, &mut model.reader())))
     }
 
-    /// Does `work` with the G2P of the language.
+    /// Does `work` with the text model.
     pub(crate) fn reads<T>(
         &self,
-        work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
+        work: impl FnOnce(&mut TextModel) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
-        let load = || new_g2p(&*self.files, self.language, &self.cache.join(&self.g2p));
-        with(&self.models.g2ps, self.language, load, |g2p| {
-            work(&mut Reader { front_end: FrontEnd::of(self.language), g2p })
-        })
+        let load = || TextModel::new(self.language, &self.file(&self.g2p)?);
+        with(&self.models.g2ps, self.language, load, work)
     }
 
     /// Does `work` with the voice model.
     fn runs<T>(
         &self,
-        work: impl FnOnce(&mut Engine) -> Result<T, Diagnostic>,
+        work: impl FnOnce(&mut VoiceModel) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {
-        let load = || {
-            let weights = read(&*self.files, &self.cache.join(&self.weights))?;
-            let engine = Engine::new(&weights).map_err(|error| failed(&error))?;
-            engine.check_g2p(g2p_of(self.language)).map_err(|error| failed(&error))?;
-            Ok(engine)
-        };
+        let load = || VoiceModel::new(self.language, &self.file(&self.weights)?);
         with(&self.models.voices, self.weights.clone(), load, work)
+    }
+
+    /// The bytes of the model file `file` of the asset cache.
+    fn file(&self, file: &str) -> Result<Vec<u8>, Diagnostic> {
+        let file = self.cache.join(file);
+        let failed = |error| failed(&format!("cannot read {}: {error}", file.display()));
+        self.files.read(&file).map_err(failed)
     }
 
     /// The speech of `sentence`, which the model speaks.
@@ -243,19 +204,9 @@ impl Voice {
     ///
     /// The model cannot be read, or it cannot speak the sentence.
     pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
-        let model = |call: &Call| {
-            self.runs(|engine| {
-                let spoken = engine.speak(&call.tokens, &call.options());
-                let spoken = spoken.map_err(|error| failed(&error))?;
-                let rate = engine.rate();
-                let hertz = rate.hertz().into();
-                let (mut samples, sound) = speech_by_level(&spoken.audio, &sentence.plain, hertz)
-                    .map_err(|error| failed(&error))?;
-                engine.equalize(&mut samples);
-                Ok(Said { samples, sound, frames: Frames { tokens: spoken.durations, rate } })
-            })
-        };
-        self.reads(|reader| speech::speak(reader, sentence, model))
+        self.reads(|text| {
+            text.speech(sentence, |call| self.runs(|voice| voice.speak(call, sentence)))
+        })
     }
 
     /// The predicted time of `sentence`, which the model gives.
@@ -264,14 +215,14 @@ impl Voice {
     ///
     /// As [`Self::speech`].
     pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        let model = |call: &Call| {
-            self.runs(|engine| {
+        let lengths = |call: &Call| {
+            self.runs(|VoiceModel(engine)| {
                 let rate = engine.rate();
                 let frames = engine.durations(&call.tokens, &call.options());
                 let tokens = frames.map_err(|error| failed(&error))?.to_vec();
                 Ok(Frames { tokens, rate })
             })
         };
-        self.reads(|reader| speech::predict(reader, sentence, model))
+        self.reads(|text| predict(&mut text.reader(), sentence, lengths))
     }
 }

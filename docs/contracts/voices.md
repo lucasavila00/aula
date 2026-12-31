@@ -32,6 +32,7 @@ A voice has one id, no matter who speaks it: the browser, `aula export` or an in
 | `aula build --prebuilt` | Each prebuilt voice of the video is live, or the speech server has it. |
 | The page of a site of `aula build` | The voice is the live voice of the language. The page has no choice of a narrator, and it has this voice also when the video names a voice of the speech server. |
 | The page of a site made with `--prebuilt`, or served by aula-cloud | The voice is a prebuilt voice of the video. The browser speaks nothing: the page loads no code and no model of a voice. |
+| A web page with `@beff/aula-voice` | The voice is the live voice of the language that the page gives to `loadVoice`. |
 | An install of aula-cloud | The voice speaks the language of the install. |
 
 ## The cloud voices

@@ -12,7 +12,7 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // aula. The player from click to sound with the audio interruptions (pages), the embed clips
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
-// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
+// narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
 // the place that the link of a row covers (cloud-rows), the player in the card of a chat (card), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
@@ -27,6 +27,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "offline.spec.ts": ["chromium", "firefox", "webkit"],
   "sound-stream.spec.ts": ["chromium", "firefox", "webkit"],
   "sounds.spec.ts": ["chromium", "firefox", "webkit"],
+  "voice.spec.ts": ["chromium", "firefox", "webkit"],
   "audio-render.spec.ts": ["chromium", "firefox", "webkit"],
   "golden.spec.ts": ["chromium", "webkit"],
   "clip.spec.ts": ["chromium", "firefox", "webkit"],
@@ -129,6 +130,7 @@ export const GROUPS: readonly Group[] = [
     packages: PLAYER,
     testMatch: ["offline.spec.ts", "prebuilt.spec.ts", "sound-stream.spec.ts", "sounds.spec.ts"],
   },
+  { name: "voice", packages: ["packages/aula-voice"], testMatch: ["voice.spec.ts"] },
 ];
 
 /** The groups that a change of `file` (a path in packages/web-tests) runs: a spec file (and its
@@ -147,7 +149,7 @@ export function groupsOfFile(file: string): readonly string[] {
  * the longest, and the sites of the group `offline`. The groups `cloud` and `one-vm` are in none: each has a job of CI that builds the images of the servers. */
 export const WEB_SHARDS: readonly Readonly<Partial<Record<Browser, readonly string[]>>>[] = [
   { chromium: ["cloud-app", "player", "base"], firefox: ["cloud-app", "player"] },
-  { chromium: ["pages", "site"], firefox: ["pages", "site"], webkit: ["pages"] },
+  { chromium: ["pages", "site", "voice"], firefox: ["pages", "site", "voice"], webkit: ["pages", "voice"] },
   {
     chromium: ["golden", "offline"],
     firefox: ["offline"],

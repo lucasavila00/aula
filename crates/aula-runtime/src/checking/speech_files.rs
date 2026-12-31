@@ -15,7 +15,7 @@ use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::video::CheckedPasses;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::script::{Cue, CueSentence, sentences_of};
+use aula_narration::script::{Cue, CueSentence, Lexicon, Source, sentences_of};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE};
 use aula_voices::{language_of_locale, live_voice, own_voices};
@@ -325,14 +325,15 @@ pub(super) fn of_phrase(
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
         };
         let language = language_of(&voices.all)?;
-        let sentences = sentences_of(&phrase, &[], language).map_err(|mut problem| {
-            // A word that no rule reads has the error of a `say`.
-            if problem.code.is_some() {
-                return problem;
-            }
-            problem.message = format!("--text: {}", problem.message);
-            problem.code("wrong-argument")
-        })?;
+        let sentences = sentences_of(&phrase, &[], &Lexicon::default(), language, Source::Video)
+            .map_err(|mut problem| {
+                // The phrase is one of a video that a person writes. A word that no rule reads has the error of a `say`.
+                if problem.code.is_some() {
+                    return problem;
+                }
+                problem.message = format!("--text: {}", problem.message);
+                problem.code("wrong-argument")
+            })?;
         let mut used = HashSet::new();
         let line = |sentence| Line { file: file_name(None, "text", &mut used), sentence };
         let lines = sentences.into_iter().map(line).collect();

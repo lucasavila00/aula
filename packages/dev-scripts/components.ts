@@ -2,7 +2,7 @@
 // caches these folders under a key made from these inputs (`components-cache.ts`).
 import { createHash } from "node:crypto";
 
-/** The folders of the output, from the root of the checkout: of the engine build, of the voice, of the contract of aula with a page or a
+/** The folders of the output, from the root of the checkout: of the engine build, of the voices, of the contract of aula with a page or a
  * host, and of the contract of the server of aula-cloud with its web app. */
 export const COMPONENTS = [
   "packages/aula-engine/src/generated",

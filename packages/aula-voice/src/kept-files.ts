@@ -2,7 +2,8 @@
 // GitHub Pages sends `max-age=600` and an ETag that changes with each deploy, so the HTTP cache asks again after 10 minutes
 // and downloads again after a deploy. So the page keeps each file in Cache Storage by its URL. The name of
 // the file has the hash of its content (`<name>-<hash>.<ext>`), so a kept copy is never old. The page
-// checks the full SHA-256 of each download before it keeps it. A page that is not a secure
+// checks the full SHA-256 of each download before it keeps it, and then the older versions of the file go: those with the same
+// URL but another hash. A page that is not a secure
 // context (for example a site on a LAN address over http) has no Cache Storage and no
 // SubtleCrypto: it uses the network only, and does not check.
 
@@ -36,6 +37,9 @@ export async function keptResponse(
   return kept ?? fetcher(url);
 }
 
+/** The URL of a file without the hash in its name: the same for each version of the file. */
+const unversioned = (url: string): string => url.replace(/-[0-9a-f]+(?=\.[^./]+$)/, "");
+
 const hex = (digest: ArrayBuffer): string =>
   [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
@@ -59,7 +63,11 @@ export async function keptFile(
     await cache?.delete(url);
     throw new FileError(url, new Error(`${url}: the file has the SHA-256 ${got}, not ${sha256}`));
   }
-  if (cache != null && !(await cache.match(url)))
+  if (cache != null && !(await cache.match(url))) {
     await cache.put(url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }));
+    const kept = (await cache.keys()).map((request) => request.url);
+    const older = kept.filter((one) => one !== url && unversioned(one) === unversioned(url));
+    await Promise.all(older.map((one) => cache.delete(one)));
+  }
   return bytes;
 }

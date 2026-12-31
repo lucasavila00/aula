@@ -498,6 +498,9 @@ importers:
       aula-ui:
         specifier: workspace:*
         version: link:../aula-ui
+      rolldown:
+        specifier: ~1.3.2
+        version: 1.3.4
 
   packages/dev-scripts:
     dependencies:
@@ -559,6 +562,9 @@ importers:
       '@beff/aula-player':
         specifier: workspace:*
         version: link:../aula-player
+      '@beff/aula-voice':
+        specifier: workspace:*
+        version: link:../aula-voice
       aula-cloud-client:
         specifier: workspace:*
         version: link:../aula-cloud-client

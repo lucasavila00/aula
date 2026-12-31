@@ -1,0 +1,251 @@
+//! # What it is
+//!
+//! A voice for a web page that speaks a text of a person: a core WebAssembly module, with no component model and no imports.
+//! The package `@beff/aula-voice` ([`packages/aula-voice`](../../packages/aula-voice)) loads it in a worker.
+//!
+//! It is one crate because it is a module of its own. It has the model that reads a text, and a page that plays a video must
+//! not download that model: such a page loads `aula-browser-voice`.
+//!
+//! # What it refuses
+//!
+//! - **A rule of the text.** How a word sounds and where a sentence ends look right here, but `aula-narration` has them for the
+//!   `aula` program and for the speech servers. This crate only calls it, so a page and a program read a text in the same way.
+//! - **A place in the sound for each word.** A page that only speaks does not use it.
+//!
+//! Its API has no address of a page, no speaker and no cache: the worker gives the bytes of the files that it names.
+//!
+//! # What it exports
+//!
+//! The exports, in the order of use. A negative status is an error: the bytes at `error_ptr()` (`error_len()` of them, UTF-8)
+//! say why, in the words of aula.
+//!
+//! - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes for the next call.
+//! - `open_voice() -> len`: takes the staged JSON, the language and the lexicon of the page (`VoiceOptions`). The `len` bytes at
+//!   `files_ptr()` are the JSON of its two files (`ModelFile`): the text model, then the voice.
+//! - `load_text_model() -> status` and `load_voice() -> status`: each takes the staged bytes of its file.
+//! - `read_text() -> n`: takes the staged JSON, a text and the sounds of its words (`SpokenText`), and gives the number of its sentences.
+//! - `speak(sentence, rate) -> n`: speaks the sentence `sentence` of the text, from 0. The `n` samples (`f32`, mono, `rate` a
+//!   second) are at `samples_ptr()` until the next call. They end with the silence before the next sentence.
+//!
+//! The program `text-voice-types` writes the types of the JSON as TypeScript.
+//!
+//! The pointers are byte addresses in the memory of the module. The memory can grow in each call: after it, the caller makes
+//! its views of the memory again.
+//!
+//! The functions are safe Rust. Only the names of the exports need `no_mangle`, which the workspace lint
+//! `unsafe_code` counts as unsafe.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Read a text, and speak a sentence | `aula-narration`, with the two models |
+//! | Download the files, and keep them | The package `@beff/aula-voice` |
+//! | Play the samples | The package `@beff/aula-voice` |
+#![allow(unsafe_code)]
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+use aula_contract::{NarrationLanguage, WordSounds};
+use aula_diagnostic::Diagnostic;
+use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_narration::cue::default_gap;
+use aula_narration::models::{TextModel, VoiceModel, g2p_file, weight_file};
+use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, Source, sentences_of};
+use aula_sound::resample::resampled;
+use aula_timing::SAMPLE_RATE;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// The voice that a page asks for.
+#[derive(Deserialize, TS)]
+pub struct VoiceOptions {
+    /// The language of the texts. aula has one voice for each language.
+    language: NarrationLanguage,
+    /// The sounds of a word in each text of this voice: each key is a written word.
+    #[ts(optional = nullable, type = "Readonly<Record<string, Reading>> | null")]
+    lexicon: Option<BTreeMap<String, Reading>>,
+}
+
+/// How the voice says a word.
+#[derive(Deserialize, TS)]
+pub struct Reading {
+    /// All its sounds, in the International Phonetic Alphabet. A stress mark is before its syllable, and a space is between two
+    /// spoken words.
+    ipa: String,
+}
+
+/// How to say one text.
+#[derive(Deserialize, TS)]
+pub struct SpeakOptions {
+    /// The exact sounds of words of this text. They come before the lexicon.
+    #[ts(optional = nullable)]
+    ipa: Option<Vec<WordSounds>>,
+}
+
+/// A text to speak: that of a request to a speech server, but with any number of sentences.
+#[derive(Deserialize, TS)]
+pub struct SpokenText {
+    /// The text, as a person writes it.
+    text: String,
+    /// How to say it.
+    #[ts(optional = nullable)]
+    options: Option<SpeakOptions>,
+}
+
+/// A file on aula's host.
+#[derive(Serialize, TS)]
+pub struct ModelFile {
+    /// Its address.
+    url: String,
+    /// The SHA-256 of its bytes.
+    sha256: String,
+}
+
+/// The voice, the staged bytes, and what the last call gave.
+#[derive(Default)]
+struct State {
+    asked: Option<(NarrationLanguage, Lexicon)>,
+    text_model: Option<TextModel>,
+    voice: Option<VoiceModel>,
+    sentences: Vec<CueSentence>,
+    staged: Vec<u8>,
+    files: Vec<u8>,
+    samples: Vec<f32>,
+    error: String,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// The value of `call`, or -1 with its error kept.
+fn status(call: impl FnOnce(&mut State) -> Result<usize, Diagnostic>) -> i32 {
+    with(|s| match call(s) {
+        Ok(value) => value as i32,
+        Err(error) => {
+            // The page throws it: its class says that it is an error, and a visitor can read it.
+            let entry = Entry { text: error.message.clone(), code: None, ..Entry::from(&error) };
+            s.error = Printer::default().lines(&[entry], Under::default(), None).join("\n");
+            -1
+        }
+    })
+}
+
+/// The value of the staged JSON, which `what` names.
+fn json<T: for<'a> Deserialize<'a>>(s: &mut State, what: &str) -> Result<T, Diagnostic> {
+    serde_json::from_slice(&std::mem::take(&mut s.staged))
+        .map_err(|why| Diagnostic::error(format!("{what}: {why}")).code("wrong-argument"))
+}
+
+impl State {
+    /// The language and the lexicon of the page.
+    fn asked(&self) -> &(NarrationLanguage, Lexicon) {
+        self.asked.as_ref().expect("`open_voice` comes first")
+    }
+}
+
+/// The address of `len` bytes for the next call.
+#[unsafe(no_mangle)]
+pub extern "C" fn stage(len: u32) -> u32 {
+    with(|s| {
+        s.staged = vec![0; len as usize];
+        s.staged.as_ptr() as usize as u32
+    })
+}
+
+/// Takes the staged language and lexicon: the length of the JSON of its files.
+#[unsafe(no_mangle)]
+pub extern "C" fn open_voice() -> i32 {
+    status(|s| {
+        let VoiceOptions { language, lexicon } = json(s, "loadVoice")?;
+        let entries: Vec<_> = lexicon
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(word, Reading { ipa })| LexiconEntry { word, ipa })
+            .collect();
+        s.asked = Some((language, Lexicon::of(&entries, language)?));
+        let files = [g2p_file(language, None), weight_file(language, None)];
+        let files = files.map(|file| ModelFile { url: file.url(), sha256: file.sha256 });
+        s.files = serde_json::to_vec(&files).expect("two texts are JSON");
+        Ok(s.files.len())
+    })
+}
+
+/// The address of the JSON of the files.
+#[unsafe(no_mangle)]
+pub extern "C" fn files_ptr() -> u32 {
+    with(|s| s.files.as_ptr() as usize as u32)
+}
+
+/// Takes the staged text model.
+#[unsafe(no_mangle)]
+pub extern "C" fn load_text_model() -> i32 {
+    status(|s| {
+        s.text_model = Some(TextModel::new(s.asked().0, &std::mem::take(&mut s.staged))?);
+        Ok(0)
+    })
+}
+
+/// Takes the staged weight file of the voice.
+#[unsafe(no_mangle)]
+pub extern "C" fn load_voice() -> i32 {
+    status(|s| {
+        s.voice = Some(VoiceModel::new(s.asked().0, &std::mem::take(&mut s.staged))?);
+        Ok(0)
+    })
+}
+
+/// Takes the staged text: the number of its sentences.
+#[unsafe(no_mangle)]
+pub extern "C" fn read_text() -> i32 {
+    status(|s| {
+        let SpokenText { text, options } = json(s, "speak")?;
+        let ipa = options.and_then(|one| one.ipa).unwrap_or_default();
+        let (language, lexicon) = s.asked();
+        s.sentences = sentences_of(&text, &ipa, lexicon, *language, Source::Request)?;
+        Ok(s.sentences.len())
+    })
+}
+
+/// Speaks a sentence of the text at `rate` samples a second: the number of its samples.
+#[unsafe(no_mangle)]
+pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
+    status(|s| {
+        let at = sentence as usize;
+        let last = at + 1 == s.sentences.len();
+        let sentence = &s.sentences[at].spoken;
+        let voice = s.voice.as_mut().expect("a loaded voice");
+        let text_model = s.text_model.as_mut().expect("a loaded text model");
+        let spoken = text_model.speech(sentence, |call| voice.speak(call, sentence))?;
+        let mut samples = spoken.speech.samples;
+        if !last {
+            samples.resize(samples.len() + default_gap() as usize, 0.0);
+        }
+        s.samples = resampled(samples, SAMPLE_RATE as u32, rate).map_err(Diagnostic::error)?;
+        Ok(s.samples.len())
+    })
+}
+
+/// The address of the samples of the last [`speak`].
+#[unsafe(no_mangle)]
+pub extern "C" fn samples_ptr() -> u32 {
+    with(|s| s.samples.as_ptr() as usize as u32)
+}
+
+/// The address of the message of the last error.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_ptr() -> u32 {
+    with(|s| s.error.as_ptr() as usize as u32)
+}
+
+/// The length in bytes of the message of the last error.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_len() -> u32 {
+    with(|s| s.error.len() as u32)
+}

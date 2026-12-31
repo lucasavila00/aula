@@ -104,7 +104,7 @@ mod tests {
 
     const C: Clock = Clock { rate: 1000.0, fps: FPS };
     /// The defaults of the theme of the video.
-    const PAUSES: Pauses = Pauses { paragraphs: 2.0, sentences: 1.0 };
+    const PAUSES: Pauses = Pauses::DEFAULT;
 
     use super::*;
     use aula_timing::timeline::Clip;

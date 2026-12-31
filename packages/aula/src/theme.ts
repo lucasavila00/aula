@@ -9,6 +9,7 @@ import {
   type Diagnostic,
   type Lexicon,
   AulaError,
+  DEFAULT_PAUSES,
   DEFAULT_TRACK,
   DEFAULT_VOICES,
   fault,
@@ -185,8 +186,7 @@ export const theme: Theme = {
   },
   narration: {
     narrator: DEFAULT_VOICES.en,
-    paragraphPauseSeconds: 2.0,
-    sentencePauseSeconds: 1.0,
+    ...DEFAULT_PAUSES,
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },

@@ -64,7 +64,7 @@ pub struct SpokenSpeech {
 
 /// What a model reads for a sentence.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Call {
+pub struct Call {
     /// The tokens, with the pads.
     pub(crate) tokens: Vec<u32>,
     /// The words and the marks of the text, with a space between them (`Reading::text`).
@@ -110,7 +110,7 @@ pub enum SentenceTime {
 }
 
 /// The lengths of the tokens of a call.
-pub(crate) struct Frames {
+pub struct Frames {
     /// The frames of each token.
     pub(crate) tokens: Vec<u32>,
     /// The sample rate of the model. It gives the samples of a frame.
@@ -131,7 +131,7 @@ impl Frames {
 
 /// What a model gives for one call: the samples of the speech, cut to its sound with its margins and equalized, where that
 /// sound is in all the audio of the call, and the frames of each token. All are at the rate of the model.
-pub(crate) struct Said {
+pub struct Said {
     /// The samples.
     pub(crate) samples: Vec<f32>,
     /// The place of the sound.

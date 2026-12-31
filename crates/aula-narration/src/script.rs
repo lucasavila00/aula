@@ -19,13 +19,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
 
-use crate::lexicon::{
-    self, FrontEnd, LexiconEntry, Project, ServerText, for_server, spoken_parts, unread_words,
-};
+use crate::lexicon::{self, FrontEnd, ServerText, for_server, spoken_parts, unread_words};
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
 use crate::text::Reader;
 use crate::unclear::{UnclearWord, unclear};
+
+pub use crate::lexicon::{Lexicon, LexiconEntry, Source};
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -341,7 +341,7 @@ impl Read {
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
-        let unread = unread_words(&words, reader.front_end);
+        let unread = unread_words(&words, reader.front_end, Source::Video);
         let mut guesses = vec![];
         let mut too_long = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
@@ -385,7 +385,7 @@ impl SpokenParagraph {
 fn say(
     parts: &[SayPart],
     place: Option<&Location>,
-    project: &Project,
+    project: &Lexicon,
     front_end: FrontEnd,
     problems: &mut Vec<Diagnostic>,
 ) -> SayTexts {
@@ -445,7 +445,8 @@ impl VideoText {
     /// Reads the part `part`: 0 is the title.
     pub(crate) fn read(&self, part: usize, reader: &mut Reader<'_>) -> Part {
         let LexiconText { place, entries } = &self.lexicon;
-        let (project, problems) = lexicon::project(entries, place, reader.front_end);
+        let (project, problems) = lexicon::project(entries, reader.front_end);
+        let problems = problems.into_iter().map(|one| one.at(place.clone())).collect();
         match part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter)) {
             None => Part { lexicon: problems, ..self.title.read(&project, reader) },
             Some(chapter) => chapter.read(&project, reader),
@@ -529,7 +530,7 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 }
 
 /// The sentences of `text`, as a build speaks them in a paragraph, with the sounds `ipa`. Each other word has the reading of
-/// `language`.
+/// `lexicon`, or that of `language`.
 ///
 /// # Errors
 ///
@@ -537,12 +538,15 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 pub fn sentences_of(
     text: &str,
     ipa: &[WordSounds],
+    lexicon: &Lexicon,
     language: NarrationLanguage,
+    source: Source,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     let front_end = FrontEnd::of(language);
     let words = lexicon::of_server(text, ipa, front_end)?;
+    let words = words.iter().map(|word| lexicon.read(word)).collect::<Result<Vec<_>, _>>()?;
     let written: Vec<&str> = words.iter().map(String::as_str).collect();
-    if let Some((_, problem)) = unread_words(&written, front_end).into_iter().next() {
+    if let Some((_, problem)) = unread_words(&written, front_end, source).into_iter().next() {
         return Err(problem);
     }
     let spoken = words.join(" ");
@@ -568,7 +572,7 @@ pub fn one_sentence(
     ipa: &[WordSounds],
     language: NarrationLanguage,
 ) -> Result<SpokenSentence, Diagnostic> {
-    let mut sentences = sentences_of(text, ipa, language)?;
+    let mut sentences = sentences_of(text, ipa, &Lexicon::default(), language, Source::Request)?;
     match (sentences.pop(), sentences.len()) {
         (Some(sentence), 0) => Ok(sentence.spoken),
         (_, others) => Err(Diagnostic::error(format!(
@@ -590,7 +594,7 @@ fn lines(texts: &[Read]) -> Vec<Line> {
 impl SayText {
     /// The title: an empty title, a title with no spoken words, a sentence that is too long, and the problems of its
     /// `pronounce` words are errors. The first kind that it has is the one to correct.
-    fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
+    fn read(&self, project: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let place = Some(&self.place);
         let said = say(&self.parts, place, project, reader.front_end, &mut problems);
@@ -621,7 +625,7 @@ impl SayText {
 
 impl SpokenChapter {
     /// The heading, then each paragraph.
-    fn read(&self, project: &Project, reader: &mut Reader<'_>) -> Part {
+    fn read(&self, project: &Lexicon, reader: &mut Reader<'_>) -> Part {
         let mut problems = Vec::new();
         let front_end = reader.front_end;
         let place = self.place.as_ref();

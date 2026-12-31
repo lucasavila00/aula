@@ -1,0 +1,24 @@
+[package]
+name = "aula-text-voice"
+description = "A voice that speaks a text in a web page, as a core WebAssembly module: a text and the sounds of its words, to the speech of each sentence."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+aula-contract.workspace = true
+aula-diagnostic.workspace = true
+aula-narration.workspace = true
+aula-sound.workspace = true
+aula-timing.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+ts-rs = "12"
+
+[lints]
+workspace = true

@@ -652,6 +652,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "aula-text-voice"
+version = "0.1.0"
+dependencies = [
+ "aula-contract",
+ "aula-diagnostic",
+ "aula-narration",
+ "aula-sound",
+ "aula-timing",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "aula-timing"
 version = "0.1.0"
 dependencies = [

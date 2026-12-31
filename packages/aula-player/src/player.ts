@@ -95,6 +95,7 @@
 
 import type { Capabilities } from "@beff/diy";
 
+import { keepRunning, placeOfSound } from "@beff/aula-voice/prepared";
 import type { Paragraph } from "aula-contract";
 import { type Behind, type CaptionBlock, captionAt } from "aula-engine";
 
@@ -381,7 +382,7 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     const at = state.kind === "idle" ? 0 : state.at;
     const segment = segments.findLast((s) => s.time <= time);
     if (!segment) return at;
-    return segment.at + (segment.moving ? (time - segment.time) * segment.speed : 0);
+    return placeOfSound(segment, time, segment.speed);
   };
 
   /** The speed of the clock at audio time `time`: of the last segment before it. */
@@ -460,11 +461,8 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
     if (state.kind !== "idle" && old.kind !== "idle" && state.asked !== old.asked && event.type !== "choose") {
       getVideosMemoized(capabilities).seek(current.name, placeAt(current.chapters, state.asked.at));
     }
-    // A click that wants playback starts the clock. The browser stopped the clock while playback
-    // is wanted: ask it to start again, and play when it runs (a return to the tab can continue
-    // with no click when the browser allows it).
+    // A click that wants playback starts the clock.
     if (CLICKS.has(event.type) && wants(state)) wake();
-    if (event.type === "clock" && state.kind === "held") void capabilities.audio.resume();
     // The screen stays on while the viewer wants playback (#931): a pause, the end of the video,
     // and another video let it sleep.
     capabilities.page.holdWake(wants(state));
@@ -496,6 +494,15 @@ export function createPlayer(capabilities: PlayerCapabilities, view: View): Play
   capabilities.audio.changed(() => {
     if (video) dispatch(video, { type: "clock", facts: facts(video) });
   });
+  // Playback is `held` after that change: it plays when the clock runs (a return to the tab can continue with no click when
+  // the browser allows it). A clock that does not start is an error of the page.
+  keepRunning(
+    capabilities.audio,
+    () => state.kind === "held",
+    (error) => {
+      throw error;
+    },
+  );
 
   view.onPrepared((scene) => {
     prepared.add(scene);

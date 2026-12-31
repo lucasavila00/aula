@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BROWSERS } from "@beff/aula-player/browsers";
+import { BROWSERS } from "aula-ui/browsers";
 
 const SITE = dirname(fileURLToPath(import.meta.resolve("@beff/aula-player/site/index.html")));
 

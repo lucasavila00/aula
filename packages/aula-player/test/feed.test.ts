@@ -11,6 +11,8 @@ function audioAt(rate: number): { audio: SoundOutput; sent: ToOutput[] } {
   const sent: ToOutput[] = [];
   const audio: SoundOutput = {
     resume: () => Promise.resolve(),
+    loaded: () => Promise.resolve(),
+    close: () => Promise.resolve(),
     changed: () => undefined,
     check: () => undefined,
     now: () => 0,
