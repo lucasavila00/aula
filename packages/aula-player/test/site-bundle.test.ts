@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import type { BedMix, Listing, SiteList, SiteListVideo } from "aula-engine";
+import type { Listing, SiteList, SiteListVideo } from "aula-engine";
 
 import type { PageStart, PageVideo } from "../src/page-start.ts";
 import { siteFiles } from "../src/site-bundle.ts";
@@ -49,17 +49,6 @@ const LISTING: Listing = {
   pages: true,
 };
 
-/** The mix of the music. */
-const MIX: BedMix = {
-  underVoiceLu: 28,
-  ducksDb: { pulse: 0, piano: 0, pad: 0, bass: 0 },
-  cardDuckDb: 0,
-  holdSeconds: 0,
-  duckLeadSeconds: 0,
-  releaseDelaySeconds: 0,
-  duckReleaseSeconds: 0,
-};
-
 /** The site list: the path of each picture is from the site root. */
 const SITE: SiteList = {
   title: LISTING.title,
@@ -72,13 +61,11 @@ const SITE: SiteList = {
     })),
   })),
   hosted: HOSTED,
-  mix: MIX,
   files: [],
 };
 
 /** A site list with `listing` in place of the fields of a listing, as JSON. */
-const shaped = (listing: Record<string, unknown>): string =>
-  JSON.stringify({ hosted: HOSTED, mix: MIX, files: [], ...listing });
+const shaped = (listing: Record<string, unknown>): string => JSON.stringify({ hosted: HOSTED, files: [], ...listing });
 
 /** A listing of one playlist with the video `video`, as fields of a listing. */
 const withVideo = (video: Record<string, unknown>): Record<string, unknown> => ({
@@ -160,19 +147,17 @@ test("the page of a host lists the videos of its start now, with no request", as
     title: "A",
     playlists: [first, { videos: [{ localId: "b", title: "B" }] }],
   });
-  expect(files.music).toBeNull();
+  expect(files.stems).toBeNull();
   expect(asked).toEqual([]);
 });
 
-test("a page whose browser does not speak has no music", () => {
-  expect(site(SITE, { ...START, live: null }).files.music).toBeNull();
+test("a page whose browser does not speak loads no file of the music", () => {
+  expect(site(SITE, { ...START, live: null }).files.stems).toBeNull();
 });
 
-test("the music has its mix, and the absolute URL of each file by its SHA-256", async () => {
+test("each file of the music has its absolute URL, by its SHA-256", async () => {
   const { files, asked } = site(SITE, START);
-  const music = await files.music?.();
-  expect(music?.mix).toEqual(MIX);
-  expect([...(music?.stems ?? [])]).toEqual([
+  expect([...((await files.stems?.()) ?? [])]).toEqual([
     ["aaa", "https://example.org/site/aula-assets/aaa/voice.bin"],
     ["bbb", "https://stems.example/bbb/stem.wav"],
   ]);

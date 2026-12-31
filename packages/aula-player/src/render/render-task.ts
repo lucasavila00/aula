@@ -462,18 +462,18 @@ function renderWorker(capabilities: Capabilities<TaskIo>) {
   function paintSlide(message: Extract<ToSlide, { kind: "show" }>, module: SamplerModule): void {
     if (!slidePicture || !slideCanvas || !slideContext) return;
     const fit = fitOf(slidePicture.info.width, slidePicture.info.height, slideCanvas.width, slideCanvas.height);
-    paint(
-      slideContext,
-      slidePicture.sampler.slide(
-        message.seconds,
-        message.ambientSeconds,
-        message.textSeconds == null ? null : slideText?.sampler,
-        message.textSeconds ?? 0,
-      ),
-      slidePicture,
-      fit,
-      toolsOf(module),
-    );
+    const { seconds, ambientSeconds, textSeconds } = message;
+    const { sampler } = slidePicture;
+    const commands =
+      textSeconds == null
+        ? sampler.frame(seconds, ambientSeconds, "world")
+        : sampler.slide(
+            seconds,
+            ambientSeconds,
+            (slideText ?? fault("the slides have no texts", "report it")).sampler,
+            textSeconds,
+          );
+    paint(slideContext, commands, slidePicture, fit, toolsOf(module));
     clearBars(slideContext, fit);
   }
 

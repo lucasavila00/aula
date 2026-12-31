@@ -21,7 +21,7 @@ use html_escape::encode_double_quoted_attribute;
 
 use crate::code::sha256;
 use crate::out::list_name;
-use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo, bed_mix};
+use crate::site_list::{SiteList, SiteListPlaylist, SiteListVideo};
 use crate::{SiteOptions, site_paths};
 
 /// Where the bytes of a file of a site come from.
@@ -515,7 +515,6 @@ pub fn site_files(
         description: source.description.clone(),
         playlists: playlists.clone(),
         hosted: paths.hosted,
-        mix: bed_mix(),
         files: every,
     });
     let list_file = list_name(&list);

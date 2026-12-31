@@ -1,19 +1,8 @@
-// The voices and the mix of the music in the tests of the page.
-import type { BedMix, NarrationLanguage } from "aula-engine";
+// The voices in the tests of the page.
+import type { NarrationLanguage } from "aula-engine";
 import type { PlayerVoice } from "aula-contract";
 
-import { reduce, startState, type UiState } from "../../src/ui/state.ts";
-
-/** The mix of a site. */
-export const MIX: BedMix = {
-  underVoiceLu: 28,
-  ducksDb: { pulse: -14, piano: -12, pad: -11, bass: -6 },
-  cardDuckDb: -6,
-  holdSeconds: 4,
-  duckLeadSeconds: 1,
-  releaseDelaySeconds: 0.5,
-  duckReleaseSeconds: 5,
-};
+import { startState, type UiState } from "../../src/ui/state.ts";
 
 /** The voices of an install: those of aula, then those of its speech server. */
 export const VOICES: readonly PlayerVoice[] = [
@@ -98,7 +87,5 @@ export const spokenBy = (language: NarrationLanguage): string[] =>
 /** The voices `ids`, as the start of a page has them. */
 export const voices = (ids: readonly string[]): PlayerVoice[] => VOICES.filter(({ id }) => ids.includes(id));
 
-/** The start state of the UI of a page in `language` (`startState` of ui/state.ts) that has read the
- * mix of its site. */
-export const started = (language: NarrationLanguage): UiState =>
-  reduce(startState(language, "full", false, true), { type: "mix", mix: MIX }).state;
+/** The start state of the UI of a page in `language` whose browser speaks (`startState` of ui/state.ts). */
+export const started = (language: NarrationLanguage): UiState => startState(language, "full", false, true);

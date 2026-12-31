@@ -35,9 +35,8 @@ The exports, in the order of use:
   `geometry_ptr(handle)`.
 - `slide(handle, text, text_seconds, seconds, ambient_seconds) -> words`: samples `handle` at `seconds`,
   scaled into the frame's top part, with a solid band across its bottom third and the text scene
-  `text` at `text_seconds` in the band (a slide, #1262, #1311: the paragraph text with no
-  shadow in the same frame), or without text when `text` is `u32::MAX`. The commands are
-  at `commands_ptr(handle)`.
+  `text` at `text_seconds` in the band (a slide with a text, #1262, #1311: the paragraph text with no
+  shadow in the same frame). The commands are at `commands_ptr(handle)`.
 - `release(handle)`: frees the sampler.
 
 The header of a loaded scene, read here so that no caller reads the offsets of its file:
@@ -117,6 +116,7 @@ workspace lint `unsafe_code` counts as unsafe.
 | Turn a scene into commands, and make the pixels of its pictures | `aula-scene` |
 | Break the lines of a caption | `aula-caption` |
 | Mix the music and the voice, and change the speed | `aula-sound` |
-| Load the module and the files, and play the samples | `aula-engine` and `aula-player`, the packages of the page |
+| Load the module and the files | `aula-engine` and `aula-player`, the packages of the page |
+| Play the samples | The package `@beff/aula-voice` |
 
 <!-- cargo-rdme end -->

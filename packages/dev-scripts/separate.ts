@@ -1,16 +1,8 @@
-// The reason of each crate and each package. docs/adr/21-every-boundary-is-chosen.md ("When code is its own crate or
+// The kind and the reason of each crate and each package. docs/adr/21-every-boundary-is-chosen.md ("When code is its own crate or
 // package") has the rule: one of its five reasons must be true. The two texts of a line are true and concrete: they name
 // the programs or the modules, and what goes wrong in one crate. The boundary test (test/boundary.test.ts) fails for a crate
 // or a package with no line, and for a line whose folder does not exist. A name is a folder, as in imports.ts, which says
 // what each one can use.
-
-/** Why one crate or package is separate. */
-type Separate = {
-  /** Why it cannot be a module of a crate or package that uses it, or that it uses. */
-  whySeparate: string;
-  /** Why the boundary is at this place: what is in it, what is not, and why. */
-  whyThisBoundary: string;
-};
 
 /** What a crate or a package is ("The three kinds of code" of ADR 21). The boundary test refuses an import that the kind does
  * not permit. */
@@ -22,8 +14,17 @@ type Kind =
   /** Code of the product that opens the outside: a program, or a part that programs share. It imports all. */
   | "app";
 
-/** The lines of aula. A line with no `kind` is of a crate or a package whose kind is not found yet (#3982). */
-const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = {
+/** What one crate or package is, and why it is separate. */
+type Separate = {
+  kind: Kind;
+  /** Why it cannot be a module of a crate or package that uses it, or that it uses. */
+  whySeparate: string;
+  /** Why the boundary is at this place: what is in it, what is not, and why. */
+  whyThisBoundary: string;
+};
+
+/** The lines of aula. */
+const AULA: Readonly<Record<string, Separate>> = {
   "crates/aula-bench": {
     kind: "app",
     whySeparate:
@@ -256,6 +257,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the skills, the rules and the theme of one way to make a video, and uses only the public API. A function that each method needs is in @beff/aula: another person can then write a method with the same means.",
   },
   "packages/aula-player": {
+    kind: "app",
     whySeparate:
       "It is the page that plays a video, a bundle for the browser. In aula-ui, the web app of aula-cloud would get the player with its WebAssembly, but it only shows the player in a frame. In @beff/aula-cli, the code of the page would be in one package with code that runs in V8, which has no document and no window.",
     whyThisBoundary:
@@ -276,6 +278,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the voice, its worker, the files that a page keeps, and the sound output. A place in a sound is a number of samples here. The chapters, the seek, the speed and the music are in @beff/aula-player, because a page with a voice and no video has none of them. The model is in the crate aula-voice-tts, because the native programs speak with it too.",
   },
   "packages/aula-ui": {
+    kind: "app",
     whySeparate:
       "The player, the web app of aula-cloud and the homepage use it. In the player, the other two would depend on the engine. In the web app, each site of a user would depend on the pages of aula-cloud.",
     whyThisBoundary:
@@ -284,7 +287,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
 };
 
 /** The lines of aula-cloud, of its libraries, and of the tools that see aula and aula-cloud. */
-export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
+export const AULA_CLOUD: Readonly<Record<string, Separate>> = {
   "crates/aula-cloud-bff": {
     kind: "app",
     whySeparate:
@@ -372,7 +375,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
 };
 
 /** The lines of the crates and the packages. */
-export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = {
+export const SEPARATE: Readonly<Record<string, Separate>> = {
   ...AULA,
   ...AULA_CLOUD,
 };

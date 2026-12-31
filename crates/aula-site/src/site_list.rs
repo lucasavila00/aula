@@ -44,7 +44,7 @@ pub struct SiteListPlaylist {
 }
 
 /// The site list (`site-<hash>.json`): what the site lists, the hosted files that its page can
-/// load, the mix of the music and the path of each other file of the site.
+/// load, and the path of each other file of the site.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteList {
@@ -56,8 +56,6 @@ pub struct SiteList {
     pub playlists: Vec<SiteListPlaylist>,
     /// Each hosted file that the page can load, where it loads it from.
     pub hosted: Vec<PageFile>,
-    /// The mix of the music, for a page whose browser speaks.
-    pub mix: BedMix,
     /// The path of each other file of the site, from its root.
     pub files: Vec<String>,
 }
@@ -76,7 +74,7 @@ pub struct BedDucks {
     pub bass: f64,
 }
 
-/// The mix of a bed.
+/// The mix of a bed, as the settings of the player have it.
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BedMix {
@@ -96,17 +94,20 @@ pub struct BedMix {
     pub duck_release_seconds: f64,
 }
 
-/// The mix of aula.
-pub(crate) fn bed_mix() -> BedMix {
-    let Mix { under_voice, hold, duck_lead, release_delay, duck_release, card_duck } = Mix::DEFAULT;
-    let Ducks { pulse, piano, pad, bass } = Ducks::DEFAULT;
-    BedMix {
-        under_voice_lu: under_voice,
-        ducks_db: BedDucks { pulse, piano, pad, bass },
-        card_duck_db: card_duck,
-        hold_seconds: hold,
-        duck_lead_seconds: duck_lead,
-        release_delay_seconds: release_delay,
-        duck_release_seconds: duck_release,
-    }
+impl BedMix {
+    /// The mix of aula.
+    pub const DEFAULT: BedMix = {
+        let Mix { under_voice, hold, duck_lead, release_delay, duck_release, card_duck } =
+            Mix::DEFAULT;
+        let Ducks { pulse, piano, pad, bass } = Ducks::DEFAULT;
+        BedMix {
+            under_voice_lu: under_voice,
+            ducks_db: BedDucks { pulse, piano, pad, bass },
+            card_duck_db: card_duck,
+            hold_seconds: hold,
+            duck_lead_seconds: duck_lead,
+            release_delay_seconds: release_delay,
+            duck_release_seconds: duck_release,
+        }
+    };
 }

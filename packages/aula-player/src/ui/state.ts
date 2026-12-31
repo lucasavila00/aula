@@ -16,7 +16,6 @@ import {
   MENU_OPTIONS,
   MENU_ROWS,
   type MenuRowId,
-  NO_MIX,
   type Resolution,
   RESOLUTION_OPTIONS,
   type SettingName,
@@ -354,8 +353,6 @@ export type UiEvent =
   | { type: "offer narrators"; offered: Offered; narrator: Choice<string> }
   /** The kept settings, read one time at the start. */
   | { type: "kept"; settings: Choices }
-  /** The mix of the music of the site, on a page whose browser speaks. */
-  | { type: "mix"; mix: BedMix }
   /** The video `name` plays, with the fields `theme` of its theme (null before its times came). */
   | { type: "video"; name: string; theme: VideoTheme | null | undefined }
   /** The time of the toast `id` ended. */
@@ -450,7 +447,7 @@ export function startState(language: NarrationLanguage, page: PlayerPage, hostMo
       resolution: VIDEO,
       mode: VIDEO,
     },
-    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, SETTINGS_DEFAULTS.resolution, NO_MIX, null),
+    videoValues: videoValues(null, SETTINGS_DEFAULTS.mode, SETTINGS_DEFAULTS.resolution, null),
     language,
     offered: null,
     hostMode,
@@ -904,8 +901,6 @@ export function reduce(state: UiState, event: UiEvent): Step {
     case "kept":
       // The sound takes the kept volume.
       return { state: { ...state, settings: event.settings }, effects: [{ kind: "volume" }] };
-    case "mix":
-      return same({ ...state, videoValues: { ...state.videoValues, mix: event.mix } });
     case "scheme":
       return same({ ...state, videoValues: { ...state.videoValues, mode: event.mode } });
     case "auto resolution":
@@ -918,13 +913,7 @@ export function reduce(state: UiState, event: UiEvent): Step {
         videoValues:
           event.theme == null
             ? state.videoValues
-            : videoValues(
-                event.theme,
-                state.videoValues.mode,
-                state.videoValues.resolution,
-                state.videoValues.mix,
-                state.offered?.initial,
-              ),
+            : videoValues(event.theme, state.videoValues.mode, state.videoValues.resolution, state.offered?.initial),
         video: { name: event.name, theme: event.theme },
       });
     case "toast expired":

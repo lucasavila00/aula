@@ -8,7 +8,7 @@ use aula_cdn::HOSTED_ORIGIN;
 use aula_contract::NarrationLanguage;
 use aula_contract::typescript::File;
 use aula_media::FileUse;
-use aula_site::{PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
+use aula_site::{BedMix, PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
 use aula_sound::library::{DEFAULT_TRACK, TRACKS};
 use aula_voices::live_voice;
 use serde_json::json;
@@ -17,6 +17,7 @@ fn main() {
     let mut file = File::default();
     file.add::<PageData>();
     file.add::<SiteList>();
+    file.add::<BedMix>();
     file.add::<ViewName>();
     file.constant(
         "VIDEO_PAGE_MARK",
@@ -43,6 +44,11 @@ fn main() {
         &TRACKS.map(|track| track.id),
     );
     file.constant("DEFAULT_TRACK", "The track of a video whose theme names none.", &DEFAULT_TRACK);
+    file.constant(
+        "DEFAULT_MIX",
+        "The mix of the music, when the viewer picks none.",
+        &BedMix::DEFAULT,
+    );
     file.constant(
         "DEFAULT_VOICES",
         "The default voice of each narration language: its live voice.",

@@ -292,14 +292,12 @@ test("the check sees the uses of the crates and the packages", () => {
   expect(all).toContain("fixtures -> examples (imports)");
 });
 
-/** Why the kinds do not permit that `from` imports `to`. In aula, an import of a crate or a package with no kind yet is not
- * checked. */
+/** Why the kinds do not permit that `from` imports `to`. */
 function refused(from: string, to: string): string | null | undefined {
   const own = SEPARATE[from]?.kind;
   const used = SEPARATE[to]?.kind;
   const ofAula = !(from in AULA_CLOUD);
   if (ofAula && to in AULA_CLOUD && used !== "library") return "aula imports nothing of aula-cloud";
-  if (ofAula && to in SEPARATE && used == null) return null;
   if (own === "library" && used !== "library") return "a library imports only libraries";
   if (own === "logic" && used === "app") return "logic imports no app";
   return null;
@@ -327,6 +325,7 @@ test("the kinds refuse a wrong import", () => {
   expect(refused("crates/aula-spoken", "fixtures")).toBe("a library imports only libraries");
   expect(refused("crates/aula-timing", "crates/aula-cloud-store")).toBe("aula imports nothing of aula-cloud");
   expect(refused("crates/aula-narration", "crates/aula-spoken")).toBeNull();
+  expect(refused("packages/aula-engine", "packages/aula-ui")).toBe("logic imports no app");
 });
 
 /** The parts of Rust's standard library that open the outside, and the clock. It does not see what a crate of crates.io

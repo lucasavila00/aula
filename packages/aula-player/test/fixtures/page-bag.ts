@@ -124,7 +124,7 @@ export const FILES: FilesLike = {
   listing: unused,
   video: unused,
   clip: unused,
-  music: null,
+  stems: null,
 };
 
 /** The bag of a page with no video and no voice, whose videos and paint worker are `given`'s. */

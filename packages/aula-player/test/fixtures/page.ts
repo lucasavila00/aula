@@ -25,7 +25,6 @@ import { getSlidesMemoized, type Slides } from "../../src/slides.ts";
 import { getStillsMemoized } from "../../src/stills.ts";
 import { Page } from "../../src/view.ts";
 import { playlistListing, video } from "./listing.ts";
-import { MIX } from "./voices.ts";
 import type { BuildFacts } from "../../src/build-facts.ts";
 
 import { fakePageBag, paragraphTimes } from "./page-bag.ts";
@@ -200,7 +199,6 @@ export function pageShell(
     browserMode(view),
     true,
   );
-  page.send({ type: "mix", mix: MIX });
   page.wire(fakePlayer, () => undefined);
   const stills = getStillsMemoized(capabilities);
   const slides = getSlidesMemoized(capabilities);

@@ -1,3 +1,4 @@
+import { DEFAULT_MIX } from "aula-engine";
 import { expect, test } from "vitest";
 
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../../src/settings.ts";
@@ -17,7 +18,7 @@ import {
   type UiState,
 } from "../../src/ui/state.ts";
 import { MAEVE, THEME } from "../fixtures/settings.ts";
-import { MIX, started, voices } from "../fixtures/voices.ts";
+import { started, voices } from "../fixtures/voices.ts";
 
 const KEEP: UiEffect[] = [{ kind: "keep", setting: "captions" }];
 const KEEP_NARRATOR: UiEffect = { kind: "keep", setting: "narrator" };
@@ -96,7 +97,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captionWords: false,
       speed: 1,
       volume: { level: 1, muted: false },
-      mix: MIX,
+      mix: DEFAULT_MIX,
       resolution: 1,
       mode: "light",
     },

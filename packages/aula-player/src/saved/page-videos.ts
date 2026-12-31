@@ -22,10 +22,11 @@ export type VideosIo =
 export const getVideosMemoized = (capabilities: Capabilities<VideosIo>): Videos =>
   once(capabilities, "videos", () => {
     const channel = capabilities.page.channel();
-    const { start, music } = capabilities.files.files() ?? fault("the page has no files of a site", "report it");
+    const { start, stems: getStems } =
+      capabilities.files.files() ?? fault("the page has no files of a site", "report it");
     const voice = start.live == null ? null : getVoiceChannelMemoized(capabilities).port2;
     const open = async (): Promise<void> => {
-      const stems = (await music?.())?.stems ?? new Map<string, string>();
+      const stems = (await getStems?.()) ?? new Map<string, string>();
       await getPaintWorkerMemoized(capabilities).call("open", { port: channel.port1, start, voice, stems });
     };
     void open();

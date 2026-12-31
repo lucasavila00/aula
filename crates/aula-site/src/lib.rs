@@ -21,6 +21,7 @@
 //! | `SiteFile`, `SiteContent` | A file of the list: its path, and its text or where its bytes come from | |
 //! | `PageData`, `PageFile`, `SiteList` | What a page reads: the data in its HTML, and the site list (`site-<hash>.json`). The program of this crate writes the types as TypeScript | |
 //! | `ViewName`, `VIDEO_PAGE_MARK` | The views of a video, with the folder of each one, and the mark of the pages that play a video. TypeScript reads the two | |
+//! | `BedMix` | The mix of the music, with aula's own as `DEFAULT`. A page whose browser speaks mixes the music itself, and its viewer can change the mix. TypeScript reads the two | |
 //! | `video_page` | The video and the view of a path. The server of aula-cloud has its pages at the same paths | The router of a web server |
 //! | `video_markdown` | The Markdown of a video, which is next to its page | |
 //! | `earlier_site`, `is_list_name`, `SiteRemoval` | What to remove from the output folder before a new site | |
@@ -54,7 +55,7 @@ pub use files::{
 };
 pub use markdown::video as video_markdown;
 pub use out::{SiteRemoval, earlier_site, is_list_name};
-pub use site_list::SiteList;
+pub use site_list::{BedMix, SiteList};
 
 /// What a site is made with besides its videos: the ids of the
 /// playlists that have a page, the hosted files that the page can load, and whether the page loads
