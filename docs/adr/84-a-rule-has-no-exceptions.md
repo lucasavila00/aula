@@ -2,6 +2,8 @@
 
 A lint rule or a structure test has no list of exceptions: no known violations, no "undecided", no second level of rules.
 
+A rule, in this ADR and in each other one, is for the code of the product, and not for tests, sample data and scripts that only developers run, unless its text says so.
+
 ## Why
 
 - A rule saves time: when it passes, the code is right, and nobody has to look.

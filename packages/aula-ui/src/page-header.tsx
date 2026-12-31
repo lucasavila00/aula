@@ -25,7 +25,7 @@ export function PageHeader({
     <header className={`flex items-start justify-between gap-4 ${stacked === true ? "upto640:flex-col" : ""}`}>
       <div className="flex max-w-full min-w-0 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {/* The focus goes to the title of a new project (new-project-dialog.tsx). */}
+          {/* The focus goes to the title of a new project (name-dialog.tsx of aula-cloud-client). */}
           <h1
             tabIndex={-1}
             className="m-0 min-w-0 text-[32px] leading-10 font-bold tracking-tight wrap-anywhere text-kumo-default outline-none upto640:text-[28px]"
