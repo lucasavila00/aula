@@ -1,22 +1,55 @@
-//! The contract between the frontend server and the web app of aula-cloud: the table of the routes (`routes.rs`), who can
-//! ask for each one (`access.rs`), and the types of the data of each page and action. It is the one source of both sides: `aula-cloud-bff` uses the
-//! types, and the program of this crate writes them as TypeScript with `aula_contract::typescript`.
+//! # What it is
 //!
-//! `pnpm install` and `pnpm build:engine` run the program and write
-//! `packages/aula-cloud-client/src/generated/contract.ts`. Git does not keep that file. It has:
+//! The web interface of aula-cloud, as data: each path, who can ask for it, and the types of what it takes and gives. The server
+//! and the web app read the same declaration: `aula-cloud-bff` uses these types, and the program of this crate writes them as
+//! TypeScript.
+//!
+//! It knows the words of aula-cloud, and it opens nothing outside the process. Its program only prints a text.
+//!
+//! # What it refuses
+//!
+//! - **An answer that no page and no card reads.** The answer of the tool `errors` looks right here, because it has the errors of
+//!   the page of a run. But only an agent reads it, so `aula-cloud-bff` has it, beside the tool.
+//! - **A field that no page, no card and no agent reads.** The server keeps the value for itself.
+//! - **What only the server needs to make an answer:** a row, a query, a handler.
+//!
+//! Its API has no table, no object of the bucket and no word of the protocol of Inertia.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `ROUTES`, and one constant for each path, for example `PROJECT` | The table of the routes (`routes.rs`): the path, its parameters, its page or its body, who can ask, and who can keep the answer. The server makes its router and its links from it, and the web app its links and its actions | The paths of an OpenAPI file |
+//! | `who`, `Who`, `Credential` | Who can ask for a path, as a type that the server gives a guard, and as data | The security schemes of an OpenAPI file |
+//! | `is_reserved` | The addresses that an organization cannot have, because a path of the table starts with them | |
+//! | The props of each page, for example `ProjectProps`, with their parts | What the server sends and a page shows | The response schemas of an OpenAPI file |
+//! | `Page`, `PageAfter` | The two forms of a long list, for a page and for a tool: `docs/adr/52-a-long-list-is-in-pages.md` | The connections of Relay |
+//! | The body of each action, for example `CreateOrg`, and the errors of the forms | What the web app sends, and what a form shows after a refusal | The request schemas of an OpenAPI file |
+//! | `Shown`, `Watched` | What a card in a chat shows: it is a page in the frame of another program, and the tools `show` and `watch` give it its data | |
+//! | `code_key` | The name under which the browser keeps the changed files between two commits. The server reads it in a request, and then does not send them again | The key of a query of TanStack Query |
+//! | `typescript` | The text of the TypeScript file | `openapi-typescript` |
+//!
+//! The TypeScript file is `packages/aula-cloud-client/src/generated/contract.ts`. `pnpm install` and `pnpm build:engine` write
+//! it, and git does not keep it. It has:
 //!
 //! | Part | Contents |
 //! | --- | --- |
-//! | The types | One for each type of this crate, with its comment |
-//! | The parsers | One for the props of each component, the path and the query of each page, and the body of each action. Beff makes their code from the types. |
+//! | The types | Each type that the web app can get or send, with its comment |
+//! | The parsers | One for the props of each component, the path and the query of each page, the body of each action, the answer of `watch`, the lines of a log, and the errors of each form. Beff makes their code from the types. |
+//! | `INSTALL_SETTING_LABELS`, `ROLE_RIGHTS` | Two tables of `aula-cloud-rules`: the name of each setting, and the rights of each role |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
-//! `aula-inertia` has the form of a page and of an action, and their protocol. `routes!` of it makes the router of the server
-//! from the table of the routes.
+//! # What it does not do
 //!
-//! The crate also has six answers of the MCP server: those to the cards of the videos in a chat, of the tools
-//! `show` (`Shown`) and `watch` (`Watched`), and those of the tools `errors` (`RunErrors`), `warnings`
-//! (`RunWarnings`), `issues` (`ProjectIssues`) and `comments` (`DraftComments`).
+//! | Work | Who does it |
+//! | --- | --- |
+//! | The form of a table of routes, the router and the protocol between the page and the server | `aula-inertia` |
+//! | Check who asks, and make the data | `aula-cloud-bff` |
+//! | The answers and the inputs of the tools for an agent | `aula-cloud-bff` |
+//! | Say what a role, a right or a state is | `aula-cloud-rules` |
+//! | The calls between the two servers | `aula-cloud-rules`, in `s2s` |
+//! | The messages between the web app and a player | `aula-contract` |
+//! | Write the text of the TypeScript types | `aula_contract::typescript` |
 //!
 //! # Change a page or an action
 //!
@@ -33,8 +66,8 @@ use std::collections::BTreeMap;
 
 use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, Squashed};
 use aula_cloud_rules::{
-    AgentSetup, Captions, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState,
-    SpeechResult, Visibility,
+    AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
+    Visibility,
 };
 use aula_contract::{
     AfterVideo, ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, NextVideo, Start, Writing,
@@ -593,6 +626,7 @@ pub struct ListQuery {
 
 /// The query of a list with no search.
 #[derive(Clone, Default, Deserialize, Serialize, TS)]
+#[ts(optional_fields = nullable)]
 pub struct CursorQuery {
     /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
     pub cursor: Option<String>,
@@ -750,14 +784,6 @@ pub struct DownloadsQuery {
     pub cursor: Option<String>,
 }
 
-/// The query of the commits of a branch.
-#[derive(Clone, Default, Deserialize, Serialize, TS)]
-#[ts(optional_fields = nullable)]
-pub struct CommitsQuery {
-    /// The `previousCursor` or the `nextCursor` of the page on the screen. Absent: the first page.
-    pub cursor: Option<String>,
-}
-
 /// The path of an MP4 file of a project.
 #[derive(Deserialize, Serialize, TS)]
 pub struct DownloadPath {
@@ -906,13 +932,12 @@ data! {
         /// The step that ended the build, or null when it runs or passed, or when no step started.
         pub step: Option<String>,
     }
-    /// A video of a build: its folder, the title, the description and the chapter count of its bundle, its
-    /// length, its link, and the URL of its thumbnail.
+    /// A video of a build: its folder, the title and the chapter count of its bundle, its length, its link,
+    /// and the URL of its thumbnail.
     pub struct Video {
         /// Its `localId`.
         pub local_id: String,
         pub title: String,
-        pub description: Option<String>,
         pub chapters: usize,
         /// Its length, with its title card and its first narrator.
         pub seconds: f64,
@@ -981,21 +1006,12 @@ data! {
         pub id: i64,
         /// The number of its newest run. The state is of it.
         pub run: i64,
-        /// The `localId` of the video.
-        pub local_id: String,
         /// The title of the video.
         pub title: String,
         /// The page of the video, in its version or in its revision of the draft.
         pub link: String,
         /// `v12`, or the name of the draft.
         pub version: String,
-        /// The id of the voice.
-        pub narrator: String,
-        /// The lines of the picture.
-        pub height: i64,
-        /// The frames of a second.
-        pub fps: i64,
-        pub captions: Captions,
         /// The options for a person: `George, 1080p, 60 fps`.
         pub options: String,
         /// The email of the person.
@@ -1056,7 +1072,6 @@ data! {
         /// How long it ran, or runs or waits until now, in milliseconds. Null: it ended and did not run.
         pub milliseconds: Option<i64>,
         pub created_at: String,
-        pub ended_at: Option<String>,
     }
     /// The runs that are not ended.
     pub struct RunQueue {
@@ -1101,26 +1116,6 @@ data! {
         /// The name of the rule.
         pub rule: Option<String>,
         pub count: usize,
-    }
-    /// The `structuredContent` of the tool `warnings`.
-    #[derive(JsonSchema)]
-    pub struct RunWarnings {
-        /// The number of the run.
-        pub run: i64,
-        /// The number of the warnings of the run for each video and rule, most first. The filters do
-        /// not change it.
-        pub summary: Vec<WarningCount>,
-        /// The warnings that the filters keep.
-        pub warnings: Page<Finding>,
-    }
-    /// The `structuredContent` of the tool `errors`.
-    #[derive(JsonSchema)]
-    pub struct RunErrors {
-        /// The number of the run.
-        pub run: i64,
-        /// The step that ended the run: `npm ci`. The errors of `aula check` are of `build`.
-        pub step: Option<String>,
-        pub errors: Page<Finding>,
     }
 
     // Why the server refuses a form. A field that is there is an error of that field.
@@ -1308,8 +1303,6 @@ data! {
         pub hash: String,
         /// The first line of its message.
         pub subject: String,
-        /// The other lines of its message.
-        pub body: String,
         /// The email of the person who pushed it, or who published it when it is a version.
         pub author: String,
         pub time: String,
@@ -1320,6 +1313,8 @@ data! {
     pub struct CommitDetail {
         #[serde(flatten)]
         pub commit: CommitRow,
+        /// The other lines of its message.
+        pub body: String,
         /// The id of its first parent. Null: it is the first commit of the repository.
         pub parent: Option<String>,
         /// The link of its first video. Null: it has no build that passed.
@@ -1344,12 +1339,11 @@ data! {
         /// Its cost for a person, `$0.05`, with that of the sentences that failed.
         pub cost: String,
     }
-    /// A published version: the number of the commit of main (1 is the first), its title, the draft and
-    /// the draft commit that was built and reviewed (`source`), who published it, the time of the commit
-    /// (ISO 8601), and the commit of main.
+    /// A published version: the number of the commit of main (1 is the first), the draft and the
+    /// draft commit that was built and reviewed (`source`), who published it, the time of the commit (ISO 8601), and the
+    /// commit of main.
     pub struct Version {
         pub number: i64,
-        pub title: String,
         pub draft: String,
         pub source: String,
         pub published_by: String,
@@ -1542,12 +1536,6 @@ data! {
         pub starts: BTreeMap<String, f64>,
         pub text: String,
     }
-    /// The `structuredContent` of the tool `issues`.
-    #[derive(JsonSchema)]
-    pub struct ProjectIssues {
-        /// The open issues of the project, the oldest first. `place` is in the published video.
-        pub issues: Page<OpenIssue>,
-    }
 
     // The comments on the drafts.
     /// A comment on a draft, with its answers.
@@ -1614,12 +1602,6 @@ data! {
     /// What an answer does to its comment.
     #[derive(Copy, Deserialize, JsonSchema)]
     pub enum CommentChange { Close, Open }
-    /// The `structuredContent` of the tool `comments`.
-    #[derive(JsonSchema)]
-    pub struct DraftComments {
-        /// The open comments on the draft, the oldest first.
-        pub comments: Page<Comment>,
-    }
 
     // The cards of the videos in a chat.
     /// The `structuredContent` of the tool `show`: a card for each link.
@@ -2372,8 +2354,6 @@ data! {
     pub struct ListedHomeProps {
         pub bar: TopBarData,
         pub head: PageHead,
-        /// The address of the organization.
-        pub org: String,
         /// The listed projects that have a published video.
         pub projects: Page<ListedProject>,
     }

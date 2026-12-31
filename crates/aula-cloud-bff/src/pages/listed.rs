@@ -36,7 +36,7 @@ pub async fn home_page(
         |(project, published): &(Project, Passed)| listed_project(project, Some(published));
     let projects = shown.map(|listed| listed.iter().map(project).collect());
     let bar = bar_of_no_member(server, stranger.person.as_ref());
-    Ok(ListedHomeProps { bar, head, org: stranger.org.address.to_string(), projects })
+    Ok(ListedHomeProps { bar, head, projects })
 }
 
 /// The page of the project.

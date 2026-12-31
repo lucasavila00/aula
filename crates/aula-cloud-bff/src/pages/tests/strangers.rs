@@ -969,7 +969,7 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     assert_eq!(last["after"], json!({ "type": "end", "playlist": "Money" }));
     let video = |site: &str, id: &str, title: &str, link_id: &str| {
         json!({
-            "localId": id, "title": title, "description": null, "chapters": 1, "seconds": 7.0,
+            "localId": id, "title": title, "chapters": 1, "seconds": 7.0,
             "link": format!("/acme/v/{link_id}"), "still": format!("/acme/v/{link_id}/{site}/{PICTURE}"),
         })
     };
@@ -1164,7 +1164,7 @@ async fn the_home_page_of_a_stranger_has_the_listed_projects_with_a_published_vi
     let description = "Narrated videos that anyone can watch.";
     let home = |projects: Value| {
         json!({
-            "errors": {}, "bar": bar, "org": "acme", "projects": projects,
+            "errors": {}, "bar": bar, "projects": projects,
             "head": { "title": "aula-cloud", "description": description },
         })
     };

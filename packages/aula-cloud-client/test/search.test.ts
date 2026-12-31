@@ -10,7 +10,6 @@ const playlist = (title: string, ...videos: readonly (readonly [string, string])
   videos: videos.map(([localId, videoTitle]) => ({
     localId,
     title: videoTitle,
-    description: null,
     chapters: 4,
     seconds: 200,
     link: `/acme/v/${localId}`,

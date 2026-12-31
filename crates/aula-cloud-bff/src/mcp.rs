@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use aula_cloud_contract::{DraftComments, MCP, ProjectIssues, RunErrors, RunWarnings};
+use aula_cloud_contract::{Comment, MCP, OpenIssue, Page, WarningCount};
 use aula_cloud_rules::s2s::{AskSpeech, SpeechRefusal};
 use aula_cloud_rules::{Captions, Right, RunState};
 use aula_cloud_store::activity::Actor;
@@ -17,7 +17,7 @@ use aula_cloud_store::records::{self, current, open_comments};
 use aula_cloud_store::runs::Run;
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{Asked, TaskId, TaskKind};
-use aula_contract::{Dollars, ServerVoice};
+use aula_contract::{Dollars, Finding, ServerVoice};
 use aula_diagnostic::plural;
 use axum::http::request::Parts;
 use chrono::Utc;
@@ -286,6 +286,42 @@ struct ArchiveInput {
 struct MakeNarrationUrlInput {
     /// The address of the organization, the part before / of a project that list gives: acme.
     org: String,
+}
+
+/// The `structuredContent` of the tool `warnings`.
+#[derive(JsonSchema, Serialize)]
+struct RunWarnings {
+    /// The number of the run.
+    run: i64,
+    /// The number of the warnings of the run for each video and rule, most first. The filters do
+    /// not change it.
+    summary: Vec<WarningCount>,
+    /// The warnings that the filters keep.
+    warnings: Page<Finding>,
+}
+
+/// The `structuredContent` of the tool `errors`.
+#[derive(JsonSchema, Serialize)]
+struct RunErrors {
+    /// The number of the run.
+    run: i64,
+    /// The step that ended the run: `npm ci`. The errors of `aula check` are of `build`.
+    step: Option<String>,
+    errors: Page<Finding>,
+}
+
+/// The `structuredContent` of the tool `issues`.
+#[derive(JsonSchema, Serialize)]
+struct ProjectIssues {
+    /// The open issues of the project, the oldest first. `place` is in the published video.
+    issues: Page<OpenIssue>,
+}
+
+/// The `structuredContent` of the tool `comments`.
+#[derive(JsonSchema, Serialize)]
+struct DraftComments {
+    /// The open comments on the draft, the oldest first.
+    comments: Page<Comment>,
 }
 
 impl ServerHandler for Tools {

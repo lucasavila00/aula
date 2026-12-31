@@ -61,10 +61,9 @@ const still = (label: string): string =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#0f1318"/><circle cx="320" cy="180" r="72" fill="#e9b04a"/><text x="320" y="320" fill="#ece7dc" font-family="sans-serif" font-size="24" text-anchor="middle">${label}</text></svg>`,
   )}`;
 
-const makeVideo = (name: string, title: string, chapters: number, description?: string | null | undefined): Video => ({
+const makeVideo = (name: string, title: string, chapters: number): Video => ({
   localId: name,
   title,
-  description,
   chapters,
   seconds: chapters * 24.5,
   link: "/acme/v/3q2-7wAAECk0NTY3ODkxMg",
@@ -92,10 +91,10 @@ const failed = checkOf("failed");
 
 const typicalVideos: PublishedVideo[] = [
   {
-    ...makeVideo("intro", "Introducing the video catalog", 8, "A short tour of the published videos."),
+    ...makeVideo("intro", "Introducing the video catalog", 8),
     lostIssues: 0,
   },
-  { ...makeVideo("publishing", "Publish a video", 12, "From a pushed branch to the published link."), lostIssues: 0 },
+  { ...makeVideo("publishing", "Publish a video", 12), lostIssues: 0 },
   { ...makeVideo("branch-review", "Review a branch before publishing", 6), lostIssues: 0 },
 ];
 
@@ -456,7 +455,7 @@ export const projectLongNames: ProjectProps = {
   playlists: [
     {
       title: LONG_PLAYLIST,
-      videos: [{ ...makeVideo("long-video", longTitle, 24, longTitle), lostIssues: 0 }],
+      videos: [{ ...makeVideo("long-video", longTitle, 24), lostIssues: 0 }],
     },
   ],
 };
@@ -538,7 +537,6 @@ const runRow = (address: string, branch: string, commit: string, subject: string
   platform: "mcp",
   milliseconds: 110_000,
   createdAt: "2026-12-18T14:05:00Z",
-  endedAt: "2026-12-18T14:07:00Z",
 });
 
 /** The page of the video `localId` of a revision of a draft, and of a version. */
@@ -601,7 +599,6 @@ const commitRow = (
 ): CommitRow => ({
   hash,
   subject: message,
-  body: "",
   author,
   time,
   check,
@@ -903,31 +900,32 @@ export const codeLongNames: CodeProps = {
 };
 
 // The History tab and the page of a version.
-const version = (number: number, title: string, publishedBy: string, date: string): Version => ({
+const version = (number: number, publishedBy: string, date: string): Version => ({
   number,
-  title,
   draft: `${publishedBy.split("@")[0] ?? "ana"}-version-${String(number)}-1219`,
   source: DEMO_FEATURE,
   publishedBy,
   date,
   commit: DEMO_MAIN,
 });
-const versionRow = (one: Version, summary: string): VersionRow => ({
+const versionRow = (one: Version, draftName: string, summary: string): VersionRow => ({
   ...one,
-  draftName: one.title,
+  draftName,
   summary,
 });
 const typicalVersions: VersionRow[] = [
   versionRow(
-    version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
+    version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
+    "Add the doubling example",
     demoChanges["of-version"].changes.line,
   ),
   versionRow(
-    version(3, "Fix the voice of the formula", "ben@acme.test", "2026-12-17T10:00:00Z"),
+    version(3, "ben@acme.test", "2026-12-17T10:00:00Z"),
+    "Fix the voice of the formula",
     demoChanges["video-replaced"].changes.line,
   ),
-  versionRow(version(2, "Add the inflation video", AUTHOR, "2026-12-12T10:00:00Z"), "1 video added, 1 unchanged."),
-  versionRow(version(1, "The first videos", AUTHOR, "2026-12-10T10:00:00Z"), "The first version."),
+  versionRow(version(2, AUTHOR, "2026-12-12T10:00:00Z"), "Add the inflation video", "1 video added, 1 unchanged."),
+  versionRow(version(1, AUTHOR, "2026-12-10T10:00:00Z"), "The first videos", "The first version."),
 ];
 export const historyEmpty: HistoryProps = {
   ...tabOf("demo-videos", NOTHING_PUBLISHED),
@@ -945,14 +943,9 @@ export const historyCodeMode: HistoryProps = {
 const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRow>): DownloadRow => ({
   id,
   run: 420 + id,
-  localId: "bond-prices",
   title: "Bond prices",
   link: versionLink("explainer-videos", 12, "bond-prices"),
   version: "v12",
-  narrator: "aula/george",
-  height: 1080,
-  fps: 60,
-  captions: "track",
   options: "George, 1080p, 60 fps",
   person: "ana@acme.test",
   platform: "mcp",
@@ -961,10 +954,6 @@ const file = (id: number, state: DownloadRow["state"], other: Partial<DownloadRo
   ...other,
 });
 const small = {
-  narrator: "aula/emma",
-  height: 720,
-  fps: 30,
-  captions: "picture",
   options: "Emma, 720p, 30 fps, captions in the picture",
 } as const;
 const downloadsOf = (
@@ -1040,7 +1029,7 @@ export const versionTypicalWriter = versionWith(demoChanges["of-version"], {
   ...page(inHistory("demo-videos")),
   org: "acme",
   address: "demo-videos",
-  version: version(4, "Add the doubling example", "ana@acme.test", "2026-12-19T10:00:00Z"),
+  version: version(4, "ana@acme.test", "2026-12-19T10:00:00Z"),
   draftName: "Add the doubling example",
   check: passed,
   retry: null,
@@ -1215,7 +1204,6 @@ const listedOfOneVideo: ListedProjectProps["project"] = {
 };
 /** The home page of a person with no sign-in, with two listed projects. */
 export const listedHome: ListedHomeProps = {
-  org: "acme",
   bar: watchTypical.bar,
   head: { title: "aula-cloud", description: "Narrated videos that anyone can watch." },
   projects: {
@@ -1463,7 +1451,6 @@ export const designVersion = versionWith(demoChanges["of-version"], {
   address: "finance",
   version: {
     number: 3,
-    title: LIQUIDITY,
     draft: LIQUIDITY_BRANCH,
     source: LIQUIDITY_HEAD,
     publishedBy: "ana@acme.com",

@@ -36,7 +36,6 @@ const RUN: RunRow = {
   step: null,
   error: null,
   createdAt: "2026-12-22T16:59:00.000Z",
-  endedAt: null,
   warningCount: 0,
   person: "ana@acme.test",
   platform: "mcp",

@@ -53,7 +53,7 @@ const version = (file: object, number: number): ChangesPage => ({
 const commit = (file: object): ChangesPage => {
   const { head, org, address, name, branch, commits, runs, codeChanges, info } = branchTypicalWriter;
   const build = { id: 122, runs, retryable: false, newSpeech: null };
-  const shown = { ...commits[0], parent: commits[1]?.hash, video: null, build };
+  const shown = { ...commits[0], body: "", parent: commits[1]?.hash, video: null, build };
   const of = { bar: below(branchTypicalWriter), head, org, address, name, branch, commit: shown, newest: null };
   return { component: "Commit", props: Commit.parse({ ...of, codeChanges, info, ...file }) };
 };

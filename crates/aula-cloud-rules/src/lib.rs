@@ -24,7 +24,7 @@
 //! | `drafts`: `DraftState`, `is_draft`, `is_behind`, `first_build`, with the sentences for the agent that pushed | What a draft is, when it needs the newest version, and when its first build starts. The git + build server acts on it, and the frontend server says it to a person or an agent | The state of a pull request of GitHub, "behind" too |
 //! | `publish`: `not_publishable`, `NotPublishable` | When a person can publish a draft, and each reason why not, with its text. The page of the draft and the tool `draft` show it, the git + build server asks again at the publish, and git uses the same texts | The merge box of a pull request of GitHub |
 //! | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
-//! | `RunState`, `Visibility`, `Captions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows that a page shows too | The enums of a schema |
+//! | `RunState`, `Visibility`, `Captions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows, which a page or a tool has too | The enums of a schema |
 //! | `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
 //! | `git` | What a repository has: a commit, a published version, a changed file | `gix`, with its whole code |
 //! | `s2s` | The calls of the frontend server to the git + build server, with their types | A `.proto` file |
