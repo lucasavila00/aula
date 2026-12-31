@@ -342,8 +342,8 @@ test(
           8    2.2s paragraph
                     note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
                     fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-          9    2.3s   say  A dot named __init__ comes in.
-         10    2.3s   show a dot comes in (25%)
+          9    2.4s   say  A dot named __init__ comes in.
+         10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
 
       one: 0 errors, 1 warning, 0 open moves, 1 note
@@ -410,15 +410,15 @@ test(
           8    2.2s paragraph
                     note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
                     fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-          9    2.3s   say  A dot named __init__ comes in.
-         10    2.3s   show a dot comes in (25%)
+          9    2.4s   say  A dot named __init__ comes in.
+         10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
-         11    6.1s paragraph
+         11    6.2s paragraph
          12    6.3s   say  Then a square comes in.
          13    6.3s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.6s   say  It stays.
-         15    8.6s   open it stays (25%)
+         14    8.7s   say  It stays.
+         15    8.7s   open it stays (25%)
 
       one: 0 errors, 3 warnings, 1 open move, 1 note
       exit 0
@@ -1404,7 +1404,7 @@ test(
       {
         "at the end of a paragraph": "3.25",
         "between two sentences": "1.60",
-        "inside a sentence": "1.45",
+        "inside a sentence": "1.43",
       }
     `);
   },
