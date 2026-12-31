@@ -14,6 +14,7 @@ import {
   type Start,
   START_FILE,
   START_ID,
+  STARTED_SCRIPT,
   type VideoTimes,
 } from "aula-contract";
 
@@ -126,7 +127,7 @@ export function videoPicture(): string {
 /** The page `player` of a video with the start `start`, as aula-cloud writes it. */
 function videoPage(site: string, player: "full" | "lite", start: Start): string {
   const json = JSON.stringify(start).replaceAll("<", "\\u003c");
-  const head = `<head><base href="/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script>`;
+  const head = `<head><base href="/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script><script>${STARTED_SCRIPT}</script>`;
   return readFileSync(join(site, playerPagePath(player, site)), "utf8").replace("<head>", () => head);
 }
 

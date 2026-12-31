@@ -2,8 +2,8 @@
 "@beff/aula-cli": patch
 ---
 
-The player tells the page around it that it started, and aula-cloud shows an error when it does not.
+aula-cloud writes a script in each page of a player that says that the page runs, and shows an error when this message does not come.
 
 **Before:** when a browser refused the frame of a player, the card in a chat and the page of a video had an empty box.
 
-**Now:** the player sends the message `aula-started` when its HTML runs. When the message does not come in 10 seconds, the box says that the video did not start, and what to do. A player that starts later takes the place of the error.
+**Now:** the page of the player that aula-cloud sends says `aula-started` when it runs. When the message does not come in 10 seconds, the box says that the video did not start, and what to do. A player that starts later takes the place of the error.

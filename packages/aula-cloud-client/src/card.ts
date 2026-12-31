@@ -5,7 +5,7 @@
 // Each card calls the tool watch through the host when it opens, gets the lite page of the player (the
 // player lite) from the app with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-start` element (the start of the player
-// in the contract) as the first element of its head, and plays it in a
+// in the contract) and the script that says that the page runs as the first elements of its head, and plays it in a
 // nested `srcdoc` frame with `sandbox="allow-scripts"`. Not a `blob:` document: it gets Claude's CSP, and Safari then
 // refuses it, because the origin of the card is not in `frame-ancestors`. The player runs
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
@@ -23,7 +23,7 @@ import {
   type AppEventMap,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-contract";
+import { type PlayerMessage, readPlayerMessage, START_ID, STARTED_SCRIPT } from "aula-contract";
 import { settled } from "aula-contract/either";
 
 import { timer } from "./timer.ts";
@@ -100,7 +100,9 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   data.type = "application/json";
   // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
   data.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
-  parsed.head.prepend(data);
+  const started = parsed.createElement("script");
+  started.textContent = STARTED_SCRIPT;
+  parsed.head.prepend(data, started);
   return { html: `<!doctype html>\n${parsed.documentElement.outerHTML}`, paragraphs };
 }
 

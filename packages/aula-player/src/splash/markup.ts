@@ -17,7 +17,7 @@
 //   When React has rendered too, splash.ts removes `#splash` from the document;
 // - `data-failed`: a script of the page did not load. The box says it, with a button that loads the page again.
 
-import { MODE_FRAME, type PlayerMessage, START_ID } from "aula-contract";
+import { MODE_FRAME, START_ID } from "aula-contract";
 
 import { RELOAD_MARK } from "../reload-mark.ts";
 import { SETTINGS } from "../settings.ts";
@@ -64,8 +64,7 @@ ${LANGUAGE_STYLE}
 
 /** The splash's inline script: `splashScript` turns its source into the script of the page's head,
  * so it names only its parameters and the page it gets. A classic script for the head, run before
- * anything else. On a page of aula-cloud (it has a start), it first tells the page around the frame that the player
- * started: the browser did not refuse the frame. It sets the mode of the page (`data-mode` of the root, #1214) before the first
+ * anything else. It sets the mode of the page (`data-mode` of the root, #1214) before the first
  * paint, so a dark page has no white flash: on aula-cloud the mode of the web app, which is in the name of the
  * frame (`MODE_FRAME`, docs/contracts/build-play.md); else the viewer's kept mode (`SETTINGS.mode` of
  * src/settings.ts), else the browser's. This read is display-only: it cannot import the
@@ -80,15 +79,12 @@ ${LANGUAGE_STYLE}
  * root element gets `data-fills` (the variant `filled` of the stylesheet) before the first paint.
  * It is inline and classic, because the page's own script is the file that can be missing. */
 function splashScriptRun(
-  page: Pick<Window, "name" | "parent" | "localStorage" | "document" | "matchMedia" | "addEventListener">,
+  page: Pick<Window, "name" | "localStorage" | "document" | "matchMedia" | "addEventListener">,
   modeFrame: string,
   modeKey: string,
   reloadMark: string,
   startId: string,
 ): void {
-  const start: unknown = JSON.parse(page.document.getElementById(startId)?.textContent ?? "null");
-  // The origin of a card is opaque or of the chat. The message has no secret.
-  if (start != null) page.parent.postMessage({ type: "aula-started" } satisfies PlayerMessage, "*");
   let mode = ["light", "dark"].find((one) => page.name === modeFrame + one);
   try {
     const kept = page.localStorage.getItem(modeKey);
@@ -115,6 +111,7 @@ function splashScriptRun(
     },
     true,
   );
+  const start: unknown = JSON.parse(page.document.getElementById(startId)?.textContent ?? "null");
   if (typeof start === "object" && start != null && "fills" in start)
     page.document.documentElement.toggleAttribute("data-fills", start.fills === true);
 }
@@ -123,5 +120,5 @@ function splashScriptRun(
  * an opaque origin has no `localStorage`) reads no kept mode: it has the browser's. */
 export function splashScript(kept: boolean): string {
   const store = kept ? "localStorage" : "{getItem:function(){return null}}";
-  return `(${splashScriptRun.toString()})({name:window.name,parent:window.parent,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},${JSON.stringify(START_ID)});`;
+  return `(${splashScriptRun.toString()})({name:window.name,localStorage:${store},document:document,matchMedia:function(q){return matchMedia(q)},addEventListener:function(t,f,c){addEventListener(t,f,c)}},${JSON.stringify(MODE_FRAME)},${JSON.stringify(SETTINGS.mode.key)},${JSON.stringify(RELOAD_MARK)},${JSON.stringify(START_ID)});`;
 }

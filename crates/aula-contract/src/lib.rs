@@ -92,6 +92,9 @@ pub use video_playlist::{AfterVideo, ListedVideo, VideoPlaylist};
 pub const CONTRACT: u64 = 1;
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
 pub const START_ID: &str = "aula-start";
+/// The code of the inline script that a host writes in each page of a player, before the code of the player: it sends
+/// [`PlayerMessage::AulaStarted`]. The origin of a card is opaque or of the chat, and the message has no secret.
+pub const STARTED_SCRIPT: &str = r#"parent.postMessage({ type: "aula-started" }, "*")"#;
 /// The file with the [`Start`] of a video, in the folder of the page of the full player with it. The player reads it to open
 /// the video in the place of another one.
 pub const START_FILE: &str = "start.json";
@@ -909,8 +912,8 @@ pub enum Writing {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum PlayerMessage {
-    /// The HTML of the player runs: the browser did not refuse the frame. The player sends it before it loads a script or the
-    /// video.
+    /// The page of the player runs: the browser did not refuse the frame. The script of the host in that page sends it
+    /// ([`STARTED_SCRIPT`]), before the player loads a script or the video.
     AulaStarted,
     /// A file of the player or of the video did not load.
     AulaFileMissing {
