@@ -233,6 +233,7 @@ version = "0.1.0"
 dependencies = [
  "cached-dag",
  "sha2 0.10.9",
+ "tokio",
 ]
 
 [[package]]
@@ -500,7 +501,7 @@ dependencies = [
  "cached-dag",
  "serde",
  "serde_json",
- "sha2 0.10.9",
+ "tokio",
  "ts-rs",
 ]
 
@@ -706,8 +707,10 @@ dependencies = [
  "aula-cdn",
  "aula-contract",
  "aula-voice-tts",
+ "cached-dag",
  "serde_json",
  "sha2 0.10.9",
+ "tokio",
 ]
 
 [[package]]

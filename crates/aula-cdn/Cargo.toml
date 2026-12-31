@@ -17,6 +17,7 @@ sha2.workspace = true
 # A page downloads its files itself.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cached-dag.workspace = true
+tokio = { version = "1", features = ["rt", "time"] }
 
 [lints]
 workspace = true

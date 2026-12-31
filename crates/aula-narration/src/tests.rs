@@ -3,20 +3,21 @@
 
 mod music;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, LazyLock, Mutex};
-use std::{env, fs, process};
+use std::sync::{Arc, LazyLock};
+use std::{env, fs};
 
-use aula_cdn::Pin;
+use aula_cdn::{Download, Pin};
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens::Tokens;
 use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
+use cached_dag::{Disk, LockFiles};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
+use tokio::runtime;
 
 use crate::lexicon::{self, FrontEnd};
 use crate::script::{Cue, Lexicon, Script, Source, SpokenSentence, VideoText, sentences_of};
@@ -33,26 +34,21 @@ fn cache() -> PathBuf {
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from)
 }
 
-/// The bytes of `file`. A file at its place in the cache was checked. The tests run at the same time: one of them downloads
-/// the file, and the others wait for it.
+/// The bytes of `file` in the asset cache. Of the tests that need a file that is not there, one downloads it, and the others
+/// wait for it.
 fn cached(file: &Pin) -> Vec<u8> {
-    static ONE: Mutex<()> = Mutex::new(());
-    let _one = ONE.lock().unwrap();
-    let hosted = aula_cdn::hosted_file(file, None);
-    let place = cache().join(hosted.cache_path());
-    if let Ok(bytes) = fs::read(&place) {
-        return bytes;
+    let (cache, file) = (cache(), aula_cdn::hosted_file(file, None));
+    let url = file.url();
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let runtime = runtime::Builder::new_current_thread().enable_time().build().unwrap();
+    let started = Download::start(&disk, &cache, &file, Path::metadata);
+    if let Some(mut download) = runtime.block_on(started).unwrap() {
+        let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
+        assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
+        download.write(&got.stdout).unwrap();
+        assert!(download.finish().unwrap(), "{url} has the wrong SHA-256");
     }
-    let url = hosted.url();
-    let got = Command::new("curl").args(["-sSfL", &url]).output().unwrap();
-    assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
-    let sha = format!("{:x}", Sha256::digest(&got.stdout));
-    assert_eq!(sha, file.sha256, "{url}");
-    fs::create_dir_all(place.parent().unwrap()).unwrap();
-    let part = place.with_extension(format!("{}.part", process::id()));
-    fs::write(&part, &got.stdout).unwrap();
-    fs::rename(part, place).unwrap();
-    got.stdout
+    fs::read(cache.join(file.cache_path())).unwrap()
 }
 
 /// The voice of a language, with the file of its G2P. The tests share the models.

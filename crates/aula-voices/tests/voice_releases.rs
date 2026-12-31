@@ -17,15 +17,19 @@
 //!
 //! The files (about 400 MB) come from the asset cache. A file that is not there is downloaded one time.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::{array, env, fs, iter};
 
+use aula_cdn::{Download, HostedFile};
 use aula_contract::NarrationLanguage;
 use aula_voice_tts::{Engine, Options, Rate, Speech, tokens::Tokens, weight_file};
 use aula_voices::live_voice;
+use cached_dag::{Disk, LockFiles};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use tokio::runtime;
 
 /// The raw model of a release.
 struct Release {
@@ -95,22 +99,20 @@ fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-/// The file `name` in the asset cache, downloaded from `url` when it is not there. A file at its place was checked.
-fn cached(url: &str, name: &str, sha: &str) -> Vec<u8> {
+/// The bytes of `file` in the asset cache, downloaded from `url` when it is not there.
+fn cached(url: &str, file: &HostedFile) -> Vec<u8> {
     let cache = env::var_os("AULA_CACHE")
         .map_or_else(|| env::home_dir().unwrap().join(".cache/aula/assets"), PathBuf::from);
-    let place = cache.join("cdn").join(sha).join(name);
-    if let Ok(bytes) = fs::read(&place) {
-        return bytes;
+    let disk: Arc<dyn LockFiles> = Arc::new(Disk);
+    let runtime = runtime::Builder::new_current_thread().enable_time().build().unwrap();
+    let started = Download::start(&disk, &cache, file, Path::metadata);
+    if let Some(mut download) = runtime.block_on(started).unwrap() {
+        let got = Command::new("curl").args(["-sSfL", url]).output().unwrap();
+        assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
+        download.write(&got.stdout).unwrap();
+        assert!(download.finish().unwrap(), "{url} has the wrong SHA-256");
     }
-    let got = Command::new("curl").args(["-sSfL", url]).output().unwrap();
-    assert!(got.status.success(), "{url}: {}", String::from_utf8_lossy(&got.stderr));
-    assert_eq!(sha256(&got.stdout), sha, "{url}");
-    fs::create_dir_all(place.parent().unwrap()).unwrap();
-    let part = place.with_extension(format!("{}.part", std::process::id()));
-    fs::write(&part, &got.stdout).unwrap();
-    fs::rename(part, place).unwrap();
-    got.stdout
+    fs::read(cache.join(file.cache_path())).unwrap()
 }
 
 /// The bands of the levels of a frame.
@@ -214,7 +216,9 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
     for release in RELEASES {
         let raw = |name: &str, sha: &str| {
             let releases = "https://github.com/lucasavila00/aula-voice/releases/download";
-            cached(&format!("{releases}/{}/{name}", release.tag), name, sha)
+            let (origin, key) = (releases.to_owned(), format!("{}/{name}", release.tag));
+            let url = format!("{origin}/{key}");
+            cached(&url, &HostedFile { origin, key, sha256: sha.to_owned() })
         };
         let model = raw("model.safetensors", release.model);
         let config = raw("config.json", release.config);
@@ -238,10 +242,8 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
             assert!(median >= 50.0 && whole >= 40.0 && p99 <= 0.03);
         }
 
-        let pinned = live_voice(release.language).weights;
-        let url = aula_cdn::hosted_file(&pinned, None).url();
-        let (_, name) = pinned.key.rsplit_once('/').unwrap();
-        let mut hosted = Engine::new(&cached(&url, name, pinned.sha256)).unwrap();
+        let pinned = aula_cdn::hosted_file(&live_voice(release.language).weights, None);
+        let mut hosted = Engine::new(&cached(&pinned.url(), &pinned)).unwrap();
         for &(phonemes, text) in release.calls {
             let words = words(phonemes);
             let options = Options { text, words: &words, ..Options::default() };
