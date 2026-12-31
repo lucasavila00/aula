@@ -34,7 +34,7 @@ use tokio::sync::{OnceCell, oneshot};
 
 use super::mixing::{ChapterToMix, FinalSound, Music, no_music};
 use super::running::Progress;
-use super::speaking::{SpeechCache, key};
+use super::speaking::{Keep, SpeechCache, key};
 use super::{Checking, Written};
 use crate::chapters::{Failed, Steps, of_json};
 use crate::draw::{Scene, make_folder, write};
@@ -424,30 +424,26 @@ impl Checking {
         let (index, count) = (place.chapter, video.cues.len());
         let language = self.project.declared.json.language;
         let Saving { progress, texts, .. } = saving;
-        let voice = match &saving.speech {
-            Speech::Stored { cache, server, .. } => {
-                let cues = &video.cues[index];
-                let sentences = cues.iter().map(Cue::spoken_sentences);
-                let sentences = sentences.collect::<Result<Vec<_>, _>>()?.concat();
-                let server = server.as_ref();
-                self.speaker.speak(&sentences, voice, server, place, progress).await?;
-                Some(StoredVoice { cache: Arc::clone(cache), voice: voice.clone(), language })
-            }
-            Speech::Browser => None,
+        let cues = &video.cues[index];
+        let sentences = cues.iter().map(Cue::spoken_sentences);
+        let sentences = sentences.collect::<Result<Vec<_>, _>>()?.concat();
+        let (server, keep) = match &saving.speech {
+            Speech::Stored { server, .. } => (server.as_ref(), Keep::Sound),
+            Speech::Browser => (None, Keep::Measures),
         };
-        let (times, heard) = match voice {
-            Some(voice) => {
+        self.speaker.speak(&sentences, voice, server, keep, place, progress).await?;
+        let (times, heard) = match &saving.speech {
+            Speech::Stored { cache, .. } => {
+                let voice =
+                    StoredVoice { cache: Arc::clone(cache), voice: voice.clone(), language };
                 let (cues, stored) = (Arc::clone(&video.cues), voice.clone());
                 let times =
                     run!(self.runner, place, StoredTimes { voice: stored, cues, chapter: index });
                 let (times, speech) = times?;
                 (times, Heard::Stored(voice, speech))
             }
-            None => {
-                let new = |count| progress.to_speak(count);
-                let done = |count| progress.spoke(count);
-                let measured =
-                    self.speaker.narrator.measure(place, &video.cues[index], new, done).await?;
+            Speech::Browser => {
+                let measured = self.speaker.measured(cues, place).await?;
                 (measured.iter().map(time_of).collect(), Heard::Measured(measured))
             }
         };

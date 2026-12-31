@@ -36,4 +36,16 @@ A build keeps the version with the sounds that it made. So **Info** of the playe
 
 The two are near each other and not equal. **No code compares them, or uses one for the other.**
 
-A plain `aula build` speaks each sentence one time to measure it, and drops the sound.
+## What a command keeps
+
+Each command gets a sentence in the same way, with the same name. The name has one sentence, so a change of another sentence or of a pause changes no name.
+
+| The command | What it keeps of a sentence |
+| --- | --- |
+| `aula build --prebuilt`, `aula build-cloud`, `aula export`, `aula speak` | The sound, with the starts of its words |
+| A plain `aula build` | Its measures: the starts of its words, and the power of each 10 ms of its sound. The browser speaks the sentence again |
+
+- When the sound is there, a plain build measures it and speaks nothing.
+- When only the measures are there, a command that needs the sound speaks the sentence.
+
+**A paragraph is never stored.** aula calculates its length, its words and its loudness from its sentences and the pause. The gate of the loudness looks at the whole paragraph, so the loudness of each sentence is not sufficient: this is why the measures have the power of each 10 ms.

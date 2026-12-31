@@ -1,15 +1,14 @@
 //! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): what its name
-//! comes from, and its bytes. The measured speech of a cue is in the cache too.
+//! comes from, and its bytes.
 
 use std::io::{self, Read};
 
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, SpeechSentence};
 use aula_diagnostic::Diagnostic;
 use aula_timing::SAMPLE_RATE;
 use aula_voices::live_voice;
 use serde::{Deserialize, Serialize};
 
-use crate::cue::MeasuredCue;
 use crate::script::SpokenSentence;
 use crate::speech::{SentenceSpeech, SentenceTime};
 
@@ -56,13 +55,15 @@ impl SpeechKey {
     }
 }
 
-/// The clock of a stored speech.
+/// All of a stored speech but its samples.
 #[derive(Serialize, Deserialize)]
 struct SpeechClock {
     /// The number of its samples.
     samples: u32,
     /// The sample where each word of its sentence starts: one for each of `SpokenSentence::words`.
     words: Vec<u32>,
+    /// What the voice of the browser needs to speak it: none for the speech of a server.
+    browser: Option<SpeechSentence>,
 }
 
 impl SpeechClock {
@@ -83,32 +84,47 @@ impl SpeechClock {
 ///
 /// 1. `aulaspk1`.
 /// 2. The length of the clock in bytes: 4 bytes, little-endian.
-/// 3. The clock in JSON: `samples`, the number of the samples, and `words`, the sample where each word of the sentence starts.
+/// 3. The clock in JSON: `samples`, the number of the samples, `words`, the sample where each word of the sentence starts, and
+///    `browser`, what the voice of the browser needs to speak the sentence. The speech of a server does not have the last one.
 /// 4. The samples: mono, 48,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767
 ///    and rounded. A reader divides by 32,767.
 ///
 /// Each release reads the speech that another one stored, so from aula v1 this form never changes.
 #[must_use]
 pub fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
-    let clock = SpeechClock { samples: speech.samples.len() as u32, words: speech.words.clone() };
+    let clock = SpeechClock {
+        samples: speech.samples.len() as u32,
+        words: speech.words.clone(),
+        browser: speech.browser.clone(),
+    };
     let head = serde_json::to_vec(&clock).unwrap_or_default();
     let mut out = Vec::with_capacity(12 + head.len() + 2 * speech.samples.len());
     out.extend_from_slice(SPEECH_START);
     out.extend_from_slice(&(head.len() as u32).to_le_bytes());
     out.extend_from_slice(&head);
-    out.extend(pcm(speech).flat_map(i16::to_le_bytes));
+    out.extend(pcm(&speech.samples).flat_map(i16::to_le_bytes));
     out
 }
 
-/// The samples of `speech` as its file has them.
-fn pcm(speech: &SentenceSpeech) -> impl Iterator<Item = i16> {
-    speech.samples.iter().map(|sample| (sample.clamp(-1.0, 1.0) * FULL).round() as i16)
+/// The samples `samples` of a speech as its file has them.
+fn pcm(samples: &[f32]) -> impl Iterator<Item = i16> {
+    samples.iter().map(|sample| (sample.clamp(-1.0, 1.0) * FULL).round() as i16)
+}
+
+/// The sample that a reader makes of `sample`, one of a file.
+fn read_sample(sample: i16) -> f32 {
+    f32::from(sample) / FULL
+}
+
+/// The samples `samples` of a speech as a reader of its file has them.
+pub(crate) fn rounded(samples: &[f32]) -> Vec<f32> {
+    pcm(samples).map(read_sample).collect()
 }
 
 /// The WAV file of `speech`, with the samples of its stored speech ([`bytes`]).
 #[must_use]
 pub fn wav(speech: &SentenceSpeech) -> Vec<u8> {
-    aula_media::pcm_wav(&pcm(speech).collect::<Vec<_>>(), SAMPLE_RATE as u32)
+    aula_media::pcm_wav(&pcm(&speech.samples).collect::<Vec<_>>(), SAMPLE_RATE as u32)
 }
 
 /// The speech of `bytes` ([`bytes`]).
@@ -123,11 +139,11 @@ pub fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     let clock = SpeechClock::read(&mut data).map_err(|error| bad(&error.to_string()))?;
     let pcm = data.as_chunks::<2>().0;
     let samples: Vec<f32> =
-        pcm.iter().map(|sample| f32::from(i16::from_le_bytes(*sample)) / FULL).collect();
+        pcm.iter().map(|sample| read_sample(i16::from_le_bytes(*sample))).collect();
     if clock.samples as usize != samples.len() {
         return Err(bad("the clock and the samples differ"));
     }
-    Ok(SentenceSpeech { samples, words: clock.words })
+    Ok(SentenceSpeech { samples, words: clock.words, browser: clock.browser })
 }
 
 /// The time of the speech of `bytes` ([`bytes`]): it reads no sample.
@@ -136,25 +152,7 @@ pub fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
 ///
 /// `bytes` does not start as a stored speech.
 pub fn time(bytes: &[u8]) -> Result<SentenceTime, Diagnostic> {
-    let SpeechClock { samples, words } =
+    let SpeechClock { samples, words, .. } =
         SpeechClock::read(&mut &*bytes).map_err(|error| Diagnostic::error(error.to_string()))?;
     Ok(SentenceTime::Spoken { samples, words, spoken: None })
-}
-
-/// The file of a measured cue is the JSON of its value.
-impl MeasuredCue {
-    /// The bytes of its file.
-    #[must_use]
-    pub fn to_bytes(&self) -> Vec<u8> {
-        serde_json::to_vec(self).expect("a measured cue is JSON")
-    }
-
-    /// The value of the bytes of a file.
-    ///
-    /// # Errors
-    ///
-    /// The bytes are not such a file.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
-        serde_json::from_slice(bytes).map_err(|error| Diagnostic::error(error.to_string()))
-    }
 }

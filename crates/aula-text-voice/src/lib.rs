@@ -223,7 +223,7 @@ pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
         let voice = s.voice.as_mut().expect("a loaded voice");
         let text_model = s.text_model.as_mut().expect("a loaded text model");
         let spoken = text_model.speech(sentence, |call| voice.speak(call, sentence))?;
-        let mut samples = spoken.speech.samples;
+        let mut samples = spoken.samples;
         if !last {
             samples.resize(samples.len() + default_gap() as usize, 0.0);
         }

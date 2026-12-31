@@ -14,7 +14,8 @@
 
 use std::collections::HashMap;
 use std::hash::Hash;
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_contract::NarrationLanguage;
@@ -24,8 +25,8 @@ use cached_dag::{LockFiles, kept_file};
 
 use crate::models::{TextModel, VoiceModel, failed, g2p_file, weight_file};
 use crate::script::{Part, SpokenSentence, VideoText};
-use crate::speech::{Call, Frames, SentenceTime, SpokenSpeech, predict};
-use crate::stored::SpeechKey;
+use crate::speech::{Call, Frames, MeasuredSentence, SentenceSpeech, SentenceTime, predict};
+use crate::stored::{self, SpeechKey};
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
 pub const SENTENCE_MEMORY: u64 = 150 << 20;
@@ -35,8 +36,20 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What a measured cue has of its speech: a part of the name of its file, so a file has all of them.
-const MEASURES: [&str; 4] = ["loudness", "mids", "highs", "the sound at the rate of the video"];
+impl SpeechKey {
+    /// The file of the speech in the asset cache `cache`.
+    #[must_use]
+    pub fn speech_file(&self, cache: &Path) -> PathBuf {
+        kept_file(&cache.join(SPEECH_FOLDER), self)
+    }
+
+    /// The file of the measures of the speech in the asset cache `cache`. It has the name of the file of the speech, in another
+    /// folder.
+    #[must_use]
+    pub fn measured_file(&self, cache: &Path) -> PathBuf {
+        kept_file(&cache.join(MEASURED_FOLDER), self)
+    }
+}
 
 /// The models of a process.
 #[derive(Default)]
@@ -153,15 +166,13 @@ impl Voice {
     /// The file of the speech of `sentence`.
     #[must_use]
     pub fn speech_file(&self, sentence: &SpokenSentence) -> PathBuf {
-        kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
+        SpeechKey::live(self.language, sentence).speech_file(&self.cache)
     }
 
-    /// The file of the measured cue of `sentences`, with `pause` seconds between them.
+    /// The file of the measures of the speech of `sentence`.
     #[must_use]
-    pub fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
-        let sentences: Vec<_> =
-            sentences.iter().map(|one| SpeechKey::live(self.language, one)).collect();
-        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
+    pub fn measured_file(&self, sentence: &SpokenSentence) -> PathBuf {
+        SpeechKey::live(self.language, sentence).measured_file(&self.cache)
     }
 
     /// Reads the part `part` of `text`: 0 is the title. [`VideoText::script`] makes the script of all of them.
@@ -203,10 +214,29 @@ impl Voice {
     /// # Errors
     ///
     /// The model cannot be read, or it cannot speak the sentence.
-    pub fn speech(&self, sentence: &SpokenSentence) -> Result<SpokenSpeech, Diagnostic> {
+    pub fn speech(&self, sentence: &SpokenSentence) -> Result<SentenceSpeech, Diagnostic> {
         self.reads(|text| {
             text.speech(sentence, |call| self.runs(|voice| voice.speak(call, sentence)))
         })
+    }
+
+    /// The measures of the speech of `sentence`: of its stored speech, or else of one that the model speaks now.
+    ///
+    /// # Errors
+    ///
+    /// The stored speech cannot be read, or as [`Self::speech`].
+    pub fn measures(&self, sentence: &SpokenSentence) -> Result<MeasuredSentence, Diagnostic> {
+        let file = self.speech_file(sentence);
+        let stored = match self.files.read(&file) {
+            Ok(bytes) => MeasuredSentence::of(stored::read(&bytes)?),
+            Err(error) if error.kind() == ErrorKind::NotFound => None,
+            Err(error) => return Err(failed(&format!("cannot read {}: {error}", file.display()))),
+        };
+        if let Some(measures) = stored {
+            return Ok(measures);
+        }
+        let spoken = MeasuredSentence::of(self.speech(sentence)?);
+        Ok(spoken.expect("the speech of a model has what the browser needs"))
     }
 
     /// The predicted time of `sentence`, which the model gives.

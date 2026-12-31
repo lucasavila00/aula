@@ -128,7 +128,7 @@ fn sentence() -> u64 {
         "One, two, three, four, five, six, eight, nine, ten, ".repeat(4) + "one, two, three.";
     voice.speech(&short).expect("the voice is there");
     models.trim();
-    peak(|| voice.speech(&sentence(&long)).expect("it speaks").speech)
+    peak(|| voice.speech(&sentence(&long)).expect("it speaks"))
 }
 
 /// The final sound of a chapter with music and speech.

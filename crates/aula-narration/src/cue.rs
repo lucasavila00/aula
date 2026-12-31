@@ -3,12 +3,11 @@
 use aula_contract::SpeechSentence;
 use aula_script::narration::Pauses;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
-use aula_sound::loudness::{Levels, levels};
+use aula_sound::loudness::{Levels, joined_levels};
 use aula_timing::narration::Spoken;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
-use serde::{Deserialize, Serialize};
 
-use crate::speech::{Call, SentenceSpeech, SentenceTime, SpokenSpeech};
+use crate::speech::{MeasuredSentence, SentenceSpeech, SentenceTime};
 
 /// The clock of a cue: that of its speech, or a predicted one, which is near it.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,8 +34,8 @@ impl From<CueTime> for Spoken {
     }
 }
 
-/// The speech of a cue with no samples, measured in its audio.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// The speech of a cue with no samples, from the measures of its sentences. No file keeps it: a file is of one sentence.
+#[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredCue {
     /// The samples of the cue.
     pub samples: u32,
@@ -98,32 +97,25 @@ impl Places {
     }
 }
 
-/// The samples of the speeches `sounds`, with `gap` samples of silence between two of them.
-fn with_gaps(sounds: &[Vec<f32>], gap: u32) -> Vec<f32> {
-    sounds.join(&*vec![0.0; gap as usize])
-}
-
 /// The samples of a cue from the speech of each of its sentences, with `pause` seconds between them. [`time`] gives the places.
 #[must_use]
 pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> Vec<f32> {
     let sounds: Vec<_> = sentences.into_iter().map(|one| one.samples).collect();
-    with_gaps(&sounds, gap(pause))
+    sounds.join(&*vec![0.0; gap(pause) as usize])
 }
 
-/// The measured cue of the speech of each of its sentences, with `pause` seconds between them.
+/// The measured cue of its measured sentences, with `pause` seconds between them.
 #[must_use]
-pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
+pub fn measured(measures: Vec<MeasuredSentence>, pause: f64) -> MeasuredCue {
     let gap = gap(pause);
-    let (mut speeches, mut sounds, mut speech) = (vec![], vec![], vec![]);
-    for SpokenSpeech { speech: one, sound, call: Call { tokens, text, words }, frames } in sentences
-    {
-        let samples = one.samples.len() as u32;
-        speech.push(SpeechSentence { samples, sound, tokens, frames, text, words });
-        speeches.push((samples, one.words));
-        sounds.push(one.samples);
+    let (mut speeches, mut powers, mut speech) = (vec![], vec![], vec![]);
+    for MeasuredSentence { words, powers: own, speech: one } in measures {
+        speeches.push((one.samples, words));
+        powers.push(own);
+        speech.push(one);
     }
     let Places { samples, words, sentences } = Places::of(&speeches, gap);
-    let Levels { loudness, mids, highs } = levels(&with_gaps(&sounds, gap));
+    let Levels { loudness, mids, highs } = joined_levels(sentences.iter().copied().zip(&powers));
     MeasuredCue { samples, words, sentences, gap, loudness, mids, highs, speech }
 }
 

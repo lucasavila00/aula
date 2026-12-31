@@ -7,13 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use aula_contract::asset_cache::SPEECH_FOLDER;
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice};
-use aula_narration::script::SpokenSentence;
+use aula_narration::cue::{MeasuredCue, measured};
+use aula_narration::script::{Cue, SpokenSentence};
 use aula_narration::speech::of_server;
 use aula_narration::stored::{SpeechKey, bytes};
 use aula_voices::live_voice;
-use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
+use cached_dag::{Claim, Making, claim, in_order, joined};
 use tokio::time::sleep;
 
 use super::running::Progress;
@@ -28,16 +28,26 @@ use crate::run::State;
 use crate::speech_server::{Answer, Later, SpeechServer, Turn};
 use crate::voice::Narrator;
 
-/// The folder of the speech in the asset cache.
+/// The speech in the asset cache.
 pub(super) struct SpeechCache {
     pub files: Arc<dyn Files>,
+    /// The asset cache.
     pub folder: PathBuf,
+}
+
+/// What a command keeps of the speech of a sentence.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Keep {
+    /// Its sound, with the starts of its words.
+    Sound,
+    /// Its measures: the browser speaks the sentence again. Only a voice of this computer has them.
+    Measures,
 }
 
 impl SpeechCache {
     /// The file of the speech of `key`.
     pub fn file(&self, key: &SpeechKey) -> PathBuf {
-        kept_file(&self.folder, key)
+        key.speech_file(&self.folder)
     }
 
     /// Whether the speech `file` is there. The command reads it only later, so this is a use of the file: the cleaning of
@@ -74,18 +84,21 @@ impl Speaker {
     /// That of the run of `state` in the language of `narrator`.
     pub fn new(state: &State, narrator: Narrator, language: NarrationLanguage) -> Self {
         let Hosted { files, folder, .. } = &state.hosted;
-        let cache = SpeechCache { files: Arc::clone(files), folder: folder.join(SPEECH_FOLDER) };
+        let cache = SpeechCache { files: Arc::clone(files), folder: folder.clone() };
         Self { first: First::of(state), narrator, cache: Arc::new(cache), language }
     }
 
-    /// Makes the speech of `sentences` by `voice` that the asset cache does not have. It does not wait for the checks
-    /// (docs/adr/79-speech-never-waits-for-the-checks.md). A sentence is in the cache when it is complete, so an error or a
-    /// stop loses no other one. With no `server`, the voice is that of this computer. `place` is that of the chapter.
+    /// Makes the speech of `sentences` by `voice` that the asset cache does not have, and keeps `keep` of it. It is the one way
+    /// of each command to the speech of a sentence. A sentence with its sound is there for [`Keep::Measures`] too: they come from
+    /// the sound. It does not wait for the checks (docs/adr/79-speech-never-waits-for-the-checks.md). A sentence is in the cache
+    /// when it is complete, so an error or a stop loses no other one. With no `server`, the voice is that of this computer.
+    /// `place` is that of the chapter.
     pub async fn speak(
         &self,
         sentences: &[SpokenSentence],
         voice: &ServerVoice,
         server: Option<&Arc<SpeechServer>>,
+        keep: Keep,
         place: Place,
         progress: &Progress,
     ) -> Result<(), Failed> {
@@ -93,14 +106,18 @@ impl Speaker {
         for sentence in sentences {
             let key = key(voice, self.language, sentence);
             let file = self.cache.file(&key);
-            if !self.cache.has(&file)? {
+            let measures =
+                keep == Keep::Measures && self.cache.has(&key.measured_file(&self.cache.folder))?;
+            if !self.cache.has(&file)? && !measures {
                 missing.push((file, key));
             }
         }
         progress.to_speak(missing.len());
         let spoken = in_order(missing.into_iter().enumerate().map(async |(at, (file, key))| {
             let place = Place { sentence: at, ..place };
-            if key.voice == live_voice(self.language).id {
+            if keep == Keep::Measures {
+                self.narrator.measures(place, &key.sentence).await?;
+            } else if key.voice == live_voice(self.language).id {
                 self.narrator.sentence(place, &key.sentence).await?;
             } else {
                 let server = server.ok_or_else(|| {
@@ -112,6 +129,17 @@ impl Speaker {
             Ok(())
         }));
         spoken.await.map(drop).map_err(unspoken)
+    }
+
+    /// Each of `cues` measured in the speech of its sentences, after [`Self::speak`]. A cue has no file. `place` is that of the
+    /// chapter.
+    pub async fn measured(&self, cues: &[Cue], place: Place) -> Result<Vec<MeasuredCue>, Failed> {
+        in_order(cues.iter().map(async |cue| {
+            let sentences = cue.spoken_sentences()?;
+            let measures = sentences.iter().map(|one| self.narrator.measures(place, one));
+            Ok(measured(in_order(measures).await?, cue.sentence_pause))
+        }))
+        .await
     }
 
     /// Puts the speech of `key` by `server` into `file` of the asset cache.
@@ -186,6 +214,7 @@ mod tests {
     use std::fs::{self, File, FileTimes};
     use std::time::{Duration, SystemTime};
 
+    use aula_contract::asset_cache::SPEECH_FOLDER;
     use cached_dag::clean;
 
     use super::*;

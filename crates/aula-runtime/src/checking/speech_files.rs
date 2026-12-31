@@ -23,7 +23,7 @@ use futures_util::future::join_all;
 
 use super::running::Progress;
 use super::saving::StoredVoice;
-use super::speaking::Speaker;
+use super::speaking::{Keep, Speaker};
 use super::voices::{Asked, narrator, of_option, voices_of};
 use super::{Checking, problems, say, text_of};
 use crate::Files;
@@ -107,7 +107,7 @@ impl Speaker {
         let sentences: Vec<_> = lines.iter().map(|line| line.sentence.spoken.clone()).collect();
         let speech = all.iter().enumerate().map(async |(at, voice)| {
             let place = Place { voice: at, ..Place::default() };
-            self.speak(&sentences, voice, server.as_ref(), place, &progress).await
+            self.speak(&sentences, voice, server.as_ref(), Keep::Sound, place, &progress).await
         });
         let spoken = join_all(speech).await;
         if let Some(server) = &server {

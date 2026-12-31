@@ -287,7 +287,7 @@ Before you change `s3`, stop the git + build server. Start it again after the fr
 | `repositoriesFolderName` | The git + build server | The name of the folder of the git repositories in `dataFolder`, for example `repositories-054`. |
 | `buildsFolder` | The git + build server | The folder of the volume `builds` in the container. Keep `/builds`. |
 | `cache.speech` | The git + build server | The limits of [the folder](../contracts/stored-data.md#the-size-of-the-asset-cache) of the speech of the sentences, for example `{ "maxGigabytes": 10, "unusedDays": 90 }`. A file goes when no build used it for `unusedDays`. When the folder is larger than `maxGigabytes`, the files with the oldest last use go. |
-| `cache.measured` | The git + build server | The same for the measured times of the speech. |
+| `cache.measured` | The git + build server | The same for the measures of the speech of the sentences. |
 | `cache.check` | The git + build server | The same for the checks of the chapters. |
 | `cache.draw` | The git + build server | The same for the drawings of the chapters. |
 | `cache.mix` | The git + build server | The same for the final sounds of the chapters. |
