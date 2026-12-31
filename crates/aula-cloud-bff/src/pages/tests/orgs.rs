@@ -252,7 +252,7 @@ const PANEL: [[&str; 2]; 2] = [
 ];
 /// The rows of no organization. A new row here is a link that says nothing of an organization, so the test below does not ask for
 /// it: ADR 77 says why it has none.
-const OF_NO_ORG: [Name; 20] = [
+const OF_NO_ORG: [Name; 21] = [
     Name::ORGS,
     Name::CREATE_ORG,
     Name::SIGN_OUT,
@@ -273,6 +273,7 @@ const OF_NO_ORG: [Name; 20] = [
     Name::INSTALL_PEOPLE,
     Name::INSTALL_ACTIVITY,
     Name::SAVE_INSTALL_SETTINGS,
+    Name::SET_OWNER,
 ];
 
 #[tokio::test(flavor = "multi_thread")]
