@@ -632,6 +632,6 @@ test("a function that gives a wrong value to the engine is an error with the val
     `[CallbackError: a number function: returned two for x = 0]`,
   );
   expect(() => m.StreamLines(field)).toThrowErrorMatchingInlineSnapshot(
-    `[CallbackError: a point function: returned two for the point [-8.058392697828822, -4.124917563574854]]`,
+    `[CallbackError: a field function: returned two for the point [-8.058392697828822, -4.124917563574854]]`,
   );
 });

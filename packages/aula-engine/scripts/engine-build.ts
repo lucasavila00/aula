@@ -3,6 +3,7 @@
 // - the engine: crates/aula-engine -> packages/aula-engine/src/generated, as an `instantiate` function
 //   that does nothing at import time: src/load.ts compiles its core wasm files and passes the
 //   host (src/host.ts) in `engineClient()`.
+//   generated/number-arguments.ts has the numbers that each function takes (number-arguments.ts).
 // It also builds the plain core modules (CORE_MODULES), with no component: generated/sampler.wasm, the sampler of the
 // scene (crates/aula-sampler), which the paint worker of the web app loads (src/sampler.ts), and
 // generated/browser-voice.wasm, the voice (crates/aula-browser-voice), which the voice worker loads (src/browser-voice.ts). The native `constants` binary of the engine
@@ -21,7 +22,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copyCrateFiles } from "./built-files.ts";
+import { copyCrateFiles, ENGINE_WIT } from "./built-files.ts";
+import { numberArgumentsSource } from "./number-arguments.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
 
@@ -509,3 +511,4 @@ buildCoreModules();
 // The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);
 copyCrateFiles(ROOT);
+writeFileSync(join(ENGINE, "number-arguments.ts"), numberArgumentsSource(readFileSync(ENGINE_WIT, "utf8")));

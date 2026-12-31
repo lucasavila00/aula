@@ -74,7 +74,7 @@ export async function loadFixtures(
         .map(({ music, theme: own, ...video }) => ({
           ...video,
           theme: own,
-          place: { file: "aula.json", line: 1, col: 1 },
+          place: { id: "aula.json", line: 1, col: 1 },
           seed: music === false ? null : music.seed,
           playlistTheme: theme,
         })),

@@ -17,7 +17,7 @@ use crate::bindings::exports::aula::engine::engine::{
     ShapedText, TextRole, TextSettings, TextSlant,
 };
 use crate::point;
-use crate::{AnimationRes, Callback, color, color_or, count, hex, num, num_or, pt, pts, run};
+use crate::{AnimationRes, Callback, color, color_or, count, hex, run, xy, xys};
 
 /// A shared handle to one node.
 pub(crate) struct MobjectRes(pub(crate) Mob);
@@ -36,7 +36,7 @@ pub(crate) fn of(b: &MobjectHandleBorrow<'_>) -> Mob {
 
 /// Text in its family.
 pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Diagnostic> {
-    let size = num("Text", "fontSize", o.size.unwrap_or(DEFAULT_FONT_SIZE))?;
+    let size = o.font_size.unwrap_or(DEFAULT_FONT_SIZE);
     let c = match o.color {
         Some(c) => color("Text", "color", &c)?,
         None => aula_mobject::color::ink(),
@@ -47,7 +47,7 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Di
         .into_iter()
         .map(|(key, value)| Ok((key.clone(), color("Text", &format!("t2c[{key:?}]"), &value)?)))
         .collect::<Result<Vec<_>, Diagnostic>>()?;
-    let line_spacing = o.line_spacing.map(|x| num("Text", "lineSpacing", x)).transpose()?;
+    let line_spacing = o.line_spacing;
     let face = face_style("Text", o.face)?;
     let weight = |key: &String, w: u16| weight_of("Text", &format!("t2w[{key:?}]"), w);
     let t2w = o
@@ -61,8 +61,8 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Di
     style.t2c = t2c;
     style.t2w = t2w;
     style.t2s = o.t2s.unwrap_or_default().into_iter().map(|(k, s)| (k, slant(s))).collect();
-    let fill_opacity = num("Text", "fillOpacity", o.fill_opacity.unwrap_or(1.0))?;
-    let stroke_width = num("Text", "strokeWidth", o.stroke_width.unwrap_or(0.0))?;
+    let fill_opacity = o.fill_opacity.unwrap_or(1.0);
+    let stroke_width = o.stroke_width.unwrap_or(0.0);
     let text = aula_mobject::text::text_styled(&content, size, c, &style).map_err(font_error)?;
     text.restyle(true, |s| {
         s.fill_opacity = fill_opacity;
@@ -75,15 +75,13 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Di
 pub(crate) fn style(o: ShapeStyle) -> Result<aula_mobject::shapes::StyleArgs, Diagnostic> {
     let color_of =
         |label: &str, c: Option<String>| c.map(|c| color(label, "color", &c)).transpose();
-    let num_of =
-        |label: &str, param: &str, x: Option<f64>| x.map(|x| num(label, param, x)).transpose();
     Ok(aula_mobject::shapes::StyleArgs {
         color: color_of("Mobject.setColor", o.color)?,
         fill_color: color_of("Mobject.setFill", o.fill_color)?,
-        fill_opacity: num_of("Mobject.setFill", "opacity", o.fill_opacity)?,
+        fill_opacity: o.fill_opacity,
         stroke_color: color_of("Mobject.setStroke", o.stroke_color)?,
-        stroke_width: num_of("Mobject.setStroke", "width", o.stroke_width)?,
-        stroke_opacity: num_of("Mobject.setStroke", "opacity", o.stroke_opacity)?,
+        stroke_width: o.stroke_width,
+        stroke_opacity: o.stroke_opacity,
     })
 }
 
@@ -200,10 +198,11 @@ pub(crate) fn image(
 pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<MobjectHandle, Diagnostic> {
     use aula_mobject::code::{Background, CodeOptions, Panel};
     let l = "Code";
+    let panel = o.background_config;
     let options = CodeOptions {
         face: face_style(l, o.face)?,
-        font_size: num(l, "paragraphConfig.fontSize", o.font_size)?,
-        line_spacing: num(l, "paragraphConfig.lineSpacing", o.line_spacing)?,
+        font_size: o.paragraph_config.font_size,
+        line_spacing: o.paragraph_config.line_spacing,
         line_numbers_from: o.line_numbers_from,
         line_numbers: o
             .add_line_numbers
@@ -214,16 +213,16 @@ pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<MobjectHand
             CodeBackground::Window => Background::Window,
         },
         panel: Panel {
-            buff: num(l, "backgroundConfig.buff", o.buff)?,
-            fill: color(l, "backgroundConfig.fillColor", &o.fill_color.unwrap_or(code.panel))?,
-            fill_opacity: num(l, "backgroundConfig.fillOpacity", o.fill_opacity)?,
+            buff: panel.buff,
+            fill: color(l, "backgroundConfig.fillColor", &panel.fill_color.unwrap_or(code.panel))?,
+            fill_opacity: panel.fill_opacity,
             stroke: color(
                 l,
                 "backgroundConfig.strokeColor",
-                &o.stroke_color.unwrap_or(code.border),
+                &panel.stroke_color.unwrap_or(code.border),
             )?,
-            stroke_width: num(l, "backgroundConfig.strokeWidth", o.stroke_width)?,
-            corner_radius: num(l, "backgroundConfig.cornerRadius", o.corner_radius)?,
+            stroke_width: panel.stroke_width,
+            corner_radius: panel.corner_radius,
         },
     };
     let run = |(text, c): (String, String)| Ok((text, color(l, "the code", &c)?));
@@ -251,15 +250,6 @@ pub(crate) fn tex(
         for (j, g) in glyphs.into_iter().enumerate() {
             let (a, b, cc, d, e, f) = g.transform;
             let m = [a, b, cc, d, e, f];
-            if m.iter().any(|x| !x.is_finite()) {
-                return Err(crate::convert::err_code(
-                    format!(
-                        "{name}: the map of glyph {j} of part {i} has a number that is not finite"
-                    ),
-                    None,
-                    "tex-bad-transform",
-                ));
-            }
             let path = aula_mobject::svg::svg_path(&g.d, &m).map_err(|e| {
                 crate::convert::err_code(
                     format!("{name}: the path of glyph {j} of part {i}: {e}"),
@@ -288,21 +278,15 @@ pub(crate) fn arrow_options(l: &str, o: ArrowOptions) -> Result<ArrowOpts, Diagn
     let d = ArrowOpts::default();
     Ok(ArrowOpts {
         color: color_or(l, "color", o.color, d.color)?,
-        stroke_width: num_or(l, "strokeWidth", o.stroke_width, d.stroke_width)?,
-        buff: num_or(l, "buff", o.buff, d.buff)?,
-        tip_length: num_or(l, "tipLength", o.tip_length, d.tip_length)?,
-        max_tip_length_to_length_ratio: num_or(
-            l,
-            "maxTipLengthToLengthRatio",
-            o.max_tip_length_to_length_ratio,
-            d.max_tip_length_to_length_ratio,
-        )?,
-        max_stroke_width_to_length_ratio: num_or(
-            l,
-            "maxStrokeWidthToLengthRatio",
-            o.max_stroke_width_to_length_ratio,
-            d.max_stroke_width_to_length_ratio,
-        )?,
+        stroke_width: o.stroke_width.unwrap_or(d.stroke_width),
+        buff: o.buff.unwrap_or(d.buff),
+        tip_length: o.tip_length.unwrap_or(d.tip_length),
+        max_tip_length_to_length_ratio: o
+            .max_tip_length_to_length_ratio
+            .unwrap_or(d.max_tip_length_to_length_ratio),
+        max_stroke_width_to_length_ratio: o
+            .max_stroke_width_to_length_ratio
+            .unwrap_or(d.max_stroke_width_to_length_ratio),
     })
 }
 
@@ -502,7 +486,7 @@ impl GuestMobjectHandle for MobjectRes {
         self.m().bounds().map(|(lo, hi)| (point(lo), point(hi)))
     }
     fn critical(&self, d: (f64, f64)) -> Result<(f64, f64), Diagnostic> {
-        Ok(point(self.m().critical(pt(label!("getCriticalPoint"), "direction", d)?)))
+        Ok(point(self.m().critical(xy(d))))
     }
     fn center(&self) -> (f64, f64) {
         point(self.m().get_center())
@@ -561,9 +545,8 @@ impl GuestMobjectHandle for MobjectRes {
         to_start: (f64, f64),
         to_end: (f64, f64),
     ) -> Result<(), Diagnostic> {
-        let l = label!("putStartAndEndOn");
-        let from = (pt(l, "start", start)?, pt(l, "end", end)?);
-        let to = (pt(l, "start", to_start)?, pt(l, "end", to_end)?);
+        let from = (xy(start), xy(end));
+        let to = (xy(to_start), xy(to_end));
         aula_mobject::shapes::put_ends_on(self.m(), from, to);
         Ok(())
     }
@@ -580,7 +563,7 @@ impl GuestMobjectHandle for MobjectRes {
     fn point_from_proportion(&self, alpha: f64) -> Result<(f64, f64), Diagnostic> {
         let l = label!("pointFromProportion");
         self.points_of_its_own(l)?;
-        Ok(point(self.m().point_from_proportion(num(l, "alpha", alpha)?)))
+        Ok(point(self.m().point_from_proportion(alpha)))
     }
     fn apply_points(&self, f: u32) -> Result<(), Diagnostic> {
         let cb = Callback(f);
@@ -590,21 +573,19 @@ impl GuestMobjectHandle for MobjectRes {
         })
     }
     fn shift(&self, v: (f64, f64)) -> Result<(), Diagnostic> {
-        self.m().shift(pt(label!("shift"), "vector", v)?);
+        self.m().shift(xy(v));
         Ok(())
     }
     fn scale(&self, k: f64) -> Result<(), Diagnostic> {
-        self.m().scale(num(label!("scale"), "scaleFactor", k)?);
+        self.m().scale(k);
         Ok(())
     }
     fn scale_about(&self, k: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("scale");
-        self.m().scale_about(num(l, "scaleFactor", k)?, pt(l, "aboutPoint", about)?);
+        self.m().scale_about(k, xy(about));
         Ok(())
     }
     fn scale_about_edge(&self, k: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("scale");
-        self.m().scale_about_edge(num(l, "scaleFactor", k)?, pt(l, "aboutEdge", edge)?);
+        self.m().scale_about_edge(k, xy(edge));
         Ok(())
     }
     fn stretch(&self, k: f64, dim: u32, edge: (f64, f64)) -> Result<(), Diagnostic> {
@@ -616,57 +597,51 @@ impl GuestMobjectHandle for MobjectRes {
                 "mobject-bad-dim",
             ));
         }
-        self.m().stretch(num(l, "factor", k)?, dim as usize, pt(l, "aboutEdge", edge)?);
+        self.m().stretch(k, dim as usize, xy(edge));
         Ok(())
     }
     fn stretch_to_fit_height(&self, h: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("stretchToFitHeight");
-        self.m().stretch_to_fit_height(num(l, "height", h)?, pt(l, "aboutEdge", edge)?);
+        self.m().stretch_to_fit_height(h, xy(edge));
         Ok(())
     }
     fn stretch_to_fit_width(&self, w: f64, edge: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("stretchToFitWidth");
-        self.m().stretch_to_fit_width(num(l, "width", w)?, pt(l, "aboutEdge", edge)?);
+        self.m().stretch_to_fit_width(w, xy(edge));
         Ok(())
     }
     fn scale_to_fit_width(&self, w: f64) -> Result<(), Diagnostic> {
-        self.m().scale_to_fit_width(num(label!("scaleToFitWidth"), "width", w)?);
+        self.m().scale_to_fit_width(w);
         Ok(())
     }
     fn scale_to_fit_height(&self, h: f64) -> Result<(), Diagnostic> {
-        self.m().scale_to_fit_height(num(label!("scaleToFitHeight"), "height", h)?);
+        self.m().scale_to_fit_height(h);
         Ok(())
     }
     fn rotate(&self, angle: f64) -> Result<(), Diagnostic> {
-        self.m().rotate(num(label!("rotate"), "angle", angle)?);
+        self.m().rotate(angle);
         Ok(())
     }
     fn rotate_about(&self, angle: f64, about: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("rotate");
-        self.m().rotate_about(num(l, "angle", angle)?, pt(l, "aboutPoint", about)?);
+        self.m().rotate_about(angle, xy(about));
         Ok(())
     }
     fn move_to(&self, p: (f64, f64)) -> Result<(), Diagnostic> {
-        self.m().move_to(pt(label!("moveTo"), "pointOrMobject", p)?);
+        self.m().move_to(xy(p));
         Ok(())
     }
     fn to_corner(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
-        let l = label!("toCorner");
-        self.m().to_corner(pt(l, "corner", d)?, num(l, "buff", buff)?);
+        self.m().to_corner(xy(d), buff);
         Ok(())
     }
     fn to_edge(&self, d: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
-        let l = label!("toEdge");
-        self.m().to_edge(pt(l, "edge", d)?, num(l, "buff", buff)?);
+        self.m().to_edge(xy(d), buff);
         Ok(())
     }
     fn align_to(&self, other: MobjectHandleBorrow<'_>, d: (f64, f64)) -> Result<(), Diagnostic> {
-        self.m().align_to(&of(&other), pt(label!("alignTo"), "direction", d)?);
+        self.m().align_to(&of(&other), xy(d));
         Ok(())
     }
     fn align_to_point(&self, p: (f64, f64), d: (f64, f64)) -> Result<(), Diagnostic> {
-        let l = label!("alignTo");
-        self.m().align_to_point(pt(l, "mobjectOrPoint", p)?, pt(l, "direction", d)?);
+        self.m().align_to_point(xy(p), xy(d));
         Ok(())
     }
     fn replace(
@@ -704,18 +679,17 @@ impl GuestMobjectHandle for MobjectRes {
         center: Option<bool>,
         edge: Option<(f64, f64)>,
     ) -> Result<(), Diagnostic> {
-        let l = label!("arrange");
         self.m().arrange(
-            pt(l, "direction", d)?,
-            num_or(l, "buff", buff, MED_SMALL_BUFF)?,
+            xy(d),
+            buff.unwrap_or(MED_SMALL_BUFF),
             center.unwrap_or(true),
-            pt(l, "alignedEdge", edge.unwrap_or((0.0, 0.0)))?,
+            xy(edge.unwrap_or((0.0, 0.0))),
         );
         Ok(())
     }
     fn proportion_from_point(&self, point: (f64, f64)) -> Result<f64, Diagnostic> {
         let l = label!("proportionFromPoint");
-        let p = pt(l, "point", point)?;
+        let p = xy(point);
         self.m().proportion_from_point(p).ok_or_else(|| {
             crate::convert::err_code(
                 format!(
@@ -730,8 +704,8 @@ impl GuestMobjectHandle for MobjectRes {
     }
     fn flip(&self, axis: (f64, f64), about: (f64, f64)) -> Result<(), Diagnostic> {
         let l = label!("flip");
-        let axis = pt(l, "axis", axis)?;
-        let about = pt(l, "aboutPoint", about)?;
+        let axis = xy(axis);
+        let about = xy(about);
         self.m().flip(axis, about).map(|_| ()).ok_or_else(|| {
             crate::convert::err_code(
                 format!("{l}: axis must not be [0, 0]"),
@@ -741,45 +715,25 @@ impl GuestMobjectHandle for MobjectRes {
         })
     }
     fn align_on_border(&self, direction: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
-        let l = label!("alignOnBorder");
-        let direction = pt(l, "direction", direction)?;
-        let buff = num(l, "buff", buff)?;
+        let direction = xy(direction);
         self.m().align_on_border(direction, buff);
         Ok(())
     }
     fn shift_onto_screen(&self, buff: f64) -> Result<(), Diagnostic> {
-        let l = label!("shiftOntoScreen");
-        let buff = num(l, "buff", buff)?;
         self.m().shift_onto_screen(buff);
         Ok(())
     }
     fn arrange_in_grid(&self, o: GridSettings) -> Result<(), Diagnostic> {
         let l = label!("arrangeInGrid");
-        let buff = [num(l, "buff[0]", o.buff.0)?, num(l, "buff[1]", o.buff.1)?];
-        let cell_alignment = pt(l, "cellAlignment", o.cell_alignment)?;
-        let check_sizes = |name: &str,
-                           values: Option<Vec<Option<f64>>>|
-         -> Result<Option<Vec<Option<f64>>>, Diagnostic> {
-            values
-                .map(|xs| {
-                    xs.into_iter()
-                        .enumerate()
-                        .map(|(i, x)| x.map(|x| num(l, &format!("{name}[{i}]"), x)).transpose())
-                        .collect::<Result<Vec<_>, _>>()
-                })
-                .transpose()
-        };
-        let row_heights = check_sizes("rowHeights", o.row_heights)?;
-        let col_widths = check_sizes("colWidths", o.col_widths)?;
         let options = aula_mobject::mobject::GridSettings {
             rows: o.rows.map(|n| count(l, "rows", n, 0)).transpose()?,
             cols: o.cols.map(|n| count(l, "cols", n, 0)).transpose()?,
-            buff,
-            cell_alignment,
+            buff: [o.buff.0, o.buff.1],
+            cell_alignment: xy(o.cell_alignment),
             row_alignments: o.row_alignments,
             col_alignments: o.col_alignments,
-            row_heights,
-            col_widths,
+            row_heights: o.row_heights,
+            col_widths: o.col_widths,
             flow_order: o.flow_order,
         };
         self.m()
@@ -804,9 +758,7 @@ impl GuestMobjectHandle for MobjectRes {
         points: Vec<(f64, f64)>,
         tolerance: f64,
     ) -> Result<Vec<(u32, u32)>, Diagnostic> {
-        let l = label!("getSubpathSplitIndicesFromPoints");
-        let ps = pts(l, "points", &points)?;
-        let tolerance = num(l, "tolerance", tolerance)?;
+        let ps = xys(&points);
         Ok(aula_mobject::mobject::subpath_split_indices_from_points(&ps, tolerance)
             .into_iter()
             .map(|(a, b)| (a as u32, b as u32))
@@ -824,7 +776,6 @@ impl GuestMobjectHandle for MobjectRes {
     ) -> Result<(), Diagnostic> {
         let l = label!("setFill");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
-        let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
         self.m().restyle(family.unwrap_or(true), |s| {
             if let Some(c) = c {
                 s.fill = c;
@@ -844,8 +795,6 @@ impl GuestMobjectHandle for MobjectRes {
     ) -> Result<(), Diagnostic> {
         let l = label!("setStroke");
         let c = c.map(|c| color(l, "color", &c)).transpose()?;
-        let width = width.map(|w| num(l, "width", w)).transpose()?;
-        let opacity = opacity.map(|o| num(l, "opacity", o)).transpose()?;
         self.m().restyle(family.unwrap_or(true), |s| {
             if let Some(c) = c {
                 s.stroke = c;
@@ -868,7 +817,6 @@ impl GuestMobjectHandle for MobjectRes {
         loop_kept()
     }
     fn set_opacity(&self, o: f64, family: bool) -> Result<(), Diagnostic> {
-        let o = num(label!("setOpacity"), "opacity", o)?;
         self.m().restyle(family, |s| {
             s.fill_opacity = o;
             s.stroke_opacity = o;
@@ -876,7 +824,6 @@ impl GuestMobjectHandle for MobjectRes {
         loop_kept()
     }
     fn fade(&self, d: f64, family: bool) -> Result<(), Diagnostic> {
-        let d = num(label!("fade"), "darkness", d)?;
         self.m().restyle(family, |s| {
             s.fill_opacity *= 1.0 - d;
             s.stroke_opacity *= 1.0 - d;
@@ -920,7 +867,7 @@ impl GuestMobjectHandle for MobjectRes {
         }
     }
     fn set_z_index(&self, z: f64, family: bool) -> Result<(), Diagnostic> {
-        self.m().set_z_index(num(label!("setZIndex"), "zIndexValue", z)?, family);
+        self.m().set_z_index(z, family);
         Ok(())
     }
     fn z_index(&self) -> f64 {
@@ -932,8 +879,6 @@ impl GuestMobjectHandle for MobjectRes {
         a: f64,
         b: f64,
     ) -> Result<(), Diagnostic> {
-        let l = label!("pointwiseBecomePartial");
-        let (a, b) = (num(l, "a", a)?, num(l, "b", b)?);
         self.m().pointwise_become_partial(&of(&other), a, b);
         loop_kept()
     }
@@ -1010,7 +955,6 @@ impl GuestMobjectHandle for MobjectRes {
     }
     fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
         let l = label!("setValue");
-        let v = num(l, "number", v)?;
         if self.m().set_value(v).map_err(font_error)? { Ok(()) } else { Err(not_a_number(l)) }
     }
     fn get_points(&self) -> Vec<(f64, f64)> {
@@ -1018,7 +962,7 @@ impl GuestMobjectHandle for MobjectRes {
     }
     fn set_points(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
         let l = label!("setPoints");
-        let ps = pts(l, "points", &points)?;
+        let ps = xys(&points);
         self.m().set_points(&ps).ok_or_else(|| {
             crate::convert::err_code(
                 format!(
@@ -1036,14 +980,13 @@ impl GuestMobjectHandle for MobjectRes {
         loop_kept()
     }
     fn set_points_smoothly(&self, points: Vec<(f64, f64)>) -> Result<(), Diagnostic> {
-        self.m().set_points_smoothly(&pts(label!("setPointsSmoothly"), "points", &points)?);
+        self.m().set_points_smoothly(&xys(&points));
         aula_mobject::limits::curves(self.m(), self.m().class_name())
             .map_err(crate::convert::breach)?;
         loop_kept()
     }
     fn add_tip(&self, length: f64, width: f64, at_start: bool) -> Result<(), Diagnostic> {
         let l = label!("addTip");
-        let (length, width) = (num(l, "tipLength", length)?, num(l, "tipWidth", width)?);
         if self.m().add_tip(length, width, at_start) {
             loop_kept()
         } else {
@@ -1078,16 +1021,16 @@ fn not_a_number(l: &str) -> Diagnostic {
 pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<MobjectHandle, Diagnostic> {
     let l = "DecimalNumber";
     let number = aula_mobject::numbers::Number {
-        value: num(l, "number", value)?,
+        value,
         num_decimal_places: o.num_decimal_places as usize,
         include_sign: o.include_sign,
         group_with_commas: o.group_with_commas,
         unit: o.unit,
-        edge_to_fix: pt(l, "edgeToFix", o.edge_to_fix)?,
+        edge_to_fix: xy(o.edge_to_fix),
     };
     aula_mobject::numbers::decimal_number(
         number,
-        num(l, "fontSize", o.font_size)?,
+        o.font_size,
         color(l, "color", &o.color)?,
         &face_style(l, o.face)?,
     )
@@ -1099,8 +1042,6 @@ pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<MobjectHan
 pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagnostic> {
     let l = "NumberLine";
     let (min, max, step) = o.x_range;
-    let (min, max, step) =
-        (num(l, "xRange[0]", min)?, num(l, "xRange[1]", max)?, num(l, "xRange[2]", step)?);
     if max <= min || step <= 0.0 {
         return Err(crate::convert::err_code(
             format!(
@@ -1110,12 +1051,6 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagno
             "number-line-bad-range",
         ));
     }
-    let nums = |param: &str, xs: &[f64]| -> Result<Vec<f64>, Diagnostic> {
-        xs.iter().enumerate().map(|(i, x)| num(l, &format!("{param}[{i}]"), *x)).collect()
-    };
-    let opt_num = |param: &str, x: Option<f64>, fallback: f64| -> Result<f64, Diagnostic> {
-        x.map_or(Ok(fallback), |x| num(l, param, x))
-    };
     let elongated = o.numbers_with_elongated_ticks.unwrap_or_default();
     let numbers_to_exclude = o.numbers_to_exclude.unwrap_or_default();
     let line_color = match o.color {
@@ -1123,35 +1058,32 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagno
         None => aula_mobject::color::ink(),
     };
     let label_direction = match o.label_direction {
-        Some(p) => pt(l, "labelDirection", p)?,
+        Some(p) => xy(p),
         None => aula_mobject::DOWN,
     };
     aula_mobject::graphing::number_line(&aula_mobject::graphing::NumberLineOpts {
         x_range: [min, max, step],
-        length: o.length.map(|x| num(l, "length", x)).transpose()?,
-        unit_size: opt_num("unitSize", o.unit_size, 1.0)?,
+        length: o.length,
+        unit_size: o.unit_size.unwrap_or(1.0),
         include_ticks: o.include_ticks.unwrap_or(true),
-        tick_size: opt_num("tickSize", o.tick_size, 0.1)?,
-        numbers_with_elongated_ticks: nums("numbersWithElongatedTicks", &elongated)?,
-        longer_tick_multiple: opt_num("longerTickMultiple", o.longer_tick_multiple, 2.0)?,
+        tick_size: o.tick_size.unwrap_or(0.1),
+        numbers_with_elongated_ticks: elongated,
+        longer_tick_multiple: o.longer_tick_multiple.unwrap_or(2.0),
         exclude_origin_tick: o.exclude_origin_tick.unwrap_or(false),
-        rotation: opt_num("rotation", o.rotation, 0.0)?,
-        stroke_width: opt_num("strokeWidth", o.stroke_width, 2.0)?,
+        rotation: o.rotation.unwrap_or(0.0),
+        stroke_width: o.stroke_width.unwrap_or(2.0),
         color: line_color,
         include_tip: o.include_tip.unwrap_or(false),
-        tip_width: opt_num("tipWidth", o.tip_width, DEFAULT_ARROW_TIP_LENGTH)?,
-        tip_height: opt_num("tipHeight", o.tip_height, DEFAULT_ARROW_TIP_LENGTH)?,
+        tip_width: o.tip_width.unwrap_or(DEFAULT_ARROW_TIP_LENGTH),
+        tip_height: o.tip_height.unwrap_or(DEFAULT_ARROW_TIP_LENGTH),
         include_numbers: o.include_numbers,
-        font_size: opt_num("fontSize", o.font_size, 36.0)?,
+        font_size: o.font_size.unwrap_or(36.0),
         number_face: face_style(l, o.number_face)?,
         label_direction,
-        line_to_number_buff: opt_num("lineToNumberBuff", o.line_to_number_buff, MED_SMALL_BUFF)?,
+        line_to_number_buff: o.line_to_number_buff.unwrap_or(MED_SMALL_BUFF),
         num_decimal_places: o.num_decimal_places as usize,
-        numbers_to_exclude: nums("numbersToExclude", &numbers_to_exclude)?,
-        numbers_to_include: o
-            .numbers_to_include
-            .map(|xs| nums("numbersToInclude", &xs))
-            .transpose()?,
+        numbers_to_exclude,
+        numbers_to_include: o.numbers_to_include,
     })
     .map_err(|e| match e {
         NumberLineError::Font(e) => font_error(e),
@@ -1187,21 +1119,13 @@ impl GuestTrackerHandle for TrackerRes {
         self.0.get_value()
     }
     fn set_value(&self, v: f64) -> Result<(), Diagnostic> {
-        self.0.set_value(num("ValueTracker.setValue", "value", v)?);
+        self.0.set_value(v);
         Ok(())
     }
     fn animate_to(&self, v: f64) -> Result<AnimationHandle, Diagnostic> {
-        Ok(AnimationRes::handle(self.0.animate_to(num(
-            "ValueTracker.animate.setValue",
-            "value",
-            v,
-        )?)))
+        Ok(AnimationRes::handle(self.0.animate_to(v)))
     }
     fn animate_by(&self, d: f64) -> Result<AnimationHandle, Diagnostic> {
-        Ok(AnimationRes::handle(self.0.animate_by(num(
-            "ValueTracker.animate.incrementValue",
-            "delta",
-            d,
-        )?)))
+        Ok(AnimationRes::handle(self.0.animate_by(d)))
     }
 }

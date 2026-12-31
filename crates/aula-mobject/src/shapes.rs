@@ -401,11 +401,16 @@ pub fn ellipse(width: f64, height: f64) -> Mob {
     circle(1.0).apply_points(|p| [p[0] * width / 2.0, p[1] * height / 2.0]).named("Ellipse")
 }
 
-/// Manim `BackgroundRectangle(mob, color, fill_opacity, buff)`: a filled box behind
-/// `mob`, no outline.
-pub fn background_rectangle(mob: &Mob, color: Color, fill_opacity: f64, buff: f64) -> Mob {
-    rectangle(mob.width() + 2.0 * buff, mob.height() + 2.0 * buff)
-        .move_to_mob(mob)
+/// Manim `BackgroundRectangle(*mobs, color, fill_opacity, buff, corner_radius)`: a filled box behind
+/// `mobs`, no outline.
+pub fn background_rectangle(
+    mobs: &[Mob],
+    color: Color,
+    fill_opacity: f64,
+    buff: P,
+    corner_radius: f64,
+) -> Mob {
+    box_around(mobs, buff, corner_radius)
         .set_fill(color, fill_opacity)
         .set_stroke(color, 0.0, 0.0)
         .named("BackgroundRectangle")
@@ -416,12 +421,25 @@ pub fn square(side: f64) -> Mob {
     rectangle(side, side).named("Square")
 }
 
-/// Manim `SurroundingRectangle(mob, color, buff)`: a box `buff` outside `mob`.
-pub fn surrounding_rectangle(mob: &Mob, color: Color, buff: f64) -> Mob {
-    rectangle(mob.width() + 2.0 * buff, mob.height() + 2.0 * buff)
-        .move_to_mob(mob)
+/// Manim `SurroundingRectangle(*mobs, color, buff, corner_radius)`: a box `buff` outside `mobs`.
+pub fn surrounding_rectangle(mobs: &[Mob], color: Color, buff: P, corner_radius: f64) -> Mob {
+    box_around(mobs, buff, corner_radius)
         .set_stroke(color, DEFAULT_STROKE_WIDTH, 1.0)
         .named("SurroundingRectangle")
+}
+
+/// A box around `mobs`, `buff` out, with corners of `corner_radius`.
+fn box_around(mobs: &[Mob], buff: P, corner_radius: f64) -> Mob {
+    let mut bounds = mobs.iter().filter_map(Mob::bounds);
+    let (lo, hi) = match bounds.next() {
+        None => ([0.0, 0.0], [0.0, 0.0]),
+        Some(first) => bounds.fold(first, |(lo, hi), (b_lo, b_hi)| {
+            ([lo[0].min(b_lo[0]), lo[1].min(b_lo[1])], [hi[0].max(b_hi[0]), hi[1].max(b_hi[1])])
+        }),
+    };
+    let (w, h) = (hi[0] - lo[0] + 2.0 * buff[0], hi[1] - lo[1] + 2.0 * buff[1]);
+    if corner_radius > 0.0 { rounded_rectangle(w, h, corner_radius) } else { rectangle(w, h) }
+        .move_to(lo.lerp(hi, 0.5))
 }
 
 /// Manim `AnnularSector(inner_radius, outer_radius, angle, start_angle)`: a filled ring
@@ -819,23 +837,6 @@ pub fn add_grid(
     Ok(())
 }
 
-/// The control points of a box around `mobjects`, `buff` out, with corners of `corner_radius`
-/// (Manim `boxAround` of the shape matchers).
-pub fn box_around(mobjects: &[Mob], buff: P, corner_radius: f64) -> Vec<P> {
-    let mut bounds = mobjects.iter().filter_map(Mob::bounds);
-    let (lo, hi) = match bounds.next() {
-        None => ([0.0, 0.0], [0.0, 0.0]),
-        Some(first) => bounds.fold(first, |(lo, hi), (b_lo, b_hi)| {
-            ([lo[0].min(b_lo[0]), lo[1].min(b_lo[1])], [hi[0].max(b_hi[0]), hi[1].max(b_hi[1])])
-        }),
-    };
-    let (w, h) = (hi[0] - lo[0] + 2.0 * buff[0], hi[1] - lo[1] + 2.0 * buff[1]);
-    let boxm =
-        if corner_radius > 0.0 { rounded_rectangle(w, h, corner_radius) } else { rectangle(w, h) };
-    boxm.move_to(lo.lerp(hi, 0.5));
-    boxm.points()
-}
-
 /// One side of the outline of a brace. Each point is relative to the end of the side before.
 enum BraceSide {
     Curve([P; 3]),
@@ -1020,7 +1021,7 @@ mod tests {
     #[test]
     fn marks() {
         let r = rectangle(2.0, 1.0);
-        assert!((surrounding_rectangle(&r, WHITE, 0.1).width() - 2.2).abs() < 1e-9);
+        assert!((surrounding_rectangle(&[r], WHITE, [0.1; 2], 0.0).width() - 2.2).abs() < 1e-9);
         let s = annular_sector(0.0, 0.24, std::f64::consts::PI, 0.0);
         assert!((s.width() - 0.48).abs() < 1e-9);
     }

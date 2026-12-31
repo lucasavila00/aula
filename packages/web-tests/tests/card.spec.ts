@@ -30,7 +30,8 @@ test("the card opens with the player of its video, and one click plays it", asyn
   await expect(card.getByRole("button", { name: "Play" })).toHaveCount(0);
   await player.locator(".center-play").click();
   await expect(player.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 60_000 });
-  expect(await player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
+  // The worklet says that the sound started after the player plays.
+  await expect.poll(() => player.locator("main").evaluate(() => window.videoSounds)).toBe(1);
   expect(sounds).toBeGreaterThan(0);
   expect(watches()).toBe(1);
 });

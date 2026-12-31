@@ -181,7 +181,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whySeparate:
       "The voice module of the page and the native programs run it. In aula-narration, the page would get the text model and the rules of the readings. In aula-kernels, the module that draws in the page would get the voice model.",
     whyThisBoundary:
-      "It has the model from phonemes to samples. It opens no file and does not know which voice it is: a page downloads the weights, and a program reads them from its folder. The text model is not in it, because the page does not need one.",
+      "It has the model from phonemes to samples. The comparison of two speeches of one sentence is here too, because it uses the Fourier transform of the model. It opens no file and does not know which voice it is: a page downloads the weights, and a program reads them from its folder. The text model is not in it, because the page does not need one.",
   },
   "crates/aula-voices": {
     kind: "logic",

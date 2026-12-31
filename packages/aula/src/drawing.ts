@@ -2,7 +2,7 @@
 // `aula.json` names the module of the thumbnail of a video, the picture of the video in the lists of the site, and
 // `aula draw` gets a module on stdin. aula puts the one mobject on the background of the theme in the 16:9 frame of a
 // chapter and draws one frame. The function gets no scene: a drawing has no move, no narration and no heading.
-import { AulaError, error, FPS, type Location, ownModule } from "aula-engine";
+import { AulaError, error, FPS, ownModule, type FilePlace } from "aula-engine";
 
 import { type ChapterSlot, drawScene, hasTag, Mobject, placeIn, type Scene } from "./engine.ts";
 import type { Theme } from "./theme.ts";
@@ -37,7 +37,7 @@ export function isAulaDrawing(v: unknown): v is AulaDrawing {
 export const invalidDrawing = (
   message: string,
   call: Error | null | undefined,
-  place?: Location | null | undefined,
+  place?: FilePlace | null | undefined,
 ): AulaError =>
   new AulaError(
     error(message, {

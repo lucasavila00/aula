@@ -22,7 +22,7 @@ use std::process::Command;
 use std::{array, env, fs, iter};
 
 use aula_contract::NarrationLanguage;
-use aula_voice_tts::{Engine, Options, Rate, Speech, tokens, weight_file};
+use aula_voice_tts::{Engine, Options, Rate, Speech, tokens::Tokens, weight_file};
 use aula_voices::voice_files;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -245,7 +245,7 @@ fn the_weight_files_of_the_voices_are_the_models_of_their_releases() {
         for &(phonemes, text) in release.calls {
             let words = words(phonemes);
             let options = Options { text, words: &words, ..Options::default() };
-            let ids = [&[tokens::PAD], &tokens::tokenize(phonemes).0[..], &[tokens::PAD]].concat();
+            let ids = Tokens::of(phonemes).ids;
             let reference = float32.speak(&ids, &options).unwrap();
             let ours = hosted.speak(&ids, &options).unwrap();
             let frames = |speech: &Speech| speech.durations.iter().sum::<u32>();

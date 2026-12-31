@@ -12,10 +12,10 @@ import {
   DEFAULT_VOICES,
   error,
   importUserModule,
-  type Location,
   type NarrationLanguage,
   ownModule,
   propertyOf,
+  type FilePlace,
 } from "aula-engine";
 import { type AulaChapter, isAulaChapter, type Weight } from "./engine.ts";
 import type { Rule } from "./rules.ts";
@@ -57,7 +57,7 @@ export const badPart = (part: VideoPart, name: string): AulaError =>
       hint: `write \`export default ${name}(…)\` in the module: aula.json lists it`,
     }),
     null,
-    { file: part.file, line: 1, col: 0 },
+    { id: part.file, line: 1, col: 0 },
   );
 
 /** What `aula.json` gives a video: `resolveVideo` derives the video of a run from it. */
@@ -67,9 +67,9 @@ export interface VideoInputs {
   readonly localId: string;
   /** The title: the title card (chapter 0), spoken first. */
   readonly title: string;
-  /** The place of the title in `aula.json`, from the folder of `aula.json`: that of each error of the video that
+  /** The place of the title in `aula.json`: that of each error of the video that
    * no module has. */
-  readonly place: Location;
+  readonly place: FilePlace;
   /** The seed of the music: it picks one take of each instrument of aula's stem library, with a fixed hash. None: the video
    * has no music. */
   readonly seed?: string | null | undefined;
@@ -216,7 +216,7 @@ function checkRules(theme: Theme, files: readonly ThemeFile[]): void {
         hint: "give a rule in the theme, or correct the id",
       }),
       null,
-      from == null ? null : { file: from.file, line: 1, col: 0 },
+      from == null ? null : { id: from.id, line: 1, col: 0 },
     );
   }
 }

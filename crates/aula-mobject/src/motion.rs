@@ -539,7 +539,7 @@ pub struct StreamLine {
 /// moves (half the y step by default); `padding` is how far an agent can leave the area;
 /// `max_anchors_per_line` (1 or more) thins its points (Manim `StreamLines`).
 pub fn stream_lines(
-    func: impl Fn(P) -> P,
+    func: impl Fn(P) -> Option<P>,
     x_range: Option<(f64, f64, Option<f64>)>,
     y_range: Option<(f64, f64, Option<f64>)>,
     noise_factor: Option<f64>,
@@ -577,7 +577,7 @@ pub fn stream_lines(
                 let mut points = vec![start];
                 for _ in 0..max_steps.get() {
                     let last = *points.last().unwrap_or(&start);
-                    let v = func(last);
+                    let Some(v) = func(last) else { break };
                     let next = [last[0] + v[0] * dt, last[1] + v[1] * dt];
                     if outside(next) {
                         break;

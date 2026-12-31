@@ -190,11 +190,8 @@ test("a count or a step that gives too much, or nothing, is an error before the 
   const wrong: [make: () => unknown, message: string][] = [
     [() => m.Arc({ numComponents: -1 }), "Arc: numComponents must be a whole number >= 2; got the number -1"],
     [() => m.Arc({ numComponents: 2.5 }), "Arc: numComponents must be a whole number >= 2; got the number 2.5"],
-    [() => m.Arc({ numComponents: NaN }), "Arc: numComponents must be a whole number >= 2; got the number NaN"],
-    [
-      () => m.Arc({ numComponents: Infinity }),
-      "Arc: numComponents must be a whole number >= 2; got the number Infinity",
-    ],
+    [() => m.Arc({ numComponents: NaN }), "Arc: numComponents must be a finite number; got the number NaN"],
+    [() => m.Arc({ numComponents: Infinity }), "Arc: numComponents must be a finite number; got the number Infinity"],
     [() => m.Arc({ numComponents: 100_001 }), `Arc: numComponents ${over}`],
     [() => m.ArcBetweenPoints([0, 0], [1, 0], { numComponents: 100_001 }), `ArcBetweenPoints: numComponents ${over}`],
     [() => m.RegularPolygon(-1), "RegularPolygon: n must be a whole number >= 3; got the number -1"],
@@ -278,6 +275,14 @@ test("counts that multiply have one limit for their product", async () => {
     [
       () => cells.arrangeInGrid({ rows: 2 ** 30 }),
       "Mobject.arrangeInGrid: rows must be a whole number up to 100 000; got the number 1073741824",
+    ],
+    [
+      () => cells.arrangeInGrid({ rows: NaN }),
+      "Mobject.arrangeInGrid: rows must be a finite number; got the number NaN",
+    ],
+    [
+      () => cells.arrangeInGrid({ rows: 2.5 }),
+      "Mobject.arrangeInGrid: rows must be a whole number >= 0; got the number 2.5",
     ],
     [
       () => cells.arrangeInGrid({ cols: -1 }),

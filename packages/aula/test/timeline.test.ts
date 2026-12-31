@@ -185,9 +185,16 @@ test("a say keeps the written text, and its parts have the readings", async () =
 
 test("a lead below 0 or not a number is an error at its paragraph", async () => {
   await using _run = await videoRun(await pageEngine());
-  for (const lead of [-0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
+  const wrong: [lead: number, message: string][] = [
+    [-0.1, "a number of 0 or more"],
+    [Number.NaN, "a finite number; got the number NaN"],
+    [Number.POSITIVE_INFINITY, "a finite number; got the number Infinity"],
+  ];
+  for (const [lead, message] of wrong) {
     const first = async () => await failure(() => [paragraph({}, { lead }), say`A square.`, show`it holds``25%`]);
-    expect(await first()).toMatch(/^timeline\.test\.ts:\d+: paragraph: lead must be a number of 0 or more$/);
+    const text = await first();
+    expect(text).toMatch(/^timeline\.test\.ts:\d+: paragraph: lead must be /);
+    expect(text.endsWith(message)).toBe(true);
   }
 });
 

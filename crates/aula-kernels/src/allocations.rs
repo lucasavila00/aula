@@ -2,7 +2,7 @@
 //! same time. The benchmark `aula-bench` shows the counts, and the tests of other crates use them to show that a hot
 //! path does not allocate.
 
-// The counter wraps the system allocator: the only unsafe code of the workspace.
+// The counter wraps the system allocator.
 #![allow(unsafe_code)]
 
 use std::alloc::{GlobalAlloc, Layout, System};

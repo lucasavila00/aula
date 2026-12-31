@@ -17,7 +17,7 @@ use aula_media::Clip;
 use crate::chapters::Failed;
 use crate::command::{Command, CommandName};
 use crate::host::{Args, Failure, Return, Scope, answer, arguments, is_there, read, settled, text};
-use crate::load::{FileId, Graph, Package, Reach, TREE};
+use crate::load::{FileId, Graph, Reach, TREE};
 use crate::modules;
 use crate::run::{State, string};
 use crate::types::questions;
@@ -83,7 +83,7 @@ impl Project {
         };
         let of_code = code.as_ref().map(|(path, _)| path.clone());
         let written_code = code.as_ref().map(|(path, text)| (&**path, text.clone()));
-        let graph = Graph::new(files, Path::new(folder), written_code, provided);
+        let graph = Graph::new(files, &cwd, folder, written_code, provided);
         let listed = |path: &str| graph.listed(path).map(|id| id.to_string());
         let declared = declared(&cwd, folder, written.as_deref(), listed, random, cloud)?;
         let local_ids = match command.name {
@@ -150,19 +150,6 @@ impl Project {
         Ok(files.into_iter().collect())
     }
 
-    /// The name of the file `id` in the messages: its path from the working directory, or `node_modules/<name>/…` for a file
-    /// of a package. `None`: it is a file of aula.
-    pub fn name(&self, id: &str) -> Option<String> {
-        if let Some(Package { name, folder }) = self.graph.package(id) {
-            let path = resolve(&self.graph.folder().to_string_lossy(), id);
-            let inside = relative(&folder.to_string_lossy(), &path);
-            return (!name.starts_with("@beff/aula"))
-                .then(|| format!("node_modules/{name}/{inside}"));
-        }
-        let is_file = !id.is_empty() && !id.starts_with('/') && !id.contains(":/");
-        is_file.then(|| relative(&self.cwd, &resolve(&self.declared.folder, id)))
-    }
-
     /// The file of the picture, the clip or the font `id`, that of an asset or of a timeline.
     pub fn media(&self, id: &str) -> Result<FileId, Failure> {
         self.graph.media(id).ok_or_else(|| format!("no import names the file {id}").into())
@@ -171,17 +158,7 @@ impl Project {
     /// The name of the file `id` of an `embed`, and what the file is.
     fn probed(&self, id: &str) -> Result<(String, Result<Clip, String>), Failure> {
         let clip = self.graph.clip(&self.media(id)?)?;
-        Ok((self.name(id).unwrap_or_else(|| id.to_owned()), clip))
-    }
-
-    /// `problem` with the name of its file.
-    pub fn named(&self, mut problem: Diagnostic) -> Diagnostic {
-        if let Some(at) = &mut problem.location
-            && let Some(name) = self.name(&at.file)
-        {
-            at.file = name;
-        }
-        problem
+        Ok((self.graph.name(id).unwrap_or_else(|| id.to_owned()), clip))
     }
 }
 
@@ -322,7 +299,7 @@ fn load(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
 fn name(scope: Scope<'_, '_, '_>, args: Args<'_>, mut given: Return<'_>) {
     let Some(path) = text(scope, &args, 0) else { return };
     let Some(project) = opened(scope) else { return };
-    match project.name(&path) {
+    match project.graph.name(&path) {
         Some(name) => given.set(string(scope, &name).into()),
         None => given.set_null(),
     }

@@ -5,11 +5,10 @@
 //! native code: it uses the AVX2 and FMA instructions of an x86-64 CPU that has them, or the NEON instructions of
 //! each arm64 CPU. It adds in another order, so its last bits are different.
 
-use std::cell::Cell;
-
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     /// The kernels of this thread are the portable ones.
-    static PORTABLE: Cell<bool> = const { Cell::new(false) };
+    static PORTABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether the kernels of this thread are the wide ones.
@@ -22,10 +21,13 @@ pub fn is_wide() -> bool {
     let has = true;
     #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     let has = false;
-    has && !PORTABLE.get()
+    #[cfg(any(test, feature = "test-support"))]
+    let has = has && !PORTABLE.get();
+    has
 }
 
-/// Does `work` with the portable kernels, which give the bytes of WebAssembly. For tests.
+/// Does `work` with the portable kernels, which give the bytes of WebAssembly.
+#[cfg(any(test, feature = "test-support"))]
 pub fn portable<T>(work: impl FnOnce() -> T) -> T {
     /// Sets the value from before, also after a panic.
     struct Before(bool);

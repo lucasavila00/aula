@@ -4,9 +4,8 @@ use std::env::consts::{ARCH, OS};
 use std::fmt::Display;
 
 use aula_check::project_rules::paths::relative;
-use aula_check::project_rules::project::RunVideo;
+use aula_check::project_rules::project::{FilePlace, RunVideo};
 use aula_contract::NarrationLanguage;
-use aula_diagnostic::Location;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -34,7 +33,7 @@ pub struct AnswerKey<'a, I> {
     /// The number of the chapter: none for a node on the video. Then how many the video has.
     chapter: (Option<u32>, usize),
     /// The title of the video with its place in `aula.json`, for the title card.
-    title: Option<(&'a str, &'a Location)>,
+    title: Option<(&'a str, &'a FilePlace)>,
     /// The modules that the work starts from, the first theme first. A later theme wins.
     modules: Vec<String>,
     /// Each file that they reach, in the order of the paths.

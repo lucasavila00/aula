@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use aula_check::project::project_facts;
-use aula_check::project_rules::paths::{relative, resolve};
+use aula_check::project_rules::paths::resolve;
 use aula_check::project_rules::project::RunVideo;
 use aula_check::run::{CheckEnd, Report};
 use aula_check::snapshot::snapshot_video;
@@ -269,13 +269,9 @@ impl Checking {
         Ok(Selected { local_ids, videos, failed })
     }
 
-    /// The place of the video `listed` in `aula.json`, with the name of the file.
+    /// The place of the video `listed` in `aula.json`.
     fn place_of(&self, listed: &ListedVideo) -> Result<Location, Failed> {
-        let mut place = self.project.video(&listed.local_id)?.place.clone();
-        if let Some(name) = self.project.name(&place.file) {
-            place.file = name;
-        }
-        Ok(place)
+        Ok(self.project.graph.place(&self.project.video(&listed.local_id)?.place))
     }
 
     /// Loads the videos of `selected` whose themes load, with only `chapters` when it has some, and checks their voices.
@@ -395,19 +391,6 @@ impl Checking {
         Ok(Report::of_video(self.types().await?, model).timeline(command.json))
     }
 
-    /// The findings of `thumbnail`, with files from the folder of `aula.json`.
-    fn of_thumbnail(&self, thumbnail: &Thumbnail) -> Vec<Diagnostic> {
-        let Project { cwd, declared, .. } = &*self.project;
-        let named = |mut one: Diagnostic| {
-            if let Some(at) = &mut one.location {
-                at.file = relative(&declared.folder, &resolve(cwd, &at.file));
-            }
-            one
-        };
-        let found = thumbnail.as_ref().err().cloned().unwrap_or_default();
-        found.into_iter().map(named).collect()
-    }
-
     /// The files of the project. A folder with an `aula.json` of its own is of another one.
     fn files(&self) -> Result<Vec<String>, Failure> {
         let is_project = |folder: &Path| is_there(&*self.files, &folder.join("aula.json"));
@@ -514,7 +497,7 @@ impl Checking {
                 let (scene, coming) = (thumbnail.clone(), thumbnail);
                 let parts = async {
                     let Some(thumbnail) = &coming else { return Ok(vec![]) };
-                    Ok(self.of_thumbnail(&*thumbnail.get().await?))
+                    Ok((*thumbnail.get().await?).as_ref().err().cloned().unwrap_or_default())
                 };
                 let known = |text: &Arc<VideoText>, script: &Script| {
                     let Some(((listed, loaded), to)) = listed.zip(kept).zip(to) else { return };

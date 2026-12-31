@@ -16,7 +16,7 @@ use aula_script::sentences::{Sentence, cue_sentences};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
 use aula_timing::text::written;
-use aula_voice_tts::tokens;
+use aula_voice_tts::tokens::{self, Tokens};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use ts_rs::TS;
@@ -314,7 +314,7 @@ impl Read {
                 Err(error) => Some(error),
                 Ok(reading) => {
                     guesses.extend(reading.guesses);
-                    speech::over_limit(&text, &tokens::keep_vocab(&reading.phonemes).0)
+                    speech::over_limit(&text, &Tokens::of(&reading.phonemes).phonemes)
                 }
             };
             problems.extend(problem.map(|problem| problem.at_opt(self.place_of(start))));

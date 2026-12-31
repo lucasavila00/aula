@@ -4,7 +4,9 @@
 // WIT gets it too. The same place finds the trap that stops the engine.
 import { AulaError, isDiagnostic, Problems } from "./errors.ts";
 import { type EngineHost, isFullStack } from "./host.ts";
-import type { Diagnostic } from "./generated/interfaces/aula-engine-types.js";
+import { NUMBER_ARGUMENTS } from "./generated/number-arguments.ts";
+import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
+import { numberCheck } from "./number-gate.ts";
 
 /** True for a WIT `result` error that is a list of diagnostics. */
 function isDiagnosticList(value: unknown): value is Diagnostic[] {
@@ -24,7 +26,7 @@ declare const WebAssembly: {
 const BUG = "an engine bug, not a chapter error: report it with the chapter line";
 
 /** An error diagnostic with no place. */
-const diagnostic = (code: string, message: string, hint: string): Diagnostic => ({
+const diagnostic = (code: string, message: string, hint?: string | null | undefined): Diagnostic => ({
   severity: "error",
   code,
   message,
@@ -132,8 +134,9 @@ export class EngineStop {
  * Problems. A trap goes to `stop`, and that call and each later one throw its error. The error of a callback that
  * `host` kept is a CallbackError of the call that the chapter made. A function of an
  * interface is wrapped in a new object; the methods and the static functions of a resource are wrapped
- * in its class, which is this instance's own, and its constructor in a Proxy of the class. Any other
- * throw goes up as it is. */
+ * in its class, which is this instance's own, and its constructor in a Proxy of the class. A number that the
+ * engine cannot take is a diagnostic of the call, which then does not enter the engine (number-gate.ts). Any
+ * other throw goes up as it is. */
 export function diagnosticErrors(
   thrown: WeakSet<AulaError>,
   stop: EngineStop,
@@ -157,9 +160,27 @@ export function diagnosticErrors(
     if (isDiagnosticList(error)) throw new Problems(error);
     throw error;
   };
-  const wrapped = (call: Function) =>
-    function (this: unknown, ...args: unknown[]): unknown {
+  /** The function that refuses arguments with a number that is wrong for the function `name` of the engine. It makes
+   * its check at the first call: a chapter calls few of the functions. */
+  const refusal = (name: string): ((args: readonly unknown[]) => void) | null | undefined => {
+    const numbers = NUMBER_ARGUMENTS[name];
+    if (numbers == null) return undefined;
+    let find: ReturnType<typeof numberCheck> | null | undefined;
+    return (args) => {
+      find ??= numberCheck(numbers);
+      const wrong = find(args);
+      if (wrong == null) return;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the table has the argument with the type `location`
+      const location = numbers.place == null ? undefined : (args[numbers.place] as Location);
+      fail({ ...diagnostic("bad-argument", wrong), location });
+    };
+  };
+  /** `call`, the function `name` of the engine. */
+  const wrapped = (name: string, call: Function) => {
+    const refuse = refusal(name);
+    return function (this: unknown, ...args: unknown[]): unknown {
       check();
+      refuse?.(args);
       let value: unknown;
       try {
         value = Reflect.apply(call, this, args);
@@ -169,25 +190,31 @@ export function diagnosticErrors(
       check();
       return value;
     };
-  /** A resource class with its constructor wrapped. */
-  const constructed: ProxyHandler<Function> = {
-    construct: (target, args): object => {
-      check();
-      let made: object;
-      try {
-        made = Reflect.construct(target, args);
-      } catch (error: unknown) {
-        return fail(error);
-      }
-      check();
-      return made;
-    },
   };
-  const wrapOwn = (target: object): void => {
+  /** A resource class with its constructor wrapped. */
+  const constructed = (name: string): ProxyHandler<Function> => {
+    const refuse = refusal(`${name}.constructor`);
+    return {
+      construct: (target, args): object => {
+        check();
+        refuse?.(args);
+        let made: object;
+        try {
+          made = Reflect.construct(target, args);
+        } catch (error: unknown) {
+          return fail(error);
+        }
+        check();
+        return made;
+      },
+    };
+  };
+  /** Wraps the functions of `target`, which is a part of the class `name`. */
+  const wrapOwn = (name: string, target: object): void => {
     for (const key of Object.getOwnPropertyNames(target)) {
       const value: unknown = Reflect.get(target, key);
       if (key !== "constructor" && typeof value === "function" && !isResource(value)) {
-        Reflect.set(target, key, wrapped(value));
+        Reflect.set(target, key, wrapped(`${name}.${key}`, value));
       }
     }
   };
@@ -196,10 +223,10 @@ export function diagnosticErrors(
     for (const [key, value] of Object.entries(exports)) {
       if (typeof value !== "function") out[key] = value;
       else if (isResource(value)) {
-        wrapOwn(value.prototype);
-        wrapOwn(value);
-        out[key] = new Proxy(value, constructed);
-      } else out[key] = wrapped(value);
+        wrapOwn(key, value.prototype);
+        wrapOwn(key, value);
+        out[key] = new Proxy(value, constructed(key));
+      } else out[key] = wrapped(key, value);
     }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same keys, each call wrapped with its own signature
     return out as T;

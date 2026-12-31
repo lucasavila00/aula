@@ -26,8 +26,10 @@ fn ends([x, y]: Place) -> [Place; 2] {
     if x % 2 == 1 { [[x - 1, y], [x + 1, y]] } else { [[x, y - 1], [x, y + 1]] }
 }
 
-/// True when the function is 0 between two places with the values `a` and `b`. NaN has no side.
-fn crosses(a: f64, b: f64) -> bool {
+/// True when the function is 0 between two places with the values `a` and `b`. A place with no value has
+/// no side.
+fn crosses(a: Option<f64>, b: Option<f64>) -> bool {
+    let (Some(a), Some(b)) = (a, b) else { return false };
     (a > 0.0 && b <= 0.0) || (b > 0.0 && a <= 0.0)
 }
 
@@ -38,12 +40,12 @@ pub fn implicit_curves(
     max_quads: Count,
     (x0, x1): (f64, f64),
     (y0, y1): (f64, f64),
-    mut f: impl FnMut(P) -> f64,
+    mut f: impl FnMut(P) -> Option<f64>,
 ) -> Vec<Vec<P>> {
     let side = 2f64.powf(min_depth).min((max_quads.get() as f64).sqrt()).max(2.0) as usize;
     let last = side * COARSE;
     let point = |[x, y]: P| [x0 + (x1 - x0) * x / last as f64, y0 + (y1 - y0) * y / last as f64];
-    let mut known: HashMap<Place, f64> = HashMap::new();
+    let mut known: HashMap<Place, Option<f64>> = HashMap::new();
     let mut value =
         |place: Place| *known.entry(place).or_insert_with(|| f(point(place.map(|k| k as f64))));
 
@@ -84,7 +86,7 @@ pub fn implicit_curves(
         let pairs = match crossed[..] {
             [a, b] => vec![(a, b)],
             // The centre is on the side of the corners that it joins.
-            [a, b, c, d] if (value([x, y]) > 0.0) == (value([x - 1, y - 1]) > 0.0) => {
+            [a, b, c, d] if (value([x, y]) > Some(0.0)) == (value([x - 1, y - 1]) > Some(0.0)) => {
                 vec![(a, b), (c, d)]
             }
             [a, b, c, d] => vec![(d, a), (b, c)],
@@ -100,9 +102,9 @@ pub fn implicit_curves(
 
     let mut zero = |edge: Place| -> P {
         let [a, b] = ends(edge);
-        let (va, vb) = (value(a), value(b));
-        let share = va / (va - vb);
-        let share = if share.is_finite() { share } else { 0.5 };
+        // The difference of two large values can be infinite: the middle of the edge is then the place.
+        let share = value(a).zip(value(b)).map(|(va, vb)| va / (va - vb));
+        let share = share.filter(|share| share.is_finite()).unwrap_or(0.5);
         a.map(|k| k as f64).lerp(b.map(|k| k as f64), share)
     };
     seen.clear();
@@ -193,8 +195,10 @@ pub fn implicit_function_points(curves: &[Vec<P>], smooth: bool) -> Vec<P> {
 mod tests {
     use super::*;
 
-    fn curves(f: impl FnMut(P) -> f64) -> Vec<Vec<P>> {
-        implicit_curves(5.0, Count::fixed::<1500>(), (-3.0, 3.0), (-2.0, 2.0), f)
+    fn curves(mut f: impl FnMut(P) -> f64) -> Vec<Vec<P>> {
+        implicit_curves(5.0, Count::fixed::<1500>(), (-3.0, 3.0), (-2.0, 2.0), |p| {
+            Some(f(p)).filter(|v| v.is_finite())
+        })
     }
 
     #[test]

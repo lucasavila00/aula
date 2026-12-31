@@ -8,7 +8,8 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-# The allocator that counts (`allocations`): the tests of a hot path and the benchmark turn this on.
+# The allocator that counts (`allocations`) and the choice of the portable kernels (`portable`): tests and the benchmark
+# turn this on.
 test-support = []
 
 [dependencies]

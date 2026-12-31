@@ -254,49 +254,6 @@ impl Default for Scratch {
 }
 
 impl Scratch {
-    /// The bytes it holds.
-    pub fn bytes(&self) -> usize {
-        let floats = self.embed.capacity()
-            + self.hidden.capacity()
-            + self.reading.capacity()
-            + self.meaning.floats()
-            + self.logits.capacity()
-            + self.features.capacity()
-            + self.frames.capacity()
-            + self.prosody_hidden.capacity()
-            + self.pitch_states.capacity()
-            + self.prosody.capacity()
-            + self.condition.capacity()
-            + self.levels.capacity()
-            + self.level_out.capacity()
-            + self.acoustic.capacity()
-            + self.fft_work.capacity()
-            + self.segment.capacity()
-            + self.spectrum.capacity()
-            + self.wave.capacity()
-            + self.envelope.capacity()
-            + self.head_input.capacity()
-            + self.head_x.capacity()
-            + self.head_y.capacity()
-            + self.head_inner.capacity()
-            + self.head_update.capacity()
-            + self.head_out.capacity()
-            + self.noise.capacity()
-            + self.source_wave.capacity()
-            + self.pulse_wave.capacity()
-            + self.pulses.capacity()
-            + self.source_features.capacity()
-            + self.source_phasor.capacity()
-            + self.complex.capacity()
-            + self.columns.capacity()
-            + self.zeros.capacity();
-        4 * (floats
-            + self.stack.floats()
-            + self.flow.floats()
-            + self.owner.capacity()
-            + self.duration_out.capacity())
-    }
-
     /// Sizes the buffers of a call of `tokens` tokens, with outputs of at most `widest` columns. A call that is not longer than the ones before allocates nothing.
     pub fn grow_tokens(&mut self, tokens: usize, widest: usize) {
         if tokens > self.duration_out.len() {
@@ -352,10 +309,10 @@ pub struct Model {
     plan: Plan,
     /// The window of the head, for its two transforms.
     window: Vec<f32>,
-    /// The inverse DFT as a matrix [2 × bins, FFT] (only in the parity build).
+    /// The inverse DFT as a matrix [2 × bins, FFT] (only in a test: `Model::set_parity`).
     basis: Option<Vec<f32>>,
     /// The forward DFT of the source's bins below INPUT_BAND_FROM, as the graph builds it: for each
-    /// such bin, its cos row, then its -sin row, in groups of ROWS rows: [group, FFT, ROWS] (both builds).
+    /// such bin, its cos row, then its -sin row, in groups of ROWS rows: [group, FFT, ROWS].
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
@@ -378,6 +335,7 @@ fn angle_step(rate: Rate) -> f32 {
 /// The inverse DFT as the graph builds it: rows k < bins are W[k] cos(angle), rows bins + k
 /// are -W[k] sin(angle), angle = ((k n) mod FFT) * float32(2 pi / FFT); W = 1 / FFT for the first and
 /// the last bin, 2 / FFT for the others.
+#[cfg(test)]
 fn student_basis(rate: Rate) -> Vec<f32> {
     let (fft, bins, step) = (rate.fft(), rate.bins(), angle_step(rate));
     let mut basis = vec![0.0f32; 2 * bins * fft];
@@ -577,7 +535,7 @@ fn time_noise(n: i64) -> f32 {
 }
 
 impl Model {
-    /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
+    /// A model from checked weights, with the FFT.
     pub fn new(w: Weights) -> Model {
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
@@ -631,20 +589,9 @@ impl Model {
     }
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
+    #[cfg(test)]
     pub fn set_parity(&mut self, parity: bool) {
         self.basis = parity.then(|| student_basis(self.rate));
-    }
-
-    /// The weight file's tensors and the work space, in bytes.
-    pub fn weight_bytes(&self) -> usize {
-        4 * (self.t.iter().map(|v| v.len()).sum::<usize>()
-            + self.lengths.floats()
-            + self.pitch.floats()
-            + self.embed.len()
-            + self.basis.as_ref().map_or(0, |b| b.len())
-            + self.forward.len()
-            + self.window.len()
-            + self.seeded_phases.len())
     }
 
     /// Whether the voice has a language model.
@@ -820,7 +767,7 @@ impl Model {
             total,
             3,
             &t[l.projection],
-            &t[l.projection + 1],
+            Some(&t[l.projection + 1]),
             CHANNELS,
             prosody_hidden,
             true,
@@ -854,7 +801,7 @@ impl Model {
         let (l, t, total) = (&self.l, &self.t, owner.len());
         let x = take(x, total * CHANNELS);
         let (weight, bias) = (&t[l.frame_voices + 1], &t[l.frame_voices + 2]);
-        linear(features, total, 3, weight, bias, CHANNELS, x, false, &mut work.gemm);
+        linear(features, total, 3, weight, Some(bias), CHANNELS, x, false, &mut work.gemm);
         let voices = &t[l.frame_voices][..CHANNELS];
         for (row, &token) in x.as_chunks_mut::<CHANNELS>().0.iter_mut().zip(owner) {
             let h = &states[token as usize * CHANNELS..][..CHANNELS];
@@ -899,7 +846,7 @@ impl Model {
             frames,
             3 * bins,
             &t[last + 4],
-            &t[last + 5],
+            Some(&t[last + 5]),
             HEAD,
             x,
             true,
@@ -909,7 +856,7 @@ impl Model {
         let (levels, bands) = (&s.levels[..], self.parts.high_levels);
         if bands > 0 {
             let w = &t[last + 6];
-            gemm(levels, frames, bands, w, HEAD, &[bands], None, true, x, &mut s.stack.gemm);
+            linear(levels, frames, bands, w, None, HEAD, x, true, &mut s.stack.gemm);
         }
         layer_norm(x, frames, HEAD, &t[first + 2], &t[first + 3]);
         let y = take(&mut s.head_y, frames * HEAD);
@@ -919,9 +866,19 @@ impl Model {
             let w = &t[first + 4 + b * HEAD_BLOCK..first + 4 + (b + 1) * HEAD_BLOCK];
             depthwise::<HEAD_KERNEL, _>(x, frames, HEAD, &w[0], &w[1], y, &mut s.zeros);
             layer_norm(y, frames, HEAD, &w[2], &w[3]);
-            linear(y, frames, HEAD, &w[4], &w[5], INNER, inner, false, &mut s.stack.gemm);
+            linear(y, frames, HEAD, &w[4], Some(&w[5]), INNER, inner, false, &mut s.stack.gemm);
             gelu(inner);
-            linear(inner, frames, INNER, &w[6], &w[7], HEAD, update, false, &mut s.stack.gemm);
+            linear(
+                inner,
+                frames,
+                INNER,
+                &w[6],
+                Some(&w[7]),
+                HEAD,
+                update,
+                false,
+                &mut s.stack.gemm,
+            );
             for (xr, ur) in x.as_chunks_mut::<HEAD>().0.iter_mut().zip(update.as_chunks::<HEAD>().0)
             {
                 for c in 0..HEAD {
@@ -936,7 +893,7 @@ impl Model {
             frames,
             HEAD,
             &t[last + 2],
-            &t[last + 3],
+            Some(&t[last + 3]),
             3 * bins,
             out,
             false,
@@ -947,13 +904,13 @@ impl Model {
             let (first, columns) = (last + if bands > 0 { 8 } else { 6 }, 2 * bins);
             let out = take(&mut s.pulses, frames * columns);
             let (weight, bias) = (&t[first], &t[first + 1]);
-            linear(x, frames, HEAD, weight, bias, columns, out, false, &mut s.stack.gemm);
+            linear(x, frames, HEAD, weight, Some(bias), columns, out, false, &mut s.stack.gemm);
         }
         // The straight way of the levels to the log magnitudes: level_out, with no bias.
         if bands > 0 {
             let add = take(&mut s.level_out, frames * bins);
             let w = &t[last + 7];
-            gemm(levels, frames, bands, w, bins, &[bands], None, false, add, &mut s.stack.gemm);
+            linear(levels, frames, bands, w, None, bins, add, false, &mut s.stack.gemm);
             let rows = out.chunks_exact_mut(3 * bins);
             for (row, add) in rows.zip(add.chunks_exact(bins)) {
                 for (magnitude, add) in row.iter_mut().zip(add) {
@@ -967,6 +924,7 @@ impl Model {
 
     /// What the head says for each bin in a call of `audio` with this many frames: for each frame, the
     /// log magnitude, the phase and the log magnitude of the aperiodic part of each bin.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn trunk<'a>(&self, frames: usize, s: &'a Scratch) -> &'a [f32] {
         &s.head_out[..frames * 3 * self.rate.bins()]
     }
@@ -1000,7 +958,7 @@ impl Model {
                     if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
                 s.segment[n] = sample * w;
             }
-            // Float64 matmul as the graph (export.SourceGraph), in both builds: with the soft edge,
+            // Float64 matmul as the graph (export.SourceGraph): with the soft edge,
             // the weak bins near its end have a phase that an FFT in float32 moves too far.
             forward(&self.forward, &s.segment[..fft], &mut s.spectrum);
             for k in 0..bins {

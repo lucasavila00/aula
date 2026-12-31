@@ -706,7 +706,8 @@ export function ArcPolygon(...args: (Points | ArcPolygonOptions)[]): ArcPolygonM
     wrong("ArcPolygon", `arcConfig has ${String(configs.length)} entries for ${String(n)} vertices`);
   }
   const arcs = vs.map((v, k) => {
-    const c: ArcBetweenPointsOptions = configs?.[k] ?? single ?? (radius ? { radius } : { angle });
+    const c: ArcBetweenPointsOptions =
+      configs?.[k] ?? single ?? (radius == null || radius === 0 ? { angle } : { radius });
     return ArcBetweenPoints(v, vs[(k + 1) % n] ?? v, c);
   });
   const m = new ArcPolygonMobject(pathNode(arcs.flatMap((a) => a.getPoints())));
@@ -1351,8 +1352,8 @@ export function ConvexHull(
 
 /** A margin: one number, or `[x, y]`. */
 export type Buff = number | readonly [number, number];
-function buffPoint(buff: Buff): Point {
-  return typeof buff === "number" ? [buff, buff] : [buff[0], buff[1]];
+function buffPoint(buff: Buff | null | undefined): Point | null | undefined {
+  return buff == null ? undefined : typeof buff === "number" ? [buff, buff] : [buff[0], buff[1]];
 }
 
 /** A box around one or more mobjects (Manim `SurroundingRectangle`): `SurroundingRectangle(a, b, opts)`. */
@@ -1364,9 +1365,8 @@ export function SurroundingRectangle(
     StyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
   const { color, buff, cornerRadius, ...style } = o ?? {};
-  const first = ms[0] ?? wrong("SurroundingRectangle", "give at least one Mobject");
-  const m = new PolygramMobject(engine().surroundingRectangle(raw(first), color, 0));
-  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? SMALL_BUFF), cornerRadius ?? 0));
+  if (ms.length === 0) wrong("SurroundingRectangle", "give at least one Mobject");
+  const m = new PolygramMobject(engine().surroundingRectangle(ms.map(raw), color, buffPoint(buff), cornerRadius));
   return styled(m, style);
 }
 
@@ -1411,9 +1411,10 @@ export function BackgroundRectangle(
     StyleOptions & { buff?: Buff | null | undefined; cornerRadius?: number | null | undefined }
   >(args);
   const { color, fillOpacity, buff, cornerRadius, ...style } = o ?? {};
-  const first = ms[0] ?? wrong("BackgroundRectangle", "give at least one Mobject");
-  const m = new BackgroundRectangleMobject(engine().backgroundRectangle(raw(first), color, fillOpacity, 0));
-  m.setPoints(engine().boxAround(ms.map(raw), buffPoint(buff ?? 0), cornerRadius ?? 0));
+  if (ms.length === 0) wrong("BackgroundRectangle", "give at least one Mobject");
+  const m = new BackgroundRectangleMobject(
+    engine().backgroundRectangle(ms.map(raw), color, fillOpacity, buffPoint(buff), cornerRadius),
+  );
   m.originalFillOpacity = m.getFillOpacity();
   styled(m, style);
   return m;
@@ -1670,7 +1671,7 @@ function samplePaths(
   const lines: Point[][] = [];
   for (let i = 0; i + 1 < edges.length; i += 2) {
     const [t1, t2] = [edges[i] ?? min, edges[i + 1] ?? max];
-    const ts = [...engine().arange(call, param, t1, t2, step), t2];
+    const ts = [...engine().arange(call, param, [t1, t2, step]), t2];
     lines.push(ts.map((t) => f(scale(t))));
   }
   return useSmoothing ? smoothPaths(lines) : lines.flatMap(corners);

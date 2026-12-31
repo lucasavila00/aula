@@ -13,7 +13,7 @@ import { pageEngine } from "aula-engine/test";
 const tested = await pageEngine();
 
 /** What the texts of the slides take from a video with the default theme. */
-const plain = { theme: m.theme, language: "en", place: { file: "aula.json", line: 1, col: 1 } } as const;
+const plain = { theme: m.theme, language: "en", place: { id: "aula.json", line: 1, col: 1 } } as const;
 
 /** The header of the scene `scene`, read by the sampler. */
 async function infoOf(scene: SceneFile): Promise<SceneInfo> {

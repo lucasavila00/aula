@@ -21,7 +21,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use aula_check::project_rules::modules::is_code_file;
-use aula_diagnostic::{Diagnostic, Location, Severity};
+use aula_diagnostic::{Diagnostic, Severity};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -203,7 +203,7 @@ impl Check {
             self.ask("releaseModuleResolver", &json!({ "resolver": program.resolver }))?;
         // Each file has its findings together, in the order of its lines.
         found.sort_by(|a, b| a.location.cmp(&b.location));
-        Ok(found.into_iter().map(|one| self.project.named(one)).collect())
+        Ok(found)
     }
 
     /// What the imports of the files `own` name: TypeScript finds only the packages of aula by itself. An import with an
@@ -302,7 +302,7 @@ impl Check {
             if is_no_error(file, &one) || wrong.any(|(start, end)| (*start..=*end).contains(&at)) {
                 continue;
             }
-            let place = Location::new(file.id.as_str(), at.0, at.1);
+            let place = self.project.graph.at(&file.id, at);
             let mut lines = Vec::new();
             one.message.add_to(&mut lines, 0);
             found.push(
