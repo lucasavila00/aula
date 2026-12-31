@@ -12,7 +12,6 @@ const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const data: TopBarProps["data"] = {
   org: "acme",
-  home: "/acme",
   up: { project: null, href: "/acme", level: null },
   draft: null,
   user: "alice@acme.test",

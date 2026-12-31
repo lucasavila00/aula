@@ -1309,7 +1309,7 @@ async fn only_an_admin_makes_a_project_public() {
     }
     let props = install.activity_of("ana", "all").await;
     let rows = props["activity"]["items"].as_array().unwrap();
-    let texts: Vec<_> = rows.iter().map(|row| row["text"].as_str().unwrap()).collect();
+    let texts: Vec<_> = rows.iter().map(text_of_action).collect();
     assert_eq!(
         texts,
         [
