@@ -9,8 +9,8 @@ use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    AddMemberErrors, InstallSettingsErrors, KnownEmails, NameErrors, RunLog, Shown, TextErrors,
-    Watched, write_components,
+    AddMemberErrors, EMBED_HEADERS, InstallSettingsErrors, KnownEmails, NameErrors, RunLog, Shown,
+    TextErrors, Watched, write_components,
 };
 
 /// The TypeScript file: the types, their parsers, and the declaration of the web app.
@@ -39,6 +39,11 @@ pub fn typescript() -> String {
     let roles = [Role::Reader, Role::Writer, Role::Admin, Role::Owner];
     let rights: BTreeMap<_, _> = roles.into_iter().map(|role| (role, role.rights())).collect();
     file.types.constant("ROLE_RIGHTS", "The rights of each role.", &rights);
+    file.types.constant(
+        "EMBED_HEADERS",
+        "The headers of the embed page, each with its name and its value.",
+        &EMBED_HEADERS,
+    );
     let checked: String =
         file.checked.iter().fold(String::new(), |all, name| all + &format!("  {name}: {name};\n"));
     format!(

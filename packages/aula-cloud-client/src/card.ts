@@ -11,7 +11,7 @@
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
 // tool or answer for the host. It can send
 // only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
-// card that opens. When the person pressed the write button, the card opens its text box, and sends the text to
+// card that opens. When the frame does not say that the player started, the card shows an error. When the person pressed the write button, the card opens its text box, and sends the text to
 // the chat as a message of the person. When the video paused, the card tells the agent the place.
 // The card itself loads no script of the app and puts none of its HTML in its own
 // document.
@@ -26,6 +26,7 @@ import {
 import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-contract";
 import { settled } from "aula-contract/either";
 
+import { timer } from "./timer.ts";
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
 import {
   CARD_REFUSED,
@@ -128,6 +129,7 @@ const actions: CardActions = {
     void app.openLink({ url: link }, NO_END);
   },
   play: playerFrame,
+  after: timer(window),
 };
 
 function render(result: ToolResult): void {

@@ -18,6 +18,7 @@
     "./page-texts": "./src/page-texts.ts",
     "./player-messages": "./src/player-messages.ts",
     "./card-view": "./src/card-view.ts",
+    "./timer": "./src/timer.ts",
     "./calendar": "./src/calendar.ts",
     "./ask-dialog": "./src/ask-dialog.tsx",
     "./form-dialog": "./src/form-dialog.tsx",

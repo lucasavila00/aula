@@ -36,6 +36,7 @@
 //! | --- | --- |
 //! | The types | Each type that the web app can get or send, with its comment |
 //! | The parsers | One for the props of each component, the path and the query of each page, the body of each action, the answer of `watch`, the lines of a log, and the errors of each form. Beff makes their code from the types. |
+//! | `EMBED_HEADERS` | The headers of the embed page: the web tests serve their embed page with them |
 //! | `INSTALL_SETTING_LABELS`, `ROLE_RIGHTS` | Two tables of `aula-cloud-rules`: the name of each setting, and the rights of each role |
 //! | `declaration` | The components, the pages and the actions, with their parsers. `cloudApp` of `aula-cloud-client` is made from it. |
 //!
@@ -84,6 +85,17 @@ pub use access::*;
 pub use paths::*;
 pub use routes::*;
 pub use typescript::typescript;
+
+/// The headers of the page of the route [`EMBED`], each with its name and its value.
+pub const EMBED_HEADERS: [(&str, &str); 2] = [
+    // Each site can show the page, and its sandbox gives it an opaque origin.
+    (
+        "content-security-policy",
+        "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *",
+    ),
+    // A site with cross-origin isolation can show it too.
+    ("cross-origin-resource-policy", "cross-origin"),
+];
 
 /// The types of the data, as the web app reads it.
 macro_rules! data {

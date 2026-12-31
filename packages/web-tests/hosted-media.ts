@@ -17,6 +17,7 @@ import {
   type VideoTimes,
 } from "aula-contract";
 
+import { EMBED_HEADERS } from "aula-cloud-client/contract";
 import { videosOf } from "./hosted-site.ts";
 import { partOf, fileHeaders, siteServer } from "./site-server.ts";
 import { GOLDEN_SITE, HOSTED_SITE } from "./sites.ts";
@@ -122,12 +123,15 @@ export function videoPicture(): string {
   return picture;
 }
 
-/** The page of a video with the start `start`, as aula-cloud writes it. */
-function videoPage(site: string, start: Start): string {
+/** The page `player` of a video with the start `start`, as aula-cloud writes it. */
+function videoPage(site: string, player: "full" | "lite", start: Start): string {
   const json = JSON.stringify(start).replaceAll("<", "\\u003c");
   const head = `<head><base href="/aula-npm/"><script id="${START_ID}" type="application/json">${json}</script>`;
-  return readFileSync(join(site, playerPagePath("full", site)), "utf8").replace("<head>", () => head);
+  return readFileSync(join(site, playerPagePath(player, site)), "utf8").replace("<head>", () => head);
 }
+
+/** The path of the embed page of the video on the server. */
+export const EMBED_PAGE = "embed";
 
 /** The server of the videos `ids` of the host `site`, as aula-cloud serves them to the web app at `app`. */
 const hostedServer = async (
@@ -142,6 +146,12 @@ const hostedServer = async (
   return siteServer(site, (path, response, request) => {
     // A video of a public project is below its link id, as `<org>/v/<link id>/<site>/` of aula-cloud: its page is at
     // `/key-<link id>/<video>/`, and its files are at `/key-<link id>/<name>`.
+    if (path === `/${EMBED_PAGE}`) {
+      const start = startOf(site, `http://${request.headers.host ?? ""}/${VIDEO}/`, VIDEO, app());
+      response.writeHead(200, { ...fileHeaders("index.html"), ...Object.fromEntries(EMBED_HEADERS) });
+      response.end(videoPage(site, "lite", { ...start, fills: true, page: app(), chapters: [] }));
+      return true;
+    }
     const [, key] = /^\/(key-[^/]+)\//.exec(path) ?? [];
     const root = key == null ? "/" : `/${key}/`;
     const [first = "", ...rest] = path.slice(root.length).split("/");
@@ -190,7 +200,7 @@ const hostedServer = async (
     }
     response.writeHead(200, mediaHeaders(file));
     if (view) {
-      response.end(videoPage(site, start()));
+      response.end(videoPage(site, "full", start()));
     } else response.end(readFileSync(file));
     return true;
   });

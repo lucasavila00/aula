@@ -42,6 +42,8 @@ export const storyCapabilities = Capabilities.create<CloudAppCapability>({
     keepSent: () => {},
     forget: () => {},
   },
+  // The frame of a story has no player that says that it started: the error never comes.
+  timer: () => () => {},
   // The toolbar of the Storybook sets the mode.
   appearance: {
     choice: () => "automatic",

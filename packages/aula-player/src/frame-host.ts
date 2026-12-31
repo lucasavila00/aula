@@ -1,7 +1,8 @@
 // The messages between a player in a frame and the page that shows it (docs/contracts/build-play.md).
 //
 // The handler of the events of the player (ADR 43) sends a message when a file did not load. That page
-// decides what to do. The player waits for no answer, and shows its error.
+// decides what to do. The player waits for no answer, and shows its error. The first message, `aula-started`, comes from the
+// inline script of the page (splash/markup.ts): these modules can load late.
 //
 // In a card where a person can write, the lite player has `card`: it shows the write button, and it says where a person
 // pressed it and where the video paused. In each card, the aula button asks the card to open the page of the full video.

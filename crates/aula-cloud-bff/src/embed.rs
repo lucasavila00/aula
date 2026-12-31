@@ -7,10 +7,10 @@
 //! directly. So a site that shows it gets no access to the cookies and the storage of the app. The sandbox lets
 //! the player open a link in a new window, with no sandbox there: its link to the page of the full video.
 
-use aula_cloud_contract::{EMBED, LinkFilePath, WATCH_FILE, WatchPath};
+use aula_cloud_contract::{EMBED, EMBED_HEADERS, LinkFilePath, WATCH_FILE, WatchPath};
 use aula_cloud_store::projects::Project;
 use aula_contract::Start;
-use axum::http::{HeaderName, HeaderValue, header};
+use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse as _, Response};
 use html_escape::encode_double_quoted_attribute;
 
@@ -21,20 +21,6 @@ use crate::server::Server;
 use crate::sites::Played;
 use crate::strangers::Opened;
 use aula_cloud_store::orgs::Org;
-
-const HEADERS: [(HeaderName, HeaderValue); 2] = [
-    (
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; frame-ancestors *",
-        ),
-    ),
-    // A site with cross-origin isolation can show it too.
-    (
-        HeaderName::from_static("cross-origin-resource-policy"),
-        HeaderValue::from_static("cross-origin"),
-    ),
-];
 
 /// The page of `link_id` in `org`, or `None` when it is closed.
 pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Response>, Failure> {
@@ -63,7 +49,11 @@ pub async fn page(server: &Server, org: &Org, link_id: &str) -> Result<Option<Re
     let lite = players::player(&server.store.bucket, &aula).await?.lite;
     let html = players::page(server, &aula, &lite, &start, Some(still)).await?;
     let mut answer = html.into_response();
-    put(&mut answer, HEADERS);
+    put(
+        &mut answer,
+        EMBED_HEADERS
+            .map(|(name, value)| (HeaderName::from_static(name), HeaderValue::from_static(value))),
+    );
     Ok(Some(answer))
 }
 

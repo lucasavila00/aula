@@ -529,3 +529,36 @@ test.describe("on a phone", () => {
     });
   }
 });
+
+test("the page of a video whose frame the browser refuses shows an error, and a player that starts late takes its place", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const frame = `${media.url}${VIDEO}/`;
+  const props = (): VideoProps => ({ ...videoTypical, playlist: null, frame });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [PAGE]: { component: "Video", props } },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.route(frame, (route) => route.fulfill({ headers: { "X-Frame-Options": "DENY" }, body: "" }));
+  await page.goto(new URL(PAGE, server.url).href);
+  const error = page.locator("main").getByRole("alert");
+  await expect(page.locator("main iframe")).toBeVisible();
+  await expect(error).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expect(error).toHaveText("The video did not start. Load the page again.");
+  await page.unroute(frame);
+  await page.locator("main iframe").evaluate((element: HTMLIFrameElement, src) => {
+    element.src = src;
+  }, frame);
+  await expect(error).toHaveCount(0);
+  await expect(page.frameLocator("main iframe").locator("main")).toBeAttached({ timeout: 10_000 });
+});

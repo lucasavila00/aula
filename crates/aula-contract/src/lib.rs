@@ -909,6 +909,9 @@ pub enum Writing {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum PlayerMessage {
+    /// The HTML of the player runs: the browser did not refuse the frame. The player sends it before it loads a script or the
+    /// video.
+    AulaStarted,
     /// A file of the player or of the video did not load.
     AulaFileMissing {
         /// The name of the file, with no folder: its URL can have a token.

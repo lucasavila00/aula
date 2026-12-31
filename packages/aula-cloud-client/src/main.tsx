@@ -16,6 +16,7 @@ import { pages } from "./pages.tsx";
 import { playerFrame, playerMessage, sendMode } from "./player-messages.ts";
 import { appRoot } from "./root.tsx";
 import { texts } from "./texts.ts";
+import { timer } from "./timer.ts";
 import { namesOf, withQuery } from "./use-list-search.ts";
 
 /** The version of aula: vite.config.ts defines it. */
@@ -32,6 +33,7 @@ const capabilities = Capabilities.create<CloudAppCapability>({
   appearance: appearance(window),
   texts: texts(window.localStorage, () => window.Date.now()),
   calendar: calendar(window, () => window.Date.now(), Intl.DateTimeFormat().resolvedOptions().timeZone),
+  timer: timer(window),
 });
 
 // The one handler of the page (AGENTS.md, "Errors"): an error that no code handled, in a page

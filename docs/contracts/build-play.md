@@ -282,6 +282,7 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 
 | Message | From | To | It says |
 | --- | --- | --- | --- |
+| `aula-started` | Each player | Its page | The HTML of the player runs: the browser did not refuse the frame. It is the first message, and the player sends it before it loads a script or the video. |
 | `aula-file-missing` | Each player | Its page | A file did not load. The player shows its error by itself. |
 | `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
@@ -297,14 +298,15 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
 - **Only the text scrolls in the Article and the Markdown.** The page then gives the frame all its height below the top bar, and hides what is below the frame. In the other views, the start of that is in the window.
-- With no `takes`, the lite player sends only `aula-file-missing`, and `aula-open` in a card. It sends nothing when its entry script is the missing file.
+- **A frame that shows nothing.** A browser that refuses a frame shows an empty box, and not each browser tells the page. So the web app and the card show an error when `aula-started` does not come in 10 seconds. The frame stays below the error, and the player takes its place when the message comes later.
+- With no `takes`, the lite player sends only `aula-started`, `aula-file-missing`, and `aula-open` in a card. It sends only `aula-started` when its entry script is the missing file.
 - With no `chapters` in its start, the lite player listens to no message.
 - With no `aula-playlist`, the player shows no other video: no list, and nothing at the end of the video. The lite player gets no such message.
 - **A message has the paragraph and no time** ([ADR 57](../adr/57-a-link-has-a-paragraph-not-a-time.md)). The page knows the times from `starts` and the last `aula-narrator`.
 
 | Sender | The target origin | What the receiver checks |
 | --- | --- | --- |
-| The full player | The app origin | `event.source` is the window of the frame, and `event.origin` is the origin of its URL. |
+| The full player | The app origin. For `aula-started`, `*`: the message has no secret. | `event.source` is the window of the frame, and `event.origin` is the origin of its URL. |
 | The lite player | `*`: the player cannot know the origin of the card. The message has no secret. | `event.source` is the window of the frame that the card shows now. The origin is opaque. |
 | The page of another site | `*`: the origin of the embed page is opaque. | `event.source` is the parent window. The origin can be any: each site can show the page, and the message has no secret. |
 | The web app | The origin of the URL of the frame | `event.source` is the parent window, and `event.origin` is `app` of the start. |
