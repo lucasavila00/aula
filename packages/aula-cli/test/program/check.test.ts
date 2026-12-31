@@ -1377,8 +1377,9 @@ test(
     expect(code).toBe(0);
     const { chapters }: { chapters: { items: { kind: string; text: string; seconds: number }[] }[] } =
       JSON.parse(stdout);
-    const items = chapters.flatMap((chapter) => chapter.items);
-    // The seconds from the start of each clip to the next words.
+    const items = chapters.flatMap((one) => one.items);
+    // The seconds from the start of each clip to the next words: the clip (1.2 s), 0.25 s of silence and, after a whole
+    // sentence, the quiet time before the first sound of the next one.
     const toNext = items.flatMap(({ kind, text, seconds }, at) => {
       const next = items.slice(at).find((item) => item.kind === "say");
       return kind === "embed" && next != null ? [[text, (next.seconds - seconds).toFixed(2)]] : [];
@@ -1386,7 +1387,7 @@ test(
     expect(Object.fromEntries(toNext)).toMatchInlineSnapshot(`
       {
         "at the end of a paragraph": "3.25",
-        "between two sentences": "1.45",
+        "between two sentences": "1.60",
         "inside a sentence": "1.45",
       }
     `);
