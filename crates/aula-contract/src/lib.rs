@@ -19,6 +19,9 @@
 //!
 //! `link_id` has the form of a link id in an `aula.json`, and the fix of a wrong one: the CLI and the host both give this fix.
 //!
+//! `asset_cache` has the name and the limit of each folder where aula keeps a result: `aula` and the build server of a host both
+//! write and clean these folders.
+//!
 //! `typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
 //!
 //! # Change a record
@@ -29,6 +32,7 @@
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 mod after_video;
+pub mod asset_cache;
 pub mod aula_json;
 mod dollars;
 mod drawn_frames;

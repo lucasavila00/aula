@@ -16,6 +16,30 @@ Each skill is a folder with its `SKILL.md`. It reads METHOD.md, RULES.md, REVIEW
 
 A project writes a short skill that names the skill that it wraps (`aula-video`, `aula-video-research`, or both), and adds its sources, its guide, its extra rubric items and its gates. The project gives the theme part of the method in its `theme.ts` (`export default method`), and its kit can add its own rules in the `rules` of its theme, which adds up over the rules of the method. Refer to [How a project adds to the skills](METHOD.md#how-a-project-adds-to-the-skills).
 
+## What it is
+
+A set of rules, as a shared configuration of a linter, with the texts that tell an agent how to work. It knows the words of a script: paragraph, source, mechanism, move, caption.
+
+## What it refuses
+
+A function that each method needs. A new kind of item for a chapter looks right here, but it is in `@beff/aula`: the method uses only what each project can use. So another person can write another method in the same way.
+
+## What it exports
+
+| Export | Why a method has it |
+| --- | --- |
+| `paragraph` | A paragraph with its notes: its sources, and what the viewer must understand |
+| `method` | The rules and the settings of the method, as a part of a theme |
+| Each rule, for example `layoutOverlap`, `longParagraph` and `fileNames` | A project or a kit can take one rule alone |
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Draw, and run a chapter | `@beff/aula` |
+| Run the rules, and print the report | `aula check` of `@beff/aula-cli` |
+| The look of a video | The kit of the project |
+
 ## Upgrading
 
 Read [CHANGELOG.md](CHANGELOG.md) in this package: it lists the changes of each release.

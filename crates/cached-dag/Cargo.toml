@@ -7,9 +7,13 @@ rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
 
+[features]
+# `Queue::shuffle`, for the tests of a program.
+test-support = []
+
 [dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-serde = { version = "1", features = ["derive"] }
+serde = "1"
 serde_json.workspace = true
 sha2.workspace = true
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }

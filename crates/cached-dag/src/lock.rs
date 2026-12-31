@@ -260,7 +260,7 @@ mod tests {
 
     /// The limit of a folder that is always too large.
     fn limit(unused_days: u32) -> FolderLimit {
-        FolderLimit { max_gigabytes: 0.0, unused_days }
+        FolderLimit { bytes: 0, unused: DAY * unused_days }
     }
 
     fn disk() -> Arc<dyn LockFiles> {
@@ -311,7 +311,7 @@ mod tests {
         let path = folder.path().join("a");
         let part = folder.path().join("a.part");
         let folders = [Folder { path: folder.path().into(), limit: limit(1) }];
-        let clean = || clean(&folders, SystemTime::now() + 9 * DAY, &Disk).unwrap();
+        let clean = || clean(&folders, SystemTime::now() + 9 * DAY).unwrap();
         one_time(&disk(), &path, || {
             clean();
             assert!(part.exists());
@@ -344,7 +344,7 @@ mod tests {
             let threads = [(); 4].map(|()| scope.spawn(work));
             // A thread that panics is finished too: the scope then fails the test.
             while threads.iter().any(|thread| !thread.is_finished()) {
-                clean(&folders, SystemTime::now() + 9 * DAY, &Disk).unwrap();
+                clean(&folders, SystemTime::now() + 9 * DAY).unwrap();
             }
         });
     }

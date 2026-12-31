@@ -15,15 +15,15 @@ use aula_check::steps::{
     ChapterDrawing, ChapterRead, ChapterStep, DrawKeeps, ProjectStep, SlideTextsStep, StepWork,
 };
 use aula_contract::SpokenSentence;
+use aula_contract::asset_cache::{
+    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER,
+};
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
 use aula_narration::voice::{SENTENCE_MEMORY, Voice};
-use cached_dag::results::{
-    CACHED_MIX_FOLDER, CHECK_FOLDER, DRAW_FOLDER, RENDER_FOLDER, SOUND_FOLDER,
-};
 use cached_dag::{Error, TooLarge, kept_file};
 use futures_util::future::FutureExt;
 use serde::de::IgnoredAny;

@@ -7,11 +7,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use aula_contract::asset_cache::SPEECH_FOLDER;
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
 use aula_narration::speech::of_server;
 use aula_narration::stored::{SpeechKey, bytes};
 use aula_voices::live_voice;
-use cached_dag::results::SPEECH_FOLDER;
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
 use tokio::time::sleep;
 
@@ -186,10 +186,10 @@ mod tests {
     use std::time::{Duration, SystemTime};
 
     use cached_dag::clean;
-    use cached_dag::results::{BUILT_IN, folders};
 
     use super::*;
     use crate::Disk;
+    use crate::daemon::Config;
 
     #[test]
     fn an_old_sentence_that_a_command_found_stays_until_the_command_reads_it() {
@@ -204,8 +204,7 @@ mod tests {
         let cache = SpeechCache { files: Arc::new(Disk::default()), folder };
         assert!(cache.has(&cache.folder.join("found")).unwrap());
         assert!(!cache.has(&cache.folder.join("none")).unwrap());
-        clean(&folders(asset_cache.path(), &BUILT_IN), SystemTime::now(), &cached_dag::Disk)
-            .unwrap();
+        clean(&Config::default().folders(asset_cache.path()), SystemTime::now()).unwrap();
         assert!(cache.folder.join("found").exists());
         assert!(!cache.folder.join("other").exists());
     }

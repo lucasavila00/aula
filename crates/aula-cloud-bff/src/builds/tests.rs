@@ -13,6 +13,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
 use aula_cloud_git::Push;
+use aula_cloud_git_build::cleaning::CloudLimits;
 use aula_cloud_git_build::config as git_build;
 use aula_cloud_git_build::test_support as support;
 use aula_cloud_git_build::{GitBuild, checks, cleaning, queue};
@@ -31,9 +32,9 @@ use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::{NoRetry, Task, TaskKind};
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
+use aula_contract::asset_cache::BUILT_IN;
 use aula_contract::{NarrationLanguage, PlayerList, SPEECH_COST, STILL_PLACE, SpeechRequest};
 use axum::http::{HeaderMap, StatusCode, header};
-use cached_dag::results::{BUILT_IN, CloudLimits};
 use reqwest::redirect::Policy;
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};

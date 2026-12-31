@@ -46,7 +46,6 @@ uuid = { version = "1", features = ["v4"] }
 aula-cloud-git.workspace = true
 aula-cloud-git-build = { workspace = true, features = ["test-support"] }
 aula-cloud-store = { workspace = true, features = ["test-support"] }
-cached-dag.workspace = true
 
 [lints]
 workspace = true
