@@ -171,7 +171,10 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
         );
         (call["result"].as_str().unwrap(), call["cost"].as_f64().unwrap())
     });
-    assert_eq!(rows.collect::<Vec<_>>(), [("cached", 0.0), ("cached", 0.0), ("new", 0.0041)]);
+    // The one that waited for the new sound can have its row first.
+    let mut rows: Vec<_> = rows.collect();
+    rows.sort_by_key(|(result, _)| *result);
+    assert_eq!(rows, [("cached", 0.0), ("cached", 0.0), ("new", 0.0041)]);
     // The same sentence for a writer in another organization.
     let server = &install.server;
     server.add_person("ben", "ben@acme.com").await;
@@ -190,8 +193,10 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     install.refuses(&moved, StatusCode::NOT_FOUND, UNKNOWN).await;
     install.sql("DELETE FROM members WHERE person = 'ben'").await;
     install.refuses(&of_ben, StatusCode::GONE, ENDED).await;
-    let rows = ["ana new 4100", "ana cached 0", "ana cached 0", "ben cached 0"];
-    assert_eq!(install.of_urls().await, rows.map(|row| format!("{row} {SENTENCE}")));
+    let rows = ["ana cached 0", "ana cached 0", "ana new 4100", "ben cached 0"];
+    let mut of_urls = install.of_urls().await;
+    of_urls.sort();
+    assert_eq!(of_urls, rows.map(|row| format!("{row} {SENTENCE}")));
     let named = format!(r#"{{"ipa":[],"text":"{SENTENCE}","version":"1","voice":"{VOICE}"}}"#);
     let builds = &install.git_build.config.builds_folder;
     let kept = builds.join("sounds").join(format!("{:x}.wav", Sha256::digest(named)));
@@ -252,6 +257,23 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     install.says(install.http.get(format!("{url}/voices"))).await;
     assert_eq!(install.asks(&url, VOICE, SENTENCE).await.status, StatusCode::OK);
     assert_eq!(install.paid(), [support::asked(SENTENCE)]);
+}
+
+/// The name is that of `docs/contracts/speech-server.md`, written here by hand: an install paid for the files with this name.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sound_that_an_install_already_has_is_not_paid_again() {
+    let install = Install::new(10).await;
+    install.sign_in().await;
+    let sounds = install.git_build.config.builds_folder.join("sounds");
+    fs::create_dir_all(&sounds).unwrap();
+    // The SHA-256 of {"ipa":[{"word":1,"sounds":"skwˈɛɹ"}],"text":"A square.","version":"1","voice":"acme/zoey"}
+    let name = "78a519e4dbaf1b66681e9985ba04e788e43de29406e80fdd983f95dbe6f217ab";
+    fs::write(sounds.join(format!("{name}.wav")), "the sound").unwrap();
+    let url = install.narration_url().await;
+    let said = install.asks_with(&url, VOICE, SENTENCE, &[(1, "skwˈɛɹ")]).await;
+    assert_eq!((said.status, said.cost()), (StatusCode::OK, Some("0")));
+    assert_eq!(said.body, b"the sound");
+    assert_eq!(install.paid(), [""; 0]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

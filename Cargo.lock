@@ -231,6 +231,7 @@ dependencies = [
 name = "aula-cdn"
 version = "0.1.0"
 dependencies = [
+ "cached-dag",
  "sha2 0.10.9",
 ]
 

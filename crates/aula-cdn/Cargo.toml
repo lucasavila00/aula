@@ -14,5 +14,9 @@ test-support = []
 [dependencies]
 sha2.workspace = true
 
+# A page downloads its files itself.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cached-dag.workspace = true
+
 [lints]
 workspace = true

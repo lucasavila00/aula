@@ -12,12 +12,12 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::runner::Install;
-use aula_cdn::HostedFile;
+use aula_cdn::{Download, HostedFile};
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
 use aula_narration::models::{g2p_file, weight_file};
@@ -25,11 +25,10 @@ use aula_narration::script::{SpokenSentence, one_sentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
-use cached_dag::{Claim, Disk, Error, LockFiles, Node, Queue, Runner, claim_as, machine};
+use cached_dag::{Disk, Error, LockFiles, Node, Queue, Runner, machine};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use reqwest::Client;
-use sha2::{Digest as _, Sha256};
 use tokio::sync::watch;
 
 use crate::config::Limits;
@@ -212,29 +211,23 @@ impl OwnVoices {
 
     /// Puts the model file `file` in the asset cache when it is not there.
     async fn get(&self, file: HostedFile) -> Result<(), Failed> {
-        let path = self.cache.join(file.cache_path());
         let files: Arc<dyn LockFiles> = Arc::new(Disk);
-        let free = async || Ok::<_, Failed>(());
-        let making = match claim_as(&files, &path, || File::open(&path), free).await? {
-            Claim::Here(_) => return Ok(()),
-            Claim::Own(making, ()) => making,
-        };
+        let started = Download::start(&files, &self.cache, &file, |path| File::open(path));
+        let Some(mut download) = started.await.map_err(Failed::Broken)? else { return Ok(()) };
         let url = file.url();
         let lost = |why: String| Failed::NoModel(format!("no file {url}: {why}"));
         let answer = self.http.get(&url).send().await;
         let mut answer = answer
             .and_then(reqwest::Response::error_for_status)
             .map_err(|error| lost(causes(&error.without_url())))?;
-        let (mut hash, mut written) = (Sha256::new(), making.file()?);
         while let Some(bytes) =
             answer.chunk().await.map_err(|error| lost(causes(&error.without_url())))?
         {
-            hash.update(&bytes);
-            written.write_all(&bytes).map_err(|error| Failed::Broken(error.to_string()))?;
+            download.write(&bytes).map_err(Failed::Broken)?;
         }
-        if format!("{:x}", hash.finalize()) != file.sha256 {
+        if !download.finish().map_err(Failed::Broken)? {
             return Err(lost("it has the wrong SHA-256".to_owned()));
         }
-        Ok(making.finish()?)
+        Ok(())
     }
 }

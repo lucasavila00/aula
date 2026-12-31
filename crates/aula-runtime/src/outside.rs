@@ -114,15 +114,10 @@ impl Outside {
     }
 
     /// Starts `work` outside: what it gives, for the future of the command.
-    pub fn spawn<T, F>(
+    pub fn spawn<T: Send + 'static>(
         &mut self,
-        work: impl FnOnce(Going) -> F,
-    ) -> Result<BoxFuture<'static, T>, Failure>
-    where
-        T: Send + 'static,
-        F: Future<Output = T> + Send + 'static,
-    {
-        let work = work(self.thread.going.clone());
+        work: impl Future<Output = T> + Send + 'static,
+    ) -> Result<BoxFuture<'static, T>, Failure> {
         let task = joined(self.runtime()?.spawn(work));
         Ok(async { task.await.unwrap_or_else(|panic| resume_unwind(panic)) }.boxed())
     }

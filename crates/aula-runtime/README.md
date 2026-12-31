@@ -214,7 +214,8 @@ The asset cache is the folder `Env::cache`: `AULA_CACHE`, or `~/.cache/aula/asse
 (the list of `aula-cdn`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 with the client of the requests. The file gets its place only when its SHA-256 is right.
 
-A run asks for each file one time. The end of the run ends the downloads.
+A run asks for each file one time. When two programs need the same file at the same moment, one downloads it and the other
+waits (`aula_cdn::Download`, with the lock of `cached-dag`). The end of the run ends the downloads.
 
 #### The pictures
 

@@ -21,7 +21,7 @@
 //! | --- | --- |
 //! | `git checkout` | Writes the files of the commit in the work folder. |
 //! | `npm ci` | Unpacks each package of `package-lock.json` in the `node_modules` of the build. The server keeps each package: only one that no build used before comes from npm, with a check of its `integrity`. There is no npm and no Node, and no install script runs. |
-//! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing. A program that is not there is downloaded again. |
+//! | `aula program` | Gets the program of the version from its npm package and checks the `integrity` of the registry. It never takes the program from the packages of the project. The server keeps each program: a second build of the same version downloads nothing, and one that comes during the download waits for it. A program that is not there is downloaded again. |
 //! | `build` | Starts `aula build-cloud`, which checks the videos, speaks the new sentences and saves each video, at the same time. |
 //!
 //! ## The lines

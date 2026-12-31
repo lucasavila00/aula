@@ -1,24 +1,24 @@
 //! The hosted files of aula (the voices, the G2Ps and the music) in the asset cache, each at `cdn/<sha256>/<name>`. A missing
-//! file comes from aula's host, or from an aula-cloud install. It gets its place only after the check of its SHA-256, so a
-//! file at its place is not checked again.
+//! file comes from aula's host, or from an aula-cloud install. It gets its place only after the check of its SHA-256
+//! (`aula_cdn::Download`), so a file at its place is not checked again. Of the programs that need it at the same time, one
+//! downloads it, and the others wait.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::pin::Pin;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use aula_cdn::{CDN_FOLDER, HOSTED_ORIGIN, HostedFile, hosted_key};
+use aula_cdn::{CDN_FOLDER, Download, HOSTED_ORIGIN, HostedFile, hosted_key};
 use aula_diagnostic::Diagnostic;
 use futures_util::future::{BoxFuture, FutureExt, Shared, ready, try_join_all};
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
 use crate::command::Command;
-use crate::host::{Failure, is_there, write_whole};
+use crate::files::lock_files;
+use crate::host::{Failure, is_there};
 use crate::network::{Client, Request};
-use crate::outside::{Going, all_urls, new_client, new_runtime};
+use crate::outside::{all_urls, new_client, new_runtime};
 use crate::run::State;
 use crate::{Env, Files, ThisProcess};
 
@@ -26,7 +26,6 @@ use crate::{Env, Files, ThisProcess};
 #[cfg(test)]
 pub fn own_cache() -> PathBuf {
     use std::env::var_os;
-    use std::path::Path;
     let home = || Path::new(&var_os("HOME").expect("a home folder")).join(".cache/aula/assets");
     var_os("AULA_CACHE").map_or_else(home, PathBuf::from)
 }
@@ -111,89 +110,82 @@ fn of_key(HostedCall { key, cloud }: &HostedCall) -> Result<HostedFile, Failure>
 }
 
 /// A file that is not at its place.
-struct Missing {
-    file: HostedFile,
-    path: PathBuf,
-}
+struct Missing(HostedFile);
 
 impl Missing {
     /// `None`: the file is there.
-    fn new(files: &dyn Files, file: HostedFile, path: PathBuf) -> Option<Self> {
-        (!is_there(files, &path)).then_some(Self { file, path })
+    fn new(hosted: &Hosted, file: HostedFile) -> Option<Self> {
+        (!is_there(&*hosted.files, &hosted.path(&file))).then_some(Self(file))
     }
 
-    /// Gets the file with one request, while `going` goes on. `version` is that of the aula whose command needs the file.
+    /// Gets the file into the asset cache `cache` with one request, or waits for the program that does. `version` is that of
+    /// the aula whose command needs the file.
     async fn download(
         &self,
         client: &Client,
-        files: &dyn Files,
-        going: &Going,
+        files: &Arc<dyn Files>,
+        cache: &Path,
         version: Option<&str>,
     ) -> Got {
-        let url = self.file.url();
+        let Self(file) = self;
+        let url = file.url();
         let failed = |reason| Failed { url: url.clone(), reason, hint: TRY_AGAIN.into() };
+        let kept = lock_files(files);
+        let started = Download::start(&kept, cache, file, |path| files.stat(path, true));
+        let Some(mut download) = started.await.map_err(failed)? else { return Ok(()) };
         let headers = vec![("Connection".to_owned(), "close".to_owned())];
         let method = "GET".to_owned();
         let answer = client.fetch(Request { url: url.clone(), method, headers, body: None }).await;
         let answer = answer.map_err(|failure| failed(failure.message))?;
         if answer.status == 404
-            && let Some(failed) = version.and_then(|version| not_in_install(&self.file, version))
+            && let Some(failed) = version.and_then(|version| not_in_install(file, version))
         {
             return Err(failed);
         }
         if !(200..300).contains(&answer.status) {
             return Err(failed(format!("HTTP {}", answer.status)));
         }
-        if format!("{:x}", Sha256::digest(&answer.body)) != self.file.sha256 {
+        download.write(&answer.body).map_err(failed)?;
+        if !download.finish().map_err(failed)? {
             return Err(failed("the download has the wrong SHA-256".to_owned()));
         }
-        going
-            .hold(|| write_whole(files, &self.path, &answer.body))
-            .unwrap_or_else(|| Err("the run ended".to_owned().into()))
-            .map_err(|failure| failed(failure.message))
+        Ok(())
     }
 }
 
-/// What gets each of `wanted` that is not at its place, while the run goes on. `None`: all are there. With an error, it is
+/// What gets each of `wanted` that is not at its place. `None`: all are there. With an error, it is
 /// that of the first file with one, and the next files are not asked for.
 fn downloads(
     state: &mut State,
     wanted: Vec<HostedFile>,
-) -> Option<impl FnOnce(Going) -> Pin<Box<dyn Future<Output = Got> + Send>> + Send + 'static> {
+) -> Option<impl Future<Output = Got> + Send + 'static> {
     let State { host, files, hosted, outside, version, .. } = state;
-    let missing: Vec<_> = wanted
-        .into_iter()
-        .filter_map(|file| {
-            let path = hosted.path(&file);
-            Missing::new(&*hosted.files, file, path)
-        })
-        .collect();
+    let missing: Vec<_> =
+        wanted.into_iter().filter_map(|file| Missing::new(hosted, file)).collect();
     let first = missing.first()?;
     let client = outside.client(&mut **host, &**files).map_err(|failure| Failed {
-        url: first.file.url(),
+        url: first.0.url(),
         reason: failure.message,
         hint: TRY_AGAIN.into(),
     });
     let missing: Vec<_> = missing
         .into_iter()
         .map(|one| {
-            let download = hosted.downloads.entry(one.file.url()).or_default();
+            let download = hosted.downloads.entry(one.0.url()).or_default();
             (one, Arc::clone(download))
         })
         .collect();
-    let files = Arc::clone(&hosted.files);
+    let (files, cache) = (Arc::clone(&hosted.files), hosted.folder.clone());
     let version = Arc::clone(version);
-    Some(move |going: Going| -> Pin<Box<dyn Future<Output = Got> + Send>> {
-        Box::pin(async move {
-            let client = client?;
-            for (one, download) in missing {
-                download
-                    .get_or_init(|| one.download(&client, &*files, &going, Some(&version)))
-                    .await
-                    .clone()?;
-            }
-            Ok(())
-        })
+    Some(async move {
+        let client = client?;
+        for (one, download) in missing {
+            download
+                .get_or_init(|| one.download(&client, &files, &cache, Some(&version)))
+                .await
+                .clone()?;
+        }
+        Ok(())
     })
 }
 
@@ -237,15 +229,13 @@ pub fn get_all_alone(
     let disk = process.files();
     let hosted = Hosted::new(process.env.cache.clone(), Arc::clone(&disk));
     let paths: Vec<_> = files.iter().map(|file| hosted.path(file)).collect();
-    let wanted = files.into_iter().zip(paths.clone());
     let missing: Vec<_> =
-        wanted.filter_map(|(file, path)| Missing::new(&*hosted.files, file, path)).collect();
+        files.into_iter().filter_map(|file| Missing::new(&hosted, file)).collect();
     if !missing.is_empty() {
         let failed = |failure: Failure| Diagnostic::error(failure.message);
         let client =
             new_client(&process.env, &*disk, all_urls(), process.stderr).map_err(failed)?;
-        let going = Going::default();
-        let download = |one| Missing::download(one, &client, &*hosted.files, &going, None);
+        let download = |one| Missing::download(one, &client, &disk, &hosted.folder, None);
         let got = try_join_all(missing.iter().map(download));
         new_runtime().map_err(failed)?.block_on(got).map_err(|failed| failed.diagnostic())?;
     }

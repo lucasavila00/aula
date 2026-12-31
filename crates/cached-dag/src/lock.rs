@@ -132,11 +132,20 @@ impl Making {
     ///
     /// [`Error::File`].
     pub fn keep(mut self, bytes: &[u8]) -> Result<(), Error> {
-        self.file.write_all(bytes).map_err(failed("write", &self.path))?;
+        self.write(bytes)?;
         self.finish()
     }
 
-    /// The file of the result, which has no bytes: to write a large result in parts, and then call [`Making::finish`].
+    /// Writes the next part of a large result. After the last one, call [`Making::finish`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn write(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        self.file.write_all(bytes).map_err(failed("write", &self.path))
+    }
+
+    /// The file of the result, which has no bytes: for code that writes to a file. Then call [`Making::finish`].
     ///
     /// # Errors
     ///
@@ -145,7 +154,7 @@ impl Making {
         self.file.try_clone().map_err(failed("write", &self.path))
     }
 
-    /// Gives the result its name. All its bytes are in [`Making::file`].
+    /// Gives the result its name. All its bytes are written.
     ///
     /// # Errors
     ///
@@ -154,6 +163,17 @@ impl Making {
         let named = self.files.rename(&self.part, &self.path);
         self.kept = named.is_ok();
         named.map_err(failed("write", &self.path))
+    }
+
+    /// Gives the name of the result to the folder `made`, which is complete and on the same disk: for a result that is a
+    /// folder, and not the file [`Making::file`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn finish_folder(self, made: &Path) -> Result<(), Error> {
+        // The drop removes the file, which was only the lock.
+        self.files.rename(made, &self.path).map_err(failed("write", &self.path))
     }
 }
 
