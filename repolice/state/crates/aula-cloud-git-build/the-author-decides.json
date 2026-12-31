@@ -1,14 +1,6 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "82e21b0d1a80463d640692c17c0c9145fbad98d1",
-  "state": "accused",
-  "places": [
-    {
-      "file": "src/drafts.rs",
-      "line": 47,
-      "code": "WHERE email = $2 ORDER BY person IS NULL, created_at DESC LIMIT 1\"#,",
-      "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
-      "reason": "Two accounts can have the same email, so the email of a commit or of a publisher can mean two people; the server takes a member first and then the newest account, and does not say it."
-    }
-  ]
+  "package": "c02955e49b892590b808cee06358ea1b81443acf",
+  "state": "ok",
+  "places": []
 }

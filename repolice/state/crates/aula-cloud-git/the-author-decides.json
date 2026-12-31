@@ -1,14 +1,6 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "4cbb3c31c9e298176ffcc3fd3371718ffa6d935a",
-  "state": "accused",
-  "places": [
-    {
-      "file": "src/read.rs",
-      "line": 269,
-      "code": "match CommitId::parse(at) {",
-      "rule": "So when something that the author wrote can have two meanings, aula does not choose one.",
-      "reason": "`at` is a branch or a commit id, and an author can push a draft whose branch name is 40 lowercase hex characters (the hook accepts it). The code then silently reads it as a commit id and never as the branch."
-    }
-  ]
+  "package": "a1ecadaf681c2979dcd35b8798a66f1ec8f4d3c2",
+  "state": "ok",
+  "places": []
 }

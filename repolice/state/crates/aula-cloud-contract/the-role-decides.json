@@ -1,21 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "e78aa9be494b8bb4278202fc9d98ab1385ef85a3",
-  "state": "accused",
-  "places": [
-    {
-      "file": "src/lib.rs",
-      "line": 105,
-      "code": "$(fn once(&self) -> Option<Once> {",
-      "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "The README says the API has no word of the protocol of Inertia, but the public trait implementations of the props give `once` and `Once`, which are once props of that protocol."
-    },
-    {
-      "file": "src/lib.rs",
-      "line": 102,
-      "code": "$(impl Props for $props {",
-      "rule": "A thing that `## What it refuses` names, and that the package has.",
-      "reason": "Each public props type implements the Inertia trait `Props` with its page component name, so the API of the data contract carries the protocol of Inertia that the README refuses."
-    }
-  ]
+  "package": "292676f6f15e5137789639ead7b83ec867887a45",
+  "state": "ok",
+  "places": []
 }

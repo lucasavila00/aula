@@ -1,14 +1,15 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
   "package": "ce1e03f806fe7065c890ee0b16b24b49f575f21d",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/aula_json.rs",
       "line": 262,
       "code": "let given = serde_json::Value::deserialize(field)?;",
       "rule": "So when something that the author wrote can have two meanings, aula does not choose one.",
-      "reason": "The `music` value is first read into a `Value`, which keeps only the last of a repeated key, so `{\"seed\": \"a\", \"seed\": \"b\"}` passes the one-field check and silently uses \"b\" instead of giving an error."
+      "reason": "`serde_json::Value` keeps only the last value of a repeated name (`Map::insert` updates it), so `{\"seed\": \"a\", \"seed\": \"b\"}` passes the one-field check and the video gets the seed `b` with no error: aula chooses between two seeds that the author wrote and the author does not see it, which this sentence and the bullet on a choice that the author does not see forbid. Every other field of `aula.json` is a derived struct, which refuses a name two times (`duplicate field`), the reference does not say what a repeated name means, and no exception of the rule covers this.",
+      "true": true
     }
   ]
 }
