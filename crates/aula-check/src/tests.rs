@@ -144,7 +144,7 @@ fn model() -> CheckedVideo {
 #[test]
 fn the_text_of_a_timeline() {
     assert_eq!(
-        timeline_text(&model()),
+        timeline_text(&[], &model()),
         "# Squares
               note[ambiguous]: \"sin\": the context decides its reading, and the lexicon says \"sine\"
               fix: give the word its reading with pronounce or in the video lexicon
@@ -701,7 +701,7 @@ fn warning(message: &str, line: u32) -> Diagnostic {
 #[test]
 fn the_view_of_a_chapter_has_its_items_with_their_lines_and_notes() {
     let video = check(vec![chapter_of("01-a", sample_text(), &[], None)], vec![]);
-    let text = timeline_text(&video);
+    let text = timeline_text(&[], &video);
     assert!(text.contains(
         "## 01-a
 Metaphor: a sentence of bars
@@ -729,7 +729,7 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
     ];
     let fonts = finding(Severity::Error, "test", "the fonts are missing", None);
     let video = check(vec![chapter_of("01-a", sample_text(), &found, None)], vec![fonts]);
-    let text = timeline_text(&video);
+    let text = timeline_text(&[], &video);
     assert!(text.contains(
         "   12       -   show the sentence, then its phonemes under it (25%)
               warning[test]: on the show line
@@ -764,7 +764,7 @@ fn a_part_of_a_chapter_has_the_items_of_its_paragraph_and_no_pace() {
     assert_eq!(video.chapters[0].line, Some(21));
     let lines: Vec<_> = video.chapters[0].items.iter().map(|item| item.line).collect();
     assert_eq!(lines, [20, 21, 22]);
-    assert!(!timeline_text(&video).contains("Pace"));
+    assert!(!timeline_text(&[], &video).contains("Pace"));
 }
 
 #[test]
@@ -805,7 +805,7 @@ fn an_embed_has_its_clip_and_the_name_of_its_still() {
     );
     assert_eq!(items[2].still.as_deref(), Some("E0007"));
     assert!(
-        timeline_text(&video)
+        timeline_text(&[], &video)
             .contains("\n    7       -   embed the demo plays (clips/demo.mp4, 2.0 s)\n")
     );
 }

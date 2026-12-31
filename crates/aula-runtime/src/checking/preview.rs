@@ -24,7 +24,7 @@ use crate::nodes::{Place, run};
 /// The end of the command after the errors of the thumbnail.
 fn stopped(problems: Vec<Diagnostic>) -> CheckEnd {
     let problems: Vec<_> = problems.into_iter().filter(Diagnostic::is_error).collect();
-    CheckEnd { lines: report::error_lines(&problems), ok: false }
+    CheckEnd { lines: vec![report::text(&problems).trim_end().to_owned()], ok: false }
 }
 
 impl Checking {

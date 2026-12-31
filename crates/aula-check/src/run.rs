@@ -1,7 +1,6 @@
 //! The end of a check of videos, and the JSON of the commands.
 
 use aula_diagnostic::Diagnostic;
-use aula_diagnostic::report::error_lines;
 use serde::Serialize;
 
 use crate::model::{as_error, count, findings, notes};
@@ -121,15 +120,13 @@ pub fn timeline_end(mut model: CheckedVideo, types: Vec<Diagnostic>, json: bool)
     let (errors, warnings) = count(&types);
     model.errors += errors;
     model.warnings += warnings;
-    let mut lines = Vec::new();
-    if json {
+    let text = if json {
         model.findings.splice(0..0, types);
-        lines.push(json_text(&model));
+        json_text(&model)
     } else {
-        lines.extend(error_lines(&types));
-        lines.push(timeline_text(&model));
-    }
-    CheckEnd { lines, ok: model.errors == 0 }
+        timeline_text(&types, &model)
+    };
+    CheckEnd { lines: vec![text], ok: model.errors == 0 }
 }
 
 /// `value` as JSON.
