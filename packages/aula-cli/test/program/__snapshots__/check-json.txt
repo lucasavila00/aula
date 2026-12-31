@@ -1,6 +1,6 @@
 {
   "name": "findings",
-  "errors": 27,
+  "errors": 28,
   "warnings": 4,
   "findings": [
     {
@@ -125,6 +125,20 @@
       },
       "stack": [],
       "hint": "give the say items words that the narrator can say",
+      "related": []
+    },
+    {
+      "localId": "errors",
+      "severity": "error",
+      "code": "say-unread",
+      "message": "say: no rule of aula reads \"Ca2+\"",
+      "location": {
+        "file": "errors/silent-paragraph.ts",
+        "line": 8,
+        "col": 68
+      },
+      "stack": [],
+      "hint": "write the words that the narrator says; or, for one word with no square bracket, keep it in the captions with ${pronounce(\"<word>\", { ipa: \"<its sounds>\" })}",
       "related": []
     },
     {
@@ -461,6 +475,17 @@
   "notes": [
     {
       "localId": "errors",
+      "word": "lead",
+      "kind": "unsure",
+      "uses": 1,
+      "place": {
+        "file": "errors/bad-heading.ts",
+        "line": 5,
+        "col": 12
+      }
+    },
+    {
+      "localId": "errors",
       "word": "GB",
       "kind": "ambiguous",
       "reading": "gigabytes",
@@ -499,18 +524,6 @@
       "word": "GB",
       "kind": "ambiguous",
       "reading": "gigabytes",
-      "uses": 1,
-      "place": {
-        "file": "notes/words.ts",
-        "line": 16,
-        "col": 5
-      }
-    },
-    {
-      "localId": "notes",
-      "word": "Ca2+",
-      "kind": "unread",
-      "reading": "Ca two",
       "uses": 1,
       "place": {
         "file": "notes/words.ts",

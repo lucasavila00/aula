@@ -2139,7 +2139,7 @@ test("each place of the row of an organization opens it", async ({ page, context
 });
 
 test("in the Install Admin Panel, only the name of an organization of the person is a link", async ({ page }) => {
-  const row = { address: "acme", members: 2, projects: 3 };
+  const row = { address: "acme", owner: { id: "ana", email: "ana@example.com" }, members: 2, projects: 3 };
   const items = [
     { ...row, name: "Acme", href: "/acme" },
     { ...row, name: "Design team", address: "design", href: null },
@@ -2149,7 +2149,10 @@ test("in the Install Admin Panel, only the name of an organization of the person
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      [panel]: { component: "InstallOrgs", props: () => ({ bar: orgs.bar, head: orgs.head, orgs: onePage }) },
+      [panel]: {
+        component: "InstallOrgs",
+        props: () => ({ bar: orgs.bar, head: orgs.head, orgs: onePage, people: [] }),
+      },
       "/acme": { component: "Videos", props: () => videosManyProjects },
     },
     () => true,

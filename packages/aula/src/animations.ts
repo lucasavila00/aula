@@ -164,10 +164,7 @@ export class TransformAnimation extends Animation {
     const h = engine().transform(raw(mobject), raw(this.targetCopy));
     const f = this.rateFunc;
     h.setRateFunc(rawRate(this.reverseRateFunction ? (t: number) => f(1 - t) : f));
-    h.setLagRatio(this.lagRatio);
-    if (this.pathArc !== 0) h.setPathArc(this.pathArc);
-    const path = this.pathFunc;
-    if (path != null) h.setPathFunc(register((s: Point[], e: Point[], t: number) => path(s, e, t)));
+    setPath(h, this);
     h.setSuspendUpdating(this.suspendMobjectUpdating);
     h.begin();
     this.#morph = h;
@@ -222,6 +219,22 @@ export class TransformAnimation extends Animation {
   }
 }
 
+/** Gives `morph` the lag ratio of `a` and the path of its points. */
+function setPath(morph: AnimationHandle, a: TransformAnimation): void {
+  morph.setLagRatio(a.lagRatio);
+  if (a.pathArc !== 0) morph.setPathArc(a.pathArc);
+  const path = a.pathFunc;
+  if (path != null) morph.setPathFunc(register((s: Point[], e: Point[], t: number) => path(s, e, t)));
+}
+
+/** The function that places the points, when `opts` have one: `pathFunc`, or circles around
+ * `pathArcCenters`. As in Manim, `pathFunc` wins. */
+function pathOf(opts: TransformOptions): PathFunc | undefined | null {
+  const { pathArc, pathArcCenters, pathFunc } = opts;
+  if (pathFunc != null || pathArcCenters == null) return pathFunc;
+  return pathAlongCircles(pathArc ?? 0, pathArcCenters);
+}
+
 /** An engine morph as a TransformAnimation, with its CE fields and hooks. */
 function transformOf(
   handle: AnimationHandle,
@@ -231,14 +244,13 @@ function transformOf(
   defaults: EngineDefaults,
   hooks: TransformHooks,
 ): TransformAnimation {
-  const { pathArcCenters, replaceMobjectWithTargetInScene: givenReplaceMobjectWithTargetInScene, ...rest } = opts;
+  const { replaceMobjectWithTargetInScene: givenReplaceMobjectWithTargetInScene, ...rest } = opts;
   const replaceMobjectWithTargetInScene = givenReplaceMobjectWithTargetInScene ?? false;
-  const o = { ...rest };
-  if (pathArcCenters != null) o.pathFunc = pathAlongCircles(o.pathArc ?? 0, pathArcCenters);
-  const a = engineAnimation(TransformAnimation, handle, mobject, o, defaults);
+  const pathFunc = pathOf(opts);
+  const a = engineAnimation(TransformAnimation, handle, mobject, { ...rest, pathFunc }, defaults);
   a.targetMobject = target;
   a.pathArc = opts.pathArc ?? 0;
-  a.pathFunc = o.pathFunc;
+  a.pathFunc = pathFunc;
   a.replaceMobjectWithTargetInScene = replaceMobjectWithTargetInScene;
   transformHooks.set(a, hooks);
   return a;
@@ -352,10 +364,16 @@ function lazy(
   hooks: TransformHooks | null | undefined,
   Cls: new (mobject?: Mobject | null | undefined, opts?: AnimationOptions | null | undefined) => TransformAnimation,
 ): TransformAnimation {
-  const { pathArcCenters, replaceMobjectWithTargetInScene: _replace, pathArc, pathFunc, ...rest } = opts;
+  const {
+    replaceMobjectWithTargetInScene: _replace,
+    pathArc,
+    pathFunc: _func,
+    pathArcCenters: _centers,
+    ...rest
+  } = opts;
   const a = new Cls(mobject, rest);
   a.pathArc = pathArc ?? 0;
-  a.pathFunc = pathArcCenters == null ? pathFunc : pathAlongCircles(pathArc ?? 0, pathArcCenters);
+  a.pathFunc = pathOf(opts);
   transformHooks.set(a, { ...hooks, target });
   return a;
 }
@@ -534,6 +552,8 @@ export function TransformAnimations(
   }
   const a = new TransformBetween(from, { rateFunc: squishRateFunc(smooth), ...opts, runTime });
   a.targetMobject = to;
+  a.pathArc = opts.pathArc ?? 0;
+  a.pathFunc = pathOf(opts);
   a.parts = [startAnim, endAnim];
   return a;
 }
@@ -551,6 +571,7 @@ class TransformBetween extends TransformAnimation {
     if (from == null || to == null) return;
     const h = engine().transform(raw(from), raw(to.copy()));
     h.setRateFunc(rawRate(this.rateFunc));
+    setPath(h, this);
     h.begin();
     h.interpolate(alpha);
   }
@@ -1694,16 +1715,18 @@ export function Rotate(mobject: Mobject, angle: number = PI, opts: RotateOptions
     ...(aboutPoint == null ? {} : { aboutPoint }),
     ...(aboutEdge == null ? {} : { aboutEdge }),
   });
-  return transformOf(
-    engine().rotate(raw(mobject), angle, about),
-    mobject,
-    undefined,
-    rest,
-    {},
-    {
-      target: () => mobject.copy().rotate(angle, { aboutPoint: about }),
-    },
-  );
+  const target = (): Mobject => mobject.copy().rotate(angle, { aboutPoint: about });
+  // Another path to the turned mobject is a Transform, as in Manim.
+  if (rest.pathArc != null || rest.pathFunc != null) {
+    return lazy(
+      mobject,
+      target,
+      { suspendMobjectUpdating: false, ...rest, pathArc: rest.pathArc ?? angle, pathArcCenters: about },
+      {},
+      TransformAnimation,
+    );
+  }
+  return transformOf(engine().rotate(raw(mobject), angle, about), mobject, undefined, rest, {}, { target });
 }
 
 /** Turns the mobject by `angle` at a steady speed (Manim `Rotating`): one full turn,
@@ -1905,11 +1928,12 @@ export function LaggedStart(...args: (Animations | AnimationGroupOptions)[]): An
   a.lagRatio = lag;
   return a;
 }
-/** Plays the animations one after another (Manim `Succession`; `lagRatio` 1). */
+/** Plays the animations one after another (Manim `Succession`; `lagRatio` 1). With a smaller
+ * `lagRatio`, the succession is shorter: each animation starts at the end of the one before it, at
+ * the progress that it has at that time. */
 export function Succession(...args: (Animations | AnimationGroupOptions)[]): AnimationGroupAnimation {
   const [items, o = {}] = split<Animations, AnimationGroupOptions>(args);
-  const { lagRatio: _lag, ...rest } = o ?? {};
-  return groupOf("Succession", items, rest, (raws) => engine().succession(raws), 1);
+  return groupOf("Succession", items, o, (raws) => engine().succession(raws), 1);
 }
 /** `LaggedStart` of `animationClass(...argCreator(sub))` for each submobject of `mobject`
  * (Manim `LaggedStartMap`; 2 seconds). */
@@ -2037,11 +2061,12 @@ export function TransformMatchingTex(
     keyMap == null ? undefined : Object.entries(keyMap),
     mismatchMode(opts),
   );
-  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
+  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, { ...rest, pathFunc: pathOf(opts) }, {});
   TransformMatchingAnimation.tex(a);
   a.targetMobject = targetMobject;
   a.replaceMobjectWithTargetInScene = true;
-  a.pathArc = rest.pathArc ?? 0;
+  a.pathArc = opts.pathArc ?? 0;
+  a.pathFunc = pathOf(opts);
   return a;
 }
 /** All the parts with one shape (the same points after each is centred and scaled to height
@@ -2059,10 +2084,11 @@ export function TransformMatchingShapes(
     keyMap == null ? undefined : Object.entries(keyMap),
     mismatchMode(opts),
   );
-  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, rest, {});
+  const a = engineAnimation(TransformMatchingAnimation, handle, mobject, { ...rest, pathFunc: pathOf(opts) }, {});
   a.targetMobject = targetMobject;
   a.replaceMobjectWithTargetInScene = true;
-  a.pathArc = rest.pathArc ?? 0;
+  a.pathArc = opts.pathArc ?? 0;
+  a.pathFunc = pathOf(opts);
   return a;
 }
 

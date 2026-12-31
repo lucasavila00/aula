@@ -18,7 +18,7 @@ use aula_voices::voice_files;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::script::{Cue, Script, VideoText};
+use crate::script::{Cue, Script, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
 use crate::voice::{Models, Voice};
 
@@ -259,15 +259,13 @@ fn english_texts_have_their_phonemes() {
         ("package.json", "pˈækɪʤ dˈɒt ʤˈeɪsən"),
         ("size.lock", "sˈaɪz dˈɒt lˈɒk"),
         // A word of the lexicon with marks, a possessive or a new line. The lexicon keeps a word joined to another word
-        // (`x(Noether`) as the G2P reads it. A sign that no rule reads is a gap, so `a/Noether` is two words.
+        // (`x(Noether`) as the G2P reads it.
         ("'TOML'", "\"tˈɒməl\""),
         ("(WASM)", "(wˈɒzəm)"),
-        ("A [Noether] note", "ˈeɪ (nˈɜːtə) nˈəʊt"),
         ("Noether's voice", "nˈɜːtəz vˈɔɪs"),
         ("One line\nNoether on the next", "wˈʌn lˈaɪn nˈɜːtə ɒn ðə nˈɛkst"),
         ("Open package.json's keys.", "ˈəʊpən pˈækɪʤ dˈɒt ʤˈeɪsənz kˈiːz."),
         ("The JSON's keys.", "ðə ʤˈeɪsənz kˈiːz."),
-        ("a/Noether", "ə nˈɜːtə"),
         ("the WASM-based file", "ðə wˈɒzəm-bˈeɪst fˈaɪl"),
         ("word-for-word extracts", "wˈɜːd-fə-wˈɜːd ˈɛkstɹˌækts"),
         ("x(Noether", "ˈɛks(nəʊðə"),
@@ -281,10 +279,7 @@ fn english_texts_have_their_phonemes() {
         ("50 ms", "fˈɪfti mˈɪlɪsˌɛkəndz"),
         ("8GB", "ˈeɪt ɡˈɪɡəbˌaɪts"),
         ("9:30am", "nˈaɪn θˈɜːti ˌeɪˈɛm"),
-        ("The value is n!", "ðə vˈæljuː ɪz ˈɛn!"),
         ("a => b", "ə ˈæɹəʊ bˈiː"),
-        ("a file named __, and the rest", "ə fˈaɪl nˈeɪmd, ənd ðə ɹˈɛst"),
-        ("a file named __init__, and the rest", "ə fˈaɪl nˈeɪmd ˈɪnɪt, ənd ðə ɹˈɛst"),
         ("f'(x)", "ˈɛf pɹˈaɪm əv ˈɛks"),
         ("x ≠ y", "ˈɛks nˈɒt ˈiːkwəl tə wˈaɪ"),
         ("x²", "ˈɛks skwˈɛəd"),
@@ -589,6 +584,56 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
     let dots = en.script(video("...", &[], "Pipes", &["Yes."]));
     let message = "the title \"...\" has no spoken words";
     assert_eq!(errors(&dots.texts[0]), [("title-no-spoken", 1, message)]);
+}
+
+#[test]
+fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
+    let en = Model::of(EN);
+    let script = en.script(video(
+        "The 24/7 [sic] desk",
+        &[],
+        "From 10-20",
+        &["It holds.", "I met [Dr. Lee] there. (Ca2+) goes in.", "Write to a@b.com."],
+    ));
+    let error = |line, word| ("say-unread", line, format!("say: no rule of aula reads \"{word}\""));
+    let found = |problems: &[Diagnostic]| -> Vec<_> {
+        let errors = errors(problems).into_iter();
+        errors.map(|(_, line, text)| ("say-unread", line, text.to_owned())).collect()
+    };
+    assert_eq!(found(&script.texts[0]), [error(1, "24/7"), error(1, "[sic]")]);
+    assert_eq!(
+        found(&script.texts[1]),
+        [
+            error(3, "10-20"),
+            error(6, "[Dr."),
+            error(6, "Lee]"),
+            error(6, "(Ca2+)"),
+            error(7, "a@b.com."),
+        ]
+    );
+    let phrase = sentences_of("In [sic] it is.", &[], EN).unwrap_err();
+    assert_eq!(phrase.code.as_deref(), Some("say-unread"));
+    let reading = sentences_of("The [gif](/dʒɪf ɪf/) is.", &[], EN).unwrap_err();
+    assert_eq!(reading.code.as_deref(), Some("say-unread"));
+
+    let read = [
+        (
+            EN,
+            "On 24 May 2026, at 9:30am, Dr. Lee (e.g. in No. 5) paid $5 for 12x more. It is 50 ms, 10-20%, x², C++, v1.4.2 and package.json.",
+        ),
+        (
+            PT,
+            "Em 02/12/2026, às 9:30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10-20%, x², C++, v1.4.2 e package.json.",
+        ),
+        (
+            ES,
+            "El 02/12/2026, a las 9:30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10-20%, x², C++, v1.4.2 y package.json.",
+        ),
+    ];
+    for (language, text) in read {
+        let script = Model::of(language).script(video("A", &[], "A", &[text]));
+        assert_eq!(errors(&script.texts[1]), []);
+    }
 }
 
 #[test]

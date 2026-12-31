@@ -1,5 +1,42 @@
 # @beff/aula
 
+## 0.61.0
+
+### Minor Changes
+
+- e4a7103: A word of the narration that no rule of aula reads is an error of `aula check`.
+
+  **Before:** a word such as `[sic]`, `Ca2+` or `24/7` gave a note (`unread`) or nothing, and the voice said only its letters and its numbers. The video spoke `I met [Dr. Lee] there.` as two sentences, with a pause in the name.
+
+  **Now:** `aula check` gives the error `say-unread` for each such word, at the line of its `say`, also in the title and the headings: `say: no rule of aula reads "[Dr."`. `aula speak --text` gives the same error. Write the words that the narrator says. For one word with no square bracket, `pronounce` with its sounds keeps it in the captions. The note `unread` is gone.
+
+### Patch Changes
+
+- de7e08d: A group in itself, or nested too deep from the inside, is an error at your line.
+
+  **Before:** `a.add(a)`, or `inner.add(outer)` when `outer` has `inner`, stopped `aula check` with a crash and no line. A group that grew from the inside, or by `become`, went over the 500 levels with no error. `m.VGroup(d, d)` had the object two times.
+
+  **Now:** `this VGroup cannot be added to itself` and `this VGroup is inside the VGroup that you add to it` (`group-cycle`), with the fix `a.copy()`. The limit of 500 levels counts all levels, also those outside the group. An object is in a group one time, at its last place, as in Manim.
+
+  The reference of `@beff/aula-method` also says "cycle" for files that name each other.
+
+- a3f5d19: Options of `Succession`, of the Transform animations, of `NumberLine` and of `Graph` that did nothing now work, as in Manim.
+
+  **Before:** The code took these options with no error, and the picture did not change.
+
+  **Now:**
+
+  | Call                                                                   | Option                                                                           |
+  | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+  | `Succession`, `Blink`, `AddTextWordByWord`, `Circumscribe` with a fade | `lagRatio`                                                                       |
+  | `Rotate`                                                               | `lagRatio`, `pathArc`, `pathFunc`                                                |
+  | `TransformMatchingTex`, `TransformMatchingShapes`                      | `lagRatio`, `pathFunc`, `pathArcCenters`                                         |
+  | `TransformAnimations`                                                  | `lagRatio`, `pathArc`, `pathFunc`, `pathArcCenters`                              |
+  | `NumberLine` and `Axes` with `includeNumbers`                          | each option of `decimalNumberConfig`, for example `unit` and `color`             |
+  | `addVertices`, `addEdges`                                              | the options of `vertexConfig` and `edgeConfig` for all the new vertices or edges |
+
+  When a Transform animation has `pathFunc` and `pathArcCenters`, `pathFunc` places the points.
+
 ## 0.60.0
 
 ### Patch Changes

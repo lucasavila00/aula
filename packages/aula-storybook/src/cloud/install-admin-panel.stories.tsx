@@ -1,7 +1,7 @@
 // The Install Admin Panel of the aula-cloud web app: the page Settings (with a wrong field, a save that waits for the server, and a
 // refused save), and the pages Organizations, People and Activity. Look at each at 1280 px and at 390 px.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { screen, userEvent, within } from "storybook/test";
 
 import type {
   ActivityRow,
@@ -54,29 +54,39 @@ const settings: InstallSettingsProps = {
     agentSetups: ["claude"],
   },
 };
-const org = (name: string, address: string, members: number, projects: number, isMember: boolean): InstallOrgRow => ({
+const org = (
+  name: string,
+  address: string,
+  owner: string | null | undefined,
+  members: number,
+  projects: number,
+  isMember: boolean,
+): InstallOrgRow => ({
   name,
   address,
+  owner: owner == null ? null : { id: owner, email: owner },
   members,
   projects,
   href: isMember ? `/${address}` : null,
 });
+const LONG_EMAIL = "alexandra.vandenberg-oliveira@international-division.acme-corporation.test";
 /** Ana is a member of the first one only. */
 const orgs: InstallOrgsProps = {
   bar,
   head: { title: "Organizations · Install Admin Panel · aula-cloud", description: null },
   orgs: {
     items: [
-      org("Acme", "acme", 24, 12, true),
-      org("Design team", "design", 6, 1, false),
+      org("Acme", "acme", ANA, 24, 12, true),
+      org("Design team", "design", CLARA, 6, 1, false),
       org(
         "International division of courses and films",
         "international-division-of-courses-and-films",
+        LONG_EMAIL,
         1240,
         87,
         false,
       ),
-      org("New hires", "new-hires", 1, 0, false),
+      org("New hires", "new-hires", null, 0, 0, false),
     ],
     total: 4,
     start: 0,
@@ -84,6 +94,7 @@ const orgs: InstallOrgsProps = {
     previousCursor: null,
     nextCursor: null,
   },
+  people: [LONG_EMAIL, ANA, BEN, CLARA, DIEGO].map((email) => ({ id: email, email })),
 };
 const signedIn = (email: string, names: string[], lastSignIn: string | null | undefined): InstallPersonRow => ({
   id: email,
@@ -96,7 +107,7 @@ const people: InstallPeopleProps = {
   head: { title: "People · Install Admin Panel · aula-cloud", description: null },
   people: {
     items: [
-      signedIn("alexandra.vandenberg-oliveira@international-division.acme-corporation.test", ["Acme"], null),
+      signedIn(LONG_EMAIL, ["Acme"], null),
       signedIn(ANA, ["Acme"], "2026-12-22T14:05:00.000Z"),
       signedIn(BEN, ["Acme", "Design team"], "2026-12-21T09:30:00.000Z"),
       signedIn(CLARA, ["Acme", "Design team", "New hires"], "2026-12-18T16:12:00.000Z"),
@@ -175,6 +186,13 @@ export const SettingsRefused: Story = {
 };
 export const Organizations: Story = {
   render: () => <PageStory component={pages.InstallOrgs} name="InstallOrgs" props={{ ...orgs, ...bag }} />,
+};
+export const OrganizationsChangeOwner: Story = {
+  ...Organizations,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("combobox", { name: "Owner of Design team" }));
+    await userEvent.click(await screen.findByRole("option", { name: BEN }));
+  },
 };
 export const OrganizationsEmpty: Story = {
   render: () => (

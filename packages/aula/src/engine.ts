@@ -2931,7 +2931,7 @@ export interface FaceOptions {
 }
 
 /** The request to the font resolver of a text of `label` with these options. */
-export function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
+function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
   return {
     ...(o.font == null ? {} : { font: o.font }),
     role: o.role ?? role,
@@ -3566,7 +3566,7 @@ export type DecimalNumber = DecimalNumberMobject;
 /** What Integer returns. */
 export type Integer = IntegerMobject;
 
-function numberSettings(label: string, o: DecimalNumberOptions, places: number): NumberSettings {
+export function numberSettings(label: string, o: DecimalNumberOptions, places: number): NumberSettings {
   const p = o.numDecimalPlaces ?? places;
   if (!Number.isSafeInteger(p) || p < 0 || p > 100) {
     wrong(label, `numDecimalPlaces must be a whole number from 0 to 100; got ${String(p)}`);
@@ -3590,7 +3590,7 @@ export function DecimalNumber(number = 0, opts: DecimalNumberOptions = {}): Deci
 }
 
 /** The stroke width and fill opacity of a number's glyphs; `setValue` keeps them. */
-function numberStyle<T extends Mobject>(n: T, o: DecimalNumberOptions): T {
+export function numberStyle<T extends Mobject>(n: T, o: DecimalNumberOptions): T {
   if (o.strokeWidth != null && o.strokeWidth !== 0) n.setStroke({ width: o.strokeWidth });
   if (o.fillOpacity != null && o.fillOpacity !== 1) n.setFill({ opacity: o.fillOpacity });
   return n;

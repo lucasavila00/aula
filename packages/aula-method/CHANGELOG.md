@@ -1,5 +1,31 @@
 # @beff/aula-method
 
+## 0.61.0
+
+### Minor Changes
+
+- e4a7103: A word of the narration that no rule of aula reads is an error of `aula check`.
+
+  **Before:** a word such as `[sic]`, `Ca2+` or `24/7` gave a note (`unread`) or nothing, and the voice said only its letters and its numbers. The video spoke `I met [Dr. Lee] there.` as two sentences, with a pause in the name.
+
+  **Now:** `aula check` gives the error `say-unread` for each such word, at the line of its `say`, also in the title and the headings: `say: no rule of aula reads "[Dr."`. `aula speak --text` gives the same error. Write the words that the narrator says. For one word with no square bracket, `pronounce` with its sounds keeps it in the captions. The note `unread` is gone.
+
+### Patch Changes
+
+- de7e08d: A group in itself, or nested too deep from the inside, is an error at your line.
+
+  **Before:** `a.add(a)`, or `inner.add(outer)` when `outer` has `inner`, stopped `aula check` with a crash and no line. A group that grew from the inside, or by `become`, went over the 500 levels with no error. `m.VGroup(d, d)` had the object two times.
+
+  **Now:** `this VGroup cannot be added to itself` and `this VGroup is inside the VGroup that you add to it` (`group-cycle`), with the fix `a.copy()`. The limit of 500 levels counts all levels, also those outside the group. An object is in a group one time, at its last place, as in Manim.
+
+  The reference of `@beff/aula-method` also says "cycle" for files that name each other.
+
+- 85e46b0: `--isolation`, `--cloud` and `aula daemon` are in the table of the commands, as each other option and command.
+
+  **Before:** The program took these options out of the arguments before it read the command. So `aula nope --isolation process` said that `--isolation` is for the commands that run the code of a video, and not that there is no command `nope`. These errors had no fix. `aula help` did not list `aula daemon`, and `aula daemon --help` was an error.
+
+  **Now:** One parser reads all of them, and each error has one form: `error[wrong-argument]: aula install takes no --cloud`, with the fix `` run `aula install --help`  ``. `aula help` lists `aula daemon <status|stop>`, and it has a help text. `build-cloud` is always in the sandbox, as before, and takes no `--isolation`.
+
 ## 0.60.0
 
 ### Patch Changes

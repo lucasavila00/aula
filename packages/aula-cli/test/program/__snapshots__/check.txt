@@ -12,6 +12,8 @@ errors/bad-heading.ts
        fix: give all the sounds of the word in the International Phonetic Alphabet: { ipa: "…" }
   5:12 error[pronounce-word]: pronounce: the written part must be one word: "lead pipes"
        fix: give one word with no space and no square bracket, and put a space or a mark between it and the words around it
+  5 note[unsure]: "lead": aula is not sure how it sounds here
+    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
   5 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
     fix: give the word its reading with pronounce or in the video lexicon
 errors/picture-as-clip.ts
@@ -23,7 +25,9 @@ errors/path-as-clip.ts
 errors/silent-paragraph.ts
   8:20 error[paragraph-no-spoken]: paragraph "..." has no spoken words
        fix: give the say items words that the narrator can say
-errors: 8 errors, 0 warnings, 1 note
+  8:68 error[say-unread]: say: no rule of aula reads "Ca2+"
+       fix: write the words that the narrator says; or, for one word with no square bracket, keep it in the captions with ${pronounce("<word>", { ipa: "<its sounds>" })}
+errors: 9 errors, 0 warnings, 2 notes
 move-errors/not-finite.ts
   12:15 error[bad-argument]: Circle: radius must be a finite number; got the number NaN
 move-errors/updater-throws.ts
@@ -57,12 +61,9 @@ notes/decided.ts
   13:9 error[test-missing-glyph]: no glyph for 日本: ok 日本
 notes/words.ts
   10 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
-     fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
   10 note[ambiguous]: "sin": the context decides its reading, and the lexicon says "sine"
   16 note[ambiguous]: "GB": the context decides its reading, and the lexicon says "gigabytes"
-  16 note[unread]: "Ca2+": no rule reads this number or sign, and the voice says "Ca two"
-     fix: write the words, or ${pronounce("Ca2+", { ipa: "<its sounds>" })}
-notes: 1 error, 0 warnings, 4 notes
+notes: 1 error, 0 warnings, 3 notes
 ambient-motion/none.ts
   6:12 error[chapter-no-ambient-motion]: AulaChapter: the chapter has no ambient motion
        fix: give the chapter an ambient motion, one of `breathe`, `drift`, `off`: AulaChapter({ heading, metaphor, ambientMotion: "breathe", timeline }); see Ambient motion in the Chapters page
@@ -98,6 +99,6 @@ open: 1 error, 0 warnings, 0 notes
 bad-rule/theme.ts
   1 error[api-error]: theme.rules: unknown rule id "no-such-rule"
     fix: give a rule in the theme, or correct the id
-findings: 13 videos, 27 errors, 4 warnings, 5 notes
+findings: 13 videos, 28 errors, 4 warnings, 5 notes
 next: fix the first error of each file, then run aula check
 exit 1

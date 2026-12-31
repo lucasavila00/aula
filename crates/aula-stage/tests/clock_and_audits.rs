@@ -487,7 +487,8 @@ fn axis(length: f64, rotation: f64) -> Mob {
         number_face: Default::default(),
         label_direction: [0.0, -1.0],
         line_to_number_buff: 0.25,
-        num_decimal_places: 0,
+        number: Default::default(),
+        number_color: WHITE,
         numbers_to_exclude: vec![0.0],
         numbers_to_include: None,
     })

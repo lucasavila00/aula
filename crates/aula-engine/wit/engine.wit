@@ -904,12 +904,10 @@ interface engine {
     tip-width: option<f64>,
     tip-height: option<f64>,
     include-numbers: bool,
-    font-size: option<f64>,
-    /// The face of the numbers.
-    number-face: face-style,
+    /// The format, the size, the colour and the face of the numbers.
+    numbers: number-settings,
     label-direction: option<point>,
     line-to-number-buff: option<f64>,
-    num-decimal-places: u32,
     numbers-to-exclude: option<list<f64>>,
     numbers-to-include: option<list<f64>>,
   }

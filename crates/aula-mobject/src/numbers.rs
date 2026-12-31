@@ -24,6 +24,20 @@ pub struct Number {
     pub edge_to_fix: P,
 }
 
+impl Default for Number {
+    /// A whole number, as Manim's `Integer(0)`.
+    fn default() -> Number {
+        Number {
+            value: 0.0,
+            num_decimal_places: 0,
+            include_sign: false,
+            group_with_commas: true,
+            unit: None,
+            edge_to_fix: [-1.0, 0.0],
+        }
+    }
+}
+
 /// Manim's `_get_num_string`: Python's `"{:+,.Nf}".format(value)`, with no minus sign
 /// before a number that rounds to zero.
 pub fn format_number(n: &Number) -> String {
