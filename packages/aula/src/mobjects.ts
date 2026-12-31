@@ -377,6 +377,7 @@ export function indexLabels(
     backgroundStrokeWidth?: number | null | undefined;
     backgroundStrokeColor?: Color | null | undefined;
     color?: Color | null | undefined;
+    /** No effect, as in Manim: `labelHeight` gives the size. */
     fontSize?: number | null | undefined;
   } = {},
 ): Mobject {

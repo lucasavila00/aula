@@ -45,12 +45,13 @@ export class ParagraphMobject extends Mobject {
   }
 }
 
+/** The options of Paragraph (Manim's keyword arguments): those of `Text`, and the alignment. */
+export type ParagraphOptions = TextOptions & { alignment?: string | null | undefined };
+
 /** Manim's `Paragraph(...text, { lineSpacing, alignment })`: each argument is a line, with the
  * options of `Text`. `alignment` is `"left"`, `"center"` or `"right"`. */
-export function Paragraph(
-  ...args: (string | (TextOptions & { alignment?: string | null | undefined }))[]
-): ParagraphMobject {
-  const [lines, o = {}] = split<string, TextOptions & { alignment?: string | null | undefined }>(args);
+export function Paragraph(...args: (string | ParagraphOptions)[]): ParagraphMobject {
+  const [lines, o = {}] = split<string, ParagraphOptions>(args);
   const { alignment, ...textOptions } = o ?? {};
   if (alignment != null && !["left", "center", "right"].includes(alignment)) {
     wrong("Paragraph", `alignment must be "left", "center" or "right"; got ${JSON.stringify(alignment)}`);
@@ -85,8 +86,9 @@ export function Paragraph(
 }
 
 /** Text with Pango markup (Manim `MarkupText`): `<b>`, `<i>`, `<span foreground="#…" weight="…"
- * style="…">` and Manim's `<gradient from="#…" to="#…">`. Its options are those of `Text`. */
-export function MarkupText(text: string, opts: TextOptions = {}): Mobject {
+ * style="…">` and Manim's `<gradient from="#…" to="#…">`. Its options are those of `Text`, without
+ * `t2c`, `t2s`, `t2w` and `t2g`: the tags do that. */
+export function MarkupText(text: string, opts: Omit<TextOptions, "t2c" | "t2s" | "t2w" | "t2g"> = {}): Mobject {
   const m = engine().markup(text);
   return Text(m.text, {
     ...opts,

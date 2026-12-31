@@ -563,13 +563,15 @@ class TransformBetween extends TransformAnimation {
 // --- fades ----------------------------------------------------------------------------
 
 /** The options of FadeIn (Manim's keyword arguments). */
-export type FadeInOptions = AnimationOptions & {
+export type FadeInOptions = Omit<AnimationOptions, "introducer"> & FadeMotion;
+/** The options of FadeOut (Manim's keyword arguments). */
+export type FadeOutOptions = Omit<AnimationOptions, "remover"> & FadeMotion;
+/** Where a fade starts or ends. */
+interface FadeMotion {
   shift?: Point | null | undefined;
   scale?: number | null | undefined;
   targetPosition?: Point | Mobject | null | undefined;
-};
-/** The options of FadeOut (Manim's keyword arguments). */
-export type FadeOutOptions = FadeInOptions;
+}
 
 /** The mobject that a fade plays: the one mobject, or a group of them (Manim `Group`). */
 function faded(first: Mobject, others: readonly Mobject[]): Mobject {
@@ -1124,7 +1126,10 @@ export function UntypeWithCursor(
  * along a spiral, and fade in (Manim `SpiralIn`). */
 export function SpiralIn(
   shapes: Mobject,
-  opts: AnimationOptions & { scaleFactor?: number | null | undefined; fadeInFraction?: number | null | undefined } = {},
+  opts: Omit<AnimationOptions, "introducer"> & {
+    scaleFactor?: number | null | undefined;
+    fadeInFraction?: number | null | undefined;
+  } = {},
 ): Animation {
   const { scaleFactor, fadeInFraction, ...rest } = opts;
   return engineAnimation(
@@ -1139,7 +1144,7 @@ export function SpiralIn(
 // --- growing --------------------------------------------------------------------------
 
 /** The options of the Grow animations (Manim's keyword arguments). */
-export type GrowOptions = TransformOptions & {
+export type GrowOptions = Omit<TransformOptions, "introducer"> & {
   /** The colour at the start of the growth. */
   pointColor?: Color | null | undefined;
 };
@@ -1198,7 +1203,7 @@ function spiralPath(angle: number | null | undefined): PathFunc {
  * π/2). */
 export function SpinInFromNothing(
   mobject: Mobject,
-  opts: GrowOptions & { angle?: number | null | undefined } = {},
+  opts: Omit<GrowOptions, "pathFunc"> & { angle?: number | null | undefined } = {},
 ): TransformAnimation {
   const { angle, ...rest } = opts;
   return GrowFromCenter(mobject, { ...rest, pathFunc: spiralPath(angle) });
@@ -1316,7 +1321,7 @@ export function Flash(point: Point | Mobject, opts: FlashOptions = {}): FlashAni
  * mobject is removed at the end. */
 export function ShowPassingFlash(
   mobject: Mobject,
-  opts: AnimationOptions & { timeWidth?: number | null | undefined } = {},
+  opts: Omit<AnimationOptions, "introducer"> & { timeWidth?: number | null | undefined } = {},
 ): ShowPartialAnimation {
   const { timeWidth: givenTimeWidth, ...rest } = opts;
   const timeWidth = givenTimeWidth ?? 0.1;
@@ -1668,7 +1673,7 @@ export function ChangeDecimalToValue(
 // --- rotation -------------------------------------------------------------------------
 
 /** The options of Rotate and Rotating (Manim's keyword arguments). */
-export type RotateOptions = TransformOptions & {
+export type RotateOptions = Omit<TransformOptions, "pathArcCenters"> & {
   aboutPoint?: Point | null | undefined;
   aboutEdge?: Point | null | undefined;
 };
@@ -1802,11 +1807,12 @@ export class ChangeSpeedAnimation extends Animation {
 }
 
 /** Plays `anim` with speeds that change: `speedinfo` maps a point of the animation (0 to 1)
- * to a speed, and the speed changes smoothly between them (Manim `ChangeSpeed`). */
+ * to a speed, and the speed changes smoothly between them (Manim `ChangeSpeed`). The speeds and
+ * `anim` give the run time. */
 export function ChangeSpeed(
   anim: Animation,
   speedinfo: Readonly<Record<number, number>>,
-  opts: AnimationOptions = {},
+  opts: Omit<AnimationOptions, "runTime"> = {},
 ): ChangeSpeedAnimation {
   const info = new Map(Object.entries(speedinfo).map(([k, v]) => [Number(k), v]));
   if (!info.has(0)) info.set(0, 1);
@@ -1929,15 +1935,18 @@ export function LaggedStartMap(
  * `Succession`. */
 export function Wait(
   runTime = 1,
-  opts: AnimationOptions & { frozenFrame?: boolean | null | undefined } = {},
+  opts: Omit<AnimationOptions, "runTime"> & {
+    /** No effect on the picture, as in Manim. */
+    frozenFrame?: boolean | null | undefined;
+  } = {},
 ): Animation {
   const { frozenFrame: _frozen, ...rest } = opts;
   return engineAnimation(Animation, engine().wait(), undefined, { ...rest, runTime }, { rate: linear });
 }
 
 /** Adds the mobjects to the stage, at once (Manim `Add`; run time 0). */
-export function Add(...args: (Mobject | AnimationOptions)[]): Animation {
-  const [items, o = {}] = split<Mobject, AnimationOptions>(args);
+export function Add(...args: (Mobject | Omit<AnimationOptions, "introducer">)[]): Animation {
+  const [items, o = {}] = split<Mobject, Omit<AnimationOptions, "introducer">>(args);
   const first = items[0];
   const mob = items.length === 1 && first != null ? first : VGroup(items);
   return new Animation(mob, { runTime: 0, introducer: true, ...o });
