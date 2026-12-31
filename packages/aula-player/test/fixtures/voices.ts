@@ -36,12 +36,12 @@ export const VOICES: readonly PlayerVoice[] = [
     provider: "aula",
   },
   {
-    id: "aula/dora-es",
-    name: "Dora",
+    id: "aula/jorge",
+    name: "Jorge",
     locale: "es-419",
-    gender: "female",
+    gender: "male",
     description: "aula's own voice.",
-    version: "0.0.5-es-419",
+    version: "0.0.1-jorge",
     provider: "aula",
   },
   {

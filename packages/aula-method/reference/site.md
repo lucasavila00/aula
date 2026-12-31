@@ -36,7 +36,7 @@ The player has seven settings: narrator, captions, caption colours, spoken word,
 
 | Setting                       | Theme field                                                     | Default                                                                                                           |
 | ----------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Narrator (prebuilt pages)     | `theme.narration.narrator`                                      | the default voice of the language: `aula/george`, `aula/dora-pt` or `aula/dora-es`                                |
+| Narrator (prebuilt pages)     | `theme.narration.narrator`                                      | the default voice of the language: `aula/george`, `aula/dora-pt` or `aula/jorge`                                |
 | Captions                      | `theme.captions` (`on`, `size`, `colors`)                       | on, medium, white on dark                                                                                         |
 | Mode                          | none                                                            | the browser's mode                                                                                                |
 | Spoken word, speed, music mix | none                                                            | off, 1×, aula's mix                                                                                               |
@@ -105,7 +105,7 @@ The browser makes no speech and mixes no music on a page of `aula build --prebui
 
 ## The model file
 
-The weight file of the voice of aula (aula-voice, 26 to 30 MB, Apache-2.0), the G2P of the language (about 3 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
+The weight file of the voice of aula (aula-voice, 26 to 39 MB, Apache-2.0), the G2P of the language (about 3 MB, CC BY-SA 4.0) and the music stems are not in the site or in an npm package.
 
 - The commands that need them download them into the asset cache ([Files](./cli.md#files)). A failed download stops the command.
 - The page of a plain `aula build` downloads the weight file and the stems from aula's CDN. No page downloads the G2P: the build saves how each word is read.

@@ -11,11 +11,11 @@ use crate::{Language, Voice};
 pub(crate) const LANGUAGES: [Language; 3] = [
     Language { language: NarrationLanguage::En, subtitle: "eng", default_voice: "aula/george" },
     Language { language: NarrationLanguage::PtBr, subtitle: "por", default_voice: "aula/dora-pt" },
-    Language { language: NarrationLanguage::Es, subtitle: "spa", default_voice: "aula/dora-es" },
+    Language { language: NarrationLanguage::Es, subtitle: "spa", default_voice: "aula/jorge" },
 ];
 
-/// The voices of aula, by id `aula/<speaker>`: one for each language, named after the speaker it learns from, with its
-/// weight file. An id never changes. The license of each is the license of its model.
+/// The voices of aula, by id `aula/<speaker>`: one for each language, with its weight file. George and Jorge learn from
+/// one speaker. An id never changes. The license of each is the license of its model.
 pub(crate) const VOICES: [Voice; 3] = [
     Voice {
         id: "aula/george",
@@ -36,12 +36,12 @@ pub(crate) const VOICES: [Voice; 3] = [
         version: "0.0.4-pt-br",
     },
     Voice {
-        id: "aula/dora-es",
+        id: "aula/jorge",
         locale: "es-419",
-        name: "Dora",
-        gender: Gender::Female,
+        name: "Jorge",
+        gender: Gender::Male,
         description: "aula's own voice.",
-        files: &[hosted("476f560d664e09f99ed61e7922a90bb054a6f19a6362dbbb08458af7e5ce83c5")],
-        version: "0.0.5-es-419",
+        files: &[hosted("269a4f430fe5b84420c2c61828bc2443229ef196ed6727d2e369d4595627360a")],
+        version: "0.0.1-jorge",
     },
 ];

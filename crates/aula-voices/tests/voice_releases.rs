@@ -6,8 +6,7 @@
 //! - with the float32 file of the English voice, the engine gives the durations of ONNX Runtime and nearly its audio. This
 //!   file has no equalizer here: the ONNX graph gives the sound before it.
 //!   ONNX Runtime needs a minute to open a model, so its output is a file, which
-//!   `packages/aula-cli/scripts/onnx-output.ts` writes. This voice has all that the engine can do: the others do not have
-//!   a language model and the levels of the highs. So one voice is enough;
+//!   `packages/aula-cli/scripts/onnx-output.ts` writes. This voice has all that the engine can do, so one voice is enough;
 //! - the hosted file of each voice gives the length of the float32 file, and nearly the average level of each band. In int8
 //!   the pitch moves by some cents and a few tokens by some frames, so the frames of the two files are not compared.
 //!
@@ -16,7 +15,7 @@
 //! sensitive that PyTorch differs from itself. So the phase has the median over the frames, because a fault in it is in
 //! many frames, and the worst frames have the levels that the model asks for, which do not depend on the phase.
 //!
-//! The files (about 270 MB) come from the asset cache. A file that is not there is downloaded one time.
+//! The files (about 400 MB) come from the asset cache. A file that is not there is downloaded one time.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -81,10 +80,10 @@ const RELEASES: [Release; 3] = [
     },
     Release {
         language: NarrationLanguage::Es,
-        tag: "v0.0.5-es-419",
-        model: "1c4f61f231d268cecf082f048fc8882bc93c77d8b332b84e820858614be5bc1a",
-        config: "30a3090767b926ad82ddcf1fcd4bec8e5938044edcd59acd6a72bec5e968c3e1",
-        float32: "fb3a8c92d16dac1d4fb34b03a816f57a6bb340b7398c98901b35d2b041a63ff1",
+        tag: "v0.0.1-jorge",
+        model: "6c1aa8891f7964ab30d515068a2904889c7cd579e6647f1708feae671f0ecd6e",
+        config: "a69b93990dbce12243d540759ed45ff8b8c63d8b25ea641bfa4946811b1b1847",
+        float32: "fdf39fc93c8b4a54716527e1691e07565707c220c1baea891ee4d130068e6382",
         calls: &[(
             "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!",
             "por qué espera la jugada ? empieza en la primera palabra de su frase , y no antes !",

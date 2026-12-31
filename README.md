@@ -33,7 +33,7 @@ For example Claude Code, Codex or Cursor on your computer, or Claude in a chat.
 | -------------------- | -------------- |
 | English              | `aula/george`  |
 | Brazilian Portuguese | `aula/dora-pt` |
-| Spanish              | `aula/dora-es` |
+| Spanish              | `aula/jorge`   |
 
 An [aula-cloud](docs/cloud/install.md) install also has the voices of its [speech server](docs/contracts/speech-server.md), a small HTTP server that you can write yourself.
 

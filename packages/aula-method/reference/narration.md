@@ -10,7 +10,7 @@ A voice id is `<family>/<speaker>`: the family of its model and the speaker. A v
 | --- | --- | --- | --- |
 | `aula/george` (the default for en) | [aula-voice](https://github.com/lucasavila00/aula-voice) | en | Apache-2.0 |
 | `aula/dora-pt` (the default for pt-BR) | [aula-voice](https://github.com/lucasavila00/aula-voice) | pt-BR | Apache-2.0 |
-| `aula/dora-es` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
+| `aula/jorge` (the default for es) | [aula-voice](https://github.com/lucasavila00/aula-voice) | es | Apache-2.0 |
 | `<family>/<speaker>` | A voice of an aula-cloud install. The MCP tool `voices` of the install lists its voices. | That of the install | Ask the person who runs the install |
 
 - aula speaks the default voice of each language, in the browser and on your computer. aula-cloud makes the speech of each other voice. `aula export` and `aula build --prebuilt` speak such a voice only with [`--speech-server <url>`](./cli.md#a-voice-that-is-not-of-aula), and the page of a plain `aula build` speaks with the default voice.
