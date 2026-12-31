@@ -5,8 +5,7 @@
 
 use std::io;
 
-use aula_cloud_git::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
-use aula_cloud_rules::drafts::is_draft;
+use aula_cloud_git::{Error, Merged, Publish, Refs, Repositories, Repository};
 use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
@@ -68,13 +67,13 @@ impl ProjectGit {
     ) -> Result<Option<DraftHead>, Failure> {
         self.read(project, |git| {
             let refs = git.refs()?;
-            let Some(head) = refs.branch(branch).filter(|_| is_draft(branch)) else {
+            let Some(head) = refs.draft(branch) else {
                 return Ok(None);
             };
             let Some(commit) = git.commit(head)? else { return Ok(None) };
             Ok(Some(DraftHead {
                 subject: commit.subject_and_body().0,
-                person: commit.person(&git.versions(&refs)?).to_owned(),
+                person: commit.person(&git.versions()?).to_owned(),
                 time: time_of(commit.author.time),
                 closed: refs.closed(branch, head).map(time_of),
                 commit: commit.id,
@@ -84,7 +83,7 @@ impl ProjectGit {
 
     /// The versions with their commits, newest first.
     pub(crate) async fn versions(&self, project: &ProjectId) -> Result<Vec<Version>, Failure> {
-        self.read(project, |git| git.versions(&git.refs()?))
+        self.read(project, Repository::versions)
     }
 
     /// The commit of `main` of the newest version in the history of `commit`.
@@ -93,10 +92,7 @@ impl ProjectGit {
         project: &ProjectId,
         commit: &CommitId,
     ) -> Result<Option<CommitId>, Failure> {
-        self.read(project, |git| {
-            let versions = git.versions(&git.refs()?)?;
-            Ok(git.base(commit, &versions)?.map(|version| version.commit.clone()))
-        })
+        self.read(project, |git| Ok(git.base(commit)?.map(|version| version.commit)))
     }
 
     /// The commits that a publish of `commit` puts in its version, oldest first.
@@ -105,7 +101,7 @@ impl ProjectGit {
         project: &ProjectId,
         commit: &CommitId,
     ) -> Result<Vec<Squashed>, Failure> {
-        self.read(project, |git| git.squashed(commit, &git.versions(&git.refs()?)?))
+        self.read(project, |git| git.squashed(commit))
     }
 
     /// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is
@@ -128,7 +124,7 @@ impl ProjectGit {
         commit: &CommitId,
     ) -> Result<Option<String>, Failure> {
         self.read(project, |git| {
-            let versions = git.versions(&git.refs()?)?;
+            let versions = git.versions()?;
             if versions.iter().any(|version| version.commit == *commit) {
                 return Ok(Some("main".to_owned()));
             }
@@ -158,25 +154,23 @@ impl ProjectGit {
         Ok(reading(|| self.0.create(project.repository()))?)
     }
 
-    /// Publishes the head of a draft: the new commit of `main`, or why git refuses it.
+    /// Publishes the head of a draft, or says why git refuses it.
     pub async fn publish(
         &self,
         project: &ProjectId,
         publish: &Publish<'_>,
-    ) -> Result<Result<Published, String>, Failure> {
+    ) -> Result<Result<(), String>, Failure> {
         refused(reading(|| self.0.publish(project.repository(), publish)))
     }
 
-    /// The merge of the version `newest` into the head `head` of a draft that has the version `base`. `None`: git cannot
-    /// merge the two.
+    /// The merge of the version `newest` into the head `head` of a draft. `None`: git cannot merge the two.
     pub(crate) async fn merged(
         &self,
         project: &ProjectId,
         head: &CommitId,
-        base: Option<&Version>,
         newest: &Version,
     ) -> Result<Option<Merged>, Failure> {
-        Ok(reading(|| self.0.merged(project.repository(), head, base, newest))?)
+        Ok(reading(|| self.0.merged(project.repository(), head, newest))?)
     }
 
     /// Adds the version `newest` to the draft `branch` at its head `head`, with the files of `tree`. `false`: a push or a
@@ -200,7 +194,7 @@ impl ProjectGit {
         branch: &str,
         commit: &CommitId,
     ) -> Result<Result<(), String>, Failure> {
-        refused(reading(|| self.0.close(project.repository(), branch, commit).map(|_| ())))
+        refused(reading(|| self.0.close(project.repository(), branch, commit)))
     }
 }
 

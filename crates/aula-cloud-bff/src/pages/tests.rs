@@ -325,14 +325,15 @@ impl Install {
     /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
-        let published = self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
-        let main = published.commit.to_string();
+        self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
+        let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
+        let main = self.git(&["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]);
         sqlx::query(
             r#"INSERT INTO versions (project, number, "commit", draft, source, title, published_by, published_at, summary)
-               SELECT $1, $2, $3, $4, $5, $6, id, now(), 'The first version.' FROM people WHERE email = $7"#,
+               SELECT $1, (SELECT COUNT(*) + 1 FROM versions WHERE project = $1), $2, $3, $4, $5, id, now(), 'The first version.'
+               FROM people WHERE email = $6"#,
         )
         .bind(project.key())
-        .bind(i64::try_from(published.version).unwrap())
         .bind(&main)
         .bind(publish.draft)
         .bind(publish.commit.as_str())

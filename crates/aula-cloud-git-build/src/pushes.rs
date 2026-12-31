@@ -14,9 +14,6 @@ use aula_cloud_store::tasks::{Task, one_at_a_time};
 use crate::GitBuild;
 use crate::drafts::{By, Copied};
 
-/// The start of the ref of a draft.
-const BRANCH: &str = "refs/heads/";
-
 /// What [`GitBuild::follow`] did.
 #[derive(Default)]
 pub struct Followed {
@@ -81,12 +78,11 @@ impl GitBuild {
     /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the
     /// page for the person. `mcp/instructions.txt` says the same next steps.
     pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {
-        let Some(draft) = push.reference.strip_prefix(BRANCH) else { return Ok(Vec::new()) };
         let project = ProjectId::of(push.repository.clone());
         // The tool `remote` gave the token of the push.
         let person = PersonId::of(push.by.clone());
         let Followed { draft: Some(draft), started, waits, .. } =
-            self.follow(&project, draft, By::Push(&person)).await?
+            self.follow(&project, &push.draft, By::Push(&person)).await?
         else {
             return Ok(Vec::new());
         };

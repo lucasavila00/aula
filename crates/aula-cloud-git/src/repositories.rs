@@ -42,7 +42,7 @@ impl std::error::Error for Error {}
 pub struct Repositories {
     folder: PathBuf,
     app: Url,
-    /// One create, publish or close at a time.
+    /// One create, publish, close or `add_version` at a time.
     lock: Arc<Mutex<()>>,
 }
 
@@ -104,7 +104,7 @@ impl Repositories {
         self.app.host_str().unwrap_or_default()
     }
 
-    /// Waits until no other create, publish or close runs.
+    /// Waits until no other create, publish, close or `add_version` runs.
     pub(crate) fn turn(&self) -> MutexGuard<'_, ()> {
         // The lock guards no data: a panic of its last holder broke nothing in this process.
         self.lock.lock().unwrap_or_else(PoisonError::into_inner)

@@ -1,13 +1,14 @@
-//! What the pages of aula-cloud read of a repository, with the library `gix`: the refs, the versions
-//! of `main`, the commits, the trees and the files. Each function reads the disk and blocks its thread.
+//! The reads of a repository, with the library `gix`: the refs, the versions of `main`, the commits, the trees
+//! and the files. Each function reads the disk and blocks its thread.
 //!
-//! An id or a name that does not exist gives `None`, or an empty list. An error is a repository that
-//! cannot be read.
+//! An id or a name that does not exist gives `None`, or an empty list. An error is a repository that cannot be
+//! read. `branch_with` and `squashed` ask the program git, which fails for a commit that does not exist.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::{fs, io};
 
+use aula_cloud_rules::drafts::{is_behind, is_draft};
 use aula_cloud_rules::git::{
     CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed, Version,
 };
@@ -31,14 +32,22 @@ impl Refs {
         self.0.get(MAIN)
     }
 
-    /// The head of a branch: a draft or `main`.
-    pub fn branch(&self, name: &str) -> Option<&CommitId> {
-        self.0.get(&format!("{BRANCH}{name}"))
+    /// The head of a draft.
+    pub fn draft(&self, name: &str) -> Option<&CommitId> {
+        self.branch(name).filter(|_| is_draft(name))
     }
 
-    /// Each branch and its head, `main` too, in the order of the names.
-    pub fn branches(&self) -> impl Iterator<Item = (&str, &CommitId)> {
-        self.0.iter().filter_map(|(name, commit)| Some((name.strip_prefix(BRANCH)?, commit)))
+    /// Each draft and its head, in the order of the names.
+    pub fn drafts(&self) -> impl Iterator<Item = (&str, &CommitId)> {
+        let branches = self.0.iter();
+        let branches =
+            branches.filter_map(|(name, commit)| Some((name.strip_prefix(BRANCH)?, commit)));
+        branches.filter(|(name, _)| is_draft(name))
+    }
+
+    /// The head of a branch: a draft or `main`.
+    fn branch(&self, name: &str) -> Option<&CommitId> {
+        self.0.get(&format!("{BRANCH}{name}"))
     }
 
     /// When the draft `draft` was closed at the head `commit`, in Unix seconds. `None`: a head that nobody closed.
@@ -134,7 +143,7 @@ impl Repository {
     /// parent is a commit of its draft.
     pub fn log(&self, at: &str) -> io::Result<Vec<Commit>> {
         // Not by its message: a person can write the same one in a commit of a draft.
-        let first = self.versions(&self.refs()?)?.pop().map(|version| version.commit);
+        let first = self.versions()?.pop().map(|version| version.commit);
         let mut commits = Vec::new();
         let mut next = self.resolve(at)?;
         while let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? {
@@ -148,7 +157,7 @@ impl Repository {
     /// The first new commit of the draft `draft`: the oldest one along its first parents that no other
     /// branch has, or its head when each branch has it. It runs git.
     pub fn first_new(&self, draft: &str) -> io::Result<Option<Commit>> {
-        let Some(head) = self.refs()?.branch(draft).cloned() else { return Ok(None) };
+        let Some(head) = self.refs()?.draft(draft).cloned() else { return Ok(None) };
         let other = format!("--exclude={draft}");
         let args = ["rev-list", "--first-parent", "--reverse", head.as_str(), "--not", &other];
         let new = Git::In(&self.folder).run(&[&args[..], &["--branches"]].concat(), "")?;
@@ -164,7 +173,12 @@ impl Repository {
     }
 
     /// The versions of `main`, newest first.
-    pub fn versions(&self, refs: &Refs) -> io::Result<Vec<Version>> {
+    pub fn versions(&self) -> io::Result<Vec<Version>> {
+        self.versions_in(&self.refs()?)
+    }
+
+    /// The versions of the `main` of `refs`, newest first.
+    pub(crate) fn versions_in(&self, refs: &Refs) -> io::Result<Vec<Version>> {
         let mut versions = Vec::new();
         let mut next = refs.main().cloned();
         while let Some(commit) = next.map_or(Ok(None), |id| self.commit(&id))? {
@@ -182,9 +196,30 @@ impl Repository {
         Ok(versions)
     }
 
-    /// The newest of `versions` that the history of `commit` has: its commit of `main`, or the head of
-    /// the draft that it published. The two have the same tree. It runs git.
-    pub fn base<'v>(
+    /// The newest version that the history of `commit` has: its commit of `main`, or the head of the draft that it
+    /// published. The two have the same tree. It runs git.
+    pub fn base(&self, commit: &CommitId) -> io::Result<Option<Version>> {
+        Ok(self.base_in(commit, &self.versions()?)?.cloned())
+    }
+
+    /// The newest version, when the history of `commit` does not have it. `None`: it has it, or there is no version. It
+    /// runs git.
+    pub fn version_to_add(&self, commit: &CommitId) -> io::Result<Option<Version>> {
+        Ok(self.version_to_add_in(commit, &self.versions()?)?.cloned())
+    }
+
+    /// `version_to_add`, with the versions of the repository.
+    pub(crate) fn version_to_add_in<'v>(
+        &self,
+        commit: &CommitId,
+        versions: &'v [Version],
+    ) -> io::Result<Option<&'v Version>> {
+        let base = self.base_in(commit, versions)?.map(|base| &base.commit);
+        Ok(versions.first().filter(|newest| is_behind(&newest.commit, base)))
+    }
+
+    /// `base`, with the versions of the repository.
+    fn base_in<'v>(
         &self,
         commit: &CommitId,
         versions: &'v [Version],

@@ -46,25 +46,15 @@ pub(crate) fn heads_text(heads: &[Head]) -> String {
 pub(crate) enum Verdict {
     /// The push is refused, for this reason.
     Refused(String),
-    /// The push can move this ref.
-    Accepted(Move),
-}
-
-/// The move of one ref, from `old` (`None` for a new ref) to `new`.
-pub(crate) struct Move {
-    pub(crate) old: Option<CommitId>,
-    pub(crate) new: CommitId,
-    pub(crate) reference: String,
+    /// The push can move the draft to this commit.
+    Accepted { draft: String, commit: CommitId },
 }
 
 impl Verdict {
     fn write(&self, file: &Path) -> io::Result<()> {
         let text = match self {
             Self::Refused(reason) => format!("refused {reason}"),
-            Self::Accepted(Move { old, new, reference }) => {
-                let old = old.as_ref().map_or("none", CommitId::as_str);
-                format!("accepted {old} {new} {reference}")
-            }
+            Self::Accepted { draft, commit } => format!("accepted {commit} {draft}"),
         };
         fs::write(file, text)
     }
@@ -74,19 +64,19 @@ impl Verdict {
         let text = fs::read_to_string(file)?;
         Ok(match text.split_once(' ') {
             Some(("refused", reason)) => Some(Self::Refused(reason.to_owned())),
-            Some(("accepted", moved)) => parse_move(moved).map(Self::Accepted),
+            Some(("accepted", moved)) => moved.split_once(' ').and_then(|(commit, draft)| {
+                Some(Self::Accepted { draft: draft.to_owned(), commit: CommitId::parse(commit)? })
+            }),
             _ => None,
         })
     }
 }
 
-/// `<old> <new> <ref>`. An old side that is no commit id is no commit.
-fn parse_move(line: &str) -> Option<Move> {
-    let mut parts = line.splitn(3, ' ');
-    let old = CommitId::parse(parts.next()?).filter(is_commit);
-    let new = CommitId::parse(parts.next()?)?;
-    let reference = parts.next()?.to_owned();
-    Some(Move { old, new, reference })
+/// The new commit and the ref of a line of git: `<old> <new> <ref>`.
+fn parse_move(line: &str) -> Option<(CommitId, &str)> {
+    let (_, moved) = line.split_once(' ')?;
+    let (new, reference) = moved.split_once(' ')?;
+    Some((CommitId::parse(new)?, reference))
 }
 
 /// Git writes the id of no commit with zeros: the new side of a deletion.
@@ -124,7 +114,7 @@ fn check() -> io::Result<bool> {
     let folder = PathBuf::from(variable("GIT_DIR")?);
     let verdict = verdict(&input, folder, &variable(HOOK_EMAIL)?, &heads, &limit)?;
     verdict.write(Path::new(&variable(VERDICT)?))?;
-    Ok(matches!(verdict, Verdict::Accepted(_)))
+    Ok(matches!(verdict, Verdict::Accepted { .. }))
 }
 
 /// The rules of a push (`docs/contracts/git.md`) to the repository `folder`. `input` has one line for each ref. `limit` is
@@ -141,9 +131,9 @@ fn verdict(
     let (Some(line), None) = (lines.next(), lines.next()) else {
         return refused("push one draft at a time: git push origin <draft>");
     };
-    let moved =
+    let (new, reference) =
         parse_move(line).ok_or_else(|| io::Error::other(format!("git gave the line {line:?}")))?;
-    let Move { new, reference, .. } = &moved;
+    let new = &new;
     // A branch below `main` would take the name: git then cannot make `main`.
     if reference == MAIN || reference.starts_with(&format!("{MAIN}/")) {
         return refused(
@@ -167,7 +157,7 @@ fn verdict(
     let refs = Refs(git.refs()?);
     if let Some((version, head)) = refs.published(draft) {
         let repository = Repository::open(folder)?;
-        let versions = repository.versions(&refs)?;
+        let versions = repository.versions_in(&refs)?;
         let version = versions.into_iter().find(|one| one.number == version);
         let version = version.ok_or_else(|| io::Error::other(format!("{draft} has no version")))?;
         return Ok(Verdict::Refused(finished(&git, &refs, draft, &version, head, new)?));
@@ -214,7 +204,7 @@ fn verdict(
             "`{path}` has more than {megabytes} MB: make it smaller, and take it out of each commit of this push. {place}"
         )));
     }
-    Ok(Verdict::Accepted(moved))
+    Ok(Verdict::Accepted { draft: draft.to_owned(), commit: new.clone() })
 }
 
 /// The path of a file with more than `most` megabytes in the commits that no ref has yet. A file that a
@@ -246,7 +236,7 @@ fn owner(
     new: &CommitId,
     heads: &str,
 ) -> io::Result<Option<String>> {
-    let versions = repository.versions(refs)?;
+    let versions = repository.versions_in(refs)?;
     if let Some(version) = versions.iter().find(|version| version.commit == *new) {
         return Ok(Some(format!("published as version {}", version.number)));
     }

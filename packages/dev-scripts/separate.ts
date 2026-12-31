@@ -261,9 +261,9 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
   "crates/aula-cloud-git": {
     kind: "app",
     whySeparate:
-      "It has about 1,900 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build, of the speech or of git would compile all of these 7,500 lines again.",
+      "It has about 1,950 lines, and aula-cloud-git-build has 5,600. In one crate, each change of the queue, of a build or of the speech would compile the code of git again too.",
     whyThisBoundary:
-      "It has what reads and writes a repository, for a git client and for the server. It gets the limit of a file and the drafts that are open from its caller. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
+      "It has what reads and writes a repository, for a git client and for the server. Its caller gives it who pushes, the limit of a file, and each commit that was the newest one of a push, with its draft. The rows that follow a push are in aula-cloud-git-build, because they need the database: the tests of git then run with a folder and no database.",
   },
   "crates/aula-cloud-git-build": {
     kind: "app",

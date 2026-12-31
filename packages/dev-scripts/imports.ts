@@ -85,7 +85,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-cloud-rules", "crates/aula-contract", "crates/aula-inertia"],
   },
   "crates/aula-cloud-git": {
-    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-rules: the store and the pages use the same ones. The requests of the git clients come through the frontend server, and aula-cloud-rules also says which paths these have and which headers name the person. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the limit of a file and the drafts.",
+    why: "It keeps the repositories of aula-cloud: it answers git clients, checks each push, publishes a draft, and reads the commits and the files. What it reads and writes are the values of git in aula-cloud-rules: the store and the pages use the same ones. aula-cloud-rules also says what a draft is, when it does not have the newest version, and which paths a git client asks for. It must not know the store, the web pages or the value of a setting: the server that uses it gives it the person, the limit of a file and the commits of the earlier pushes.",
     imports: ["crates/aula-cloud-rules"],
   },
   "crates/aula-cloud-git-build": {

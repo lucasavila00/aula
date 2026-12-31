@@ -428,9 +428,8 @@ impl Install {
     async fn pushed(&self, person: &str, commit: &str) -> Result<Vec<String>, Failure> {
         let push = Push {
             repository: self.finance().await.repository().clone(),
-            reference: "refs/heads/draft".to_owned(),
-            old: None,
-            new: CommitId::parse(commit).unwrap(),
+            draft: "draft".to_owned(),
+            commit: CommitId::parse(commit).unwrap(),
             by: person.to_owned(),
         };
         self.git_build.pushed(&push).await
@@ -1809,9 +1808,8 @@ async fn push_draft(
     git(&repository, &["push", "--quiet", bare, &format!("{commit}:refs/heads/{draft}")]);
     let push = Push {
         repository: project.id.repository().clone(),
-        reference: format!("refs/heads/{draft}"),
-        old: None,
-        new: CommitId::parse(&commit).unwrap(),
+        draft: draft.to_owned(),
+        commit: CommitId::parse(&commit).unwrap(),
         by: "ana".to_owned(),
     };
     install.git_build.pushed(&push).await.unwrap();

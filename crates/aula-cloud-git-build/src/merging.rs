@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 
 use aula_cloud_git::{Merged, MergedSide};
-use aula_cloud_rules::drafts::is_behind;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
@@ -128,18 +127,14 @@ impl GitBuild {
         let draft = records::draft(&self.store.database, project, branch).await?;
         let Some(draft) = draft.filter(records::DraftRow::is_open) else { return Ok(()) };
         let head = &draft.newest.commit;
-        let versions = self.git.versions(project).await?;
-        let base = self.git.read(project, |git| git.base(head, &versions))?;
-        let Some(newest) = versions.first() else { return Ok(()) };
-        if !is_behind(&newest.commit, base.map(|base| &base.commit)) {
-            return Ok(());
-        }
+        let newest = self.git.read(project, |git| git.version_to_add(head))?;
+        let Some(newest) = newest else { return Ok(()) };
         let Some(of_draft) = self.site_of(project, head).await? else { return Ok(()) };
         let Some(of_version) = self.site_of(project, &newest.commit).await? else { return Ok(()) };
-        let merged = self.git.merged(project, head, base, newest).await?;
+        let merged = self.git.merged(project, head, &newest).await?;
         let kept = merged.filter(|merged| keeps_each_video(&of_draft, &of_version, merged));
         if let Some(Merged { tree, .. }) = kept
-            && self.git.add_version(project, branch, head, newest, &tree).await?
+            && self.git.add_version(project, branch, head, &newest, &tree).await?
         {
             self.follow(project, branch, By::Git).await?;
         }

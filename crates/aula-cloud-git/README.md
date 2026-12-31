@@ -2,30 +2,57 @@
 
 <!-- cargo-rdme start -->
 
-The git server of aula-cloud: git's smart HTTP for `/git/<repository>.git`, the rules of a
-push, Publish and Close. Its contract is `docs/contracts/git.md`.
+## What it is
 
-It is only git. It has no database, no sign-in and no builds. A request
-names a repository and says who asks, in the headers `PERSON` and `EMAIL` of `aula_cloud_rules::s2s`: the
-frontend server (`aula-cloud-bff`) checked the token and the address before. The server that uses this crate
-lets in only the requests of the frontend server, and says what to do after a push (`Host`).
+The git repositories of aula-cloud, with their drafts and their published versions: a git host, as Gitea is, for one
+product and with no database. It answers git clients over HTTP, checks each push, publishes and closes a draft, and
+reads the commits and the files. `docs/contracts/git.md` is its contract.
 
-It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine
-or the user. It never searches `PATH`. A repository is one bare repository in the folder of
-`Repositories`. `Repositories::command` gives this git to the build, which writes the files of a
-commit with it.
+It knows the words of git and those of aula-cloud for a repository: draft, version, publish, close. It is a part of the
+git + build server (`aula-cloud-git-build`), and no other product can use it.
 
-The pages read a repository with `Repositories::read`. It uses the library `gix`, not the program
-git: one page reads the commits of many repositories.
+## What it refuses
+
+- **What needs the database.** The rows of a draft look right here, but a push gets its rows, its build and its lines for
+  the person from the `Host`. The tests then need only a folder.
+- **Who can do something.** The caller checked it before, and gives the `Person`. This crate reads no token, and no header
+  of the calls between the two servers.
+- **A repository that is not one of aula-cloud.** A commit of `main` that is no version is an error.
+
+Its API has no project, address, role, build, run, page or speech.
+
+## What it exports
+
+| Concept | Why it is here | The same in |
+| --- | --- | --- |
+| `Repositories`, with `Error` | The folder of the bare repositories: create one, publish or close a draft, and add a version to a draft. `Error` separates a refusal, which a person reads, from a failure of the disk | The repository service of Gitea |
+| `Publish` | What a person publishes, for the message of the version | `git commit-tree` |
+| `Merged`, `MergedSide` | The merge of a version into a draft, before a ref has it: the caller decides if it keeps each video | `git merge-tree` |
+| `Repository`, `Refs` | The reads: the drafts, the versions, the commits, the files and the changes. The types of the answers are in `aula_cloud_rules::git` | `Repository` of `gix` |
+| `GitHttp`, `Person` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
+| `Host`, `Head`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
+| `pre_receive` | The check of a push. Git runs it as a program | The hook `pre-receive` |
+
+`Repositories::command` gives git to the caller: a build writes the files of a commit with it, and stops it with its other
+programs.
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Check the token and the role of a person | `aula-cloud-bff` |
+| Let in only the frontend server, and read who asks | `aula-cloud-git-build` |
+| Write the rows of a draft and of a version, and start the builds | `aula-cloud-git-build` |
+| Say what a draft is, and when it does not have the newest version | `aula_cloud_rules::drafts` |
+| Decide if a merge keeps each video | `aula-cloud-git-build` |
 
 ## What the server that uses it does
 
 1. Its `main` calls `pre_receive` first. Git starts the same program again as the `pre-receive`
    hook of a push, and this call is then the whole program.
-2. It merges `router` in its own router.
-3. It calls `Repositories::publish` and `Repositories::close` where a thread can block
-   (`tokio::task::spawn_blocking`). One process serves the folder: a lock in the process gives
-   each publish its turn. `Repositories::read` and the functions of a `Repository` also block.
+2. It gives each request to `/git/` to `GitHttp::answer`, with the person who asks.
+3. It calls the functions of `Repositories` and of a `Repository` where a thread can block: each one reads the disk or runs
+   git. One process serves the folder: a lock in the process gives each change its turn.
 
 ```rust
 use std::process::ExitCode;
@@ -38,6 +65,13 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 ```
+
+## How it runs git
+
+It runs the program `/usr/bin/git`, with a clean environment and no configuration of the machine or the user. It never
+searches `PATH`. A repository is one bare repository in the folder of `Repositories`.
+
+Most reads use the library `gix`, not the program git: one page reads the commits of many repositories.
 
 ## How a push is refused
 

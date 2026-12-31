@@ -69,7 +69,7 @@ impl GitBuild {
             }
             Ok(false) => {}
         }
-        Ok(published.map(|_| ()))
+        Ok(published)
     }
 
     /// The site file with the hash `hash`.
