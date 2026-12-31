@@ -7,16 +7,11 @@
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_spoken::{CLOSING, FINAL, is_short_word};
-
-/// `word` with no closing marks at its end.
-fn unclosed(word: &str) -> &str {
-    word.trim_end_matches(|c| CLOSING.contains(c))
-}
+use aula_spoken::{FINAL, is_short_word, without_closing};
 
 /// True when written word `word` ends with a final mark.
 fn has_final_mark(word: &str) -> bool {
-    unclosed(word).ends_with(|c| FINAL.contains(c))
+    without_closing(word).ends_with(|c| FINAL.contains(c))
 }
 
 /// True when `text` ends a sentence: its last word ends with `.`, `!`, `?` or `…`, with closing
@@ -37,7 +32,7 @@ fn starts_sentence(word: &str) -> bool {
 /// stay: a time ("9a.m."), a factorial ("5!"), and the number of a list ("1. open"), which is the
 /// `first` word of its sentence.
 fn is_abbreviation(word: &str, first: bool) -> bool {
-    let word = unclosed(word);
+    let word = without_closing(word);
     let core = word.trim_end_matches(|c| FINAL.contains(c));
     if !core.contains('.') && core.chars().filter(|c| c.is_alphanumeric()).count() != 1 {
         return false;

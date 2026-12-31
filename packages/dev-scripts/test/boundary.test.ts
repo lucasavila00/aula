@@ -5,8 +5,8 @@
 //   import any package, and no line names a tool;
 // - each line of `SEPARATE` (../separate.ts), which says why a crate or a package is separate, names one that exists, and
 //   each crate and each package of packages/ has a line there;
-// - a crate or a package imports only what its kind permits (`AULA_CLOUD` of ../separate.ts, ADR 21), and aula imports
-//   nothing of aula-cloud. The logic of aula-cloud opens nothing outside the process;
+// - a crate or a package imports only what its kind permits (`kind` in ../separate.ts, ADR 21), and aula imports nothing of
+//   aula-cloud. Logic opens nothing outside the process;
 // - no package imports a file of another one by a relative path, a tool too: it imports an entry. The lint rule
 //   `aula/stay-in-package` (../lint-plugin.ts) finds the other paths, for example that of a file that a script reads;
 // - no Rust file of a crate names a file of another crate or package by its path: `include_str!`, `#[path]`, a text with
@@ -292,12 +292,14 @@ test("the check sees the uses of the crates and the packages", () => {
   expect(all).toContain("fixtures -> examples (imports)");
 });
 
-/** Why the kinds do not permit that `from` imports `to`. For aula-cloud, the code of aula is a library that only its
- * logic and its apps use. */
+/** Why the kinds do not permit that `from` imports `to`. In aula, an import of a crate or a package with no kind yet is not
+ * checked. */
 function refused(from: string, to: string): string | null | undefined {
-  const own = AULA_CLOUD[from]?.kind;
-  const used = AULA_CLOUD[to]?.kind;
-  if (own == null && used != null && used !== "library") return "aula imports nothing of aula-cloud";
+  const own = SEPARATE[from]?.kind;
+  const used = SEPARATE[to]?.kind;
+  const ofAula = !(from in AULA_CLOUD);
+  if (ofAula && to in AULA_CLOUD && used !== "library") return "aula imports nothing of aula-cloud";
+  if (ofAula && to in SEPARATE && used == null) return null;
   if (own === "library" && used !== "library") return "a library imports only libraries";
   if (own === "logic" && used === "app") return "logic imports no app";
   return null;
@@ -321,6 +323,10 @@ test("the kinds refuse a wrong import", () => {
   expect(refused("crates/aula-cloud-rules", "crates/aula-cloud-store")).toBe("logic imports no app");
   expect(refused("crates/aula-contract", "crates/aula-cloud-rules")).toBe("aula imports nothing of aula-cloud");
   expect(refused("crates/aula-cloud-contract", "crates/aula-contract")).toBeNull();
+  expect(refused("crates/aula-spoken", "crates/aula-timing")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-spoken", "fixtures")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-timing", "crates/aula-cloud-store")).toBe("aula imports nothing of aula-cloud");
+  expect(refused("crates/aula-narration", "crates/aula-spoken")).toBeNull();
 });
 
 /** The parts of Rust's standard library that open the outside, and the clock. It does not see what a crate of crates.io
@@ -334,13 +340,13 @@ const outsideCalls = (text: string): number[] =>
     ({ index }) => index,
   );
 
-test("the logic of aula-cloud opens nothing outside the process", () => {
+test("logic opens nothing outside the process", () => {
   const bad = [...RUST].flatMap(([file, text]) => {
     const [top, name, ...rest] = file.split("/");
     const inside = rest.join("/");
     // Nobody imports an entry file, so it can open the outside.
     const isEntry = inside === "src/main.rs" || inside.startsWith("src/bin/");
-    if (AULA_CLOUD[`${top}/${name}`]?.kind !== "logic" || isEntry) return [];
+    if (SEPARATE[`${top}/${name}`]?.kind !== "logic" || isEntry) return [];
     return outsideCalls(text)
       .filter((at) => !isTestCode(file, text, at))
       .map(

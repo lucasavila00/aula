@@ -1,11 +1,45 @@
-//! The front end of the narrator: text to phonemes.
+//! # What it is
 //!
-//! `neural` is the neural G2P of aula-voice for English, Brazilian Portuguese and Spanish. One pass of a small
-//! transformer gives the phonemes, with no dictionary and no tagger. The model of each language is a file of the asset
-//! host. It reads the text as `aula-spoken` writes it: with words in place of numbers and signs.
+//! A grapheme-to-phoneme model (G2P): it turns a text into the phonemes that a voice speaks, in British English, Brazilian
+//! Portuguese and Spanish. It runs the models of [aula-voice](https://github.com/lucasavila00/aula-voice), as `espeak-ng` runs
+//! its rules. It knows the words of a text and the symbols of the International Phonetic Alphabet (IPA).
 //!
-//! It has its own reference (the Python model of aula-voice) and its own parity tests.
+//! It is one crate because the training of aula-voice prepares its texts with it, and must not build a voice for this. The page
+//! of a video gets the phonemes from the build, so it must not get this model.
+//!
+//! # What it refuses
+//!
+//! - **The reading of a word that a product or an author gives.** A word list looks right here, but it needs no model. The
+//!   caller writes such a word in the inline form, `[word](/phonemes/)`.
+//! - **A normal dependency that only aula needs.** Another repository builds this crate.
+//!
+//! Its API has no voice, no sample, no time and no file: the caller gives the bytes of a model.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `neural::NeuralG2p` | The model of one language: `read` gives the phonemes of a text | `phonemize` of `phonemizer` |
+//! | `neural::Reading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
+//! | `neural::TooLarge` | A sentence that is too long for the work space of the model | |
+//! | `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives | |
+//! | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
+//! | `ipa::symbols` | A standard IPA text as the symbols of the model: the stress mark goes before the vowel | |
+//! | `ipa::has_symbol` | Whether a symbol is one of the language. A model with another one is not for this table | |
+//!
+//! With the feature `test-support`, `parity` has the texts of the parity tests with the phonemes of the Python model, and
+//! `NeuralG2p::inference` runs the model alone.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Write a number, a date or a sign as words | `aula-spoken`: the models learned from its words |
+//! | Say the words of aula and of a project in another way, and tell the author which word is not clear | `aula-narration` |
+//! | Make sound from the phonemes | `aula-voice-tts` |
+//! | The loops of the transformer, and the reader of the model file | `aula-kernels` |
 
+pub mod ipa;
 pub mod neural;
 
 /// The rows of the parity tests: a text, a tab, and the phonemes that the Python model of aula-voice gives it.

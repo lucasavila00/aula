@@ -1,8 +1,38 @@
-//! The text rules of a video: the narration script of its chapters, and the narration timings.
+//! # What it is
 //!
-//! These rules work on the text that the chapters write, not on
-//! their animations. It needs no frames and does no I/O: the caller reads the files and gives their
-//! text, so the CLI and the web app use the same rules.
+//! The rules of a narration that need no voice: which sentences a video says, how long the silence between them is, and when
+//! each word starts. It is the data and the rules of a script, as a subtitle library has for its texts, but for the videos of
+//! aula. It knows the words of a video: heading, paragraph, sentence, pause.
+//!
+//! It is one crate because the engine and the voice module of the page need these rules, and must not get the model that
+//! reads text.
+//!
+//! # What it refuses
+//!
+//! - **What needs a reading of a word or the answer of a model.** The phonemes of a sentence look right here, because its
+//!   sound is cut here. `aula-narration` has them.
+//! - **What needs a picture.** The text comes from a chapter, but no animation does.
+//!
+//! It opens no file: the caller gives the text and the samples.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here |
+//! | --- | --- |
+//! | `narration`: `script`, with `Text`, `Texts`, `Line`, `Kind` and `Pauses` | What a video says, in order, with the silence before each part |
+//! | `narration::narration` | When each word and each sentence starts, from the lengths of the speech |
+//! | `narration::estimate`, `narration::estimate_seconds` | The same before a voice speaks, from the speed of each language |
+//! | `sentences` | Where a sentence of a text ends. The captions end there too, so the text and the sound change together |
+//! | `pace` | The silence around the sound of a sentence: where the sound starts and ends in the samples, the cut, and the clock of the sentences of a paragraph |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | The marks and the short words of each language | `aula-spoken` |
+//! | Change a text into phonemes and into speech, and find the problems of the text | `aula-narration` |
+//! | Keep the text and the times of a chapter as data | `aula-timing` |
+//! | Move the pictures on these times | `aula-stage` |
 
 pub mod narration;
 pub mod pace;

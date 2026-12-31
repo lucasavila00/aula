@@ -1,8 +1,8 @@
 //! The phonemes of a text, as the narrator of a language reads it.
 
 use aula_diagnostic::{Diagnostic, plural};
-use aula_spoken::ipa;
-use aula_voice_g2p::neural::{NeuralG2p, Reading, TooLarge, clean, has_words};
+use aula_voice_g2p::ipa;
+use aula_voice_g2p::neural::{NeuralG2p, Reading, TooLarge};
 use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 
 use crate::lexicon::FrontEnd;
@@ -32,21 +32,16 @@ pub struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    /// The reading of `text`: the rules of the language, then the G2P. A text with no letter and no digit has only its
-    /// marks: the model can give a sound for it.
+    /// The reading of `text`: the rules of the language, then the G2P.
+    ///
+    /// # Errors
+    ///
+    /// A reading of the text is not right, or a sentence is too long for the model.
     pub fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
         let written = text;
         let text = crate::lexicon::say(text, self.front_end)?;
-        if has_words(&text) {
-            let more = format!("more than {MAX_CALL_PHONEMES}");
-            return self.g2p.read(&text).map_err(|TooLarge| sentence_too_long(written, &more));
-        }
-        let language = self.front_end.language();
-        let mut marks = clean(&text);
-        // A hyphen is only between two words.
-        marks.retain(|c| c != '-' && ipa::is_mark(language, c));
-        let words = marks.chars().map(|_| 0).collect();
-        Ok(Reading { phonemes: marks, words, ..Reading::default() })
+        let more = format!("more than {MAX_CALL_PHONEMES}");
+        self.g2p.read(&text).map_err(|TooLarge| sentence_too_long(written, &more))
     }
 
     /// The phonemes of `text`.
@@ -56,7 +51,7 @@ impl Reader<'_> {
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
-/// (`aula_spoken::ipa`).
+/// (`aula_voice_g2p::ipa`).
 pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
     let language = front_end.language();
     let other: Vec<&String> = writes.iter().filter(|s| !ipa::has_symbol(language, s)).collect();

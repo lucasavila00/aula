@@ -15,6 +15,7 @@ use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
 use aula_script::sentences::{Sentence, cue_sentences};
 use aula_timing::SayPart;
 use aula_timing::narration::{Narration, Spoken};
+use aula_timing::text::written;
 use aula_voice_tts::tokens;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -335,11 +336,6 @@ impl SpokenParagraph {
     fn text(&self) -> String {
         self.says.iter().map(|say| written(&say.parts)).collect::<Vec<_>>().join(" ")
     }
-}
-
-/// The text of `parts` as its author wrote it.
-fn written(parts: &[SayPart]) -> String {
-    parts.iter().map(|part| part.text.as_str()).collect()
 }
 
 /// The texts of the parts `parts` of a `say` at `place`, with the readings of `project` and of `pronounce`. A reading that

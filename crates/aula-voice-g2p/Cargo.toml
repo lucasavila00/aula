@@ -1,6 +1,6 @@
 [package]
 name = "aula-voice-g2p"
-description = "Text to the phonemes of the narrator: the neural G2P of aula-voice for each language, in Rust."
+description = "Text to phonemes: the neural G2P of aula-voice for each language, and the standard IPA as its phonemes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 
 [features]
-# The rows of the parity tests (`parity`): the tests of aula-narration turn this on.
+# The rows of the parity tests (`parity`) and one inference alone: the tests of aula-narration turn this on.
 test-support = []
 
 [dependencies]
@@ -26,6 +26,7 @@ aula-kernels = { workspace = true, features = ["test-support"] }
 name = "zero_alloc"
 path = "tests/zero_alloc.rs"
 harness = false
+required-features = ["test-support"]
 
 [lints]
 workspace = true
