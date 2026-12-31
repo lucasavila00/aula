@@ -108,10 +108,20 @@ pub(crate) fn term(text: &str, found: &Found<'_>) -> Result<Option<String>, No> 
         return Ok(None);
     }
     if plain && number.is_empty() && is_name(letters) {
-        out.push(letters.to_string());
+        out.push(find(facts.functions, letters).unwrap_or(letters).to_string());
         return Ok(Some(out.join(" ")));
     }
     let mut rest = letters;
+    // `sin²θ`. `sin⁻¹` is the inverse function, and "sin to the power of minus one" is another thing.
+    let (name, after) = run(letters, |c| c.is_ascii_alphabetic());
+    if let (Some(function), false) = (find(facts.functions, name), after.is_empty()) {
+        let (high, after) = run(after, |c| POWERS.contains(&c));
+        if high.is_empty() || high.contains('⁻') {
+            return Ok(None);
+        }
+        out.extend([function.to_string(), power(high, found)?]);
+        rest = after;
+    }
     while let Some(letter) = rest.chars().next() {
         if !is_letter(letter) {
             return Ok(None);

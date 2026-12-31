@@ -257,7 +257,14 @@ pub fn text_to_words(
                 Err(Why { reason, fix }) => {
                     let from = place.start + text[place.clone()].len()
                         - text[place.clone()].trim_start_matches(|c| OPENING.contains(c)).len();
-                    let part = text[from..place.end].trim_end_matches(is_end_mark);
+                    let mut part = text[from..place.end].trim_end_matches(is_end_mark);
+                    // `f(8)` ends with its own bracket.
+                    if part.contains('(')
+                        && !part.contains(')')
+                        && text[from + part.len()..].starts_with(')')
+                    {
+                        part = &text[from..=from + part.len()];
+                    }
                     let part = if part.is_empty() { &text[place.clone()] } else { part };
                     unclear.push(Unclear { written: place, text: part.to_string(), reason, fix });
                 }

@@ -179,7 +179,7 @@ pub(crate) const FACTS: Facts = Facts {
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
     gender: GenderFacts {
-        named: "aula error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \
+        named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \
                 cláusula copa cuadro día ecuación ejemplo ejercicio escena etapa factor fase figura fórmula grado grupo \
                 gráfico inciso lección libro línea modelo módulo nivel nota número opción parte partido paso posición \
                 pregunta problema punto página regla sala sección sector serie siglo siglos tabla tema tipo tomo título \

@@ -101,7 +101,11 @@ fn each_value_of_each_row() {
         texts.extend(facts.labels.iter().map(|(label, _)| {
             if *label == "s." { "s. XIX".into() } else { format!("{label} 105") }
         }));
-        texts.extend(facts.functions.iter().map(|(name, _)| format!("{name}(x)")));
+        for (name, words) in facts.functions {
+            for text in [format!("{name}(x)"), format!("{name}²θ"), format!("{name} θ = 3")] {
+                assert!(says(&text, language).starts_with(words), "{text}");
+            }
+        }
         // `Ω` alone is also the ohm.
         texts.extend(
             GREEK

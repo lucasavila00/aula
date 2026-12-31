@@ -153,6 +153,7 @@ const UNITS: &[Row] = &[
         ("quadro por segundo", "quadros por segundo", Masculine),
         ("cuadro por segundo", "cuadros por segundo", Masculine),
     ),
+    english("hp", "horsepower", "horsepower"),
     english("d", "day", "days"),
     english("hr", "hour", "hours"),
     english("hrs", "hour", "hours"),

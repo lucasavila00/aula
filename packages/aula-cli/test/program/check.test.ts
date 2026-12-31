@@ -1120,10 +1120,11 @@ test(
     });
     expect(said(await signs.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        9:5 error[say-unread]: say: no rule of aula reads "__init__,"
-            fix: write the words that the narrator says; or, for one word with no square bracket, keep it in the captions with \${pronounce("<word>", { ipa: "<its sounds>" })}
-        12:5 error[say-unread]: say: no rule of aula reads "[Dr."
-        12:5 error[say-unread]: say: no rule of aula reads "Lee]"
+        9:5 error[say-unread]: say: "__init__" is not clear: it is not a form that aula reads aloud
+            fix: write the words that a person says; or, to keep "__init__" in the captions, give its sounds: \${pronounce("__init__", { ipa: "…" })}
+        12:5 error[say-unread]: say: "[Dr" is not clear: it is not a form that aula reads aloud
+             fix: write the words that a person says
+        12:5 error[say-unread]: say: "Lee]" is not clear: it is not a form that aula reads aloud
       one: 3 errors, 0 warnings, 0 notes
       project: 1 video, 3 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
