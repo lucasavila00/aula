@@ -499,7 +499,9 @@ pub(crate) fn unread_words(
 /// The error of a part of a text with no clear words.
 fn unread(unclear: &Unclear, source: Source) -> Diagnostic {
     let Unclear { text, reason, fix, .. } = unclear;
-    let one_word = !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']');
+    // The sounds of a word do not say if its point ends the sentence.
+    let one_word =
+        !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']') && !text.ends_with('.');
     let (what, sounds) = match source {
         Source::Video => (
             "say",

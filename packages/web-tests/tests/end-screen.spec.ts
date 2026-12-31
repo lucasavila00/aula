@@ -47,6 +47,30 @@ test("at the end of a video, the next one of its playlist is one link; a seek hi
   await expect(end(page)).toHaveCount(0);
 });
 
+test("the seek bar moves from the position of the player, not from the last place that it showed", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await playEnd(page, "first-video/");
+  const count = end(page).getByText("Up next in");
+  const seekBar = page.locator("main .seek");
+  const width = await seekBar.evaluate((bar) => bar.clientWidth);
+  for (const [minute, toEnd] of [
+    [1, () => seekBar.press("End")],
+    [2, () => seekBar.click({ position: { x: width - 1, y: 4 } })],
+  ] as const) {
+    await end(page).getByRole("button", { name: "Cancel", exact: true }).click();
+    // No animation frame comes after Watch again, so the bar still has the value of the end.
+    await page.clock.pauseAt(minute * 60_000);
+    await page.locator("main .play").click();
+    await expect(count).toHaveCount(0);
+    await toEnd();
+    await page.clock.resume();
+    await expect(count).toBeVisible();
+  }
+  // A click gives the bar the focus, but not the focus of the keyboard, which holds the controls on the picture.
+  await expect(seekBar).toBeFocused();
+  expect(await seekBar.evaluate((bar) => bar.matches(":focus-visible"))).toBe(false);
+});
+
 test("with autoplay on, the next video plays after a countdown; Cancel, a move back and the switch stop it", async ({
   page,
 }) => {

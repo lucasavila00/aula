@@ -10,7 +10,7 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{ends, is_short_word, plain};
+use crate::marks::{ends, has_number, is_short_word, plain, starts_sentence};
 use crate::maths::{self, POWERS, power};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
@@ -49,9 +49,6 @@ const fn form(
 
 /// The name of the row for a text with only letters. It is the last one at the same length.
 pub(crate) const WORDS: &str = "words";
-
-/// The name of the row for the abbreviations of a language.
-const ABBREVIATION: &str = "abbreviation";
 
 #[rustfmt::skip]
 pub(crate) const FORMS: &[Form] = &[
@@ -100,7 +97,7 @@ pub(crate) const FORMS: &[Form] = &[
     form("name with a dot", r"(?:[A-Za-z][A-Za-z0-9-]+)?(?:\.[a-z][a-z]+[0-9]?)+(?:['’]s)?", ALL, dotted, (English, "package.json", "package dot json")),
     form("initials", r"(?:[A-Z]\.)+[A-Z]\.", ALL, initials, (English, "U.S. law", "U S law")),
     form("and", r"&|{W}&{W}(?:&{W})*", ALL, and, (English, "R&D", "R and D")),
-    form(ABBREVIATION, r"{ABBREVIATION}", ALL, abbreviation, (English, "e.g. a cat", "for example a cat")),
+    form("abbreviation", r"{ABBREVIATION}", ALL, abbreviation, (English, "e.g. a cat", "for example a cat")),
     form("number sign", r"[nN]\.?[º°]", PT_ES, |_| Ok("número".into()), (Portuguese, "nº", "número")),
     form("label", r"(?P<label>{LABEL}) ?(?P<n>{N}|[IVXLCDM]+)(?:[-–](?P<n2>{I}))?(?P<o>\.?º)?", ALL, label, (English, "pp. 5–7", "pages five to seven")),
     form("Roman number", r"(?P<noun>{NUMBERED}) (?P<r>[IVXLCDM]+(?:(?:, | and | e | y |–|-| to | a | ao | al )[IVXLCDM]+)*)", ALL, roman_numbers, (Portuguese, "século XIX", "século dezenove")),
@@ -188,7 +185,10 @@ fn expand(pattern: &str, facts: &Facts) -> String {
         ("{MONTH}", months),
         ("{SHORT_MONTH}", alternatives(short.iter().map(String::as_str))),
         ("{YEAR_PREFIX}", alternatives(facts.prefixes_of_year.split(' '))),
-        ("{ABBREVIATION}", first(facts.abbreviations)),
+        (
+            "{ABBREVIATION}",
+            first(&[facts.abbreviations, facts.last_abbreviations, facts.titles].concat()),
+        ),
         ("{LABEL}", first(facts.labels)),
         (
             "{NUMBERED}",
@@ -269,7 +269,7 @@ impl<'a> Found<'a> {
         let next = self.next();
         self.text.ends_with('.')
             && self.trail.is_empty()
-            && (next.is_empty() || self.name == ABBREVIATION && !is_short_word(self.text, next))
+            && (next.is_empty() || starts_sentence(next) && !is_short_word(self.text, next))
     }
 
     fn number(&self, name: &str) -> Result<Number, No> {
@@ -422,7 +422,7 @@ fn looks_roman(text: &str) -> bool {
 fn words(found: &Found<'_>) -> Result<String, No> {
     let (facts, text) = (found.facts, found.text);
     let one = text.chars().count() == 1;
-    if find(facts.abbreviations, text).is_some()
+    if facts.abbreviation(text).is_some()
         || text == "St"
         || text == "Dr" && facts.language == English
     {
@@ -1122,7 +1122,7 @@ fn version(found: &Found<'_>) -> Result<String, No> {
 
 fn dotted(found: &Found<'_>) -> Result<String, No> {
     let long = found.text.split(|c: char| !c.is_ascii_digit()).any(|digits| digits.len() > 2);
-    if long || find(found.facts.abbreviations, found.text).is_some() {
+    if long || found.facts.abbreviation(found.text).is_some() {
         return Err(OtherForm);
     }
     let parts: Vec<_> =
@@ -1139,7 +1139,11 @@ fn and(found: &Found<'_>) -> Result<String, No> {
 }
 
 fn abbreviation(found: &Found<'_>) -> Result<String, No> {
-    Ok(find(found.facts.abbreviations, found.text).ok_or(OtherForm)?.to_string())
+    let title = || {
+        let name = plain(found.next()).starts_with(char::is_uppercase);
+        find(found.facts.titles, found.text).filter(|_| name)
+    };
+    Ok(found.facts.abbreviation(found.text).or_else(title).ok_or(OtherForm)?.to_string())
 }
 
 fn label(found: &Found<'_>) -> Result<String, No> {
@@ -1150,6 +1154,13 @@ fn label(found: &Found<'_>) -> Result<String, No> {
     if let Some(value) = roman(text) {
         if !second.is_empty() || about {
             return Err(OtherForm);
+        }
+        if facts.language == English && text == "I" && label.ends_with('.') {
+            return Err(if has_number(label, text) {
+                No::Unclear(unclear::label_before_i(noun))
+            } else {
+                OtherForm
+            });
         }
         // `p. C` is the page C or 100.
         let numbered = matches!(label, "s." | "séc." | "cap." | "Cap." | "vol." | "Vol." | "inc.");

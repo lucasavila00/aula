@@ -207,8 +207,8 @@ export class Page implements View {
   private timeline: readonly TimelineChapter[] = [];
   /** The chapter at the position on the last frame. */
   private current = -1;
-  /** True while a finger is down on the seek bar. */
-  private touching = false;
+  /** True while a finger or the button of the mouse is down on the seek bar. */
+  private pressed = false;
   /** The player of the controls (`wire` sets it). */
   private player: Player | null | undefined = null;
   /** The text of the label of the seek bar, and its width: the page measures it only when the
@@ -961,6 +961,13 @@ export class Page implements View {
     return box.width > 0 ? Math.min(Math.max((x - box.left) / box.width, 0), 1) : null;
   }
 
+  /** The viewer presses the seek bar at `x` (a client coordinate): the bar and the label show the place. */
+  private pressAt(x: number): void {
+    const share = this.shareAt(x);
+    this.hoverAt(share);
+    this.paintBar(share ?? 0);
+  }
+
   /** The player of the controls. */
   private wired(): Player {
     if (!this.player) throw new Error("the controls are not wired to a player");
@@ -1088,7 +1095,7 @@ export class Page implements View {
     this.last = { now, playback, time };
     this.fitPicture(moment);
     this.writes.attribute(this.seekBar, "aria-valuetext", seekText(now, duration, moment.readyEnd, this.strings));
-    if (!dragging && !this.touching) this.paintBar(duration > 0 ? now / duration : 0);
+    if (!dragging && !this.pressed) this.paintBar(duration > 0 ? now / duration : 0);
     this.moment = moment;
     this.paintReady(moment);
     this.paintTip();
@@ -1222,7 +1229,13 @@ export class Page implements View {
       this.send({ type: "write click" });
       this.onWrite?.();
     });
-    // The bar follows the viewer's drag or key, before the player seeks.
+    // A key moves the bar from the value that it has, and the browser sends no event when the value stays the same. The
+    // value can be old: an animation frame writes it, at most once a second during play. So the bar takes the position of
+    // the player before the browser moves it.
+    this.seekBar.addEventListener("keydown", () => {
+      this.writes.value(this.seekBar, String(player.position()));
+    });
+    // The bar follows the viewer's key, before the player seeks.
     this.seekBar.addEventListener("input", () => {
       const max = Number(this.seekBar.max);
       this.paintBar(max > 0 ? Number(this.seekBar.value) / max : 0);
@@ -1240,29 +1253,33 @@ export class Page implements View {
     this.box.addEventListener("pointerleave", (event) => {
       if (!isTouch(event)) this.hoverAt(null);
     });
-    // A finger on the seek bar: the label follows it while it is down, and the page seeks when it
-    // goes up. The slider of the browser does not move under a finger.
+    // A finger or the button of the mouse is down on the seek bar: the bar and the label follow it, and the page seeks when it
+    // goes up. The page reads the place itself, the same place that the label names. The slider of the browser does not move:
+    // it starts from its own value, which can be old.
     this.seekBar.addEventListener("pointerdown", (event) => {
-      if (!isTouch(event)) return;
-      this.touching = true;
-      this.hoverAt(this.shareAt(event.clientX));
-      this.paintBar(this.hover ?? 0);
+      if (event.button !== 0) return;
+      this.pressed = true;
+      this.seekBar.setPointerCapture(event.pointerId);
+      this.pressAt(event.clientX);
     });
     this.seekBar.addEventListener("pointermove", (event) => {
-      if (!this.touching) return;
-      this.hoverAt(this.shareAt(event.clientX));
-      this.paintBar(this.hover ?? 0);
+      if (this.pressed) this.pressAt(event.clientX);
     });
     this.seekBar.addEventListener("pointerup", (event) => {
-      if (!this.touching) return;
-      this.touching = false;
-      const at = this.shareAt(event.clientX) ?? 0;
-      this.hoverAt(null);
-      player.seek(at * Number(this.seekBar.max));
+      if (!this.pressed) return;
+      this.pressed = false;
+      if (isTouch(event)) this.hoverAt(null);
+      player.seek((this.shareAt(event.clientX) ?? 0) * Number(this.seekBar.max));
     });
     this.seekBar.addEventListener("pointercancel", () => {
-      this.touching = false;
+      this.pressed = false;
       this.hoverAt(null);
+    });
+    this.seekBar.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      // The focus of a click, not of the keyboard: it does not hold the controls on the picture.
+      this.seekBar.focus({ preventScroll: true, focusVisible: false });
     });
     this.seekBar.addEventListener(
       "touchstart",

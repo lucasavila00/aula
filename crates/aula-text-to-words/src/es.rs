@@ -64,7 +64,6 @@ pub(crate) const FACTS: Facts = Facts {
         ("p.ej.", "por ejemplo"),
         ("i. e.", "esto es"),
         ("i.e.", "esto es"),
-        ("etc.", "etcétera"),
         ("etc", "etcétera"),
         ("vs.", "versus"),
         ("vs", "versus"),
@@ -75,6 +74,17 @@ pub(crate) const FACTS: Facts = Facts {
         ("Srta.", "señorita"),
         ("Sres.", "señores"),
         ("Prof.", "profesor"),
+        ("aprox.", "aproximadamente"),
+        ("Av.", "avenida"),
+        ("av.", "avenida"),
+        ("Avda.", "avenida"),
+        ("tel.", "teléfono"),
+        ("Ing.", "ingeniero"),
+        ("Lic.", "licenciado"),
+        ("y/o", "y o"),
+    ],
+    last_abbreviations: &[
+        ("etc.", "etcétera"),
         ("a. C.", "antes de Cristo"),
         ("d. C.", "después de Cristo"),
         ("a.C.", "antes de Cristo"),
@@ -83,16 +93,23 @@ pub(crate) const FACTS: Facts = Facts {
         ("EE.UU.", "Estados Unidos"),
         ("Ud.", "usted"),
         ("Uds.", "ustedes"),
-        ("aprox.", "aproximadamente"),
-        ("Av.", "avenida"),
-        ("av.", "avenida"),
-        ("Avda.", "avenida"),
         ("Cía.", "compañía"),
-        ("tel.", "teléfono"),
-        ("Ing.", "ingeniero"),
-        ("Lic.", "licenciado"),
         ("et al.", "et al"),
-        ("y/o", "y o"),
+        ("a. m.", "a eme"),
+        ("p. m.", "pe eme"),
+        ("a.m.", "a eme"),
+        ("p.m.", "pe eme"),
+    ],
+    titles: &[
+        ("Gral.", "general"),
+        ("Cnel.", "coronel"),
+        ("Tte.", "teniente"),
+        ("Sgto.", "sargento"),
+        ("Sen.", "senador"),
+        ("Gob.", "gobernador"),
+        ("Pdte.", "presidente"),
+        ("Arq.", "arquitecto"),
+        ("Dña.", "doña"),
     ],
     labels: &[
         ("n.º", "número"),
@@ -178,6 +195,15 @@ pub(crate) const FACTS: Facts = Facts {
             quedó quien quienes se según seis ser será sería si sin sobre solo son su sus sólo también te tener \
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
+    starters: "Luego Además Ahora Ahí Al Algo Alguien Alguna Algunas Algunos Algún Allá Allí Ante Antes Aquel \
+            Aquella Aquellas Aquello Aquellos Aquí Así Aunque Ayer Aún Cada Como Con Contra Cuando Cuál Cuáles \
+            Cuántas Cuánto Cuántos Cómo Desde Después Donde Durante Dónde E El Ella Ellas Ellos En Entonces \
+            Entre Era Eran Es Esa Esas Ese Eso Esos Esta Estas Este Esto Estos Está Están Fue Fueron Hasta Hay \
+            Hoy Incluso La Las Les Lo Los Me Mi Mientras Mis Muchas Muchos Nada Nadie Ni Ninguna Ninguno Ningún \
+            No Nos Nosotros Nuestra Nuestras Nuestro Nuestros Nunca O Otra Otro Para Pero Por Porque Puede \
+            Pueden Pues Que Quien Quizá Quizás Quién Qué Se Según Si Siempre Sin Sino Sobre Solo Su Sus Sólo \
+            También Tampoco Te Tiene Tienen Toda Todas Todavía Todo Todos Tras Tu Tus Tú Un Una Unas Unos Usted \
+            Ustedes Vamos Y Ya Yo Él",
     plurals: "",
     gender: GenderFacts {
         named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \

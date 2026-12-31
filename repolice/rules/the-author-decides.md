@@ -1,0 +1,24 @@
+# aula asks the author, and does not guess
+
+The author of a video is an AI agent. It has the full context of the video, it has time, and it can ask a person. It can write a text or a scene again with no effort. aula has none of this context.
+
+So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.
+
+These break the rule:
+
+- Code that chooses the meaning that is more frequent, more probable, or better by the words around it.
+- Code that uses a list of names, a score or a pattern to find out what the author meant.
+- Code that corrects, completes or changes what the author wrote, and does not say it.
+- A choice between two meanings that the author sees only as a warning or a note, or does not see.
+- An error that does not say what is not clear, or does not give the forms that the author can write.
+
+These do not break the rule:
+
+- A form that has one meaning in each text, such as `5%`.
+- A list that only shows that a form has one meaning. When a word is not in the list, the result is an error, and never another meaning.
+- The model of the voice that says how a word of a language sounds, and a note when it is not sure.
+- A default that the reference of the API describes, such as the pause between two sentences.
+
+**Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."
+
+The rule is for all that an author gives to aula: the text of the narration, the scenes, the settings of a video and the commands. It is not for the text that a person writes in the web app of aula-cloud.
