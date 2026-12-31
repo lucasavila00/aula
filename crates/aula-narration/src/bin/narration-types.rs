@@ -16,6 +16,11 @@ fn main() {
         "The pauses of the default theme.",
         &json!({ "paragraphPauseSeconds": paragraphs, "sentencePauseSeconds": sentences }),
     );
+    file.constant(
+        "SMALLEST_PAUSE",
+        "The shortest pause between two paragraphs or two sentences, in seconds.",
+        &json!(Pauses::SMALLEST),
+    );
     let imports = "\nimport type { Diagnostic, Location, SayPart } from \"./interfaces/aula-engine-types.js\";\n";
     print!("{}", file.text("aula-narration", imports));
 }

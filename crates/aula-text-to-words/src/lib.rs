@@ -84,7 +84,7 @@
 //! | year with a prefix | all | `mid-1990` | mid nineteen ninety |
 //! | decade | en | `1990s` | nineteen nineties |
 //! | decade | en | `’90s` | nineties |
-//! | time | all | `9:30` | nine thirty |
+//! | time | pt es | `9:30 h` | nueve y treinta |
 //! | time | en | `9.30 am` | nine thirty AM |
 //! | hours | pt es | `14h30` | catorze horas e trinta minutos |
 //! | words | all | `well-known` | well-known |
@@ -118,7 +118,7 @@
 //! These readings can be a surprise:
 //!
 //! - A number of up to four digits is a quantity: `Room 101` is "one hundred and one".
-//! - `H:MM` is always a time: `John 3:16` is "three sixteen".
+//! - In a formula, four letters or more are a word: `x = speed`.
 //! - An English unit has the plural before a noun too: `100 m race` is "one hundred metres race". Write `100-metre`.
 //!
 //! # What it refuses to read
@@ -140,12 +140,12 @@
 //! | `No 5` | en | it is the word "no" or "number" |
 //! | `3 x 4` | all | the letter `x` between two numbers is "times" or "by" |
 //! | `2020 $20` | all | the sign can belong to each of the two numbers |
-//! | `3:2` | all | a colon between numbers is a ratio, a score or a time |
+//! | `3:16` | all | a colon between numbers is a ratio, a score, a verse or a time |
 //! | `$ 20` | pt es | `$` is the sign of more than one currency |
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are seven more cases:
+//! There are eight more cases:
 //!
 //! - A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
 //!   `Apple Inc. Chairman`. See the next section.
@@ -160,6 +160,9 @@
 //! - A Roman number after a name: `Napoleon III` is "three" or "the third".
 //! - A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
 //! - A unit that is also a letter or a word: `5 A`, `5 bar`.
+//! - Two or three letters beside a sign, and letters with a power: `V = abc` is a product or a name. These have one
+//!   meaning, and are read: letters in capitals (`V = IR`), the names of functions, `pi`, `pH`, `dx`, and a word such as
+//!   "the".
 //!
 //! # A point with two meanings
 //!

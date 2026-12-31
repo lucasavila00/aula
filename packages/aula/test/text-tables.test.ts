@@ -44,6 +44,39 @@ test("Text options: weight and slant by key, gradient, tabs, spacing and size", 
   `);
 });
 
+test("a word that is not in the list of an option is an error with the list", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const square = m.Square();
+  // Plain JavaScript can give each word.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a word that the types refuse
+  const word = "italics" as never;
+  const errors: [() => unknown, string][] = [
+    [() => m.Text("H", { slant: "italics" }), 'Text: slant must be "NORMAL", "ITALIC" or "OBLIQUE"; got "italics"'],
+    [
+      () => m.Text("H", { t2s: { H: "italics" } }),
+      'Text: t2s["H"] must be "NORMAL", "ITALIC" or "OBLIQUE"; got "italics"',
+    ],
+    [() => m.Text("H", { role: word }), 'Text: role must be "body", "heading" or "mono"; got "italics"'],
+    [() => m.Code({ codeString: "x", formatterStyle: word }), 'Code: formatterStyle must be "dark" or "light"'],
+    [() => m.Code({ codeString: "x", background: word }), 'Code: background must be "rectangle" or "window"'],
+    [() => m.Paragraph("H", { alignment: "italics" }), 'Paragraph: alignment must be "left", "center" or "right"'],
+    [() => square.changeAnchorMode(word), 'changeAnchorMode: mode must be "jagged" or "smooth"'],
+    [() => square.forceDirection(word), 'forceDirection: targetDirection must be "CW" or "CCW"'],
+    [() => square.updateRgbasArray(word), 'updateRgbasArray: arrayName must be "fill_rgbas" or "stroke_rgbas"'],
+    [() => square.setCapStyle(word), 'setCapStyle: capStyle must be "AUTO", "ROUND", "BUTT" or "SQUARE"'],
+    [() => (square.jointType = word), 'jointType: jointType must be "AUTO", "ROUND", "BEVEL" or "MITER"'],
+    [() => square.getMergedArray(word), 'getMergedArray: arrayAttr must be "points"; got "italics"'],
+    [() => m.PolarPlane({ azimuthUnits: word }), "PolarPlane: azimuthUnits must be "],
+    [() => m.PolarPlane({ azimuthDirection: word }), 'PolarPlane: azimuthDirection must be "CCW" or "CW"'],
+    [
+      () => m.Graph(["a", "b"], [["a", "b"]], { layout: "tree", rootVertex: "a", layoutConfig: { orientation: word } }),
+      'Graph: orientation must be "up" or "down"',
+    ],
+  ];
+  for (const [make, message] of errors) expect(make).toThrow(message);
+  m.Text("H", { slant: "Normal", t2s: { H: "oblique" } });
+});
+
 test("MarkupText colours, weights and gradients by tag", async () => {
   await using _run = await videoRun(await pageEngine());
   const t = m.MarkupText(
@@ -69,6 +102,9 @@ test("MarkupText colours, weights and gradients by tag", async () => {
   `);
   expect(() => m.MarkupText("<u>x</u>")).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: MarkupText: the tag <u> is not available]`,
+  );
+  expect(() => m.MarkupText("<span color=#FF0000>x</span>")).toThrow(
+    "MarkupText: the value of color in <span> has no quotes: color=#FF0000",
   );
   expect(() => m.MarkupText("<b>x")).toThrowErrorMatchingInlineSnapshot(`[AulaError: MarkupText: <b> is not closed]`);
 });

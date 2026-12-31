@@ -44,6 +44,9 @@ aula makes all the silence.
 | After each paragraph | `theme.narration.paragraphPauseSeconds` (2.0) |
 | After one paragraph, in place of the value of the theme | `paragraphPauseSeconds` of the paragraph |
 | After the last paragraph of a chapter | The pause of the paragraph, and at least 2 seconds |
+| After the last paragraph of a video | None: the video ends |
+
+The smallest pause between two sentences or two paragraphs is 0.35 seconds: each sentence keeps a short silence before and after its sound. A smaller value is the error `pause-invalid`.
 
 In the last 0.5 seconds of a chapter, its [last picture fades out](./chapters.md#the-end-of-a-chapter).
 
@@ -57,7 +60,7 @@ paragraph`the bank owes more than it holds.`({ sources: [REPORT], paragraphPause
 
 ## The script
 
-The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space.
+The narration speaks the title, then the heading and the paragraphs of each chapter. A paragraph is its `say` texts joined with one space. A title or a heading with no mark at its end is read with a period.
 
 A sentence has at most 250 sounds and marks, for every voice: about 40 usual words, or 23 very long ones. A longer one is the error `sentence-too-long`, which gives its sounds and its words. Write it as two sentences: aula never cuts a sentence.
 
@@ -85,13 +88,15 @@ Captions show the text as you write it. Before a voice speaks, aula writes each 
 | Money | `$3.50`, `$5 million`, `R$ 20`, `US$ 20` | "three dollars and fifty cents" |
 | Range | `10–20` (an en dash) | "ten to twenty" |
 | Date | `2020-05-02`, `2 May 2020` | "the second of May twenty twenty" |
-| Time | `9:30`, `14h30` in Portuguese and Spanish | "nine thirty" |
+| Time | `9:30 am`, `2:30 pm` (`14h30` in Portuguese and Spanish) | "nine thirty AM" |
 | Ordinal | `22nd`, `2ª` | "twenty second" |
 | Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
 | Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
-| Mathematics | `y = 3x + 2`, `3 × 4 = 12`, `10⁻³` | "y equals three x plus two" |
+| Mathematics | `y = 3x + 2`, `V = a b c`, `3 × 4 = 12`, `10⁻³` | "y equals three x plus two" |
 
 In English, a number from `1000` to `2099` with no comma is a year: `in 1945`, `the 1945 elections`. Write a quantity with its comma: `1,024 files`.
+
+In a formula, letters with a space between them are said one by one (`E = m c²`), and four letters or more are a word (`x = speed`).
 
 A form with more than one meaning is the error `say-unread` of `aula check` and of `aula speak`. The error gives the forms to write in its place:
 
@@ -101,7 +106,9 @@ A form with more than one meaning is the error `say-unread` of `aula check` and 
 | `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
 | `1/3` | A fraction or a date | `⅓`, "one third" |
 | `1024 files` in English | A year or a quantity | `1,024 files`, or a comma after a year: `By 1990, prices` |
-| `24/7`, `3:2` | A fraction, a date, a choice, a ratio or a score | the words |
+| `24/7` | A fraction, a date or a choice | the words |
+| `9:30`, `3:16` | A time, a ratio, a score or a verse | `9:30 am` (`9h30` in Portuguese and Spanish), or the words |
+| `V = abc`, `mc²` | A product, a name or a word | `V = a b c`, `m c²`, or the full name: `V = volume` |
 | `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
 | `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
 | `the U.S. Army`, `Apple Inc. Chairman` | The point ends the sentence or not | `US`, "Incorporated" |

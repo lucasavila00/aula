@@ -37,6 +37,7 @@ import {
   raw,
   sub,
   wrap,
+  oneOf,
   wrong,
   styled,
   YELLOW,
@@ -193,6 +194,18 @@ function arange(call: string, param: string, start: number, stop: number, step: 
   return Array.from(engine().arange(call, param, [start, stop, step]));
 }
 
+/** An error when a label shows `x` as another number: the step of the range gives the labels `places` decimal places, and
+ * `x` has more. A small error of a computed number (0.1 + 0.2) is not one. */
+function checkPlaces(x: number, places: number): void {
+  if (!Number.isFinite(x) || Math.abs(x - Number(x.toFixed(places))) <= 1e-9 * Math.max(1, Math.abs(x))) return;
+  const written = Number(x.toPrecision(9));
+  wrong(
+    "NumberLine",
+    `the number ${String(written)} has more decimal places than its label shows: the step of xRange gives the labels ${String(places)}`,
+    `give the decimal places of the labels: decimalNumberConfig: { numDecimalPlaces: ${String(Math.min(placesOf(written), 3))} }`,
+  );
+}
+
 /** The settings that a NumberLine keeps for its methods. */
 interface LineSettings {
   xRange: readonly [number, number, number];
@@ -205,6 +218,8 @@ interface LineSettings {
   lineToNumberBuff: number;
   fontSize: number;
   numberConfig: DecimalNumberOptions;
+  /** The author gave the decimal places of the labels. Without them, a number with more is an error. */
+  placesGiven: boolean;
   numbersToExclude: readonly number[];
   numbersToInclude: readonly number[] | undefined | null;
   scaling: Scale;
@@ -219,6 +234,7 @@ const POINTS_NOW = Symbol("aula.pointsNow");
 /** The method of a line or of axes that tells if a coordinate has a point: 0 has none on a logarithmic axis. */
 const HAS_POINT = Symbol("aula.hasPoint");
 const NUMBERS_NOW = Symbol("aula.numbersNow");
+const DEFAULT_NUMBERS = Symbol("aula.defaultNumbers");
 
 /** A number line: Manim's `NumberLine`, a `Line`. Its own path is the line; its submobjects
  * are the tip (with `includeTip`), the ticks, the numbers and the labels of `addLabels`. As in
@@ -369,6 +385,8 @@ export class NumberLineMobject extends LineMobject {
     const { direction: directionValue, buff: buffValue, labelConstructor: _, ...config } = opts;
     const direction = directionValue ?? this.#s.labelDirection;
     const buff = buffValue ?? this.#s.lineToNumberBuff;
+    if (!this.#s.placesGiven && config.numDecimalPlaces == null)
+      checkPlaces(x, this.#s.numberConfig.numDecimalPlaces ?? 0);
     const number = DecimalNumber(x, { fontSize: this.#s.fontSize, ...this.#s.numberConfig, ...config });
     number.nextTo(this.numberToPoint(x), direction, { buff });
     if (x < 0 && this.#s.labelDirection[0] === 0) number.shift(mul(LEFT, (number.submobjects[0]?.width ?? 0) / 2));
@@ -383,10 +401,11 @@ export class NumberLineMobject extends LineMobject {
   ): Mobject {
     const values = numbers.filter((n): n is number => typeof n === "number");
     const opts = numbers.find((n) => typeof n === "object") ?? {};
-    const shown = values.length > 0 ? values : this.#defaultNumbers();
+    const shown = values.length > 0 ? values : this[DEFAULT_NUMBERS]();
     return VGroup(shown.map((n) => this.getNumberMobject(n, opts)));
   }
-  #defaultNumbers(): number[] {
+  /** The values of the numbers that the line has by default. */
+  [DEFAULT_NUMBERS](): number[] {
     return (this.#s.numbersToInclude ?? this.getTickRange()).filter((x) => !this.#s.numbersToExclude.includes(x));
   }
   /** The numbers at the ticks (Manim `get_labels`). */
@@ -462,10 +481,15 @@ export type NumberLine = NumberLineMobject;
 
 /** A number line (Manim `NumberLine`): `NumberLine({ xRange: [0, 10, 2], length: 8, includeNumbers: true })`. */
 export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
+  return numberLine(opts, placesOf(fullRange(opts.xRange ?? [-7, 7, 1])[2]));
+}
+
+/** A number line whose labels have `defaultPlaces` decimal places when the author gives none. */
+function numberLine(opts: NumberLineOptions, defaultPlaces: number): NumberLineMobject {
   const xRange = fullRange(opts.xRange ?? [-7, 7, 1]);
   const scaling = opts.scaling ?? LinearBase();
   const numberConfig = opts.decimalNumberConfig ?? {};
-  const places = numberConfig.numDecimalPlaces ?? placesOf(xRange[2]);
+  const places = numberConfig.numDecimalPlaces ?? defaultPlaces;
   if (!Number.isSafeInteger(places) || places < 0 || places > 100) {
     wrong(
       "NumberLine",
@@ -485,6 +509,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     lineToNumberBuff: opts.lineToNumberBuff ?? MED_SMALL_BUFF,
     fontSize: opts.fontSize ?? 36,
     numberConfig: { ...numberConfig, numDecimalPlaces: places },
+    placesGiven: numberConfig.numDecimalPlaces != null,
     numbersToExclude: opts.numbersToExclude ?? [],
     numbersToInclude: opts.numbersToInclude,
     scaling,
@@ -540,6 +565,9 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     line.insert(0, tip);
     line.assignTipAttr(tip, false);
   }
+  if (!settings.placesGiven && (opts.numbersToInclude != null || (includeNumbers && plain))) {
+    for (const x of line[DEFAULT_NUMBERS]()) checkPlaces(x, places);
+  }
   for (const number of line.numbers.submobjects) numberStyle(number, numberConfig);
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels != null) {
@@ -553,16 +581,10 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
 
 /** The interval from 0 to 1 (Manim `UnitInterval`): ticks every 0.1, 10 units long. */
 export function UnitInterval(opts: NumberLineOptions = {}): NumberLineMobject {
-  const {
-    unitSize: unitSizeValue,
-    numbersWithElongatedTicks: numbersWithElongatedTicksValue,
-    decimalNumberConfig: decimalNumberConfigValue,
-    ...rest
-  } = opts;
+  const { unitSize: unitSizeValue, numbersWithElongatedTicks: numbersWithElongatedTicksValue, ...rest } = opts;
   const unitSize = unitSizeValue ?? 10;
   const numbersWithElongatedTicks = numbersWithElongatedTicksValue ?? [0, 1];
-  const decimalNumberConfig = decimalNumberConfigValue ?? { numDecimalPlaces: 1 };
-  return NumberLine({ xRange: [0, 1, 0.1], unitSize, numbersWithElongatedTicks, decimalNumberConfig, ...rest });
+  return numberLine({ xRange: [0, 1, 0.1], unitSize, numbersWithElongatedTicks, ...rest }, 1);
 }
 
 // --- coordinate systems ----------------------------------------------------------------------
@@ -1017,7 +1039,9 @@ export abstract class CoordinateSystem extends Mobject {
     const { lefts, samples, rights } = engine().riemannSamplePositions(
       [range[0], range[1]],
       dx,
-      inputSampleType,
+      inputSampleType == null
+        ? undefined
+        : oneOf("getRiemannRectangles", "inputSampleType", inputSampleType, ["left", "right", "center"]),
       widthScaleFactor,
     );
     const leftEdges = Array.from(lefts);
@@ -1801,10 +1825,15 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
   } = opts;
   const maxRadius = radiusMaxValue ?? FRAME_HEIGHT / 2;
   const radiusStep = radiusStepValue ?? 1;
-  const azimuthUnits = azimuthUnitsValue ?? "PI radians";
+  const azimuthUnits = oneOf("PolarPlane", "azimuthUnits", azimuthUnitsValue ?? "PI radians", [
+    "PI radians",
+    "TAU radians",
+    "degrees",
+    "gradians",
+  ]);
   const azimuthCompactFraction = azimuthCompactFractionValue ?? true;
   const azimuthOffset = azimuthOffsetValue ?? 0;
-  const azimuthDirection = azimuthDirectionValue ?? "CCW";
+  const azimuthDirection = oneOf("PolarPlane", "azimuthDirection", azimuthDirectionValue ?? "CCW", ["CCW", "CW"]);
   const azimuthLabelBuff = azimuthLabelBuffValue ?? SMALL_BUFF;
   const azimuthLabelFontSize = azimuthLabelFontSizeValue ?? 24;
   const radiusConfig = radiusConfigValue ?? {};

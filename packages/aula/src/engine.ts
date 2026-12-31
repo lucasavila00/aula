@@ -66,6 +66,7 @@ import {
   WHITE as ENGINE_WHITE,
   BLACK as ENGINE_BLACK,
   PURE_YELLOW as ENGINE_PURE_YELLOW,
+  SMALLEST_PAUSE,
   SMALL_BUFF as ENGINE_SMALL_BUFF,
   MED_SMALL_BUFF as ENGINE_MED_SMALL_BUFF,
   MED_LARGE_BUFF as ENGINE_MED_LARGE_BUFF,
@@ -351,6 +352,20 @@ export function wrong(label: string, message: string, hint?: string | null | und
   return fault(`${label}: ${message}`, hint);
 }
 
+/** `value`, which the author gave for the option `field`, when it is one of `words`: the check of each option that has a
+ * closed set of words. */
+export function oneOf<const T extends string>(label: string, field: string, value: string, words: readonly T[]): T {
+  const quoted = words.map((word) => JSON.stringify(word));
+  const last = quoted.pop() ?? "";
+  return (
+    words.find((word) => word === value) ??
+    wrong(
+      label,
+      `${field} must be ${quoted.length > 0 ? `${quoted.join(", ")} or ` : ""}${last}; got ${JSON.stringify(value)}`,
+    )
+  );
+}
+
 /** The Mobjects of rest arguments, arrays flattened. */
 function mobjects(items: readonly Mobjects[]): MobjectHandle[] {
   return items.flatMap((v) => (v instanceof Mobject ? [raw(v)] : mobjects(v)));
@@ -416,11 +431,11 @@ const JOINT_OF: Record<JointType, LineJointType> = { auto: "AUTO", round: "ROUND
 
 function capName(c: CapStyleType): CapStyle {
   const names: Record<CapStyleType, CapStyle> = { AUTO: "auto", ROUND: "round", BUTT: "butt", SQUARE: "square" };
-  return names[c];
+  return names[oneOf("setCapStyle", "capStyle", c, ["AUTO", "ROUND", "BUTT", "SQUARE"])];
 }
 function jointName(j: LineJointType): JointType {
   const names: Record<LineJointType, JointType> = { AUTO: "auto", ROUND: "round", BEVEL: "bevel", MITER: "miter" };
-  return names[j];
+  return names[oneOf("jointType", "jointType", j, ["AUTO", "ROUND", "BEVEL", "MITER"])];
 }
 
 /** The VMobject settings that a copy keeps (Manim copies every attribute). */
@@ -774,7 +789,7 @@ export class Mobject {
   }
   /** The points of the whole family (Manim `get_merged_array("points")`). */
   getMergedArray(arrayAttr: "points" = "points"): Point[] {
-    if (arrayAttr !== "points") wrong("getMergedArray", `the only array is "points"; got ${JSON.stringify(arrayAttr)}`);
+    oneOf("getMergedArray", "arrayAttr", arrayAttr, ["points"]);
     return this.getFamily().flatMap((m) => m.getPoints());
   }
   /** The points of the whole family (Manim `get_all_points`). */
@@ -1886,6 +1901,7 @@ export class Mobject {
   /** Moves the handles of each member with points: `"smooth"` makes each subpath a smooth
    * curve through its anchors, `"jagged"` makes straight lines (Manim `change_anchor_mode`). */
   changeAnchorMode(mode: "jagged" | "smooth"): this {
+    oneOf("changeAnchorMode", "mode", mode, ["jagged", "smooth"]);
     for (const m of this.familyMembersWithPoints()) {
       const out: Point[] = [];
       for (const subpath of m.getSubpaths()) {
@@ -2079,6 +2095,7 @@ export class Mobject {
   /** Reverses the own points when the direction is not `targetDirection` (Manim
    * `force_direction`). */
   forceDirection(targetDirection: "CW" | "CCW"): this {
+    oneOf("forceDirection", "targetDirection", targetDirection, ["CW", "CCW"]);
     return this.getDirection() === targetDirection ? this : this.reverseDirection();
   }
 
@@ -2142,6 +2159,7 @@ export class Mobject {
     color?: Color | null | undefined,
     opacity?: number | null | undefined,
   ): this {
+    oneOf("updateRgbasArray", "arrayName", arrayName, ["fill_rgbas", "stroke_rgbas"]);
     if (arrayName === "fill_rgbas") raw(this).setFill(color, opacity, true);
     else raw(this).setStroke(color, undefined, opacity, true);
     return this;
@@ -2853,7 +2871,7 @@ function shape(make: () => MobjectHandle, style: StyleOptions): Mobject {
  * more with its semibold face, and a lighter weight with its regular face. A project font
  * needs a file of the exact weight (or a variable file whose weight axis has it). */
 export type Weight = string | number;
-/** A text slant (Manim's `slant` and `t2s`): `"ITALIC"` draws the italic face of the family (a
+/** A text slant (Manim's `slant` and `t2s`): `"NORMAL"` is upright, `"ITALIC"` draws the italic face of the family (a
  * project family with no italic file is an error; the built-in families have no italic face and
  * draw a faux italic), and `"OBLIQUE"` slants the upright face (a faux italic). */
 export type Slant = string;
@@ -2887,16 +2905,16 @@ export function weightNumber(label: string, w: Weight): number {
   return n;
 }
 
-/** The check of a pause: a number of seconds, 0 or more. `at` is its field, and `call` an Error
+/** The check of a pause: a number of seconds, `SMALLEST_PAUSE` or more. `at` is its field, and `call` an Error
  * made at the call that gives it. */
 export function checkPause(at: string, value: unknown, call: Error): void {
-  if (typeof value === "number" && Number.isFinite(value) && value >= 0) return;
+  if (typeof value === "number" && Number.isFinite(value) && value >= SMALLEST_PAUSE) return;
   throw new AulaError(
     {
       severity: "error",
       code: "pause-invalid",
-      message: `${at} must be a number of seconds, 0 or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
-      hint: "give a number such as 1.5, or leave it out for the value of the theme, of the playlist or the default",
+      message: `${at} must be a number of seconds, ${String(SMALLEST_PAUSE)} or more; it is ${typeof value === "number" ? String(value) : JSON.stringify(value)}`,
+      hint: "each sentence keeps a short silence before and after its sound, so a pause cannot be shorter: give a number such as 1.5, or leave it out for the value of the theme, of the playlist or the default",
       stack: [],
       related: [],
     },
@@ -2904,10 +2922,16 @@ export function checkPause(at: string, value: unknown, call: Error): void {
   );
 }
 
-/** The slant of the engine for a Pango slant name. */
-function slantOf(s: Slant): TextSlant {
+const SLANTS: Readonly<Record<"NORMAL" | "ITALIC" | "OBLIQUE", TextSlant>> = {
+  NORMAL: "upright",
+  ITALIC: "italic",
+  OBLIQUE: "oblique",
+};
+
+/** The slant of the engine for the Pango slant name `s` of the option `field`. The case is not significant. */
+function slantOf(label: string, field: string, s: Slant): TextSlant {
   const name = s.toUpperCase();
-  return name === "ITALIC" ? "italic" : name === "OBLIQUE" ? "oblique" : "upright";
+  return SLANTS[oneOf(label, field, Object.hasOwn(SLANTS, name) ? name : s, ["NORMAL", "ITALIC", "OBLIQUE"])];
 }
 
 /** The face options of a text, a number or a code block: the request to the font resolver. */
@@ -2934,9 +2958,9 @@ export interface FaceOptions {
 function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
   return {
     ...(o.font == null ? {} : { font: o.font }),
-    role: o.role ?? role,
+    role: oneOf(label, "role", o.role ?? role, ["body", "heading", "mono"]),
     ...(o.weight == null ? {} : { weight: weightNumber(label, o.weight) }),
-    slant: slantOf(o.slant ?? NORMAL),
+    slant: slantOf(label, "slant", o.slant ?? NORMAL),
   };
 }
 
@@ -3039,7 +3063,13 @@ export function Text(text: string, opts: TextOptions = {}): Mobject {
       t2c: t2c == null ? undefined : Object.entries(t2c),
       t2w:
         t2w == null ? undefined : Object.entries(t2w).map(([k, w]): [string, number] => [k, weightNumber("Text", w)]),
-      t2s: t2s == null ? undefined : Object.entries(t2s).map(([k, v]): [string, TextSlant] => [k, slantOf(v)]),
+      t2s:
+        t2s == null
+          ? undefined
+          : Object.entries(t2s).map(([k, v]): [string, TextSlant] => [
+              k,
+              slantOf("Text", `t2s[${JSON.stringify(k)}]`, v),
+            ]),
     }),
   );
   textGradients(mob, content, gradient, t2g);
@@ -3160,13 +3190,13 @@ export function Code(opts: CodeOptions): CodeMobject {
   const code = currentRun().capabilities.highlight({
     code: engine().expandTabs(opts.codeString, opts.tabWidth ?? 4),
     language: opts.language,
-    style: opts.formatterStyle ?? "dark",
+    style: oneOf("Code", "formatterStyle", opts.formatterStyle ?? "dark", ["dark", "light"]),
   });
   if (code._tag === "Left") throw new AulaError(code.left);
   const block = engine().code(code.right, {
     addLineNumbers: opts.addLineNumbers ?? true,
     lineNumbersFrom: BigInt(from),
-    background: opts.background ?? "rectangle",
+    background: oneOf("Code", "background", opts.background ?? "rectangle", ["rectangle", "window"]),
     backgroundConfig: {
       buff: bg.buff ?? 0.3,
       fillColor: bg.fillColor,
@@ -3860,7 +3890,7 @@ export interface ParagraphOptions {
    * starts on its first word. */
   lead?: number | null | undefined;
   /** Seconds from the last sound of the paragraph to the first sound of the next paragraph of the
-   * chapter: 0 or more. The last picture of the paragraph stays still in it. The default is
+   * chapter: 0.35 or more. The last picture of the paragraph stays still in it. The default is
    * `theme.narration.paragraphPauseSeconds`. After the last paragraph of a chapter, the silence
    * is at least 2 seconds. */
   paragraphPauseSeconds?: number | null | undefined;

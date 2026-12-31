@@ -94,9 +94,14 @@ fn each_value_of_each_row() {
                 format!("28 de {month} de 1999")
             });
         }
-        texts.extend(
-            (0..24).flat_map(|hour| (0..60).map(move |minute| format!("{hour}:{minute:02}"))),
-        );
+        let clock = if language == English { 1..13 } else { 0..24 };
+        for (hour, minute) in clock.flat_map(|hour| (0..60).map(move |minute| (hour, minute))) {
+            texts.extend(if language == English {
+                [format!("{hour}:{minute:02} am"), format!("{hour}:{minute:02}pm")]
+            } else {
+                [format!("{hour}:{minute:02} h"), format!("{hour}h{minute:02}")]
+            });
+        }
         let short = facts.abbreviations.iter().chain(facts.last_abbreviations);
         texts.extend(short.map(|(short, _)| (*short).to_string()));
         for (title, words) in facts.titles {
@@ -260,6 +265,76 @@ fn each_error_proposes_a_form_that_is_read() {
             }
         }
     }
+}
+
+/// `9:30` is a time, a score, a ratio or a verse. The form itself must show that it is a time.
+#[test]
+fn a_colon_between_numbers_is_no_time_alone() {
+    for language in LANGUAGES {
+        for text in ["9:30", "3:16", "14:30", "9:30–10:00", "9:30-10:00", "25:00"] {
+            let unclear = read(text, language).unwrap_err();
+            assert_eq!((unclear.len(), &*unclear[0].text), (1, text));
+            assert!(unclear[0].reason.contains("a time"), "{text}: {unclear:?}");
+        }
+    }
+    for (text, language, words) in [
+        ("9:30 am", English, "nine thirty AM"),
+        ("9:00 a.m. on Monday", English, "nine AM on Monday"),
+        ("9:05pm", English, "nine oh five PM"),
+        ("às 14h30", Portuguese, "às catorze horas e trinta minutos"),
+        ("a las 14h30", Spanish, "a las catorce horas y treinta minutos"),
+        ("de 9:30–10:00 h", Spanish, "de nueve y treinta a diez horas"),
+        ("a las 9:30 a. m.", Spanish, "a las nueve y treinta a eme."),
+    ] {
+        assert_eq!(says(text, language), words);
+    }
+}
+
+/// Two or three letters beside a sign are a product, a name or a word, when no list has them.
+#[test]
+fn letters_side_by_side_in_a_formula_are_an_error() {
+    for (text, part, form) in [
+        ("V = abc", "abc", "a b c"),
+        ("Let F = ma here.", "ma", "m a"),
+        ("tax = 5", "tax", "t a x"),
+        ("PV = nRT", "nRT", "n R T"),
+        ("E = mc²", "mc²", "m c²"),
+        ("E=mc²", "E=mc²", "E = m c²"),
+        ("y = 3ab", "3ab", "3a b"),
+        ("y = ab/c", "ab/c", "a b over c"),
+        ("The mass² is large.", "mass²", "m a s s²"),
+    ] {
+        let unclear = read(text, English).unwrap_err();
+        let [one] = &unclear[..] else { panic!("{text}: {unclear:?}") };
+        assert_eq!(one.text, part, "{text}");
+        let proposed: Vec<_> = one.fix.split('"').skip(1).step_by(2).collect();
+        assert_eq!(proposed[0], form, "{text}");
+        says(&format!("x = {form}"), English);
+        for form in &proposed[1..] {
+            says(form, English);
+        }
+    }
+    for language in [Portuguese, Spanish] {
+        let unclear = read("V = abc", language).unwrap_err();
+        for form in unclear[0].fix.split('"').skip(1).step_by(2) {
+            says(form, language);
+        }
+    }
+    for (text, words) in [
+        ("V = a b c", "V equals a b c"),
+        ("V = IR", "V equals IR"),
+        ("x = pi", "x equals pi"),
+        ("A = 2pi", "A equals two pi"),
+        ("A = pi²", "A equals pi squared"),
+        ("C = 2πr", "C equals two pi r"),
+        ("y = sin²θ", "y equals sine squared theta"),
+        ("3 × the size", "three times the size"),
+        ("v = dx/dt", "v equals d x over d t"),
+        ("speed = distance ÷ time", "speed equals distance divided by time"),
+    ] {
+        assert_eq!(says(text, English), words);
+    }
+    assert!(read("y = sin x", Spanish).is_err());
 }
 
 /// "1024 bytes" is a year or a quantity. A word before it, or a round number, makes it clear.

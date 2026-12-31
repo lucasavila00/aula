@@ -92,7 +92,8 @@ s.play(ana.animate.shift([3, 0]));
 ## Text
 
 - `DecimalNumber`, `Integer` and the numbers of a `NumberLine` are body text, not `MathTex`. The `unit` is plain text.
-- `MarkupText` takes only `<b>`, `<i>`, `<span>` and `<gradient>`.
+- `MarkupText` takes only `<b>`, `<i>`, `<span>` and `<gradient>`. A `<span>` has the attributes `foreground`, `weight` and `style`, and a `<gradient>` has `from` and `to`. Each value is between quotes: `<span foreground="#FF0000">`. Another attribute is an error.
+- The labels of a `NumberLine` have the decimal places of the step of `xRange`. A number with more places (0.5 with the step 1) is an error: give `decimalNumberConfig: { numDecimalPlaces: 1 }`.
 - `Code` highlights with bat: `formatterStyle` is `"dark"` or `"light"`. A `language` with no grammar is an error. It has no `codeFile`.
 - A character that no face has (CJK, emoji) is an error, not a box.
 
@@ -143,7 +144,7 @@ The font files are in `theme.picture.fonts`: `{ family, file, weight?, style? }`
 | heading | `headingFont`, `headingWeight` | The cards; `role: "heading"`. | Nunito Sans 700 |
 | mono | `monoFont`, `monoWeight` | `m.Code`, `\texttt`, `font: "Monospace"`, `role: "mono"`. | JetBrains Mono 400 |
 
-- A text names a family in `font`. A weight or italic with no face is an error. `slant: m.OBLIQUE` is a faux italic. The built-in families have no italic face.
+- A text names a family in `font`. A weight or italic with no face is an error. `slant` is `m.NORMAL`, `m.ITALIC` or `m.OBLIQUE` (a faux italic). The built-in families have no italic face.
 - Make each text in the timeline of a chapter: the video fonts exist only while a chapter runs (`text-outside-chapter`).
 - Check the licence of a font before you add it.
 
@@ -204,6 +205,8 @@ The function of `alwaysRedraw` and an updater run 240 times each second. The sce
 - A subclass of `m.Animation` runs in JavaScript (make it with `new`). The engine runs the built-in animations and does not call their hooks.
 - `VDict` and `Graph` use `get(key)` for `[key]`. `printFamily` returns the text.
 - `Graph` layouts are computed by aula, not networkx: the positions differ from Manim. `"planar"` is an error.
+- A name in the options of a `Graph` that is not one of its vertices or edges is an error, and so is a vertex with no position in `layout`. In `edgeConfig`, `"a,b"` and `"b,a"` are the same edge of a `Graph`, and two edges of a `DiGraph`.
+- A wrong word for an option with a fixed list of words is an error: `slant: "italics"`.
 - `plot` takes no `discontinuities`: use `m.ParametricFunction`.
 - An updater gets the object and no `dt`: `addUpdater((object) => …)`. So there is no `alwaysShift`, `alwaysRotate`, `turnAnimationIntoUpdater`, `cycleAnimation`, `AnimatedBoundary`, `TracedPath(dissipatingTime)`, `StreamLines.startAnimation`, nudge updater of a `VectorField`, `ChangeSpeed.addUpdater` or `s.addUpdater`.
 - For Manim's `cycle_animation`, and for each motion that an updater with `dt` made, use `m.Loop(animation)`. It is not in Manim ([Motion that repeats or follows](./chapters.md#motion-that-repeats-or-follows)).

@@ -109,10 +109,10 @@ refusals! {
         [r#"write a comma or a word between them, for example "in 2020 it was $20""#,
          r#"write a comma or a word between them, for example "em 2020 custou US$ 20""#,
          r#"write a comma or a word between them, for example "en 2020 costó US$ 20""#];
-    COLON: "a colon between numbers is a ratio, a score or a time",
-        [r#"write the words, for example "three to two", or a time such as "21:05""#,
-         r#"write the words, for example "três para dois", or a time such as "21:05""#,
-         r#"write the words, for example "tres a dos", or a time such as "21:05""#];
+    COLON: "a colon between numbers is a ratio, a score, a verse or a time",
+        [r#"write a time as "9:30 am" or "nine thirty", and another meaning in words, for example "three to two""#,
+         r#"write a time as "9h30" or "nove e meia", and another meaning in words, for example "três para dois""#,
+         r#"write a time as "9h30", "9:30 a.m." or "nueve y media", and another meaning in words, for example "tres a dos""#];
     UNIT_LETTER: "it is a unit, or a letter or a word",
         [r#"write the word of the unit, for example "5 amps", "16 kelvin" or "5 bars""#,
          r#"write the word of the unit, for example "5 amperes", "16 kelvins" or "5 bars""#,
@@ -121,7 +121,7 @@ refusals! {
         [r#"write "US$ 20""#, r#"write "US$ 20", "R$ 20" or "20 pesos""#, r#"write "US$ 20" or "20 pesos""#];
     TWICE: "the money is written twice, as a sign and as a word",
         [r#"write "$5 million""#, r#"write "R$ 500 mil""#, r#"write "US$ 500 mil""#];
-    TIME_DECIMAL: "it is a time or a decimal", [r#"write "14:30""#, r#"write "14:30" or "14,5 h""#, r#"write "14:30" or "14,5 h""#];
+    TIME_DECIMAL: "it is a time or a decimal", [r#"write "2:30 pm""#, r#"write "14h30" or "14,5 h""#, r#"write "14h30" or "14,5 h""#];
     SIDE: "numbers side by side are a telephone number, a list or one number",
         [r#"write each digit as a word, or a comma between two numbers"#, r#"write each digit as a word, or a comma between two numbers"#,
          r#"write each digit as a word, or a comma between two numbers"#];
@@ -191,6 +191,23 @@ pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
         reason: "its point belongs to the short word, or it also ends the sentence".to_string(),
         fix: format!(
             r#"write "{said}" ("{said}." when the sentence ends there), or start the next sentence with a word such as "{starter}""#
+        ),
+    }
+}
+
+/// Letters beside a sign or with a power, such as `mc²`: a product, a name or a word. `form` has a space between two of
+/// them.
+pub(crate) fn letters_or_name(form: &str, facts: &Facts) -> Why {
+    let (name, word) = match facts.language {
+        English => ("speed", "tax"),
+        Portuguese => ("velocidade", "sol"),
+        Spanish => ("velocidad", "sol"),
+    };
+    let equals = facts.sign('=');
+    Why {
+        reason: "letters side by side in a formula are a product, a name or a word".to_string(),
+        fix: format!(
+            r#"write "{form}" to say each letter, or the full name, for example "x = {name}"; beside a word of two or three letters, write the sign as a word, for example "{word} {equals}""#
         ),
     }
 }
@@ -271,7 +288,7 @@ pub(crate) const REFUSED: &[Refused] = &[
     refused(r"(?:No|no\.) {N}", &[English], NO, "No 5"),
     refused(r"{N} ?[xX] ?{N}(?: ?[xX] ?{N})*", ALL, LETTER_X, "3 x 4"),
     refused(r"{N} ?(?:{MONEY}|\$) ?{N}", ALL, MIDDLE_SIGN, "2020 $20"),
-    refused(r"[0-9]{1,2}:[0-9]{1,3}(?::[0-9]{2})?", ALL, COLON, "3:2"),
+    refused(r"[0-9]{1,2}:[0-9]{1,3}(?:(?::|[-–][0-9]{1,2}:)[0-9]{2})?", ALL, COLON, "3:16"),
     refused(r"\$ ?{N}", &[Portuguese, Spanish], DOLLAR, "$ 20"),
     refused(r"[0-9](?:[0-9.,:]*[0-9])?(?: [0-9](?:[0-9.,:]*[0-9])?)+", ALL, SIDE, "11 98765"),
     refused(r"(?:{SHORT_MONTH}) [0-9]{1,4}", ALL, SHORT_MONTH, ""),

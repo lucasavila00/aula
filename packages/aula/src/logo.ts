@@ -15,7 +15,7 @@ import {
   mul,
   polyline,
   raw,
-  wrong,
+  oneOf,
 } from "./engine.ts";
 import type { Point } from "aula-engine";
 import { AnimationGroup, FadeIn } from "./animations.ts";
@@ -96,9 +96,7 @@ export class ManimBannerMobject extends Mobject {
   /** The shapes slide away and uncover the letters "anim" (Manim `expand`). `direction` is
    * `"left"`, `"right"` or `"center"`. After it, `anim` is a submobject of the banner. */
   expand(runTime = 1.5, direction: "left" | "right" | "center" = "center"): Animation {
-    if (!["left", "right", "center"].includes(direction)) {
-      wrong("expand", `direction must be "left", "right" or "center"; got ${JSON.stringify(direction)}`);
-    }
+    oneOf("expand", "direction", direction, ["left", "right", "center"]);
     return engineAnimation(
       Animation,
       engine().bannerExpand(

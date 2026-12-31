@@ -84,8 +84,8 @@ pub(crate) const FORMS: &[Form] = &[
     form("year with a prefix", r"(?P<w>{YEAR_PREFIX})-(?P<n>{Y})", ALL, prefixed_year, (English, "mid-1990", "mid nineteen ninety")),
     form("decade", r"(?:(?P<w>mid|early|late)-)?(?P<n>1[0-9]{2}0|20[0-9]0)s", EN, decade, (English, "1990s", "nineteen nineties")),
     form("decade", r"(?P<w>(?:mid|early|late)-|['’‘])(?P<n>[1-9]0)s", EN, decade, (English, "’90s", "nineties")),
-    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?: ?h)?", ALL, time, (English, "9:30", "nine thirty")),
-    form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, time, (English, "9.30 am", "nine thirty AM")),
+    form("time", r"(?P<h>{H}):(?P<m>[0-5][0-9])(?:[-–](?P<h2>{H}):(?P<m2>[0-5][0-9]))?(?P<mark> ?h)?", PT_ES, time, (Spanish, "9:30 h", "nueve y treinta")),
+    form("time", r"(?P<h>1[0-2]|[1-9])(?:[:.](?P<m>[0-5][0-9]))? ?(?P<half>am|pm|AM|PM|a\.m\.|p\.m\.)", EN, english_time, (English, "9.30 am", "nine thirty AM")),
     form("hours", r"(?P<h>{H})h(?P<m>[0-5][0-9])(?:min)?", PT_ES, hours, (Portuguese, "14h30", "catorze horas e trinta minutos")),
     // Names, labels and abbreviations
     form(WORDS, r"{W}(?:(?:--|[-–—]){W})*-?", ALL, words, (English, "well-known", "well-known")),
@@ -440,6 +440,9 @@ fn words(found: &Found<'_>) -> Result<String, No> {
     }
     if text.contains('–') {
         return maths::dashed(found);
+    }
+    if maths::may_be_product(text, facts) && found.beside_sign() {
+        return Err(OtherForm);
     }
     Ok(text.trim_end_matches('-').replace("--", "—").replace('—', " — "))
 }
@@ -1006,33 +1009,38 @@ fn decade(found: &Found<'_>) -> Result<String, No> {
         .to_string())
 }
 
+fn english_time(found: &Found<'_>) -> Result<String, No> {
+    let half = found.part("half").replace('.', "").to_uppercase();
+    let number = |name| found.part(name).parse::<u64>().unwrap_or(0);
+    let words = |number| cardinal(number, English, Itself);
+    let hours = words(number("h"));
+    Ok(match number("m") {
+        0 => format!("{hours} {half}"),
+        minutes @ 1..10 => format!("{hours} oh {} {half}", words(minutes)),
+        minutes => format!("{hours} {} {half}", words(minutes)),
+    })
+}
+
+/// `9:30 h`, and `9:30 a.m.` in Spanish. `9:30` alone is also a ratio, a score or a verse.
 fn time(found: &Found<'_>) -> Result<String, No> {
     let facts = found.facts;
-    let half = found.part("half").replace('.', "").to_uppercase();
+    let next = found.next().to_string() + found.word(found.count as isize + 1);
+    let half = facts.language == Spanish
+        && found.trail.is_empty()
+        && ["a.m.", "p.m."].iter().any(|half| next.starts_with(half));
+    if found.part("mark").is_empty() && !half {
+        return Err(OtherForm);
+    }
     let one = |hour: &str, minutes: &str| {
         let (hour, minutes): (u64, u64) = (hour.parse().unwrap_or(0), minutes.parse().unwrap_or(0));
         let hours = cardinal(hour, facts.language, Feminine);
-        let past = cardinal(minutes, facts.language, Itself);
-        if facts.language != English {
-            return if minutes == 0 {
-                format!("{hours} {}", hour_noun(hour, facts.language))
-            } else {
-                format!("{hours} {} {past}", facts.and)
-            };
-        }
-        match (minutes, hour) {
-            (1..10, _) => format!("{hours} oh {past}"),
-            (10.., _) => format!("{hours} {past}"),
-            _ if !half.is_empty() => hours,
-            (_, 0) => "midnight".to_string(),
-            (_, 1..13) => format!("{hours} o'clock"),
-            _ => format!("{hours} hundred"),
+        if minutes == 0 {
+            format!("{hours} {}", hour_noun(hour, facts.language))
+        } else {
+            format!("{hours} {} {}", facts.and, cardinal(minutes, facts.language, Itself))
         }
     };
     let first = one(found.part("h"), found.part("m"));
-    if !half.is_empty() {
-        return Ok(format!("{first} {half}"));
-    }
     let second = found.part("h2");
     Ok(if second.is_empty() {
         first

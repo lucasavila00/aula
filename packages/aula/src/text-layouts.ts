@@ -19,6 +19,7 @@ import {
   Text,
   UP,
   VGroup,
+  oneOf,
   raw,
   split,
   withIsolatedOf,
@@ -53,9 +54,7 @@ export type ParagraphOptions = TextOptions & { alignment?: string | null | undef
 export function Paragraph(...args: (string | ParagraphOptions)[]): ParagraphMobject {
   const [lines, o = {}] = split<string, ParagraphOptions>(args);
   const { alignment, ...textOptions } = o ?? {};
-  if (alignment != null && !["left", "center", "right"].includes(alignment)) {
-    wrong("Paragraph", `alignment must be "left", "center" or "right"; got ${JSON.stringify(alignment)}`);
-  }
+  if (alignment != null) oneOf("Paragraph", "alignment", alignment, ["left", "center", "right"]);
   const text = lines.join("\n");
   const glyphs = Text(text, textOptions).submobjects;
   // The glyphs of each line, as the shaper gives them: a font may draw a character with no

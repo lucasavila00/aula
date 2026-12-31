@@ -34,8 +34,8 @@ pub struct Line {
     /// Seconds of silence after it (1.7 after the title, 1.5 after a heading, or the own pause of the
     /// paragraph or the pause between paragraphs of [`Pauses`]), from its last sound to the first
     /// sound of the next cue. The last cue of a chapter has at least 2 seconds, and the last cue of the video has none. The
-    /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so a
-    /// pause shorter than the two margins is heard as the two margins.
+    /// margins of each speech ([`LEAD_MARGIN`], [`TRAIL_MARGIN`]) are part of the pause, so it
+    /// is [`Pauses::SMALLEST`] or more.
     pub pause: f64,
     /// The first word of each sentence ([`crate::sentences::sentence_starts`] of the written
     /// words): the narrator puts `sentence_pause` seconds between two sentences, from the last
@@ -72,6 +72,8 @@ pub struct Pauses {
 impl Pauses {
     /// Those of the default theme.
     pub const DEFAULT: Self = Self { paragraphs: 2.0, sentences: 1.0 };
+    /// The shortest pause between two cues or two sentences: the margins of the speech on its two sides.
+    pub const SMALLEST: f64 = LEAD_MARGIN + TRAIL_MARGIN;
 }
 
 impl Line {

@@ -82,13 +82,14 @@ impl Placed {
         out
     }
     /// The places, the origin for a vertex with none.
-    fn points(self) -> Vec<P> {
-        self.at.into_iter().map(|p| p.unwrap_or([0.0, 0.0])).collect()
+    /// The place of each vertex. `None` when a vertex has none.
+    fn points(self) -> Option<Vec<P>> {
+        self.at.into_iter().collect()
     }
 }
 
 /// The place of each of the `n` vertices in `layout`; `edges` are indexes of vertices. A vertex
-/// that the layout does not place is at the origin.
+/// that the layout does not place is an error.
 pub fn positions(
     n: usize,
     edges: &[(usize, usize)],
@@ -124,7 +125,7 @@ pub fn positions(
         }
         Layout::Tree => tree(n, edges, scale, o)?,
     };
-    Ok(placed.points())
+    placed.points().ok_or_else(|| "the layout gives no position to a vertex".to_string())
 }
 
 /// networkx's `rescale_layout`: centred, with the largest coordinate `scale`.
