@@ -2,6 +2,7 @@
 //! and the queue of the git + build server makes the files. `docs/contracts/stored-data.md` has the table `downloads`.
 
 use aula_cloud_contract::{DownloadState, DownloadsQuery, PageAfter};
+use aula_cloud_rules::RunState;
 use aula_cloud_store::activity::{Action, Actor, OnTask, record};
 use aula_cloud_store::downloads::{self, Options};
 use aula_cloud_store::projects::{Project, ProjectId};
@@ -9,7 +10,6 @@ use aula_cloud_store::records::StateColumn;
 use aula_cloud_store::runs::{New, RunId};
 use aula_cloud_store::tasks::{Asked, DownloadInput, Task, TaskId, TaskKind, ask};
 use aula_cloud_store::{Store, iso};
-use aula_cloud_values::RunState;
 use aula_contract::SiteVideo;
 use chrono::{DateTime, Utc};
 use sha2::{Digest as _, Sha256};

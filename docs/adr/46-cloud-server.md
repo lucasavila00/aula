@@ -19,7 +19,7 @@ A video and a page need only Postgres and the bucket. So a deploy of the git + b
 A retry is only a row, which the queue reads. The frontend server calls the other one only for what needs the repositories.
 
 - Each call has a token that Postgres makes.
-- Each call has a hash of all calls and their types ([`s2s` of `aula-cloud-values`](../../crates/aula-cloud-values/src/s2s.rs)). The git + build server refuses another hash. A call that gets another meaning with the same types gets a new path, because the hash cannot see this.
+- Each call has a hash of all calls and their types ([`s2s` of `aula-cloud-rules`](../../crates/aula-cloud-rules/src/s2s.rs)). The git + build server refuses another hash. A call that gets another meaning with the same types gets a new path, because the hash cannot see this.
 - **No server does a call again by itself.** The person or the agent does it.
 
 When the git + build server does not answer, the videos, the lists, the issues, the comments and the sign-in work. What needs git says "Try again after 30 seconds."

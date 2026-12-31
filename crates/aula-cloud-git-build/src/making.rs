@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use crate::runner::{BuildFailure, Commit, Event, build};
+use aula_cloud_rules::git::CommitId;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::runs::{Run, RunId};
-use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::tasks::{BuildInput, TaskId};
-use aula_cloud_values::git::CommitId;
 use aula_contract::Finding;
 use sqlx::PgConnection;
 

@@ -1,5 +1,5 @@
 //! What the role of a member lets them do in their organization: `docs/adr/65-the-roles-in-an-organization.md`. `Right::role` of
-//! `aula_cloud_values` says which role has a right, and `orgs.rs` who is a member.
+//! `aula_cloud_rules` says which role has a right, and `orgs.rs` who is a member.
 //!
 //! An [`Allowed`] is the proof of a right, and only [`Member::allow`] makes one. The guard calls it with the right of the row
 //! (`routes.rs`), so the handler of an action that a reader cannot do starts after the check. Each MCP tool and the push of git
@@ -8,9 +8,9 @@
 //!
 //! A read takes a [`Reader`]: only a [`Member`] makes one, so the read of a project cannot forget who asks, and in which organization.
 
+use aula_cloud_rules::{Right, Role};
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::orgs::{Org, OrgId};
-use aula_cloud_values::{Right, Role};
 use serde::Deserialize as _;
 use serde::de::value::{self, StrDeserializer};
 use sqlx::error::BoxDynError;

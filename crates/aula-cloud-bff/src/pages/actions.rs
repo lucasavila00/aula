@@ -9,10 +9,11 @@ use aula_cloud_contract::{
     RenameProject, Retry, RunAction, SentenceOf, SetCodeMode, SetVisibility, TextErrors,
     WriteComment, WriteIssue, is_page,
 };
+use aula_cloud_rules::drafts::is_draft;
+use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskKind;
-use aula_cloud_values::git::CommitId;
 use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
@@ -77,11 +78,8 @@ const NO_RETRY: &str = "there is nothing to retry: load the page again to see wh
 const NO_NAME: &str = "Type a name.";
 
 /// `main` has the published versions, and it is no draft.
-fn is_draft(branch: &str) -> Result<(), Reply> {
-    if branch == "main" {
-        return Err(bad("main is not a draft: publish a draft"));
-    }
-    Ok(())
+fn check_draft(branch: &str) -> Result<(), Reply> {
+    if is_draft(branch) { Ok(()) } else { Err(bad("main is not a draft: publish a draft")) }
 }
 
 /// Makes a project. The home page shows why it cannot.
@@ -163,7 +161,7 @@ pub async fn rename_draft(
     let RenameDraft { address, branch, name, back } = &body;
     let project = view.project(address).await?;
     let back = page_of(&app, back)?;
-    is_draft(branch)?;
+    check_draft(branch)?;
     let name = clean_name(name);
     if name.is_empty() {
         return Ok(page_again(back, &NameErrors { name: Some(NO_NAME), address: None }));
@@ -184,7 +182,7 @@ pub async fn publish(
     let PublishDraft { address, branch, commit, back } = body;
     let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
-    is_draft(&branch)?;
+    check_draft(&branch)?;
     let commit =
         CommitId::parse(&commit).ok_or_else(|| bad("Publish needs the whole commit id"))?;
     match app.server.git.publish(&project.id, &branch, commit, &allowed.person).await? {
@@ -319,7 +317,7 @@ async fn write_on_draft(
     text: &str,
     back: &str,
 ) -> Result<Reply, Reply> {
-    is_draft(branch)?;
+    check_draft(branch)?;
     let back = page_of(app, back)?;
     let text = match WrittenText::parse(text, NO_TEXT) {
         Ok(text) => text,
@@ -397,7 +395,7 @@ pub async fn close(
     let CloseDraft { address, branch, commit, back } = body;
     let project = view.project(&address).await?;
     let back = page_of(&app, &back)?;
-    is_draft(&branch)?;
+    check_draft(&branch)?;
     let commit = CommitId::parse(&commit).ok_or_else(|| bad("Close needs the whole commit id"))?;
     match app.server.git.close(&project.id, &branch, commit, &allowed.person).await? {
         Ok(()) => Ok(redirect(drafts_href(&project))),

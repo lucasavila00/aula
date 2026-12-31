@@ -3,7 +3,7 @@
 //!
 //! It is a separate crate because an install has one copy of it, with a volume, and more than one copy of the frontend
 //! server (`crates/aula-cloud-bff`). The two share the rows and the bucket (`crates/aula-cloud-store`). It answers only
-//! the frontend server, with the calls of `aula_cloud_values::s2s`: a browser, a git client and an agent never
+//! the frontend server, with the calls of `aula_cloud_rules::s2s`: a browser, a git client and an agent never
 //! reach it. The library is only for the tests of the frontend server, which start it.
 //!
 //! # Run it
@@ -187,7 +187,7 @@ impl GitBuild {
             speech,
             own_voices: Arc::new(own_voices),
             store,
-            contract: aula_cloud_values::s2s::contract(),
+            contract: aula_cloud_rules::s2s::contract(),
             token,
             pending,
             git: ProjectGit::new(repositories.clone()),

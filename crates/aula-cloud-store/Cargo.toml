@@ -12,7 +12,7 @@ license.workspace = true
 test-support = []
 
 [dependencies]
-aula-cloud-values.workspace = true
+aula-cloud-rules.workspace = true
 aula-contract.workspace = true
 aula-diagnostic.workspace = true
 aula-voices.workspace = true

@@ -16,10 +16,10 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{CARD_FILE, CardFilePath, DOWNLOAD_LINK, DownloadLinkPath};
+use aula_cloud_rules::Right;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::tasks::TaskId;
-use aula_cloud_values::Right;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use chrono::{DateTime, TimeDelta, Utc};

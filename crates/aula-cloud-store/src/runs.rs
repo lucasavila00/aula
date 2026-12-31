@@ -7,7 +7,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_values::RunState;
+use aula_cloud_rules::RunState;
 use aula_contract::Finding;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};

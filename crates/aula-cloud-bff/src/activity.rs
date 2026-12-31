@@ -1,12 +1,12 @@
 //! The page of the activity: the actions of persons and agents. `aula_cloud_store::activity` writes them.
 
 use aula_cloud_contract::{ActivityRow, ActivityView, PageAfter};
+use aula_cloud_rules::{Right, Visibility};
 use aula_cloud_store::activity::{Action, Draft, OnNarrationUrl, OnRun, OnTask, OnVideo, platform};
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::TaskId;
-use aula_cloud_values::{Right, Visibility};
 use sqlx::Result;
 use sqlx::types::Json;
 

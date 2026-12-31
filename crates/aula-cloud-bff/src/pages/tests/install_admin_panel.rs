@@ -5,7 +5,7 @@ use std::future::pending;
 use std::time::Duration;
 
 use aula_cloud_git_build::serve_until;
-use aula_cloud_values::s2s::{CONTRACT, READ_FILE};
+use aula_cloud_rules::s2s::{CONTRACT, READ_FILE};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};

@@ -4,11 +4,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::runner::{BuildFailure, ExportOptions, export, program};
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::Failure;
 use aula_cloud_store::bucket::{Bucket, Object};
 use aula_cloud_store::downloads::{self, Options};
 use aula_cloud_store::runs::Run;
-use aula_cloud_store::stored::{SITES, SiteFile, file_key};
+use aula_cloud_store::stored::{SITES, file_key};
 use aula_cloud_store::tasks::{DownloadInput, TaskId};
 use aula_contract::{DrawnFrames, PLAYS, PlayFile, VIDEO_FILE};
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};

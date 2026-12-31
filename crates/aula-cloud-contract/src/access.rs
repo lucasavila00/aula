@@ -1,6 +1,6 @@
 //! Who can ask for a path of aula-cloud.
 
-use aula_cloud_values::Right;
+use aula_cloud_rules::Right;
 
 /// What gives access to an endpoint that checks it itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

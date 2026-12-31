@@ -1,6 +1,6 @@
 //! The pages and the actions of an install, with no build.
 
-use aula_cloud_values::Right;
+use aula_cloud_rules::Right;
 use std::fs;
 use std::future::ready;
 use std::iter;
@@ -10,14 +10,15 @@ use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use aula_cloud_git_build::{By, GitBuild, take_link_ids};
+use aula_cloud_rules::git::{CommitId, RepositoryId};
+use aula_cloud_rules::s2s::OneCommit;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::activity::Actor;
 use aula_cloud_store::iso;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{Address, Project, ProjectId, lock};
 use aula_cloud_store::settings::Settings;
-use aula_cloud_store::stored::{REPORTS, SITES, SiteFile};
-use aula_cloud_values::git::{CommitId, RepositoryId};
-use aula_cloud_values::s2s::OneCommit;
+use aula_cloud_store::stored::{REPORTS, SITES};
 use aula_contract::{NarrationLanguage, PLAYS, TEXTS};
 use aula_git_server::Publish;
 use axum::body::{Body, to_bytes};

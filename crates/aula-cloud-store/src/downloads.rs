@@ -1,7 +1,7 @@
 //! The MP4 files of the videos: the options of a file, and its place in the bucket. `docs/contracts/stored-data.md` has the
 //! table.
 
-use aula_cloud_values::Captions;
+use aula_cloud_rules::Captions;
 use aula_voices::voice;
 use sqlx::PgExecutor;
 

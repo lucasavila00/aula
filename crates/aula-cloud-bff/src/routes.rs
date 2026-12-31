@@ -8,9 +8,9 @@
 use std::sync::Arc;
 
 use aula_cloud_contract::{Credential, Handlers, cache, who};
+use aula_cloud_rules::Visibility;
 use aula_cloud_store::orgs::Org;
 use aula_cloud_store::projects::Project;
-use aula_cloud_values::Visibility;
 use aula_inertia::{
     Cache, Inertia, Let, Lets, Params, Reply, Request, action_handler, endpoint_handler, failure,
     page_handler,
