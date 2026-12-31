@@ -108,18 +108,21 @@ struct SaidAt {
 }
 
 /// The input of a tool that takes nothing.
-#[derive(JsonSchema)]
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 // `schemars` leaves out the empty list, and some clients refuse a schema with no `properties`.
 #[schemars(extend("properties" = {}))]
 struct NoInput {}
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ProjectInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct BranchInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -128,6 +131,7 @@ struct BranchInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct RemoteInput {
     /// The address of the project with its organization, as list gives it: acme/finance. For a new project, the part after / is a new address: lowercase letters, digits, - and _.
     address: String,
@@ -136,6 +140,7 @@ struct RemoteInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ShowInput {
     /// The links of the videos, as draft or project gave them.
     #[schemars(length(min = 1, max = card::MOST))]
@@ -143,6 +148,7 @@ struct ShowInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct WatchInput {
     /// The link of the video, as the card shows it.
     link: String,
@@ -150,18 +156,21 @@ struct WatchInput {
 
 /// The input of the tools that only take a run.
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct RunInput {
     /// The number of the run: draft, project, retry, export and git push give it.
     run: i64,
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct DownloadInput {
     /// The number of the download: export gives it.
     id: i64,
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ErrorsInput {
     /// The number of the run: draft, project, retry, export and git push give it.
     run: i64,
@@ -170,6 +179,7 @@ struct ErrorsInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct WarningsInput {
     /// The number of the run of a build: draft, project, retry and git push give it.
     run: i64,
@@ -182,6 +192,7 @@ struct WarningsInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ExportInput {
     /// The link of the video, as project or draft gives it. The link of a published video gives the published version, and the link of a video of a draft gives its revision.
     link: String,
@@ -196,6 +207,7 @@ struct ExportInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct IssuesInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -206,6 +218,7 @@ struct IssuesInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct FixesInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -217,6 +230,7 @@ struct FixesInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct CommentsInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -229,6 +243,7 @@ struct CommentsInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct AnswerInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -243,6 +258,7 @@ struct AnswerInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct WriteCommentInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -261,6 +277,7 @@ struct WriteCommentInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct WriteIssueInput {
     /// The link of the published video, as project gives it.
     link: String,
@@ -275,6 +292,7 @@ struct WriteIssueInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ArchiveInput {
     /// The address of the project with its organization, as list gives it: acme/finance.
     address: String,
@@ -283,6 +301,7 @@ struct ArchiveInput {
 }
 
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct MakeNarrationUrlInput {
     /// The address of the organization, the part before / of a project that list gives: acme.
     org: String,
@@ -430,8 +449,14 @@ impl ServerHandler for Tools {
         let input = call.arguments.unwrap_or_default();
         let mut data = None;
         let answer = match &*call.name {
-            "voices" => self.voices(person).await,
-            "list" => self.list(person).await,
+            "voices" => match read(input) {
+                Ok(NoInput {}) => self.voices(person).await,
+                Err(reason) => Ok(Err(reason)),
+            },
+            "list" => match read(input) {
+                Ok(NoInput {}) => self.list(person).await,
+                Err(reason) => Ok(Err(reason)),
+            },
             "project" => match read(input) {
                 Ok(input) => self.project(person, input).await,
                 Err(reason) => Ok(Err(reason)),
