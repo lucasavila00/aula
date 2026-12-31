@@ -230,17 +230,19 @@ test(
     const refused = await made.export();
     expect([refused.code, [...refused.files.keys()]]).toEqual([1, []]);
     expect(refused.stderr).toMatchInlineSnapshot(`
-      "error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
+      "aula.json
+        1:142 error[voice-not-live]: theme.narration.narrator: "acme/hugh" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/hugh, or give --narrator aula/george
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
       "
     `);
     const errors = [];
     for (const voice of ["aula/jorge", "george"]) errors.push((await made.export("--narrator", voice)).stderr);
     expect(errors.join("")).toMatchInlineSnapshot(`
-      "error[voice-language]: --narrator: "aula/jorge" cannot speak a en video
-      fix: give a voice of en, for example aula/george
-      error[voice-unknown]: --narrator: "george" is not a voice of aula
-      fix: give one of the voices aula/george, aula/dora-pt, aula/jorge, or the id <family>/<speaker> of a voice of your aula-cloud install
+      "error[voice-language]: --narrator: "aula/jorge" speaks es-419, and the project is in en
+      fix: give a voice that speaks en: aula/george, or a voice of a speech server
+      error[voice-unknown]: --narrator: "george" is not the id of a voice: an id is <family>/<speaker>
+      fix: give a voice that speaks en: aula/george, or a voice of a speech server
       "
     `);
     const done = await made.export("--narrator", "aula/george", "--resolution", "720");
