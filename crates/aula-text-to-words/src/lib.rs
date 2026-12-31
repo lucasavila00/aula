@@ -15,8 +15,8 @@
 //! assert_eq!(errors[0].text, "24/7");
 //! ```
 //!
-//! It is one crate because the captions and the script of a video need its marks and its short words, but not the model that
-//! finds the sounds of a word.
+//! It is one crate because the forms of a text, its marks and its short words are one set of rules: the full stop of `e.g.` is
+//! a part of the word, and not the end of a sentence. It needs no model.
 //!
 //! # What it refuses
 //!

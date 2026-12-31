@@ -8,8 +8,7 @@ The rules of a narration that need no voice: which sentences a video says, how l
 each word starts. It is the data and the rules of a script, as a subtitle library has for its texts, but for the videos of
 aula. It knows the words of a video: heading, paragraph, sentence, pause.
 
-It is one crate because the engine and the voice module of the page need these rules, and must not get the model that
-reads text.
+It is one crate because these rules need only the text and the samples, and not the model that reads text.
 
 ## What it refuses
 
@@ -25,9 +24,9 @@ It opens no file: the caller gives the text and the samples.
 | --- | --- |
 | `narration`: `script`, with `Text`, `Texts`, `Line`, `Kind` and `Pauses` | What a video says, in order, with the silence after each part |
 | `narration::narration` | When each word and each sentence starts, from the lengths of the speech |
-| `narration::estimate`, `narration::estimate_seconds` | The same with no voice, from the speed of each language. A video that is too long stops before a voice speaks, and a test gets the times of a chapter |
-| `sentences` | Where a sentence of a text ends. The captions end there too, so the text and the sound change together |
-| `pace` | The silence around the sound of a sentence: where the sound starts and ends in the samples, and the cut with its margins. The page cuts a sentence as the build does |
+| `narration::estimate`, `narration::estimate_seconds` | The same with no voice, from the speed of each language. The length of a video is then known before a voice speaks |
+| `sentences` | Where a sentence of a text ends. A voice speaks one sentence at a time, and the pause between two sentences is there |
+| `pace` | The silence around the sound of a sentence: where the sound starts and ends in the samples, and the cut with its margins. It is the same for each voice |
 
 ## What it does not do
 
