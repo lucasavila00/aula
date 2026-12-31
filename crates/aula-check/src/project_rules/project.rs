@@ -27,7 +27,7 @@ pub struct DeclaredProject {
 }
 
 /// A place in a file of the project, with the path of the file from the folder of `aula.json`. A person reads the name of the
-/// file, from the working directory: a [`Location`], which `Graph::place` and `placeOf` (aula-engine) make from this.
+/// file, from the working directory: a [`Location`], which `Graph::place` and `placeOf` make from this.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct FilePlace {
     /// The path of the file, as the graph and the stack frames have it.
