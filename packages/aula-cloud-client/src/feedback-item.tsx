@@ -2,9 +2,8 @@
 // person and their words are first. Below them: the place in the video (feedback-place.tsx), then the answers, and what each
 // did, one below the other on a line. A list gives data and menu items, and no markup. The lists are in feedback-list.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Badge, DropdownMenu, Link } from "@cloudflare/kumo";
+import { Badge, DropdownMenu } from "@cloudflare/kumo";
 import { ArrowCounterClockwiseIcon, CheckCircleIcon, GitBranchIcon, RocketLaunchIcon } from "@phosphor-icons/react";
-import { InertiaLink } from "aula-inertia/react";
 import { type ReactNode, useRef } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -15,6 +14,7 @@ import type { ClosingDraft, CommentAnswer } from "./generated/contract.ts";
 import { LocalDay } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
+import { PageLink } from "./page-link.tsx";
 import { CodeId } from "./videos.tsx";
 
 /** The words of a person or of their agent. */
@@ -186,18 +186,13 @@ function Answer({
   const { version, time, draft } = answer;
   return (
     <EventStep did="publish">
-      <Link
-        variant="plain"
-        render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/{org}/projects/{address}/history/{version}"
-            params={{ org, address, version }}
-          />
-        }
+      <PageLink
+        capabilities={capabilities}
+        to="/{org}/projects/{address}/history/{version}"
+        params={{ org, address, version }}
       >
         <Marked text={`Version ${String(version)}`} words={words} />
-      </Link>
+      </PageLink>
       {draft != null && <DraftLink capabilities={capabilities} org={org} address={address} {...draft} words={words} />}
       <Day capabilities={capabilities} time={time} />
     </EventStep>

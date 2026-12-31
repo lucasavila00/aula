@@ -20,7 +20,7 @@ use crate::roles::Allowed;
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// When people cannot make an organization, a person who has only one goes to it.
+/// The list of the organizations of the person, also when it has one or none.
 pub async fn orgs(
     app: WebApp,
     person: Option<Person>,
@@ -31,16 +31,12 @@ pub async fn orgs(
     let person = person.ok_or_else(|| welcome(&request))?;
     let server = &app.server;
     let members = server.memberships(&person).await?;
-    let can_create = server.store.settings.now().can_create_orgs;
-    if let ([only], false) = (&members[..], can_create) {
-        return Err(redirect(home(&only.org.address)));
-    }
     let link = |org: Org| OrgLink { href: home(&org.address), name: org.name };
     Ok(OrgsProps {
         bar: bar_of_no_org(server, Some(&person)),
         head: page_head(&["Your organizations"]),
         app: server.config.app_url.url.clone(),
-        can_create,
+        can_create: server.store.settings.now().can_create_orgs,
         orgs: members.into_iter().map(|member| link(member.org)).collect(),
     })
 }

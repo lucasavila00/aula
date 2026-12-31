@@ -99,7 +99,7 @@ test("a person signs in at Keycloak, comes back to the link, and signs out", asy
 
     // The browser renders a page of the web app.
     await page.goto(`${APP}/`);
-    await expect(page.getByRole("heading", { level: 1, name: "Projects", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Your organizations", exact: true })).toBeVisible();
   }
 
   // A stop and a start of the server keep the sign-in: it is in the volume `data`. The server asks Keycloak again.

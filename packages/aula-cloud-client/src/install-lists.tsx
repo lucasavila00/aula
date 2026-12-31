@@ -1,14 +1,14 @@
 // The tables of the Install Admin Panel: the organizations and the people of the install. They only show. On a phone, the facts of
 // a row are below its name.
 import type { Capabilities } from "@beff/diy";
-import { LayerCard, Link, Table } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
+import { LayerCard, Table } from "@cloudflare/kumo";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Face } from "./face.tsx";
 import type { InstallOrgRow, InstallPersonRow } from "./generated/contract.ts";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
+import { PageLink } from "./page-link.tsx";
 import { plural } from "./page-texts.ts";
 
 /** A cell of a fact. A phone has the fact below the name. */
@@ -54,7 +54,9 @@ export function OrgsTable({
                   {href == null ? (
                     title
                   ) : (
-                    <Link render={<InertiaLink capabilities={capabilities} href={href} />}>{title}</Link>
+                    <PageLink capabilities={capabilities} href={href}>
+                      {title}
+                    </PageLink>
                   )}
                   <div className={`${BELOW} font-normal text-kumo-default`}>
                     <Marked text={address} words={words} />

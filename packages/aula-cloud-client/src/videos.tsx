@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import type { TabVideo, TabVideos } from "./generated/contract.ts";
 import { plural } from "./page-texts.ts";
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { PageLink } from "./page-link.tsx";
 import { CommitRef } from "./git-parts.tsx";
 
 /** An id of code mode: the `localId` of a video or the id of a chapter. */
@@ -58,9 +59,9 @@ function VideoItem({
       <Thumbnail capabilities={capabilities} video={video} />
       <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-1">
         <div className="flex flex-wrap items-baseline gap-2">
-          <InertiaLink capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
+          <PageLink capabilities={capabilities} href={video.link} className="font-semibold text-kumo-strong">
             {video.title}
-          </InertiaLink>
+          </PageLink>
           {codeMode && <CodeId>{video.localId}</CodeId>}
         </div>
         <Collapsible.Root open={open} onOpenChange={setOpen}>

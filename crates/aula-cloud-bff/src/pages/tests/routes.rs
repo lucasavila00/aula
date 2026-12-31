@@ -317,11 +317,7 @@ fn expected(route: &Route<Name, Who>, public: bool) -> [StatusCode; 6] {
             Name::AUTHORIZE | Name::REGISTER | Name::CALLBACK => [StatusCode::BAD_REQUEST; 6],
             _ => [passed; 6],
         },
-        // A person who cannot make an organization, and has one, goes to it.
-        Who::SignedInOrStranger => {
-            let home = StatusCode::SEE_OTHER;
-            [StatusCode::OK, home, home, home, home, StatusCode::OK]
-        }
+        Who::SignedInOrStranger => [passed; 6],
         Who::SignedIn => [SIGN_IN, passed, passed, passed, passed, passed],
         Who::InstallAdmin => [SIGN_IN, NO, NO, NO, NO, passed],
         Who::PersonOrStranger => [passed, passed, passed, passed, passed, open(public)],

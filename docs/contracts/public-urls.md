@@ -61,7 +61,7 @@ A person signs in to open these links. [Some of the pages](#with-no-sign-in) als
 
 | Path                                                                      | Page                                                                      |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `<app>/`                                                                  | The organizations of the person. When people [cannot make organizations](../cloud/install.md#the-organizations) and the person has one, it redirects to that one. |
+| `<app>/`                                                                  | Home: the organizations of the person. With no sign-in: what aula-cloud is and **Sign in**. |
 | `<org>`                                                                 | Home: the projects. With no sign-in: the [listed projects](../adr/25-cloud-visibility.md#with-no-sign-in), or what aula-cloud is and **Sign in**. |
 | `P`                                                                       | A project                                                                 |
 | `P/drafts`, `P/drafts/<branch>`                                           | Drafts and one draft                                                      |

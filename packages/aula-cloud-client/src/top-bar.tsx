@@ -78,7 +78,9 @@ function Up({
               "Project"
             )}
           </span>{" "}
-          <span className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">{up.project}</span>
+          <span title={up.project} className="min-w-0 truncate font-semibold upto640:max-w-full upto640:leading-[18px]">
+            {up.project}
+          </span>
         </span>
       )}
     </InertiaLink>
@@ -116,7 +118,12 @@ function LevelUp({
       >
         <CaretLeftIcon aria-hidden="true" className="size-4" />
       </InertiaLink>
-      <InertiaLink capabilities={capabilities} href={up.href} className={`${wide} shrink-[2] ${LEVEL}`}>
+      <InertiaLink
+        capabilities={capabilities}
+        href={up.href}
+        {...(up.project != null && { title: up.project })}
+        className={`${wide} shrink-[2] ${LEVEL}`}
+      >
         <span className="sr-only">Project </span>
         {up.project}
       </InertiaLink>
@@ -132,6 +139,7 @@ function LevelUp({
       <InertiaLink
         capabilities={capabilities}
         href={href}
+        title={title}
         className={`${LEVEL} font-semibold ${draft == null ? "" : "upto640:hidden"}`}
       >
         {title}

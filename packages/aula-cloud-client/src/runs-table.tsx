@@ -1,9 +1,8 @@
 // The lists of the runs, and the queue. The run of a build and the run of a download have the same row.
 import type { Capabilities } from "@beff/diy";
-import { Empty, LayerCard, Link, Table, Text } from "@cloudflare/kumo";
+import { Empty, LayerCard, Table, Text } from "@cloudflare/kumo";
 import { ClockIcon } from "@phosphor-icons/react";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink } from "aula-inertia/react";
 import type { ReactNode } from "react";
 
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
@@ -18,6 +17,7 @@ import { actorOf, duration } from "./page-texts.ts";
 import { ReloadPage } from "./reload-page.tsx";
 import { RunMenu } from "./run-actions.tsx";
 import { matches } from "./search.ts";
+import { PageLink } from "./page-link.tsx";
 import type { ListSearch, useServerList } from "./use-list-search.ts";
 
 type TableCapability = CloudInertiaCapability | CalendarCapability;
@@ -51,9 +51,9 @@ export function RunTask({
   return (
     <span className="text-kumo-default">
       <RowPart inText>
-        <Link variant="plain" render={<InertiaLink capabilities={capabilities} href={href} />}>
+        <PageLink capabilities={capabilities} href={href}>
           <Marked text={`${KINDS[kind]} ${String(id)}`} words={words} />
-        </Link>
+        </PageLink>
       </RowPart>
       {" · "}
       <Marked text={detail} words={words} />
@@ -105,12 +105,9 @@ function RunItem({
   const time = <RunTime run={run} />;
   const project = scope === "all" && (
     <RowPart inText>
-      <Link
-        variant="plain"
-        render={<InertiaLink capabilities={capabilities} to="/{org}/projects/{address}" params={{ org, address }} />}
-      >
+      <PageLink capabilities={capabilities} to="/{org}/projects/{address}" params={{ org, address }}>
         <Marked text={run.projectName} words={words} />
-      </Link>
+      </PageLink>
     </RowPart>
   );
   const branch = hasBranch(scope) && (
