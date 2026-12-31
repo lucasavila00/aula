@@ -1,5 +1,111 @@
 # @beff/aula-method
 
+## 0.60.0
+
+### Patch Changes
+
+- 380e586: A count or a step that is wrong is an error at your line, before the engine makes the curves.
+
+  **Before:** `m.Arc`, `m.RegularPolygon`, `m.Star` and `m.DashedVMobject` had no limit of 100 000 curves. A count of -1 became 4 294 967 295 and stopped the engine, and 2.5 became 2. A `tRange` with a step of 0 did not end.
+
+  **Now:** A count of the author is a whole number up to 100 000, and the step of a range is more than 0 and gives at most 100 000 values. The error names the call and the argument: `RegularPolygon: n must be a whole number >= 3; got the number 2.5`.
+
+  A path of many curves also keeps its shape when it gets more curves. Before, `insertNCurves(40000)` on a line of 60 000 curves cut off the last 28% of the line.
+
+- ccf0e31: Each number that a video gives to the engine must be finite.
+
+  **Before:** `NaN` or `Infinity` passed `aula check` in many calls, such as `m.ArcPolygon`, `m.SurroundingRectangle`, `applyMatrix` and `m.ValueTracker`. The object had a wrong place, or did not show.
+
+  **Now:** It is an error at your line, with the call and the argument: `ValueTracker: value must be a finite number; got the number NaN`. A function that gives such a number back to `applyFunction` is an error too. `plot` continues to leave out a place where your function has no value.
+
+  With `colorscale`, `plot` now also gives each curve its own colour when the function has no value at some places. Before, the colours after such a place were those of other curves.
+
+- c0260cb: **Before:** the Spanish voice of aula was Dora (`aula/dora-es`), at 24 kHz.
+
+  **Now:** it is Jorge (`aula/jorge`), at 48 kHz. He learned from the same speaker as George, and he knows the meaning of the words. This is an early version of his voice. If a Spanish video names `aula/dora-es` in its theme, write `aula/jorge`. aula makes the Spanish speech again one time. His voice file has 38.8 MB; that of Dora has 26 MB.
+
+- 5e0b9fa: `aula timeline` prints an error in the same way as `aula check`.
+
+  Before: an error in a file that the chapter imports had a line and no file, and its second line started too far to the left.
+
+  ```text
+  ## 1
+                1:7 error[thrown]: kit broke
+      caused by: why
+  ```
+
+  Now: the file is above the error, and each line starts at one column.
+
+  ```text
+  ## 1
+                kit/box.ts
+                  1:7 error[thrown]: kit broke
+                      caused by: why
+  ```
+
+  - A fix of two lines has its second line below its first one, in each command.
+  - `aula timeline` and `aula preview` print the fix of a type error one time, also when another finding has the same fix.
+  - `aula timeline` shows a control character in a fix as its code (`\u{1b}`), as the other commands do.
+
+- 2cfef66: The error of a voice that cannot speak gives the correct reason and the voices that you can use.
+
+  Before: `aula export --speech-server <url>` with a Portuguese voice in an English project said that the server does not have the voice. With no `--speech-server`, the error said that each voice that is not of aula is of aula-cloud.
+
+  ```text
+  error[voice-not-on-server]: the video one has the voice acme/lia, but the speech server does not have it
+  fix: give one of these voices: aula/george, acme/emma
+  ```
+
+  Now: `aula export`, `aula speak`, `aula build --prebuilt` and `aula build-cloud` find the same reasons and give the same facts.
+
+  ```text
+  aula.json
+    12:5 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+         fix: give a voice that speaks en: aula/george, acme/emma
+  ```
+
+  - Each voice that cannot speak has its own error. Before, a command gave only the first one of a video.
+  - An error of a voice of a theme has the file and the line of the video, also in `build.json`.
+  - `aula speak --text` asks the speech server for its list of voices one time, and not two times.
+
+- 0d3eb9c: `aula check`, `aula timeline` and `aula preview` show each error, warning and note that they count, one time.
+
+  **Before:** The counts, the text, `--json`, the exit code and the `next:` line could say different things. For example, `aula check --video one 1:9` checks one paragraph, and an error was in the other one:
+
+  ```text
+  one: 1 error, 0 warnings, 0 notes
+  project: 1 video, 1 error, 0 warnings, 0 notes
+  next: fix the first error of each file, then run aula check --video one
+  ```
+
+  **Now:** The error is there, because it stops the time of the whole chapter:
+
+  ```text
+  chapter.ts
+    13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
+  one: 1 error, 0 warnings, 0 notes
+  project: 1 video, 1 error, 0 warnings, 0 notes
+  next: fix the first error of each file, then run aula check --video one
+  ```
+
+  - With `<chapter>:<line>`, the commands show and count each error of the chapter, and no warning, note or open move of another paragraph.
+  - A chapter or a paragraph that you name two times (`2 2`, `2 2:11`) is in the output one time.
+  - An error in a file that more than one chapter imports is one error of the video. Before, it was one for each chapter.
+  - `aula preview` prints its warnings and notes, at most 5 of each code. Before, it only counted them. After an error of the thumbnail, it also prints the other findings, the folders that it wrote and the count line.
+  - `next:` gives `aula check` when the errors are of more than one video or of the project. There is no `next:` line when only the project has warnings.
+
+- 3efe294: An option that neither Manim nor aula has is a type error at your line.
+
+  **Before:** `m` accepted such an option and ignored it: `vertexConfig: { colour: "#f00" }` of a graph, `width` of a `StealthTip`, `tipShape` of a `LabeledLine`, `includeSign` for the texts of a `Table`, or `runTime` in the options of `ChangeSpeed`. `aula check` passed, and the picture did not change.
+
+  **Now:** `aula check` gives a type error for each of them. A key of `vertexConfig` that is not an option and not a vertex of the graph is an error too. `elementToMobjectConfig` takes the options of the entries of that table, or of any entry when you give `elementToMobject`.
+
+- 7d12cc2: Counts that the engine multiplies have a limit for their product: 100 000 for things that it makes, such as the cells of a grid. The steps of `StreamLines` have the limit 5 000 000, and the pairs of vertices of the `spring` layout 50 000 000.
+
+  **Before:** Each count had a limit, but not the product. `m.StreamLines` with two ranges of 90 000 values did not end, and `arrangeInGrid({ rows: 2 ** 30 })` stopped the engine with "an engine bug, not a chapter error".
+
+  **Now:** The call gives an error at your line, before the work: `Mobject.arrangeInGrid: rows × cols is 65 536 × 65 536 = 4 294 967 296; the limit is 100 000`. The same is true for `ArrowVectorField`, `StreamLines`, the `spring` layout of `m.Graph`, `thickDiagonal`, `repeat`, and the tabs of `m.Text` and `m.Code`.
+
 ## 0.59.0
 
 ### Minor Changes

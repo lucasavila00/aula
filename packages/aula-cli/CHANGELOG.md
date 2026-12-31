@@ -1,5 +1,214 @@
 # @beff/aula-cli
 
+## 0.60.0
+
+### Minor Changes
+
+- d122595: **Before:** at the end of a video, the player shows the last picture of the video. Its article ends after the last section, and its slides end at the last paragraph.
+
+  **Now:** the player shows the next video at the end, with its picture, its number and its title. All of it is a link. The article has it after the last section, and the slides have it as one more slide.
+
+  - After the last video of a playlist comes the first video of the next playlist, with the title of that playlist. After the last playlist comes the first one.
+  - After the last video of the only playlist, the player shows a message: "Congratulations! That was the last video of" the playlist.
+  - At the end, the play button is "Watch again".
+  - No video starts by itself. An embed and the page of an unlisted project for a person with no sign-in show nothing at the end.
+
+- c5dd99a: aula-cloud: each dialog with a form starts in its field, and shows each error at its field.
+
+  **Before:** Rename of a draft did not start in its field. A name with only spaces closed the dialog with no message. An empty name, and an empty text of an issue or of a comment, showed a message of the browser.
+
+  **Now:** Rename starts in its field. An empty name and an empty text show why at the field, and the dialog stays open.
+
+- 2a37d87: aula-cloud: the home page always lists the organizations, the whole row of one opens it, and the bar gives the full name of what it cuts.
+
+  **Before:** The home page `/` sent a person with one organization to it, when nobody can make organizations. In "Your organizations", only the name was a link. The bar cut the long name of a project, a draft or a version with "…", and nothing showed the full name.
+
+  **Now:** The home page `/` is "Your organizations" for each person, also with one organization. A click at each place of a row opens the organization. The mouse over a name in the bar shows all of it. "Raw log" and "Open your connectors" have the icon of a link that opens a new tab. The links in a text to a page have one look.
+
+- 74dc465: aula-cloud: the pages of an organization have one frame, and each title is a heading.
+
+  **Before:** On a phone, the button of the pages People and Narration was beside the title. The titles "Changes" and "Code changes", and the title of the page that allows an app, were plain text for a screen reader.
+
+  **Now:** On a phone, the buttons are below the title on each page of an organization. A screen reader finds each title as a heading.
+
+- 0d3eb9c: `aula check`, `aula timeline` and `aula preview` show each error, warning and note that they count, one time.
+
+  **Before:** The counts, the text, `--json`, the exit code and the `next:` line could say different things. For example, `aula check --video one 1:9` checks one paragraph, and an error was in the other one:
+
+  ```text
+  one: 1 error, 0 warnings, 0 notes
+  project: 1 video, 1 error, 0 warnings, 0 notes
+  next: fix the first error of each file, then run aula check --video one
+  ```
+
+  **Now:** The error is there, because it stops the time of the whole chapter:
+
+  ```text
+  chapter.ts
+    13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
+  one: 1 error, 0 warnings, 0 notes
+  project: 1 video, 1 error, 0 warnings, 0 notes
+  next: fix the first error of each file, then run aula check --video one
+  ```
+
+  - With `<chapter>:<line>`, the commands show and count each error of the chapter, and no warning, note or open move of another paragraph.
+  - A chapter or a paragraph that you name two times (`2 2`, `2 2:11`) is in the output one time.
+  - An error in a file that more than one chapter imports is one error of the video. Before, it was one for each chapter.
+  - `aula preview` prints its warnings and notes, at most 5 of each code. Before, it only counted them. After an error of the thumbnail, it also prints the other findings, the folders that it wrote and the count line.
+  - `next:` gives `aula check` when the errors are of more than one video or of the project. There is no `next:` line when only the project has warnings.
+
+- 6fb855d: aula-cloud: a select that saves at once shows the choice while it saves, and Retry removes its old error.
+
+  **Before:** The select of the role of a person showed the old role until the answer came, and it took a second choice. Nothing showed when the server refused the new role of an invited person. The error of Retry stayed during the next try.
+
+  **Now:** The role, the visibility of a project and the role of everyone who signs in stay on the choice until the answer comes, and they take no second choice. When the server refuses the new role of an invited person, the row shows the saved role and the error. The error of Retry goes away when the next try starts. A screen reader reads what the visibility of a project means at its select.
+
+- dcb4885: `aula export` keeps the text between `<` and `>` in the subtitles of the MP4 file.
+
+  **Before:** The subtitle track lost such a text: "A Vec<T> holds it." showed as "A Vec holds it.", and "So a < b and c > d." as "So a d.". The captions of the player were right.
+
+  **Now:** The subtitles have all the words of the narration.
+
+- 86c55c6: aula-cloud: the logo opens the list of the organizations on each page, and Activity and Narration have a link only on a name that has a page.
+
+  **Before:** On a page of an organization, the logo opened the projects of that organization. Beside it was the link "Your organizations", but only when people can make organizations. In Activity and in the sentences of Narration, a row that opened a page looked almost the same as a row that did not.
+
+  **Now:** The logo opens `/` on each page, and the bar has no link "Your organizations". **Home** on an error page opens `/` too. In Activity, the link is the name of the project, the draft, the video, the download or the run. In Narration, it is the name in the column From. The rest of the row opens nothing, and a name with no page is plain text.
+
+- cadc440: aula-cloud: each time on a page is in the time zone of the person.
+
+  **Before:** The pages of a draft, its revisions, the history, the issues and the comments showed the time in UTC, and did not say so. The page of a commit showed the time of the person. So one push had two different hours. The lists of the drafts and of the downloads showed "2 h ago", which got old on an open page. A day of last year looked like a day of this year.
+
+  **Now:** Each page shows the time of the person: `Today, 14:05`, `Yesterday, 14:05` or `18 Dec, 14:05`. A day of another year has its year. The mouse over a time shows it in UTC. The lists of the drafts and of the downloads have the time below the person.
+
+### Patch Changes
+
+- 07f3688: aula-cloud: the card of a video in a chat plays in Safari.
+
+  **Before:** the box of the video stayed empty: Safari refused the frame of the player, because of the security policy of the chat.
+
+  **Now:** the card shows the player and plays the video, as in the other browsers.
+
+- 55b29a0: `aula timeline` gives the second where a clip of `embed` starts in the video.
+
+  Before: the second was about 0.15 s late. The command calculated it from the next words.
+
+  Now: it is the second at which the clip starts in the player and in the MP4 file.
+
+- 380e586: A count or a step that is wrong is an error at your line, before the engine makes the curves.
+
+  **Before:** `m.Arc`, `m.RegularPolygon`, `m.Star` and `m.DashedVMobject` had no limit of 100 000 curves. A count of -1 became 4 294 967 295 and stopped the engine, and 2.5 became 2. A `tRange` with a step of 0 did not end.
+
+  **Now:** A count of the author is a whole number up to 100 000, and the step of a range is more than 0 and gives at most 100 000 values. The error names the call and the argument: `RegularPolygon: n must be a whole number >= 3; got the number 2.5`.
+
+  A path of many curves also keeps its shape when it gets more curves. Before, `insertNCurves(40000)` on a line of 60 000 curves cut off the last 28% of the line.
+
+- 279f394: An error names its file from the current folder, also with `--project <folder>`.
+
+  Before: with `aula check --project lesson`, an error in a thumbnail had no folder, and an unknown rule in the theme of a video had the folder two times.
+
+  ```text
+  x/thumbnail.ts
+  lesson/lesson/x/theme.ts
+  ```
+
+  Now: each file has its folder one time.
+
+  ```text
+  lesson/x/thumbnail.ts
+  lesson/x/theme.ts
+  ```
+
+  `build.json` of `aula build-cloud` had the same two errors.
+
+- ccf0e31: Each number that a video gives to the engine must be finite.
+
+  **Before:** `NaN` or `Infinity` passed `aula check` in many calls, such as `m.ArcPolygon`, `m.SurroundingRectangle`, `applyMatrix` and `m.ValueTracker`. The object had a wrong place, or did not show.
+
+  **Now:** It is an error at your line, with the call and the argument: `ValueTracker: value must be a finite number; got the number NaN`. A function that gives such a number back to `applyFunction` is an error too. `plot` continues to leave out a place where your function has no value.
+
+  With `colorscale`, `plot` now also gives each curve its own colour when the function has no value at some places. Before, the colours after such a place were those of other curves.
+
+- c45a2db: **Before:** each sentence of George, the English voice of aula, was one random take of the pitch, the rhythm and the loudness. A lesson sounded like many takes (aula-voice v0.0.21-george).
+
+  **Now:** George learned the average of 16 takes of each sentence, so he says all of them in one way (aula-voice v0.0.22-george). His voice file has the same size. aula makes the English speech again one time.
+
+- c0260cb: **Before:** the Spanish voice of aula was Dora (`aula/dora-es`), at 24 kHz.
+
+  **Now:** it is Jorge (`aula/jorge`), at 48 kHz. He learned from the same speaker as George, and he knows the meaning of the words. This is an early version of his voice. If a Spanish video names `aula/dora-es` in its theme, write `aula/jorge`. aula makes the Spanish speech again one time. His voice file has 38.8 MB; that of Dora has 26 MB.
+
+- a8d3452: The files of a site name each file of aula's CDN by its key.
+
+  **Before:** The file with the times of a video with music had the address of aula's CDN, also when `aula.json` sets `cloud`. The page did not download from this address. The data of a page also had the place of the voice file in the asset cache of the computer that built the site.
+
+  **Now:** The file with the times has only the key and the SHA-256 of each music file. The page has only the URL and the SHA-256 of each file that it loads.
+
+- 5e0b9fa: `aula timeline` prints an error in the same way as `aula check`.
+
+  Before: an error in a file that the chapter imports had a line and no file, and its second line started too far to the left.
+
+  ```text
+  ## 1
+                1:7 error[thrown]: kit broke
+      caused by: why
+  ```
+
+  Now: the file is above the error, and each line starts at one column.
+
+  ```text
+  ## 1
+                kit/box.ts
+                  1:7 error[thrown]: kit broke
+                      caused by: why
+  ```
+
+  - A fix of two lines has its second line below its first one, in each command.
+  - `aula timeline` and `aula preview` print the fix of a type error one time, also when another finding has the same fix.
+  - `aula timeline` shows a control character in a fix as its code (`\u{1b}`), as the other commands do.
+
+- 2cfef66: The error of a voice that cannot speak gives the correct reason and the voices that you can use.
+
+  Before: `aula export --speech-server <url>` with a Portuguese voice in an English project said that the server does not have the voice. With no `--speech-server`, the error said that each voice that is not of aula is of aula-cloud.
+
+  ```text
+  error[voice-not-on-server]: the video one has the voice acme/lia, but the speech server does not have it
+  fix: give one of these voices: aula/george, acme/emma
+  ```
+
+  Now: `aula export`, `aula speak`, `aula build --prebuilt` and `aula build-cloud` find the same reasons and give the same facts.
+
+  ```text
+  aula.json
+    12:5 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+         fix: give a voice that speaks en: aula/george, acme/emma
+  ```
+
+  - Each voice that cannot speak has its own error. Before, a command gave only the first one of a video.
+  - An error of a voice of a theme has the file and the line of the video, also in `build.json`.
+  - `aula speak --text` asks the speech server for its list of voices one time, and not two times.
+
+- 3efe294: An option that neither Manim nor aula has is a type error at your line.
+
+  **Before:** `m` accepted such an option and ignored it: `vertexConfig: { colour: "#f00" }` of a graph, `width` of a `StealthTip`, `tipShape` of a `LabeledLine`, `includeSign` for the texts of a `Table`, or `runTime` in the options of `ChangeSpeed`. `aula check` passed, and the picture did not change.
+
+  **Now:** `aula check` gives a type error for each of them. A key of `vertexConfig` that is not an option and not a vertex of the graph is an error too. `elementToMobjectConfig` takes the options of the entries of that table, or of any entry when you give `elementToMobject`.
+
+- 78930a6: A path in `AULA_CACHE`, `TMPDIR` or `NODE_EXTRA_CA_CERTS` can be from the current folder.
+
+  **Before:** The background process of aula read such a path from its own current folder. So `AULA_CACHE=.cache aula check` stopped with "Permission denied", and `aula export` could not make its temporary folder.
+
+  **Now:** The path is from the folder where you run the command, with each `--isolation`. A variable with an empty value is as one that is not there. A relative path in `XDG_RUNTIME_DIR` or `XDG_CONFIG_HOME` does not count: this is the rule of XDG.
+
+- 7d12cc2: Counts that the engine multiplies have a limit for their product: 100 000 for things that it makes, such as the cells of a grid. The steps of `StreamLines` have the limit 5 000 000, and the pairs of vertices of the `spring` layout 50 000 000.
+
+  **Before:** Each count had a limit, but not the product. `m.StreamLines` with two ranges of 90 000 values did not end, and `arrangeInGrid({ rows: 2 ** 30 })` stopped the engine with "an engine bug, not a chapter error".
+
+  **Now:** The call gives an error at your line, before the work: `Mobject.arrangeInGrid: rows × cols is 65 536 × 65 536 = 4 294 967 296; the limit is 100 000`. The same is true for `ArrowVectorField`, `StreamLines`, the `spring` layout of `m.Graph`, `thickDiagonal`, `repeat`, and the tabs of `m.Text` and `m.Code`.
+
+- f6f350e: **Before:** on a phone, the buttons in the middle of the picture hide at the end of each video, also when nothing comes after it, as in an embed.
+
+  **Now:** they hide only when the next video or the message is over the picture. With nothing after the video, the large button in the middle is "Watch again".
+
 ## 0.59.0
 
 ### Minor Changes
