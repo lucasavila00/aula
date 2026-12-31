@@ -221,7 +221,7 @@ The loading screen of a page has one empty `<div class="splash-still"></div>`. T
 | Player | Its frame | Its files |
 | --- | --- | --- |
 | Full | `allow="autoplay *; fullscreen *; screen-wake-lock *"` | |
-| Lite | In the card, `sandbox="allow-scripts"` on a `blob:` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). | Those of the video and of the player have `Access-Control-Allow-Origin: *`: the origin of the frame is opaque. |
+| Lite | In the card, `sandbox="allow-scripts"` on a `srcdoc` document. The embed page has [its sandbox in a header](public-urls.md#the-player-in-a-page-of-another-site). | Those of the video and of the player have `Access-Control-Allow-Origin: *`: the origin of the frame is opaque. |
 
 ### The start of the player
 
