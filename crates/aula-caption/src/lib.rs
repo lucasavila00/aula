@@ -1,38 +1,54 @@
-//! The captions of a video: which words each one shows and when, and its picture. A caption is a
-//! block of one or two lines.
+//! # What it is
 //!
-//! There are two steps:
+//! The captions of a video: which words each one shows and when, and its picture. It is a subtitle library, as `libass` is,
+//! but for the videos of aula: it makes the captions and draws them. It knows the words of a video (chapter, paragraph, word)
+//! and of a caption (block, line, outline). A block has one or two lines.
 //!
-//! 1. `captioned` makes the blocks when a video is built. It splits the text of each chapter into
-//!    blocks and lines, gives each block its times, and shapes the words: each outline of a glyph
-//!    one time, and for each word its width, the gap to the next word and the places of its glyphs.
-//!    The times of a saved video have this data. The module `words` has its form.
-//! 2. `picture` draws a block from this data: the box, the size, the colours, the word that is
-//!    spoken, and new lines on a small player. It uses no font and no text shaper, so the sampler
-//!    has neither.
+//! It is one crate because the build of a video makes the blocks, and the sampler of the player draws them. The sampler must
+//! stay small.
 //!
-//! The picture is the draw commands of a frame, in the pixels of the scene (854×480). The player
-//! gets them from the sampler (`crates/aula-sampler`) and paints them with Canvas 2D after the
-//! frame; the export draws them with vello_cpu.
+//! # What it refuses
 //!
-//! `WordWidths` breaks the text of a slide into lines, as a caption on a small player.
+//! - **A font or a text shaper in the picture.** The build shapes the words and saves their outlines, so the sampler has
+//!   neither. A change of the text after the build looks right here, and it needs a font.
+//! - **A file format of subtitles.** `aula export` writes the `.srt` file from the blocks.
 //!
-//! It is a separate crate because the build of a video and the sampler of the player both use it,
-//! and the sampler must stay small.
+//! Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 //!
-//! The look: the house font at the normal weight (400), whatever the weight of the body text;
-//! the size small 15, medium 18 or large 24 pixels of a picture 860 pixels high, so the medium
-//! text of an export is about 2 % of the height; the line height 1.35; the lines centred; the box
-//! black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6 in the same pixels,
-//! its bottom edge 8 % of the height above the bottom of the frame, inside the caption band
-//! (`CAPTION_BAND`). White text or yellow text. With a mark, the spoken word is bold and in the
-//! other of the two colours: a line around its letters makes it bold, so no word moves and no
-//! line breaks in another place.
+//! # What it exports
 //!
-//! The size on a screen: a player of any height shows the caption at the size of a player
-//! `REFERENCE_HEIGHT` (1080) CSS pixels high, which is the export's picture. So small is about
-//! 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When
-//! a line is wider than 90 % of a small player, the words of the block break into more lines.
+//! | Concept | Why it is here |
+//! | --- | --- |
+//! | `captioned`, with `CaptionedVideo` and `Block` | The blocks of a video, when it is built: their lines, their times, and the outline of each glyph one time |
+//! | `picture`, with `Commands` | A block as the draw commands of a frame, in the pixels of the scene (854×480): the box, the size, the colours, the spoken word, and more lines on a small player |
+//! | `REFERENCE_HEIGHT` | The height of the player whose captions the export has |
+//! | `WordWidths` | A text in lines of a width. The text of a slide breaks as a caption on a small player |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | The rule for the end of a sentence | `aula-script`: the voice pauses there too |
+//! | The marks of a text | `aula-spoken` |
+//! | The time of each word | `aula-timing` |
+//! | The font and its outlines | `aula-mobject` |
+//! | Paint the commands | The player with Canvas 2D, and `aula-render` for an export |
+//! | The sizes and the colours that a person can choose, as names | `aula-contract` |
+//!
+//! # The look
+//!
+//! | Part | Value |
+//! | --- | --- |
+//! | The font | The house font at the weight 400, whatever the weight of the body text |
+//! | The size | Small 15, medium 18, large 24 pixels of a picture 860 pixels high. The medium text of an export is about 2 % of the height |
+//! | The lines | Centred, with the line height 1.35 |
+//! | The box | Black at the opacity 0xc7 / 255, with the padding 4 by 12 and the radius 6 in the same pixels |
+//! | The place | The bottom edge is 8 % of the height above the bottom of the frame, inside the caption band (`CAPTION_BAND`) |
+//! | The colours | White text or yellow text. With a mark, the spoken word is bold and has the other colour. A line around its letters makes it bold, so no word moves |
+//!
+//! A player of any height shows the caption at the size of a player that is `REFERENCE_HEIGHT` (1080) CSS pixels high. So
+//! small is about 18.8, medium 22.6 and large 30.1 CSS pixels, on a phone, on a desktop and in full screen. When a line is
+//! wider than 90 % of a small player, the words of the block break into more lines.
 
 use aula_contract::{CaptionColors, CaptionSize};
 use aula_mobject::color::{BLACK, Color};
@@ -102,7 +118,7 @@ impl Commands {
         self.shape(op::FILL, at, unit, origin, color, opacity);
     }
 
-    /// Strokes the outline as [`Commands::fill`] fills it, with a round line `width` units of the
+    /// Strokes the outline as `Commands::fill` fills it, with a round line `width` units of the
     /// outline wide.
     fn stroke(&mut self, at: u32, unit: f64, origin: P, color: Color, width: f64) {
         self.shape(op::STROKE, at, unit, origin, color, 1.0);
@@ -146,9 +162,9 @@ fn ink(outlines: &[i32], glyphs: &[[i32; 3]]) -> Option<[[i32; 2]; 2]> {
     })
 }
 
-/// The caption block of the shape `shape` ([`Block::shape`]) with the outlines `outlines` of its
-/// video ([`CaptionedVideo::outlines`]), over the frame, in `size` and `colors`, for a picture
-/// `height` CSS pixels high on the screen ([`REFERENCE_HEIGHT`] for the export). The commands are in
+/// The caption block of the shape `shape` (`Block::shape`) with the outlines `outlines` of its
+/// video (`CaptionedVideo::outlines`), over the frame, in `size` and `colors`, for a picture
+/// `height` CSS pixels high on the screen (`REFERENCE_HEIGHT` for the export). The commands are in
 /// the pixels of the scene (854×480). With `mark`, the word of that index (in the order of
 /// the words of the lines) is bold and in the colour of the spoken word. The other words and the
 /// place of each word are as with no mark.
@@ -299,7 +315,7 @@ mod tests {
         shapes(c, op::FILL)
     }
 
-    /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as [`fills`].
+    /// The commands `wanted` (`FILL` or `STROKE`) of `c`, as `fills`.
     fn shapes(c: &Commands, wanted: u32) -> Vec<(usize, [f64; 6], [f64; 4])> {
         let mut out = Vec::new();
         let mut i = 0;

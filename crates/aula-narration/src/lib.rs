@@ -1,28 +1,48 @@
-//! The narration of a text: how each word sounds, what the voice model gets for a sentence, and where each word starts in
-//! the speech that the model gives.
+//! # What it is
 //!
-//! | Module | What it has |
+//! All that is between the text of a video and its speech: how each word sounds, what a voice gets for a sentence, the speech,
+//! and when each word starts in it. It is the front end and the driver of a speech synthesiser, but for the videos of aula. It
+//! knows the words of a video: heading, `say`, `pronounce`, lexicon, voice.
+//!
+//! It is one crate because the `aula` program and the git + build server of aula-cloud speak the same sentence to the same
+//! file. That server does not have the runtime of the commands.
+//!
+//! # What it refuses
+//!
+//! - **A file that it finds by itself, a thread and a connection.** The caller gives the bytes of a model, the interface that
+//!   reads them, and the speech of a server.
+//! - **A rule that needs no reading of a word.** The silence around a sentence looks right here. `aula-script` has
+//!   it, because the engine and the page need it with no text model.
+//!
+//! Its API has no picture, no music and no command line.
+//!
+//! # What it exports
+//!
+//! | Module | Why it is here |
 //! | --- | --- |
-//! | `lexicon` | The words that the G2P reads badly: those of aula, and those of a project |
-//! | `text` | The phonemes of a text |
-//! | `say` | The written and the spoken text of a `say` |
-//! | `script` | The narration script of a video from its written text, and the problems of the text |
-//! | `speech` | The speech and the predicted time of one sentence ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
-//! | `unclear` | The words of a cue whose reading is not clear |
-//! | `chapters` | The steps of the work on a chapter: what each one takes and gives |
-//! | `cue` | The sentences of a cue one after the other, with their pauses |
-//! | `stored` | The name and the bytes of a stored speech, and the files of the asset cache |
-//! | `voice` | The voices of aula in native code: their models, and the speech of a sentence with its file |
+//! | `script` | What a video says: the text that the project gives (`script::VideoText`), its paragraphs with their readings (`script::Cue`), and the problems of the text |
+//! | `lexicon` | The words that a person says in another way: those of aula, and those of a project |
+//! | `text` | The phonemes of a text, from the rules of a language and its model |
+//! | `unclear` | The words that an author must check, because their reading can be wrong |
+//! | `speech` | The speech of one sentence, and its time before it is spoken ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
+//! | `cue` | The sentences of a paragraph one after the other, with their pauses |
+//! | `stored` | The name and the bytes of a stored speech. The build, the player and a speech server find the same file |
+//! | `voice` | A voice of aula in native code: its files, its models, and the speech of a sentence |
+//! | `chapters` | What each step of the work on a chapter takes and gives. The commands and the JavaScript of the project share these types |
 //!
-//! It is a separate crate because the `aula` program and the git + build server of aula-cloud use it, and that server does
-//! not have the runtime of the commands. Only `voice` runs a model and reads a file. The caller gives the models to the
-//! other modules:
+//! The program `narration-types` writes the types that the project reads as TypeScript.
 //!
-//! - The neural G2P is a `text::G2p`.
-//! - The voice model is a function that gets the tokens of a sentence (`speech::speak`, `speech::predict`).
-//! - The caller reads and writes the files. `stored` says where they are.
+//! # What it does not do
 //!
-//! `src/bin/narration-types.rs` gives the types of the calls and of their answers to TypeScript.
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Write a number as words | `aula-spoken` |
+//! | Run the two models | `aula-voice-g2p` (text to phonemes) and `aula-voice-tts` (phonemes to sound) |
+//! | Read the standard IPA of an author | `aula-voice-g2p`, which has the table of the phonemes |
+//! | The list of the voices and of their files | `aula-voices` |
+//! | The pauses, the margins of a sentence, and the estimate with no model | `aula-script` |
+//! | Get a file, ask a speech server, and keep the speech | `aula-runtime`, and `aula-cloud-git-build` for its server |
+//! | Mix the speech with the music | `aula-sound` |
 
 pub mod chapters;
 pub mod cue;

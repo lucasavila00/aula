@@ -1,26 +1,43 @@
-//! The text as a person says it. It is a separate crate because the captions and the script of a video need its marks
-//! and its short words, but not the model that finds the sounds of a word (`aula-voice-g2p`).
+//! # What it is
 //!
-//! The words that a narrator says for the written words of a cue (#1541): one step, for each
-//! language, that writes numbers, amounts, units, dates, times, powers, symbols and file names as
-//! words. Every narrator speaks its output: aula-voice phonemizes it (its neural G2P), and
-//! a speech server gets it as its text. No digit gets past it, so no G2P reads a number, and
-//! two voices say the same words for the same cue. A rule reads a form only when the form has one reading. Of
-//! each written word `read` also says if a rule reads all of it: the others are said with their letters only, and
-//! they get a note of `aula check`.
+//! A text normaliser for speech, as the one of NVIDIA NeMo is: it writes numbers, amounts, dates, times, units and signs as
+//! the words that a person says, in British English, Brazilian Portuguese and Spanish. `R$ 20` is "vinte reais". It knows only
+//! words of a text: a written word, a sentence, a mark. No digit gets past it, so no model reads a number, and all voices say
+//! the same words for the same text.
 //!
-//! `spoken` takes the written words of a cue and gives, for each one, the words that are said
-//! for it: letters and sentence marks only. A form of two written words with a sign before its
-//! number (`R$ 20`) gives all its words to the number, and none to the sign. A word in the
-//! inline form (`[word](/phonemes/)`, a `pronounce` word) stays as it is.
+//! It is one crate because the captions and the script of a video need its marks and its short words, but not the model that
+//! finds the sounds of a word.
 //!
-//! The rules of each language are in its module: `en` (a year for four
-//! digits, no "and", "point" and the digits), `pt` and `es` (their own number words, with the
-//! gender of the noun after the number: `1 h` is "uma hora" and "una hora"). `numbers` has the number words of
-//! English.
+//! # What it refuses
 //!
-//! `ipa` gives the sounds of a word in the standard International Phonetic Alphabet (IPA) as the symbols of the voices of
-//! aula. The stress mark of the standard is before the syllable, and that of these symbols is before the vowel.
+//! - **The sound of a word.** A table of the phonemes of each language looks right here, because the rules are for each
+//!   language too. `aula-voice-g2p` has it: this crate gives text, and no sound.
+//! - **The word list of a product or of an author.** The caller changes a word before and after the step.
+//! - **A form with no known reading.** A rule reads a form only when it has one reading. A form with two readings, or that no
+//!   rule reads, says so in its answer.
+//!
+//! Its API has no phoneme, no voice, no time and no file.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `Language` | Each rule is of one language | |
+//! | `read`, with `Said` and `Sure` | The words of each written word, and how sure the step is of them | The output of `num2words`, for a whole text |
+//! | `say_words` | The same, with the word lists of the caller before and after | |
+//! | `readable` | Only the characters that a person reads | |
+//! | `OPENING`, `FINAL`, `CLAUSE`, `marks`, `is_end_mark`, `without_closing`, `is_factorial` | The one list of the marks of a text, and how they are around a word | The punctuation of a tokenizer |
+//! | `is_short_word` | When a full stop does not end a sentence: `Dr.`, `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
+//! | `inline_form`, `has_inline_form` | A word with its sounds in the text, `[word](/sounds/)`. The step does not change it | The form of the G2P `misaki` |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Find the phonemes of a word, and read the IPA of an author | `aula-voice-g2p` |
+//! | Say the words that aula or a project reads in another way | `aula-narration` |
+//! | Cut a text into the sentences of a voice | `aula-script` |
+//! | Split the text of a chapter into words | `aula-timing`. It must find the inline form for this, and it cannot use this crate: each change of a number rule would compile the run of a chapter again. So it has code of its own for that form, and a test of `aula-script` compares the two |
 
 mod en;
 mod es;
@@ -251,7 +268,7 @@ pub(crate) trait Rules {
 
     /// The byte length of the number at the start of `t` (its sign, its digits and its marks), or 0.
     fn number_len(t: &str) -> usize;
-    /// The words of the number `n` (a whole [`Rules::number_len`]), before a noun of `gender`
+    /// The words of the number `n` (a whole `Rules::number_len`), before a noun of `gender`
     /// (None: the number alone).
     fn number(n: &str, gender: Option<Gender>) -> String;
     /// The whole part and the cents of an amount `n`, when it has two decimals.

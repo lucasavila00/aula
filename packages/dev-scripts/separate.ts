@@ -23,7 +23,7 @@ type Kind =
   | "app";
 
 /** The lines of aula. A line with no `kind` is of a crate or a package whose kind is not found yet (#3982). */
-const AULA: Readonly<Record<string, Separate & { kind?: Kind }>> = {
+const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = {
   "crates/aula-bench": {
     whySeparate:
       "It is two programs that aula does not ship: the benchmark, and the one that draws frames for the tests. In aula-render, the `aula` program would get the allocator that counts and the code of the fixed chapter, because Cargo gives the dependencies of each program to its whole crate. In aula-runtime, each benchmark would build V8.",
@@ -341,4 +341,4 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
 };
 
 /** The lines of the crates and the packages. */
-export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind }>> = { ...AULA, ...AULA_CLOUD };
+export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = { ...AULA, ...AULA_CLOUD };
