@@ -38,7 +38,7 @@ function OwnerPicker({
     <>
       <Combobox
         items={people}
-        value={owner ?? null}
+        value={owner}
         onValueChange={(next: PersonChoice | null | undefined) => {
           if (next == null || next.id === owner?.id) return;
           setChosen(next);
@@ -52,7 +52,7 @@ function OwnerPicker({
           placeholder="No owner"
           className="h-auto min-h-9 w-full py-1.5"
         >
-          {(shown: PersonChoice | null) => (
+          {(shown: PersonChoice | null | undefined) => (
             <span className="text-left whitespace-normal wrap-anywhere">{shown?.email ?? "No owner"}</span>
           )}
         </Combobox.TriggerValue>
