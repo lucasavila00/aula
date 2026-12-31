@@ -38,7 +38,7 @@ function OwnerPicker({
     <>
       <Combobox
         items={people}
-        value={owner ?? null}
+        value={owner}
         onValueChange={(next: PersonChoice | null | undefined) => {
           if (next == null || next.id === owner?.id) return;
           setChosen(next);
@@ -47,8 +47,14 @@ function OwnerPicker({
         itemToStringLabel={({ email }: PersonChoice) => email}
         isItemEqualToValue={(one: PersonChoice, other: PersonChoice) => one.id === other.id}
       >
-        <Combobox.TriggerValue aria-label={`Owner of ${name}`} placeholder="No owner" className="w-full">
-          {(shown: PersonChoice | null) => <span className="truncate">{shown?.email ?? "No owner"}</span>}
+        <Combobox.TriggerValue
+          aria-label={`Owner of ${name}`}
+          placeholder="No owner"
+          className="h-auto min-h-9 w-full py-1.5"
+        >
+          {(shown: PersonChoice | null | undefined) => (
+            <span className="text-left whitespace-normal wrap-anywhere">{shown?.email ?? "No owner"}</span>
+          )}
         </Combobox.TriggerValue>
         <Combobox.Content>
           <Combobox.Input aria-label="Search people" placeholder="Search people" />
@@ -139,7 +145,8 @@ export function OrgsTable({
                     <span>
                       {plural(members, "member", "members")} · {plural(projects, "project", "projects")}
                     </span>
-                    <div className="mt-1">{owner}</div>
+                    <span className="mt-2 font-semibold text-kumo-strong">Owner</span>
+                    {owner}
                   </div>
                 </Table.Cell>
                 <Table.Cell className={`wrap-anywhere ${FACT}`}>
