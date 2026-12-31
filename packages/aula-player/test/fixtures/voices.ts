@@ -23,7 +23,7 @@ export const VOICES: readonly PlayerVoice[] = [
     locale: "en-GB",
     gender: "male",
     description: "aula's own voice.",
-    version: "0.0.21-george",
+    version: "0.0.22-george",
     provider: "aula",
   },
   {
