@@ -7,13 +7,12 @@
 The file of a drawn chapter, with its writer and its reader: what a chapter shows at each second, with no frame rate. It
 knows the words of a drawing: layer, segment, outline, clock, paint, picture, texture, slide.
 
-It is one crate because the writer and the readers share one binary form, and the engine, the page and the `aula` program
-use it.
+It is one crate because the writer and the reader share one binary form.
 
 ## What it refuses
 
-- **A draw call of a screen or of a processor.** The sampler gives commands. To paint them looks right here, but the page
-  has a canvas and the program has vello_cpu.
+- **A draw call of a screen or of a processor.** The sampler gives commands. To paint them looks right here, but a canvas
+  and vello_cpu paint them in different ways.
 - **A rule about a video.** Which layers of a scene are the card of a project looks right here, but `aula-check` says it.
 - **Paragraph, narration, project, snapshot.** The times come in as seconds.
 
@@ -30,12 +29,12 @@ In the order of the life of a scene:
 | `Weight`, `LineWeight` | The bytes of a scene after gzip, for each line of the code of a chapter, to say what makes a scene too large |
 | `gzip`, `gunzip` | The scene file is kept with gzip, and the limit of its size is after gzip |
 | `SceneView`, `binary` | The reader: it reads the bytes in place. `binary` has the marks of the layers and of the segments |
-| `Sampler`, `Frame`, `Behind`, `sample` | The picture at a second as a list of commands: fill, stroke, picture, light. A slide is a frame over the band of a text. The page and the export draw the same commands |
-| `texture` | The pixels of the pictures. Their number comes from the scene, and the page and the export need the same pixels |
+| `Sampler`, `Frame`, `Behind`, `sample` | The picture at a second as a list of commands: fill, stroke, picture, light. A slide is a frame over the band of a text (`SLIDE_BAND_SHARE`). The commands are the same for each way to paint |
+| `texture` | The pixels of the pictures, at the size that the scene shows. `svg_problem` says why an SVG file cannot be drawn: it reads the file with the same parser as the drawing |
 | `hash` | The hash of what a scene shows, to find a changed chapter. Only the crate that has the form of the file can say which numbers of it change the picture |
 
-`Scene` and the types of the module `scene` are the scene before it is bytes. The writer uses them. They are public for the
-tests of `aula-render` and for `aula-bench`, which make small scenes by hand.
+`Scene` and the types of the module `scene` are the scene before it is bytes: `Recording::scene` makes it, and
+`Scene::to_bytes` writes it.
 
 How it stores a chapter:
 
@@ -58,6 +57,6 @@ How it stores a chapter:
 | Paint the commands | `aula-render` for a file, and the page of the player |
 | Give the exports of the sampler to the page | `aula-sampler` |
 | Say which hashes a snapshot of a video has | `aula-check` |
-| Check the file of a picture before it is in a scene | `aula-media` |
+| Say the type and the size of the file of a picture, and which files aula takes | `aula-media` |
 
 <!-- cargo-rdme end -->

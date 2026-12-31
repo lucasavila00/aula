@@ -8,13 +8,12 @@ The captions of a video: which words each one shows and when, and its picture. I
 but for the videos of aula: it makes the captions and draws them. It knows the words of a video (chapter, paragraph, word)
 and of a caption (block, line, outline). A block has one or two lines.
 
-It is one crate because the build of a video makes the blocks, and the sampler of the player draws them. The sampler must
-stay small.
+It is one crate because the lines of a block and its picture need the same widths of the words and the same outlines.
 
 ## What it refuses
 
-- **A font or a text shaper in the picture.** The build shapes the words and saves their outlines, so the sampler has
-  neither. A change of the text after the build looks right here, and it needs a font.
+- **A font or a text shaper in the picture.** `captioned` shapes the words and saves their outlines, and `picture` reads
+  only these. A change of the text in `picture` looks right here, and it needs a font.
 - **A file format of subtitles.** `aula export` writes the `.srt` file from the blocks.
 
 Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
@@ -34,7 +33,7 @@ Its API has no canvas and no pixel buffer: a picture is a list of draw commands.
 | --- | --- |
 | The rule for the end of a sentence | `aula-script`: the voice pauses there too |
 | The marks of a text | `aula-text-to-words` |
-| The time of each word | `aula-timing` |
+| The time of each word | `aula-script` computes it, and `aula-timing` keeps it |
 | The frames of an export that show a block | `aula-runtime`, from the times of the block |
 | The font and its outlines | `aula-mobject` |
 | Paint the commands | The player with Canvas 2D, and `aula-render` for an export |

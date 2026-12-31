@@ -5,14 +5,15 @@
 ## What it is
 
 The renderer of aula: it paints the frames of a scene. `aula-scene` gives the commands of a frame (fill, stroke, picture,
-light), and vello_cpu paints them on the processor.
+light), and vello_cpu paints them on the processor. It knows the words of a picture (frame, pixel, outline) and those of a
+video (scene, caption, clip, still, contact sheet, safe area).
 
-It is one crate because only native programs paint with it. The page paints the same commands on a canvas, so the page
-does not get vello_cpu.
+It is one crate because all of it needs vello_cpu, and the commands of a frame do not.
 
 ## What it refuses
 
-- **To find what a frame shows.** That looks right here, but the page needs the same commands: `aula-scene` has it.
+- **To find what a frame shows.** That looks right here, but the commands are the same for each way to paint: `aula-scene`
+  has it.
 - **To encode a video.** It gives the pixels of a frame, and `aula-runtime` gives them to ffmpeg.
 - **To decode a clip.** A review still shows a clip as a card, or as the picture of its sound.
 - **To choose the frames of a review.** `aula-check` says which frames a contact sheet has, and their names.
