@@ -48,7 +48,7 @@ The player and the aula-cloud web app look and behave as one product.
 | --- | --- |
 | A link in a text to a page | `PageLink` |
 | A link to a page that looks as a button | `PageButton` |
-| A row of a table or of a list that opens a page | `LinkRow`. Its `RowLink` is the one link that covers the row. Each other link, button and menu of the row is in a `RowPart`, above that link. |
+| A row of a table or of a list that opens a page | `LinkRow`. Its `RowLink` is the one link that covers the row. Each other link, button and menu of the row is in a `RowPart`, above that link. When only some rows of the list open a page, the rows are plain and the name is a `PageLink`: it shows which ones open. |
 | A link to a page with a look of its own: a thumbnail, a tab, the bar | `InertiaLink` |
 | A link to an address that is no page of the app: a file, the sign-in | Kumo's `LinkButton`, or `DropdownMenu.LinkItem` in a menu |
 

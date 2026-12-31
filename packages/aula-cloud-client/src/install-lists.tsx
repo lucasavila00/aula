@@ -6,9 +6,9 @@ import { LayerCard, Table } from "@cloudflare/kumo";
 import type { CalendarCapability, CloudInertiaCapability } from "./capabilities.ts";
 import { Face } from "./face.tsx";
 import type { InstallOrgRow, InstallPersonRow } from "./generated/contract.ts";
-import { LinkRow, RowLink } from "./link-row.tsx";
 import { LocalTime } from "./local-time.tsx";
 import { Marked } from "./marked.tsx";
+import { PageLink } from "./page-link.tsx";
 import { plural } from "./page-texts.ts";
 
 /** A cell of a fact. A phone has the fact below the name. */
@@ -49,14 +49,14 @@ export function OrgsTable({
           {orgs.map(({ name, address, members, projects, href }) => {
             const title = <Marked text={name} words={words} />;
             return (
-              <LinkRow key={address} as="tr">
-                <Table.Cell className="font-medium wrap-anywhere text-kumo-strong">
+              <Table.Row key={address}>
+                <Table.Cell className="font-semibold wrap-anywhere text-kumo-strong">
                   {href == null ? (
                     title
                   ) : (
-                    <RowLink capabilities={capabilities} href={href}>
+                    <PageLink capabilities={capabilities} href={href}>
                       {title}
-                    </RowLink>
+                    </PageLink>
                   )}
                   <div className={`${BELOW} font-normal text-kumo-default`}>
                     <Marked text={address} words={words} />
@@ -70,7 +70,7 @@ export function OrgsTable({
                 </Table.Cell>
                 <Table.Cell className={`text-right tabular-nums ${FACT}`}>{members.toLocaleString("en")}</Table.Cell>
                 <Table.Cell className={`text-right tabular-nums ${FACT}`}>{projects.toLocaleString("en")}</Table.Cell>
-              </LinkRow>
+              </Table.Row>
             );
           })}
         </Table.Body>

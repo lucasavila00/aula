@@ -2131,47 +2131,54 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
   await expect(page).toHaveURL(at(LARGE_FILE));
 });
 
-test("each place of the row of an organization opens it, and a row with no page has no link", async ({
-  page,
-  context,
-}) => {
+test("each place of the row of an organization opens it", async ({ page, context }) => {
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      "/": { component: "Orgs", props: () => orgs },
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  await page.goto(at("/"));
+  const acme = page.getByRole("main").getByRole("listitem").filter({ hasText: "Acme" });
+  const { width = 0, height = 0 } = (await acme.boundingBox()) ?? {};
+  const end = { x: width - 8, y: height / 2 };
+  const tab = context.waitForEvent("page", { timeout: 5000 });
+  await acme.click({ position: end, button: "middle" });
+  const opened = await tab;
+  await expect(opened).toHaveURL(at("/acme"));
+  await opened.close();
+  await acme.click({ position: end });
+  await expect(page).toHaveURL(at("/acme"));
+});
+
+test("in the Install Admin Panel, only the name of an organization of the person is a link", async ({ page }) => {
   const row = { address: "acme", members: 2, projects: 3 };
   const items = [
     { ...row, name: "Acme", href: "/acme" },
     { ...row, name: "Design team", address: "design", href: null },
   ];
   const onePage = { items, total: 2, start: 0, size: 10, previousCursor: null, nextCursor: null };
+  const panel = "/-/install-admin-panel/organizations";
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      "/": { component: "Orgs", props: () => orgs },
-      "/-/install-admin-panel/organizations": {
-        component: "InstallOrgs",
-        props: () => ({ bar: orgs.bar, head: orgs.head, orgs: onePage }),
-      },
+      [panel]: { component: "InstallOrgs", props: () => ({ bar: orgs.bar, head: orgs.head, orgs: onePage }) },
       "/acme": { component: "Videos", props: () => videosManyProjects },
     },
     () => true,
   );
   const at = (path: string): string => new URL(path, server.url).href;
-  for (const [path, role] of [
-    ["/", "listitem"],
-    ["/-/install-admin-panel/organizations", "row"],
-  ] as const) {
-    await page.goto(at(path));
-    const acme = page.getByRole("main").getByRole(role).filter({ hasText: "Acme" });
-    const { width = 0, height = 0 } = (await acme.boundingBox()) ?? {};
-    const end = { x: width - 8, y: height / 2 };
-    const tab = context.waitForEvent("page", { timeout: 5000 });
-    await acme.click({ position: end, button: "middle" });
-    const opened = await tab;
-    await expect(opened, path).toHaveURL(at("/acme"));
-    await opened.close();
-    await acme.click({ position: end });
-    await expect(page, path).toHaveURL(at("/acme"));
-  }
-  await page.goto(at("/-/install-admin-panel/organizations"));
-  await expect(page.getByRole("row").filter({ hasText: "Design team" }).getByRole("link")).toHaveCount(0);
+  await page.goto(at(panel));
+  const rowOf = (name: string) => page.getByRole("row").filter({ hasText: name });
+  await expect(rowOf("Design team").getByRole("link")).toHaveCount(0);
+  // The row itself opens nothing.
+  await rowOf("Acme").getByText("3", { exact: true }).click();
+  await expect(page).toHaveURL(at(panel));
+  await rowOf("Acme").getByRole("link", { name: "Acme", exact: true }).click();
+  await expect(page).toHaveURL(at("/acme"));
 });
 
 test("the bar gives the full name of a project and of a draft that it cuts", async ({ page }) => {

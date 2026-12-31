@@ -567,7 +567,10 @@ async fn a_new_person_joins_the_organization_or_makes_one() {
         install.answered(request.body(body).unwrap()).await
     };
     let moves = |answer: &Answer| answer.header("location").map(str::to_owned);
-    assert_eq!(moves(&asks(&team, "bruno", "/", None).await).as_deref(), Some("/acme"));
+    // The home page is the list, also with one organization.
+    let (component, props) = team.page_of("bruno", "/").await;
+    let only = json!([{ "name": "ACME", "href": "/acme" }]);
+    assert_eq!((&*component, &props["orgs"], &props["canCreate"]), ("Orgs", &only, &json!(false)));
     let refused = asks(&team, "bruno", "/actions/org/create", Some(create("beta"))).await;
     assert_eq!(refused.status, StatusCode::FORBIDDEN, "{refused:?}");
     // A person who is in none cannot make one, and the tools say so.
