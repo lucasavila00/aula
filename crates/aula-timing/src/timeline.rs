@@ -99,34 +99,6 @@ pub struct ChapterTimeline {
     pub lights: Vec<(i64, i64)>,
 }
 
-/// The sound of each spoken cue of a chapter with the places `places`: its sample in the chapter,
-/// and its speech (`speeches[i]` of cue `i`; none: not spoken) with silence for each wait inside
-/// it. An error when a speech does not have the samples of its place.
-pub fn sounds(
-    places: &[CuePlace],
-    speeches: &[Option<&[f32]>],
-) -> Result<Vec<(i64, Vec<f32>)>, String> {
-    let mut out = vec![];
-    for (i, (place, speech)) in places.iter().zip(speeches).enumerate() {
-        let Some(speech) = speech else { continue };
-        let length: i64 = place.pieces.iter().map(|p| p.samples).sum();
-        if speech.len() as i64 != length {
-            return Err(format!(
-                "the speech of cue {i} has {} samples, and its place {length}",
-                speech.len()
-            ));
-        }
-        let mut samples = vec![0.0; place.samples as usize];
-        for p in &place.pieces {
-            let (from, to) = (p.from as usize, (p.at - place.at) as usize);
-            samples[to..to + p.samples as usize]
-                .copy_from_slice(&speech[from..from + p.samples as usize]);
-        }
-        out.push((place.at, samples));
-    }
-    Ok(out)
-}
-
 /// A time of the video: its sample at the rate of the video, and its seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Time {

@@ -24,11 +24,11 @@
 use aula_timing::{Clock, FPS};
 
 /// Seconds of a block: the length of a cross-fade, and half the length of a frame.
-pub const HOP: f64 = 0.015;
+const HOP: f64 = 0.015;
 /// The most seconds that the center of a frame can be from its nominal place.
-pub const TOLERANCE: f64 = 0.010;
+const TOLERANCE: f64 = 0.010;
 /// The samples per second of the coarse search.
-pub const COARSE_RATE: f64 = 6000.0;
+const COARSE_RATE: f64 = 6000.0;
 
 /// The stretch of audio at one rate to one speed.
 #[derive(Clone, Copy, Debug, PartialEq)]

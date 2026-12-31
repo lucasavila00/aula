@@ -27,7 +27,7 @@ Its API has no picture, no voice and no file.
 | `words`, with `has_inline_form` | It is the one function that splits a text into words: a word has no name, only its number |
 | `Clock`, `FPS`, `SAMPLE_RATE` | The one conversion between seconds, audio samples and frames, and the two rates of a video. Two crates that round in different ways put a word and its picture at different places |
 | Module `narration` | When each word and each sentence of the speech starts, in audio samples. `sample_at` is also the estimate of a word when no voice spoke |
-| Module `timeline` | Where each speech, each clip and each chapter is. `video` puts the chapters one after the other: its users have the same start of each one. `sounds` puts the silence of each wait in a speech |
+| Module `timeline` | Where each speech, each clip and each chapter is. `video` puts the chapters one after the other: its users have the same start of each one. |
 | Module `pace` | How fast the narrator speaks, and how long the silences and the still pictures are. A report and a rule of a kit have the same numbers |
 
 ## What it does not do

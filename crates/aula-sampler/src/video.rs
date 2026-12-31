@@ -9,7 +9,7 @@ use aula_contract::{
     ChapterSound, ChapterTimes, ClipTimes, SavedFile, SpokenCue, VideoMusic, VideoTimes,
 };
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, Ducks, Mix, STEM_RATE, Take, track};
+use aula_sound::music::{Bed, Ducks, Mix, Take};
 use aula_timing::timeline::Piece;
 
 /// An open video.
@@ -111,9 +111,7 @@ impl Video {
     pub fn stem(&mut self, index: usize, wav: &[u8]) -> Result<(), String> {
         let music = self.music.as_ref().ok_or("the video has no music")?;
         let stem = music.stems.get(index).ok_or("the music has no such stem")?;
-        let samples = track(&music.track).map(|track| track.loop_samples);
-        let samples = aula_media::stem_samples(wav, &stem.key, STEM_RATE, samples)?;
-        self.stems[index] = Some(Take::of_stem(&samples)?);
+        self.stems[index] = Some(Take::read(&music.track, &stem.key, wav)?);
         Ok(())
     }
 
@@ -148,8 +146,9 @@ impl Video {
 
 #[cfg(test)]
 mod tests {
-    use aula_sound::mix::{ChapterMix, Part, join};
-    use aula_sound::music::{Chapter, Ducks, Span, SpanKind, TRACKS};
+    use aula_sound::library::DEFAULT_TRACK;
+    use aula_sound::mix::{Part, gain, join};
+    use aula_sound::music::Chapter;
     use aula_timing::SAMPLE_RATE;
     use serde_json::{Value, json};
 
@@ -173,7 +172,7 @@ mod tests {
         let clip = json!({ "path": "clip.mp4", "file": "clip.mp4", "kind": "video", "start": SAMPLES + 120_000, "end": SAMPLES + 240_000 });
         // The samples of a light are from the start of its chapter.
         let light = json!([[180_000, 360_000]]);
-        let track = TRACKS[0].id;
+        let track = DEFAULT_TRACK;
         let times = json!({
             "language": "en", "markdown": "", "outlines": [],
             "captions": { "on": false, "size": "medium", "colors": "white-on-dark" },
@@ -196,21 +195,13 @@ mod tests {
             played.extend(piece.samples);
         }
         // The sound of the export: each chapter has its own times.
-        let mix = |(index, spans, lights): (u32, Vec<Span>, Vec<Span>)| {
-            let chapter = Chapter {
-                sample_rate: SAMPLE_RATE,
-                length: SAMPLES,
-                index,
-                count: 2,
-                spans,
-                lights,
-                voices: vec![],
-            };
-            ChapterMix::new(&bed, &chapter).unwrap().mix(&[]).unwrap()
+        let mix = |(index, clip, light)| {
+            let chapter = Chapter::new(SAMPLES, (index, 2), [], clip, light);
+            let music = bed.part(&chapter, 0..Bed::samples(&chapter));
+            music.iter().map(|sample| sample * gain()).collect::<Vec<_>>()
         };
-        let clip = Span { start: 120_000, end: 240_000, kind: SpanKind::Speech };
-        let light = Span { start: 180_000, end: 360_000, kind: SpanKind::Light };
-        let mixes = [(0, vec![], vec![]), (1, vec![clip], vec![light])].map(mix);
+        let second = (1, Some((120_000, 240_000)), Some((180_000, 360_000)));
+        let mixes = [(0, None, None), second].map(mix);
         let want = join(&mixes.each_ref().map(|samples| Part { samples, length: SAMPLES }));
         let worst = played.iter().zip(&want).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
         assert!(

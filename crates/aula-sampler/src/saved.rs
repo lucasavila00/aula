@@ -27,11 +27,9 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::ops::Range;
 
-use aula_kernels::decibels;
-
 use crate::loader::{AHEAD, BEHIND, Kind, Loader, Part, Plan};
 use crate::spoken::{Script, Sentence, Spoken};
-use aula_sound::mix::GAIN_DB;
+use aula_sound::mix::gain;
 use aula_sound::music::Bed;
 use aula_sound::opus::{BYTES, Decoder, LEAD, PACKET, WARM, packets};
 use aula_sound::resample::Resampler;
@@ -410,7 +408,7 @@ impl SavedVideo {
             if !spoken.music(&mut samples, start, player, output.resampler.as_ref()) {
                 return Ok(None);
             }
-            let gain = decibels(GAIN_DB) as f32;
+            let gain = gain();
             samples.iter_mut().for_each(|sample| *sample *= gain);
         }
         let Some(output) = &mut self.output else { return Ok(None) };

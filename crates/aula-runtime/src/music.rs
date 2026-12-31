@@ -8,8 +8,7 @@ use aula_cdn::{Pin, hosted_file};
 use aula_check::project_rules::paths::resolve;
 use aula_contract::{SoundFile, SoundList};
 use aula_diagnostic::Diagnostic;
-use aula_sound::library::{CREDIT, LICENSE, Track, pick, tracks};
-use aula_sound::music::MAJOR_107;
+use aula_sound::library::{CREDIT, DEFAULT_TRACK, LICENSE, TRACKS, Track, pick};
 use aula_timing::SAMPLE_RATE;
 use serde::Serialize;
 
@@ -108,7 +107,7 @@ fn list(library: &Library) -> String {
         let (seconds, words) = (track.loop_seconds(), track.words());
         format!("{id:<9}  {key}, {bpm} beats a minute, a loop of {seconds} s. {words}")
     };
-    let mut lines: Vec<_> = tracks().iter().map(line).collect();
+    let mut lines: Vec<_> = TRACKS.iter().map(line).collect();
     let Library { license, license_url, notice_url, credit, .. } = library;
     lines.push(format!(
         "
@@ -117,7 +116,7 @@ Notice: {notice_url}
 Credit: {credit}
 
 Make a sound file of each track, with the mix of a seed: aula music <out> --seed <text>
-A video chooses its music with two fields. The default track is {MAJOR_107}.
+A video chooses its music with two fields. The default track is {DEFAULT_TRACK}.
   the track, in its theme module: music: {{ track: \"minor-94\" }}
   the mix, in aula.json:          \"music\": {{ \"seed\": \"<text>\" }}"
     ));
@@ -126,9 +125,9 @@ A video chooses its music with two fields. The default track is {MAJOR_107}.
 
 /// The tracks that `command` names: all of them, or the one of `--track`.
 fn wanted(command: &Command) -> Result<Vec<&'static Track>, Diagnostic> {
-    let Some(id) = &command.track else { return Ok(tracks().iter().collect()) };
+    let Some(id) = &command.track else { return Ok(TRACKS.iter().collect()) };
     let track = aula_sound::library::track(id).ok_or_else(|| {
-        let ids: Vec<_> = tracks().iter().map(|track| track.id).collect();
+        let ids: Vec<_> = TRACKS.iter().map(|track| track.id).collect();
         Diagnostic::error(format!("--track: the music of aula has no track \"{id}\""))
             .code("track-unknown")
             .hint(format!(
@@ -158,7 +157,7 @@ fn made(host: &mut dyn Host, page: &Path, command: &Command) -> Result<String, F
         license_url: aula_sound::library::license_url(),
         notice_url: aula_sound::library::notice_url(),
         credit: CREDIT,
-        tracks: tracks().iter().map(facts).collect(),
+        tracks: TRACKS.iter().map(facts).collect(),
         files: None,
     };
     let mut lines = match command.positional.first() {

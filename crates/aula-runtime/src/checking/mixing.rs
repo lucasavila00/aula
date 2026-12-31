@@ -7,9 +7,9 @@ use aula_cdn::{Pin, hosted_file};
 use aula_check::types::SnapshotMusic;
 use aula_diagnostic::Diagnostic;
 use aula_narration::script::Cue;
-use aula_sound::mix::{ChapterMix, Sound};
-use aula_sound::music::{Bed, Chapter, Ducks, Mix, Take};
-use aula_timing::timeline::{ChapterTimeline, sounds};
+use aula_sound::mix::chapter_sound;
+use aula_sound::music::{Bed, Ducks, Mix, Take};
+use aula_timing::timeline::ChapterTimeline;
 use serde::Serialize;
 
 use super::Checking;
@@ -39,8 +39,7 @@ pub fn bed_of(files: &dyn Files, track: &str, stems: &[(Pin, PathBuf)]) -> Resul
     let stem = |(file, path): &(Pin, PathBuf)| {
         let wav = read(files, &path.to_string_lossy());
         let wav = wav.map_err(|failure| Diagnostic::error(failure.message))?;
-        let samples = aula_sound::library::samples(&wav, file.key);
-        samples.and_then(|samples| Take::of_stem(&samples)).map_err(music_error)
+        Take::read(track, file.key, &wav).map_err(music_error)
     };
     let stems = stems.iter().map(stem).collect::<Result<_, _>>()?;
     Bed::of(track, stems, Mix::DEFAULT, &Ducks::DEFAULT).map_err(music_error)
@@ -108,7 +107,8 @@ impl ChapterToMix {
         let Self { voice, timeline, music, cues, index, count, .. } = self;
         let speech = voice.speech(&cues[*index])?;
         let bed = music.as_ref().map(|music| music.bed()).transpose()?;
-        let sound = mixed(bed, timeline, &speech, (*index, *count)).map_err(no_music)?;
+        let place = (*index as u32, *count as u32);
+        let sound = chapter_sound(bed, timeline, &speech, place).map_err(no_music)?;
         let bytes = aula_sound::opus::encode(&sound).map_err(no_music)?;
         Ok(FinalSound { tail: sound.len() as u32 - self.samples(), bytes })
     }
@@ -135,25 +135,6 @@ impl FinalSound {
             .ok_or_else(|| Failed::Isolate("a kept sound has no tail".to_owned()))?;
         Ok(Self { tail: u32::from_le_bytes(*tail), bytes: bytes.to_vec() })
     }
-}
-
-/// The sound of chapter `index` of `count`: its music, and the speech of each cue at its place.
-fn mixed(
-    bed: Option<&Bed>,
-    timeline: &ChapterTimeline,
-    speeches: &[Vec<f32>],
-    (index, count): (usize, usize),
-) -> Result<Vec<f32>, String> {
-    let speeches: Vec<_> = speeches.iter().map(|one| Some(&**one)).collect();
-    let chapter = || Chapter::of(timeline, &speeches, index as u32, count as u32);
-    let mix = match bed {
-        Some(bed) => ChapterMix::new(bed, &chapter())?,
-        None => ChapterMix::silent(timeline.samples as u32),
-    };
-    let sounds = sounds(&timeline.cues, &speeches)?;
-    let sounds: Vec<_> =
-        sounds.iter().map(|(at, samples)| Sound { at: *at as u32, samples }).collect();
-    mix.mix(&sounds)
 }
 
 impl Checking {
