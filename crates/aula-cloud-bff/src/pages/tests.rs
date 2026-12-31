@@ -1559,10 +1559,10 @@ async fn an_open_comment_on_a_draft_stops_the_publish() {
     );
     assert_eq!((&shown[0]["open"], &shown[1]["open"]), (&json!(false), &json!(false)));
     let props = install.activity_of("ana", "all").await;
-    let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..6]
-        .iter()
-        .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
-        .collect();
+    let items = &props["activity"]["items"].as_array().unwrap()[..6];
+    let texts: Vec<_> = items.iter().map(text_of_action).collect();
+    let platforms = items.iter().map(|item| item["platform"].as_str().unwrap());
+    let rows: Vec<_> = platforms.zip(texts.iter().map(String::as_str)).collect();
     let on = |did: &str| format!("{did} on the draft homework in finance");
     let (started, closed) = (on("commented"), on("closed a comment"));
     let again = on("opened a comment again");
@@ -2101,10 +2101,10 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
     assert_eq!(archive("ana", of_ana).await, not_own(of_ana));
 
     let props = install.activity_of("ana", "all").await;
-    let rows: Vec<_> = props["activity"]["items"].as_array().unwrap()[..4]
-        .iter()
-        .map(|item| (item["platform"].as_str().unwrap(), item["text"].as_str().unwrap()))
-        .collect();
+    let items = &props["activity"]["items"].as_array().unwrap()[..4];
+    let texts: Vec<_> = items.iter().map(text_of_action).collect();
+    let platforms = items.iter().map(|item| item["platform"].as_str().unwrap());
+    let rows: Vec<_> = platforms.zip(texts.iter().map(String::as_str)).collect();
     let wrote = "wrote an issue on the video Bonds in finance";
     assert_eq!(
         rows,
@@ -2115,7 +2115,7 @@ async fn an_agent_writes_an_issue_and_archives_only_its_own() {
             ("mcp", wrote),
         ]
     );
-    let href = props["activity"]["items"][0]["href"].as_str().unwrap();
+    let href = props["activity"]["items"][0]["text"]["link"]["href"].as_str().unwrap();
     assert!(href.ends_with(video), "{href}");
 
     // The same time is another paragraph with another voice, and the same paragraph has another time.
