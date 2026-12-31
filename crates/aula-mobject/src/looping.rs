@@ -1,11 +1,11 @@
 //! Loops (`m.Loop`): an object that plays an animation again and again.
 //!
 //! `aula-scene` plays one round of the animation and records it ([`LoopBody::round`]). The loop is
-//! then one leaf ([`Kind::Loop`]). Its path is three points: the point (1, 0), the origin and the
+//! then one leaf (`Kind::Loop`). Its path is three points: the point (1, 0), the origin and the
 //! point (0, 1) of the frame. A move, a scale or a turn of the loop moves the three points, and
 //! they give the place of the whole round. Its two opacities are the opacity of the loop. It has
 //! no other look: a change of another part of its style, or of its points one by one, is the
-//! breach [`shape_changed`].
+//! breach `shape_changed`.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -193,7 +193,7 @@ impl Saved {
 }
 
 impl Mob {
-    /// True for a loop ([`Kind::Loop`]).
+    /// True for a loop (`Kind::Loop`).
     pub fn is_loop(&self) -> bool {
         matches!(self.node().kind, Kind::Loop(_))
     }

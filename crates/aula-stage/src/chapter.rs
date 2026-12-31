@@ -37,17 +37,17 @@
 //! next `say`. `Chapter::move_starts` gives the frame where each move started.
 //!
 //! **A move takes a share of its say.** A move starts on the first word of its `say`. Each
-//! move states its timing ([`Length::parse`]): a share of its `say` (`"25%"`), which scales
+//! move states its timing (`Length::parse`): a share of its `say` (`"25%"`), which scales
 //! with the speed of the narration, or a number of seconds (`"3s"`). There is no default.
 //!
 //! **The function of a move is Manim code, on one scale** (#398). Each part (each `play`, each
 //! `wait` and each `fadeAll`) has its Manim length: the run time of a play (its `runTime`, or
 //! its longest animation), the seconds of a wait (1 with none), and 1 for a fade. The parts
 //! split the length of the move in proportion to their Manim lengths (`split`), so the engine
-//! multiplies all the times of the move by one factor. Each part is at least [`MIN_PART`]
-//! seconds: a part below it takes [`MIN_PART`], and the others share the rest in proportion.
+//! multiplies all the times of the move by one factor. Each part is at least `MIN_PART`
+//! seconds: a part below it takes `MIN_PART`, and the others share the rest in proportion.
 //! The longer one wins: when the move is shorter than its `say`, the picture holds until the
-//! `say` ends; when it is longer (more parts than its length holds at [`MIN_PART`] each), the
+//! `say` ends; when it is longer (more parts than its length holds at `MIN_PART` each), the
 //! narration waits, and the next `say` starts when the move ends. [`Chapter::timeline`] has
 //! these waits. The engine holds no style rule (#1392): it gives the facts of the clock
 //! ([`Chapter::timed_moves`], [`Chapter::timed_paragraphs`], [`Chapter::pace`]) and of the
@@ -178,7 +178,7 @@ pub trait FrameSink {
     /// ambient motion of the chapter does not move them. Each call adds to the leaves before.
     fn fixed_in_frame(&mut self, _leaves: &[usize]) {}
     /// When the chapter ends: the keys of its ambient motion, which moves every leaf
-    /// that is not in screen space ([`crate::ambient_motion::keys`]). No keys: no ambient motion.
+    /// that is not in screen space (`ambient_motion::keys`). No keys: no ambient motion.
     fn ambient_motion(&mut self, _keys: &[crate::ambient_motion::Key]) {}
     /// When the chapter ends: its last `frames` frames are the fade of world space to the background.
     /// Objects in screen space stay. The last chapter of the video has no fade.
@@ -418,7 +418,7 @@ pub struct TimedMove {
     pub seconds: f64,
     /// The sum of the Manim lengths of its parts, in seconds.
     pub manim: f64,
-    /// True when no play of the move is above the least length of a part ([`MIN_PART`]): its
+    /// True when no play of the move is above the least length of a part (`MIN_PART`): its
     /// length is not the choice of the move.
     pub at_floor: bool,
     /// The seconds that the narration waits for this move.
@@ -1014,7 +1014,7 @@ impl Chapter {
     }
 
     /// An open move (a `show` with no move function): its text is the storyboard note, and
-    /// `timing` its timing text ([`Length::parse`]; `None` is an error). It runs as a hold;
+    /// `timing` its timing text (`Length::parse`; `None` is an error). It runs as a hold;
     /// `aula check` counts it.
     pub fn open(
         &mut self,
@@ -1029,7 +1029,7 @@ impl Chapter {
         self.start_move(place, length)
     }
 
-    /// A move: its storyboard note and its timing text ([`Length::parse`]; `None` is an
+    /// A move: its storyboard note and its timing text (`Length::parse`; `None` is an
     /// error); the calls of its move function follow (none for a hold).
     pub fn show(
         &mut self,

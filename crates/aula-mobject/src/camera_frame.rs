@@ -1,7 +1,7 @@
 //! The camera frame (`s.camera.frame`): the rectangle of the scene that the screen shows, as Manim's
 //! `MovingCamera.frame`.
 //!
-//! It is one node of its own kind ([`Kind::CameraFrame`]) and it draws nothing: a chapter moves and
+//! It is one node of its own kind (`Kind::CameraFrame`) and it draws nothing: a chapter moves and
 //! scales it as any object, and `aula-scene` records where it is. It has the shape of the screen, so
 //! its centre and its width say all: it does not turn, it does not stretch, and it has no child.
 
@@ -91,7 +91,7 @@ pub fn no_child() -> Breach {
 }
 
 impl Mob {
-    /// True for the camera frame ([`Kind::CameraFrame`]); false for a copy of it, which is a
+    /// True for the camera frame (`Kind::CameraFrame`); false for a copy of it, which is a
     /// rectangle.
     pub fn is_camera_frame(&self) -> bool {
         matches!(self.node().kind, Kind::CameraFrame)

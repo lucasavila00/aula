@@ -9,7 +9,7 @@
 //! scaled to the x-height of the font. A face of the project has no fallback.
 //! [`Mob::missing_glyphs`] lists the characters that no face of the text has.
 //!
-//! [`text`] makes a [`Kind::Text`] node whose children are one filled shape per glyph,
+//! [`text`] makes a `Kind::Text` node whose children are one filled shape per glyph,
 //! centred on the origin. Sizes match Manim's `Text(font_size=...)`: `EM_PER_SIZE` is
 //! calibrated so that a capital H at size 21 is as tall as in Manim.
 
@@ -349,7 +349,7 @@ pub(crate) fn t2c_ranges(key: &str, content: &str) -> Vec<(usize, usize)> {
 }
 
 /// The options of Manim's `Text` besides the size and the colour. Each `t2*` key selects
-/// characters as in [`t2c_ranges`], and a later key wins.
+/// characters as in `t2c_ranges`, and a later key wins.
 #[derive(Clone, Debug)]
 pub struct TextStyle {
     /// The family (Manim's `font`); none for the family of `role`.

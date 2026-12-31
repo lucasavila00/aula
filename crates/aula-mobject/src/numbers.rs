@@ -1,7 +1,7 @@
 //! Numbers as text (Manim `DecimalNumber` and `Integer`): the value is formatted as Python's
 //! `"{:+,.Nf}"` and drawn with [`crate::text::text_styled`] in the face that the number asks the
 //! resolver for (the body role unless it names another family or role). The node is a
-//! [`Kind::Text`] that keeps its value and format, so [`Mob::set_value`] can redraw it.
+//! `Kind::Text` that keeps its value and format, so [`Mob::set_value`] can redraw it.
 
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};

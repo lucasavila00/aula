@@ -31,7 +31,7 @@
 //!
 //! An italic text uses the italic face of its weight (an italic file, or the `ital` or
 //! `slnt` axis of a variable file). A project family with no italic face is an error; an
-//! oblique text ([`Slant::Oblique`]) asks for a faux italic, a shear of [`SLANT`] of the
+//! oblique text ([`Slant::Oblique`]) asks for a faux italic, a shear of `SLANT` of the
 //! upright face. The built-in families have no italic face, so their italic is the faux
 //! italic.
 //!
@@ -246,7 +246,7 @@ pub enum Slant {
     Upright,
     /// The italic face of the family: an error when a project family has none.
     Italic,
-    /// A faux italic: the upright face, sheared by [`SLANT`].
+    /// A faux italic: the upright face, sheared by `SLANT`.
     Oblique,
 }
 

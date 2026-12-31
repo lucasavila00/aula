@@ -14,7 +14,7 @@ use crate::path::{Path, Subpath};
 use crate::shapes::line;
 
 /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
-/// values. A step of 0 or less, or more values than the limit, is an error ([`Count::of_steps`]).
+/// values. A step of 0 or less, or more values than the limit, is an error (`Count::of_steps`).
 pub fn arange(start: f64, stop: f64, step: f64) -> Result<Vec<f64>, String> {
     let n = Count::of_steps(step, ((stop - start) / step).ceil())?;
     Ok((0..n.get()).map(|i| start + i as f64 * step).collect())
@@ -295,7 +295,7 @@ pub enum NumberLineError {
 /// children: with `include_tip`, the tip at the end, then the ticks (a group) and the numbers
 /// (a group, empty without numbers). As in Manim's `add_tip`, the line stops at the base of
 /// the tip, and [`Mob::end`] is the tip point. The line is a
-/// [`Kind::Axis`](crate::mobject::Kind::Axis), not an arrow.
+/// `Kind::Axis`, not an arrow.
 pub fn number_line(o: &NumberLineOpts) -> Result<Mob, NumberLineError> {
     let [min, max, _] = o.x_range;
     let style =

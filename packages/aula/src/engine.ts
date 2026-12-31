@@ -4981,13 +4981,7 @@ export function drawTimeline(chapter: AulaChapter, theme: Theme, slot: ChapterSl
  * slot of the project file, and `at` the place of the video in `aula.json`. */
 export function drawTitle(title: string, theme: Theme, slot: ChapterSlot, at: Location, drawing: Drawing): ChapterRun {
   const handle = ofRun(
-    engine().ChapterHandle.render(
-      drawing.narration,
-      theme.picture.background,
-      0,
-      drawing.count,
-      drawing.oracle,
-    ),
+    engine().ChapterHandle.render(drawing.narration, theme.picture.background, 0, drawing.count, drawing.oracle),
   );
   playCard(handle, slot, at, { title, chapter: 0, count: slot.count, theme });
   return drawnRun(handle, theme, [], slot.language, drawing, () => undefined);

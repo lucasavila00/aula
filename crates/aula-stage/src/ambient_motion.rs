@@ -16,13 +16,13 @@
 //!   so the safe area holds.
 //! - **Smooth.** A pulse is a raised cosine (rest, most, rest) and a sway is a cosine about
 //!   the rest. Each chapter starts at rest, with no speed: a sway goes to its first side on a
-//!   half cosine ([`AmbientMotion::start`]). The card of the next chapter covers the cut.
+//!   half cosine (`AmbientMotion::start`). The card of the next chapter covers the cut.
 //! - **Bounded.** The ambient motion never goes past its most.
 //!
-//! The scene has a key at each rest and at each most ([`keys`]), with the Bézier ease of a
-//! sine between them ([`EASE`], [`EASE_OUT`], [`EASE_IN`]): the export and the web app draw the same curve.
+//! The scene has a key at each rest and at each most (`keys`), with the Bézier ease of a
+//! sine between them ([`EASE`], `EASE_OUT`, `EASE_IN`): the export and the web app draw the same curve.
 //!
-//! [`AMBIENT_MOTIONS`] has the values of each ambient motion: tune them there.
+//! `AMBIENT_MOTIONS` has the values of each ambient motion: tune them there.
 //!
 //! ## The safe area
 //!
@@ -30,7 +30,7 @@
 //! ambient motion (`off` too), must stay in the **safe area** ([`aula_mobject::SAFE_AREA`]): the frame less a margin on
 //! each side. The margin is the smallest one for which no ambient motion, at any frame, moves a point of the
 //! safe area out of the frame. So the choice of an ambient motion never changes the result of `check`. The margin is a
-//! constant: after a change to [`AMBIENT_MOTIONS`] that needs another margin, a test fails and gives it.
+//! constant: after a change to `AMBIENT_MOTIONS` that needs another margin, a test fails and gives it.
 
 use aula_timing::Clock;
 
@@ -150,7 +150,7 @@ pub struct Key {
     pub frame: i64,
     /// The view there.
     pub view: View,
-    /// The ease from this key to the next ([`EASE`], [`EASE_OUT`] or [`EASE_IN`]).
+    /// The ease from this key to the next ([`EASE`], `EASE_OUT` or `EASE_IN`).
     pub ease: [f64; 4],
 }
 

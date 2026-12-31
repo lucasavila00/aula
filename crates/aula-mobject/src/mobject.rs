@@ -3,7 +3,7 @@
 //! at the same node); [`Mob::copy`] makes a deep copy.
 //!
 //! A node has its own points (a [`Path`], possibly empty), a [`Style`], children, a
-//! [`Kind`] (group, shape, text, arrow).
+//! `Kind` (group, shape, text, arrow).
 //!
 //! Methods follow Manim: measuring (`width`, `get_top`, ...) walks every point of the
 //! family, placing (`move_to`, `next_to`, `to_corner`, `scale`, `stretch`) moves every
@@ -1072,11 +1072,11 @@ impl Mob {
     pub fn is_arrow(&self) -> bool {
         self.node().kind == Kind::Arrow
     }
-    /// True for an image ([`Kind::Image`]).
+    /// True for an image (`Kind::Image`).
     pub fn is_image(&self) -> bool {
         matches!(self.node().kind, Kind::Image(_))
     }
-    /// True for a point cloud ([`Kind::Points`]).
+    /// True for a point cloud (`Kind::Points`).
     pub fn is_points(&self) -> bool {
         self.node().kind == Kind::Points
     }

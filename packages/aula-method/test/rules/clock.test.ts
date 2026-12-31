@@ -234,15 +234,12 @@ const zigzag = (points: number, t: number): m.Mobject =>
 
 /** The findings of the size of the scene of a chapter whose move is `move`: 3 s, 180 frames. */
 async function sizes(move: (s: m.Scene) => void): Promise<Diagnostic[]> {
-  const found = await run(
-    () => [
-      paragraph({}, {}),
-      say`A line moves on the left, and then a circle grows beside it on the right of the screen.`,
-      show`the line moves``50%`(move),
-      say`It stays.`,
-    ],
-    false,
-  );
+  const found = await run(() => [
+    paragraph({}, {}),
+    say`A line moves on the left, and then a circle grows beside it on the right of the screen.`,
+    show`the line moves``50%`(move),
+    say`It stays.`,
+  ]);
   return found.filter((d) => d.code === "limit-scene" || d.code === "heavy-object");
 }
 

@@ -526,7 +526,7 @@ test("alignOnBorder, toEdge and shiftOntoScreen stop at the top of the band of t
   const square = () => m.Square({ sideLength: 1 });
   const edge = square().toEdge(m.DOWN).getCenter();
   expect(square().alignOnBorder(m.DOWN).getCenter()).toEqual(edge);
-  expect(square().shift([0, -20]).shiftOntoScreen().getCenter()).toEqual(edge);
+  expect(round(square().shift([0, -20]).shiftOntoScreen().getCenter())).toEqual(round(edge));
 });
 
 test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", async () => {

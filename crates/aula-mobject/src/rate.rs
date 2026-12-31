@@ -84,7 +84,7 @@ macro_rules! named {
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Named {
             $(
-                #[doc = concat!("[`", stringify!($f), "`]")]
+                #[doc = concat!("Manim's `", stringify!($f), "`.")]
                 $name,
             )*
         }
