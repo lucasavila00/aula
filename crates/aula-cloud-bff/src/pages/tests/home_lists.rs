@@ -22,7 +22,8 @@ async fn projects() -> Finance {
                FROM projects, (VALUES ('open', 'Clear words', NULL::TIMESTAMPTZ), ('closed', 'Not now', now())) AS new (branch, title, closed_at)
                WHERE projects.name IN ('second', 'old');
                INSERT INTO revisions (project, branch, number, "commit", subject, pushed_by, pushed_at)
-               SELECT drafts.project, drafts.branch, 1, revisions."commit", 'A change', 'ana', now() + interval '1 hour'
+               SELECT drafts.project, drafts.branch, 1,
+                 CASE drafts.branch WHEN 'open' THEN revisions."commit" ELSE lpad(md5(drafts.branch), 40, '0') END, 'A change', 'ana', now() + interval '1 hour'
                FROM drafts, revisions
                WHERE drafts.branch IN ('open', 'closed') AND revisions.branch = 'ana/more-bonds';
                INSERT INTO issues

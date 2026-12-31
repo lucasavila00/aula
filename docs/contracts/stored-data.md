@@ -335,7 +335,7 @@ One row for each push to a draft that changed its head. The person sees it as "R
 | `pushed_by` | `TEXT`, foreign key of `people` | Yes | The person who pushed it. When the push could not write the row, it is the person who had the email of the commit at the repair, or null when nobody had it. A null of the newest revision gets its person when somebody has that email. |
 | `pushed_at` | `TIMESTAMPTZ` | No | The time of the push. When the push could not write the row, it is the date of the commit. |
 
-The primary key is (`project`, `branch`, `number`). A commit is in one row of a draft only, so a push that git repeats, or that the check of each minute repairs, makes no second revision. When a push could not write its row and the next push comes before the repair, the two are one revision.
+The primary key is (`project`, `branch`, `number`). (`project`, `"commit"`) is unique, so a commit is of [one draft](../adr/56-a-commit-has-one-draft-or-one-version.md), and a push that git repeats, or that the check of each minute repairs, makes no second revision. When a push could not write its row and the next push comes before the repair, the two are one revision.
 
 The state of a revision is that of the [build](#builds) of its commit. No row has a copy of it. The view `newest_revisions` has the row with the highest number of each draft.
 

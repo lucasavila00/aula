@@ -1771,6 +1771,56 @@ async fn the_server_repairs_a_push_that_the_database_lost() {
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
 }
 
+/// `docs/adr/56-a-commit-has-one-draft-or-one-version.md`, for a commit with no build. A real push needs the program of the
+/// server: `crates/aula-cloud-git/tests/git.rs` has the refusal of a commit that is one of the heads.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_commit_with_no_build_has_one_draft_too() {
+    let mut install = Install::new(10).await;
+    install.sign_in().await;
+    let project = install.finance().await;
+    let git_build = install.git_build.clone();
+    let heads = async || -> Vec<(String, String, String)> {
+        let heads = git_build.heads(&project).await.unwrap().into_iter();
+        let mut heads: Vec<_> =
+            heads.map(|head| (head.draft, head.name, head.commit.to_string())).collect();
+        heads.sort();
+        heads
+    };
+    let head = |commit: &str| ("draft".to_owned(), "One".to_owned(), commit.to_owned());
+
+    // A push that comes during the publish of its draft starts no build.
+    let first = install.push().await;
+    assert_eq!(install.ended(install.build(&first, 1).await).await.0, "Passed");
+    let publish = json!({ "address": "finance", "branch": "draft", "commit": first });
+    assert_eq!(install.act("draft/publish", publish).await.0, StatusCode::SEE_OTHER);
+    install.fakes.files.insert("more.txt".to_owned(), String::new());
+    let late = install.commit().await;
+    // Before the rows of the push, git has the commit.
+    let mut both = [head(&first), head(&late)];
+    both.sort();
+    assert_eq!(heads().await, both);
+    install.pushed("ana", &late).await.unwrap();
+    let builds = r#"SELECT count(*) FROM builds WHERE "commit" = $1"#;
+    let builds = sqlx::query_scalar::<_, i64>(builds).bind(&late);
+    assert_eq!(builds.fetch_one(&install.server.store.database).await.unwrap(), 0);
+    assert_eq!(heads().await, both);
+
+    // The database refuses the commit in a second draft.
+    let bare = install.git_build.config.repositories().join(format!("{}.git", project.key()));
+    let made = Command::new("git")
+        .args(["--git-dir", bare.to_str().unwrap(), "branch", "second", &late])
+        .status();
+    assert!(made.unwrap().success());
+    let push = Push {
+        repository: project.repository().clone(),
+        draft: "second".to_owned(),
+        commit: CommitId::parse(&late).unwrap(),
+        by: "ana".to_owned(),
+    };
+    let error = install.git_build.pushed(&push).await.unwrap_err().to_string();
+    assert!(error.contains("revisions_project_commit_key"), "{error}");
+}
+
 /// The clock of the run is one year later than that of the files.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_server_cleans_the_results_in_the_asset_cache() {

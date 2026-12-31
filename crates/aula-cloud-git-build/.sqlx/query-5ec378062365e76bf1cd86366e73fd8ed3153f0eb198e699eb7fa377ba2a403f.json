@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT builds.\"commit\", builds.branch, drafts.name AS \"name?\"\n               FROM builds JOIN tasks ON tasks.id = task LEFT JOIN drafts\n                 ON drafts.project = tasks.project AND drafts.branch = builds.branch\n               WHERE tasks.project = $1",
+  "query": "SELECT \"commit\", branch, name FROM revisions JOIN drafts USING (project, branch) WHERE project = $1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "revisions",
             "name": "commit"
           }
         }
@@ -20,14 +20,14 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "revisions",
             "name": "branch"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "name?",
+        "name": "name",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -45,8 +45,8 @@
     "nullable": [
       false,
       false,
-      true
+      false
     ]
   },
-  "hash": "876657dbc1a2edda69b06d6325e2ca6083a4c680d980cde5b95b42ad3eb486bb"
+  "hash": "5ec378062365e76bf1cd86366e73fd8ed3153f0eb198e699eb7fa377ba2a403f"
 }

@@ -28,23 +28,33 @@ pub struct Followed {
 }
 
 impl GitBuild {
-    /// The commits of a project that were the newest one of a push, each with its draft. Git keeps only the
-    /// head that a draft has now, and each push has a build.
-    pub(crate) async fn heads(&self, project: &ProjectId) -> sqlx::Result<Vec<Head>> {
+    /// Each commit of a project that is or was the head of a draft, with its draft: the revisions, and each head of git
+    /// that has no revision, because its push lost its rows.
+    ///
+    /// # Errors
+    ///
+    /// The database or git does not answer.
+    pub async fn heads(&self, project: &ProjectId) -> Result<Vec<Head>, Failure> {
         let rows = sqlx::query!(
-            r#"SELECT builds."commit", builds.branch, drafts.name AS "name?"
-               FROM builds JOIN tasks ON tasks.id = task LEFT JOIN drafts
-                 ON drafts.project = tasks.project AND drafts.branch = builds.branch
-               WHERE tasks.project = $1"#,
+            r#"SELECT "commit", branch, name FROM revisions JOIN drafts USING (project, branch) WHERE project = $1"#,
             project.key(),
         )
         .fetch_all(&self.store.database)
         .await?;
-        let heads = rows.into_iter().filter_map(|row| {
-            let name = row.name.unwrap_or_else(|| row.branch.clone());
-            Some(Head { commit: CommitId::parse(&row.commit)?, draft: row.branch, name })
+        let refs = self.git.refs(project).await?;
+        let lost =
+            refs.drafts().filter(|(_, head)| rows.iter().all(|row| row.commit != head.as_str()));
+        let lost = lost.map(|(branch, head)| {
+            let name = rows.iter().find(|row| row.branch == branch).map_or(branch, |row| &row.name);
+            Head { commit: head.clone(), draft: branch.to_owned(), name: name.to_owned() }
         });
-        Ok(heads.collect())
+        let mut heads: Vec<_> = lost.collect();
+        for row in &rows {
+            let commit = CommitId::parse(&row.commit)
+                .ok_or_else(|| format!("the revision {} is no commit", row.commit))?;
+            heads.push(Head { commit, draft: row.branch.clone(), name: row.name.clone() });
+        }
+        Ok(heads)
     }
 
     /// Does what follows a branch that moved in git: writes its rows (`copy_from_git`), and then starts the

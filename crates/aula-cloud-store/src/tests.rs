@@ -169,6 +169,70 @@ async fn each_old_comment_keeps_its_texts_and_gets_its_revision() {
     assert_eq!(on, [comment, comment, comment, comment, "another"]);
 }
 
+/// Commits that are in two drafts. `late` of the published draft has its build in the draft `second`, and no draft has a build of
+/// `s2` or `only`. The draft `alone` has no other commit.
+const TWO_DRAFTS: &str = "
+    INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
+    INSERT INTO orgs (id, name) VALUES ('acme', 'Acme');
+    INSERT INTO projects (id, org, name) VALUES ('p', 'acme', 'Finance'), ('q', 'acme', 'Copy');
+    INSERT INTO drafts (project, branch, name) VALUES ('p', 'published', 'Bonds'), ('p', 'second', 'Loans'),
+      ('p', 'alone', 'Shares'), ('p', 'third', 'Swaps'), ('q', 'published', 'Bonds');
+    INSERT INTO revisions (project, branch, number, commit, subject, pushed_at) VALUES
+      ('p', 'published', 1, 'b1', 'Add bonds', '2026-12-01'), ('p', 'published', 2, 'late', 'Fix bonds', '2026-12-02'),
+      ('p', 'second', 1, 'late', 'Fix bonds', '2026-12-03'), ('p', 'second', 2, 's2', 'Add loans', '2026-12-04'),
+      ('p', 'second', 3, 'only', 'Add shares', '2026-12-05'), ('p', 'alone', 1, 'only', 'Add shares', '2026-12-06'),
+      ('p', 'third', 1, 't1', 'Add swaps', '2026-12-07'), ('p', 'third', 2, 's2', 'Add loans', '2026-12-08'),
+      ('p', 'third', 3, 't3', 'Fix swaps', '2026-12-09'), ('q', 'published', 1, 'b1', 'Add bonds', '2026-12-01');
+    INSERT INTO tasks (project, kind, key) VALUES ('p', 'build', 'p@b1'), ('p', 'build', 'p@late');
+    INSERT INTO builds (task, branch, commit, subject) VALUES
+      (1, 'published', 'b1', 'Add bonds'), (2, 'second', 'late', 'Fix bonds');
+    INSERT INTO draft_comments (id, project, branch, open, commit) VALUES
+      ('of alone', 'p', 'alone', TRUE, 'only'), ('of third', 'p', 'third', TRUE, 's2');
+    INSERT INTO draft_comment_messages (comment, person, platform, at, text, commit, did) VALUES
+      ('of alone', 'ana', 'web', '2026-12-09', 'Slower.', 'only', 'open'),
+      ('of third', 'ana', 'web', '2026-12-09', 'Louder.', 's2', 'open'),
+      ('of third', 'ana', 'mcp', '2026-12-09', 'Done.', 't3', 'close');
+    INSERT INTO issues (id, project, link_id, chapter, number, paragraph, commit, text, created_by, platform, created_at)
+      VALUES ('i', 'p', 'l', 'one', 1, 'Hello.', 'b1', 'Slower.', 'ana', 'web', '2026-12-03');
+    INSERT INTO fixes (project, branch, issue) VALUES ('p', 'alone', 'i');
+";
+
+#[tokio::test]
+async fn a_commit_of_two_drafts_stays_in_the_draft_of_its_build_or_in_the_first_one() {
+    let databases = Databases::new().await;
+    let url = databases.url("058");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(15, &mut old).await.unwrap();
+    sqlx::raw_sql(TWO_DRAFTS).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let rows = async |query: &'static str| -> Vec<String> {
+        sqlx::query_scalar(query).fetch_all(&database).await.unwrap()
+    };
+    assert_eq!(
+        rows("SELECT concat_ws(' ', project, branch, number, commit) FROM revisions ORDER BY project, branch, number").await,
+        [
+            "p published 1 b1",
+            "p second 1 late",
+            "p second 2 s2",
+            "p second 3 only",
+            "p third 1 t1",
+            "p third 2 t3",
+            "q published 1 b1",
+        ]
+    );
+    let drafts = "SELECT concat_ws(' ', project, branch) FROM drafts ORDER BY project, branch";
+    assert_eq!(rows(drafts).await, ["p published", "p second", "p third", "q published"]);
+    let comments = "SELECT concat_ws(' ', comments.id, branch, comments.commit, messages.commit)
+        FROM draft_comments AS comments JOIN draft_comment_messages AS messages ON comment = comments.id ORDER BY messages.id";
+    assert_eq!(
+        rows(comments).await,
+        ["of alone second only only", "of third third t1 t1", "of third third t1 t3"]
+    );
+    assert_eq!(rows("SELECT concat_ws(' ', branch, issue) FROM fixes").await, ["second i"]);
+}
+
 /// Issues with the id of their video, on the commit of `main` of version 1, or on a commit with another build.
 const OLD_ISSUES: &str = "
     INSERT INTO people (id, email) VALUES ('ana', 'ana@example.com');
