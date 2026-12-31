@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_contract::asset_cache::SPEECH_FOLDER;
-use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
+use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice};
+use aula_narration::script::SpokenSentence;
 use aula_narration::speech::of_server;
 use aula_narration::stored::{SpeechKey, bytes};
 use aula_voices::live_voice;

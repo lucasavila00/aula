@@ -69,9 +69,7 @@ use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
 };
-use aula_contract::{
-    AfterVideo, ChangeSpan, ChangeState, ChapterPart, Dollars, Finding, NextVideo, Start, Writing,
-};
+use aula_contract::{AfterVideo, Dollars, Finding, NextVideo, Start, Writing};
 use aula_inertia::{Once, Props};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -1151,6 +1149,41 @@ data! {
     }
 
     // What a commit changes.
+    /// What a change does to a video, a chapter or a paragraph.
+    #[derive(Copy, Debug, PartialEq, Eq)]
+    pub enum ChangeState {
+        /// It is the same in the two snapshots.
+        Same,
+        /// It is in the two snapshots, and it is not the same.
+        Changed,
+        /// It is only in the new snapshot.
+        Added,
+        /// It is only in the old snapshot.
+        Removed,
+    }
+    /// What is not the same in a changed chapter.
+    #[derive(Copy, Debug, PartialEq, Eq)]
+    pub enum ChapterPart {
+        /// Its heading.
+        Heading,
+        /// The words of its narration.
+        Narration,
+        /// What it shows, without the number and the heading of the default card.
+        Picture,
+        /// Only something that no other part has: a pause, the time of a clip, or a pronunciation.
+        Timing,
+        /// Only the text of a `show` or of an `embed`, which a viewer does not see.
+        MoveText,
+    }
+    /// Some words of the old or of the new text of a paragraph.
+    #[derive(Debug, PartialEq, Eq, JsonSchema)]
+    pub struct ChangeSpan {
+        /// The words, with their spaces.
+        pub text: String,
+        /// The other text of a changed paragraph does not have these words. An added and a removed paragraph have no other text:
+        /// `false`.
+        pub changed: bool,
+    }
     /// The old or the new text of a paragraph.
     pub struct ParagraphText {
         /// Its start in its own video, with the first narrator of the video, as each time of a change.

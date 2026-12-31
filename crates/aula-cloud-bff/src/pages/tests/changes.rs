@@ -1,7 +1,7 @@
 //! What the pages say about the changes of a draft, of a version and of a commit: one case for each story of
 //! `packages/aula-storybook/src/cloud/changes.stories.tsx`, through the router.
 //!
-//! The Storybook shows the answers from the files of `storybook/`, which `packages/aula-contract` copies. To write them
+//! The Storybook shows the answers from the files of `storybook/`, which `packages/aula-cloud-client` copies. To write them
 //! again: `UPDATE_SNAPSHOTS=1 cargo test -p aula-cloud-bff changes`, look at the diff, then run `pnpm build:engine`.
 
 use std::collections::BTreeMap;

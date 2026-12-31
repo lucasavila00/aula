@@ -1,4 +1,4 @@
-// The pages with the changes that the server gives. They are the entries `test-data/*-changes.json` of aula-contract,
+// The pages with the changes that the server gives. They are the entries `test-data/*-changes.json` of aula-cloud-client,
 // with each answer of the server by the name of its case. The test `src/pages/tests/changes.rs` of the crate aula-cloud-bff has
 // the cases, and README.md says how to write the answers again. The parser of the page reads the page with its answer, as the app does.
 import { type BranchProps, type CommitProps, declaration, type VersionProps } from "aula-cloud-client/contract";

@@ -1,7 +1,7 @@
 //! Writes the Rust types and constants that TypeScript also uses as one TypeScript file, with
 //! [ts-rs](https://github.com/Aleph-Alpha/ts-rs). `pnpm install` and `pnpm build:engine` run a program of
-//! each crate that has such types (`scripts/engine-build.ts` of `packages/aula-engine`, `scripts/build.ts` of `packages/aula-contract`), and Git
-//! does not keep the files:
+//! each crate that has such types (`scripts/engine-build.ts` of `packages/aula-engine`, `scripts/build.ts` of `packages/aula-contract`,
+//! `scripts/contract.ts` of `packages/aula-cloud-client`), and Git does not keep the files:
 //!
 //! | Crate | File |
 //! | --- | --- |

@@ -17,12 +17,12 @@ use aula_check::types::MusicPick;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     NarrationLanguage, ParagraphTimes, PinnedFile, PlayerVideo, SavedFile, SavedScene, ServerVoice,
-    SpeechPiece, SpokenCue, SpokenSentence, Starts, VideoMusic, VideoSample, VideoTimes, file_name,
+    SpeechPiece, SpokenCue, Starts, VideoMusic, VideoSample, VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
 use aula_narration::cue::{CueTime, MeasuredCue, joined, time};
-use aula_narration::script::Cue;
+use aula_narration::script::{Cue, SpokenSentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_timing::timeline::{Time, VideoChapter};

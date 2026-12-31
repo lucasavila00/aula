@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
+use aula_contract::{NarrationLanguage, WordSounds};
+use aula_narration::script::SpokenSentence;
 use aula_narration::voice::{Models, Voice};
 
 /// With another name, all the speech is made again, and the speech of a server is paid again. A new version of the voice

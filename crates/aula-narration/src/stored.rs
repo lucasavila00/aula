@@ -1,14 +1,20 @@
 //! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): what its name
 //! comes from, and its bytes. The measured speech of a cue is in the cache too.
 
-use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
+use std::io::{self, Read};
+
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_timing::SAMPLE_RATE;
 use aula_voices::live_voice;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::cue::MeasuredCue;
+use crate::script::SpokenSentence;
 use crate::speech::{SentenceSpeech, SentenceTime};
+
+/// The first bytes of a stored speech: [`bytes`] has the form.
+const SPEECH_START: &[u8; 8] = b"aulaspk1";
 
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -50,7 +56,38 @@ impl SpeechKey {
     }
 }
 
-/// The bytes of a stored speech: the form is at [`SPEECH_START`].
+/// The clock of a stored speech.
+#[derive(Serialize, Deserialize)]
+struct SpeechClock {
+    /// The number of its samples.
+    samples: u32,
+    /// The sample where each word of its sentence starts: one for each of `SpokenSentence::words`.
+    words: Vec<u32>,
+}
+
+impl SpeechClock {
+    /// The clock at the start of the stored speech `file`. After it, `file` is at the samples.
+    fn read(file: &mut impl Read) -> io::Result<Self> {
+        let mut head = [0; 12];
+        file.read_exact(&mut head)?;
+        let size = head.strip_prefix(SPEECH_START).and_then(|size| size.try_into().ok());
+        let size =
+            size.ok_or_else(|| io::Error::other("the file is not the speech of a sentence"))?;
+        let mut clock = Vec::new();
+        file.take(u32::from_le_bytes(size).into()).read_to_end(&mut clock)?;
+        Ok(serde_json::from_slice(&clock)?)
+    }
+}
+
+/// The bytes of a stored speech:
+///
+/// 1. `aulaspk1`.
+/// 2. The length of the clock in bytes: 4 bytes, little-endian.
+/// 3. The clock in JSON: `samples`, the number of the samples, and `words`, the sample where each word of the sentence starts.
+/// 4. The samples: mono, 48,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is multiplied by 32,767
+///    and rounded. A reader divides by 32,767.
+///
+/// Each release reads the speech that another one stored, so from aula v1 this form never changes.
 #[must_use]
 pub fn bytes(speech: &SentenceSpeech) -> Vec<u8> {
     let clock = SpeechClock { samples: speech.samples.len() as u32, words: speech.words.clone() };

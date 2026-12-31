@@ -79,7 +79,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter dev-scripts
       - id: jobs
         run: node packages/dev-scripts/ci-changes.ts
-      # The same key and folder as .github/actions/setup. Only a lookup: nothing downloads.
+      # The same key and folders as .github/actions/setup. Only a lookup: nothing downloads.
       - id: components-cache
         run: node packages/dev-scripts/components-cache.ts
       - id: components

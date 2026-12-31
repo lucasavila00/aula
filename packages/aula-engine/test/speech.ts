@@ -70,7 +70,7 @@ export function narratedChapter(cues: readonly Cue[], speeches: readonly CueSpee
 }
 
 /** The start of a stored speech, and the bytes before the JSON of its clock: the start, and the length of the JSON
- * (`SPEECH_START` of crates/aula-contract). */
+ * (`stored::bytes` of crates/aula-narration). */
 const START = "aulaspk1";
 const HEAD = START.length + 4;
 

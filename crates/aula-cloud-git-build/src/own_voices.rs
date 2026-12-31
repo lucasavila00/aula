@@ -18,9 +18,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::runner::Install;
 use aula_cdn::HostedFile;
-use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
+use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
-use aula_narration::script::one_sentence;
+use aula_narration::script::{SpokenSentence, one_sentence};
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice, g2p_file, weight_file};

@@ -26,7 +26,7 @@ jobs:
         # has no pnpm store to save.
         with:
           node-version: "24"
-      # The same key and folder as .github/actions/setup.
+      # The same key and folders as .github/actions/setup.
       - id: components-cache
         run: node packages/dev-scripts/components-cache.ts
       # Only a lookup: nothing downloads.

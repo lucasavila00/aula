@@ -1,6 +1,6 @@
 // The fixture props of the aula-cloud web app's pages for Storybook. The props and types are those of the server's
 // Inertia pages (`aula-cloud-client`). `repository.ts` makes the code of a page from the files of a story.
-import demoChanges from "aula-contract/test-data/demo-changes.json" with { type: "json" };
+import demoChanges from "aula-cloud-client/test-data/demo-changes.json" with { type: "json" };
 import { draftWith, versionWith } from "./with-changes.ts";
 import { cloudApp } from "aula-cloud-client/app";
 import { revisionOf } from "./revision.ts";

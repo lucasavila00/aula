@@ -4,7 +4,7 @@
 // player plays. The people (team.ts) and the rest are made up. The issues, the comments, the cards and the
 // activity of the same story are in the files with these names.
 
-import explainerChanges from "aula-contract/test-data/explainer-changes.json" with { type: "json" };
+import explainerChanges from "aula-cloud-client/test-data/explainer-changes.json" with { type: "json" };
 import { revisionOf } from "../cloud/revision.ts";
 import { cloudApp } from "aula-cloud-client/app";
 import type {
@@ -32,7 +32,7 @@ import type {
 import { comesNext, NO_CLOSED } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";
-import explainers from "aula-contract/test-data/explainers.json" with { type: "json" };
+import explainers from "aula-cloud-client/test-data/explainers.json" with { type: "json" };
 import {
   closedIssues,
   issues,

@@ -1,12 +1,25 @@
-//! The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
-//! what `aula build-cloud` writes, and what a player reads. It is the one source of both sides. A host in Rust
-//! uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
+//! # What it is
 //!
-//! `pnpm install` and `pnpm build:engine` run the program and write
-//! `packages/aula-contract/src/generated/contract.ts`. The package `aula-contract`
-//! gives it to the others, and also has the readers of the records.
+//! The contract between aula and what it does not call: a host of its videos, a player, a page, a speech server and the author of
+//! a project ([the records](../../docs/contracts/build-play.md)). It has the types of what they exchange, and each side in Rust
+//! uses these types. Its program writes the types of the pages as TypeScript, for the CLI, the player and the web app of
+//! aula-cloud.
 //!
-//! | Record | Who writes it | Who reads it |
+//! # What it refuses
+//!
+//! **A type is here only when two programs, or a program and a page, exchange it.** Two crates of one program that share a type
+//! are not a reason. These look right here, and are not:
+//!
+//! - **The text and the stored speech of a sentence.** Two programs use the same files, but the two get their bytes and their
+//!   names from `aula-narration`.
+//! - **What a commit changes in a video.** It comes from two `SnapshotVideo`, but only the server of aula-cloud and its web app
+//!   exchange it: `aula-cloud-contract` has it.
+//!
+//! It opens no file, asks no server and makes no record.
+//!
+//! # What it exports
+//!
+//! | Concept | Who writes it | Who reads it |
 //! | --- | --- | --- |
 //! | `BuildJson`, with a `SnapshotVideo` and a `PlayFile` for each video | `aula build-cloud` | The host. `player` of a `PlayFile` is for the player of the same release |
 //! | `VideoTimes`, next to the scenes of a video | `aula build-cloud` or `aula build` | The player of the same release |
@@ -14,21 +27,34 @@
 //! | `PlayerMessage` | The player in a frame | The page of the host |
 //! | `PageMessage` | The page of the host | The player in a frame |
 //! | `PlayerList` | `aula player` | The host |
+//! | `DrawnFrames`, a line of the progress | `aula export-cloud` | The host |
 //! | `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 //! | `aula_json::AulaJson` | The author of a project | The CLI and the host |
+//! | `link_id`: the form of a link id in an `aula.json`, and the fix of a wrong one | The author of a project | The CLI and the host: the two give the same fix |
+//! | `ServerVoices`, and the header `SPEECH_COST` with its `Dollars` | [A speech server](../../docs/contracts/speech-server.md) | `aula` |
+//! | `SpeechRequest`, with the `WordSounds` of its text | `aula` | A speech server |
+//! | `settings_file`, and the setting `MaxMemoryGigabytes`, which a computer and aula-cloud have | A person | `aula` and the two servers of aula-cloud |
+//! | `asset_cache`: the name and the limits of each folder where aula keeps a result | `aula` and the build server of a host | The same two: each one also cleans the folders |
 //!
-//! `link_id` has the form of a link id in an `aula.json`, and the fix of a wrong one: the CLI and the host both give this fix.
+//! `typescript::File` is not a part of the contract. It writes Rust types as a TypeScript file, here and in each other crate that
+//! shares types with TypeScript.
 //!
-//! `asset_cache` has the name and the limit of each folder where aula keeps a result: `aula` and the build server of a host both
-//! write and clean these folders.
+//! # What it does not do
 //!
-//! `typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Make the records of a build | `aula-runtime` |
+//! | The bytes and the name of a stored speech, and the text that a voice gets | `aula-narration` |
+//! | The pages and the actions of aula-cloud, and what a commit changes | `aula-cloud-contract` |
+//! | The calls between the two servers of aula-cloud | `aula-cloud-rules`, in `s2s` |
+//! | Read a record in TypeScript, and refuse a wrong one | The package `aula-contract` |
+//! | Clean the folders of the asset cache | `cached-dag` |
 //!
 //! # Change a record
 //!
 //! 1. Change the type here.
-//! 2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
-//!    not agree with the change.
+//! 2. Run `pnpm install`. It writes `packages/aula-contract/src/generated/contract.ts` again. `cargo check` and
+//!    `pnpm check:static` then give an error for each place that does not agree with the change.
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 mod after_video;
@@ -44,7 +70,6 @@ pub mod typescript;
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::{self, Read};
 
 use aula_diagnostic::Diagnostic;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -90,43 +115,6 @@ pub const MIX_FOLDER: &str = "aula-mix/";
 /// The file of the data `player` of a video ([`PlayerVideo`]), in the folder that `aula export-cloud` reads. Each other file there is
 /// one of [`MIX_FOLDER`].
 pub const VIDEO_FILE: &str = "video.json";
-/// The first bytes of the stored speech of a sentence. After them:
-///
-/// 1. The length of the clock in bytes: 4 bytes, little-endian.
-/// 2. The clock: a [`SpeechClock`] in JSON.
-/// 3. The samples: mono, 48,000 a second, as signed 16-bit PCM, little-endian. A sample from -1 to 1 is
-///    multiplied by 32,767 and rounded. A reader divides by 32,767.
-///
-/// Each release reads the speech that another one stored, so from aula v1 this form never changes.
-pub const SPEECH_START: &[u8; 8] = b"aulaspk1";
-
-/// The clock of a stored speech ([`SPEECH_START`]).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SpeechClock {
-    /// The number of its samples.
-    pub samples: u32,
-    /// The sample where each word of its sentence starts: one for each of `SpokenSentence::words`.
-    pub words: Vec<u32>,
-}
-
-impl SpeechClock {
-    /// The clock at the start of the stored speech `file`. After it, `file` is at the samples.
-    ///
-    /// # Errors
-    ///
-    /// The file cannot be read, or it is not a stored speech.
-    pub fn read(file: &mut impl Read) -> io::Result<Self> {
-        let mut head = [0; 12];
-        file.read_exact(&mut head)?;
-        let size = head.strip_prefix(SPEECH_START).and_then(|size| size.try_into().ok());
-        let size =
-            size.ok_or_else(|| io::Error::other("the file is not the speech of a sentence"))?;
-        let mut clock = Vec::new();
-        file.take(u32::from_le_bytes(size).into()).read_to_end(&mut clock)?;
-        Ok(serde_json::from_slice(&clock)?)
-    }
-}
-
 /// The name of a file in [`MIX_FOLDER`] with no extension: the SHA-256 of `bytes`, in lowercase hex.
 pub fn file_name(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
@@ -688,18 +676,6 @@ pub struct BuildPlaylist {
     pub videos: Vec<String>,
 }
 
-/// The text of one sentence, for each voice.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct SpokenSentence {
-    /// The words of `plain` that have exact sounds.
-    pub ipa: Vec<WordSounds>,
-    /// Its text for a speech server.
-    pub plain: String,
-    /// Its written words, for a voice of aula. A word with a reading has the form `[word](/sounds/)`, with the sounds in the
-    /// International Phonetic Alphabet.
-    pub words: Vec<String>,
-}
-
 /// The exact sounds of one word of a sentence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct WordSounds {
@@ -789,47 +765,6 @@ pub enum ItemKind {
     Open,
     /// An `embed`: a prepared clip between says.
     Embed,
-}
-
-/// What a change does to a video, a chapter or a paragraph.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum ChangeState {
-    /// It is the same in the two snapshots.
-    Same,
-    /// It is in the two snapshots, and it is not the same.
-    Changed,
-    /// It is only in the new snapshot.
-    Added,
-    /// It is only in the old snapshot.
-    Removed,
-}
-
-/// What is not the same in a changed chapter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub enum ChapterPart {
-    /// Its heading.
-    Heading,
-    /// The words of its narration.
-    Narration,
-    /// What it shows, without the number and the heading of the default card.
-    Picture,
-    /// Only something that no other part has: a pause, the time of a clip, or a pronunciation.
-    Timing,
-    /// Only the text of a `show` or of an `embed`, which a viewer does not see.
-    MoveText,
-}
-
-/// Some words of the old or of the new text of a paragraph.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
-#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
-pub struct ChangeSpan {
-    /// The words, with their spaces.
-    pub text: String,
-    /// The other text of a changed paragraph does not have these words. An added and a removed paragraph have no other text:
-    /// `false`.
-    pub changed: bool,
 }
 
 /// What a player knows of a video before it loads a file: the `player` of a [`PlayFile`].

@@ -42,7 +42,7 @@ import { LONG_ADDRESS, LONG_AUTHOR, LONG_BRANCH } from "./fixtures.ts";
 import { NOW, type storyCapabilities } from "./inertia.tsx";
 import { codeChangesOf, type Files } from "./repository.ts";
 import { commitWith, draftWith } from "./with-changes.ts";
-import explainerChanges from "aula-contract/test-data/explainer-changes.json" with { type: "json" };
+import explainerChanges from "aula-cloud-client/test-data/explainer-changes.json" with { type: "json" };
 import failedNarration from "./recorded/failed-narration.json" with { type: "json" };
 import failedPackages from "./recorded/failed-packages.json" with { type: "json" };
 import failedScenes from "./recorded/failed-scenes.json" with { type: "json" };

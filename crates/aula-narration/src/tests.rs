@@ -9,7 +9,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::{env, fs, process};
 
 use aula_cdn::Pin;
-use aula_contract::{NarrationLanguage, SpokenSentence};
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Severity};
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens::Tokens;
@@ -18,7 +18,7 @@ use aula_voices::text_models::text_model;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::script::{Cue, Script, VideoText, sentences_of};
+use crate::script::{Cue, Script, SpokenSentence, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
 use crate::voice::{Models, Voice};
 
