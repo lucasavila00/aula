@@ -1,12 +1,11 @@
 //! The settings of aula on the computer of a person, in `~/.config/aula/config.jsonc`. They are for all their projects, so
 //! `aula.json` has none of them. The file does not have to be there.
 
-use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::fs;
 use std::io::ErrorKind;
 use std::num::NonZeroU32;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use aula_contract::{MaxMemoryGigabytes, settings_file};
 use cached_dag::FolderLimit;
@@ -45,16 +44,6 @@ impl Config {
     #[must_use]
     pub fn speech_requests_at_once(&self) -> NonZeroU32 {
         self.limits.speech_requests_at_once.unwrap_or(SPEECH_REQUESTS_AT_ONCE)
-    }
-
-    /// The path of the file, for a person with the home folder `home` and the environment `variables`.
-    #[must_use]
-    pub fn path(home: &str, variables: &BTreeMap<String, String>) -> PathBuf {
-        // The rule of XDG: a path that is not absolute does not count.
-        let folder = variables.get("XDG_CONFIG_HOME").map(PathBuf::from);
-        let folder = folder.filter(|folder| folder.is_absolute());
-        let folder = folder.unwrap_or_else(|| Path::new(home).join(".config"));
-        folder.join("aula/config.jsonc")
     }
 
     /// The most memory of a process that runs a command, in bytes.

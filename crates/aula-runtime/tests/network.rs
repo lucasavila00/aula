@@ -74,6 +74,7 @@ fn check(
     url: &str,
     folder: &Path,
     variables: &[(&str, &str)],
+    certificates: Option<&Path>,
     stop: RunStop,
 ) -> (Result<i32, RunError>, Output) {
     let json = project::aula_json::<&str>(&[("v", &[])]);
@@ -90,7 +91,8 @@ fn check(
     let (mut host, output) = support::host(Folders::open([folder]).expect("the folder opens"));
     let variables = variables.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     host.variables.extend(variables);
-    host.variables.insert("AULA_CACHE".to_owned(), folder.to_string_lossy().into_owned());
+    host.cache = folder.to_owned();
+    host.extra_certificates = certificates.map(Path::to_owned);
     host.cwd = folder.to_string_lossy().into_owned();
     host.cloud = Some(url.to_owned());
     host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
@@ -100,8 +102,13 @@ fn check(
 }
 
 /// Why the request to `url` failed, and the warning before it.
-fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String) {
-    let (ran, output) = check(url, folder, variables, RunStop::default());
+fn got(
+    url: &str,
+    folder: &Path,
+    variables: &[(&str, &str)],
+    certificates: Option<&Path>,
+) -> (String, String) {
+    let (ran, output) = check(url, folder, variables, certificates, RunStop::default());
     assert_eq!(ran, Ok(1));
     let report = output.stdout.take();
     let start = format!("{url}{}: ", path());
@@ -115,7 +122,7 @@ fn got(url: &str, folder: &Path, variables: &[(&str, &str)]) -> (String, String)
 /// As `got`, with no variable and no message before the error.
 fn error(url: &str) -> String {
     let (_open, folder) = folder();
-    let (error, before) = got(url, &folder, &[]);
+    let (error, before) = got(url, &folder, &[], None);
     assert_eq!(before, "");
     error
 }
@@ -188,7 +195,7 @@ fn the_end_of_the_run_ends_the_requests() {
     });
     let (_open, folder) = folder();
     let stop = stop::stop_after(Duration::from_millis(300));
-    let (ran, _) = check(&url, &folder, &[], stop);
+    let (ran, _) = check(&url, &folder, &[], None, stop);
     assert_eq!(ran, Err(RunError::Stopped));
     assert_eq!(ends.recv_timeout(Duration::from_secs(5)), Ok(false));
 }
@@ -213,7 +220,7 @@ fn serve_tls() -> (u16, String) {
 }
 
 #[test]
-fn the_variable_of_node_gives_more_certificates() {
+fn a_file_gives_more_certificates() {
     let (port, authority) = serve_tls();
     let (_open, folder) = folder();
     let own = folder.join("own.pem");
@@ -222,11 +229,7 @@ fn the_variable_of_node_gives_more_certificates() {
     let half = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
     fs::write(&broken, format!("{authority}{half}")).expect("the folder is open");
     let url = format!("https://127.0.0.1:{port}");
-    let ran = |path: Option<&Path>| {
-        let path = path.map(|path| path.to_string_lossy());
-        let variable = path.as_ref().map(|path| ("NODE_EXTRA_CA_CERTS", &**path));
-        got(&url, &folder, variable.as_slice())
-    };
+    let ran = |path: Option<&Path>| got(&url, &folder, &[], path);
     let unknown = format!(
         "error sending request for url (https://127.0.0.1:{port}{}): client error (Connect): invalid peer certificate: UnknownIssuer",
         path()
@@ -299,13 +302,12 @@ fn the_variables_give_a_proxy() {
     let (_open, folder) = folder();
     let own = folder.join("own.pem");
     fs::write(&own, authority).expect("the folder is open");
-    let own = ("NODE_EXTRA_CA_CERTS", &*own.to_string_lossy());
     let direct = serve(|_| b"HTTP/1.1 501 No\r\n\r\n".to_vec());
     let (address, seen) = serve_proxy();
     let proxy = &*format!("http://me:a%20b@{address}");
     // `none`: no request came to the proxy.
     let ran = |url: &str, variables: &[(&str, &str)]| {
-        let (text, warning) = got(url, &folder, variables);
+        let (text, warning) = got(url, &folder, variables, Some(&own));
         assert_eq!(warning, "");
         (text, seen.try_recv().unwrap_or_else(|_| "none".to_owned()))
     };
@@ -320,8 +322,8 @@ fn the_variables_give_a_proxy() {
 
     let secure = &*format!("https://127.0.0.1:{port}");
     let tunnel = is("HTTP 500", &format!("CONNECT 127.0.0.1:{port} HTTP/1.1 {user}"));
-    assert_eq!(ran(secure, &[own, ("HTTPS_PROXY", proxy)]), tunnel);
-    assert_eq!(ran(secure, &[own, ("HTTP_PROXY", proxy)]), tunnel);
+    assert_eq!(ran(secure, &[("HTTPS_PROXY", proxy)]), tunnel);
+    assert_eq!(ran(secure, &[("HTTP_PROXY", proxy)]), tunnel);
 
     let not = is("HTTP 501", "none");
     assert_eq!(ran(&direct, &[("HTTPS_PROXY", proxy)]), not);

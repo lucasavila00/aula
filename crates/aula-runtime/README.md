@@ -161,7 +161,7 @@ than `Program::version`, the last line that the run writes to stderr says so, af
 
 #### The hosted files
 
-The asset cache is the folder `AULA_CACHE`, or `~/.cache/aula/assets` (`asset_cache`). It has each hosted file of aula
+The asset cache is the folder `Env::cache`: `AULA_CACHE`, or `~/.cache/aula/assets`. It has each hosted file of aula
 (the list of `aula-cdn`) at `cdn/<sha256>/<name>`. A missing file comes from aula's host, or from the aula-cloud install `cloud`,
 with the client of the requests. The file gets its place only when its SHA-256 is right.
 
@@ -241,7 +241,7 @@ text of reqwest with its causes. Many requests can run at the same time, and the
 the URL of each redirect.
 
 The trusted certificates are the list of Mozilla in `webpki-roots`. aula does not
-read the certificates of the system. The variable `NODE_EXTRA_CA_CERTS` of `Env` names
+read the certificates of the system. `Env::extra_certificates` (the variable `NODE_EXTRA_CA_CERTS`) names
 a PEM file of `Host::files` with more trusted certificates: a server decides both. With a
 file that it cannot use, the run writes a warning and goes on.
 

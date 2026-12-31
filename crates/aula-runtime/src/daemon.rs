@@ -46,7 +46,7 @@
 //!
 //! | From its client | From the daemon |
 //! | --- | --- |
-//! | The arguments, the current folder, the home folder, the temporary folder, the environment variables, the text on stdin, the umask | The cores and the memory of the computer, `tsc`, the time zone and the language |
+//! | The arguments, the current folder, the temporary folder, the asset cache, the file with the settings, the certificates, the environment variables, the text on stdin, the umask | The cores and the memory of the computer, `tsc`, the time zone and the language |
 //!
 //! `ffmpeg` is the one on the `PATH` of the client.
 //!

@@ -65,7 +65,7 @@ impl Project {
         let (mut host, output) = support::host(Seen { files, read });
         host.cwd = self.root.path().display().to_string();
         // The run keeps its checks there.
-        host.variables.insert("AULA_CACHE".to_owned(), format!("{}/cache", host.cwd));
+        host.cache = format!("{}/cache", host.cwd).into();
         host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
         // The types of aula are next to its module.
         let entry = &format!("{}/main.js", host.cwd.trim_start_matches('/'));

@@ -54,6 +54,8 @@ pub struct TestHost {
     /// The server of the hosted files. With none, the run gets no hosted file.
     pub cloud: Option<String>,
     pub variables: BTreeMap<String, String>,
+    pub cache: PathBuf,
+    pub extra_certificates: Option<PathBuf>,
     /// The program `tsc`: that of aula.
     pub tsc: PathBuf,
     /// Gets a message when the code writes to stdout.
@@ -71,6 +73,8 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             stdin: "export {};".to_owned(),
             cloud: None,
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
+            cache: "/home/a/cache".into(),
+            extra_certificates: None,
             tsc: tsc(),
             wrote: None,
         },
@@ -89,8 +93,10 @@ impl Host for TestHost {
     fn env(&self) -> Env {
         Env {
             cwd: self.cwd.clone(),
-            home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
+            cache: self.cache.clone(),
+            config: "/home/a/config.jsonc".into(),
+            extra_certificates: self.extra_certificates.clone(),
             terminal: true,
             variables: self.variables.clone(),
             cloud: self.cloud.clone(),
