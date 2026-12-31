@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { webAudio } from "../src/webaudio.ts";
 import { PROCESSOR } from "../src/worklet.ts";
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { pageEngine } from "aula-engine/test";
 
 interface GainEvent {

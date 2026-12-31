@@ -7,8 +7,6 @@ import {
   AulaChapter,
   m,
   paragraph,
-  readChapter,
-  renderChapter,
   say,
   show,
   type NarrationLanguage,
@@ -16,8 +14,8 @@ import {
   type TimelineItem,
   type TimedChapter,
   type TimedParagraph,
-  videoRun,
 } from "@beff/aula";
+import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { type Diagnostic, stackHost, videoText } from "aula-engine";
 
 import { rules } from "../../src/rules/index.ts";

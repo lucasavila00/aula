@@ -2,7 +2,8 @@
 // limit at the author's call, with its fix, and not a wasm trap. A scene at the limit draws.
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { TimelineItem } from "../src/index.ts";
 import { stackHost, videoText } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";

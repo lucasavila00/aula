@@ -16,7 +16,7 @@ import {
 import { expect, test } from "vitest";
 
 import { loadFixture } from "./loaded-fixture.ts";
-import { renderChapter, videoRun } from "@beff/aula";
+import { renderChapter, videoRun } from "@beff/aula/commands";
 import { texts } from "./texts.ts";
 import {
   cueSpeech,

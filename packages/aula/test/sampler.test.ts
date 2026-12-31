@@ -1,7 +1,8 @@
 // The sampler of a scene: `using` frees it at the end of the scope, also after an error.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { renderScene } from "../src/chapter-run.ts";
 import {
   FPS,

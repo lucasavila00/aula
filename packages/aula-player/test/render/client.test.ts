@@ -7,7 +7,7 @@ import { type Auto, type AutoFrame, autoResolution } from "../../src/render/reso
 import { type ScreenCapability, screenGate } from "../../src/render/screen-gate.ts";
 import { unused } from "../fixtures/page-bag.ts";
 import type { Prepared } from "../../src/render/protocol.ts";
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { pageEngine } from "aula-engine/test";
 
 /** The share of `steps` that are `step`. */

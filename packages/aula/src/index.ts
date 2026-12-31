@@ -2,49 +2,20 @@
 /// <reference path="./files.d.ts" preserve="true" />
 /// <reference lib="esnext.disposable" preserve="true" />
 // `@beff/aula`: the published authoring API. A chapter module imports `m`, `AulaChapter`
-// and the timeline items. Each is a plain function that returns a plain
-// object with a `_tag`; `isAulaChapter` checks the tag:
+// and the timeline items. Each is a plain function that returns a plain object with a `_tag`:
 //
 //   import { m, AulaChapter, paragraph, say, show } from "@beff/aula";
 //
-// Checks and renders are the `aula` command (`aula check`, `aula preview`, …). readChapter,
-// checkChapter and renderChapter run a chapter, as the CLI and the web app do; renderScene runs a
-// Manim construct, with no narration. They and `m.*` work inside an aula run:
-// `await using run = await videoRun(capabilities)`.
+// It has only what an author calls. The functions that run a chapter are in `commands.ts`: only the `aula` program calls
+// them. `m.*` works while the program runs the code of a video.
 /** The Manim-style API of aula: mobjects, animations, rate functions, colours, vectors, the
  * theme and the chapter card (`m.Circle`, `m.FadeIn`, `m.theme`). */
 export * as m from "./manim.ts";
-export {
-  AulaChapter,
-  embed,
-  isAulaChapter,
-  NOTICE_BAND_SHARE,
-  noticeText,
-  paragraph,
-  pronounce,
-  say,
-  show,
-  tagText,
-} from "./engine.ts";
-export { badPart, resolveChapters, resolveVideo } from "./video.ts";
-export { AulaDrawing, invalidDrawing, isAulaDrawing } from "./drawing.ts";
-export {
-  checkChapter,
-  checkFonts,
-  checkLexicon,
-  readChapter,
-  renderChapter,
-  renderScene,
-  traceScene,
-  exampleCards,
-  renderDrawing,
-  withProjectFonts,
-} from "./chapter-run.ts";
-export { videoRun } from "./run-engine.ts";
+export { AulaChapter, embed, NOTICE_BAND_SHARE, paragraph, pronounce, say, show, tagText } from "./engine.ts";
+export { AulaDrawing } from "./drawing.ts";
 /** The tracks of aula's music: the ids of the tracks of the stem library (aula-ost). */
 export { TRACKS } from "aula-engine";
-export { endsSentence, matchesGlob, projectFindings, rulesOf, playlistFindings } from "./rules.ts";
-export { themePartProblems } from "./theme.ts";
+export { endsSentence, matchesGlob } from "./rules.ts";
 
 // The types that the code of this repository imports from `@beff/aula`. The build of the package adds all the types of
 // all the modules, also those of aula-engine (scripts/build.ts).

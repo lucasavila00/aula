@@ -2,7 +2,8 @@
 // polygrams, shape matchers, labels, boolean operations and function graphs.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { traceScene } from "../src/chapter-run.ts";
 import { pageEngine } from "aula-engine/test";
 

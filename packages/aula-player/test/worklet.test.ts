@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { CROSS, FADE, type FromProcessor, playerProcessor, type ToProcessor } from "../src/worklet.ts";
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import type { VideoPiece } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 

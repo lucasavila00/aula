@@ -8,7 +8,8 @@
 // the trace compares the centre and the colour, and the pixels compare the square.
 // House-font and MathJax boxes are the documented difference: only their centres are compared.
 
-import { m, renderScene, traceScene, type Leaf } from "@beff/aula";
+import { m, type Leaf } from "@beff/aula";
+import { renderScene, traceScene } from "@beff/aula/commands";
 import { FPS } from "aula-engine";
 
 import { drawFrame } from "./draw-frames.ts";

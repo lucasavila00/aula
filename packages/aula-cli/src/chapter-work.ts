@@ -1,7 +1,8 @@
 // The steps of the work on one chapter of a video. A step takes data and gives data, and needs no other chapter. The
 // program (crates/aula-runtime/src/chapters.rs) starts them, each in an isolate of the run.
 
-import { checkChapter, readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula";
+import { checkChapter, readChapter, renderChapter } from "@beff/aula/commands";
 import {
   type ChapterDrawing,
   type ChapterDrawn,

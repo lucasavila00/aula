@@ -8,13 +8,9 @@ import { describe, expect, test } from "vitest";
 
 import { estimateNarration, fileAsset, type Host, stackFrames } from "aula-engine";
 import {
-  checkChapter,
-  checkFonts,
   AulaChapter,
   m,
   paragraph,
-  readChapter,
-  renderChapter,
   say,
   show,
   type FontFile,
@@ -22,8 +18,8 @@ import {
   type TimelineItem,
   type Rule,
   type ThemePart,
-  videoRun,
 } from "../src/index.ts";
+import { checkChapter, checkFonts, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { Mobject } from "../src/engine.ts";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo, theme } from "./test-inputs.ts";

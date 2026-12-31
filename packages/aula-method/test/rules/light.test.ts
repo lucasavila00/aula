@@ -2,7 +2,8 @@
 // in some part of that say.
 import { expect, test } from "vitest";
 
-import { AulaChapter, checkChapter, m, paragraph, say, show, type TimelineItem, videoRun } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show, type TimelineItem } from "@beff/aula";
+import { checkChapter, videoRun } from "@beff/aula/commands";
 import { resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 

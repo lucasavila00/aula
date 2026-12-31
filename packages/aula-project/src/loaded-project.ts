@@ -3,7 +3,8 @@
 
 import type { Capabilities } from "@beff/diy";
 
-import * as Engine from "@beff/aula";
+import type { LazyVideo, ResolvedVideo, ThemeFile, VideoInputs, VideoPart } from "@beff/aula";
+import { resolveChapters, resolveVideo, themePartProblems } from "@beff/aula/commands";
 import {
   diagnosticOf,
   type Host,
@@ -33,7 +34,7 @@ async function themePartOf(
   path: string,
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Engine.ThemeFile>> {
+): Promise<Either<Diagnostic[], ThemeFile>> {
   const loaded = await importUserModule(async () => await load(path));
   if (loaded._tag === "Left") return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, "", host)] };
   const name = host.name(path) ?? path;
@@ -42,14 +43,14 @@ async function themePartOf(
     const hint = "write `export default { ... }` with the fields of the theme, or `export default {}`";
     return { _tag: "Left", left: [badModule(name, `the theme ${name} has no default export`, hint)] };
   }
-  const problems = Engine.themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
+  const problems = themePartProblems(exported).map(({ message, hint }) => badModule(name, message, hint));
   if (problems.length > 0) return { _tag: "Left", left: problems };
   // `themePartProblems` has validated the export as a theme part above.
   return { _tag: "Right", right: { id: path, part: exported } };
 }
 
 /** The module `file` of a chapter or a drawing, which loads later. */
-export const partOf = (file: string, load: LoadModule): Engine.VideoPart => ({
+export const partOf = (file: string, load: LoadModule): VideoPart => ({
   file,
   load: async (): Promise<unknown> => await load(file),
 });
@@ -60,8 +61,8 @@ export async function themesOf(
   paths: readonly (string | null | undefined)[],
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Engine.ThemeFile[]>> {
-  const themes: Engine.ThemeFile[] = [];
+): Promise<Either<Diagnostic[], ThemeFile[]>> {
+  const themes: ThemeFile[] = [];
   for (const path of paths) {
     if (path == null) continue;
     const theme = await themePartOf(capabilities, path, host, load);
@@ -79,19 +80,19 @@ export async function projectVideos(
   project: RunProject,
   host: Host,
   load: LoadModule,
-): Promise<Either<Diagnostic[], Either<Diagnostic[], Engine.LazyVideo>[]>> {
+): Promise<Either<Diagnostic[], Either<Diagnostic[], LazyVideo>[]>> {
   await getEngineMemoized(capabilities);
   const { language, warningsAreErrors } = project;
   const first = await themesOf(capabilities, [project.theme], host, load);
   if (first._tag === "Left") return first;
-  const videos: Either<Diagnostic[], Engine.LazyVideo>[] = [];
+  const videos: Either<Diagnostic[], LazyVideo>[] = [];
   for (const { theme, playlistTheme, thumbnail, chapters, ...video } of project.videos) {
     const themes = await themesOf(capabilities, [playlistTheme, theme], host, load);
     if (themes._tag === "Left") {
       videos.push(themes);
       continue;
     }
-    const inputs: Engine.VideoInputs = {
+    const inputs: VideoInputs = {
       ...video,
       themes: [...first.right, ...themes.right],
       thumbnail: partOf(thumbnail, load),
@@ -99,7 +100,7 @@ export async function projectVideos(
       language,
       warningsAreErrors,
     };
-    const made = runUserCode(() => Engine.resolveVideo(inputs));
+    const made = runUserCode(() => resolveVideo(inputs));
     videos.push(
       made._tag === "Left"
         ? { _tag: "Left", left: [diagnosticOf(capabilities, made.left, video.place.id, host)] }
@@ -112,10 +113,10 @@ export async function projectVideos(
 /** `video` with its chapters (`resolveChapters`); a Left has the error of two chapters with one id. */
 export async function loadedVideo(
   capabilities: Capabilities<RunStorageCapability>,
-  video: Engine.LazyVideo,
+  video: LazyVideo,
   host: Host,
-): Promise<Either<Diagnostic[], Engine.ResolvedVideo>> {
-  const loaded = await importUserModule(() => Engine.resolveChapters(video));
+): Promise<Either<Diagnostic[], ResolvedVideo>> {
+  const loaded = await importUserModule(() => resolveChapters(video));
   if (loaded._tag === "Left")
     return { _tag: "Left", left: [diagnosticOf(capabilities, loaded.left, video.place.id, host)] };
   return loaded;

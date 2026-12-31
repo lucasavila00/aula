@@ -7,7 +7,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Capabilities } from "@beff/diy";
-import { resolveChapters, videoRun, type ResolvedVideo } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula";
+import { resolveChapters, videoRun } from "@beff/aula/commands";
 import {
   type AssetsCapability,
   type HighlightCapability,

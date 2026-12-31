@@ -4,22 +4,8 @@
 // and the facts of the stage give the band to the rules (`notice-overlap` of @beff/aula-method).
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  checkChapter,
-  m,
-  noticeText,
-  paragraph,
-  readChapter,
-  renderChapter,
-  renderScene,
-  say,
-  show,
-  type Card,
-  type Rule,
-  type Stage,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show, type Card, type Rule, type Stage } from "../src/index.ts";
+import { checkChapter, noticeText, readChapter, renderChapter, renderScene, videoRun } from "../src/commands.ts";
 import {
   FPS,
   estimateNarration,

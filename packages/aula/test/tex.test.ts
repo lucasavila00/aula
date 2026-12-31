@@ -1,7 +1,8 @@
 // m.MathTex, m.Tex and m.TransformMatchingTex on the engine component.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 test("each argument is a part of glyph paths, centred on the origin", async () => {

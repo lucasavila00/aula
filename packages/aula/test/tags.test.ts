@@ -2,7 +2,8 @@
 // tag: not by a symbol, a class or other fields.
 import { expect, test } from "vitest";
 
-import { AulaChapter, isAulaChapter, resolveChapters, say, videoRun } from "../src/index.ts";
+import { AulaChapter, say } from "../src/index.ts";
+import { isAulaChapter, resolveChapters, videoRun } from "../src/commands.ts";
 import { lazyVideo, partOf, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 

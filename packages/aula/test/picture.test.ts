@@ -6,17 +6,8 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { fileAsset, type Host, stackFrames } from "aula-engine";
-import {
-  checkChapter,
-  AulaChapter,
-  m,
-  paragraph,
-  say,
-  show,
-  type TimelineItem,
-  type Rule,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show, type TimelineItem, type Rule } from "../src/index.ts";
+import { checkChapter, videoRun } from "../src/commands.ts";
 import { sceneOf } from "./scene.ts";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
