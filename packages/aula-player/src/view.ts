@@ -333,8 +333,8 @@ export class Page implements View {
     return [...(playlist?.videos ?? []), ...next].find((one) => one.localId === localId);
   }
 
-  /** The viewer clicked the video `localId`, and the page gets what plays it. */
-  opening(localId: string): void {
+  /** The viewer clicked the video `localId`, and the page gets what plays it. Null: the page has it. */
+  opening(localId: string | null | undefined): void {
     this.publish({ opening: localId });
   }
 

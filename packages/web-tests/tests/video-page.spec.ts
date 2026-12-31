@@ -335,6 +335,12 @@ test("a click on a video of the playlist plays it in the same document of the pl
   await row(third.title).click();
   await expect(row(third.title).getByLabel("Loading")).toBeVisible();
   await expect(page).toHaveTitle(first.title);
+  // A click on the video of the page before the answer: that one plays, and nothing waits.
+  await row(first.title).click();
+  await expect(list.getByLabel("Loading")).toHaveCount(0);
+  await shows(first, "1 of 3", "playing");
+  await row(third.title).click();
+  await expect(row(third.title).getByLabel("Loading")).toBeVisible();
   answer();
   await shows(third, "3 of 3", "playing");
   const time = async (): Promise<number> => Number(await main.locator(".seek").inputValue());

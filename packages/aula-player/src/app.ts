@@ -210,10 +210,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         videos.voice(setting(page.ui.state, "narrator"), player.place());
         if (site.live != null) void getVoiceStartedMemoized(capabilities, site.live);
         page.pick(effect.name);
-        if (state.kind === "open" && state.list.kind === "listed" && site.root != null) {
-          const playlist = videoPlaylist(state.list.listing, site.root, effect.name);
-          if (playlist != null) page.playlist(playlist);
-        }
+        if (state.kind === "open" && state.list.kind === "listed" && site.root != null)
+          page.playlist(videoPlaylist(state.list.listing, site.root, effect.name));
         player.choose(effect.name, effect.play || firstPlays, firstAt);
         firstPlays = false;
         return;
@@ -413,10 +411,11 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const choose = async (name: string): Promise<void> => {
     clicked = name;
     const one = page.listed(name);
-    if (one != null && !site.videos.has(name)) {
+    const missing = one != null && !site.videos.has(name) ? one : null;
+    page.opening(missing?.localId);
+    if (missing != null) {
       player.pause();
-      page.opening(name);
-      await ready(one);
+      await ready(missing);
       if (clicked !== name) return;
     }
     const again = chosenVideo() === name;
