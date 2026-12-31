@@ -72,7 +72,7 @@ struct Verdict {
 }
 
 /// Checks the answer `text` of an accuser. `rule` is the text of the rule, and `old` has the places of the last check. It
-/// gives the places of the pair: those of the answer, and each confirmed old one that is still there.
+/// gives the places of the pair: those of the answer, and each old one that is still there and that no defender called false.
 pub fn accuse(
     text: &str,
     rule: &str,
@@ -90,7 +90,7 @@ pub fn accuse(
         check_filled(&format!("places[{index}].reason"), &reason)?;
         places.push(Place { file, line, code, rule: sentence, reason, r#true: None });
     }
-    for place in old.into_iter().filter(|place| place.r#true == Some(true)) {
+    for place in old.into_iter().filter(|place| place.r#true != Some(false)) {
         if let Some(line) = line_now(&place, rule, file_text)
             && !places.iter().any(|given| is_same(given, &place))
         {
