@@ -449,3 +449,16 @@ test("ScreenRectangle, trackers, Variable, numbers and the debug helpers", async
     ]
   `);
 });
+
+test("each table takes the options of its own entries, or those of the function that makes them", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const signed = m.DecimalTable([[1]], { elementToMobjectConfig: { numDecimalPlaces: 1, includeSign: true } });
+  expect(signed.getEntries([1, 1]).submobjects.length).toBe(4);
+  const own = m.Table([["2"]], {
+    elementToMobject: (entry, config) => m.Integer(Number(entry), config),
+    elementToMobjectConfig: { includeSign: true },
+  });
+  expect(own.getEntries([1, 1]).submobjects.length).toBe(2);
+  // @ts-expect-error -- the entries are texts, which have no sign
+  m.Table([["2"]], { elementToMobjectConfig: { includeSign: true } });
+});
