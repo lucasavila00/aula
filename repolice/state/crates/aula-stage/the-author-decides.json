@@ -1,14 +1,15 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
   "package": "0987949b6aa8bf8ecad0383ae16fc6a52fa99d86",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/chapter.rs",
       "line": 1779,
       "code": "&& next.is_some_and(|n| !n.is_whitespace() && !n.is_ascii_digit() && n != '$')",
       "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
-      "reason": "`latex_in` decides from the character after `$` whether say text is LaTeX math or prose, so math such as `$2x+1$` or `$ x $` is silently taken as prose and reaches the narrator with no error."
+      "reason": "The function guesses whether a `$` in author-written say text starts LaTeX or prose/currency from the next character; it silently treats forms such as `$2x+1$` or `$ x $` as prose and passes them to the narrator with no error, which is a pattern used to find out what the author meant.",
+      "true": true
     }
   ]
 }

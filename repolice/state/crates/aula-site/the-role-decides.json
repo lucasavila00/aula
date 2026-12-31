@@ -1,42 +1,47 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "8ab22844414713a3dd0e20fcf0bf743c6da3c97a",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/lib.rs",
       "line": 58,
       "code": "pub use site_list::{BedMix, SiteList};",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "BedMix is the mix of the background music (ducks of pulse, piano, pad, bass), a sound word that a static site generator does not know."
+      "reason": "The re-export gives BedMix, the music mix of the player, from a static site generator, which has no such word; it is here only because the player needs the type.",
+      "true": true
     },
     {
       "file": "src/site_list.rs",
       "line": 80,
       "code": "pub struct BedMix {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "BedMix copies the fields of Mix and Ducks of aula-sound under other names, so the type of the mix is in two packages."
+      "reason": "BedMix repeats the fields of Mix and Ducks of aula-sound under other names, so the type of the mix is defined in two packages.",
+      "true": true
     },
     {
       "file": "src/bin/typescript.rs",
       "line": 42,
       "code": "\"TRACKS\",",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "The program of the site crate gives the list of the music library of aula-sound, which is not a thing of a static site generator."
+      "reason": "The typescript program of the site gives the list TRACKS of the music library of aula-sound, a list of music that a static site generator does not know and that another package has too.",
+      "true": true
     },
     {
       "file": "src/bin/typescript.rs",
       "line": 46,
       "code": "file.constant(\"DEFAULT_TRACK\", \"The track of a video whose theme names none.\", &DEFAULT_TRACK);",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "The default music track of a video theme is a rule of the music, not of the files of a site."
+      "reason": "DEFAULT_TRACK is a rule of the music library that aula-sound has too, not a word of the files of a site.",
+      "true": true
     },
     {
       "file": "src/bin/typescript.rs",
       "line": 53,
       "code": "\"DEFAULT_VOICES\",",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "The default voice of each narration language is a word of the voices, which the site generator gives to TypeScript only because the player needs it."
+      "reason": "DEFAULT_VOICES gives the default voice of each narration language, a rule of the voices that aula-voices has, not a word of a static site generator.",
+      "true": true
     }
   ]
 }

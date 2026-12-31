@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "8fe320d9cb14dc7e2923fe12e4eb9158bf9094db",
+  "package": "284554687c26f1186ef4603d1051741f358c5616",
   "state": "accused",
   "places": [
     {
@@ -20,7 +20,7 @@
     {
       "file": "src/projects.rs",
       "line": 130,
-      "code": "pub fn path(&self) -> String {",
+      "code": "    pub fn path(&self) -> String {",
       "rule": "A thing that `## What it refuses` names, and that the package has.",
       "reason": "The crate refuses a path and a tool, and this gives the path of a project as the tools and git name it."
     },
