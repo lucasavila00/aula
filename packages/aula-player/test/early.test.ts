@@ -1,6 +1,6 @@
 // The early download script (`voiceScript`, the bundle of voice-request.ts): it downloads the
 // weight file at the URL of the page's data element, resolved against the page's base, and builds
-// no other URL. Run in a plain sandbox (node:vm, as in dev-scripts/redraw-heap.test.ts) with a fake
+// no other URL. Run in a plain sandbox (node:vm, as in aula/test/redraw-heap.test.ts) with a fake
 // window, its document and its fetch: no mocks, the fakes are the plain capabilities the script
 // reads.
 import { runInNewContext } from "node:vm";

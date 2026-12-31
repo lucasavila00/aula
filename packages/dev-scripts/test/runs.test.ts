@@ -24,8 +24,7 @@ import {
 import { checkChapter, readChapter, renderScene, videoRun } from "@beff/aula/commands";
 
 import { FIXTURES, loadFixture } from "aula-project/test/loaded-fixture";
-import { resolvedVideo } from "@beff/aula/test";
-import { drawChapters } from "./test-inputs.ts";
+import { drawChapters, resolvedVideo } from "@beff/aula/test";
 import { pageEngine } from "aula-engine/test";
 
 setFlagsFromString("--expose-gc");

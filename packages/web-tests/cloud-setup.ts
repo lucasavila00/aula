@@ -1,5 +1,5 @@
 // What the tests of aula-cloud (tests/cloud.spec.ts, tests/cloud-sign-in.spec.ts,
-// tests/cloud-conformance.spec.ts, tests/cloud-lock.spec.ts) use: a real Keycloak in
+// tests/cloud-conformance.spec.ts) use: a real Keycloak in
 // Docker (the realm of keycloak/), an install of the two Docker images of aula-cloud, a fake of aula's
 // CDN, a fake npm registry that has the packed aula and its program,
 // the sign-in of an MCP client at the OAuth server of the app, and the calls of the MCP server and of git.
@@ -48,7 +48,7 @@ export const APP = "http://localhost:8787";
 /** The organization of the install. */
 export const ORG = `${APP}/acme`;
 /** The git + build server of the install. */
-export const GIT_BUILD = "http://127.0.0.1:8080";
+const GIT_BUILD = "http://127.0.0.1:8080";
 
 /** The image of a service of compose.yaml, with its digest. */
 function imageOf(service: "keycloak" | "kokoro-native-en"): string {
@@ -165,10 +165,6 @@ interface Install {
   readonly state: LocalState;
   /** Starts the two servers on the data of the install, with another `OIDC_CLIENT_SECRET` when `clientSecret` is one. */
   start(clientSecret?: string | null | undefined): Promise<Running>;
-  /** Starts only the git + build server. */
-  startGitBuild(): Promise<Running>;
-  /** Ends the running git + build server with `SIGKILL`. */
-  kill(): void;
   /** Deploys the two servers again, as version `to` of aula-cloud in place of `from`. They run. */
   deploy(from: string, to: string): Promise<void>;
 }
@@ -332,7 +328,6 @@ export async function installImages(
     `${builds}:/builds`,
   ];
   const startBff = () => server("aula-cloud-bff", ofBff, bffVolumes);
-  const startGitBuild = () => server("aula-cloud-git-build", secrets, gitBuildVolumes);
   let hasSettings = false;
   /** The two servers. When one does not start, the other one stops. The git + build server waits for the config of the
    * frontend server, so it is the second one. The first start of the frontend server makes the tables: the servers then
@@ -347,7 +342,7 @@ export async function installImages(
     }
     await using stack = new AsyncDisposableStack();
     const front = stack.use(await startBff());
-    const other = stack.use(await startGitBuild());
+    const other = stack.use(await server("aula-cloud-git-build", secrets, gitBuildVolumes));
     const all = stack.move();
     return { log: () => front.log() + other.log(), [Symbol.asyncDispose]: () => all.disposeAsync() };
   };
@@ -365,11 +360,6 @@ export async function installImages(
         },
         "aula-cloud.log",
       );
-    },
-    startGitBuild,
-    kill: () => {
-      const containers = execFileSync("docker", ["ps", "--quiet", "--filter", `volume=${data}`], { encoding: "utf8" });
-      execFileSync("docker", ["kill", containers.trim()], { stdio: "ignore" });
     },
     // The image of the new version of the frontend server: this one, with another version in the file that has it. The
     // git + build server has the same calls.
