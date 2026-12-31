@@ -7,7 +7,7 @@ import type { PageData } from "aula-engine/site";
 import { expect, test } from "vitest";
 
 import { SERVER_VOICE, tonesWav } from "../support/speech-wav.ts";
-import { EXPIRED, SECRET, startCloud } from "./cloud.ts";
+import { buildCloud, EXPIRED, SECRET, startCloud } from "./cloud.ts";
 import { SHORT, aula, cachesWith, projectIn, said, temporary } from "../support/run.ts";
 
 const newCache = await cachesWith("en");
@@ -47,6 +47,7 @@ async function speaking(voice: string) {
     url: server.url + SECRET,
     build: (url: string | null | undefined, env?: Readonly<Record<string, string>> | null | undefined) =>
       run(["build", path.join(out, "site"), "--prebuilt"], url, env),
+    check: () => run(["check", "--video", SHORT], null),
     export: (url: string | null | undefined, ...args: string[]) =>
       run(["export", path.join(out, "a.mp4"), "--video", SHORT, ...SIZE, ...args], url),
     speak: (url: string | null | undefined, ...args: string[]) => run(["speak", out, ...args], url),
@@ -252,6 +253,8 @@ test(
       "",
       ["index.html", "text.wav"],
     ]);
+    // One list, for the language of the phrase and for the voice.
+    expect(spoken.asked.filter((one) => one === LIST)).toHaveLength(1);
     expect(spoken.stdout).toMatch(
       /^<out>\/text\.wav {2}\d\.\d s {2}A bank owes deposits\.\n<out>\/index\.html\n1 new sentence, \$0\.0041\n$/,
     );
@@ -263,12 +266,13 @@ test(
       await made.speak(null, "--text", "..."),
     ];
     expect(wrong.map((ran) => said(ran)).join("\n")).toMatchInlineSnapshot(`
-      "error[voice-not-live]: this computer cannot speak acme/maeve: it is a voice of aula-cloud
-      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or give --narrator aula/george to use the voice of aula
+      "error[voice-not-live]: --narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server
+      fix: add --speech-server <url>, the URL of the speech server that has acme/maeve, or give --narrator aula/george or aula/dora-pt or aula/jorge
+           For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
       exit 1
 
-      error[voice-not-on-server]: the speech server has no voice acme/nobody that speaks en
-      fix: give one of these voices: aula/george, acme/maeve
+      error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
+      fix: give one of these voices: aula/george, aula/dora-pt, aula/jorge, acme/maeve
       exit 1
 
       error[voice-language]: --text is one phrase in one language, but aula/george speaks en and aula/dora-pt speaks pt-BR
@@ -396,7 +400,7 @@ test("export gives the video the voice of --narrator", { tags: ["program"], time
   await using made = await speaking("aula/george");
   const refused = await made.export(null, "--narrator", SERVER_VOICE);
   expect(said(refused)).toContain(
-    "error[voice-not-live]: this computer cannot speak acme/maeve: it is a voice of aula-cloud\n",
+    'error[voice-not-live]: --narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server\n',
   );
   const done = await made.export(made.url, "--narrator", SERVER_VOICE);
   expect([done.code, done.stderr]).toEqual([0, ""]);
@@ -405,10 +409,130 @@ test("export gives the video the voice of --narrator", { tags: ["program"], time
   const unknown = await made.export(made.url, "--narrator", "acme/nobody");
   expect([unknown.code, unknown.stderr]).toEqual([
     1,
-    `error[voice-not-on-server]: the video one-frame-streak has the voice acme/nobody, but the speech server does not have it
-fix: give one of these voices: aula/george, acme/maeve\n`,
+    `error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
+fix: give a voice that speaks en: aula/george, acme/maeve\n`,
   ]);
 });
+
+test(
+  "each command gives the reason of each voice that cannot speak, with its place and the voices that can",
+  { tags: ["program"], timeout: 30_000 },
+  async () => {
+    await using made = await speaking("aula/george");
+    const list = JSON.parse(made.server.voices);
+    const [maeve] = list.voices;
+    list.voices.push({ ...maeve, id: "acme/lia", locale: "pt-BR" }, { ...maeve, id: "aula/george" });
+    made.server.voices = JSON.stringify(list);
+    const names = async (narrator: string, ...prebuiltVoices: string[]) => {
+      const narration = { narrator, prebuiltVoices };
+      await fs.writeFile(made.at("project/theme.ts"), `export default ${JSON.stringify({ narration })};\n`);
+    };
+    const texts: string[] = [];
+    const tells = (name: string, { stdout, stderr }: { stdout: string; stderr: string }) =>
+      texts.push(`# ${name}\n${stdout}${stderr}`);
+    const inCloud = async (name: string, silent: boolean) => {
+      const built = await buildCloud(made.server, { cwd: made.at("project"), out: made.at("built"), silent });
+      if (built.json?.result !== "failed") throw new Error(`the build did not fail: ${built.stdout}${built.stderr}`);
+      const lines = built.json.errors.map(
+        ({ file, line, rule, message, fix }) => `${file}:${line} ${rule}: ${message}\n  fix: ${fix}\n`,
+      );
+      texts.push(`# ${name}\n${lines.join("")}`);
+    };
+
+    // The check needs no speech server.
+    await names("emma", "aula/nobody", "aula/dora-pt", "acme/lia");
+    tells("check", await made.check());
+    await names("acme/maeve", "acme/maeve", "acme/lia", "aula/george");
+    tells("build", await made.build(null));
+    tells("export", await made.export(null));
+    tells("speak", await made.speak(null, "--video", SHORT));
+    await inCloud("build-cloud", true);
+    await names("acme/lia", "acme/lia", "acme/nobody", "acme/maeve");
+    tells("build, with a server", await made.build(made.url));
+    tells("export, with a server", await made.export(made.url));
+    tells("speak, with a server", await made.speak(made.url, "--video", SHORT));
+    await inCloud("build-cloud, with a server", false);
+    // The option names the voices, and not the project.
+    const options = ["--narrator", "acme/lia", "--narrator", "acme/nobody"];
+    tells("speak --narrator", await made.speak(made.url, "--video", SHORT, ...options));
+    tells("export --narrator", await made.export(made.url, ...options.slice(0, 2)));
+    expect(texts.join("\n")).toMatchInlineSnapshot(`
+      "# check
+      aula.json
+        1:142 error[narrator-not-prebuilt]: theme.narration.prebuiltVoices must include "emma"
+              fix: include the initial narrator or omit prebuiltVoices
+        1:142 error[voice-unknown]: theme.narration.narrator: "emma" is not the id of a voice: an id is <family>/<speaker>
+              fix: give a voice that speaks en: aula/george, or a voice of a speech server
+        1:142 error[voice-unknown]: theme.narration.prebuiltVoices: aula has no voice "aula/nobody"
+        1:142 error[voice-language]: theme.narration.prebuiltVoices: "aula/dora-pt" speaks pt-BR, and the project is in en
+      one-frame-streak: 4 errors, 0 warnings, 0 notes
+      project: 1 video, 4 errors, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one-frame-streak
+
+      # build
+      aula.json
+        1:142 error[voice-not-live]: theme.narration.narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/maeve, or give aula/george in theme.narration
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
+        1:142 error[voice-not-live]: theme.narration.prebuiltVoices: "acme/lia" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/lia, or give aula/george in theme.narration
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
+
+      # export
+      aula.json
+        1:142 error[voice-not-live]: theme.narration.narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/maeve, or give --narrator aula/george
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
+
+      # speak
+      aula.json
+        1:142 error[voice-not-live]: theme.narration.narrator: "acme/maeve" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/maeve, or give --narrator aula/george
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
+
+      # build-cloud
+      aula.json:1 voice-not-live: theme.narration.narrator: "acme/maeve" is not a voice of aula, and this aula-cloud install has no speech server
+        fix: give aula/george, or ask the person who runs the install to add the server of the voice to speechServers
+      aula.json:1 voice-not-live: theme.narration.prebuiltVoices: "acme/lia" is not a voice of aula, and this aula-cloud install has no speech server
+        fix: give aula/george, or ask the person who runs the install to add the server of the voice to speechServers
+
+      # build, with a server
+      project: 1 video, 0 errors, 0 warnings, 0 notes
+      aula.json
+        1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+              fix: give a voice that speaks en: aula/george, acme/maeve
+        1:142 error[voice-not-on-server]: theme.narration.prebuiltVoices: the server of --speech-server does not have the voice "acme/nobody"
+
+      # export, with a server
+      project: 1 video, 0 errors, 0 warnings, 0 notes
+      aula.json
+        1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+              fix: give a voice that speaks en: aula/george, acme/maeve
+
+      # speak, with a server
+      aula.json
+        1:142 error[voice-language]: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+              fix: give a voice that speaks en: aula/george, acme/maeve
+
+      # build-cloud, with a server
+      aula.json:1 voice-language: theme.narration.narrator: "acme/lia" speaks pt-BR, and the project is in en
+        fix: give a voice that speaks en: aula/george, acme/maeve
+      aula.json:1 voice-not-on-server: theme.narration.prebuiltVoices: this aula-cloud install does not have the voice "acme/nobody"
+        fix: give a voice that speaks en: aula/george, acme/maeve
+
+      # speak --narrator
+      error[voice-language]: --narrator: "acme/lia" speaks pt-BR, and the project is in en
+      fix: give a voice that speaks en: aula/george, acme/maeve
+      error[voice-not-on-server]: --narrator: the server of --speech-server does not have the voice "acme/nobody"
+
+      # export --narrator
+      project: 1 video, 0 errors, 0 warnings, 0 notes
+      error[voice-language]: --narrator: "acme/lia" speaks pt-BR, and the project is in en
+      fix: give a voice that speaks en: aula/george, acme/maeve
+      "
+    `);
+  },
+);
 
 test(
   "the requests that run at an error end, and their sentences are kept",

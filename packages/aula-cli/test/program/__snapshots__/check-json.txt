@@ -364,14 +364,14 @@
       "localId": "voice-language",
       "severity": "error",
       "code": "voice-language",
-      "message": "theme.narration.narrator: \"aula/dora-pt\" cannot speak a en video",
+      "message": "theme.narration.narrator: \"aula/dora-pt\" speaks pt-BR, and the project is in en",
       "location": {
         "file": "aula.json",
         "line": 87,
         "col": 20
       },
       "stack": [],
-      "hint": "give a voice of en, for example aula/george",
+      "hint": "give a voice that speaks en: aula/george, or a voice of a speech server",
       "related": []
     },
     {

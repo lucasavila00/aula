@@ -602,7 +602,7 @@ impl Checking {
         };
         let mut known = match speech {
             Speech::Stored { voices, .. } => voices.clone(),
-            Speech::Browser => aula_voices::voices_of_run(language, vec![]),
+            Speech::Browser => aula_voices::own_voices().collect(),
         };
         known.retain(|one| voices.contains(&one.voice.id));
         let music = music.map(|SnapshotMusic { track, seed }| {

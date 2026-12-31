@@ -7,15 +7,19 @@
 use std::cell::Cell;
 use std::sync::Arc;
 
+use aula_check::steps::ListedVideo;
 use aula_diagnostic::Diagnostic;
 use cached_dag::both;
 use tokio::sync::oneshot;
 
 use super::saving::{ChapterTexts, Folder, SavedVideo, Saving, Speech};
-use super::{Checking, ProjectChecked, Scope, Selected, Written, tell};
+use super::speaking::unspoken;
+use super::voices::{Asked, need_server, of_option, of_video, voices_of};
+use super::{Checking, ProjectChecked, Scope, Written, tell};
 use crate::chapters::Failed;
 use crate::command::{Command, CommandName};
 use crate::outside::First;
+use crate::speech_server::SpeechServer;
 
 /// Why a command has no saved video.
 pub(super) enum NotSaved {
@@ -113,17 +117,17 @@ impl Progress {
 }
 
 impl Checking {
-    /// Refuses a voice that this computer does not speak.
-    fn all_live(&self, command: &Command, selected: &Selected) -> Result<(), NotSaved> {
-        let live = aula_voices::default_voice(self.project.declared.json.language);
-        let more = match command.name {
-            CommandName::Export => format!(", or add --narrator {live} to use the voice of aula"),
-            _ => String::new(),
-        };
-        let not_live =
-            selected.videos.iter().filter_map(|video| aula_voices::not_live(video.voices(), &more));
-        let not_live: Vec<_> = not_live.collect();
-        if not_live.is_empty() { Ok(()) } else { Err(NotSaved::Refused(not_live)) }
+    /// The voices of `command`: those of `--narrator`, or else those of each of `videos`.
+    fn asked(&self, command: &Command, videos: &[ListedVideo]) -> Result<Vec<Asked>, Failed> {
+        let given = of_option(command);
+        if !given.is_empty() {
+            return Ok(given);
+        }
+        let mut asked = Vec::new();
+        for listed in videos {
+            asked.extend(of_video(listed, &self.place_of(listed)?));
+        }
+        Ok(asked)
     }
 
     /// Checks the videos of `command`, and saves them into the folder that `folder` makes. An error of the save is the error of
@@ -133,16 +137,22 @@ impl Checking {
         command: &Command,
         folder: impl AsyncFn() -> Result<Folder, Failed>,
     ) -> Result<(ProjectChecked, Vec<SavedVideo>), NotSaved> {
-        let server = self.speaker.server(command).await?;
+        let server = SpeechServer::of(command, &self.first).await?;
         let mut selected = self.select().await.map_err(refused)?;
         if command.name == CommandName::Export {
             self.one_voice(command, &mut selected).map_err(refused)?;
         }
         let prebuilt = command.prebuilt || command.name != CommandName::Build;
-        if command.name != CommandName::BuildCloud && prebuilt && server.is_none() {
-            self.all_live(command, &selected)?;
-        }
         let videos = selected.videos.clone();
+        let language = self.project.declared.json.language;
+        let asked = if prebuilt { self.asked(command, &videos)? } else { vec![] };
+        let voices =
+            async || voices_of(&asked, Some(language), server.as_ref(), command.name).await;
+        // The person adds the option, and then starts the command again. The author of a build in aula-cloud cannot, so the
+        // errors of the check come first there.
+        if command.name != CommandName::BuildCloud && server.is_none() && need_server(&asked) {
+            voices().await.map_err(refused)?;
+        }
         let chapters = videos.iter().map(|video| {
             let voices = if prebuilt { video.voices().len() } else { 1 };
             self.project.video(&video.local_id).map(|of| (of.chapters.len() + 1) * voices)
@@ -167,7 +177,7 @@ impl Checking {
             let folder = Arc::new(folder().await?);
             let speech = match prebuilt {
                 true => {
-                    let voices = self.prebuilt_voices(&videos, server.as_ref()).await?;
+                    let voices = voices().await.map_err(unspoken)?;
                     let (cache, server) = (Arc::clone(&self.speaker.cache), server.clone());
                     Speech::Stored { cache, voices, server }
                 }

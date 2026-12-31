@@ -65,11 +65,13 @@ interface Narration {
 
 | Where the video plays | What it can name | What happens to another choice |
 | --- | --- | --- |
-| aula-cloud | The cloud voices. | The build of the install gives `voice-not-on-server`. |
+| aula-cloud | The live voice of the language, and the voices of its speech servers. | The error `voice-not-on-server` of the build. In an install with no speech server, it is `voice-not-live`. |
 | `aula export`, `aula speak`, `aula build --prebuilt` | The live voice of the language. | The error `voice-not-live`. |
 | `aula export`, `aula speak`, `aula build --prebuilt`, with `--speech-server <url>` | The live voice of the language, and the voices of [the speech server](speech-server.md). | The error `voice-not-on-server`. |
 | `aula build` | The live voice of the language, and each voice that is not of aula. | None: the browser speaks with the live voice. |
 
-An id of the family `aula` that is not in the catalogue, and an id with another form than `<family>/<speaker>`, are the error `voice-unknown`. A voice of aula in another language is the error `voice-language`. `aula check` needs no speech server: it gives no finding for a voice of another family.
+An id of the family `aula` that is not in the catalogue, and an id with another form than `<family>/<speaker>`, are the error `voice-unknown`. A voice in another language is the error `voice-language`. `aula check` needs no speech server: it gives no finding for a voice of another family, and the command that speaks the voice does.
+
+Each voice that cannot speak has one of these errors, which are the values of `Why` in `crates/aula-runtime/src/checking/voices.rs`. The error names the voice, the option or the field of the theme that has it, and the voices that can speak. For a voice of a theme, it also has the file and the line of the video in `aula.json`.
 
 The voices that a player offers depend on its mode: [ADR 64](../adr/64-a-player-is-dynamic-or-prebuilt.md).

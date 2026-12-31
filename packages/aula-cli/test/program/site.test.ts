@@ -303,12 +303,16 @@ test(
       fix: give an output folder that is outside the project folder
       exit 1
 
-      error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>
+      aula.json
+        1:230 error[voice-not-live]: theme.narration.narrator: "acme/hugh" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/hugh, or give aula/george in theme.narration
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
       exit 1
 
-      error[voice-not-live]: this computer cannot speak acme/hugh: it is a voice of aula-cloud
-      fix: make a narration URL with the MCP tool make_narration_url of aula-cloud and add --speech-server <url>, or add --narrator aula/george to use the voice of aula
+      aula.json
+        1:230 error[voice-not-live]: theme.narration.narrator: "acme/hugh" is not a voice of aula, and the command has no --speech-server
+              fix: add --speech-server <url>, the URL of the speech server that has acme/hugh, or give --narrator aula/george
+                   For a voice of aula-cloud, its MCP tool make_narration_url gives this URL
       exit 1
 
       project: 1 video, 0 errors, 0 warnings, 0 notes
