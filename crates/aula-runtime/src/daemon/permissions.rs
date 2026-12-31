@@ -5,7 +5,7 @@ use std::iter;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::{Env, Files, Folders, MayFetch, asset_cache, cdn_files};
+use crate::{Env, Files, Folders, MayFetch, cdn_files};
 
 /// The command gets only these files and addresses. Without them, it has the disk and all addresses.
 pub struct Permissions {
@@ -31,8 +31,7 @@ impl Permissions {
     ///
     /// A folder is not there.
     pub fn own_files(env: &Env, out: Option<&Path>) -> io::Result<Arc<dyn Files>> {
-        let cache = asset_cache(&env.home, &env.variables);
-        Ok(Arc::new(Folders::open(iter::once(&*cache).chain(out))?))
+        Ok(Arc::new(Folders::open(iter::once(&*env.cache).chain(out))?))
     }
 
     /// The addresses that the code reaches.

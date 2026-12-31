@@ -76,10 +76,8 @@ fn npm_is_asked_one_time_and_the_next_command_says_it() {
         let folders = Folders::open([&folder, &out]).expect("the folders open");
         let (mut host, output) = support::host(folders);
         host.cwd = folder.to_string_lossy().into_owned();
-        host.variables.extend([
-            ("HTTPS_PROXY".to_owned(), proxy.clone()),
-            ("NODE_EXTRA_CA_CERTS".to_owned(), own.to_string_lossy().into_owned()),
-        ]);
+        host.variables.insert("HTTPS_PROXY".to_owned(), proxy.clone());
+        host.extra_certificates = Some(own.clone());
         let mut command = Command::new(name);
         if name == CommandName::BuildCloud {
             command.positional.push(out.to_string_lossy().into_owned());

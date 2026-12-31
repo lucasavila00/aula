@@ -107,10 +107,6 @@ pub fn command_list() -> String {
         "Run `aula <command> --help` for the arguments and the options of a command.".to_owned(),
         "Run `aula --version` for the version.".to_owned(),
     ]);
-    lines.extend(wrap(
-        "aula keeps one process open in the background, so the next command starts faster. Run `aula daemon status` to see it, and `aula daemon stop` to end it.",
-        WIDTH,
-    ));
     lines.push(EXIT.to_owned());
     lines.join("\n")
 }

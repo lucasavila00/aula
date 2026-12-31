@@ -367,7 +367,7 @@ pub const COMMANDS: &[CommandRow] = &[
         options: &[],
         repeated: &[],
         required: &[],
-        summary: "The background process that all commands share.",
+        summary: "The background process that all commands share: with it, the next command starts faster.",
         description: "aula keeps one process open in the background, so the next command starts faster. It ends 10 minutes after the last command. status prints its build, its process id, the path of its log and the commands that run in it, and exits with 1 when no process runs. stop ends it and the commands that run in it. This command needs no project.",
     },
 ];

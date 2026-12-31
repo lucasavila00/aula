@@ -31,6 +31,7 @@ mod place;
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
+use std::path::PathBuf;
 
 use crate::command::Command;
 use serde::{Deserialize, Serialize};
@@ -50,7 +51,7 @@ pub enum Request {
     Stop,
 }
 
-/// A command, with all that a process of its own would have.
+/// A command, with all that a process of its own would have. Each path is absolute: the daemon has another current folder.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Run {
     /// What it runs.
@@ -60,10 +61,14 @@ pub struct Run {
     pub args: Vec<String>,
     /// The current folder, an absolute path.
     pub cwd: String,
-    /// The home folder.
-    pub home: String,
     /// The folder of the temporary files.
     pub temp: String,
+    /// The asset cache.
+    pub cache: PathBuf,
+    /// The file with the settings of the computer.
+    pub config: PathBuf,
+    /// A PEM file with more trusted certificates.
+    pub extra_certificates: Option<PathBuf>,
     /// Whether the stderr of the client is a terminal.
     pub terminal: bool,
     /// The environment variables of the client.

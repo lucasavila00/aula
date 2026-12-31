@@ -20,7 +20,7 @@ use crate::limits::LOOK;
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
-use crate::{Files, Host, lock};
+use crate::{Env, Files, Host, lock};
 
 /// A promise that is not settled.
 type Promise = v8::Global<v8::PromiseResolver>;
@@ -336,14 +336,14 @@ pub fn start<F: Future<Output = ()> + Send + 'static>(
     }
 }
 
-/// The client of a run, with the proxies of its variables and the certificates of `NODE_EXTRA_CA_CERTS`. It
+/// The client of a run, with the proxies of its variables and its `Env::extra_certificates`. It
 /// warns about a file that it cannot use, and goes on.
 pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
     let mut extra = RootCertStore::empty();
-    let variables = host.env().variables;
-    let path = variables.get("NODE_EXTRA_CA_CERTS").filter(|path| !path.is_empty());
-    if let Some(path) = path {
-        match certificates(files, path) {
+    let Env { variables, extra_certificates, .. } = host.env();
+    if let Some(path) = extra_certificates {
+        let path = path.to_string_lossy();
+        match certificates(files, &path) {
             Ok(found) => extra = found,
             Err(why) => {
                 let warning =

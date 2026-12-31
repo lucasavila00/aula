@@ -2,6 +2,7 @@
 //! small one: the code on stdin has only the name of a function of it. A test
 //! waits for a message, for a line of the log, for the end of a file or for the end of the daemon.
 
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::num::NonZeroU32;
 use std::os::unix::fs::symlink;
@@ -140,15 +141,12 @@ impl Served {
             command: Command { positional, ..Command::new(CommandName::Draw) },
             args: vec![name.to_owned()],
             cwd: self.folder.to_string_lossy().into_owned(),
-            home: "/home/a".to_owned(),
             temp: "/tmp".to_owned(),
+            cache: self.folder.join("cache"),
+            config: self.folder.join("config.jsonc"),
+            extra_certificates: None,
             terminal: false,
-            variables: [("AULA_CACHE", "cache"), ("XDG_CONFIG_HOME", "config")]
-                .map(|(name, folder)| {
-                    let folder = self.folder.join(folder);
-                    (name.to_owned(), folder.to_string_lossy().into_owned())
-                })
-                .into(),
+            variables: BTreeMap::new(),
             umask: 0o022,
             stdin: Some(format!("export default '{name}';")),
             sandbox: false,
@@ -274,7 +272,7 @@ fn it_cleans_the_asset_cache_of_a_command() {
     };
     let limit =
         "{ \"cache\": { \"speech\": { \"maxGigabytes\": 1, \"unusedDays\": 35 } } } // for all";
-    write("config/aula/config.jsonc", limit);
+    write("config.jsonc", limit);
     let files = [
         "cache/cdn/a",
         "cache/aula-speech/a",

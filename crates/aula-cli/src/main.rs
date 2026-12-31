@@ -116,14 +116,13 @@
 
 mod client;
 mod daemon;
+mod environment;
 mod install;
 mod release;
 mod sandbox;
 
-use std::collections::BTreeMap;
 use std::error::Error;
-use std::ffi::OsString;
-use std::io::{self, ErrorKind, IsTerminal, Write};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::channel;
@@ -135,13 +134,13 @@ use aula_diagnostic::report;
 use aula_runtime::command::{Command, CommandName, Isolation, Line};
 use aula_runtime::daemon::{Config, Limits, until_over};
 use aula_runtime::{
-    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, asset_cache, export_cloud,
-    write_player,
+    Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, export_cloud, write_player,
 };
 use cached_dag::machine;
 use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
+use environment::environment;
 use release::{PLAYER, Release, SOUNDS};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
@@ -155,12 +154,6 @@ const LOW_PRIORITY: i32 = 10;
 
 /// The most time of a step of the code. A step takes some seconds: one that takes a minute has a loop with no end.
 const STEP: Duration = Duration::from_secs(60);
-
-/// The environment variables of the person.
-fn variables() -> BTreeMap<String, String> {
-    let text = |text: OsString| text.to_string_lossy().into_owned();
-    env::vars_os().map(|(name, value)| (text(name), text(value))).collect()
-}
 
 /// The code of a video gets the same time and the same language on each computer. V8 reads them from the environment of
 /// the process. The message of a command has the variables of the person, which `ffmpeg` and `host.env` get.
@@ -180,20 +173,6 @@ fn lower_priority() -> io::Result<()> {
     Ok(())
 }
 
-fn environment() -> io::Result<Env> {
-    let text = |path: &Path| path.to_string_lossy().into_owned();
-    let home = env::home_dir()
-        .ok_or_else(|| io::Error::new(ErrorKind::NotFound, "the person has no home folder"))?;
-    Ok(Env {
-        cwd: text(&env::current_dir()?),
-        home: text(&home),
-        temp: text(&env::temp_dir()),
-        terminal: io::stderr().is_terminal(),
-        variables: variables(),
-        cloud: None,
-    })
-}
-
 /// Writes `text` now. A closed pipe (`aula preview … | head -1`) does not stop the work: the command
 /// writes its files, and its later output goes nowhere.
 fn print(mut to: impl Write, text: &str) -> io::Result<()> {
@@ -210,9 +189,8 @@ struct Terminal {
 }
 
 impl Terminal {
-    fn new() -> io::Result<Self> {
-        let files = Arc::new(Release(Arc::new(Disk::default())));
-        Ok(Self { env: environment()?, files })
+    fn new(env: Env) -> Self {
+        Self { env, files: Arc::new(Release(Arc::new(Disk::default()))) }
     }
 }
 
@@ -278,9 +256,9 @@ fn player(command: &Command) -> Result<i32, Box<dyn Error>> {
 }
 
 /// Runs `aula music`: the exit code.
-fn music(command: &Command) -> Result<i32, Box<dyn Error>> {
+fn music(command: &Command, env: Env) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
-    let mut host = Terminal::new()?;
+    let mut host = Terminal::new(env);
     match aula_runtime::music(&mut host, Path::new(SOUNDS), command) {
         Ok(text) => {
             print(io::stdout().lock(), &format!("{text}\n"))?;
@@ -295,9 +273,9 @@ fn music(command: &Command) -> Result<i32, Box<dyn Error>> {
 
 /// Runs `aula export-cloud`: the exit code. A server reads its progress on stdout. The process ends when it uses more than
 /// `max_memory` with its `ffmpeg`.
-fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Error>> {
+fn export_of_cloud(command: &Command, env: Env, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     lower_priority()?;
-    let Env { cwd, temp, home, variables, .. } = environment()?;
+    let Env { cwd, temp, cache, .. } = env;
     let to_stdout: fn(&str) = |text| {
         // A closed output does not stop the work.
         let _ = print(io::stdout().lock(), text);
@@ -311,7 +289,6 @@ fn export_of_cloud(command: &Command, max_memory: u64) -> Result<i32, Box<dyn Er
     });
     let files = Arc::new(Disk::default());
     let kept = Arc::new(Kept::new(machine::cores()?, machine::memory_within(max_memory)));
-    let cache = asset_cache(&home, &variables);
     let build_id = aula_runtime::daemon::contract::build_id(&daemon::program()?)?;
     let with = ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print: to_stdout };
     let made = export_cloud(command, &with);
@@ -334,7 +311,7 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         }
         ["--host", name] => {
             let given = serde_json::from_reader(io::stdin().lock())?;
-            println!("{}", aula_runtime::host_call(Terminal::new()?, name, given)?);
+            println!("{}", aula_runtime::host_call(Terminal::new(environment()?), name, given)?);
             return Ok(0);
         }
         ["daemon", "run", "--once"] => return daemon::once(),
@@ -358,17 +335,17 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         }
         Line::Run(command) => *command,
     };
-    let home = env::home_dir().unwrap_or_default();
-    let config = Config::read(&Config::path(&home.to_string_lossy(), &variables()))?;
+    let env = environment()?;
+    let config = Config::read(&env.config)?;
     match command.name {
         CommandName::Daemon if command.positional == ["stop"] => daemon::stop(),
         CommandName::Daemon => daemon::status(),
         CommandName::Install => install(&command),
-        CommandName::Music => music(&command),
+        CommandName::Music => music(&command, env),
         CommandName::Player => player(&command),
-        CommandName::ExportCloud => export_of_cloud(&command, config.max_memory()),
+        CommandName::ExportCloud => export_of_cloud(&command, env, config.max_memory()),
         // A server runs the code of other people: no option changes this.
-        CommandName::BuildCloud => sandbox::run(command, args, &config),
+        CommandName::BuildCloud => sandbox::run(command, args, &config, env),
         CommandName::Check
         | CommandName::Timeline
         | CommandName::Preview
@@ -377,11 +354,11 @@ fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
         | CommandName::Export
         | CommandName::Build => match command.isolation.unwrap_or(Isolation::None) {
             Isolation::None => {
-                let daemon = SharedDaemon::new(config.max_memory())?;
-                client::run(command, args, &config, &daemon)
+                let daemon = SharedDaemon::new(&env, config.max_memory())?;
+                client::run(command, args, &config, env, &daemon)
             }
-            Isolation::Process => client::run(command, args, &config, &OwnDaemon),
-            Isolation::Sandbox => sandbox::run(command, args, &config),
+            Isolation::Process => client::run(command, args, &config, env, &OwnDaemon),
+            Isolation::Sandbox => sandbox::run(command, args, &config, env),
         },
     }
 }

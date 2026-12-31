@@ -37,8 +37,10 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
     let out = out.map(PathBuf::from);
     let env = Env {
         cwd: run.cwd,
-        home: run.home,
         temp: run.temp,
+        cache: run.cache,
+        config: run.config,
+        extra_certificates: run.extra_certificates,
         terminal: run.terminal,
         variables: run.variables,
         cloud: run.command.cloud,

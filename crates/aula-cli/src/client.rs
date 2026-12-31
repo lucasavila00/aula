@@ -5,7 +5,7 @@ use std::error::Error;
 use std::io::{self, ErrorKind, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::Child;
-use std::{env, fs, process};
+use std::{fs, process};
 
 use aula_runtime::Env;
 use aula_runtime::command::{Command, CommandName};
@@ -14,7 +14,8 @@ use aula_runtime::daemon::contract::{Answer, Place, Request, Run, Stream, build_
 use rustix::fs::Mode;
 use rustix::process::umask;
 
-use crate::{daemon, environment, print, variables};
+use crate::environment::socket_folder;
+use crate::{daemon, print};
 
 /// The fix of a background process that does not start.
 const OWN_PROCESS: &str = "add --isolation process to the command. It then runs in a process of its own, and starts slower.";
@@ -49,15 +50,16 @@ pub enum Failed {
     OtherSystem,
 }
 
-/// Runs `command` in `runner`, and prints its output: the exit code. The person wrote it as `args`. `config`
-/// has the settings of the computer.
+/// Runs `command` in `runner`, and prints its output: the exit code. The person wrote it as `args`. `config` has the
+/// settings of the computer, and `env` is the environment of this process.
 pub fn run(
     command: Command,
     args: Vec<String>,
     config: &Config,
+    env: Env,
     runner: &dyn Runner,
 ) -> Result<i32, Box<dyn Error>> {
-    let request = Request::Run(Box::new(message(command, args, config, environment()?)?));
+    let request = Request::Run(Box::new(message(command, args, config, env)?));
     let mut failed = Failed::NotStarted;
     // The second time: the first process was at its end, and ran nothing.
     for _ in 0..2 {
@@ -88,8 +90,10 @@ pub fn message(command: Command, args: Vec<String>, config: &Config, env: Env) -
         command,
         args: shown(args),
         cwd: env.cwd,
-        home: env.home,
         temp: env.temp,
+        cache: env.cache,
+        config: env.config,
+        extra_certificates: env.extra_certificates,
         terminal: env.terminal,
         variables: env.variables,
         umask: own_umask(),
@@ -165,9 +169,9 @@ pub struct SharedDaemon {
 }
 
 impl SharedDaemon {
-    pub fn new(max_memory: u64) -> Result<Self, Box<dyn Error>> {
+    pub fn new(env: &Env, max_memory: u64) -> Result<Self, Box<dyn Error>> {
         let program = daemon::program()?;
-        let place = Place::of(&variables(), &env::temp_dir(), &build_id(&program)?)?;
+        let place = Place::of(&socket_folder(env), &build_id(&program)?)?;
         Ok(Self { program, place, max_memory })
     }
 

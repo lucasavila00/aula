@@ -131,6 +131,15 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
   expect(inside).toMatchObject({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
 });
 
+// The error is one of the sandbox: another level takes such a cache.
+test("build-cloud is in the sandbox with no option", LIMITS, async () => {
+  await using made = await sandboxFolder();
+  const args = ["build-cloud", made.at("site"), "--language", "en", "--cloud", "http://127.0.0.1:9"];
+  const env = { ...NO_PROGRAMS, AULA_CACHE: path.join(made.cwd, "cache") };
+  const { code, stderr } = await aula(args, { cwd: made.cwd, out: made.at("out"), input: "", env });
+  expect({ code, stderr }).toEqual({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
+});
+
 test("export needs ffmpeg, which the sandbox does not start", LIMITS, async () => {
   await using made = await sandboxFolder();
   const { code, stderr } = await made.run(
