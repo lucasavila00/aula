@@ -5,7 +5,7 @@
 //! 2. The transformer reads the characters. Each character gives some slots, and each slot gives one
 //!    symbol or nothing. The phonemes are the symbols in order, with no repeats (CTC).
 //! 3. A word with two or more pronunciations gets the most probable one of the list of the model
-//!    file. A word in the inline form `[word](/phonemes/)` gets its phonemes: the model still reads
+//!    file. A word whose phonemes the caller gives ([`Given`]) has them: the model still reads
 //!    the letters of the written word, so the words around it keep their context. A space of the text
 //!    beside it is always in the phonemes.
 //! 4. The slots also say which word of the text each phoneme comes from ([`Reading::words`]): a voice can have a model
@@ -26,7 +26,9 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
-use aula_spoken::{FINAL, Language, inline_form, is_short_word, readable, say_words};
+use aula_text_to_words::{
+    FINAL, Language, OPENING, Unclear, is_end_mark, is_short_word, text_to_words,
+};
 use fancy_regex::Regex;
 use serde_json::Value;
 
@@ -146,33 +148,45 @@ fn sentences(text: &str) -> Vec<&str> {
     out
 }
 
-/// The phonemes that the text gives for a word: its characters `[first, last)`, and the phonemes.
-type Given = (usize, usize, String);
+/// The phonemes of a word that the caller knows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Given {
+    /// The place of the word in the text, in bytes.
+    pub written: Range<usize>,
+    /// Its phonemes: the symbols of the model.
+    pub phonemes: String,
+}
+
+/// A word of a sentence with given phonemes: its characters `[first, last)`, and the phonemes.
+type Placed = (usize, usize, String);
+
+/// What the model reads of the letters of a given word: each character that no word has is a gap, and a part between
+/// two gaps with no letter goes out. `foo=bar` is "foo bar", and `__` is nothing.
+fn readable(word: &str) -> String {
+    let is_readable =
+        |c: char| c.is_alphabetic() || is_end_mark(c) || OPENING.contains(c) || "-–—'’".contains(c);
+    if word.chars().all(is_readable) {
+        return word.to_string();
+    }
+    let parts = word.split(|c| !is_readable(c)).filter(|part| part.contains(char::is_alphabetic));
+    parts.collect::<Vec<_>>().join(" ")
+}
 
 /// The sentences of `text`, as the model reads them: the characters of each one, and its words with
-/// given phonemes.
-fn cut(text: &str, language: Language) -> Vec<(Vec<char>, Vec<Given>)> {
+/// the phonemes of `given`, which is in the order of the text.
+fn cut(text: &str, given: &[Given], language: Language) -> Vec<(Vec<char>, Vec<Placed>)> {
     // The given words between marks, which stay on their word when the text changes around it.
     let mut marked = String::with_capacity(text.len());
-    let mut given = Vec::new();
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        if let Some((word, phonemes, length)) = inline_form(rest) {
-            let mut word = readable(word);
-            if word.is_empty() {
-                word.push_str(STAND_IN);
-            }
-            marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
-            given.push(phonemes.to_string());
-            rest = &rest[length..];
-        } else {
-            if c != OPEN && c != CLOSE {
-                marked.push(c);
-            }
-            rest = &rest[c.len_utf8()..];
-        }
+    let mut at = 0;
+    for Given { written, .. } in given {
+        marked.push_str(&text[at..written.start]);
+        let word = readable(&text[written.clone()]);
+        let word = if word.is_empty() { STAND_IN } else { &word };
+        marked.extend([OPEN].into_iter().chain(word.chars()).chain([CLOSE]));
+        at = written.end;
     }
-    let mut given = given.into_iter();
+    marked.push_str(&text[at..]);
+    let mut given = given.iter().map(|one| one.phonemes.clone());
     let mut text = clean(&marked);
     if language == Language::English {
         text = titles(&text);
@@ -208,18 +222,20 @@ fn marks(text: &str, language: Language) -> Reading {
     Reading { phonemes: marks, words, ..Reading::default() }
 }
 
-/// The texts that the model of `language` gets for the narration text `text`, with no lexicon: the
-/// spoken step, the marks and the cut into sentences. The training of aula-voice reads its texts
-/// here, so it has the same texts as the narrator.
-pub fn inputs(text: &str, language: Language) -> Vec<String> {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let mut said = say_words(&words, language, str::to_string, str::to_string);
-    said.retain(|word| !word.is_empty());
-    let said = said.join(" ");
+/// The texts that the model of `language` gets for `text`, with no lexicon: its words, with one way to write each mark,
+/// in sentences. The training of aula-voice reads its texts here, so it has the same texts as the narrator.
+///
+/// # Errors
+///
+/// The parts of the text that have no clear words.
+pub fn inputs(text: &str, language: Language) -> Result<Vec<String>, Vec<Unclear>> {
+    let said = text_to_words(text, language, &[])?;
+    let said = said.into_iter().map(|one| one.words).collect::<Vec<_>>().join(" ");
     if !has_words(&said) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    cut(&said, language).into_iter().map(|(chars, _)| chars.into_iter().collect()).collect()
+    let cut = cut(&said, &[], language).into_iter();
+    Ok(cut.map(|(chars, _)| chars.into_iter().collect()).collect())
 }
 
 /// A word with a choice of phonemes: its characters, and the pronunciations that it can have.
@@ -383,7 +399,7 @@ struct Model {
     tensors: Vec<Vec<f32>>,
     /// The reading of each sentence of the run: the checks, the clock and the voice read the same
     /// texts.
-    kept: Mutex<HashMap<(Vec<char>, Vec<Given>), Reading>>,
+    kept: Mutex<HashMap<(Vec<char>, Vec<Placed>), Reading>>,
 }
 
 impl NeuralG2p {
@@ -516,14 +532,14 @@ impl NeuralG2p {
         &self.model.symbols
     }
 
-    /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
-    /// `[word](/phonemes/)` has its phonemes. A text with no letter and no digit has only its marks.
-    pub fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
-        if !has_words(text) {
+    /// The phonemes of `text`, and its words whose phonemes can be wrong. A word of `given`, which is in the order of the
+    /// text, has the phonemes of it. A text with no letter, no digit and no given word has only its marks.
+    pub fn read(&mut self, text: &str, given: &[Given]) -> Result<Reading, TooLarge> {
+        if !has_words(text) && given.is_empty() {
             return Ok(marks(text, self.model.language));
         }
         let mut out = Reading::default();
-        for key in cut(text, self.model.language) {
+        for key in cut(text, given, self.model.language) {
             let kept = self.model.kept().get(&key).cloned();
             let reading = if let Some(kept) = kept {
                 kept
@@ -550,7 +566,7 @@ impl NeuralG2p {
 
     /// The reading of the characters of one sentence, with the given phonemes of some of its
     /// characters: `[first, last)` of each.
-    fn sentence(&mut self, chars: &[char], given: &[Given]) -> Result<Reading, TooLarge> {
+    fn sentence(&mut self, chars: &[char], given: &[Placed]) -> Result<Reading, TooLarge> {
         if chars.is_empty() {
             return Ok(Reading::default());
         }
@@ -632,7 +648,7 @@ impl NeuralG2p {
 }
 
 impl Model {
-    fn kept(&self) -> MutexGuard<'_, HashMap<(Vec<char>, Vec<Given>), Reading>> {
+    fn kept(&self) -> MutexGuard<'_, HashMap<(Vec<char>, Vec<Placed>), Reading>> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 

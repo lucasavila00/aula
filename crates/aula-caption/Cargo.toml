@@ -12,7 +12,7 @@ aula-contract.workspace = true
 aula-mobject.workspace = true
 aula-scene.workspace = true
 aula-script.workspace = true
-aula-spoken.workspace = true
+aula-text-to-words.workspace = true
 aula-timing.workspace = true
 
 [lints]

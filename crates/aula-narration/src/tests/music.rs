@@ -347,7 +347,7 @@ fn no_band_of_the_music_is_near_the_voice() {
     ];
     for (language, text) in texts {
         let model = Model::of(language);
-        let cues = cues(&model, "2", &[text]);
+        let cues = cues(&model, "3", &[text]);
         let speech = spoken(&model, &cues[1..]).swap_remove(0).samples;
         let dark = darker(&speech, 3.0);
         for (track, bed) in &beds {

@@ -1,5 +1,0 @@
-aula-spoken has code from this project:
-
-- num2words 0.5.14 (https://github.com/savoirfaireinternational/num2words), LGPL-2.1:
-  src/numbers.rs gives the same English number words; it is written from the observed
-  output, not translated from its code.

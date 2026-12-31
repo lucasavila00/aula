@@ -15,7 +15,7 @@
 //! | `ʁ`, `h`: the "r" of "rato" | `x` | Portuguese |
 //! | `ã` | `ɐ̃` | Portuguese |
 
-use aula_spoken::Language;
+use aula_text_to_words::Language;
 
 /// The symbols that the neural G2P of a language writes.
 struct Table {

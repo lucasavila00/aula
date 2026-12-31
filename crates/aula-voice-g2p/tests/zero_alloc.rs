@@ -5,7 +5,7 @@
 mod common;
 
 use aula_kernels::allocations::{Counting, measure};
-use aula_spoken::Language;
+use aula_text_to_words::Language;
 use aula_voice_g2p::neural::NeuralG2p;
 
 #[global_allocator]

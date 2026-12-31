@@ -321,10 +321,10 @@ test("the kinds refuse a wrong import", () => {
   expect(refused("crates/aula-cloud-rules", "crates/aula-cloud-store")).toBe("logic imports no app");
   expect(refused("crates/aula-contract", "crates/aula-cloud-rules")).toBe("aula imports nothing of aula-cloud");
   expect(refused("crates/aula-cloud-contract", "crates/aula-contract")).toBeNull();
-  expect(refused("crates/aula-spoken", "crates/aula-timing")).toBe("a library imports only libraries");
-  expect(refused("crates/aula-spoken", "fixtures")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-text-to-words", "crates/aula-timing")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-text-to-words", "fixtures")).toBe("a library imports only libraries");
   expect(refused("crates/aula-timing", "crates/aula-cloud-store")).toBe("aula imports nothing of aula-cloud");
-  expect(refused("crates/aula-narration", "crates/aula-spoken")).toBeNull();
+  expect(refused("crates/aula-narration", "crates/aula-text-to-words")).toBeNull();
   expect(refused("packages/aula-engine", "packages/aula-ui")).toBe("logic imports no app");
 });
 

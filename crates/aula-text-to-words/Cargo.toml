@@ -1,0 +1,15 @@
+[package]
+name = "aula-text-to-words"
+description = "Writes the numbers, signs and abbreviations of a text as the words that a person says."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+regex-lite = "0.1"
+unicode-normalization = "0.1"
+
+[lints]
+workspace = true

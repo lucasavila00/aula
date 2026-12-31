@@ -11,7 +11,7 @@
 # aula-voices (the voices of aula, the files of each, and the model that reads the text of each language),
 # aula-site (the paths of a site: its pages, its bundle and its hosted files).
 # aula-contract (the contract between aula and a host of its videos, in Rust and in TypeScript),
-# aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-spoken
+# aula-kernels (the shared float kernels of the narrator and the neural G2P), aula-text-to-words
 # (the text as a person says it: numbers and signs as words), aula-voice-g2p (text -> phonemes), aula-voice-tts (the narrator's inference engine: tokens -> audio),
 # aula-browser-voice (that engine as a small core wasm module for a web page: packages/aula-voice),
 # aula-engine (the engine component), aula-runtime (the aula commands: their command line, V8, the native code, and the background process that runs them),
@@ -49,7 +49,7 @@ aula-cloud-store = { path = "crates/aula-cloud-store" }
 aula-contract = { path = "crates/aula-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }
-aula-spoken = { path = "crates/aula-spoken" }
+aula-text-to-words = { path = "crates/aula-text-to-words" }
 aula-sound = { path = "crates/aula-sound" }
 aula-stage = { path = "crates/aula-stage" }
 aula-timing = { path = "crates/aula-timing" }
@@ -156,7 +156,7 @@ opt-level = 3
 # The G2P parity tests tag and read about 500 texts.
 [profile.dev.package.aula-voice-g2p]
 opt-level = 1
-[profile.dev.package.aula-spoken]
+[profile.dev.package.aula-text-to-words]
 opt-level = 1
 # The scene tests run whole moves frame by frame: aula-scene's morph_memory test morphs 301
 # lines into a polyline of 600 points for 6 and 12 s at 60 frames a second. Unoptimized, it took

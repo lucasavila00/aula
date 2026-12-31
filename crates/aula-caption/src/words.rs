@@ -7,7 +7,7 @@ use std::rc::Rc;
 use aula_mobject::fonts::Chosen;
 use aula_mobject::path::Path;
 use aula_mobject::text::{glyphs, text_width};
-use aula_spoken::{CLAUSE, without_closing};
+use aula_text_to_words::{CLAUSE, without_closing};
 
 /// The units of one em of the shaped data. The house font has 1000 units in an em, and the handles
 /// of its curves are at thirds of them, so each of its numbers is whole.

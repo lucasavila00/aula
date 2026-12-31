@@ -16,7 +16,7 @@ use std::rc::Rc;
 
 use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::house_normal;
-use aula_spoken::without_closing;
+use aula_text_to_words::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, Time, Video, VideoChapter, video};

@@ -7,7 +7,7 @@
 //! A number is not an abbreviation: "9.5%. npm" is a cut. "No." before a number is not a cut ("No. 5").
 //! The split uses only the text of the cue, so it is the same for each voice.
 
-use aula_spoken::{FINAL, is_short_word, without_closing};
+use aula_text_to_words::{FINAL, is_short_word, without_closing};
 
 /// True when written word `word` ends with a final mark.
 fn has_final_mark(word: &str) -> bool {

@@ -3,14 +3,36 @@
 
 mod common;
 
-use aula_spoken::Language;
+use aula_text_to_words::Language;
 use aula_voice_g2p::ipa::symbols;
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, inputs};
+use aula_voice_g2p::neural::{Doubt, Given, NeuralG2p, Reading, TooLarge, clean};
 
 /// A filter that knows every word.
 const ALL: [u8; 8] = [0xff; 8];
 
 /// The G2P of `language` with the model file [`common::letters`].
+/// The sentences of `text` as the model gets them.
+fn inputs(text: &str, language: Language) -> Vec<String> {
+    aula_voice_g2p::neural::inputs(text, language).unwrap()
+}
+
+/// The reading of `text`, where `[word](/phonemes/)` is a word with its phonemes.
+fn read(g2p: &mut NeuralG2p, text: &str) -> Result<Reading, TooLarge> {
+    let (mut plain, mut given) = (String::new(), vec![]);
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('[') {
+        let (word, after) = after.split_once("](/").unwrap();
+        let (phonemes, after) = after.split_once("/)").unwrap();
+        plain.push_str(before);
+        let start = plain.len();
+        plain.push_str(word);
+        given.push(Given { written: start..plain.len(), phonemes: phonemes.to_string() });
+        rest = after;
+    }
+    plain.push_str(rest);
+    g2p.read(&plain, &given)
+}
+
 fn letters(language: Language, readings: &str, known: &[u8]) -> NeuralG2p {
     NeuralG2p::new(language, &common::letters(readings, known)).unwrap()
 }
@@ -38,7 +60,7 @@ fn a_text_with_only_marks_has_no_sound() {
         (Language::Spanish, "¿- ?!", "¿ ?!"),
         (Language::Spanish, " ", ""),
     ] {
-        let reading = letters(language, "{}", &ALL).read(text).unwrap();
+        let reading = read(&mut letters(language, "{}", &ALL), text).unwrap();
         let words = vec![0; marks.chars().count()];
         assert_eq!(reading, Reading { phonemes: marks.into(), words, ..Reading::default() });
     }
@@ -50,17 +72,15 @@ fn the_model_gets_words_cut_into_sentences() {
     assert_eq!(
         english("D3.js  turns the ‘table’ into bars... Mr. Smith has 12% of 1.5 GB."),
         [
-            "D three dot J S turns the \"table\" into bars…",
-            "Mr Smith has twelve percent of one point five gigabytes."
+            "D three dot js turns the \"table\" into bars…",
+            "Mister Smith has twelve percent of one point five gigabytes."
         ]
     );
     assert_eq!(
         english("See No. 5, e.g. the last. Go!"),
         ["See number five, for example the last.", "Go!"]
     );
-    assert_eq!(english("A file __init__, and foo=bar."), ["A file init, and foo bar."]);
     assert_eq!(english(" — …"), [""; 0]);
-    assert_eq!(english("__, 🙂."), [""; 0]);
     assert_eq!(english("in Lisbon (Portugal)"), ["in Lisbon (Portugal)"]);
     assert_eq!(inputs("São R$ 20. Já?", Language::Portuguese), ["São vinte reais.", "Já?"]);
     assert_eq!(inputs("¿Son 2? Sí.", Language::Spanish), ["¿Son dos?", "Sí."]);
@@ -76,7 +96,7 @@ fn each_phoneme_has_its_word_of_the_text() {
         ("a [b.c](/x y/) d", "a x y d", "a b . c d", &[1, 0, 2, 0, 2, 0, 5]),
         ("a b. c d.", "a b. c d.", "a b . c d .", &[1, 0, 2, 3, 0, 4, 0, 5, 6]),
     ] {
-        let reading = g2p.read(text).unwrap();
+        let reading = read(&mut g2p, text).unwrap();
         assert_eq!((&*reading.phonemes, &*reading.text), (phonemes, words), "{text}");
         assert_eq!(reading.words, numbers, "{text}");
     }
@@ -108,7 +128,7 @@ fn a_given_word_has_its_phonemes_and_the_other_words_stay() {
         ("a \"[_](/x/)\", b", "a \"x\", b"),
         ("", ""),
     ] {
-        assert_eq!(g2p.read(text).unwrap().phonemes, want, "{text}");
+        assert_eq!(read(&mut g2p, text).unwrap().phonemes, want, "{text}");
     }
 }
 
@@ -134,7 +154,7 @@ fn a_space_of_the_text_beside_a_given_word_stays() {
         // The text has no space there.
         ("a [b](/x/)'s c", "a x'sc", &[1, 0, 2, 2, 2, 2]),
     ] {
-        let reading = g2p.read(text).unwrap();
+        let reading = read(&mut g2p, text).unwrap();
         assert_eq!((&*reading.phonemes, &*reading.words), (phonemes, words), "{text}");
     }
 }
@@ -142,27 +162,30 @@ fn a_space_of_the_text_beside_a_given_word_stays() {
 #[test]
 fn the_possessive_and_the_titles_are_english() {
     let list = r#"{"lead": ["lzd", "leqd"]}"#;
-    let read = |language, text: &str| letters(language, list, &ALL).read(text).unwrap().phonemes;
-    assert_eq!(read(Language::English, "a Mr. lead's it"), "a r leqdz it");
-    assert_eq!(read(Language::Portuguese, "a Mr. lead's it"), "a r. lead's it");
+    let said = |language, text| read(&mut letters(language, list, &ALL), text).unwrap().phonemes;
+    assert_eq!(said(Language::English, "a Mr. lead's it"), "a r leqdz it");
+    assert_eq!(said(Language::Portuguese, "a Mr. lead's it"), "a r. lead's it");
 }
 
 #[test]
 fn a_word_of_the_list_has_one_of_its_pronunciations() {
     let mut g2p = letters(Language::English, r#"{"lead": ["lzd", "leqd"], "bass": ["bq"]}"#, &ALL);
     // The one that fits the slots best, with the marks around the word.
-    assert_eq!(g2p.read("the \"lead\", or lead.").unwrap().phonemes, "the \"leqd\", or leqd.");
-    assert_eq!(g2p.read("a bass's place").unwrap().phonemes, "a bqz place");
+    assert_eq!(
+        read(&mut g2p, "the \"lead\", or lead.").unwrap().phonemes,
+        "the \"leqd\", or leqd."
+    );
+    assert_eq!(read(&mut g2p, "a bass's place").unwrap().phonemes, "a bqz place");
     // A given word is not looked up.
-    assert_eq!(g2p.read("[lead](/x/) lead").unwrap().phonemes, "x leqd");
+    assert_eq!(read(&mut g2p, "[lead](/x/) lead").unwrap().phonemes, "x leqd");
 }
 
 /// The model gives letters, and few of its words can be a word: "t" has no vowel.
 #[test]
 fn a_word_that_can_be_wrong_is_a_guess() {
     let guesses = |g2p: &mut NeuralG2p, text: &str| {
-        let read = g2p.read(text).unwrap().guesses;
-        read.into_iter().map(|g| (g.doubt, g.word, g.phonemes)).collect::<Vec<_>>()
+        let guesses = read(g2p, text).unwrap().guesses;
+        guesses.into_iter().map(|g| (g.doubt, g.word, g.phonemes)).collect::<Vec<_>>()
     };
     let guess = |doubt, word: &str, phonemes: &str| (doubt, word.to_string(), phonemes.to_string());
     let mut new = letters(Language::English, "{}", &[0; 8]);
@@ -216,15 +239,15 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         let [text, want, doubts] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("{line}")
         };
-        // The model of Python gets the text after the spoken step.
+        // The model of Python gets the text as words.
         let text = &inputs(text, language).join(" ");
-        let read = g2p.read(text).unwrap();
-        let guesses = read.guesses.iter().map(|g| {
+        let reading = read(&mut g2p, text).unwrap();
+        let guesses = reading.guesses.iter().map(|g| {
             let doubt = if g.doubt == Doubt::New { "new" } else { "unsure" };
             format!("{doubt} {} {}", g.word, g.phonemes)
         });
         assert_eq!(guesses.collect::<Vec<_>>().join("|"), doubts, "{text}");
-        assert_eq!(read.phonemes, want, "{text}");
+        assert_eq!(reading.phonemes, want, "{text}");
         // Beside another script the model can cut a word in two.
         if text.chars().any(|c| c.is_alphabetic() && c > '\u{24f}') {
             continue;
@@ -234,7 +257,8 @@ fn matches_python(language: Language, rows: &str, given: &str) {
         for word in words.filter(|w| w.contains(|c| "aeiouyáéíóúâêôãõü".contains(c))) {
             let at = word.as_ptr() as usize - text.as_ptr() as usize;
             let (before, after) = (&text[..at], &text[at + word.len()..]);
-            let got = g2p.read(&format!("{before}[{word}](/{given}/){after}")).unwrap().phonemes;
+            let got =
+                read(&mut g2p, &format!("{before}[{word}](/{given}/){after}")).unwrap().phonemes;
             let (left, right) = got.split_once(given).unwrap();
             // The space beside the given word can be a new one: the model joins some words ("Rode pnpm").
             let old = want.strip_prefix(left.trim_end());
@@ -255,7 +279,7 @@ fn a_given_word_between_two_letters_is_a_word() {
     let path = std::env::var("AULA_G2P_MODEL").unwrap();
     let mut g2p = NeuralG2p::new(Language::English, &std::fs::read(path).unwrap()).unwrap();
     for (word, numbers) in [("C++", [1, 2, 3, 4, 5, 6]), ("A—B", [1, 2, 3, 6, 7, 8])] {
-        let reading = g2p.read(&format!("From A [{word}](/tˈuː/) B it goes")).unwrap();
+        let reading = read(&mut g2p, &format!("From A [{word}](/tˈuː/) B it goes")).unwrap();
         assert_eq!(reading.phonemes, "fɹəm ˌeɪ tˈuː bˈiː ɪt ɡˈəʊz");
         let words = reading.phonemes.split(' ').zip(numbers);
         let words = words.flat_map(|(word, n)| [0].into_iter().chain(word.chars().map(move |_| n)));

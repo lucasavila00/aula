@@ -1,0 +1,167 @@
+# aula-text-to-words
+
+<!-- cargo-rdme start -->
+
+## What it is
+
+A text normaliser for speech, as the one of NVIDIA NeMo is. It writes a text as the words that a person says, in British
+English, Brazilian Portuguese and Spanish: `R$ 20` is "vinte reais". A voice then says letters only, never a digit or a
+sign. It knows only words of a text: a written word, a sentence, a mark, a number.
+
+```rust
+use aula_text_to_words::{Language, text_to_words};
+
+let spoken = text_to_words("Custa R$ 20 por mês.", Language::Portuguese, &[]).unwrap();
+let words: Vec<_> = spoken.iter().map(|one| one.words.as_str()).collect();
+assert_eq!(words, ["Custa", "vinte reais", "por", "mês."]);
+
+let errors = text_to_words("Open 24/7.", Language::English, &[]).unwrap_err();
+assert_eq!(errors[0].text, "24/7");
+```
+
+It is one crate because the captions and the script of a video need its marks and its short words, but not the model that
+finds the sounds of a word.
+
+## What it refuses
+
+- **A form with more than one meaning.** `24/7` can be a fraction, a date or a choice. The step does not take the most
+  probable one: it gives an error, with the forms that it reads. A form gets a row of the table only when all its texts
+  have one meaning.
+- **A form that no row has.** The table is all that the step reads. Code, an address and a telephone number are errors.
+- **The sound of a word.** A table of the phonemes of each language looks right here, because the forms are of each
+  language too. `aula-voice-g2p` has it.
+- **The word list of a product or of an author.** The caller gives the places of the words that it knows.
+
+Its API has no phoneme, no voice, no time, no file and no setting.
+
+## What it exports
+
+| Concept | Why it is here | The same in |
+| --- | --- | --- |
+| `text_to_words`, with `Language` | The one function | `normalize` of NeMo |
+| `Spoken` | A written word, or a group of them (`R$ 20`), and its words | |
+| `Unclear` | A part that is refused: its place, why, and what to write | An error of a parser |
+| `OPENING`, `FINAL`, `CLAUSE`, `is_end_mark`, `without_closing` | The one list of the marks of a text | The punctuation of a tokenizer |
+| `is_short_word` | When a full stop does not end a sentence: `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Find the phonemes of a word | `aula-voice-g2p` |
+| Say the names that aula or a project knows (`C++`, `4K`) | `aula-narration` |
+| Cut a text into the sentences of a voice | `aula-script` |
+| Split the text of a chapter into words | `aula-timing` |
+
+## What it reads
+
+At each written word, the longest form wins. `all` is the three languages.
+
+| Form | Languages | Written | Words |
+| --- | --- | --- | --- |
+| whole number | all | `4500` | four thousand five hundred |
+| digits | all | `007` | zero zero seven |
+| decimal | all | `3.14` | three point one four |
+| decimal with a point | pt | `3.5` | três ponto cinco |
+| number and scale | pt es | `200 mil mulheres` | duzentas mil mulheres |
+| number with a sign | all | `~40` | about forty |
+| ordinal | en | `22nd` | twenty second |
+| ordinal | pt es | `2ª` | segunda |
+| ordinal | es | `3er` | tercer |
+| fraction | all | `2½` | two and a half |
+| fraction | all | `1 1/2` | one and a half |
+| times | all | `12×` | twelve times |
+| range | all | `10–20` | ten to twenty |
+| money | all | `$3.50` | three dollars and fifty cents |
+| money | pt es | `20,50 €` | veinte euros con cincuenta céntimos |
+| money | all | `50¢` | fifty cents |
+| quantity | all | `9.81 m/s²` | nine point eight one metres per second squared |
+| quantity | all | `10%–20%` | ten to twenty percent |
+| quantity | en | `2½ km` | two and a half kilometres |
+| unit | all | `km/h` | kilometres per hour |
+| date | en | `2 May 2020` | the second of May twenty twenty |
+| date | en | `May 2, 2020` | May the second, twenty twenty |
+| date | pt es | `2 de maio de 2020` | dois de maio de dois mil e vinte |
+| date | pt es | `02/05/2020` | dois de maio de dois mil e vinte |
+| date | all | `2020-05-02` | the second of May twenty twenty |
+| range of years | all | `1914-1918` | nineteen fourteen to nineteen eighteen |
+| year with a prefix | all | `mid-1990` | mid nineteen ninety |
+| decade | en | `1990s` | nineteen nineties |
+| decade | en | `’90s` | nineties |
+| time | all | `9:30` | nine thirty |
+| time | en | `9.30 am` | nine thirty AM |
+| hours | pt es | `14h30` | catorze horas e trinta minutos |
+| words | all | `well-known` | well-known |
+| name with a number | all | `B12` | B twelve |
+| name with a number | all | `COVID-19` | COVID nineteen |
+| compound | en | `20-year-old` | twenty year old |
+| compound | en | `mid-19th-century` | mid nineteenth century |
+| version | all | `v1.4` | version one point four |
+| name with a dot | all | `package.json` | package dot json |
+| initials | all | `U.S. law` | U S law |
+| and | all | `R&D` | R and D |
+| abbreviation | all | `e.g. a cat` | for example a cat |
+| number sign | pt es | `nº` | número |
+| label | all | `pp. 5–7` | pages five to seven |
+| Roman number | all | `século XIX` | século dezenove |
+| Roman number | en | `World War II` | World War two |
+| law | pt es | `Lei 8.078/1990` | Lei oito mil e setenta e oito de mil novecentos e noventa |
+| sign of mathematics | all | `x = 5` | x equals five |
+| term | all | `3x²` | three x squared |
+| quotient | all | `v = d/t` | v equals d over t |
+| terms and signs | all | `y=3x+2` | y equals three x plus two |
+| function | all | `sin(30°)` | sine of thirty degrees |
+| function | all | `log n` | log n |
+| Greek letter | all | `β-lactam` | beta lactam |
+| chemical formula | all | `H₂O` | H two O |
+| dash | all | `a dog – not a cat –` | a dog — not a cat — |
+
+A unit, a currency, an abbreviation, a label, a sign and a Greek letter are lists: `src/units.rs`, `src/facts.rs`, and
+`src/en.rs`, `src/pt.rs` and `src/es.rs` for each language.
+
+These readings can be a surprise:
+
+- A number of up to four digits is a quantity: `Room 101` is "one hundred and one".
+- In English, `1000` to `2099` with no comma is a year: `1024 bytes` is "ten twenty four bytes". `1,024` is "one thousand
+  and twenty four".
+- `H:MM` is always a time: `John 3:16` is "three sixteen".
+- An English unit has the plural before a noun too: `100 m race` is "one hundred metres race". Write `100-metre`.
+
+## What it refuses to read
+
+| Written | Languages | Why it is refused |
+| --- | --- | --- |
+| `10-20` | all | a hyphen between numbers has more than one meaning: a range, a score, a difference or a code |
+| `2/5/2020` | en | it is the day or the month first |
+| `24/7` | all | `/` has more than one meaning: a fraction, a date or a choice |
+| `5m` | all | letters that touch a number have more than one meaning: a unit, a name or a short word |
+| `MC-1000` | all | the number of a name or a code is read as one number or digit by digit |
+| `F-16` | all | the number of a name or a code is read as one number or digit by digit |
+| `50000` | all | a number of five digits or more with no groups is a number or a code |
+| `10 000` | en pt | a space can be inside one number or between two |
+| `St.` | all | `St` is Saint or Street |
+| `Dr.` | en | `Dr` is Doctor or Drive |
+| `No 5` | en | it is the word "no" or "number" |
+| `3 x 4` | all | the letter `x` between two numbers is "times" or "by" |
+| `2020 $20` | all | the sign can belong to each of the two numbers |
+| `3:2` | all | a colon between numbers is a ratio, a score or a time |
+| `$ 20` | pt es | `$` is the sign of more than one currency |
+| `11 98765` | all | numbers side by side are a telephone number, a list or one number |
+| `Fri.` | en | the short form of a day is also a word |
+
+There are four more cases:
+
+- A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
+  pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from the noun after the number, or from
+  an article before it. A number that names itself is masculine: `página 21`, `x = 2`, `1, 2, 3`, a year.
+- A Roman number after a name: `Napoleon III` is "three" or "the third".
+- A value that is not possible: `32 May`, `25:00`, `21th`, and a range that goes down (`10–5`).
+- A unit that is also a letter or a word: `5 A`, `5 bar`.
+
+## The gender of a noun
+
+`src/nouns-pt.txt` and `src/nouns-es.txt` have the nouns whose gender their ending does not show. `tools/nouns.py` writes
+them from public data (see `NOTICE`). On the 1,000 most frequent nouns of a corpus, the gender is right for 96 % to 98 % and wrong
+for at most 2. The other nouns are not known, and a number before one of them is an error.
+
+<!-- cargo-rdme end -->

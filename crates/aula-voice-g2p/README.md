@@ -14,7 +14,7 @@ of a video gets the phonemes from the build, so it must not get this model.
 ## What it refuses
 
 - **The reading of a word that a product or an author gives.** A word list looks right here, but it needs no model. The
-  caller writes such a word in the inline form, `[word](/phonemes/)`.
+  caller gives the place of such a word in the text with its phonemes: `neural::Given`.
 - **A normal dependency that only aula needs.** Another repository builds this crate.
 
 Its API has no voice, no sample, no time and no file: the caller gives the bytes of a model.
@@ -25,8 +25,9 @@ Its API has no voice, no sample, no time and no file: the caller gives the bytes
 | --- | --- | --- |
 | `neural::NeuralG2p` | The model of one language: `read` gives the phonemes of a text | `phonemize` of `phonemizer` |
 | `neural::Reading`, with `neural::Guess` and `neural::Doubt` | The phonemes, the word that gave each one, and the words that can be wrong | |
+| `neural::Given` | The phonemes that the caller has for a part of the text | |
 | `neural::TooLarge` | A sentence that is too long for the work space of the model | |
-| `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives | |
+| `neural::inputs` | The texts as the model gets them. The training of aula-voice reads its texts here, so it learns from what aula gives. A text with a form that has more than one meaning is an error | |
 | `neural::clean` | One way to write each mark. A `neural::Guess` has its word in this form | |
 | `ipa::symbols` | A standard IPA text as the symbols of the model: the stress mark goes before the vowel | |
 | `ipa::has_symbol` | Whether a symbol is one of the language. A model with another one is not for this table | |
@@ -38,7 +39,7 @@ With the feature `test-support`, `parity` has the texts of the parity tests with
 
 | Work | Who does it |
 | --- | --- |
-| Write a number, a date or a sign as words | `aula-spoken`: the models learned from its words |
+| Write a number, a date or a sign as words | `aula-text-to-words`: the models learned from its words |
 | Say the words of aula and of a project in another way, and tell the author which word is not clear | `aula-narration` |
 | Make sound from the phonemes | `aula-voice-tts` |
 | The loops of the transformer, and the reader of the model file | `aula-kernels` |

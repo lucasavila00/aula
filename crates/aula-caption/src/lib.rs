@@ -29,7 +29,7 @@
 //! | Work | Who does it |
 //! | --- | --- |
 //! | The rule for the end of a sentence | `aula-script`: the voice pauses there too |
-//! | The marks of a text | `aula-spoken` |
+//! | The marks of a text | `aula-text-to-words` |
 //! | The time of each word | `aula-timing` |
 //! | The frames of an export that show a block | `aula-runtime`, from the times of the block |
 //! | The font and its outlines | `aula-mobject` |

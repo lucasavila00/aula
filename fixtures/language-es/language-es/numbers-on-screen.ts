@@ -6,7 +6,7 @@ export default AulaChapter({
   metaphor: "los números escritos como se leen.",
   ambientMotion: "breathe",
   timeline: () => {
-    const files = m.Text("1.024", { fontSize: 48 }).moveTo([-2.6, 1.4]);
+    const files = m.Text("1024", { fontSize: 48 }).moveTo([-2.6, 1.4]);
     const version = m.Text("3,5", { fontSize: 48 }).moveTo([2.6, 1.4]);
     const square = m.Square({ sideLength: 1 }).moveTo([-2.6, 0.2]);
     const price = m.Text("US$ 20", { fontSize: 48 }).moveTo([2.6, 0.2]);
@@ -15,8 +15,8 @@ export default AulaChapter({
 
     return [
       paragraph(),
-      say`Son 1.024 archivos y la versión 3,5 ocupa 8 GB en el disco.`,
-      show`los rótulos 1.024 y 3,5 aparecen``25%`((s) => {
+      say`Son 1024 archivos y la versión 3,5 ocupa 8 GB en el disco.`,
+      show`los rótulos 1024 y 3,5 aparecen``25%`((s) => {
         s.play(m.FadeIn(files), m.FadeIn(version));
       }),
       say`El área crece con x² cuando el lado se duplica.`,
@@ -25,7 +25,7 @@ export default AulaChapter({
       }),
 
       paragraph(),
-      say`El paquete cuesta US$ 20 y el plan entero cuesta $ 3,5 millones.`,
+      say`El paquete cuesta US$ 20 y el plan entero cuesta US$ 3,5 millones.`,
       show`el rótulo US$ 20 aparece al lado``25%`((s) => {
         s.play(m.FadeIn(price));
       }),

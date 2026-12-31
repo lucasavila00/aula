@@ -34,13 +34,13 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-script", "crates/aula-sound", "crates/aula-timing", "crates/aula-voice-tts"],
   },
   "crates/aula-caption": {
-    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, also when a quote closes after it, and aula-spoken has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
+    why: "It makes the captions of a video and draws them. The text of a chapter and the time of each word are in aula-timing. A caption ends where a sentence ends, and the voice pauses there too: aula-script has the one rule for the end of a sentence, so the text and the sound change together. A line ends best after a comma or a colon, also when a quote closes after it, and aula-text-to-words has the one list of these marks. A line also depends on the language of the video, because each language has its own small words that must not end a line. aula-contract has the languages, and the sizes and the colours that the viewer chooses in the player. A caption is letters in a rounded box, so it takes the font and the outlines from aula-mobject, and writes the draw commands of aula-scene: the code that paints a frame then paints the caption too.",
     imports: [
       "crates/aula-contract",
       "crates/aula-mobject",
       "crates/aula-scene",
       "crates/aula-script",
-      "crates/aula-spoken",
+      "crates/aula-text-to-words",
       "crates/aula-timing",
     ],
   },
@@ -151,7 +151,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["fixtures"],
   },
   "crates/aula-narration": {
-    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-spoken writes a number as words. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voice-g2p also reads the IPA of an author. aula-voices says which files the voice of a language has, and has the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-contract names its folder, and cached-dag makes the name of the file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag also has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages and the exact sounds of a word are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
+    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-text-to-words writes a number as words. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voice-g2p also reads the IPA of an author. aula-voices says which files the voice of a language has, and has the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-contract names its folder, and cached-dag makes the name of the file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag also has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages and the exact sounds of a word are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
@@ -159,7 +159,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
       "crates/aula-media",
       "crates/aula-script",
       "crates/aula-sound",
-      "crates/aula-spoken",
+      "crates/aula-text-to-words",
       "crates/aula-timing",
       "crates/aula-voice-g2p",
       "crates/aula-voice-tts",
@@ -209,8 +209,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-stage", "crates/aula-timing"],
   },
   "crates/aula-script": {
-    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each cue. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-spoken has the one list of the marks that end a sentence. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture. Only its tests make a chapter, whose text has a place (aula-diagnostic).",
-    imports: ["crates/aula-contract", "crates/aula-spoken", "crates/aula-timing"],
+    why: "It gives the times of a narration: an estimate from the text before a voice speaks, and the real times from the speech of each cue. aula-timing has the text of a chapter and the form of these times. It finds where each sentence of a text starts, and aula-text-to-words has the one list of the marks that end a sentence. The voice of each language has its own speed, so the estimate depends on the language, and aula-contract has the languages. It works on text and on samples, so it needs no voice and no picture. Only its tests make a chapter, whose text has a place (aula-diagnostic).",
+    imports: ["crates/aula-contract", "crates/aula-text-to-words", "crates/aula-timing"],
     tests: ["crates/aula-diagnostic"],
   },
   "crates/aula-site": {
@@ -229,21 +229,21 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-cdn", "crates/aula-kernels", "crates/aula-media", "crates/aula-timing"],
     tests: ["crates/aula-contract", "crates/aula-voices"],
   },
-  "crates/aula-spoken": {
-    why: "It writes a text as a person says it: numbers, dates and signs as words. Text goes in, and text comes out, with the rules and tables of each language. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
-    imports: [],
-  },
   "crates/aula-stage": {
     why: "It runs a chapter: it moves the objects of aula-mobject on the times of the narration, which aula-timing has, and gives the facts of the picture after each step. A chapter can break a rule, and the author must see the line, so its problems are those of aula-diagnostic. It gives each step to a `FrameSink`, so it knows no file format, and it makes no sound.",
     imports: ["crates/aula-diagnostic", "crates/aula-mobject", "crates/aula-timing"],
+  },
+  "crates/aula-text-to-words": {
+    why: "It writes a text as the words that a person says: numbers, dates and signs too. It has the one list of the marks of a text. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
+    imports: [],
   },
   "crates/aula-timing": {
     why: "It has the text of a chapter, and when each word, clip and chapter starts. The captions, the sound and the texts of the commands read these times and run no chapter, so it must not know the objects or the run. Each line of the text knows its place in the chapter file, for the problems that aula reports there, and aula-diagnostic has the type of a place.",
     imports: ["crates/aula-diagnostic"],
   },
   "crates/aula-voice-g2p": {
-    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-spoken first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels.",
-    imports: ["crates/aula-kernels", "crates/aula-spoken"],
+    why: "It turns text into the phonemes that the voice model speaks. The model learned from texts with words in place of numbers, so each text goes through aula-text-to-words first. The model is a small transformer: the matrix loops and the reader of the weight file are the same as those of the voice model, so they come from aula-kernels.",
+    imports: ["crates/aula-kernels", "crates/aula-text-to-words"],
   },
   "crates/aula-voice-tts": {
     why: "It turns phonemes into sound with the voice model. The matrix loops and the reader of the weight file are the same as those of the text-to-phonemes model, so they come from aula-kernels.",

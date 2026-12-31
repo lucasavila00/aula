@@ -9,7 +9,7 @@ export const GENERATED = fileURLToPath(new URL("../src/generated", import.meta.u
 
 /** The notices of the third-party code and data in the wasm files: the name of each file, its crate, and its path there. */
 export const CRATE_NOTICES = [
-  ["aula-spoken-NOTICE.txt", "aula-spoken", "NOTICE"],
+  ["aula-text-to-words-NOTICE.txt", "aula-text-to-words", "NOTICE"],
   ["aula-voice-g2p-NOTICE.txt", "aula-voice-g2p", "NOTICE"],
   ["skia-pathops-NOTICE.txt", "aula-mobject", "NOTICE-skia"],
   ["fonts-OFL-NunitoSans.txt", "aula-mobject", "fonts/OFL.txt"],

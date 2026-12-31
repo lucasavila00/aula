@@ -220,9 +220,6 @@ pub struct WordNote {
     pub word: String,
     /// Why it is not clear.
     pub kind: UnclearKind,
-    /// The reading that aula gives it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reading: Option<String>,
     /// How many times the narration has it.
     pub uses: u32,
     /// Its first use: none for the title.

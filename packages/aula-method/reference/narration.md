@@ -75,7 +75,37 @@ A word is a run with no space.
 
 ## Pronunciation
 
-aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). A word that no rule of aula reads (`[sic]`, `Ca2+`, `24/7`, `10 - 3`, `n!`, `__`) is an error of `aula check` and of `aula speak` (`say-unread`). Write the words that the narrator says: "ten minus three". For one word with no square bracket, `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}` keeps the form in the captions. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
+Captions show the text as you write it. Before a voice speaks, aula writes each number and each sign as words. It reads only a form with one meaning, for each voice:
+
+| Kind | Write | A person says |
+| --- | --- | --- |
+| Whole number | `4500`, `45,000` (`45.000` in Portuguese and Spanish) | "four thousand five hundred", "forty five thousand" |
+| Decimal | `3.14` (`3,14` in Portuguese and Spanish) | "three point one four" |
+| Quantity | `5 km`, `20%`, `9.81 m/s²` | "five kilometres" |
+| Money | `$3.50`, `$5 million`, `R$ 20`, `US$ 20` | "three dollars and fifty cents" |
+| Range | `10–20` (an en dash) | "ten to twenty" |
+| Date | `2020-05-02`, `2 May 2020` | "the second of May twenty twenty" |
+| Time | `9:30`, `14h30` in Portuguese and Spanish | "nine thirty" |
+| Ordinal | `22nd`, `2ª` | "twenty second" |
+| Roman number | `século XIX`, `Chapter IV` | "século dezenove", "Chapter four" |
+| Version, file | `v1.4`, `package.json` | "version one point four", "package dot json" |
+| Mathematics | `y = 3x + 2`, `3 × 4 = 12`, `10⁻³` | "y equals three x plus two" |
+
+In English, `1000` to `2099` is a year. Write a quantity with its comma: `1,024 files`.
+
+A form with more than one meaning is the error `say-unread` of `aula check` and of `aula speak`. The error gives the forms to write in its place:
+
+| Not read | Why | Write one of these |
+| --- | --- | --- |
+| `10-20` | A range, a score, a difference or a code | `10–20`, `10 − 20`, "ten twenty" |
+| `2/5/2020` in English | The day or the month is first | `2020-05-02`, `2 May 2020` |
+| `24/7`, `3:2` | A fraction, a date, a choice, a ratio or a score | the words |
+| `5m`, `12x` | A unit, a name or a short word | `5 m`, `$5 million`, `12×` |
+| `$ 20` in Portuguese and Spanish | More than one currency | `R$ 20`, `US$ 20` |
+| `50000` | A number or a code | `50,000`, or the digits as words |
+| `200` with no noun in Portuguese and Spanish | "duzentos" or "duzentas" | the noun after the number, or the words |
+
+To keep a form in the captions, give its sounds: `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}`.
 
 aula's lexicon fixes words that the G2P reads badly. To hear how a voice says a word, speak its sentence alone: [`aula speak <out> --video <id> <chapter>:<line>`](./cli.md#speak). Give each other word its reading in one of these places:
 
@@ -177,7 +207,6 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 
 `aula check` gives a note (not an error) for each such word, once per video:
 
-- **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
 - **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
 - **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
 

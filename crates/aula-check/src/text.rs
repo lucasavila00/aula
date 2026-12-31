@@ -11,22 +11,12 @@ use crate::types::{
 };
 
 /// The fix of a note.
-fn note_fix(note: &WordNote) -> String {
-    match note.kind {
-        UnclearKind::Ambiguous => {
-            "give the word its reading with pronounce or in the video lexicon".to_string()
-        }
-        UnclearKind::Unknown | UnclearKind::Unsure => {
-            "give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon"
-                .to_string()
-        }
-    }
-}
+const NOTE_FIX: &str =
+    "give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon";
 
 /// The code of a note: its kind.
 fn note_kind_name(kind: UnclearKind) -> &'static str {
     match kind {
-        UnclearKind::Ambiguous => "ambiguous",
         UnclearKind::Unknown => "unknown",
         UnclearKind::Unsure => "unsure",
     }
@@ -34,13 +24,9 @@ fn note_kind_name(kind: UnclearKind) -> &'static str {
 
 /// The message of a note: the word and why its reading is not clear.
 fn note_message(note: &WordNote) -> String {
-    let r = note.reading.as_deref().unwrap_or_default();
     let why = match note.kind {
-        UnclearKind::Ambiguous => {
-            format!("the context decides its reading, and the lexicon says \"{r}\"")
-        }
-        UnclearKind::Unknown => "aula does not know it, and guesses how it sounds".to_string(),
-        UnclearKind::Unsure => "aula is not sure how it sounds here".to_string(),
+        UnclearKind::Unknown => "aula does not know it, and guesses how it sounds",
+        UnclearKind::Unsure => "aula is not sure how it sounds here",
     };
     format!("{:?}: {why}", note.word)
 }
@@ -63,7 +49,7 @@ fn note_entry(note: &WordNote) -> Entry {
         col: 0,
         text: note_text(note),
         code: Some(kind.to_string()),
-        fix: Some(note_fix(note)),
+        fix: Some(NOTE_FIX.to_string()),
     }
 }
 
