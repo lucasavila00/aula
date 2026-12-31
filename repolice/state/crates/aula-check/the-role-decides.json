@@ -1,42 +1,127 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "b2573be472558432c25b6930d053db94471484e7",
-  "state": "accused",
+  "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
+  "state": "broken",
   "places": [
+    {
+      "file": "src/types.rs",
+      "line": 267,
+      "code": "pub struct PaceParagraph {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "PaceParagraph repeats the engine's `pace-paragraph` record with the same three fields (`words`, `seconds`, `place`) and is filled from the same `aula_timing::pace::Paragraph`, so another package has the same type.",
+      "true": true
+    },
+    {
+      "file": "src/types.rs",
+      "line": 279,
+      "code": "pub struct PaceStretch {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "PaceStretch repeats the engine's `pace-stretch` record with the same three fields (`seconds`, `at`, `place`) and is filled from the same `aula_timing::pace::Stretch`, so another package has the same type.",
+      "true": true
+    },
+    {
+      "file": "src/sheets.rs",
+      "line": 39,
+      "code": "pub struct PreviewStill {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "PreviewStill repeats the engine's `still` record in `engine.wit` with the same five fields (`name`, `cue`, `note`, `frame`, `embed`), so another package has the same type.",
+      "true": true
+    },
+    {
+      "file": "src/sheets.rs",
+      "line": 55,
+      "code": "pub struct PreviewEmbed {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "PreviewEmbed repeats the engine's `still-embed` record in `engine.wit` with the same four fields (`path`, `image`, `kind`, `length`), so another package has the same type.",
+      "true": true
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 59,
+      "code": "pub fn is_code_file(path: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This extension predicate is not called by any rule or report of the check; it is public only so the module graph of `aula-runtime` can filter code files, and a checker has no such public file-type helper.",
+      "true": true
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 65,
+      "code": "pub fn is_known_file(path: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This predicate is used only by the module graph and types of `aula-runtime`, not by any finding of aula-check, so it is here because a caller needs it.",
+      "true": true
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 81,
+      "code": "pub fn is_relative(specifier: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is general import-specifier syntax parsing used only by the package loader and graph of `aula-runtime`; it states no rule and makes no finding.",
+      "true": true
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 26,
+      "code": "pub struct PreviewJob {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "PreviewJob is a preview-only job with its output folder and paragraph cue, used only by the preview drawing in `aula-runtime`; a checker has no preview job type.",
+      "true": true
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 120,
+      "code": "pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), Diagnostic> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It parses the preview-only `thumbnail` pseudo-target and returns whether the preview draws a thumbnail, which is preview command planning that a checker does not have.",
+      "true": true
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 134,
+      "code": "pub fn preview_jobs(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It builds the folders and paragraph cues of `aula preview` jobs for the runtime preview caller; a checker has no preview job planner.",
+      "true": true
+    },
     {
       "file": "src/lib.rs",
       "line": 54,
       "code": "pub mod sheets;",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "The module lays out the tiles of the contact sheets of `aula preview` (grid, size, frames, printed line) for the runtime's drawing. A checker or linter has no contact sheet layout."
+      "reason": "This module lays out contact sheets of `aula preview` for the runtime drawing and is used by no rule or report of the check; a checker has no contact sheet layout.",
+      "true": true
     },
     {
       "file": "src/project_rules.rs",
       "line": 16,
       "code": "pub mod paths;",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It exports general POSIX path arithmetic (`resolve`, `relative`) that the runtime uses for music, export and module loading. A checker does not give a path library."
+      "reason": "The check crate itself uses `resolve` and `relative` in `project.rs` and `project_rules/project.rs` to model project module paths and name locations, so this path arithmetic is part of project facts and is not here only for a runtime caller.",
+      "true": false
     },
     {
       "file": "src/lib.rs",
       "line": 50,
       "code": "pub mod numbers;",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It exports a time formatter, `duration_text`, which the runtime's MP4 export calls. That is not a rule or a report of a check."
+      "reason": "`duration_text` is used by the check's own report in `text.rs` for a chapter start, the video length and the pace seconds, so formatting a length of time is part of the report of a check, not only for the MP4 export caller.",
+      "true": false
     },
     {
       "file": "src/project_rules/modules.rs",
       "line": 71,
       "code": "pub fn package_of(specifier: &str) -> (&str, &str) {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It splits an import specifier into package name and subpath for the module resolver of aula-runtime. It states no rule of a project and makes no finding."
+      "reason": "It splits an import specifier for the package resolver of `aula-runtime`; it states no rule and makes no finding and is a helper here only because that caller needs it.",
+      "true": true
     },
     {
       "file": "src/types.rs",
       "line": 232,
       "code": "pub struct Pace {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "aula-timing has `pace::Pace` with the same fields; this is a second type of the same thing, with the derived numbers added."
+      "reason": "Pace repeats the engine's `pace` record in `engine.wit` (and the fields of `aula_timing::pace::Pace` plus the same derived numbers), so another package has the same type.",
+      "true": true
     }
   ]
 }

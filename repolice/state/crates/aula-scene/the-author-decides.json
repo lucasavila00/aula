@@ -1,35 +1,39 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
   "package": "a8860a2f5b65682dc5dc940fc302fa62a88082b8",
-  "state": "accused",
+  "state": "ok",
   "places": [
     {
       "file": "src/record.rs",
       "line": 170,
       "code": "fill: [fr, fg, fb, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "A fill opacity above 1 that the author wrote, such as 50 meant as a percent, is silently cut to 1; no check upstream refuses it."
+      "reason": "The line only bounds the fill opacity of the paint that the recorder keeps to the range of an alpha: from 0 to 1 it changes nothing, and a number at or above 1 paints opaque, the same bound the sampler puts on every opacity it draws (sample.rs, p[3].min(1.0)). It reads no second meaning (nothing takes 50 as a percent), and the author's number is stored as it is by aula-engine.",
+      "true": false
     },
     {
       "file": "src/record.rs",
       "line": 175,
       "code": "if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "A stroke opacity above 1 that the author wrote is silently cut to 1, with no error."
+      "reason": "Same bound as place 1, for the stroke: the stroke opacity of the paint that the recorder keeps is at most 1, as the opacity of each command of the sampler is. A value from 0 to 1 is kept as it is, and no other meaning is read from a larger one.",
+      "true": false
     },
     {
       "file": "src/scene.rs",
       "line": 656,
       "code": "fill: [s.fill.r, s.fill.g, s.fill.b, if fill { s.fill_opacity.min(1.0) } else { 0.0 }],",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "The fill opacity of a styled leaf above 1 is silently changed to 1, with no error."
+      "reason": "look_of_style makes the look of a leaf at the start of its declared segment with the same bound as record::look; the paint of the segment (style_paint) keeps the numbers of the style, and the sampler bounds each opacity when it draws. No value from 0 to 1 is changed and no meaning is chosen.",
+      "true": false
     },
     {
       "file": "src/scene.rs",
       "line": 661,
       "code": "if stroke { s.stroke_opacity.min(1.0) } else { 0.0 },",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "The stroke opacity of a styled leaf above 1 is silently changed to 1, with no error."
+      "reason": "Same as place 3, for the stroke: it is the bound of an alpha in the look of a declared leaf, not a reading of what the author meant.",
+      "true": false
     }
   ]
 }

@@ -1,21 +1,23 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "56236ffa18f918d091a617397e456187a28fa91b",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/lib.rs",
       "line": 52,
       "code": "pub use player::{Player, Still};",
       "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
-      "reason": "The main type of the renderer is exported as `Player`, the word for the thing that plays a video (aula has a separate player), and the renderer's own words are frame, picture, scene and still; it only paints frames and plays nothing."
+      "reason": "`Player` is the word of another kind of aula, the page that plays a video (`aula-player`, `aula player`, `aula-runtime/src/player.rs`), and this README names it as another thing under `Paint in the browser`. The README says that the renderer knows frame, pixel, outline, scene, caption, clip, still, contact sheet and safe area, and the struct only paints one frame on demand (`png`, `rgba`, `still`) with no clock and no sound, so its name is not a word of its kind, and a rename is a change of code.",
+      "true": true
     },
     {
       "file": "src/embed.rs",
       "line": 32,
       "code": "pub enum ClipPicture<'a> {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "`aula-check` has `TileEmbed` with the same two cases, `Picture` and `Card` with its lines; they differ only in a file name in place of its bytes, and `aula-runtime` converts one into the other."
+      "reason": "`ClipPicture` is not a type that aula-check has too: `TileEmbed::Picture` is the name of a file as written, which aula-check takes from the timeline and does not open, and `ClipPicture::Picture` is the bytes of that file, because the renderer opens no file. aula-runtime reads the file between the two (`file_of` in `draw.rs`), and aula-check does not use aula-render, so the two enums are the same idea on the two sides of that boundary, each of the kind of its package.",
+      "true": false
     }
   ]
 }

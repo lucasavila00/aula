@@ -1,14 +1,15 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "8079d29925f45a47e309485779f94494d77b0873",
-  "state": "accused",
+  "package": "4b80ad5eac69e1356b35798e014228f77469d424",
+  "state": "broken",
   "places": [
     {
       "file": "src/server.rs",
       "line": 75,
       "code": "pub main: Option<(&'static str, String)>,",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "The answer of a guard has a field for the canonical value of a path parameter, which makes the framework redirect old names. Web frameworks leave this to the app's guard or handler, which returns a redirect; the field serves aula-cloud's things with more than one name."
+      "reason": "The field lets a guard give a canonical value for a path parameter so that the framework redirects to it; this alias mechanism exists for aula-cloud's organizations and projects with old addresses and no other web framework has such a parameter-alias field on its guard result. It is an export of a kind no other thing of this kind has, kept here only because its caller aula-cloud-bff needs it.",
+      "true": true
     }
   ]
 }

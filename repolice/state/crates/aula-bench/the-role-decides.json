@@ -1,14 +1,15 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "053e22add6995412b0c2506b028e85e53194419b",
-  "state": "accused",
+  "state": "ok",
   "places": [
     {
       "file": "src/bin/frame.rs",
       "line": 8,
       "code": "fn main() -> Result<(), String> {",
       "rule": "An export that only tests use.",
-      "reason": "The program `frame` draws frames of a scene file and writes their pixels, which measures nothing and is not a benchmark; only the golden frame and Manim parity tests use it."
+      "reason": "`frame` is a binary target of its own (`src/bin/frame.rs`, with its own `main`) that only `packages/dev-scripts/test/draw-frames.ts` starts, for the tests of the golden frames and of the Manim parity. It is an entry for tests, as `test-support` or `./test` are, in a crate that aula does not ship, and the sentence says that such an entry does not break the rule.",
+      "true": false
     }
   ]
 }

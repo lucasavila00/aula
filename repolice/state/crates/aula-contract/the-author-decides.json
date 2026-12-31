@@ -1,6 +1,6 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "ce1e03f806fe7065c890ee0b16b24b49f575f21d",
+  "package": "843f9619ad38304c2b3d907451b77ca99cff7789",
   "state": "accused",
   "places": [
     {
@@ -8,7 +8,14 @@
       "line": 262,
       "code": "let given = serde_json::Value::deserialize(field)?;",
       "rule": "So when something that the author wrote can have two meanings, aula does not choose one.",
-      "reason": "The `music` value is first read into a `Value`, which keeps only the last of a repeated key, so `{\"seed\": \"a\", \"seed\": \"b\"}` passes the one-field check and silently uses \"b\" instead of giving an error."
+      "reason": "`serde_json::Value` keeps only the last value of a repeated name, so `{\"seed\": \"a\", \"seed\": \"b\"}` passes the one-field check and the video gets the seed `b` with no error: aula chooses between two seeds that the author wrote and the author does not see it."
+    },
+    {
+      "file": "src/aula_json.rs",
+      "line": 284,
+      "code": "Ok(Some(given.trim_end_matches('/').to_owned()))",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The `cloud` field of `aula.json` is author input, and `trim_end_matches('/')` removes every trailing `/` from the URL that the author wrote; the setting is accepted and silently changed with no error or note."
     }
   ]
 }

@@ -1,49 +1,55 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "a8860a2f5b65682dc5dc940fc302fa62a88082b8",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/record.rs",
       "line": 543,
       "code": "pub fn oracle() -> Self {",
       "rule": "An export that only tests use.",
-      "reason": "This recording mode exists to compare frames in tests: only tests set the engine flag that calls it, and it is not behind a test feature."
+      "reason": "The product code of the engine calls it: `chapter.rs` of `aula-engine` implements `render` of the engine's interface, whose `oracle` parameter each caller of the engine has (`RenderOptions.oracle` of `@beff/aula`). The export has a user that is not a test; who turns the flag on is a matter of the interface of the engine, not of this export.",
+      "true": false
     },
     {
       "file": "src/record.rs",
       "line": 548,
       "code": "pub fn frame(&mut self, mobjects: &[Mob]) {",
       "rule": "An export that only tests use.",
-      "reason": "Outside the crate only tests call it; production records through the Recorder frame sink."
+      "reason": "Each caller of `Recording::frame` is a test: the unit tests of this crate (`scene.rs`, `sample.rs`, `record.rs`), the test modules of `aula-render` (`manim`, `player`, `picture`), of `aula-runtime` (`peaks`) and of `aula-sampler`, and `tests/alloc_peak.rs` of `aula-bench`. The product records through `Recorder` and `Recording::record`, and the crate has no feature for tests: its `Cargo.toml` has no `[features]`.",
+      "true": true
     },
     {
       "file": "src/record.rs",
       "line": 1134,
       "code": "pub fn frames(&self) -> usize {",
       "rule": "An export that only tests use.",
-      "reason": "Its only callers outside the crate are tests and the bench tool."
+      "reason": "The program of `aula-bench` calls it in its product code (`src/main.rs`), which is not a test. The count of the output frames of a recording is a thing that the writer of a scene has (it gives the seconds of the scene), so an export with one such caller does not break the rule.",
+      "true": false
     },
     {
       "file": "src/scene.rs",
       "line": 1052,
       "code": "pub fn scene(&self, background: [f64; 3]) -> Scene {",
       "rule": "An export that only tests use.",
-      "reason": "Production writes the scene with scene_file; only tests and the bench call this, so the public unserialized Scene form is reached only by them."
+      "reason": "The program of `aula-bench` calls it in its product code (`src/main.rs`), so its users are not only tests. The README names it as what the writer gives (the scene before it is bytes, which `Scene::to_bytes` writes), and the scene of a recording is a thing that a writer of a scene file has.",
+      "true": false
     },
     {
       "file": "src/scene.rs",
       "line": 1072,
       "code": "pub fn scene_bytes(&self, background: [f64; 3]) -> Vec<u8> {",
       "rule": "An export that only tests use.",
-      "reason": "The only caller outside the crate's own code is tests/lifetime_memory.rs."
+      "reason": "Its only caller is `tests/lifetime_memory.rs` of this crate: the product code uses `scene_file` and `scene_without_reach`, and no other file of the repository names `scene_bytes`. It is `pub` with no feature for tests, so it is an export that only tests use.",
+      "true": true
     },
     {
       "file": "src/texture/level.rs",
       "line": 115,
       "code": "pub fn resample(&self, width: u32, height: u32) -> Level {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "It is public only so that aula-render's contact sheet can shrink rendered stills, which is image resizing that has nothing to do with a scene file."
+      "reason": "The product code of this crate calls it: `texture.rs` makes each smaller level of a texture with it, and `texture/source.rs` makes a raster picture at a smaller size. A texture has its smaller levels (the README: the pixels of the pictures, at the size that the scene shows), and `aula-render` is only one more caller of it.",
+      "true": false
     }
   ]
 }
