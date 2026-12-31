@@ -334,7 +334,7 @@ test("at the end of the countdown, the next video plays in the same document of 
     ALL_SOUNDS,
   );
   const next = nextVideo(media.url);
-  const at = (title: string, playlist: VideoPlaylist<ListedVideo> | null, frame: string) => ({
+  const at = (title: string, playlist: VideoPlaylist<ListedVideo> | null | undefined, frame: string) => ({
     component: "Video" as const,
     props: (): VideoProps => ({ ...videoTypical, title, head: { ...videoTypical.head, title }, playlist, frame }),
   });
