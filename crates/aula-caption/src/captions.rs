@@ -19,7 +19,7 @@ use aula_mobject::fonts::house_normal;
 use aula_spoken::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
-use aula_timing::timeline::{Time, Timed, Video, VideoChapter, video};
+use aula_timing::timeline::{ChapterTimeline, Time, Video, VideoChapter, video};
 
 use crate::grammar::{Grammar, grammar};
 use crate::words::{Outlines, Span, Word, longest, shape, width};
@@ -63,11 +63,15 @@ pub struct CaptionedVideo {
 /// The timeline of a video of `chapters` at `fps` video frames a second, with its captions. `language` is the language
 /// of the narration.
 #[must_use]
-pub fn captioned(chapters: &[Timed], fps: f64, language: NarrationLanguage) -> CaptionedVideo {
+pub fn captioned(
+    chapters: &[ChapterTimeline],
+    fps: f64,
+    language: NarrationLanguage,
+) -> CaptionedVideo {
     let video = video(chapters, fps);
     let mut outlines = Outlines::default();
-    let of = |(chapter, place): (&Timed, &VideoChapter)| {
-        blocks(chapter.narration(), place, &video.clock, language, &mut outlines)
+    let of = |(chapter, place): (&ChapterTimeline, &VideoChapter)| {
+        blocks(&chapter.narration, place, &video.clock, language, &mut outlines)
     };
     let captions = chapters.iter().zip(&video.chapters).map(of).collect();
     CaptionedVideo { video, captions, outlines: outlines.into_numbers() }

@@ -94,7 +94,8 @@ use aula_mobject::{Anim, Color, Mob, Stage};
 
 use crate::ambient_motion::AmbientMotion;
 use crate::facts::StageFacts;
-use aula_timing::narration::{Cue, Narration, sample_at, wait_sample};
+use crate::timeline::{delayed, wait_sample};
+use aula_timing::narration::{Cue, Narration, sample_at};
 use aula_timing::pace::Pace;
 use aula_timing::text::{
     ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
@@ -676,7 +677,7 @@ impl Chapter {
     /// The narration on the clock of the picture (the render pass): each cue and word after a
     /// wait comes later by the wait.
     pub fn narration(&self) -> Narration {
-        self.narration.delayed(&self.waits())
+        delayed(&self.narration, &self.waits())
     }
 
     /// The chapter number (0 is the title card) and the number of chapters with the title

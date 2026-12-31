@@ -56,7 +56,7 @@ async function chapterLines(json: string): Promise<string[][]> {
   const drawn = narratedChapters(chapters).map(({ narration }, index) => {
     const { value } = renderChapter(resolved, index, { host, narration });
     if (value == null) throw new Error(`chapter ${String(index)} did not draw`);
-    return { tag: "drawn" as const, val: value.timeline };
+    return value.timeline;
   });
   const video = getEngine(capabilities).engine.videoTimeline(drawn, 60, resolved.language);
   return (video.chapters[1]?.captions ?? []).map((block) => block.lines);

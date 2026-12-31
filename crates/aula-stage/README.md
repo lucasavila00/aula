@@ -11,6 +11,9 @@ The object model (`aula-mobject`) knows no narration, the text and its times (`a
 no object, and the parts above it only read what it records. It does no I/O: the caller gives the
 narration and takes the frames.
 
+A move that is longer than its words and a clip make the narration wait. The rules of a wait are here only: `aula-timing`
+has the times that come out.
+
 ### How a chapter runs
 
 The engine runs each chapter in three passes (`chapter`):

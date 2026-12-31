@@ -590,14 +590,6 @@ fn caption_record(b: Block) -> w::CaptionBlock {
     }
 }
 
-/// The engine's form of a WIT timed chapter.
-pub(crate) fn timed(x: w::ChapterSource) -> tl::Timed {
-    match x {
-        w::ChapterSource::Drawn(t) => tl::Timed::Drawn(timeline(t)),
-        w::ChapterSource::Estimate(n) => tl::Timed::Estimate(narration(n)),
-    }
-}
-
 impl From<crate::bindings::aula::engine::types::NarrationLanguage>
     for aula_contract::NarrationLanguage
 {
