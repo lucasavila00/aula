@@ -10,7 +10,7 @@ These break the rule:
 
 - An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.
 - An export that no other thing of this kind has, and that is here only because a caller needs it.
-- An export that only tests use, and that does not say in its name that it is for tests.
+- An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.
 - A thing that `## What it refuses` names, and that the package has.
 - A type, a list or a rule that another package has too.
 

@@ -1,0 +1,28 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "d3d62a1c452174f2bad0a40283d848d66d850981",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/transformer.rs",
+      "line": 38,
+      "code": "pub fn tensors(self, prefix: &str, layers: usize, add: &mut dyn FnMut(String, &[usize])) {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "This export gives callers the names of the tensors of a model's weight file (norm1.weight, attention.qkv.weight and others), and the package refuses the name of a tensor."
+    },
+    {
+      "file": "src/safetensors.rs",
+      "line": 105,
+      "code": "pub fn engine_layout(&self) -> (Vec<usize>, Vec<u8>) {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "This export chooses the layout by the name of the tensor (name.contains(\"depthwise\")), so the kernel library knows which names the models give their tensors."
+    },
+    {
+      "file": "src/safetensors.rs",
+      "line": 50,
+      "code": "pub fn count(value: &Value) -> Option<usize> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A JSON number check is neither a float kernel nor part of reading a safetensors file (read does not call it as a service to others); it is exported because the two voice crates parse their configs with it."
+    }
+  ]
+}

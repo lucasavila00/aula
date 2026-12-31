@@ -1,0 +1,28 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "d8da69ac590e15dfc769f8086ce31b3f7a79a8e9",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/picture.rs",
+      "line": 87,
+      "code": "if matches!(kind, b\"acTL\" | b\"fcTL\" | b\"fdAT\") {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "An animated PNG that the author gave loses its animation chunks and becomes a still with no error, while an animated WebP is refused."
+    },
+    {
+      "file": "src/wav.rs",
+      "line": 47,
+      "code": "let end = if size == 0 { b.len() } else { body.saturating_add(size).min(b.len()) };",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A WAV file whose data size is past its end (a cut file) is taken as a stream, so the author's embed gets a shorter length with no error."
+    },
+    {
+      "file": "src/clip.rs",
+      "line": 159,
+      "code": "let Some(frame) = mp3_frame(b, at) else { break };",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "A damaged or cut MP3 is counted only up to the first bad frame, so the sound gets a shorter length than the file holds and the author is not told."
+    }
+  ]
+}

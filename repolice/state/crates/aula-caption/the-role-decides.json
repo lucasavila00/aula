@@ -1,0 +1,21 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "cd58de22a275b0e3ef7d7bdef0296f4537aeb799",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 64,
+      "code": "pub use words::WordWidths;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A subtitle library has no export that measures any text in a given face and breaks it into lines. It is public because aula-engine uses it to lay out paragraph slides, which are not captions."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 50,
+      "code": "pub video: Video,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "`captioned` also builds and hands out the timeline of the whole video (frames, chapters, clock), an `aula-timing` thing that the runtime uses for export. A subtitle library gives captions, not the timeline of a video."
+    }
+  ]
+}

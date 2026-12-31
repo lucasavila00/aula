@@ -1,0 +1,28 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "bb49889657a147b0f0035756583bae1eaea0221f",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/text_models.rs",
+      "line": 12,
+      "code": "pub fn text_model(language: NarrationLanguage) -> Pin {",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "It gives the file of the G2P model of a language, which is not a voice of aula or a fact of one voice. It is a second kind in the package (the README says the crate also has it)."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 85,
+      "code": "pub fn server_voices(json: &[u8]) -> Result<Vec<ServerVoice>, String> {",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "It parses and checks the answer of a speech server to GET /voices, which is the client side of the speech server contract and not the voices of aula."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 98,
+      "code": "pub fn voices_of_others(json: &[u8]) -> Result<Vec<ServerVoice>, String> {",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "It reads the list of voices that are not of aula, from a third party server, in a package whose kind is the voices of aula."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "1aaa90b06aa43307256cc79c0f18ccb09a20beb3",
+  "state": "accused",
+  "places": [
+    {
+      "file": "package.json",
+      "line": 11,
+      "code": "\"./either\": \"./src/either.ts\",",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The entry gives a generic error-handling utility (Either, parseJson, settled) with no word of the contract; no contract package has it, and it is here because many packages call it."
+    },
+    {
+      "file": "package.json",
+      "line": 12,
+      "code": "\"./either/types\": \"./dist/either.d.ts\"",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The entry gives the declarations of the generic utility only for the build of the package aula (scripts/build.ts); no contract package has such an entry."
+    },
+    {
+      "file": "src/either.ts",
+      "line": 6,
+      "code": "export type Either<E, A> = { _tag: \"Left\"; left: E } | { _tag: \"Right\"; right: A };",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The package refuses a type that Rust does not have, and Either is a type in TypeScript only."
+    }
+  ]
+}
