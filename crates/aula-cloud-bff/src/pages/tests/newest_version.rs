@@ -75,7 +75,8 @@ async fn a_draft_with_no_newest_version_cannot_be_published() {
     // The page of the commit of a version shows what is new after the version before it, and not after its draft.
     install.sql("UPDATE people SET code_mode = TRUE").await;
     for (version, before) in [(&one, json!(null)), (&two, json!(one))] {
-        let (_, page) = install.page(&format!("/acme/projects/finance/commit/{version}")).await;
+        let (_, page) =
+            install.page(&format!("/acme/projects/finance/commits/main/{version}")).await;
         assert_eq!(page["commit"]["parent"], before);
         assert_ne!(page["codeChanges"]["files"], json!([]), "{page}");
     }

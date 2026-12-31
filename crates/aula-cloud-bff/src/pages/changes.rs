@@ -178,14 +178,15 @@ impl View {
 }
 
 /// What the changes of `commit` are from: the version before its version, or the newest version in the history of a draft.
-/// `versions` are those of the project.
+/// `versions` are those of the project, and `branch` is the draft that a page shows, or `main`.
 pub async fn base_of(
     server: &Server,
     project: &Project,
     versions: &[VersionRow],
+    branch: &str,
     commit: &CommitId,
 ) -> Result<Base, Failure> {
-    if let Some(version) = version_at(versions, commit) {
+    if let Some(version) = version_at(versions, branch, commit) {
         return Ok(base_of_version(versions, version));
     }
     if versions.is_empty() {
@@ -207,9 +208,15 @@ fn as_base(version: &VersionRow) -> Base {
     Base::Version { number: version.number, commit: version.commit.to_string() }
 }
 
-/// The version that `commit` is: its commit of `main`, or the commit of the draft that it published.
-pub fn version_at<'a>(versions: &'a [VersionRow], commit: &CommitId) -> Option<&'a VersionRow> {
-    versions.iter().find(|version| version.commit == *commit || version.source == *commit)
+/// The version that `commit` is in the draft `branch`, or in `main`: its commit of `main`, or the commit of the draft that it
+/// published. Another draft with that commit is not the version: it has the version.
+pub fn version_at<'a>(
+    versions: &'a [VersionRow],
+    branch: &str,
+    commit: &CommitId,
+) -> Option<&'a VersionRow> {
+    let is_source = |version: &VersionRow| version.draft == branch && version.source == *commit;
+    versions.iter().find(|version| version.commit == *commit || is_source(version))
 }
 
 /// The link that plays a video, and the page of its changes.

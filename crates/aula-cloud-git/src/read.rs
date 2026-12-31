@@ -2,7 +2,7 @@
 //! and the files. Each function reads the disk and blocks its thread.
 //!
 //! An id or a name that does not exist gives `None`, or an empty list. An error is a repository that cannot be
-//! read. `branch_with` and `squashed` ask the program git, which fails for a commit that does not exist.
+//! read. `squashed` asks the program git, which fails for a commit that does not exist.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -164,12 +164,14 @@ impl Repository {
         self.commit(&new.lines().next().and_then(CommitId::parse).unwrap_or(head))
     }
 
-    /// The first branch, in the order of the names, whose history has `commit`. It runs git.
-    pub fn branch_with(&self, commit: &CommitId) -> io::Result<Option<String>> {
-        let contains = format!("--contains={}", commit.as_str());
-        let args = ["for-each-ref", &contains, "--format=%(refname)", BRANCH];
-        let found = Git::In(&self.folder).run(&args, "")?;
-        Ok(found.lines().find_map(|name| name.strip_prefix(BRANCH)).map(str::to_owned))
+    /// The commit `commit` of the branch `branch`: a draft, or `main`. `None`: the history of the branch does not have it. It runs
+    /// git.
+    pub fn commit_of(&self, branch: &str, commit: &CommitId) -> io::Result<Option<Commit>> {
+        let refs = self.refs()?;
+        let Some((head, found)) = refs.branch(branch).zip(self.commit(commit)?) else {
+            return Ok(None);
+        };
+        Ok(Git::In(&self.folder).is_ancestor(commit, head)?.then_some(found))
     }
 
     /// The versions of `main`, newest first.

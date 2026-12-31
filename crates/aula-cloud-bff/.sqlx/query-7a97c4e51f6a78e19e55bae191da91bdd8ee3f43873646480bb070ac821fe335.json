@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task) AS \"version!\",\n                 builds.\"commit\", branch, subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) WHERE state NOT IN ('queued', 'running') AND (project = $1\n               OR ($1 IS NULL AND project IN (SELECT id FROM projects WHERE org = $2 AND archived_at IS NULL)))\n             AND has_words($3, 'Run ' || runs.id,\n               CASE WHEN downloads.task IS NULL THEN 'Build ' || tasks.id || ' ' || subject\n               ELSE concat_ws(' ', 'Download', tasks.id, downloads.title,\n                 (SELECT name FROM build_names WHERE build_names.build = builds.task),\n                 split_part(downloads.narrator, '/', -1), downloads.height || 'p', downloads.fps || ' fps') END,\n               (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), branch,\n               (SELECT email FROM people WHERE people.id = asked_by)) AND ($4::BIGINT IS NULL OR runs.id < $4) ORDER BY runs.id DESC LIMIT $5",
+  "query": "SELECT runs.id AS \"id: RunId\", tasks.id AS \"task: TaskId\", project AS \"project: ProjectId\",\n                 downloads.title AS \"title?\", downloads.narrator AS \"narrator?\", downloads.height AS \"height?\",\n                 downloads.fps AS \"fps?\", downloads.captions AS \"captions?\",\n                 names.name AS \"version!\", builds.\"commit\" AS \"commit: CommitColumn\", names.branch AS \"branch!\", subject, state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 platform, created_at, started_at, ended_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id\n                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id)\n                 JOIN build_names AS names ON names.build = builds.task WHERE project = $1 AND runs.id = $2",
   "describe": {
     "columns": [
       {
@@ -95,11 +95,16 @@
         "ordinal": 8,
         "name": "version!",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "build_names",
+            "name": "name"
+          }
+        }
       },
       {
         "ordinal": 9,
-        "name": "commit",
+        "name": "commit: CommitColumn",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -110,11 +115,11 @@
       },
       {
         "ordinal": 10,
-        "name": "branch",
+        "name": "branch!",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "builds",
+            "table": "build_names",
             "name": "branch"
           }
         }
@@ -262,9 +267,6 @@
     "parameters": {
       "Left": [
         "Text",
-        "Text",
-        "TextArray",
-        "Int8",
         "Int8"
       ]
     },
@@ -277,9 +279,9 @@
       false,
       false,
       false,
-      null,
+      true,
       false,
-      false,
+      true,
       false,
       false,
       null,
@@ -296,5 +298,5 @@
       null
     ]
   },
-  "hash": "a581b271aecf115187a58f4e1f1a3a7469f51621cac8c3c590cb74a2e4afe63a"
+  "hash": "7a97c4e51f6a78e19e55bae191da91bdd8ee3f43873646480bb070ac821fe335"
 }

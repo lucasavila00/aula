@@ -48,6 +48,8 @@ pub struct Download {
     pub commit: String,
     /// `v12`, or the name of the draft.
     pub version: String,
+    /// The draft of that build.
+    pub branch: String,
     pub options: Options,
     /// The bytes of the file, and the end of its time.
     pub made: Option<(i64, DateTime<Utc>)>,
@@ -72,7 +74,7 @@ macro_rules! downloads {
     ($($end:literal)+ $(, $value:expr)* $(,)?) => {
         sqlx::query!(
             r#"SELECT tasks.id AS "id: TaskId", project AS "project: ProjectId", local_id, title, builds."commit",
-                 (SELECT name FROM build_names WHERE build_names.build = downloads.build) AS "version!",
+                 names.name AS "version!", names.branch AS "branch!",
                  narrator, height, fps, captions, size, expires_at,
                  runs.id AS "run: RunId", state AS "state: StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, error,
@@ -80,6 +82,7 @@ macro_rules! downloads {
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
                FROM downloads JOIN tasks ON tasks.id = downloads.task JOIN builds ON builds.task = downloads.build
+                 JOIN build_names AS names ON names.build = downloads.build
                  JOIN runs ON runs.id = (SELECT MAX(id) FROM runs AS its WHERE its.task = tasks.id) "# $(+ $end)+
             $(, $value)*
         )
@@ -90,6 +93,7 @@ macro_rules! downloads {
             title: row.title,
             commit: row.commit,
             version: row.version,
+            branch: row.branch,
             options: Options {
                 narrator: row.narrator,
                 height: row.height,
@@ -116,7 +120,7 @@ macro_rules! listed_downloads {
     ($end:literal, $project:expr, $only:expr, $words:expr, $run:expr, $many:expr) => {
         downloads!(
             "WHERE project = $1 AND ($2::BIGINT IS NULL OR tasks.id = $2)
-             AND has_words($3, title, (SELECT name FROM build_names WHERE build_names.build = downloads.build),
+             AND has_words($3, title, names.name,
                split_part(narrator, '/', -1), height || 'p', fps || ' fps',
                (SELECT email FROM people WHERE people.id = asked_by))"
             $end,

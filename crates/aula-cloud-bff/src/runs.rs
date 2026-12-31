@@ -3,10 +3,11 @@
 
 use aula_cloud_contract::{PageAfter, RUN, RunPath, RunQuery};
 use aula_cloud_rules::RunState;
+use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::downloads::{Options, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::records::StateColumn;
+use aula_cloud_store::records::{CommitColumn, StateColumn};
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::tasks::TaskId;
 use chrono::{DateTime, Utc};
@@ -33,7 +34,7 @@ pub struct ListedRun {
     /// The MP4 file that it makes, for a person: `Bond prices, v12, George, 1080p, 60 fps`. `None`: it makes a build.
     pub file: Option<String>,
     /// The commit of the build, or of the video of the download. The next two are of it.
-    pub commit: String,
+    pub commit: CommitId,
     pub branch: String,
     pub subject: String,
     pub state: RunState,
@@ -71,14 +72,14 @@ macro_rules! runs {
             r#"SELECT runs.id AS "id: RunId", tasks.id AS "task: TaskId", project AS "project: ProjectId",
                  downloads.title AS "title?", downloads.narrator AS "narrator?", downloads.height AS "height?",
                  downloads.fps AS "fps?", downloads.captions AS "captions?",
-                 (SELECT name FROM build_names WHERE build_names.build = builds.task) AS "version!",
-                 builds."commit", branch, subject, state AS "state: StateColumn",
+                 names.name AS "version!", builds."commit" AS "commit: CommitColumn", names.branch AS "branch!", subject, state AS "state: StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, percent, step, error, report, warnings,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  platform, created_at, started_at, ended_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
                FROM runs JOIN tasks ON tasks.id = runs.task LEFT JOIN downloads ON downloads.task = tasks.id
-                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id) "# $(+ $end)+
+                 JOIN builds ON builds.task = COALESCE(downloads.build, tasks.id)
+                 JOIN build_names AS names ON names.build = builds.task "# $(+ $end)+
             $(, $value)*
         )
         .map(|row| {
@@ -92,7 +93,7 @@ macro_rules! runs {
                 task: row.task,
                 project: row.project,
                 file: file.map(|(title, options)| format!("{title}, {}, {options}", row.version)),
-                commit: row.commit,
+                commit: row.commit.into(),
                 branch: row.branch,
                 subject: row.subject,
                 state: row.state.into(),
@@ -123,9 +124,9 @@ macro_rules! ended_runs {
              AND has_words($3, 'Run ' || runs.id,
                CASE WHEN downloads.task IS NULL THEN 'Build ' || tasks.id || ' ' || subject
                ELSE concat_ws(' ', 'Download', tasks.id, downloads.title,
-                 (SELECT name FROM build_names WHERE build_names.build = builds.task),
+                 names.name,
                  split_part(downloads.narrator, '/', -1), downloads.height || 'p', downloads.fps || ' fps') END,
-               (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), branch,
+               (SELECT name FROM projects WHERE $1 IS NULL AND projects.id = project), names.branch,
                (SELECT email FROM people WHERE people.id = asked_by))"
             $end,
             $project,

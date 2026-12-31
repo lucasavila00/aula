@@ -85,9 +85,10 @@ async fn row(
     let link = match versions.iter().find(at) {
         Some(version) => server.version_link(project, version.number, &download.local_id),
         None => {
-            let revision = server.store.revision_at(&project.id, commit).await?;
-            let (branch, number) = revision.ok_or("a build is of no revision and of no version")?;
-            server.revision_link(project, &branch, number, &download.local_id)
+            let branch = &download.branch;
+            let number = server.store.revision_at(&project.id, branch, commit).await?;
+            let number = number.ok_or("a build is of no revision and of no version")?;
+            server.revision_link(project, branch, number, &download.local_id)
         }
     };
     Ok(DownloadRow {

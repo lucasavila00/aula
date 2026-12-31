@@ -546,7 +546,7 @@ export function VideoChanges({
           {codeMode && base.kind === "version" && (
             <>
               {" "}
-              <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
+              <CommitRef capabilities={capabilities} org={org} address={address} branch="main" commit={base.commit} />
             </>
           )}
         </Text>

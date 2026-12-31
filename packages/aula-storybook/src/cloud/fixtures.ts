@@ -525,7 +525,7 @@ const runRow = (address: string, branch: string, commit: string, subject: string
   kind: "build",
   id: 122,
   detail: subject,
-  href: `/acme/projects/${address}/commit/${commit}`,
+  href: `/acme/projects/${address}/commits/${branch}/${commit}`,
   branch,
   state: "passed",
   place: null,

@@ -375,7 +375,7 @@ async fn video_page(
     let (issues, draft_issues, closed) = match of {
         VideoOf::Revision { draft, revision } => {
             let versions = server.store.versions(&project.id).await?;
-            let base = base_of(server, project, &versions, &revision.commit).await?;
+            let base = base_of(server, project, &versions, &draft.branch, &revision.commit).await?;
             let published = server.published(&project.id).await?.map(|published| published.site);
             let before = &server.before(project, &base, published).await?;
             let of = DraftSaid {
@@ -437,7 +437,7 @@ async fn shown_build(view: &View, project: &Project, commit: &CommitId) -> Resul
                 "the video could not be prepared: the page of its draft says what to do",
             ));
         }
-        ShownBuild::None if view.server.draft_to_build(project, commit).await?.is_some() => {
+        ShownBuild::None if view.server.will_build(project, commit).await? => {
             return Err(missing(
                 "the video waits for its turn: open this link again in a few minutes",
             ));

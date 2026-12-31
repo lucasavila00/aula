@@ -708,23 +708,25 @@ function NewerCommit({
   capabilities,
   org,
   address,
+  branch,
   newest: { commit, subject },
   action,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
+  readonly branch: string;
   readonly newest: Squashed;
   readonly action?: ReactNode | null | undefined;
 }) {
   return (
     <StateBanner tone="default" action={action}>
       The draft has a newer commit:{" "}
-      <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />{" "}
+      <CommitRef capabilities={capabilities} org={org} address={address} branch={branch} commit={commit} />{" "}
       <PageLink
         capabilities={capabilities}
-        to="/{org}/projects/{address}/commit/{commit}"
-        params={{ org, address, commit }}
+        to="/{org}/projects/{address}/commits/{...branch}/{commit}"
+        params={{ org, address, branch, commit }}
       >
         {subject}
       </PageLink>
@@ -797,7 +799,10 @@ const gitFacts = (
     readonly branch: string;
   },
 ) => [
-  { id: "commit", fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} /> },
+  {
+    id: "commit",
+    fact: <CommitRef capabilities={capabilities} org={org} address={address} branch={branch} commit={commit} />,
+  },
   { id: "branch", fact: <BranchRef capabilities={capabilities} org={org} address={address} branch={branch} /> },
 ];
 
@@ -859,7 +864,14 @@ function CommitsView({
       {commits.length === 0 ? (
         <Empty title="No new commit" />
       ) : (
-        <CommitsTable capabilities={capabilities} label="Commits" org={org} address={address} commits={commits} />
+        <CommitsTable
+          capabilities={capabilities}
+          label="Commits"
+          org={org}
+          address={address}
+          branch={branch}
+          commits={commits}
+        />
       )}
       <p className="m-0">
         <PageLink
@@ -892,7 +904,7 @@ function ChangedCode({
     <section aria-label="Code changes" className="flex flex-col gap-2">
       <Text variant="heading" as="h2">
         Code changes from version {String(base.number)}{" "}
-        <CommitRef capabilities={capabilities} org={org} address={address} commit={base.commit} />
+        <CommitRef capabilities={capabilities} org={org} address={address} branch="main" commit={base.commit} />
       </Text>
       {changes != null && <CodeDiff changes={changes} />}
     </section>
@@ -924,6 +936,7 @@ function GitView({
         capabilities={capabilities}
         org={org}
         address={address}
+        branch={branch}
         current={current}
         codeMode={bar.codeMode}
         build={build}
@@ -1192,7 +1205,7 @@ export function Branch({
             <Revisions
               capabilities={capabilities}
               codeMode={bar.codeMode}
-              draft={{ org, address, newest, older }}
+              draft={{ org, address, branch, newest, older }}
               ended={ended}
             />
           ) : view === "comments" ? (
@@ -1297,6 +1310,7 @@ export function Commits({
           label={published ? "Published versions" : "Commits"}
           org={org}
           address={address}
+          branch={branch}
           commits={commits.items}
         />
       )}
@@ -1332,7 +1346,7 @@ export function Commit({
     <Shell capabilities={capabilities} bar={bar} head={head}>
       <ItemHead
         title={commit.subject}
-        kind={PAGE_KIND["/{org}/projects/{address}/commit/{commit}"]}
+        kind={PAGE_KIND["/{org}/projects/{address}/commits/{...branch}/{commit}"]}
         actions={
           <>
             {commit.video != null && <OpenVideo capabilities={capabilities} href={commit.video} />}
@@ -1365,7 +1379,14 @@ export function Commit({
               fact: (
                 <span className="whitespace-nowrap">
                   Commit{" "}
-                  <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
+                  <CommitRef
+                    capabilities={capabilities}
+                    org={org}
+                    address={address}
+                    branch={branch}
+                    commit={hash}
+                    link={false}
+                  />
                 </span>
               ),
             },
@@ -1376,7 +1397,14 @@ export function Commit({
                     id: "parent",
                     fact: (
                       <span className="whitespace-nowrap">
-                        Parent <CommitRef capabilities={capabilities} org={org} address={address} commit={parent} />
+                        Parent{" "}
+                        <CommitRef
+                          capabilities={capabilities}
+                          org={org}
+                          address={address}
+                          branch={branch}
+                          commit={parent}
+                        />
                       </span>
                     ),
                   },
@@ -1401,7 +1429,9 @@ export function Commit({
         />
       </ItemHead>
       {build?.runs.some(isActive) && <ReloadPage every="building" />}
-      {newest != null && <NewerCommit capabilities={capabilities} org={org} address={address} newest={newest} />}
+      {newest != null && (
+        <NewerCommit capabilities={capabilities} org={org} address={address} branch={branch} newest={newest} />
+      )}
       {build != null && newestRun != null && (
         <section aria-label={`Build ${String(build.id)}`} className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -1972,7 +2002,15 @@ export function Run({
             { id: "person", fact: actorOf(run) },
             {
               id: "commit",
-              fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
+              fact: (
+                <CommitRef
+                  capabilities={capabilities}
+                  org={org}
+                  address={address}
+                  branch={run.branch}
+                  commit={commit}
+                />
+              ),
             },
             {
               id: "branch",
@@ -2333,7 +2371,13 @@ export function History({
               </span>
               {bar.codeMode && (
                 <RowPart>
-                  <CommitRef capabilities={capabilities} org={org} address={address} commit={version.commit} />
+                  <CommitRef
+                    capabilities={capabilities}
+                    org={org}
+                    address={address}
+                    branch="main"
+                    commit={version.commit}
+                  />
                 </RowPart>
               )}
             </LinkRow>
@@ -2488,7 +2532,13 @@ export function Version({
           <dl className={FACTS}>
             <dt className="text-kumo-subtle">Reviewed commit</dt>
             <dd>
-              <CommitRef capabilities={capabilities} org={org} address={address} commit={version.source} />
+              <CommitRef
+                capabilities={capabilities}
+                org={org}
+                address={address}
+                branch={version.draft}
+                commit={version.source}
+              />
             </dd>
           </dl>
         )}

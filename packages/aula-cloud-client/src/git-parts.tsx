@@ -223,12 +223,15 @@ export function CommitRef({
   capabilities,
   org,
   address,
+  branch,
   commit,
   link,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly org: string;
   readonly address: string;
+  /** The draft of the page of the commit, or `main`. */
+  readonly branch: string;
   readonly commit: string;
   /** False on the page of the commit, and in a row that opens the commit. */
   readonly link?: boolean | null | undefined;
@@ -250,8 +253,8 @@ export function CommitRef({
   return (
     <PageLink
       capabilities={capabilities}
-      to="/{org}/projects/{address}/commit/{commit}"
-      params={{ org, address, commit }}
+      to="/{org}/projects/{address}/commits/{...branch}/{commit}"
+      params={{ org, address, branch, commit }}
       className={box}
       title={commit}
     >

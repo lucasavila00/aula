@@ -214,12 +214,11 @@ One row for each build and each download: what somebody wants ([ADR 78](../adr/7
 
 ### `builds`
 
-The site of one commit. A commit has at most one row. A commit of `main` has none: the build of a version is that of its `source` ([`versions`](#versions)).
+The site of one commit. A commit has at most one row, and [any number of drafts](../adr/56-a-commit-has-one-build.md) use it: `revisions` says which ones. A commit of `main` has none: the build of a version is that of its `source` ([`versions`](#versions)).
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |
 | `task` | `BIGINT`, primary key, foreign key of `tasks` | No | `<build>` |
-| `branch` | `TEXT` | No | The draft whose push asked for it first. |
 | `"commit"` | `TEXT` | No | `<commit>` |
 | `subject` | `TEXT` | No | The first line of the message of the commit. |
 | `site` | `TEXT` | Yes | `<site>`. It is null until a run passes. |
@@ -229,7 +228,7 @@ The site of one commit. A commit has at most one row. A commit of `main` has non
 | `builds_commit` | `"commit"` | No |
 | `builds_site` | `site` | No |
 
-The view `build_names` has the name of each build for a person: `v12` when its commit is the `source` of a version, or the name of its draft.
+The view `build_names` has the name and the draft of each build, for a person. When the commit is the `source` of a version, they are `v12` and the draft of the version. Else they are those of the draft that pushed the commit first.
 
 ### `downloads`
 
@@ -336,6 +335,8 @@ One row for each push to a draft that changed its head. The person sees it as "R
 | `pushed_at` | `TIMESTAMPTZ` | No | The time of the push. When the push could not write the row, it is the date of the commit. |
 
 The primary key is (`project`, `branch`, `number`). A commit is in one row of a draft only, so a push that git repeats, or that the check of each minute repairs, makes no second revision. When a push could not write its row and the next push comes before the repair, the two are one revision.
+
+The index `revisions_commit` on `project` and `"commit"` finds the drafts that have a commit.
 
 The state of a revision is that of the [build](#builds) of its commit. No row has a copy of it. The view `newest_revisions` has the row with the highest number of each draft.
 

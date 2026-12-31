@@ -65,12 +65,12 @@ export function RevisionState({
 export function Revisions({
   capabilities,
   codeMode,
-  draft: { org, address, newest, older },
+  draft: { org, address, branch, newest, older },
   ended,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly codeMode: boolean;
-  readonly draft: Pick<BranchProps, "org" | "address" | "newest" | "older">;
+  readonly draft: Pick<BranchProps, "org" | "address" | "branch" | "newest" | "older">;
   /** The draft is closed. */
   readonly ended: boolean;
 }) {
@@ -105,7 +105,15 @@ export function Revisions({
                   : [
                       {
                         id: "commit",
-                        fact: <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />,
+                        fact: (
+                          <CommitRef
+                            capabilities={capabilities}
+                            org={org}
+                            address={address}
+                            branch={branch}
+                            commit={commit}
+                          />
+                        ),
                       },
                     ]),
               ]}

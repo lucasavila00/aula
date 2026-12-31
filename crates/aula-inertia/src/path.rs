@@ -68,6 +68,8 @@ impl<P: DeserializeOwned> Path<P> {
         fields.sort_unstable();
         params.sort_unstable();
         assert_eq!(fields, params, "the parameters of {} are the fields of its type", self.pattern);
+        let rests = parts(self.pattern).filter(|part| matches!(part, Part::Rest(_))).count();
+        assert!(rests < 2, "{} has two rest parameters", self.pattern);
     }
 }
 
@@ -230,24 +232,26 @@ pub(crate) fn path_of(pattern: &'static str, params: &Params) -> String {
 /// The parameters of `pathname`, or `None` when it does not match `pattern`.
 fn matches(pattern: &'static str, pathname: &str) -> Option<Params> {
     let mut values = Vec::new();
-    // What is left of the path: `None` after its last segment, and an empty text after a `/` at its end.
-    let mut left = pathname.strip_prefix('/').filter(|path| !path.is_empty());
-    for part in parts(pattern) {
-        let path = left?;
-        if let Part::Rest(name) = part {
-            values.push((name, decode(path)?));
-            return Some(Params(values));
-        }
-        let segment;
-        (segment, left) =
-            path.split_once('/').map_or((path, None), |(segment, rest)| (segment, Some(rest)));
+    // The last segment is empty after a `/` at the end of the path.
+    let path = pathname.strip_prefix('/').filter(|path| !path.is_empty());
+    let segments: Vec<_> = path.into_iter().flat_map(|path| path.split('/')).collect();
+    let parts: Vec<_> = parts(pattern).collect();
+    let mut left = &*segments;
+    for part in &parts {
+        let count = match part {
+            // The segments that no other part takes.
+            Part::Rest(_) => (segments.len() + 1).checked_sub(parts.len())?,
+            Part::Text(_) | Part::Param(_) => 1,
+        };
+        let own;
+        (own, left) = left.split_at_checked(count)?;
         match part {
-            Part::Text(text) if text == segment => {}
-            Part::Param(name) => values.push((name, decode(segment)?)),
-            _ => return None,
+            Part::Text(text) if own == [*text] => {}
+            Part::Param(name) | Part::Rest(name) => values.push((*name, decode(&own.join("/"))?)),
+            Part::Text(_) => return None,
         }
     }
-    left.is_none().then_some(Params(values))
+    left.is_empty().then_some(Params(values))
 }
 
 /// The text of a segment: `None` for one that is not UTF-8, and for an empty one.

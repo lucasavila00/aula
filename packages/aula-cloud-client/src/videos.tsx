@@ -106,6 +106,7 @@ export function VideoList({
   capabilities,
   org,
   address,
+  branch,
   current,
   codeMode,
   build,
@@ -113,6 +114,7 @@ export function VideoList({
   capabilities: Capabilities<CloudInertiaCapability>;
   org: string;
   address: string;
+  branch: string;
   current: TabVideos | null | undefined;
   codeMode: boolean;
   build: boolean;
@@ -127,7 +129,13 @@ export function VideoList({
         {codeMode && build && (
           <>
             {" · build of "}
-            <CommitRef capabilities={capabilities} org={org} address={address} commit={current.commit} />
+            <CommitRef
+              capabilities={capabilities}
+              org={org}
+              address={address}
+              branch={branch}
+              commit={current.commit}
+            />
           </>
         )}
       </Text>

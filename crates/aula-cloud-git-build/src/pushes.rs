@@ -1,13 +1,12 @@
 //! What a push asks, and what follows a branch that moved in git: its rows and its first build.
 
 use aula_cloud_contract::{BranchPath, DRAFT, DraftQuery};
-use aula_cloud_git::{Head, Push};
+use aula_cloud_git::Push;
 use aula_cloud_rules::drafts::call_draft;
-use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::DraftRow;
+use aula_cloud_store::records::{DraftRow, ShownBuild};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::tasks::Task;
 
@@ -28,25 +27,6 @@ pub struct Followed {
 }
 
 impl GitBuild {
-    /// The commits of a project that were the newest one of a push, each with its draft. Git keeps only the
-    /// head that a draft has now, and each push has a build.
-    pub(crate) async fn heads(&self, project: &ProjectId) -> sqlx::Result<Vec<Head>> {
-        let rows = sqlx::query!(
-            r#"SELECT builds."commit", builds.branch, drafts.name AS "name?"
-               FROM builds JOIN tasks ON tasks.id = task LEFT JOIN drafts
-                 ON drafts.project = tasks.project AND drafts.branch = builds.branch
-               WHERE tasks.project = $1"#,
-            project.key(),
-        )
-        .fetch_all(&self.store.database)
-        .await?;
-        let heads = rows.into_iter().filter_map(|row| {
-            let name = row.name.unwrap_or_else(|| row.branch.clone());
-            Some(Head { commit: CommitId::parse(&row.commit)?, draft: row.branch, name })
-        });
-        Ok(heads.collect())
-    }
-
     /// Does what follows a branch that moved in git: writes its rows (`copy_from_git`), and then starts the
     /// first build of a draft.
     pub async fn follow(
@@ -75,8 +55,8 @@ impl GitBuild {
         Ok(Followed { draft: Some(*draft), started, waits, ..Followed::default() })
     }
 
-    /// Does what follows a push. It gives what git shows to the agent that pushed: the build that started, and the
-    /// page for the person. `mcp/instructions.txt` says the same next steps.
+    /// Does what follows a push. It gives what git shows to the agent that pushed: the build of the commit, which this push
+    /// started or which another draft has already, and the page for the person. `mcp/instructions.txt` says the same next steps.
     pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {
         let project = ProjectId::of(push.repository.clone());
         // The tool `remote` gave the token of the push.
@@ -88,22 +68,42 @@ impl GitBuild {
         };
         let project = self.store.project(&project).await?;
         let mut lines = Vec::new();
-        if let Some((build, run)) = started {
-            let next = call_draft(&project.path(), &draft.branch);
-            lines.push(format!("{}, run {run}. {next}", build.name()));
+        let commit = draft.newest.commit.as_str();
+        let builds = self.store.builds_of(&project.id, commit).await?;
+        let shown = ShownBuild::of(&builds);
+        let build = match (&started, shown) {
+            (Some((build, run)), _) => Some(format!("{}, run {run}", build.name())),
+            (None, ShownBuild::Passed(build)) => {
+                Some(format!("build {} of this commit passed already", build.task))
+            }
+            (None, ShownBuild::Active(build)) => {
+                Some(format!("build {}, run {}, makes this commit already", build.task, build.run))
+            }
+            (None, ShownBuild::Ended(build)) => Some(format!(
+                "build {}, run {}, of this commit did not pass",
+                build.task, build.run
+            )),
+            (None, ShownBuild::None) => None,
+        };
+        if let Some(build) = build {
+            lines.push(format!("{build}. {}", call_draft(&project.path(), &draft.branch)));
         }
         lines.extend(waits);
         lines.push("Draft page, for the person to review when the build passed:".to_owned());
         let page = BranchPath {
             org: project.org.to_string(),
             address: project.address.to_string(),
-            branch: draft.branch,
+            branch: draft.branch.clone(),
         };
         lines.push(format!(
             "  {}{}",
             self.shared.app_url.url,
             DRAFT.href(&page, &DraftQuery::default())
         ));
+        // No build of this commit ends after this push.
+        if matches!(shown, ShownBuild::Passed(_)) {
+            self.add_version(&project.id, &draft.branch).await;
+        }
         Ok(lines)
     }
 }

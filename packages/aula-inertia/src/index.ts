@@ -20,11 +20,9 @@ export interface Decl {
   readonly actions: Readonly<Record<string, BeffParser<unknown>>>;
 }
 
-type BeforeRest<P extends string> = P extends `${infer Before}{...${string}}` ? Before : P;
-
 /** The names of the path parameters of `P`. */
-type ParamNames<P extends string> = P extends `${string}{...${infer Name}}`
-  ? Name | ParamNames<BeforeRest<P>>
+type ParamNames<P extends string> = P extends `${infer Before}{...${infer Name}}${infer After}`
+  ? Name | ParamNames<Before> | ParamNames<After>
   : P extends `${string}{${infer Name}}${infer Rest}`
     ? Name | ParamNames<Rest>
     : never;
@@ -101,13 +99,13 @@ type Part =
   | { readonly kind: "param"; readonly name: string }
   | { readonly kind: "rest"; readonly name: string };
 
-/** The parts of a path pattern. A rest parameter is only at the end. */
+/** The parts of a path pattern. It has at most one rest parameter. */
 function partsOf(pattern: string): readonly Part[] | null | undefined {
   const raw = pattern.slice(1);
   if (raw === "") return [];
   const segments = raw.split("/");
   const parts: Part[] = [];
-  for (const [index, segment] of segments.entries()) {
+  for (const segment of segments) {
     const [, dots, name] = /^\{(\.\.\.)?([^{}.]+)\}$/.exec(segment) ?? [];
     if (name == null) {
       if (segment.includes("{") || segment.includes("}")) return null;
@@ -115,7 +113,7 @@ function partsOf(pattern: string): readonly Part[] | null | undefined {
     } else if (dots == null) {
       parts.push({ kind: "param", name });
     } else {
-      if (index !== segments.length - 1) return null;
+      if (parts.some(({ kind }) => kind === "rest")) return null;
       parts.push({ kind: "rest", name });
     }
   }

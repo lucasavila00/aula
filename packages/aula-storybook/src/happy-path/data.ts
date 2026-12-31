@@ -411,7 +411,7 @@ const run: RunRow = {
   kind: "build",
   id: 122,
   detail: COMMITS.at(-1)?.subject ?? "",
-  href: `/acme/projects/${ADDRESS}/commit/${HEAD}`,
+  href: `/acme/projects/${ADDRESS}/commits/${BRANCH}/${HEAD}`,
   branch: BRANCH,
   state: "passed",
   place: null,

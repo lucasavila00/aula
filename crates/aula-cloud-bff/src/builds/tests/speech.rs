@@ -207,7 +207,7 @@ async fn a_sentence_is_paid_one_time_for_each_build_and_each_narration_url() {
     let (state, error) = install.ended(install.build(&commit, 1).await).await;
     assert_eq!(state, "Passed", "{error}");
     assert_eq!(install.paid(), OTHERS.map(support::asked));
-    let mut page = install.props(&format!("/acme/projects/finance/commit/{commit}")).await;
+    let mut page = install.props(&format!("/acme/projects/finance/commits/draft/{commit}")).await;
     let build = page["commit"]["build"].take();
     assert_eq!(build["newSpeech"], json!({ "sentences": 2, "cost": "$0.0082" }));
     let of_build = "SELECT person || ' ' || result || ' ' || cost_microdollars || ' ' || text

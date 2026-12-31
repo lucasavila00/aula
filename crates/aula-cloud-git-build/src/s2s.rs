@@ -3,13 +3,13 @@
 use std::io;
 use std::sync::Arc;
 
-use aula_cloud_git::{FileLimit, GitHttp, Head, Host, Person, Push};
+use aula_cloud_git::{FileLimit, GitHttp, Host, Person, Push};
 use aula_cloud_rules::InstallSetting;
 use aula_cloud_rules::git::RepositoryId;
 use aula_cloud_rules::s2s::{
-    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
-    CloseDraft, EMAIL, Log, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile,
-    SquashedBy, Tree, VersionCommits, answered,
+    ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, CONTRACT, Call, ChangesOf, CloseDraft, EMAIL,
+    Log, MakeRepository, OneCommit, PERSON, Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree,
+    VersionCommits, answered,
 };
 use aula_cloud_store::people::PersonId;
 use aula_cloud_store::projects::ProjectId;
@@ -43,8 +43,8 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, Log { repository, at }| async move {
             server.git.read(&id(repository), |git| git.log(&at))
         }))
-        .merge(on(|server, OneCommit { repository, commit }| async move {
-            server.git.read(&id(repository), |git| git.commit(&commit))
+        .merge(on(|server, OneCommit { repository, branch, commit }| async move {
+            server.git.read(&id(repository), |git| git.commit_of(&branch, &commit))
         }))
         .merge(on(|server, BaseOf { repository, commit }| async move {
             server.git.base(&id(repository), &commit).await
@@ -54,9 +54,6 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         }))
         .merge(on(|server, VersionCommits { repository, commit, most }| async move {
             server.git.version_commits(&id(repository), &commit, most).await
-        }))
-        .merge(on(|server, BranchOf { repository, commit }| async move {
-            server.git.branch_of(&id(repository), &commit).await
         }))
         .merge(on(|server, Tree { repository, id: tree }| async move {
             server.git.read(&id(repository), |git| git.tree(&tree))
@@ -184,10 +181,6 @@ async fn health(State(server): Server) -> Response {
 struct Git(Arc<GitBuild>);
 
 impl Host for Git {
-    async fn heads(&self, repository: &RepositoryId) -> io::Result<Vec<Head>> {
-        self.0.heads(&id(repository.clone())).await.map_err(io::Error::other)
-    }
-
     async fn pushed(&self, push: Push) -> Vec<String> {
         // Git has the commit: the push passed. The check of the server (`checks.rs`) does what this did not.
         self.0.pushed(&push).await.unwrap_or_else(|failure| {

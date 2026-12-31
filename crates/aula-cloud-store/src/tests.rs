@@ -93,6 +93,10 @@ async fn a_database_of_the_first_file_keeps_its_rows() {
             "published 1 b1 ana 01 Add bonds"
         ]
     );
+    // Each build has a draft after the file `0016_drafts_share_a_build.sql` too.
+    let names = r#"SELECT concat_ws(' ', "commit", branch) FROM build_names JOIN builds ON task = build ORDER BY "commit""#;
+    let names: Vec<String> = sqlx::query_scalar(names).fetch_all(&database).await.unwrap();
+    assert_eq!(names, ["b1 published", "o1 open", "o2 open"]);
 }
 
 /// Comments of the form before the file `0011_comments.sql`: one with an answer and a push after it, one that is closed and open

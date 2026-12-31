@@ -100,8 +100,8 @@ aula_inertia::routes! {
             => VERSION_VIDEO_CHANGES(path: VersionChangesPath) -> VideoDiffProps;
 
         // The commits.
+        page "/{org}/projects/{address}/commits/{...branch}/{commit}" => COMMIT(path: CommitPath) -> CommitProps;
         page "/{org}/projects/{address}/commits/{...branch}" => COMMITS(path: BranchPath, query: CursorQuery) -> CommitsProps;
-        page "/{org}/projects/{address}/commit/{commit}" => COMMIT(path: CommitPath) -> CommitProps;
 
         // The code.
         page "/{org}/projects/{address}/tree" => TREE_ROOT(path: ProjectPath) -> CodeProps;

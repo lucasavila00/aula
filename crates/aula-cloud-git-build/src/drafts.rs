@@ -199,7 +199,6 @@ impl GitBuild {
         }
         let person = newest.person.as_ref().ok_or("a build that starts has a person")?;
         let build = TaskKind::Build(BuildInput {
-            branch: draft.branch.clone(),
             commit: newest.commit.clone(),
             subject: newest.subject.clone(),
         });

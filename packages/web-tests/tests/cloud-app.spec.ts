@@ -1536,7 +1536,7 @@ const RUNNING: RunProps = {
     kind: "build",
     id: 122,
     detail: "Add the docs page",
-    href: "/acme/projects/demo-videos/commit/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
+    href: "/acme/projects/demo-videos/commits/feature/add-docs/3f1c9a7e5b2d4860c8e1f7a39b5d2c4e6f80a1b3",
     branch: "feature/add-docs",
     state: "running",
     place: null,
@@ -1822,7 +1822,7 @@ const OPENED: Record<string, [component: string, props: object]> = {
   [FILE]: ["Code", codeFileWriter],
   [LARGE_FILE]: ["Code", codeLargeFile],
   [COMMITS]: ["Commits", commitsFrom(0)],
-  [`${PROJECT}/commit/${RUNNING.commit}`]: ["Commit", commitPage],
+  [`${PROJECT}/commits/feature/add-docs/${RUNNING.commit}`]: ["Commit", commitPage],
   [`${PROJECT}/drafts/a`]: ["Branch", draftInReview],
   [`${PROJECT}/drafts/b`]: ["Branch", branchChanges],
   [`${PROJECT}/history/1`]: ["Version", versionTypicalWriter],
@@ -3564,7 +3564,7 @@ test.describe("in the time zone of Tokyo, 9 hours after UTC", () => {
   }) => {
     const [DRAFT, COMMIT] = [
       "/acme/projects/demo-videos/drafts/a",
-      `/acme/projects/demo-videos/commit/${RUNNING.commit}`,
+      `/acme/projects/demo-videos/commits/feature/add-docs/${RUNNING.commit}`,
     ];
     // It is 22 December in UTC, and 0:30 on 23 December in Tokyo.
     const time = "2026-12-22T15:30:00.000Z";

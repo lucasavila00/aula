@@ -209,7 +209,8 @@ pub async fn write_issue(
         Err(why) => return Ok(text_refused(back, why.to_owned())),
     };
     let versions = app.server.store.versions(&project.id).await?;
-    let commit = CommitId::parse(&commit).filter(|commit| version_at(&versions, commit).is_some());
+    let commit =
+        CommitId::parse(&commit).filter(|commit| version_at(&versions, "main", commit).is_some());
     let commit = commit.ok_or_else(|| bad("an issue is on a published version"))?;
     let by = Actor::web(&view.member.person.id);
     let place = SentenceOf { local_id, chapter, number };

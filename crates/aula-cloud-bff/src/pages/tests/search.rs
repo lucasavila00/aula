@@ -127,16 +127,22 @@ async fn the_runs_by_what_a_row_shows() {
         .sql(
             r#"WITH new AS (
                  INSERT INTO tasks (project, kind, key)
-                 SELECT (SELECT id FROM projects), 'build', 'copy-' || i FROM generate_series(1, 120) AS i RETURNING id, key
+                 SELECT (SELECT id FROM projects), 'build', lpad(i::TEXT, 40, '0') FROM generate_series(1, 120) AS i RETURNING id, key
                ), build AS (
-                 INSERT INTO builds (task, branch, "commit", subject)
-                 SELECT id, CASE WHEN id % 2 = 0 THEN 'ana/even' ELSE 'ana/odd' END, key, key FROM new
+                 INSERT INTO builds (task, "commit", subject) SELECT id, key, key FROM new
+               ), draft AS (
+                 INSERT INTO drafts (project, branch, name)
+                 SELECT id, branch, branch FROM projects, (VALUES ('ana/even'), ('ana/odd')) AS of (branch)
+               ), revision AS (
+                 INSERT INTO revisions (project, branch, number, "commit", subject, pushed_at)
+                 SELECT (SELECT id FROM projects), CASE WHEN id % 2 = 0 THEN 'ana/even' ELSE 'ana/odd' END, id, key, key, now()
+                 FROM new
                )
                INSERT INTO runs (task, asked_by, platform, state, created_at, ended_at)
                SELECT id, 'ana', 'mcp', 'failed', now(), now() FROM new ORDER BY id"#,
         )
         .await;
-    let even = r#"SELECT runs.id FROM runs JOIN builds ON builds.task = runs.task WHERE branch = 'ana/even' ORDER BY runs.id DESC"#;
+    let even = r#"SELECT runs.id FROM runs JOIN build_names ON build = runs.task WHERE branch = 'ana/even' ORDER BY runs.id DESC"#;
     let even: Vec<i64> =
         sqlx::query_scalar(even).fetch_all(&install.server.store.database).await.unwrap();
     let even: Vec<_> = even.iter().map(i64::to_string).collect();

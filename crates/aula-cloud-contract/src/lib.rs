@@ -64,7 +64,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, Squashed};
+use aula_cloud_rules::git::{CodeChanges, CodeEntryKind, CommitId, Squashed};
 use aula_cloud_rules::{
     AgentSetup, DoneBy, DraftState, InstallSetting, Platform, Right, Role, RunState, SpeechResult,
     Visibility,
@@ -542,12 +542,14 @@ pub struct RevisionVideoPath {
     pub branch: String,
 }
 
-/// The path of the page of one commit.
+/// The path of the page of one commit of a branch.
 #[derive(Deserialize, Serialize, TS)]
 pub struct CommitPath {
     pub org: String,
     pub address: String,
-    pub commit: String,
+    /// A draft, or `main`.
+    pub branch: String,
+    pub commit: CommitId,
 }
 
 /// The path of the page of a version.
@@ -1893,9 +1895,9 @@ data! {
         /// The address of the organization.
         pub org: String,
         pub address: String,
-        /// The name of the draft of the commit, or `main`.
+        /// The name of the draft of the page, or `main`.
         pub name: String,
-        /// The branch of the commit: that of its newest build, when it has one.
+        /// The branch of the page.
         pub branch: String,
         pub commit: CommitDetail,
         /// The newest commit of the draft, when this one is older.

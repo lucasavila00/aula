@@ -170,6 +170,34 @@
     }
   },
   {
+    "name": "a rest parameter ends before the segments after it",
+    "method": "GET",
+    "path": "/kitchens/bread/recipes/soup/x/3",
+    "headers": {
+      "X-Inertia": "true",
+      "X-Inertia-Version": "1"
+    },
+    "answer": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json",
+        "vary": "X-Inertia",
+        "x-inertia": "true"
+      },
+      "body": {
+        "component": "Step",
+        "props": {
+          "errors": {},
+          "kitchen": "bread",
+          "recipe": "soup/x",
+          "step": 3
+        },
+        "url": "/kitchens/bread/recipes/soup/x/3",
+        "version": "1"
+      }
+    }
+  },
+  {
     "name": "an empty rest parameter is no page",
     "method": "GET",
     "path": "/kitchens/bread/recipes/",

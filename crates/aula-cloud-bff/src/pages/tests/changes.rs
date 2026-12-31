@@ -587,7 +587,7 @@ impl Install {
         let (person, path) = match page {
             Page::Draft | Page::DraftAlone => ("ana", format!("drafts/{DRAFT}")),
             Page::DraftCodeMode => (CODER, format!("drafts/{DRAFT}")),
-            Page::Commit => (CODER, format!("commit/{commit}")),
+            Page::Commit => (CODER, format!("commits/{DRAFT}/{commit}")),
             Page::Video(video) => ("ana", format!("changes/{}/{DRAFT}", link_id(name, video))),
             Page::Version => {
                 self.publishes_draft(name, DRAFT, &commit).await;
@@ -777,9 +777,10 @@ async fn the_stories_of_explainer_videos_have_the_changes_that_the_server_gives(
     let mut answers = Vec::new();
     let mut both =
         async |[of_draft, of_commit]: [&'static str; 2], draft: &str, commit: &str, base: &str| {
-            for (name, path) in
-                [(of_draft, format!("drafts/{draft}")), (of_commit, format!("commit/{commit}"))]
-            {
+            for (name, path) in [
+                (of_draft, format!("drafts/{draft}")),
+                (of_commit, format!("commits/{draft}/{commit}")),
+            ] {
                 answers.push((name, install.changes_at(CODER, &page(path), base).await));
             }
         };

@@ -57,6 +57,8 @@ mod of_merging;
 mod of_queue;
 #[path = "tests/settings.rs"]
 mod of_settings;
+#[path = "tests/sharing.rs"]
+mod of_sharing;
 #[path = "tests/speech.rs"]
 mod of_speech;
 
@@ -427,9 +429,28 @@ impl Install {
 
     /// What the server does after a push of `person` moved the draft to `commit`: the lines that git shows.
     async fn pushed(&self, person: &str, commit: &str) -> Result<Vec<String>, Failure> {
+        self.pushed_to("draft", person, commit).await
+    }
+
+    /// Pushes a commit that the repository has as the new draft `draft`: the lines that git shows.
+    async fn shares(&self, draft: &str, commit: &str) -> Vec<String> {
+        let bare = format!("{}.git", self.finance().await.key());
+        let bare = self.git_build.config.repositories().join(bare);
+        let mut git = Command::new("git");
+        git.arg("--git-dir").arg(bare).args(["update-ref", &format!("refs/heads/{draft}"), commit]);
+        assert!(git.status().unwrap().success());
+        self.pushed_to(draft, "ana", commit).await.unwrap()
+    }
+
+    async fn pushed_to(
+        &self,
+        draft: &str,
+        person: &str,
+        commit: &str,
+    ) -> Result<Vec<String>, Failure> {
         let push = Push {
             repository: self.finance().await.repository().clone(),
-            draft: "draft".to_owned(),
+            draft: draft.to_owned(),
             commit: CommitId::parse(commit).unwrap(),
             by: person.to_owned(),
         };
@@ -1435,7 +1456,7 @@ async fn a_person_publishes_a_draft_and_watches_it_in_a_chat() {
     let of =
         async |commit: &str| server.store.builds_of(&project.id, commit).await.unwrap().remove(0);
     let (copied, built) = (of(&main).await, of(&commit).await);
-    assert!(copied.run == install.build(&main, 1).await && copied.branch == "main");
+    assert!(copied.run == install.build(&main, 1).await && copied.commit == main);
     assert_eq!(copied.site, built.site);
     assert!(copied.report.is_some() && copied.report == built.report);
     let (_, page) = install.act("draft/publish", draft).await;
@@ -1589,7 +1610,7 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     assert!(install.pushed("bruno", &commit).await.is_err());
     install.sql(REPAIRED).await;
     assert_eq!((builds(&commit).await, install.activity().await), (0, activity.clone()));
-    let of_commit = format!("/acme/projects/finance/commit/{commit}");
+    let of_commit = format!("/acme/projects/finance/commits/draft/{commit}");
     not_built(&install.props(DRAFT).await);
     not_built(&install.props(&of_commit).await);
     let (_, now) =
@@ -1630,7 +1651,9 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     let (one, two) =
         tokio::join!(install.pushed("bruno", &commit), install.pushed("bruno", &commit));
     let told = [one.unwrap(), two.unwrap()].concat();
-    let started = told.iter().filter(|line| line.starts_with("build ")).count();
+    let started =
+        told.iter().filter(|line| line.contains(". For the videos") && !line.contains("already"));
+    let started = started.count();
     assert_eq!((started, builds(&commit).await), (1, 1), "{told:?}");
     let waits = |check: &Value| {
         assert_eq!(check["state"], "queued");
@@ -1639,10 +1662,11 @@ async fn a_head_that_lost_its_build_gets_it_with_a_push_or_at_the_start() {
     waits(&install.props(&of_commit).await["commit"]["check"]);
     install.start_queue();
     assert_eq!(install.ended(install.build(&commit, 1).await).await.0, "Passed");
-    // This push started no build.
+    // This push started no build, and names the present one.
     let told = install.pushed("bruno", &commit).await.unwrap();
     let page = format!("  {}{DRAFT}", server.config.app_url.url);
-    assert_eq!(told, ["Draft page, for the person to review when the build passed:", &page]);
+    assert!(told[0].contains(" of this commit passed already. "), "{told:?}");
+    assert_eq!(told[1..], ["Draft page, for the person to review when the build passed:", &page]);
     install.git_build.follow_git(None).await.unwrap();
     assert_eq!(builds(&commit).await, 1);
     assert_eq!(install.activity().await, activity);

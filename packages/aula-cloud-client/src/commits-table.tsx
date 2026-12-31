@@ -15,6 +15,7 @@ export function CommitsTable({
   label,
   org,
   address,
+  branch,
   commits,
 }: {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
@@ -22,6 +23,8 @@ export function CommitsTable({
   readonly label: string;
   readonly org: string;
   readonly address: string;
+  /** The draft whose commits these are, or `main`. */
+  readonly branch: string;
   readonly commits: readonly CommitRow[];
 }) {
   return (
@@ -39,8 +42,8 @@ export function CommitsTable({
                   <div className="flex min-w-0 flex-col items-start gap-1 wrap-anywhere">
                     <RowLink
                       capabilities={capabilities}
-                      to="/{org}/projects/{address}/commit/{commit}"
-                      params={{ org, address, commit: hash }}
+                      to="/{org}/projects/{address}/commits/{...branch}/{commit}"
+                      params={{ org, address, branch, commit: hash }}
                     >
                       {subject}
                     </RowLink>
@@ -65,7 +68,14 @@ export function CommitsTable({
                       />
                     </RowPart>
                     {/* The row opens the commit. */}
-                    <CommitRef capabilities={capabilities} org={org} address={address} commit={hash} link={false} />
+                    <CommitRef
+                      capabilities={capabilities}
+                      org={org}
+                      address={address}
+                      branch={branch}
+                      commit={hash}
+                      link={false}
+                    />
                   </div>
                 </Table.Cell>
               </LinkRow>

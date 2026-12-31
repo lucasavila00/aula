@@ -11,15 +11,10 @@ use crate::pages::drafts::draft_href;
 use crate::server::Server;
 
 impl Server {
-    /// The open draft whose newest revision is `commit`: when that commit has no build, the server starts it by itself in about a
+    /// Whether `commit` is the newest one of an open draft: when it has no build, the server starts it by itself in about a
     /// minute.
-    pub async fn draft_to_build(
-        &self,
-        project: &Project,
-        commit: &CommitId,
-    ) -> sqlx::Result<Option<DraftRow>> {
-        let draft = self.store.draft_at(&project.id, commit).await?;
-        Ok(draft.filter(DraftRow::is_open))
+    pub async fn will_build(&self, project: &Project, commit: &CommitId) -> sqlx::Result<bool> {
+        Ok(self.store.drafts_at(&project.id, commit).await?.iter().any(DraftRow::is_open))
     }
 
     /// The revision `number` of the draft `branch`, for a page that shows it. `link` gives the link of what the page shows in

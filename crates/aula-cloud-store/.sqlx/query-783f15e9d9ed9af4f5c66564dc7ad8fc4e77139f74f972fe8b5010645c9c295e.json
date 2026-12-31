@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT tasks.id AS \"task: TaskId\", runs.id AS \"run: RunId\",\n                 branch, \"commit\", state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,\n                 CASE state WHEN 'passed' THEN site END AS site, report, warnings, created_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id WHERE project = $1 AND \"commit\" = COALESCE(\n             (SELECT source FROM versions WHERE versions.project = $1 AND versions.\"commit\" = $2), $2)\n           ORDER BY runs.id DESC",
+  "query": "SELECT tasks.id AS \"task: TaskId\", runs.id AS \"run: RunId\",\n                 \"commit\", state AS \"state: StateColumn\",\n                 (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,\n                 CASE state WHEN 'passed' THEN site END AS site, report, warnings, created_at,\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by\n               FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id WHERE project = $1 AND \"commit\" = COALESCE(\n             (SELECT source FROM versions WHERE versions.project = $1 AND versions.\"commit\" = $2), $2)\n           ORDER BY runs.id DESC",
   "describe": {
     "columns": [
       {
@@ -27,17 +27,6 @@
       },
       {
         "ordinal": 2,
-        "name": "branch",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "builds",
-            "name": "branch"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
         "name": "commit",
         "type_info": "Text",
         "origin": {
@@ -48,7 +37,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 3,
         "name": "state: StateColumn",
         "type_info": "Text",
         "origin": {
@@ -59,13 +48,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 4,
         "name": "place",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 5,
         "name": "step",
         "type_info": "Text",
         "origin": {
@@ -76,13 +65,13 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 6,
         "name": "site",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 7,
         "name": "report",
         "type_info": "Text",
         "origin": {
@@ -93,7 +82,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "warnings",
         "type_info": "Int8",
         "origin": {
@@ -104,7 +93,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 9,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -115,7 +104,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 10,
         "name": "stopped_by",
         "type_info": "Text",
         "origin": "Expression"
@@ -132,7 +121,6 @@
       false,
       false,
       false,
-      false,
       null,
       true,
       null,
@@ -142,5 +130,5 @@
       null
     ]
   },
-  "hash": "df1d00757ecaa0d67aaa729c784bea940d937dddeb6d80173a5f5356abee8289"
+  "hash": "783f15e9d9ed9af4f5c66564dc7ad8fc4e77139f74f972fe8b5010645c9c295e"
 }

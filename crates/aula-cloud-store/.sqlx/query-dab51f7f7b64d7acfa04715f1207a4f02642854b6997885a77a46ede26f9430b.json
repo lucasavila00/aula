@@ -1,21 +1,10 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT branch, number FROM revisions WHERE project = $1 AND \"commit\" = $2",
+  "query": "SELECT number FROM revisions WHERE project = $1 AND branch = $2 AND \"commit\" = $3",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "branch",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "revisions",
-            "name": "branch"
-          }
-        }
-      },
-      {
-        "ordinal": 1,
         "name": "number",
         "type_info": "Int8",
         "origin": {
@@ -29,13 +18,13 @@
     "parameters": {
       "Left": [
         "Text",
+        "Text",
         "Text"
       ]
     },
     "nullable": [
-      false,
       false
     ]
   },
-  "hash": "fc04cd207460f271b949bbea8867ab478049474ad5f7217800a19282fefea978"
+  "hash": "dab51f7f7b64d7acfa04715f1207a4f02642854b6997885a77a46ede26f9430b"
 }

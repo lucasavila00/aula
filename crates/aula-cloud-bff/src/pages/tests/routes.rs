@@ -123,7 +123,7 @@ impl Examples<'_> {
         }
         let of_org = || OrgPath { org: self.org.to_owned() };
         let (org, address) = (self.org.to_owned(), self.address.to_owned());
-        let (commit, run) = (self.finance.main.clone(), self.finance.run);
+        let (commit, run) = (CommitId::parse(&self.finance.main).unwrap(), self.finance.run);
         let branch = "ana/more-bonds".to_owned();
         let video = "bonds".to_owned();
         let (link_id, site) = (self.link_id.to_owned(), self.finance.site.clone());
@@ -144,7 +144,9 @@ impl Examples<'_> {
                 page!(DRAFT_VIDEO_CHANGES, BranchVideoPath { org, address, link_id, branch })
             }
             Name::COMMITS => page!(COMMITS, BranchPath { org, address, branch }),
-            Name::COMMIT => page!(COMMIT, CommitPath { org, address, commit }),
+            Name::COMMIT => {
+                page!(COMMIT, CommitPath { org, address, branch: "main".to_owned(), commit })
+            }
             Name::HISTORY => page!(HISTORY, ProjectPath { org, address }),
             Name::VERSION => page!(VERSION, VersionPath { org, address, version: 1 }),
             Name::VERSION_VIDEO => {
@@ -603,10 +605,13 @@ async fn a_link_is_of_one_row() {
     for route in ROUTES {
         let (link, _) = examples.of(route.name);
         let mut rows = ROUTES.iter().filter(|other| examples.of(other.name).1(&link));
-        // The first row counts: `/health` also has the form of the home page of an organization.
+        // The first row counts: `/health` also has the form of the home page of an organization, and a commit that of a branch.
         assert_eq!(rows.next().map(|row| row.name), Some(route.name), "{link}");
         let more: Vec<_> = rows.map(|row| row.name).collect();
-        assert!(more.is_empty() || more == [Name::VIDEOS], "{link}: {more:?}");
+        assert!(
+            more.is_empty() || more == [Name::VIDEOS] || more == [Name::COMMITS],
+            "{link}: {more:?}"
+        );
     }
     let (version, path) = ("1.9.0".to_owned(), "a.js".to_owned());
     let player = PLAYER_FILE.href(&PlayerPath { version, path });

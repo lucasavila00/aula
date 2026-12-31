@@ -150,8 +150,8 @@ for a thing that has more than one name: a page then redirects to its link with 
 | A body | Each type that serde reads from JSON |
 | The props | Each type that serde writes as JSON |
 
-- A path parameter `{name}` is one segment. A rest parameter `{...name}` is the rest of the path, and only at
-  the end. The parameters are the fields of the type of the path: `Inertia::page` checks it.
+- A path parameter `{name}` is one segment. A rest parameter `{...name}` is one or more segments, and a path has at
+  most one. The parameters are the fields of the type of the path: `Inertia::page` checks it.
 - A page with no parameters or no query has the type `()` for it.
 - A body that has no fields is a struct with no fields.
 - A path with a value of the wrong type is another path. A query or a body with one gets 400, with the text of serde.

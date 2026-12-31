@@ -65,8 +65,6 @@ pub enum TaskKind {
 
 /// What a build needs.
 pub struct BuildInput {
-    /// The branch of the draft whose push asked for it first.
-    pub branch: String,
     /// The commit.
     pub commit: CommitId,
     /// The first line of the message of the commit.
@@ -121,13 +119,13 @@ impl TaskKind {
         match kind {
             "build" => {
                 let row = sqlx::query!(
-                    r#"SELECT branch, "commit" AS "commit: CommitColumn", subject FROM builds WHERE task = $1"#,
+                    r#"SELECT "commit" AS "commit: CommitColumn", subject FROM builds WHERE task = $1"#,
                     id.key(),
                 );
                 let row = row.fetch_one(database).await?;
                 let commit = CommitId::from(row.commit);
                 let title = format!("commit {}", &commit.as_str()[..7]);
-                let build = BuildInput { branch: row.branch, commit, subject: row.subject };
+                let build = BuildInput { commit, subject: row.subject };
                 Ok((Self::Build(build), title))
             }
             "download" => {
@@ -161,11 +159,10 @@ impl TaskKind {
     /// Writes the row of the new task `id` in the table of its kind.
     async fn write(&self, change: &mut PgConnection, id: TaskId) -> Result<()> {
         match self {
-            Self::Build(BuildInput { branch, commit, subject }) => {
+            Self::Build(BuildInput { commit, subject }) => {
                 sqlx::query!(
-                    r#"INSERT INTO builds (task, branch, "commit", subject) VALUES ($1, $2, $3, $4)"#,
+                    r#"INSERT INTO builds (task, "commit", subject) VALUES ($1, $2, $3)"#,
                     id.key(),
-                    branch,
                     commit.as_str(),
                     subject,
                 )

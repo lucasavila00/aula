@@ -26,7 +26,7 @@
 //! | `Merged`, `MergedSide` | The merge of a version into a draft, before a ref has it: the caller decides if it keeps each video | `git merge-tree` |
 //! | `Repository`, `Refs`, `Version` | The reads: the drafts, the versions, the commits, the files and the changes. `Version` is what the message of a commit of `main` says. The types of the other answers are in `aula_cloud_rules::git` | `Repository` of `gix` |
 //! | `GitHttp`, `Person` | The answer to a clone, a fetch or a push of a person | `git http-backend` |
-//! | `Host`, `Head`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
+//! | `Host`, `FileLimit`, `Push` | What a push needs to know from the caller, and what the caller gets after it | The hooks of git |
 //! | `pre_receive` | The check of a push. Git runs it as a program | The hook `pre-receive` |
 //!
 //! `Repositories::command` gives git to the caller: a build writes the files of a commit with it, and stops it with its other
@@ -80,7 +80,7 @@
 //! | The head of the draft is the commit that the person reviewed | A push can come after the page of the person, and also during the publish. Only git sees it |
 //! | The draft is not published and not closed | The refs of git are the truth, and the database can have lost a row |
 //! | The draft has the newest version | The same: the row of the newest version can be lost |
-//! | The draft has a commit that no version has | The rule does not ask it. A push of such a draft is refused before |
+//! | The draft has a commit that no version has | The rule does not ask it. `Repositories::publish` refuses such a draft |
 //!
 //! # How a push is refused
 //!
@@ -88,7 +88,7 @@
 //! nothing.
 //!
 //! The pushes of one repository run one at a time, from the hook to the end of `Host::pushed`. So the
-//! hook sees each push before it, and a commit is the head of one draft only. The server reads the
+//! hook sees each push before it. The server reads the
 //! whole request before the turn of the push: a slow client does not stop the others.
 //!
 //! A person can publish a draft after the hook accepts a push to it and before git moves the ref. The
@@ -107,7 +107,7 @@ mod publish;
 mod read;
 mod repositories;
 
-pub use hook::{Head, pre_receive};
+pub use hook::pre_receive;
 pub use http::{FileLimit, GitHttp, Host, Person, Push};
 pub use publish::{Merged, MergedSide, Publish};
 pub use read::{Refs, Repository, Version};
