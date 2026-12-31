@@ -2550,8 +2550,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(bar.getByRole("button", { name: "alice@example.com" })).toBeVisible();
       await expect(page.frameLocator("iframe").locator(".aula-top-bar")).toHaveCount(0);
       await expect(bar.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("href", "/");
-      // The way up has the project and the draft, and the arrow goes to the draft. The frame has no link to
-      // another page.
+      // The way up has the project and the draft, and the arrow goes to the draft. The frame has no way up.
       const up = page.getByRole("navigation", { name: "Up" });
       await expect(up).toHaveText("Project finance/bob/columns");
       const draftPage = "/acme/projects/finance/drafts/bob/columns";
@@ -2560,8 +2559,11 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
       await expect(up.getByRole("link", { name: "bob/columns", exact: true })).toHaveAttribute("href", draftPage);
       const inFrame = page.frameLocator("iframe");
       await expect(inFrame.locator(".up-link")).toHaveCount(0);
-      const links = await inFrame.locator("a[href]").evaluateAll((all) => all.map((one) => one.getAttribute("href")));
-      expect(links.filter((href) => href?.includes("two-columns-short"))).toEqual([]);
+      // Its playlist has the videos of this revision. Each link is that of the page of the video in the web app.
+      const videos = inFrame.locator(".playlist a");
+      await expect(videos).toHaveCount(2);
+      for (const [at, video] of ["two-columns", "two-columns-short"].entries())
+        await expect(videos.nth(at)).toHaveAttribute("href", preview("bob/columns", video));
       const player = page.frames().find((one) => one.url().includes("/acme/s/"));
       expect(player?.url()).toMatch(new RegExp(`^${ORG}/s/[0-9a-f]+/two-columns/$`));
       // One click goes from the video to the page that has Publish, and one click from there to the

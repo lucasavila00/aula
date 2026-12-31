@@ -57,7 +57,9 @@ test("a list asks for the picture of a video when its box comes near the view, a
   expect([...asked].toSorted()).toEqual([...new Set(THUMBNAILS)].toSorted());
 });
 
-test("the player of one video loads the saved files of that video only", async ({ page }) => {
+test("the player of one video loads the saved files of that video, and only the pictures of its playlist", async ({
+  page,
+}) => {
   const asked = savedFilesOf(page);
   await page.goto("bank-funding-and-solvency/");
   await press(page.locator("main button.play"));
@@ -72,8 +74,21 @@ test("the player of one video loads the saved files of that video only", async (
     ...namesOf(video.thumbnail),
     ...times.chapters.flatMap(({ scene }) => namesOf(scene)),
   ]);
-  expect(asked.size).toBeGreaterThan(1);
-  expect([...asked].filter((file) => !files.has(file))).toEqual([]);
+  // The playlist next to the video shows the picture of each of its videos.
+  const pictures = page.locator(".playlist .thumbnail img");
+  await expect(pictures).toHaveCount(4);
+  for (const picture of await pictures.all()) {
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => picture.evaluate(widthOf), { timeout: 10_000 }).toBe(960);
+  }
+  const ofPlaylist = new Set(
+    fixtureSiteList()
+      .list.playlists.filter(({ videos }) => videos.some(({ localId }) => localId === "bank-funding-and-solvency"))
+      .flatMap(({ videos }) => videos.map(({ thumbnail }) => thumbnail.replace(/^aula-mix\//, ""))),
+  );
+  expect(ofPlaylist.size).toBe(4);
+  expect([...asked].filter((file) => files.has(file)).length).toBeGreaterThan(1);
+  expect(new Set([...asked].filter((file) => !files.has(file)))).toEqual(ofPlaylist);
 });
 
 test("the page of a playlist: a link up to the page of all videos, its thumbnails, its title and counts, Play, the numbered list of its videos, and a link to the next playlist", async ({
