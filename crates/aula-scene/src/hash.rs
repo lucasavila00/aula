@@ -193,10 +193,11 @@ impl SceneHash<'_> {
                 self.placed(data);
                 self.words(data + 3, 2 * PAINT_WORDS);
             }
-            _ => {
+            kind::HOLD => {
                 self.placed(data);
                 self.words(data + 3, PAINT_WORDS);
             }
+            other => panic!("the hash of a scene has no code for a segment of kind {other}"),
         }
     }
 
@@ -243,7 +244,8 @@ impl SceneHash<'_> {
                     }
                 }
                 binary::kind::VIEW_MOVE => self.words(data, 2 * VIEW_WORDS),
-                _ => self.words(data, VIEW_WORDS),
+                binary::kind::VIEW_HOLD => self.words(data, VIEW_WORDS),
+                other => panic!("the hash of a scene has no code for a view of kind {other}"),
             }
         }
     }
