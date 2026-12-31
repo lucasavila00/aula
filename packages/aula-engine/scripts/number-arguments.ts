@@ -51,7 +51,7 @@ export function numberArgumentsSource(wit: string): string {
   );
 
   /** The shape of the numbers in `type`; undefined when it has none. */
-  const shapeOf = (type: string): NumberShape | undefined => {
+  const shapeOf = (type: string): NumberShape | null | undefined => {
     if (type === "f64" || type === "f32") return "number";
     if (type === "point") return "point";
     if (WHOLE.has(type)) return "whole";
@@ -64,7 +64,7 @@ export function numberArgumentsSource(wit: string): string {
       return outer === "option" ? { option: of } : { list: of };
     }
     if (outer === "tuple") {
-      const of = parts(inner).map((part) => shapeOf(part) ?? null);
+      const of = parts(inner).map((part) => shapeOf(part));
       return of.every((shape) => shape == null) ? undefined : { tuple: of };
     }
     if (outer === "result") {
@@ -92,7 +92,7 @@ export function numberArgumentsSource(wit: string): string {
       }),
     );
   };
-  const casesOf = (cases: readonly (readonly [string, string])[]): NumberShape | undefined => {
+  const casesOf = (cases: readonly (readonly [string, string])[]): NumberShape | null | undefined => {
     const found = cases.flatMap(([tag, type]) => {
       const shape = shapeOf(type);
       return shape == null ? [] : [[tag, shape] as const];
@@ -105,8 +105,8 @@ export function numberArgumentsSource(wit: string): string {
     [...records].some(([name, body]) => new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(type) && makes(body));
 
   const calls: [string, NumberCall][] = [];
-  let resource: string | undefined;
-  let author: string | undefined;
+  let resource: string | null | undefined;
+  let author: string | null | undefined;
   for (const line of wit.slice(wit.indexOf("interface engine {")).split("\n")) {
     resource = /^ {2}resource ([\w-]+)/.exec(line)?.[1] ?? (line === "  }" ? undefined : resource);
     const doc = /^\s*\/\/\/ (.*)$/.exec(line)?.[1];

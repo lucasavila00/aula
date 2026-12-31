@@ -22,7 +22,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { copyCrateFiles } from "./built-files.ts";
+import { copyCrateFiles, ENGINE_WIT } from "./built-files.ts";
 import { numberArgumentsSource } from "./number-arguments.ts";
 import { RUST_LICENSES_FILE, WASM, writeRustLicenses } from "./rust-licenses.ts";
 import { writeSccacheConfig } from "./sccache-config.ts";
@@ -459,8 +459,6 @@ async function buildEngine(): Promise<void> {
     }
   }
   writeFileSync(join(ENGINE, "component-types.ts"), componentTypesSource(interfaces));
-  const wit = readFileSync(join(ROOT, "crates/aula-engine/wit/engine.wit"), "utf8");
-  writeFileSync(join(ENGINE, "number-arguments.ts"), numberArgumentsSource(wit));
 }
 
 /** Builds each core module into the engine's folder (after the engine, which clears that folder), and its TypeScript
@@ -513,3 +511,4 @@ buildCoreModules();
 // The licenses of the Rust crates in the two wasm files (rust-licenses.ts).
 writeRustLicenses(ROOT, join(ENGINE, RUST_LICENSES_FILE), WASM);
 copyCrateFiles(ROOT);
+writeFileSync(join(ENGINE, "number-arguments.ts"), numberArgumentsSource(readFileSync(ENGINE_WIT, "utf8")));

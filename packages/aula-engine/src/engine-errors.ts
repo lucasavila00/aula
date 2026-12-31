@@ -6,7 +6,7 @@ import { AulaError, isDiagnostic, Problems } from "./errors.ts";
 import { type EngineHost, isFullStack } from "./host.ts";
 import { NUMBER_ARGUMENTS } from "./generated/number-arguments.ts";
 import type { Diagnostic, Location } from "./generated/interfaces/aula-engine-types.js";
-import { type NumberCall, wrongNumber } from "./number-gate.ts";
+import { numberCheck } from "./number-gate.ts";
 
 /** True for a WIT `result` error that is a list of diagnostics. */
 function isDiagnosticList(value: unknown): value is Diagnostic[] {
@@ -26,7 +26,7 @@ declare const WebAssembly: {
 const BUG = "an engine bug, not a chapter error: report it with the chapter line";
 
 /** An error diagnostic with no place. */
-const diagnostic = (code: string, message: string, hint?: string): Diagnostic => ({
+const diagnostic = (code: string, message: string, hint?: string | null | undefined): Diagnostic => ({
   severity: "error",
   code,
   message,
@@ -160,21 +160,27 @@ export function diagnosticErrors(
     if (isDiagnosticList(error)) throw new Problems(error);
     throw error;
   };
-  /** Refuses `args` with a number that is wrong for the function with the numbers `numbers`. */
-  const checkNumbers = (numbers: NumberCall | undefined, args: readonly unknown[]): void => {
-    if (numbers == null) return;
-    const wrong = wrongNumber(numbers, args);
-    if (wrong == null) return;
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the table has the argument with the type `location`
-    const location = numbers.place == null ? undefined : (args[numbers.place] as Location);
-    fail({ ...diagnostic("bad-argument", wrong), location });
+  /** The function that refuses arguments with a number that is wrong for the function `name` of the engine. It makes
+   * its check at the first call: a chapter calls few of the functions. */
+  const refusal = (name: string): ((args: readonly unknown[]) => void) | null | undefined => {
+    const numbers = NUMBER_ARGUMENTS[name];
+    if (numbers == null) return undefined;
+    let find: ReturnType<typeof numberCheck> | null | undefined;
+    return (args) => {
+      find ??= numberCheck(numbers);
+      const wrong = find(args);
+      if (wrong == null) return;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the table has the argument with the type `location`
+      const location = numbers.place == null ? undefined : (args[numbers.place] as Location);
+      fail({ ...diagnostic("bad-argument", wrong), location });
+    };
   };
   /** `call`, the function `name` of the engine. */
   const wrapped = (name: string, call: Function) => {
-    const numbers = NUMBER_ARGUMENTS[name];
+    const refuse = refusal(name);
     return function (this: unknown, ...args: unknown[]): unknown {
       check();
-      checkNumbers(numbers, args);
+      refuse?.(args);
       let value: unknown;
       try {
         value = Reflect.apply(call, this, args);
@@ -186,20 +192,23 @@ export function diagnosticErrors(
     };
   };
   /** A resource class with its constructor wrapped. */
-  const constructed = (name: string): ProxyHandler<Function> => ({
-    construct: (target, args): object => {
-      check();
-      checkNumbers(NUMBER_ARGUMENTS[`${name}.constructor`], args);
-      let made: object;
-      try {
-        made = Reflect.construct(target, args);
-      } catch (error: unknown) {
-        return fail(error);
-      }
-      check();
-      return made;
-    },
-  });
+  const constructed = (name: string): ProxyHandler<Function> => {
+    const refuse = refusal(`${name}.constructor`);
+    return {
+      construct: (target, args): object => {
+        check();
+        refuse?.(args);
+        let made: object;
+        try {
+          made = Reflect.construct(target, args);
+        } catch (error: unknown) {
+          return fail(error);
+        }
+        check();
+        return made;
+      },
+    };
+  };
   /** Wraps the functions of `target`, which is a part of the class `name`. */
   const wrapOwn = (name: string, target: object): void => {
     for (const key of Object.getOwnPropertyNames(target)) {

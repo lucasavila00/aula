@@ -10,7 +10,7 @@ export type NumberShape =
   | "whole"
   | { readonly option: NumberShape }
   | { readonly list: NumberShape }
-  | { readonly tuple: readonly (NumberShape | null)[] }
+  | { readonly tuple: readonly (NumberShape | null | undefined)[] }
   /** The key of each field, the name that the author gives it, and its shape. */
   | { readonly record: readonly (readonly [key: string, name: string, shape: NumberShape])[] }
   | { readonly variant: Readonly<Record<string, NumberShape>> };
@@ -44,71 +44,92 @@ const given = (value: unknown): string =>
       ? `the string ${JSON.stringify(value)}`
       : String(value);
 
-const under = (at: string, wrong: Wrong | undefined): Wrong | undefined =>
-  wrong == null ? undefined : { at: inside(at, wrong.at), message: wrong.message };
+/** Finds the first wrong number of a value. */
+type Find = (value: unknown) => Wrong | null | undefined;
 
-/** The first wrong number of `value`. */
-function wrongIn(shape: NumberShape, value: unknown): Wrong | undefined {
-  if (shape === "number") {
-    if (Number.isFinite(value)) return undefined;
-    return { at: "", message: `must be a finite number; got ${given(value)}` };
+const under = (at: string, wrong: Wrong): Wrong => ({ at: inside(at, wrong.at), message: wrong.message });
+
+const findNumber: Find = (value) =>
+  Number.isFinite(value) ? undefined : { at: "", message: `must be a finite number; got ${given(value)}` };
+
+const findPoint: Find = (value) => {
+  const list = Array.isArray(value);
+  if (list && Number.isFinite(value[0]) && Number.isFinite(value[1])) return undefined;
+  const got = list ? `[${value.map(String).join(", ")}]` : given(value);
+  return { at: "", message: `must be a point [x, y] of two finite numbers; got ${got}` };
+};
+
+const findWhole: Find = (value) =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= LARGEST
+    ? undefined
+    : { at: "", message: `must be a whole number from 0 to ${String(LARGEST)}; got ${given(value)}` };
+
+/** True for a value with parts. For a wrong type that is no number, the engine says it. */
+const hasParts = (value: unknown): value is object => typeof value === "object" && value != null;
+
+/** The function that finds the first wrong number of a value of `shape`. A video makes thousands of calls: the shape
+ * is read here one time for each function of the engine, and not at each call. */
+function finder(shape: NumberShape): Find {
+  if (shape === "number") return findNumber;
+  if (shape === "point") return findPoint;
+  if (shape === "whole") return findWhole;
+  if ("option" in shape) {
+    const find = finder(shape.option);
+    return (value) => (value == null ? undefined : find(value));
   }
-  if (shape === "point") {
-    if (Array.isArray(value)) {
-      if (Number.isFinite(value[0]) && Number.isFinite(value[1])) return undefined;
-      return {
-        at: "",
-        message: `must be a point [x, y] of two finite numbers; got [${value.map(String).join(", ")}]`,
-      };
-    }
-    return { at: "", message: `must be a point [x, y] of two finite numbers; got ${given(value)}` };
-  }
-  if (shape === "whole") {
-    if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= LARGEST) return undefined;
-    return { at: "", message: `must be a whole number from 0 to ${String(LARGEST)}; got ${given(value)}` };
-  }
-  if ("option" in shape) return value == null ? undefined : wrongIn(shape.option, value);
-  // A wrong type that is no number: the engine says it.
-  if (typeof value !== "object" || value == null) return undefined;
   if ("list" in shape) {
-    // Such a list has only whole numbers.
-    if (value instanceof Uint32Array) return undefined;
-    const list = value as ArrayLike<unknown>;
-    for (let i = 0; i < list.length; i++) {
-      const wrong = wrongIn(shape.list, list[i]);
-      if (wrong != null) return under(`[${String(i)}]`, wrong);
-    }
-    return undefined;
+    const find = finder(shape.list);
+    return (value) => {
+      // A Uint32Array has only whole numbers.
+      if (!hasParts(value) || value instanceof Uint32Array) return undefined;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the interface of the engine has a list here
+      const list = value as ArrayLike<unknown>;
+      for (let i = 0; i < list.length; i++) {
+        const wrong = find(list[i]);
+        if (wrong != null) return under(`[${String(i)}]`, wrong);
+      }
+      return undefined;
+    };
   }
-  if ("tuple" in shape) {
-    const list = value as ArrayLike<unknown>;
-    for (const [i, of] of shape.tuple.entries()) {
-      const wrong = of == null ? undefined : wrongIn(of, list[i]);
-      if (wrong != null) return under(`[${String(i)}]`, wrong);
-    }
-    return undefined;
+  if ("variant" in shape) {
+    const finds = new Map(Object.entries(shape.variant).map(([tag, of]) => [tag, finder(of)]));
+    return (value) => {
+      if (!hasParts(value)) return undefined;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the interface of the engine has a variant here
+      const { tag, val } = value as Readonly<Record<string, unknown>>;
+      return finds.get(String(tag))?.(val);
+    };
   }
-  const fields = value as Readonly<Record<string, unknown>>;
-  if ("record" in shape) {
-    for (const [key, name, of] of shape.record) {
-      const wrong = wrongIn(of, fields[key]);
+  const parts =
+    "tuple" in shape
+      ? shape.tuple.flatMap((of, i) =>
+          of == null ? [] : [{ key: String(i), name: `[${String(i)}]`, find: finder(of) }],
+        )
+      : shape.record.map(([key, name, of]) => ({ key, name, find: finder(of) }));
+  return (value) => {
+    if (!hasParts(value)) return undefined;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the interface of the engine has an object here
+    const fields = value as Readonly<Record<string, unknown>>;
+    for (const { key, name, find } of parts) {
+      const wrong = find(fields[key]);
       if (wrong != null) return under(name, wrong);
     }
     return undefined;
-  }
-  const of = shape.variant[String(fields["tag"])];
-  return of == null ? undefined : wrongIn(of, fields["val"]);
+  };
 }
 
-/** The message of the first wrong number of `args`, the arguments of `call`: "Circle: radius must be a finite
- * number; got the number NaN". Undefined when each number is right. */
-export function wrongNumber(call: NumberCall, args: readonly unknown[]): string | undefined {
-  for (const [i, name, shape] of call.args) {
-    const wrong = wrongIn(shape, args[i]);
-    if (wrong == null) continue;
-    const text = (template: string): string =>
-      template.replaceAll(/\{(\d+)\}/g, (_, at: string) => String(args[Number(at)]));
-    return `${text(call.call)}: ${inside(text(name), wrong.at)} ${wrong.message}`;
-  }
-  return undefined;
+/** The check of the arguments of `call`. It gives the message of the first wrong number: "Circle: radius must be a
+ * finite number; got the number NaN". Undefined when each number is right. */
+export function numberCheck(call: NumberCall): (args: readonly unknown[]) => string | null | undefined {
+  const finds = call.args.map(([at, name, shape]) => ({ at, name, find: finder(shape) }));
+  return (args) => {
+    for (const { at, name, find } of finds) {
+      const wrong = find(args[at]);
+      if (wrong == null) continue;
+      const text = (template: string): string =>
+        template.replaceAll(/\{(\d+)\}/g, (_, i: string) => String(args[Number(i)]));
+      return `${text(call.call)}: ${inside(text(name), wrong.at)} ${wrong.message}`;
+    }
+    return undefined;
+  };
 }

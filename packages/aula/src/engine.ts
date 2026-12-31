@@ -1492,7 +1492,7 @@ export class Mobject {
   /** Adds a `BackgroundRectangle` as the first child (Manim `add_background_rectangle`). */
   addBackgroundRectangle(opts: BackgroundRectangleOptions = {}): this {
     const { color, opacity, buff } = opts;
-    const margin: Point | undefined = buff == null ? undefined : [buff, buff];
+    const margin: Point | null | undefined = buff == null ? undefined : [buff, buff];
     // m.BackgroundRectangle(this, { color, fillOpacity: opacity, buff }); geometry.ts imports this file.
     const rect = styled(wrap(engine().backgroundRectangle([raw(this)], color, opacity, margin, undefined)), {
       strokeWidth: 0,
