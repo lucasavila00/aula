@@ -145,10 +145,12 @@
 //! | `11 98765` | all | numbers side by side are a telephone number, a list or one number |
 //! | `Fri.` | en | the short form of a day is also a word |
 //!
-//! There are six more cases:
+//! There are seven more cases:
 //!
 //! - A point that belongs to a word and can also end the sentence: `the U.S. Army`, `J. Smith`, `vitamin C. Scurvy`,
 //!   `Apple Inc. Chairman`. See the next section.
+//! - `I` after an English label with a point: `vol. I` is "volume one", or the sentence ends and "I" is the word. "No." and
+//!   "art." are words too, so in `No. I left.` and `modern art. I think` the sentence ends, with no error.
 //! - A number whose form has a gender, in Portuguese and Spanish, when the text does not give the gender. In `Entre as
 //!   pessoas, 200 votaram`, the number is "duzentos" or "duzentas". The gender comes from the noun after the number, or from
 //!   an article before it. A number that names itself is masculine: `página 21`, `x = 2`, `1, 2, 3`, a year.

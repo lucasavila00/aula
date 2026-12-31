@@ -195,11 +195,15 @@ pub(crate) const FACTS: Facts = Facts {
             quedó quien quienes se según seis ser será sería si sin sobre solo son su sus sólo también te tener \
             tenía tenían tiene tienen toda todas todo todos tras tres tu tus u unas unos ustedes va van varias \
             varios vosotros y ya él",
-    starters: "Luego El La Los Las Lo Un Una Unos Unas Y E O Él Ella Ellos Ellas Ese Esa Esos Esas Este Esta Estos \
-            Estas Esto Eso Aquel Aquella Pero Entonces Después Antes Ahora Hoy Ayer Así También Cuando Quien \
-            Quién Cuál Qué Que Como Cómo Donde Dónde Por Porque Para Si Sin Su Sus Nuestro Nuestra Nosotros En \
-            Al Con Cada Todo Toda Todos Todas Muchos Muchas Algunos Algunas Otro Otra Ya Hasta Desde Durante \
-            Entre Mientras Aunque Ni Pues Se Según Solo Sólo Aún Todavía Aquí Allí Allá Usted Ustedes Vamos",
+    starters: "Luego Además Ahora Ahí Al Algo Alguien Alguna Algunas Algunos Algún Allá Allí Ante Antes Aquel \
+            Aquella Aquellas Aquello Aquellos Aquí Así Aunque Ayer Aún Cada Como Con Contra Cuando Cuál Cuáles \
+            Cuántas Cuánto Cuántos Cómo Desde Después Donde Durante Dónde E El Ella Ellas Ellos En Entonces \
+            Entre Era Eran Es Esa Esas Ese Eso Esos Esta Estas Este Esto Estos Está Están Fue Fueron Hasta Hay \
+            Hoy Incluso La Las Les Lo Los Me Mi Mientras Mis Muchas Muchos Nada Nadie Ni Ninguna Ninguno Ningún \
+            No Nos Nosotros Nuestra Nuestras Nuestro Nuestros Nunca O Otra Otro Para Pero Por Porque Puede \
+            Pueden Pues Que Quien Quizá Quizás Quién Qué Se Según Si Siempre Sin Sino Sobre Solo Su Sus Sólo \
+            También Tampoco Te Tiene Tienen Toda Todas Todavía Todo Todos Tras Tu Tus Tú Un Una Unas Unos Usted \
+            Ustedes Vamos Y Ya Yo Él",
     plurals: "",
     gender: GenderFacts {
         named: "aula puerto error ley decreto resolución km acto anexo apolo apéndice artículo bloque canal canto capa capítulo capítulos caso categoría clase \

@@ -176,6 +176,14 @@ fn starter(facts: &Facts) -> &'static str {
     facts.starters.split(' ').next().unwrap_or_default()
 }
 
+/// A label of English before `I`, which is a number or the word "I": `vol. I`.
+pub(crate) fn label_before_i(noun: &str) -> Why {
+    Why {
+        reason: "`I` is the Roman number, or the word \"I\" of a new sentence".to_string(),
+        fix: format!(r#"write "{noun} 1", or "{noun}." when the sentence ends there"#),
+    }
+}
+
 /// The point of an abbreviation whose words are `said`.
 pub(crate) fn point_of_word(said: &str, facts: &Facts) -> Why {
     let starter = starter(facts);

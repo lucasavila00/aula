@@ -10,7 +10,7 @@ use regex_lite::{Captures, Regex};
 use crate::Language::{self, English, Portuguese, Spanish};
 use crate::facts::{FRACTIONS, Facts, GREEK, Money, SIGNS, find, has};
 use crate::gender;
-use crate::marks::{ends, is_short_word, plain, starts_sentence};
+use crate::marks::{ends, has_number, is_short_word, plain, starts_sentence};
 use crate::maths::{self, POWERS, power};
 use crate::numbers::Gender::{self, Feminine, Itself, Masculine};
 use crate::numbers::{cardinal, english_ordinal, english_year, ordinal, roman};
@@ -1154,6 +1154,13 @@ fn label(found: &Found<'_>) -> Result<String, No> {
     if let Some(value) = roman(text) {
         if !second.is_empty() || about {
             return Err(OtherForm);
+        }
+        if facts.language == English && text == "I" && label.ends_with('.') {
+            return Err(if has_number(label, text) {
+                No::Unclear(unclear::label_before_i(noun))
+            } else {
+                OtherForm
+            });
         }
         // `p. C` is the page C or 100.
         let numbered = matches!(label, "s." | "séc." | "cap." | "Cap." | "vol." | "Vol." | "inc.");

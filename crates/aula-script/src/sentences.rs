@@ -114,6 +114,9 @@ mod tests {
             "Vino en el s. V a. C. con su padre.",
             "Sale a las 9 a. m. del lunes.",
             "(Apple Inc.) was there.",
+            "Leia o cap. I do livro.",
+            "Lee el vol. I del libro.",
+            "Symphony No. IV is short.",
         ];
         for text in one {
             assert_eq!(split(text), [0], "{text}");
@@ -125,6 +128,8 @@ mod tests {
             ("We need vitamin C. Then we eat.", 4),
             ("Meet my ex. Then we go.", 3),
             ("It is modern art. I think so.", 4),
+            ("He said no. I left.", 3),
+            ("No. I am fine.", 1),
             ("Fica nos E.U.A. Depois mudou.", 3),
             ("Foi em 50 a.C. Depois morreu.", 4),
             ("Vive en EE. UU. Luego salió.", 4),

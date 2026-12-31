@@ -202,11 +202,13 @@ pub(crate) const FACTS: Facts = Facts {
     times: ["time", "times"],
     function_words: "a am an and are as at be but by do for from go he if in is it me my no of on or so the to up us was we \
             were with that which who when until before after",
-    starters: "The A After All Also Although And Another Any As At Because Before Both But By Did Does During Each \
-            Either Even Every Finally From Here How However I If Instead Is It Its Let Many Meanwhile Now On Or \
-            Our She Since Some Sometimes Suppose That Their Then There Therefore These They This Those Though \
-            Through Thus Today Under Unlike Until We What When Where Whether Which While Who Why With Without \
-            Your",
+    starters: "The A About Above Across After Against All Also Although Among And Another Any Are Around As At \
+            Because Before Behind Below Beyond Both But By Despite Did Does During Each Either Even Every \
+            Everyone Everything Finally For From Had Has Have Hence Here Him His How However I If In Inside \
+            Instead Is It Its Itself Let Many Maybe Meanwhile Nobody Not Nothing Now Often On Once Or Otherwise \
+            Our Outside Perhaps Several She Since So Some Someone Something Sometimes Such Suppose That Their \
+            Then There Therefore These They This Those Though Through Thus To Today Tomorrow Under Unlike Until \
+            Usually Was We Were What When Where Whether Which While Who Why With Without Yesterday Yet You Your",
     plurals: "people children men women feet mice data bacteria",
     gender: GenderFacts {
         named: "",

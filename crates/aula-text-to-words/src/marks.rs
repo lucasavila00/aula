@@ -4,6 +4,7 @@ use std::ops::Range;
 
 use crate::Language;
 use crate::facts::{Facts, has};
+use crate::numbers::roman;
 use crate::unclear::{self, Why};
 
 /// The marks that can come before a word.
@@ -57,6 +58,14 @@ fn is_last(text: &str, form: &str) -> bool {
     })
 }
 
+/// True when `next` is the number of `label`: `No. 5`, `cap. I`, `s. V`. The reading of a label and the split use it, so
+/// they agree. The English words "no" and "art" end a sentence before the word "I": "No. I left."
+pub(crate) fn has_number(label: &str, next: &str) -> bool {
+    let is_word = matches!(label, "No." | "art.") && next == "I";
+    next.starts_with(char::is_numeric)
+        || roman(next).is_some() && !is_word && !matches!(label, "c." | "ca.")
+}
+
 /// True when the full stop at the end of `before` does not end a sentence: it is the point of a short word (`e.g.`,
 /// `EE. UU.`), of a title before a name, or of a label before its number (`No. 5`). A short word that can be the last one
 /// of a sentence (`Inc.`) ends it before a capital letter or a digit. `before` has two words or more when the text has them.
@@ -64,8 +73,6 @@ pub fn is_short_word(before: &str, after: &str) -> bool {
     let before = without_closing(before);
     let next = after.split_whitespace().next().unwrap_or("");
     let first = plain(next).chars().next().unwrap_or(' ');
-    // `s. V`, and not "modern art. I think" or "No. X is the answer."
-    let roman = plain(next) != "I" && plain(next).chars().all(|c| "IVXLCDM".contains(c));
     [Language::English, Language::Portuguese, Language::Spanish].map(Facts::of).iter().any(
         |facts| {
             let is = |(short, _): &(&str, &str)| short.ends_with('.') && is_last(before, short);
@@ -81,8 +88,7 @@ pub fn is_short_word(before: &str, after: &str) -> bool {
                 || first.is_lowercase() && last.iter().any(is)
                 || facts.abbreviations.iter().chain(last).any(first_half)
                 || first.is_uppercase() && facts.titles.iter().any(is)
-                || first.is_numeric() && facts.labels.iter().any(is)
-                || roman && facts.labels.iter().filter(|(label, _)| *label != "No.").any(is)
+                || facts.labels.iter().any(|label| is(label) && has_number(label.0, plain(next)))
         },
     ) || first.is_uppercase() && is_last(before, SAINT)
 }

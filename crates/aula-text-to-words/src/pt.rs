@@ -204,11 +204,15 @@ pub(crate) const FACTS: Facts = Facts {
             pelo pelos perde pode podem pois por porque portanto porém pra quais qual quando quase que quem se seis \
             sem ser seria seriam será seu seus sob sobre sua suas são só também tem ter tinha tinham toda todas todo \
             todos três têm vai vence vocês várias vários vão à às é",
-    starters: "Depois O A Os As Um Uma E Ele Ela Eles Elas Esse Essa Esses Essas Este Esta Estes Estas Isso Isto \
-            Aquele Aquela Mas Porém Então Antes Agora Hoje Ontem Amanhã Assim Também Quando Quem Qual Quais Como \
-            Onde Por Porque Para Se Sem Sua Seu Suas Seus Nosso Nossa Em Na Nas Nos Ao Aos À Às Com Cada Todo \
-            Toda Todos Todas Muitos Muitas Alguns Algumas Outro Outra Já Até Desde Durante Entre Enquanto Embora \
-            Não Nem Ou Pois Portanto Que Só Ainda Aqui Ali Lá Você Vocês Nós Vamos",
+    starters: "Depois A Agora Ainda Algo Algum Alguma Algumas Alguns Alguém Ali Aliás Além Amanhã Antes Ao Aos \
+            Apesar Após Aquela Aquelas Aquele Aqueles Aqui Aquilo As Assim Até Aí Cada Com Como Conforme Contra \
+            Daí Desde Dessa Desse Desta Deste Disso Durante E Ela Elas Ele Eles Em Embora Enquanto Entre Então \
+            Era Eram Essa Essas Esse Esses Esta Estas Este Estes Está Estão Eu Foi Foram Hoje Há Isso Isto Já Lá \
+            Mas Me Meu Meus Minha Minhas Muitas Muitos Na Nada Nas Nem Nenhum Nenhuma Nessa Nesse Nesta Neste \
+            Ninguém Nisso No Nos Nossa Nossas Nosso Nossos Num Numa Nunca Não Nós O Onde Ontem Os Ou Outra Outro \
+            Para Pela Pelas Pelo Pelos Pode Podem Pois Por Porque Portanto Porém Quais Qual Quando Quantas \
+            Quanto Quantos Que Quem Se Sem Sempre Seu Seus Sob Sobre Sua Suas Só Talvez Também Te Tem Toda Todas \
+            Todo Todos Tudo Têm Um Uma Umas Uns Vamos Você Vocês À Às É",
     plurals: "",
     gender: GenderFacts {
         named: "erro lei decreto portaria resolução km anexo apolo apêndice artigo ato aula bloco camada canal canto capítulo capítulos casa caso categoria \
