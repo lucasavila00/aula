@@ -139,7 +139,7 @@ Two installs that are possible:
 | A team | Off, after you made the organization of the team | On, and the organization has a role in **Everyone who signs in joins** | **Your organizations**, with the organization of the team |
 | Open to anyone with a sign-in | On | Off | **Your organizations**, which is empty, with **Create organization** |
 
-`<app>/` shows the organizations of the person. They select one to see its projects.
+`<app>/` shows each organization of the person, with its 3 newest projects and their videos. An archived project is not there. The name of an organization opens the page with all its projects.
 
 An address has 1 to 63 lowercase letters, digits, `-` and `_`, with a letter or a digit first. It cannot be the first part of a URL of the app, for example `app` or `login`.
 

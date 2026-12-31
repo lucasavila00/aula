@@ -17,6 +17,7 @@ import type {
   PageHead,
   IssuesProps,
   ProjectHead,
+  OrgsProps,
   ProjectProps,
   ProjectSettingsProps,
   TabVideos,
@@ -66,7 +67,7 @@ import {
   linkIdOf,
 } from "./team.ts";
 import { finishedReview, review } from "./comments.ts";
-import { barOf } from "./roles.ts";
+import { barOf, NO_RIGHTS } from "./roles.ts";
 
 /** The URL of a file of `player-site/`, which the Storybook serves at `player-site/`. It is read
  * when the story loads: a page of Inertia changes the URL of the document. The browser tests read this data in Node, with no
@@ -278,6 +279,48 @@ export const home: VideosProps = {
 };
 /** The home page of an install with no project. */
 export const noProject: VideosProps = { ...home, openItems: { drafts: 0, issues: 0 }, projects: [] };
+/** A project of the page `/`: the server gives its first 8 videos. */
+const onRootPage = (address: string, name: string, videos: Row["playlists"][number]["videos"]) => ({
+  address,
+  name,
+  videos: videos.slice(0, 8),
+  videoCount: videos.length,
+});
+const storyVideos = (address: string, playlists: readonly StoryPlaylist[]) =>
+  playlistsOf(address, playlists).flatMap((one) => one.videos);
+const ofSchool = (address: string, name: string, from: number, to: number) =>
+  onRootPage(address, name, storyVideos(address, [...EXPLAINERS, ...ONBOARDING]).slice(from, to));
+/** The page `/` of a person in two organizations. */
+export const orgs: OrgsProps = {
+  bar: { ...homePage.bar, org: null, ...NO_RIGHTS },
+  head: { title: "Your organizations · aula-cloud", description: null },
+  app: APP,
+  canCreate: true,
+  orgs: [
+    {
+      address: "acme",
+      name: "Acme",
+      projectCount: projects.length,
+      projects: projects.map((one) =>
+        onRootPage(
+          one.address,
+          one.name,
+          one.playlists.flatMap(({ videos }) => videos),
+        ),
+      ),
+    },
+    {
+      address: "northwind-school",
+      name: "Northwind School",
+      projectCount: 7,
+      projects: [
+        ofSchool("economics-1", "Economics, year 1", 4, 10),
+        ofSchool("safety-online", "Safety online", 12, 14),
+        ofSchool("money-basics", "Money basics for new students", 1, 5),
+      ],
+    },
+  ],
+};
 /** The project just after its creation: no draft and no video. */
 export const newProject: ProjectProps = {
   ...tabOf({ playlists: 0, videos: 0 }, 0, 0),

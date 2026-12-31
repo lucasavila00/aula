@@ -161,7 +161,7 @@ async fn playlists_of(
     for (playlist, videos) in site.playlists() {
         let lost = videos.iter().map(|video| lost.get(&video.link_id).copied().unwrap_or_default());
         let lost: Vec<_> = lost.collect();
-        let videos = server.published_videos(project, published, videos).into_iter().zip(lost);
+        let videos = server.published_videos(project, &published.id, videos).into_iter().zip(lost);
         let videos = videos.map(|(video, lost_issues)| PublishedVideo { video, lost_issues });
         shown.push(Playlist { title: playlist.title.clone(), videos: videos.collect() });
     }

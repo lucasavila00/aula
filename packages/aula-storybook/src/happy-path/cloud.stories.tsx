@@ -18,6 +18,7 @@ import {
   home,
   newProject,
   noProject,
+  orgs,
   project,
   projectIssues,
   published,
@@ -46,6 +47,7 @@ export const Overview: Story = {
     <StorySteps
       title={TITLE}
       steps={{
+        Organizations,
         Home,
         NoProject,
         NewProject,
@@ -73,6 +75,10 @@ export const Overview: Story = {
     />
   ),
 };
+export const Organizations = {
+  name: "Organizations",
+  render: () => <PageStory component={pages.Orgs} name="Orgs" props={{ ...orgs, ...bag }} />,
+} satisfies Story;
 export const Home = {
   name: "Home",
   render: () => <PageStory component={pages.Videos} name="Videos" props={{ ...home, ...bag }} />,

@@ -1,5 +1,5 @@
 // The pages of the web app: each shows the props that its route of the server gives
-// (src/web.ts). The home page shows each project as one panel, with one row for each playlist, and
+// (src/web.ts). The page `/` is in orgs.tsx. The home page of an organization shows each project as one panel, with one row for each playlist, and
 // its button New project opens the dialog that creates a project. The page of a project has tabs
 // for its published videos, its drafts, its history (the versions of main), the MP4 files (Downloads) and its settings, and its
 // code and builds with code mode on. A video opens at its published link, in the player of its aula version. code.tsx has the
@@ -63,7 +63,6 @@ import type {
   VideoDiffProps,
   VideoProps,
   WatchProps,
-  OrgsProps,
   WelcomeProps,
   ListedHomeProps,
   PageHead,
@@ -97,8 +96,9 @@ import { DraftLink } from "./draft-link.tsx";
 import { InfoMenu } from "./info-menu.tsx";
 import { PageTabs, type TabItem } from "./page-tabs.tsx";
 import { PAGE, profileActions, Shell } from "./shell.tsx";
+import { Orgs } from "./orgs.tsx";
 import { PageButton } from "./page-button.tsx";
-import { CreateOrgDialog, NewProjectDialog } from "./name-dialog.tsx";
+import { NewProjectDialog } from "./name-dialog.tsx";
 import { Icon } from "aula-ui/icon";
 import { AskAboutSounds } from "./prompt-menu.tsx";
 import { PageHeader } from "aula-ui/page-header";
@@ -147,6 +147,8 @@ import { VideoList } from "./videos.tsx";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
 const FACTS = "grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px] leading-5 wrap-anywhere";
+export { Orgs };
+
 /** The box of the steps to connect an agent. */
 const STEPS = "max-w-[720px] p-6 upto640:p-4";
 
@@ -378,43 +380,6 @@ export function ListedHome({
         ))}
       </ul>
       <PageControls page={projects} onCursor={onCursor} />
-    </Shell>
-  );
-}
-
-/** The page `/`: the organizations of the person. */
-export function Orgs({
-  capabilities,
-  bar,
-  head,
-  app,
-  canCreate,
-  orgs,
-}: OrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
-  const [creating, setCreating] = useState(false);
-  return (
-    <Shell capabilities={capabilities} bar={bar} head={head}>
-      <PageHeader title="Your organizations" stacked>
-        {canCreate && (
-          <Button variant="primary" size="lg" onClick={() => setCreating(true)}>
-            Create organization
-          </Button>
-        )}
-      </PageHeader>
-      {orgs.length === 0 ? (
-        <Empty title="No organization yet" />
-      ) : (
-        <LayerCard render={<ul />}>
-          {orgs.map(({ name, href }) => (
-            <LinkRow key={href} as="li" className="wrap-anywhere">
-              <RowLink capabilities={capabilities} href={href}>
-                {name}
-              </RowLink>
-            </LinkRow>
-          ))}
-        </LayerCard>
-      )}
-      <CreateOrgDialog capabilities={capabilities} app={app} open={creating} onOpenChange={setCreating} />
     </Shell>
   );
 }

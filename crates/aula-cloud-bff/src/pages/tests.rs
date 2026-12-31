@@ -68,6 +68,7 @@ mod newest_version;
 mod orgs;
 mod parents;
 mod rollout;
+mod root_page;
 mod routes;
 mod search;
 mod strangers;

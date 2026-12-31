@@ -2266,7 +2266,7 @@ data! {
         /// Whether a person can retry its build or its download. Only the newest run says yes.
         pub retryable: bool,
     }
-    /// The page `/`: the organizations of the person.
+    /// The page `/`: the organizations of the person, each with some of its projects and their videos.
     pub struct OrgsProps {
         pub bar: TopBarData,
         pub head: PageHead,
@@ -2274,12 +2274,27 @@ data! {
         pub app: String,
         /// Whether people can make organizations.
         pub can_create: bool,
-        pub orgs: Vec<OrgLink>,
+        /// In the order of their names.
+        pub orgs: Vec<OrgSection>,
     }
     /// An organization on the page `/`.
-    pub struct OrgLink {
+    pub struct OrgSection {
+        pub address: String,
         pub name: String,
-        pub href: String,
+        /// Its first projects: the one with the newest version is first, and those with nothing published are last. An archived
+        /// project is not there.
+        pub projects: Vec<OrgSectionProject>,
+        /// The number of its projects that are not archived.
+        pub project_count: usize,
+    }
+    /// A project on the page `/`.
+    pub struct OrgSectionProject {
+        pub address: String,
+        pub name: String,
+        /// Its first published videos, in the order of its playlists.
+        pub videos: Vec<Video>,
+        /// The number of its published videos.
+        pub video_count: usize,
     }
     /// The consent page of the OAuth server of the MCP clients: the name that the client registered (not
     /// verified), the host that gets the tokens, whether that host is this computer, and the handle that

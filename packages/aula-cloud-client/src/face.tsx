@@ -1,5 +1,5 @@
 // Who did something, as a picture: the letter of a person in a circle, or the robot of the agent of a person in a square. The
-// name is beside it, so a screen reader does not read it.
+// name is beside it, so a screen reader does not read it. An organization has its letters in a square.
 import { RobotIcon } from "@phosphor-icons/react";
 
 import { AvatarView } from "./kumo/artifacts/artifacts-commits.tsx";
@@ -28,4 +28,10 @@ export function Face({
       <RobotIcon size={Math.round(size * 0.62)} />
     </span>
   );
+}
+
+/** The picture of an organization: its letters, in a colour that its address decides. */
+export function OrgFace({ name, address }: { readonly name: string; readonly address: string }) {
+  const org = { name, email: address };
+  return <AvatarView person={org} author={{ name, agent: false }} size={44} className="rounded-lg" />;
 }

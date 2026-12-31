@@ -77,7 +77,6 @@ const {
   historyTypicalWriter,
   listedHome,
   listedProject,
-  orgs,
   projectCodeModeOff,
   settingsPrivate,
   versionTypicalWriter,
@@ -104,7 +103,6 @@ const {
   historyTypicalWriter: HistoryProps;
   listedHome: ListedHomeProps;
   listedProject: ListedProjectProps;
-  orgs: OrgsProps;
   settingsPrivate: ProjectSettingsProps;
   projectCodeModeOff: ProjectProps;
   versionTypicalWriter: VersionProps;
@@ -156,6 +154,7 @@ const {
   narrationOfMember,
   narrationPlain,
 }: Record<"narration" | "narrationOfMember" | "narrationPlain", NarrationProps> = await happyPath("narration");
+const { orgs }: { orgs: OrgsProps } = await happyPath("data");
 const { people }: { people: PeopleProps } = await happyPath("people");
 const { orgSettings }: { orgSettings: OrgSettingsProps } = await happyPath("org-settings");
 const { barOf }: { barOf: (role: Role) => Pick<TopBarData, "rights"> } = await happyPath("roles");
@@ -2115,27 +2114,72 @@ test("a middle click on each kind of link opens its page in a new tab, and Downl
   await expect(page).toHaveURL(at(LARGE_FILE));
 });
 
-test("each place of the row of an organization opens it", async ({ page, context }) => {
+test("each place of the row of a draft opens it", async ({ page, context }) => {
+  const drafts = "/acme/projects/demo-videos/drafts";
+  const first = branchesCodeModeOff.branches[0]?.branch ?? "";
   await using server = await appServer(
     { version: "1.0.0", visits: [] },
     {
-      "/": { component: "Orgs", props: () => orgs },
-      "/acme": { component: "Videos", props: () => videosManyProjects },
+      [drafts]: { component: "Branches", props: () => branchesCodeModeOff },
+      [`${drafts}/${first}`]: { component: "Branch", props: () => branchChanges },
     },
     () => true,
   );
   const at = (path: string): string => new URL(path, server.url).href;
-  await page.goto(at("/"));
-  const acme = page.getByRole("main").getByRole("listitem").filter({ hasText: "Acme" });
-  const { width = 0, height = 0 } = (await acme.boundingBox()) ?? {};
+  await page.goto(at(drafts));
+  const row = page
+    .getByRole("main")
+    .getByRole("row")
+    .filter({ has: page.locator("[data-row-link]") })
+    .first();
+  const { width = 0, height = 0 } = (await row.boundingBox()) ?? {};
   const end = { x: width - 8, y: height / 2 };
   const tab = context.waitForEvent("page", { timeout: 5000 });
-  await acme.click({ position: end, button: "middle" });
+  await row.click({ position: end, button: "middle" });
   const opened = await tab;
-  await expect(opened).toHaveURL(at("/acme"));
+  await expect(opened).toHaveURL(at(`${drafts}/${first}`));
   await opened.close();
-  await acme.click({ position: end });
-  await expect(page).toHaveURL(at("/acme"));
+  await row.click({ position: end });
+  await expect(page).toHaveURL(at(`${drafts}/${first}`));
+});
+
+test("the page of the organizations opens an organization, a project and a video", async ({ page }) => {
+  const app: App = { version: "1.0.0", visits: [] };
+  const project = "/acme/projects/explainer-videos";
+  const [acme, school] = orgs.orgs;
+  const video = acme?.projects[0]?.videos[0];
+  if (acme == null || school == null || video == null) throw new Error("the story has no video");
+  await using server = await appServer(
+    app,
+    {
+      "/": { component: "Orgs", props: () => orgs },
+      "/acme": { component: "Videos", props: () => videosManyProjects },
+      [`/${school.address}`]: { component: "Videos", props: () => videosManyProjects },
+      [project]: { component: "Project", props: () => projectCodeModeOff },
+      [video.link]: { component: "Video", props: () => withNoPlayer(videoTypical) },
+    },
+    () => true,
+  );
+  const at = (path: string): string => new URL(path, server.url).href;
+  const section = (name: string) => page.getByRole("region", { name, exact: true });
+  await page.goto(at("/"));
+  // An organization that shows all its projects has no button for the others.
+  await expect(section("Acme").getByRole("link", { name: /^All / })).toHaveCount(0);
+  await expect(section("Product launch").getByText("Nothing is published yet.")).toBeVisible();
+  const links: [link: Locator, to: string][] = [
+    [section("Acme").getByRole("link", { name: "Acme", exact: true }), "/acme"],
+    [section("Northwind School").getByRole("link", { name: "All 7 projects" }), `/${school.address}`],
+    [section("Acme").getByRole("link", { name: acme.projects[0]?.name ?? "", exact: true }), project],
+    [section("Acme").getByRole("link", { name: new RegExp(`^${video.title}`) }), video.link],
+  ];
+  for (const [link, to] of links) {
+    await page.goto(at("/"));
+    app.visits.length = 0;
+    await link.click();
+    await expect(page).toHaveURL(at(to));
+    // A visit of the app, and not a new document.
+    expect(app.visits, to).toHaveLength(1);
+  }
 });
 
 test("in the Install Admin Panel, only the name of an organization of the person is a link", async ({ page }) => {

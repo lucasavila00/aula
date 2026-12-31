@@ -4,9 +4,11 @@
 //!
 //! [`Server::readable`] gives the project of an address from outside to a person, for a page, a tool and an action. An archived one is only for
 //! a [`Reader`] who can read it. [`Server::readable_projects`] is the same for a list, and [`Server::unarchived_projects`] is for the
-//! lists of an organization that have no archived one. An archived project takes no new work: [`takes_new_work`].
+//! lists of an organization that have no archived one. [`Server::newest_projects`] has none too: it is for the page `/`. An archived project takes no new work: [`takes_new_work`].
 //!
 //! [`Server::reads_site`] is the check of the files of a video. Each of them reads only one organization.
+
+use std::collections::HashMap;
 
 use aula_cloud_rules::Visibility;
 use aula_cloud_rules::s2s::MakeRepository;
@@ -16,7 +18,7 @@ use aula_cloud_store::projects::{Address, NotAnAddress, Project, ProjectId};
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::roles::{Allowed, Reader};
+use crate::roles::{Allowed, Member, Reader};
 use crate::server::Server;
 
 /// The text for a person or an agent that asked for `address`, when they can read no project there.
@@ -40,6 +42,20 @@ pub fn no_address(why: NotAnAddress) -> String {
         NotAnAddress::Wrong => format!("The address is not correct: {rule}."),
         NotAnAddress::Capitals { lower } => format!("Use the address {lower}: {rule}."),
     }
+}
+
+/// A project of the page `/`.
+pub struct NewestProject {
+    pub project: Project,
+    /// The hash of the site of its published version. `None`: nothing is published.
+    pub site: Option<String>,
+}
+
+/// The first projects of an organization, and the number of all its projects that are not archived.
+#[derive(Default)]
+pub struct NewestProjects {
+    pub first: Vec<NewestProject>,
+    pub count: usize,
 }
 
 /// The text of the column `visibility`.
@@ -71,6 +87,49 @@ impl Server {
         projects.retain(|project| project.archived.is_none() || reader.reads_archived());
         projects.sort_by_key(|project| project.archived.is_some());
         Ok(projects)
+    }
+
+    /// The first `most` projects of each organization of `members`, by the id of the organization. The one with the newest version
+    /// is first, and those with nothing published are last. None is archived. An organization with no project is not there.
+    pub async fn newest_projects(
+        &self,
+        members: &[Member],
+        most: i64,
+    ) -> Result<HashMap<String, NewestProjects>> {
+        let orgs: Vec<_> = members.iter().map(|member| member.org.id.key().to_owned()).collect();
+        let rows = sqlx::query!(
+            r#"SELECT org, id, site, count AS "count!" FROM (
+                 SELECT projects.org, projects.id, build.site,
+                   COUNT(*) OVER (PARTITION BY projects.org) AS count,
+                   ROW_NUMBER() OVER (PARTITION BY projects.org
+                     ORDER BY version.published_at DESC NULLS LAST, projects.name, projects.id) AS place
+                 FROM projects
+                   LEFT JOIN LATERAL (
+                     SELECT source, published_at FROM versions WHERE project = projects.id ORDER BY number DESC LIMIT 1
+                   ) AS version ON TRUE
+                   LEFT JOIN LATERAL (
+                     SELECT site FROM builds JOIN tasks ON tasks.id = task
+                     WHERE project = projects.id AND "commit" = version.source
+                   ) AS build ON TRUE
+                 WHERE projects.org = ANY($1) AND archived_at IS NULL
+               ) AS newest WHERE place <= $2 ORDER BY org, place"#,
+            &orgs,
+            most,
+        )
+        .fetch_all(&self.store.database)
+        .await?;
+        let ids: Vec<_> = rows.iter().map(|row| row.id.clone()).collect();
+        let projects = self.store.projects_with(&ids).await?.into_iter();
+        let mut projects: HashMap<_, _> =
+            projects.map(|project| (project.id.key().to_owned(), project)).collect();
+        let mut newest: HashMap<String, NewestProjects> = HashMap::new();
+        for row in rows {
+            let of_org = newest.entry(row.org).or_default();
+            of_org.count = usize::try_from(row.count).unwrap_or_default();
+            let project = projects.remove(&row.id);
+            of_org.first.extend(project.map(|project| NewestProject { project, site: row.site }));
+        }
+        Ok(newest)
     }
 
     /// Whether the project `project` is in `org`.

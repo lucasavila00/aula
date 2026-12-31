@@ -94,7 +94,7 @@ impl Tools {
             write!(text, "\n  {count}: call issues with this address")?;
         }
         if let Some(published) = &published {
-            let videos = server.published_videos(&project, published, &published.site.videos);
+            let videos = server.published_videos(&project, &published.id, &published.site.videos);
             let count = plural(videos.len(), "published video", "published videos");
             write!(text, "\n  {count}:")?;
             for video in videos {
