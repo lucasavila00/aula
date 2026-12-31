@@ -9,22 +9,22 @@
 
 /// One spoken phoneme and its samples: `start..end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Phone {
+pub(crate) struct Phone {
     /// The phoneme.
-    pub phoneme: char,
+    pub(crate) phoneme: char,
     /// Its first sample.
-    pub start: i64,
+    pub(crate) start: i64,
     /// The sample after its last one.
-    pub end: i64,
+    pub(crate) end: i64,
 }
 
 /// The samples of one word: `start..end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Span {
+pub(crate) struct Span {
     /// Its first sample.
-    pub start: i64,
+    pub(crate) start: i64,
     /// The sample after its last one.
-    pub end: i64,
+    pub(crate) end: i64,
 }
 
 /// The span of each word whose sounds read alone are `read[i]`, from `spoken`, the sounds of the
@@ -35,7 +35,7 @@ pub struct Span {
 /// spoken sound that matches or replaces a read sound belongs to the word of that sound. A spoken
 /// sound with no read sound belongs to the word before it. A word with no spoken sound (a dash)
 /// starts and ends where the word before it ends.
-pub fn align_words(spoken: &[Phone], read: &[Vec<char>]) -> Vec<Span> {
+pub(crate) fn align_words(spoken: &[Phone], read: &[Vec<char>]) -> Vec<Span> {
     let (phones, owner): (Vec<char>, Vec<usize>) =
         read.iter().enumerate().flat_map(|(w, word)| word.iter().map(move |&p| (p, w))).unzip();
     let (n, m) = (phones.len(), spoken.len());

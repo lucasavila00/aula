@@ -125,11 +125,11 @@ fn spoken(model: &mut Model, language: NarrationLanguage, cues: &[Cue]) -> Vec<C
         let sentences = cue.spoken_sentences().unwrap().into_iter().map(|sentence| {
             let said = |call: &Call| {
                 let said = engine.speak(&call.tokens, &call.options()).unwrap();
-                let equalize = |samples: &mut [f32]| engine.equalize(samples);
                 let rate = engine.rate();
                 let hertz = rate.hertz().into();
-                let (samples, sound) =
-                    speech_by_level(&said.audio, &sentence.plain, hertz, equalize).unwrap();
+                let (mut samples, sound) =
+                    speech_by_level(&said.audio, &sentence.plain, hertz).unwrap();
+                engine.equalize(&mut samples);
                 Ok(Said { samples, sound, frames: Frames { tokens: said.durations, rate } })
             };
             speak(&mut model.reader(), &sentence, said).unwrap().speech
