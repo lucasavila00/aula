@@ -41,12 +41,14 @@ The other entries:
 | `./core-module` | How bytes go into a small WebAssembly module and an error comes out. The sampler uses it, and so does the voice of `@beff/aula-voice` |
 | `./built-files` | The paths of the files in `src/generated/` that a build or a test of another package reads |
 | `./types` | The declarations of this package. `@beff/aula` has a copy of them on npm |
-| `./core-module-build` | Only for build scripts: it builds such a small module from its crate, with the TypeScript types of its exports. `@beff/aula-voice` builds its voice with it |
 | `./test` | Only for tests: it loads the engine from the disk |
 
-The last two are tools. They start other programs and open files, and no code of a page or of a program imports them.
+The builds of other packages run two commands of this one, with `pnpm --filter aula-engine <command>`:
 
-`pnpm --filter aula-engine rust-licenses <crate> <target> <file>` writes the licenses of the Rust crates in the `aula` program. A release runs it.
+| Command | What it does |
+| --- | --- |
+| `core-module <crate> <file> <type> <folder>` | Builds such a small module from its crate, with the TypeScript types of its exports. `@beff/aula-voice` builds its voice with it |
+| `rust-licenses <crate> <target> <file>` | Writes the licenses of the Rust crates in the `aula` program, for a release |
 
 ## What it does not do
 

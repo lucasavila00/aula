@@ -21,7 +21,6 @@
     "./errors": "./src/errors.ts",
     "./capability": "./src/capability.ts",
     "./core-module": "./src/core-module.ts",
-    "./core-module-build": "./scripts/core-module-build.ts",
     "./built-files": "./scripts/built-files.ts",
     "./types": "./dist/index.d.ts"
   },
@@ -30,6 +29,7 @@
     "build:engine": "node scripts/engine-build.ts",
     "typecheck": "tsc --noEmit -p . --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "build:types": "node scripts/types.ts",
+    "core-module": "node scripts/core-module-build.ts",
     "rust-licenses": "node scripts/rust-licenses.ts"
   },
   "dependencies": {
