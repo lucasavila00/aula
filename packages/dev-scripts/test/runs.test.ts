@@ -11,20 +11,17 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  checkChapter,
   m,
   paragraph,
-  readChapter,
-  renderScene,
   say,
   show,
-  videoRun,
   type AssetsCapability,
   type HighlightCapability,
   type RunStorageCapability,
   type SayTimelineItem,
   type TexCapability,
 } from "@beff/aula";
+import { checkChapter, readChapter, renderScene, videoRun } from "@beff/aula/commands";
 
 import { FIXTURES, loadFixture } from "aula-project/test/loaded-fixture";
 import { resolvedVideo } from "@beff/aula/test";

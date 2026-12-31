@@ -3,7 +3,8 @@
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { KEY_ERROR, sceneOf } from "./scene.ts";
 
 const box = (x: number) => m.Square({ sideLength: 2 }).setFill(m.RED, { opacity: 1 }).moveTo([x, 0]);

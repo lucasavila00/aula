@@ -5,19 +5,15 @@ import { expect, test } from "vitest";
 
 import {
   AulaChapter,
-  checkChapter,
   m,
   paragraph,
-  readChapter,
-  renderChapter,
   say,
-  playlistFindings,
   show,
   type NarrationLanguage,
   type Rule,
   type TimelineItem,
-  videoRun,
 } from "../src/index.ts";
+import { checkChapter, readChapter, renderChapter, playlistFindings, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo, type TestVideo } from "./test-inputs.ts";
 import type { ResolvedVideo } from "../src/video.ts";

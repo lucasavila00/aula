@@ -3,7 +3,8 @@
 // bottom band of a slide (`SceneSampler.slide` of `aula-engine`). All the paragraphs of a video have one text size and
 // one line width (`slideLayout` of the engine), so the size does not jump from slide to slide.
 
-import { type LazyVideo, m, renderScene, withProjectFonts } from "@beff/aula";
+import { type LazyVideo, m } from "@beff/aula";
+import { renderScene, withProjectFonts } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import { getEngine, type Host, type RunStorageCapability, type SceneFile } from "aula-engine";
 

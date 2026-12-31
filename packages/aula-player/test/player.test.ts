@@ -3,7 +3,8 @@
 import { Capabilities } from "@beff/diy";
 import { describe, expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import { readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { resolvedVideo } from "@beff/aula/test";
 import {
   type CaptionBlock,

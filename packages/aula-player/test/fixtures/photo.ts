@@ -1,7 +1,8 @@
 // A photo, and a video with it, for the tests of the render.
 import { readFileSync } from "node:fs";
 
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import { readChapter, renderChapter } from "@beff/aula/commands";
 import { resolvedVideo } from "@beff/aula/test";
 import { estimateNarration, fileAsset, type Host, type SceneFile, stackFrames } from "aula-engine";
 import { pageEngine } from "aula-engine/test";

@@ -16,7 +16,8 @@
 import path from "node:path";
 
 import { Capabilities } from "@beff/diy";
-import { checkChapter, checkFonts, m, type ResolvedVideo, renderChapter, withProjectFonts, videoRun } from "@beff/aula";
+import { m, type ResolvedVideo } from "@beff/aula";
+import { checkChapter, checkFonts, renderChapter, withProjectFonts, videoRun } from "@beff/aula/commands";
 import {
   chapterNames,
   estimateNarration,

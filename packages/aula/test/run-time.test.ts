@@ -2,7 +2,8 @@
 // own, groups combine them, and `s.play`'s `runTime` replaces the run time of every animation.
 import { expect, test } from "vitest";
 
-import { m, renderChapter, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";

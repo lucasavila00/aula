@@ -1,19 +1,16 @@
 import { expect, test } from "vitest";
 import {
-  checkChapter,
   AulaChapter,
   m,
   paragraph as coreParagraph,
-  readChapter,
-  renderChapter,
   say,
   show,
   type OpenMove,
   type TimelineItem,
   type NoOptions,
   type Rule,
-  videoRun,
 } from "@beff/aula";
+import { checkChapter, readChapter, renderChapter, videoRun } from "@beff/aula/commands";
 import { estimateNarration, stackFrames, videoText } from "aula-engine";
 
 import { method, paragraph } from "../src/index.ts";

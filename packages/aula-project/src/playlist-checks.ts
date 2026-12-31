@@ -1,7 +1,8 @@
 // The playlist hook of the rules of a check: one call with the videos of the checked folder (the
 // rules of aula-method warn there when two videos get the same music bed).
 
-import { type LazyVideo, playlistFindings, rulesOf, type VideoFacts } from "@beff/aula";
+import type { LazyVideo, VideoFacts } from "@beff/aula";
+import { playlistFindings, rulesOf } from "@beff/aula/commands";
 import { type Diagnostic, type Host, placeOf } from "aula-engine";
 
 /** The host names the files. */

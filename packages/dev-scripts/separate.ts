@@ -209,10 +209,11 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has all that two pieces of work can compete for: the cores, the memory, the lock of a file and the space of a folder. The names and the limits of the folders are in aula-contract, because they are of aula, and this crate works for any program. What a piece of work does is in the crate that gives it.",
   },
   "packages/aula": {
+    kind: "logic",
     whySeparate:
       "It is a published package: a video, a kit or a method imports it. In @beff/aula-cli, a person who writes a kit would have to install the whole `aula` program. That package also contains @beff/aula-method, which imports this API, so the two would need each other.",
     whyThisBoundary:
-      "It has what the author of a video calls. A choice of how to make a video is in @beff/aula-method, because a project can choose another method. The entries that only aula's own code uses are in aula-engine, because npm does not have them.",
+      "It has what the author of a video calls. A choice of how to make a video is in @beff/aula-method, because a project can choose another method. The functions that only a command calls need the classes of this API, so they are here too, in the entry `./commands`. npm does not have this entry, and the program does not give it to a video.",
   },
   "packages/aula-cli": {
     kind: "app",

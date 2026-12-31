@@ -2,7 +2,8 @@
 // were the layout audit of the engine: the same findings, the same messages.
 import { expect, test } from "vitest";
 
-import { AulaChapter, checkChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import { checkChapter, videoRun } from "@beff/aula/commands";
 
 import { method } from "../../src/index.ts";
 import { rules } from "../../src/rules/index.ts";

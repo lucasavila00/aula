@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 
 import { rules } from "../src/rules/index.ts";
 import { pageEngine } from "aula-engine/test";

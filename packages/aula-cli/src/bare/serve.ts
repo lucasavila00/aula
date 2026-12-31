@@ -1,7 +1,7 @@
 // The steps of the open project as one function. The native code (crates/aula-runtime/src/checking.rs and isolates.rs)
 // calls `serve` one time in each isolate of a run, and then the function that it gives for each step.
 
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { memoryStorage, type RunProject } from "aula-engine";
 
 import { projectSteps, type Steps } from "../steps.ts";

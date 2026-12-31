@@ -13,7 +13,8 @@ import {
 } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { readChapter, renderChapter } from "../src/commands.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 export const { LAYER, KIND } = engineConstants;

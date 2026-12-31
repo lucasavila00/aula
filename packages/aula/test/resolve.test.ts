@@ -2,7 +2,7 @@
 // changed alone, changes the resolved video.
 import { expect, test } from "vitest";
 
-import { videoRun } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { lazyVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 

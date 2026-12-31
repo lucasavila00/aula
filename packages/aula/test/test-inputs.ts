@@ -1,16 +1,7 @@
 // `@beff/aula/test`: the videos of a test run (#1461), of an English project with no project theme. The tests of this
 // repository import it. npm does not get it.
-import {
-  type AulaChapter,
-  type LazyVideo,
-  resolveChapters,
-  resolveVideo,
-  type ResolvedVideo,
-  type ThemePart,
-  type VideoInputs,
-  type VideoPart,
-  videoRun,
-} from "../src/index.ts";
+import type { AulaChapter, LazyVideo, ResolvedVideo, ThemePart, VideoInputs, VideoPart } from "../src/index.ts";
+import { resolveChapters, resolveVideo, videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 /** A module with the default export `made`, for a video that a test makes in code. */

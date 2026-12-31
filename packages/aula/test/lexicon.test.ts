@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { stackFrames } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 
-import { checkLexicon, videoRun } from "../src/index.ts";
+import { checkLexicon, videoRun } from "../src/commands.ts";
 import { resolvedVideo } from "./test-inputs.ts";
 
 /** The root bag of the tests. */

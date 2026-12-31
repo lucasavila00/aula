@@ -2,7 +2,8 @@
 // Circumscribe, CE's default run times, and the rateFunc and lagRatio of s.play.
 import { expect, test } from "vitest";
 
-import { m, renderChapter, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration } from "aula-engine";
 import { KEY_ERROR, sceneOf } from "./scene.ts";
 import { resolvedVideo, theme } from "./test-inputs.ts";

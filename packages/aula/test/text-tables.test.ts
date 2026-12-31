@@ -1,7 +1,8 @@
 // Manim CE's text layouts, tables, matrices, braces, groups and helpers in `m` (#181).
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 const r = (x: number): number => Math.round(x * 1000) / 1000;

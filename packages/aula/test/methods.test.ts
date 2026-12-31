@@ -3,7 +3,8 @@
 // #156, Brace labels, DecimalNumber, Integer, NumberLine and Axes.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 const round = (p: readonly number[]) => p.map((x) => Number(x.toFixed(3)));

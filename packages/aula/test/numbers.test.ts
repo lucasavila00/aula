@@ -4,7 +4,8 @@
 import { expect, test } from "vitest";
 
 import { pageEngine } from "aula-engine/test";
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 
 test("a number that is not finite is an error that names the call and the argument", async () => {
   await using _run = await videoRun(await pageEngine());

@@ -9,7 +9,8 @@
 import path from "node:path";
 
 import { Lazy, stackFrames, videoText } from "aula-engine";
-import { AulaChapter, paragraph, readChapter, say, videoRun } from "@beff/aula";
+import { AulaChapter, paragraph, say } from "@beff/aula";
+import { readChapter, videoRun } from "@beff/aula/commands";
 import { expect, test } from "vitest";
 
 import { programSpeech } from "@beff/aula-cli/test/program-voice";

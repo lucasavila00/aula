@@ -11,7 +11,8 @@ import {
 import { texClient } from "aula-engine/mathjax";
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { pageEngine } from "aula-engine/test";
 
 test("the authoring API works only in an open aula run", async () => {

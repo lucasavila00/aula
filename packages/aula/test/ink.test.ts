@@ -2,7 +2,8 @@
 // the video that runs; a colour given on the call wins; outside a run the ink is white.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { type Host, stackFrames } from "aula-engine";
 import { withProjectFonts } from "../src/chapter-run.ts";
 import { resolvedVideo } from "./test-inputs.ts";

@@ -2,7 +2,8 @@
 // Animation, and the animations that you write as a subclass of m.Animation.
 import { expect, test } from "vitest";
 
-import { m, renderChapter, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { renderChapter, videoRun } from "../src/commands.ts";
 import { traceScene } from "../src/chapter-run.ts";
 import { estimateNarration } from "aula-engine";
 import { resolvedVideo, theme } from "./test-inputs.ts";

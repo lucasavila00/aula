@@ -1,5 +1,6 @@
 // How the tests of this package draw the chapters of a video, and read its speech.
-import { readChapter, renderChapter, type ResolvedVideo } from "@beff/aula";
+import type { ResolvedVideo } from "@beff/aula";
+import { readChapter, renderChapter } from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import { type RunStorageCapability, stackHost, videoText } from "aula-engine";
 import { chapterNarration, type NarratedChapter, narrationScript } from "aula-engine/test";

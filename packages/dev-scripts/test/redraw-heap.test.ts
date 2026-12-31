@@ -4,7 +4,8 @@ import { runInNewContext } from "node:vm";
 
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { pageEngine } from "aula-engine/test";
 
 import { resolvedVideo } from "@beff/aula/test";

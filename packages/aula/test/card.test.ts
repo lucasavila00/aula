@@ -2,7 +2,8 @@
 // is on the stage when the first move starts.
 import { expect, test } from "vitest";
 
-import { AulaChapter, m, paragraph, readChapter, renderChapter, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import { estimateNarration, readScene } from "aula-engine";
 
 import { LAYER } from "./scene.ts";

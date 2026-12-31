@@ -3,7 +3,7 @@
 // a later engine change that alters the path fails here.
 import { expect, test } from "vitest";
 import * as m from "../src/manim.ts";
-import { videoRun } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { getEngine } from "aula-engine";
 import { pageEngine } from "aula-engine/test";
 

@@ -50,7 +50,7 @@ export interface VideoPart {
 }
 
 /** The error of the default export of `part`, which must be the result of `name`. */
-export const badPart = (part: VideoPart, name: string): AulaError =>
+const badPart = (part: VideoPart, name: string): AulaError =>
   new AulaError(
     error(`the default export of the module is not an ${name}`, {
       code: "bad-module",

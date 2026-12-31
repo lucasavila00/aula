@@ -2,17 +2,16 @@
 // a step takes data and gives data. The first isolate of a run does the steps of the videos, and the other isolates do the
 // steps of the chapters and the texts of the slides (ADR 02).
 
+import type { LazyVideo, ResolvedVideo } from "@beff/aula";
 import {
   checkFonts,
   checkLexicon,
   exampleCards,
-  type LazyVideo,
   noticeText,
   projectFindings,
   resolveChapters,
-  type ResolvedVideo,
   rulesOf,
-} from "@beff/aula";
+} from "@beff/aula/commands";
 import type { Capabilities } from "@beff/diy";
 import {
   type AssetsCapability,

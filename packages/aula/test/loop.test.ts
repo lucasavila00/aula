@@ -4,17 +4,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import {
-  AulaChapter,
-  checkChapter,
-  m,
-  paragraph,
-  readChapter,
-  renderChapter,
-  say,
-  show,
-  videoRun,
-} from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { checkChapter, readChapter, renderChapter, videoRun } from "../src/commands.ts";
 import type { TimelineItem } from "../src/engine.ts";
 import type { Rule } from "../src/rules.ts";
 import {

@@ -3,7 +3,8 @@
 import { pageEngine } from "aula-engine/test";
 import { expect, test } from "vitest";
 
-import { AulaChapter, checkChapter, m, paragraph, say, show, videoRun } from "../src/index.ts";
+import { AulaChapter, m, paragraph, say, show } from "../src/index.ts";
+import { checkChapter, videoRun } from "../src/commands.ts";
 import type { Rule } from "../src/rules.ts";
 import { KEY_ERROR, sceneOf } from "./scene.ts";
 import { resolvedVideo } from "./test-inputs.ts";

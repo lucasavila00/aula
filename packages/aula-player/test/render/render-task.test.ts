@@ -1,7 +1,7 @@
 // The render task (render-task.ts) in Node, with plain fake capabilities: when a chapter is prepared, and a slide whose
 // picture does not decode fails with the decode message (#1326), not with the picture missing.
 
-import { videoRun } from "@beff/aula";
+import { videoRun } from "@beff/aula/commands";
 import { type FileUrl, memoryStorage, type SceneFile } from "aula-engine";
 import { SAMPLER } from "aula-engine/capability";
 import { beforeAll, expect, test } from "vitest";

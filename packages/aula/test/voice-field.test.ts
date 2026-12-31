@@ -4,7 +4,8 @@
 // reports it with `voice-unknown` at the title in aula.json.
 import { expect, test } from "vitest";
 
-import { m, videoRun } from "../src/index.ts";
+import { m } from "../src/index.ts";
+import { videoRun } from "../src/commands.ts";
 import { lazyVideo, resolvedVideo } from "./test-inputs.ts";
 import { pageEngine } from "aula-engine/test";
 

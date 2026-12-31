@@ -1,4 +1,5 @@
-import { AulaChapter, m, paragraph, readChapter, renderChapter, renderScene, say, show, videoRun } from "@beff/aula";
+import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+import { readChapter, renderChapter, renderScene, videoRun } from "@beff/aula/commands";
 import { FPS, estimateNarration, type SceneInfo, getSamplerMemoized, type SceneFile, stackHost } from "aula-engine";
 import { slideTextScene } from "aula-project";
 import { expect, test } from "vitest";
