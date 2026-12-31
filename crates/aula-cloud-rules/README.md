@@ -26,6 +26,7 @@ Its API has no table, no transaction, no page and no path of the web app. A sent
 | --- | --- | --- |
 | `Role`, `Right` | Which role has which right: one table | The policies of Cedar |
 | `drafts`: `DraftState`, `is_draft`, `is_behind`, `first_build`, with the sentences for the agent that pushed | What a draft is, when it needs the newest version, and when its first build starts. The git + build server acts on it, and the frontend server says it to a person or an agent | The state of a pull request of GitHub, "behind" too |
+| `publish`: `not_publishable`, `NotPublishable` | When a person can publish a draft, and each reason why not, with its text. The page of the draft and the tool `draft` show it, the git + build server asks again at the publish, and git uses the same texts | The merge box of a pull request of GitHub |
 | `sites`: `SiteFile`, `SiteDiff` | The site of a build, and what it changes from another one. One server writes this in the row of a version, and the other one shows it for a draft | `git diff --stat` |
 | `RunState`, `Visibility`, `Captions`, `SpeechResult`, `Platform`, `DoneBy` | The closed lists and the small values of the rows that a page shows too | The enums of a schema |
 | `InstallSetting`, `AgentSetup` | The names of the settings: on their page, and in the error of a limit | |
@@ -37,6 +38,8 @@ Its API has no table, no transaction, no page and no path of the web app. A sent
 | Work | Who does it |
 | --- | --- |
 | Keep and find the rows and the files of the bucket | `aula-cloud-store` |
+| Check a publish at the moment of the write: the head of the draft did not move, and git has the newest version in it | `aula-cloud-git`, under its lock |
+| Check that no other project took a link id of the draft | `aula-cloud-git-build`, in the transaction of the publish |
 | Run git, and check a push | `aula-cloud-git` |
 | Send and answer the calls of `s2s` | The two servers |
 | The data and the paths of the pages, and the TypeScript of all types | `aula-cloud-contract` |

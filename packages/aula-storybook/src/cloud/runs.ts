@@ -973,7 +973,7 @@ const commitPage = (at: Place): CommitProps => {
   };
   return isPassed ? commitWith(changesOf(draft, "commit"), page) : page;
 };
-/** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-store`). */
+/** Why nobody can publish a draft whose head has this check (`not_publishable` of `aula-cloud-rules`). */
 const notPublishable = (check: Check | null | undefined): string | null | undefined => {
   if (check == null || isActive(check)) {
     return "the videos of the draft are not ready yet: publish the draft when they are";

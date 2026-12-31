@@ -1,7 +1,5 @@
 //! The commits, and the versions that they publish.
 
-use std::fmt::Display;
-
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -83,13 +81,4 @@ impl Commit {
         let subject = Some(subject.trim()).filter(|subject| !subject.is_empty());
         (subject.unwrap_or("(no message)").to_owned(), body.trim().to_owned())
     }
-}
-
-/// Why nobody can publish a draft whose history does not have the newest version of the project, `version`. The page of the
-/// draft and the refusal of a publish say it.
-#[must_use]
-pub fn not_in_draft(version: impl Display) -> String {
-    format!(
-        "version {version} is not in this draft: ask your agent to update the draft, then review its changes again"
-    )
 }

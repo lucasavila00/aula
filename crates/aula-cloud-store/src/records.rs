@@ -7,11 +7,9 @@
 //! `crates/aula-cloud-git-build` writes them: `docs/adr/31-cloud-git-owns-the-work.md`.
 
 use std::collections::HashMap;
-use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_rules::git::{CommitId, not_in_draft};
+use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::{DoneBy, DraftState, RunState};
-use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
 use serde::de::IntoDeserializer as _;
@@ -105,6 +103,14 @@ impl<'a> ShownBuild<'a> {
             (None, Some(newest)) if newest.state.is_active() => Self::Active(newest),
             (None, Some(newest)) => Self::Ended(newest),
             (None, None) => Self::None,
+        }
+    }
+
+    /// The state of that build.
+    pub fn state(self) -> Option<RunState> {
+        match self {
+            Self::Passed(build) | Self::Active(build) | Self::Ended(build) => Some(build.state),
+            Self::None => None,
         }
     }
 }
@@ -341,77 +347,6 @@ async fn builds_of(
         }
     }
     Ok(builds)
-}
-
-/// Why nobody can publish a draft. Its text is for a person.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NotPublishable {
-    /// It is this version.
-    Published(i64),
-    /// It is closed.
-    Closed,
-    /// It does not have this version, the newest one.
-    Missing(i64),
-    /// Its build waits or runs, or the server starts it by itself.
-    NotReady,
-    /// Its build stopped.
-    NotBuilt,
-    /// Its build failed.
-    Failed,
-    /// It has this number of open comments.
-    OpenComments(usize),
-}
-
-impl Display for NotPublishable {
-    fn fmt(&self, text: &mut Formatter<'_>) -> fmt::Result {
-        text.write_str(match self {
-            Self::Published(version) => {
-                return write!(text, "the draft is published as version {version}");
-            }
-            Self::Missing(version) => return text.write_str(&not_in_draft(*version)),
-            Self::OpenComments(count) => {
-                let count = plural(*count, "open comment", "open comments");
-                return write!(text, "the draft has {count}: close each one, then publish");
-            }
-            Self::Closed => "the draft is closed: it opens again when your agent changes it",
-            Self::NotReady => {
-                "the videos of the draft are not ready yet: publish the draft when they are"
-            }
-            Self::NotBuilt => {
-                "the videos of the draft are not ready: press Retry, and publish the draft when they are"
-            }
-            Self::Failed => {
-                "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it"
-            }
-        })
-    }
-}
-
-/// Why a draft cannot be published, or `None` when it can: it is open, its build passed, it has the newest version, and it
-/// has no open comment. Only after the build it is known that aula-cloud does not add the version. `missing` is the version
-/// that it does not have, `shown` the build of its head, and `open_comments` the number of its open comments. Git refuses
-/// more: a draft or a `main` that moved after the review.
-pub fn not_publishable(
-    draft: &DraftRow,
-    missing: Option<i64>,
-    shown: ShownBuild<'_>,
-    open_comments: usize,
-) -> Option<NotPublishable> {
-    if let Some((version, _)) = &draft.version {
-        return Some(NotPublishable::Published(*version));
-    }
-    if draft.closed.is_some() {
-        return Some(NotPublishable::Closed);
-    }
-    match shown {
-        ShownBuild::Passed(_) => match missing {
-            Some(version) => Some(NotPublishable::Missing(version)),
-            None => (open_comments > 0).then_some(NotPublishable::OpenComments(open_comments)),
-        },
-        ShownBuild::None | ShownBuild::Active(_) => Some(NotPublishable::NotReady),
-        ShownBuild::Ended(Build { state: RunState::Stopped, .. }) => Some(NotPublishable::NotBuilt),
-        ShownBuild::Ended(_) => Some(NotPublishable::Failed),
-    }
 }
 
 /// The number of the open comments of a draft.
