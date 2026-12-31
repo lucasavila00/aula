@@ -632,6 +632,7 @@ dependencies = [
  "aula-timing",
  "aula-voices",
  "kodecs-opus",
+ "serde",
 ]
 
 [[package]]

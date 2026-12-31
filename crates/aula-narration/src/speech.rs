@@ -15,9 +15,10 @@
 //! A voice of a speech server has no durations: its sound is found by its level too, and its word starts come from the
 //! speech of aula-voice ([`of_server`]).
 
-use aula_contract::NarrationLanguage;
+use aula_contract::{NarrationLanguage, SpeechSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{LEAD_MARGIN, SentenceSound, TRAIL_MARGIN, speech_by_level};
+use aula_sound::loudness::Powers;
 use aula_sound::resample::resampled;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voice_g2p::neural::Reading;
@@ -27,6 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::align::{Phone, align_words};
 use crate::script::SpokenSentence;
+use crate::stored;
 use crate::text::Reader;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of
@@ -47,19 +49,30 @@ pub struct SentenceSpeech {
     pub samples: Vec<f32>,
     /// The sample where each of its words starts.
     pub words: Vec<u32>,
+    /// What the voice of the browser needs to speak it. `None`: a speech server spoke it.
+    pub browser: Option<SpeechSentence>,
 }
 
-/// The speech of a sentence that a model spoke, and what the voice of the browser needs to speak it again.
-pub struct SpokenSpeech {
-    /// The speech.
-    pub speech: SentenceSpeech,
-    /// The first sample of its sound in the audio of the model call, and the sample after its last one, at the rate of the
-    /// video.
-    pub(crate) sound: (u32, u32),
-    /// The call.
-    pub(crate) call: Call,
-    /// The frames of each token.
-    pub(crate) frames: Vec<u32>,
+/// The speech of a sentence with no samples, measured in its audio. It has nothing of the sentences next to it and no pause,
+/// so [`crate::cue::measured`] makes each paragraph from it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MeasuredSentence {
+    /// The sample where each of its words starts.
+    pub(crate) words: Vec<u32>,
+    /// The powers of its samples.
+    pub(crate) powers: Powers,
+    /// What the voice of the browser needs to speak it.
+    pub(crate) speech: SpeechSentence,
+}
+
+impl MeasuredSentence {
+    /// The measures of `speech`, the same for a new speech and for its stored one. `None`: it does not have what the voice of
+    /// the browser needs.
+    #[must_use]
+    pub fn of(SentenceSpeech { samples, words, browser }: SentenceSpeech) -> Option<Self> {
+        let speech = browser?;
+        Some(Self { words, powers: Powers::of(&stored::rounded(&samples)), speech })
+    }
 }
 
 /// What a model reads for a sentence.
@@ -284,7 +297,7 @@ pub(crate) fn speak(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
     model: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
-) -> Result<SpokenSpeech, Diagnostic> {
+) -> Result<SentenceSpeech, Diagnostic> {
     let Ok(read) = read(reader, sentence)? else {
         let text = serde_json::Value::from(&*sentence.plain);
         let error = Diagnostic::error(format!("Nothing to say: {text} has no spoken sounds"));
@@ -303,12 +316,16 @@ pub(crate) fn speak(
     let samples =
         resampled(samples, frames.rate.hertz(), SAMPLE_RATE as u32).map_err(Diagnostic::error)?;
     let to_video = |sample: i64| at_rate(rate, SAMPLE_RATE, sample) as u32;
-    Ok(SpokenSpeech {
-        speech: SentenceSpeech { samples, words },
+    let Call { tokens, text, words: words_of } = read.call;
+    let browser = SpeechSentence {
+        samples: samples.len() as u32,
         sound: (to_video(sound.start), to_video(sound.end)),
-        call: read.call,
+        tokens,
         frames: frames.tokens,
-    })
+        text,
+        words: words_of,
+    };
+    Ok(SentenceSpeech { samples, words, browser: Some(browser) })
 }
 
 /// The predicted time of `sentence`: `model` gives the frames of the tokens of its call, with no sound. The clock is near
@@ -381,7 +398,7 @@ fn warped(
     let words = aula_voice_tts::warp(&own, &other, &marks, to_warp(first))
         .map_err(|e| Diagnostic::error(e.to_string()).code("warp-error"))?;
     let words = starts(WARP_RATE.into(), words.into_iter().map(i64::from).collect());
-    Ok(SentenceSpeech { samples, words })
+    Ok(SentenceSpeech { samples, words, browser: None })
 }
 
 #[cfg(test)]
@@ -439,13 +456,13 @@ mod tests {
                 Ok(Said { samples: vec![0.5; 100], sound, frames: frames(call, rate) })
             };
             let spoken = speak(&mut reader(&mut Letters), &sentence("Hi you."), model).unwrap();
-            assert_eq!(spoken.speech.samples, samples);
+            assert_eq!(spoken.samples, samples);
             // "Hi" starts at the sound, after the lead margin. "you" is three tokens of two frames after the first token.
             // The predicted sound starts two frames after the start of that token, and the audio starts it one frame
             // after: "you" has the same place in the audio in both.
             let (lead, trail, hop) = (7200, 9600, 600);
-            assert_eq!(spoken.sound, (3 * hop, 15 * hop));
-            assert_eq!(spoken.speech.words, vec![lead, lead + (3 * 2 - 1) * hop]);
+            assert_eq!(spoken.browser.unwrap().sound, (3 * hop, 15 * hop));
+            assert_eq!(spoken.words, vec![lead, lead + (3 * 2 - 1) * hop]);
             let time = time_at(rate, "Hi you.").unwrap();
             // The predicted sound is six tokens: its two edges are equal.
             let samples = lead + 6 * 2 * hop + trail;

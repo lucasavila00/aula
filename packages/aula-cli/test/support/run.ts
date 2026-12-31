@@ -138,12 +138,26 @@ function endsWithTest(child: ChildProcess): void {
   });
 }
 
-/** Starts `aula <args>` in `cwd`, and waits until its stdout has `text`: a test does something while it runs. */
+/** Starts `aula <args>`, or another `program`, in `cwd`, and waits until its stdout has `text`: a test does something while it runs. */
 export async function startAula(
   args: readonly string[],
-  { cwd, env, text }: { cwd: string; env: Readonly<Record<string, string>>; text: string },
+  {
+    cwd,
+    env,
+    text,
+    program,
+  }: {
+    cwd: string;
+    env: Readonly<Record<string, string>>;
+    text: string;
+    program?: string | null | undefined;
+  },
 ) {
-  const child = spawn(AULA, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(program ?? AULA, args, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   endsWithTest(child);
   const closed = once(child, "close");
   const stderr = consumers.text(child.stderr);

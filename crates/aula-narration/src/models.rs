@@ -12,7 +12,7 @@ use aula_voices::text_models::text_model;
 
 use crate::lexicon::FrontEnd;
 use crate::script::SpokenSentence;
-use crate::speech::{self, Call, Frames, Said, SpokenSpeech, g2p_of};
+use crate::speech::{self, Call, Frames, Said, SentenceSpeech, g2p_of};
 use crate::text::{Reader, check_symbols};
 
 /// The model file of the G2P of `language`. `cloud` is the origin of the aula-cloud install that has it.
@@ -63,7 +63,7 @@ impl TextModel {
         &mut self,
         sentence: &SpokenSentence,
         voice: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
-    ) -> Result<SpokenSpeech, Diagnostic> {
+    ) -> Result<SentenceSpeech, Diagnostic> {
         speech::speak(&mut self.reader(), sentence, voice)
     }
 }

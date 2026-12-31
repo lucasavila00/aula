@@ -2,21 +2,18 @@
 //! `voice` of `aula-narration` speaks, with the files of the asset cache. A run first gets each model file that is not there (`hosted`).
 
 use std::cell::Cell;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_cdn::HostedFile;
 use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
+use aula_narration::cue::{CueTime, time};
 use aula_narration::models::{g2p_file, weight_file};
 use aula_narration::script::{Cue, Script, SpokenSentence, VideoText};
-use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
+use aula_narration::speech::{MeasuredSentence, SentenceSpeech};
 use aula_narration::voice::{Models, Voice};
-use cached_dag::{Claim, LockFiles, claim, in_order};
+use cached_dag::in_order;
 use serde::Deserialize;
-use tokio::sync::Semaphore;
 
 use crate::ThisProcess;
 use crate::chapters::Failed;
@@ -59,14 +56,9 @@ fn no_file(failed: &hosted::Failed) -> Diagnostic {
 #[derive(Clone)]
 pub struct Narrator {
     voice: Arc<Voice>,
-    /// Those of the asset cache.
-    files: Arc<dyn LockFiles>,
     pub runner: Runner,
     g2p: Arrival,
     weights: Arrival,
-    /// The cues that are measured at the same time. A cue has its lock while its sentences wait for a place, so only as many
-    /// cues as places start.
-    turns: Arc<Semaphore>,
 }
 
 impl Narrator {
@@ -92,27 +84,16 @@ impl Narrator {
             voice: Some(Arc::clone(&voice)),
             of_project: project.map(|project| OfProject { project, isolate }),
         };
-        let runner = Runner::new(&state.kept.queue, state.own.run, Arc::clone(&files), context);
+        let runner = Runner::new(&state.kept.queue, state.own.run, files, context);
         if let Some(isolates) = &mut state.isolates {
             isolates.runner = Some(runner.clone());
         }
         Ok(Self {
             voice,
-            files,
             runner,
             g2p: hosted::begin(state, call.g2p())?,
             weights: hosted::begin(state, call.weights())?,
-            turns: Arc::new(Semaphore::new(state.kept.queue.places())),
         })
-    }
-
-    /// The speech of `sentence`, to measure it.
-    async fn measured(
-        &self,
-        place: Place,
-        sentence: SpokenSentence,
-    ) -> Result<SpokenSpeech, Failed> {
-        run!(self.runner, place, Measure { sentence })
     }
 
     /// The narration script of `text`. The title and the chapters are read at the same time. `place` is that of the video. A text
@@ -144,64 +125,14 @@ impl Narrator {
         run!(self.runner, place, Speak { sentence: sentence.clone() })
     }
 
-    /// The measured cue in the file `path`, or `None` when it is not there.
-    fn kept(&self, path: &Path) -> Result<Option<MeasuredCue>, Diagnostic> {
-        let failed =
-            |why: &str| Diagnostic::error(format!("read {} failed: {why}", path.display()));
-        match self.files.read(path) {
-            Ok(bytes) => {
-                MeasuredCue::from_bytes(&bytes).map(Some).map_err(|error| failed(&error.message))
-            }
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(failed(&error.to_string())),
-        }
-    }
-
-    /// Each of `cues` measured in its speech. It is in the asset cache after the first call. `new` gets the number of the
-    /// sentences that are not in the cache, and `done` that of the sentences that ended after its last call. `place` is that of the chapter.
-    pub async fn measure(
+    /// The measures of the speech of `sentence`. They are in the asset cache after the first call.
+    pub async fn measures(
         &self,
         place: Place,
-        cues: &[Cue],
-        new: impl Fn(usize),
-        done: impl Fn(usize),
-    ) -> Result<Vec<MeasuredCue>, Failed> {
+        sentence: &SpokenSentence,
+    ) -> Result<MeasuredSentence, Failed> {
         self.ready().await?;
-        let kept = |cue: &Cue| {
-            let sentences = cue.spoken_sentences()?;
-            let file = self.voice.measured_file(&sentences, cue.sentence_pause);
-            let kept = self.kept(&file)?;
-            Ok((cue.sentence_pause, sentences, file, kept))
-        };
-        let all = cues.iter().map(kept).collect::<Result<Vec<_>, Diagnostic>>()?;
-        let missing = all.iter().filter(|(.., kept)| kept.is_none());
-        new(missing.map(|(_, sentences, ..)| sentences.len()).sum());
-        let cue =
-            async |(at, (pause, sentences, file, kept)): (usize, (f64, Vec<_>, PathBuf, _))| {
-                let place = Place { sentence: at, ..place };
-                if let Some(kept) = kept {
-                    return Ok(kept);
-                }
-                let turn = || async {
-                    self.turns.acquire().await.map_err(|error| Failed::Isolate(error.to_string()))
-                };
-                let (making, _turn) = match claim(&self.files, &file, turn).await? {
-                    Claim::Here(bytes) => {
-                        done(sentences.len());
-                        return Ok(MeasuredCue::from_bytes(&bytes)?);
-                    }
-                    Claim::Own(making, turn) => (making, turn),
-                };
-                let speech = in_order(sentences.iter().map(async |sentence: &SpokenSentence| {
-                    let speech = self.measured(place, sentence.clone()).await?;
-                    done(1);
-                    Ok::<_, Failed>(speech)
-                }));
-                let bytes = measured(speech.await?, pause).to_bytes();
-                making.keep(&bytes)?;
-                Ok(MeasuredCue::from_bytes(&bytes)?)
-            };
-        in_order(all.into_iter().enumerate().map(cue)).await
+        run!(self.runner, place, Measure { sentence: sentence.clone() })
     }
 
     /// The predicted time of each of `cues`: `None` for one with nothing to say. The time of a sentence is in the asset cache

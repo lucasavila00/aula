@@ -4,6 +4,7 @@
 //! shows nothing. The loudness is that of EBU R128, and the true peak that of ITU-R BS.1770 with 4 times the samples.
 
 use std::f64::consts::PI;
+use std::slice;
 
 use aula_contract::NarrationLanguage;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
@@ -17,8 +18,9 @@ use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use aula_voices::live_voice;
 use serde_json::{Value, json};
 
-use crate::cue::{CueTime, joined, time};
+use crate::cue::{CueTime, joined, measured as measured_cue, time};
 use crate::script::{Cue, narration};
+use crate::speech::MeasuredSentence;
 use crate::stored;
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};
@@ -129,7 +131,7 @@ fn spoken(model: &Model, cues: &[Cue]) -> Vec<CueSpeech> {
     cached(&live_voice(model.0.language).weights);
     let speech = |cue: &Cue| {
         let sentences = cue.spoken_sentences().unwrap().into_iter();
-        let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap().speech).collect();
+        let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap()).collect();
         let times = speeches.iter().map(|one| stored::time(&stored::bytes(one)).unwrap());
         let time = time(times.collect(), cue.sentence_pause).unwrap();
         CueSpeech { samples: joined(speeches, cue.sentence_pause), time }
@@ -178,6 +180,51 @@ struct Levels {
     full: f64,
     /// The duck in the pause after the heading over the middle one of the ducks between two paragraphs, in dB.
     swell: f64,
+}
+
+/// A paragraph has no file: its times and its levels come from the measures of its sentences. They must be those of its sound,
+/// with each pause of whole hundredths of a second.
+#[test]
+fn a_paragraph_from_its_measured_sentences_is_that_of_its_sound() {
+    let texts: [(NarrationLanguage, &[&str]); 3] = [
+        (
+            EN,
+            &[
+                "A bank lends money.",
+                "Why?",
+                "It earns the interest, and it keeps a small reserve.",
+            ],
+        ),
+        (
+            PT,
+            &["O banco empresta dinheiro.", "Por quê?", "Ele ganha os juros e guarda uma reserva."],
+        ),
+        (ES, &["El banco presta dinero.", "¿Por qué?", "Gana los intereses y guarda una reserva."]),
+    ];
+    for (language, text) in texts {
+        let model = Model::of(language);
+        for pause in [0.0, 0.73, 1.0] {
+            let mut cue = cues(&model, "3", &[text]).swap_remove(1);
+            cue.sentence_pause = pause;
+            let CueSpeech { samples, time } = spoken(&model, slice::from_ref(&cue)).swap_remove(0);
+            let sentences = cue.spoken_sentences().unwrap().into_iter();
+            let speeches = sentences.map(|one| model.0.speech(&one).unwrap());
+            let measures = speeches.map(|one| MeasuredSentence::of(one).unwrap()).collect();
+            let made = measured_cue(measures, pause);
+            assert_eq!(
+                (made.samples, &made.words, &made.sentences),
+                (time.samples, &time.words, &time.sentences)
+            );
+            let sound = levels(&samples);
+            for (own, sound) in [
+                (made.loudness, sound.loudness),
+                (made.mids, sound.mids),
+                (made.highs, sound.highs),
+            ] {
+                assert!((own - sound).abs() < 0.01, "{language:?} {pause}: {own} {sound}");
+            }
+        }
+    }
 }
 
 /// The voice of a person can be louder or quieter: the test changes the level of its samples. Each chapter of 8 has the
