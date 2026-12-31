@@ -7,7 +7,7 @@ use aula_cloud_store::settings::Settings;
 
 use super::*;
 use crate::session::id_of;
-use crate::sign_in::Renewed;
+use crate::sign_in::{Renewed, write_email};
 
 pub fn address(text: &str) -> OrgAddress {
     OrgAddress::parse(text).unwrap()
@@ -86,17 +86,22 @@ impl Server {
     }
 
     /// Makes the account `name`, whose name is also the subject at the issuer. As at a sign-in, the person joins the
-    /// organizations that add everyone. A person who is there stays.
+    /// organizations that invited the email and those that add everyone. A person who is there gets this email.
     pub async fn add_person(&self, name: &str, email: &str) {
         let issuer = &self.config.oidc_issuer_url;
-        let rows = format!(
-            "INSERT INTO people (id, email) VALUES ('{name}', '{email}') ON CONFLICT DO NOTHING;
-             INSERT INTO identities (issuer, subject, person) VALUES ('{issuer}', '{name}', '{name}') ON CONFLICT DO NOTHING;"
-        );
-        let mut database = self.store.database.acquire().await.unwrap();
-        let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
-        rows.execute(&mut *database).await.unwrap();
-        self.join_at_sign_in(&mut database, &PersonId::of(name.to_owned()), email).await.unwrap();
+        let person = PersonId::of(name.to_owned());
+        let mut change = self.store.database.begin().await.unwrap();
+        write_email(&mut change, &person, email).await.unwrap();
+        sqlx::query(
+            "INSERT INTO identities (issuer, subject, person) VALUES ($1, $2, $2) ON CONFLICT DO NOTHING",
+        )
+        .bind(issuer)
+        .bind(name)
+        .execute(&mut *change)
+        .await
+        .unwrap();
+        self.join_at_sign_in(&mut change, &person).await.unwrap();
+        change.commit().await.unwrap();
     }
 
     /// Signs in the person `name` of `add_person`. `cookie` is the value of the cookie. The issuer said yes at a later time

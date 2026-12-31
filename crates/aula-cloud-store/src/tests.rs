@@ -376,6 +376,31 @@ async fn the_activity_of_the_install_keeps_the_admins_that_it_named() {
     assert_eq!(known, 0);
 }
 
+/// Ana is the owner of the organization that invited her. Two accounts have the email of Bruno, and no account has that of Eve.
+#[tokio::test]
+async fn an_invitation_of_an_account_becomes_a_member() {
+    let databases = Databases::new().await;
+    let url = databases.url("062");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(15, &mut old).await.unwrap();
+    let rows = "
+        INSERT INTO people (id, email, created_at) VALUES ('ana', 'ana@example.com', '2026-01-01'),
+          ('bruno', 'bruno@example.com', '2026-01-03'), ('old bruno', 'bruno@example.com', '2026-01-02');
+        INSERT INTO orgs (id, name) VALUES ('1', 'Acme');
+        INSERT INTO members (org, person, role) VALUES ('1', 'ana', 'owner');
+        INSERT INTO invitations (org, email, role, invited_by, invited_at)
+        SELECT '1', name || '@example.com', 'reader', 'ana', now() FROM unnest(ARRAY['ana', 'bruno', 'eve']) AS name;
+    ";
+    sqlx::raw_sql(rows).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let people = "SELECT concat_ws(' ', person, role, role_by) FROM members
+        UNION ALL SELECT concat_ws(' ', 'invited', email) FROM invitations ORDER BY 1";
+    let people: Vec<String> = sqlx::query_scalar(people).fetch_all(&database).await.unwrap();
+    assert_eq!(people, ["ana owner", "bruno reader ana", "invited eve@example.com"]);
+}
+
 /// Each organization gets one owner, and the one of the setting **New people join** keeps to add everyone who signs in.
 #[tokio::test]
 async fn the_migration_gives_each_organization_one_owner() {

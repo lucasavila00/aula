@@ -114,7 +114,7 @@ The primary key is (`org`, `person`).
 
 ### `invitations`
 
-One row for each email that an organization invited and that no person has yet. The next sign-in with the email deletes the row and makes one in [`members`](#members). An organization admin can delete it too.
+One row for each email that an organization invited and that no person has yet. When an account gets the email, at a sign-in or at a refresh, the same transaction deletes the row and makes one in [`members`](#members). An organization admin can delete it too.
 
 | Column | Type | Null | Meaning |
 | --- | --- | --- | --- |

@@ -12,6 +12,7 @@ use sqlx::{PgConnection, PgExecutor};
 
 use crate::answer::Failure;
 use crate::issuer::{Answer, Issuer, Pending, Refreshed, Refused};
+use crate::orgs::{join_invited, lock_email};
 use crate::sealed::{self, Use};
 use crate::server::Server;
 
@@ -106,10 +107,7 @@ impl Server {
         let (down, cause) = match answer {
             Answer::Yes(email) => {
                 if let Some(email) = email {
-                    let person = row.person.id.key();
-                    sqlx::query!("UPDATE people SET email = $1 WHERE id = $2", email, person)
-                        .execute(&mut *change)
-                        .await?;
+                    write_email(&mut change, &row.person.id, &email).await?;
                 }
                 sqlx::query!("UPDATE sign_ins SET confirmed_at = now() WHERE id = $1", id)
                     .execute(&mut *change)
@@ -229,6 +227,25 @@ async fn end(database: impl PgExecutor<'_>, id: i64) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Writes the email that the issuer gives for a person, in lower case, and makes them a member of each organization that invited
+/// it. It makes the account, when there is none. Nothing else writes an email of `people`: so an invitation is only for an email
+/// that no account has.
+pub async fn write_email(
+    change: &mut PgConnection,
+    person: &PersonId,
+    email: &str,
+) -> sqlx::Result<()> {
+    lock_email(change, email).await?;
+    sqlx::query!(
+        "INSERT INTO people (id, email) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET email = excluded.email",
+        person.key(),
+        email,
+    )
+    .execute(&mut *change)
+    .await?;
+    join_invited(change, person, email).await
+}
+
 impl Started {
     /// Writes the row, and those of the person: the id of the sign-in. `cookie` is the SHA-256 of the cookie of a browser. This deletes the sign-ins
     /// that nobody uses.
@@ -255,17 +272,17 @@ impl Started {
         .execute(&mut *database)
         .await?;
         let person = sqlx::query_scalar!(
-            r#"INSERT INTO people (id, email, signed_in_at)
-                 SELECT person, $3, now() FROM identities WHERE issuer = $1 AND subject = $2
-               ON CONFLICT (id) DO UPDATE SET email = excluded.email, signed_in_at = excluded.signed_in_at
-               RETURNING id AS "id: PersonId""#,
+            r#"SELECT person AS "person: PersonId" FROM identities WHERE issuer = $1 AND subject = $2"#,
             issuer,
             self.subject,
-            self.email,
         )
         .fetch_one(&mut *database)
         .await?;
-        server.join_at_sign_in(database, &person, &self.email).await?;
+        write_email(database, &person, &self.email).await?;
+        sqlx::query!("UPDATE people SET signed_in_at = now() WHERE id = $1", person.key())
+            .execute(&mut *database)
+            .await?;
+        server.join_at_sign_in(database, &person).await?;
         let id = sqlx::query_scalar!(
             "INSERT INTO sign_ins (issuer, subject, upstream, confirmed_at, cookie)
              VALUES ($1, $2, $3, now(), $4) RETURNING id",

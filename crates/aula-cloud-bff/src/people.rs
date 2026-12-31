@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use sqlx::Result;
 
 use crate::answer::Failure;
-use crate::orgs::{end_membership, join_invited};
+use crate::orgs::{end_membership, join_invited, lock_email};
 use crate::paging::{cursor_of, page};
 use crate::roles::{Allowed, RoleColumn, column};
 use crate::server::Server;
@@ -134,6 +134,7 @@ impl Server {
     pub async fn invite(&self, by: &Allowed, email: &str, role: Role) -> Result<bool, Failure> {
         let (org, inviter) = (&by.org.id, by.person.id.key());
         let mut change = self.store.database.begin().await?;
+        lock_email(&mut change, email).await?;
         let person = sqlx::query!(
             r#"SELECT id AS "id: PersonId", EXISTS (SELECT FROM members WHERE org = $1 AND person = id) AS "is_member!"
                FROM people WHERE email = $2 ORDER BY created_at DESC LIMIT 1"#,

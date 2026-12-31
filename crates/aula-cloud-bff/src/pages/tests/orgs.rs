@@ -2,6 +2,7 @@
 //! other, through each row of the table of the routes, each action and each tool.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use aula_cloud_contract::{Name, ROUTES};
 use aula_cloud_rules::Role;
@@ -11,7 +12,9 @@ use super::downloads::Film;
 use super::routes::Examples;
 use super::strangers::{Answer, Finance, actions};
 use super::*;
+use crate::oauth::authorize::tests::count;
 use crate::orgs::tests::address;
+use crate::sign_in::write_email;
 
 const DRAFT: &str = "ana/more-bonds";
 /// What only a person of `acme` can read.
@@ -890,6 +893,26 @@ async fn done(install: &Install) -> Vec<String> {
     let items = props["activity"]["items"].as_array().unwrap();
     let text = |row: &Value| format!("{} {}", row["person"].as_str().unwrap(), text_of_action(row));
     items.iter().map(text).collect()
+}
+
+/// The first sign-in of a person is not complete when an organization admin invites them.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_invitation_waits_for_a_sign_in_with_its_email() {
+    let install = Install::new().await;
+    let server = &install.server;
+    server.sets(|settings| settings.can_auto_join = false).await;
+    let mut change = server.store.database.begin().await.unwrap();
+    let dora = PersonId::of("dora".to_owned());
+    write_email(&mut change, &dora, "dora@example.com").await.unwrap();
+    let body = json!({ "email": "dora@example.com", "role": "reader" });
+    let commit = async {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        change.commit().await.unwrap();
+    };
+    let (invited, ()) = tokio::join!(install.act("people/invite", body), commit);
+    assert_eq!(invited.0, StatusCode::SEE_OTHER);
+    assert_eq!(members(&install, "acme").await, ["ana owner", "dora reader"]);
+    assert_eq!(count(server, "invitations").await, 0);
 }
 
 /// The emails that the dialog of an invitation suggests: those of the install, but not those of the organization.

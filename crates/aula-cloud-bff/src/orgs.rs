@@ -17,7 +17,17 @@ use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
 
-/// Makes the person with `email` a member of each organization that invited it, with the role of the invitation.
+/// Makes each other change of the account or the invitations of `email` wait until the end of the transaction. So an invitation
+/// and a new account with its email find each other.
+pub async fn lock_email(change: &mut PgConnection, email: &str) -> Result<()> {
+    sqlx::query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", email)
+        .execute(change)
+        .await?;
+    Ok(())
+}
+
+/// Makes the person with `email` a member of each organization that invited it, with the role of the invitation. The caller has
+/// the lock of the email.
 pub async fn join_invited(change: &mut PgConnection, person: &PersonId, email: &str) -> Result<()> {
     sqlx::query!(
         "WITH invited AS (DELETE FROM invitations WHERE email = $2 RETURNING *)
@@ -57,15 +67,13 @@ pub fn new_address(text: &str) -> Result<OrgAddress, String> {
 }
 
 impl Server {
-    /// Puts a person who signs in, in each organization that invited their email, and then in each one that adds everyone. A
-    /// member keeps their role. A person who left an organization, or was removed, comes back only with an invitation.
+    /// Puts a person who signs in, in each organization that adds everyone. A member keeps their role. A person who left an
+    /// organization, or was removed, comes back only with an invitation.
     pub async fn join_at_sign_in(
         &self,
         change: &mut PgConnection,
         person: &PersonId,
-        email: &str,
     ) -> Result<()> {
-        join_invited(change, person, email).await?;
         if !self.store.settings.now().can_auto_join {
             return Ok(());
         }

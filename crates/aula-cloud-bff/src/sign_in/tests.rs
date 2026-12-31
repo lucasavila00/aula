@@ -14,10 +14,12 @@ use url::Url;
 
 use super::*;
 use crate::grants::{SPEECH, card_url, narration_url};
+use crate::install_admin_panel::InstallAdmin;
 use crate::oauth::authorize::tests::{
     CALLBACK, Got, LATE, Provider, Says, VERIFIER, answer, callback_url, consent_page, count, form,
     give, install, new_key, open, register, send,
 };
+use crate::orgs::tests::MARIA;
 use crate::pages::tests::ana;
 use crate::server::router;
 use crate::session::parameter;
@@ -699,6 +701,29 @@ async fn a_person_is_the_same_with_another_email_and_needs_one() {
         assert_eq!(bar(&session).await.1["user"], json!(now));
     }
     assert_eq!(last().await, second);
+
+    // An organization invited the email that the question of the next hour brings. Then an install admin makes Ana its owner.
+    let rows = "INSERT INTO people (id, email) VALUES ('eve', 'eve@example.com');
+        INSERT INTO orgs (id, name) VALUES ('beta', 'Beta');
+        INSERT INTO org_addresses (address, org, main) VALUES ('beta', 'beta', TRUE);
+        INSERT INTO members (org, person, role) VALUES ('beta', 'eve', 'owner');
+        INSERT INTO invitations (org, email, role, invited_by, invited_at)
+        VALUES ('beta', 'ana@new.test', 'writer', 'eve', now())";
+    sqlx::raw_sql(rows).execute(&server.store.database).await.unwrap();
+    *issuer.email.lock().unwrap() = Some("Ana@new.test");
+    pass(server, 3600).await;
+    assert_eq!(bar(&session).await.1["user"], json!("ana@new.test"));
+    let in_beta = async || -> Vec<String> {
+        let people = "SELECT concat_ws(' ', person, role, role_by) FROM members WHERE org = 'beta'
+            UNION ALL SELECT concat_ws(' ', 'invited', email) FROM invitations ORDER BY 1";
+        sqlx::query_scalar(people).fetch_all(&server.store.database).await.unwrap()
+    };
+    assert_eq!(in_beta().await, ["ana writer eve", "eve owner"]);
+    server.add_person("maria", MARIA).await;
+    let maria = server.add_sign_in("maria", None).await;
+    let maria = InstallAdmin::check(server, server.person_of(maria).await).ok().unwrap();
+    assert!(server.set_owner(&maria, "beta", ana().key()).await.unwrap());
+    assert_eq!(in_beta().await, ["ana owner maria", "eve admin maria"]);
 
     // With no email, there is no sign-in: not of a browser, and not of a client.
     *issuer.email.lock().unwrap() = None;
