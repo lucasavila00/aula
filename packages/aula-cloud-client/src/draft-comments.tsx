@@ -2,9 +2,9 @@
 // draft has those on the video below it, in the order of the video. What a person writes on a published video is an issue:
 // issues.tsx.
 import type { Capabilities } from "@beff/diy";
-import { Button, Link } from "@cloudflare/kumo";
+import { Button } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink, useAction } from "aula-inertia/react";
+import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type {
@@ -26,6 +26,7 @@ import { commentPrompt } from "./prompts.ts";
 import { ONLY_COMMENTS, ReasonDialog } from "./reason-dialog.tsx";
 import { matches } from "./search.ts";
 import { usePageList } from "./use-list-search.ts";
+import { PageLink } from "./page-link.tsx";
 import { type BelowVideo, goToOf } from "./way-back.tsx";
 
 /** The names of the list in the query (ADR 48). */
@@ -170,18 +171,14 @@ function OtherComments({
   if (count === 0) return null;
   return (
     <p className="m-0">
-      <Link
-        render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/{org}/projects/{address}/drafts/{...branch}"
-            params={{ org, address, branch }}
-            search={{ tab: "comments" }}
-          />
-        }
+      <PageLink
+        capabilities={capabilities}
+        to="/{org}/projects/{address}/drafts/{...branch}"
+        params={{ org, address, branch }}
+        search={{ tab: "comments" }}
       >
         {plural(count, "open comment on another part of the draft", "open comments on other parts of the draft")}
-      </Link>
+      </PageLink>
     </p>
   );
 }

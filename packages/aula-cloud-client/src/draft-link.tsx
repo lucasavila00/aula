@@ -1,9 +1,8 @@
 // The link of a draft, by its name.
 import type { Capabilities } from "@beff/diy";
-import { Link } from "@cloudflare/kumo";
-import { InertiaLink } from "aula-inertia/react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";
+import { PageLink } from "./page-link.tsx";
 import { Marked } from "./marked.tsx";
 
 /** The name of a draft, as the link of its page. */
@@ -24,17 +23,12 @@ export function DraftLink({
   readonly words?: readonly string[] | null | undefined;
 }) {
   return (
-    <Link
-      variant="plain"
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/{org}/projects/{address}/drafts/{...branch}"
-          params={{ org, address, branch }}
-        />
-      }
+    <PageLink
+      capabilities={capabilities}
+      to="/{org}/projects/{address}/drafts/{...branch}"
+      params={{ org, address, branch }}
     >
       <Marked text={name} words={words} />
-    </Link>
+    </PageLink>
   );
 }
