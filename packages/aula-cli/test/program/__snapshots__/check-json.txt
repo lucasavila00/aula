@@ -1,6 +1,6 @@
 {
   "name": "findings",
-  "errors": 26,
+  "errors": 27,
   "warnings": 4,
   "findings": [
     {
@@ -442,6 +442,19 @@
       },
       "stack": [],
       "hint": "give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})",
+      "related": []
+    },
+    {
+      "severity": "error",
+      "code": "api-error",
+      "message": "theme.rules: unknown rule id \"no-such-rule\"",
+      "location": {
+        "file": "bad-rule/theme.ts",
+        "line": 1,
+        "col": 0
+      },
+      "stack": [],
+      "hint": "give a rule in the theme, or correct the id",
       "related": []
     }
   ],

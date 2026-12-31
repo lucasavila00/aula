@@ -26,6 +26,18 @@ pub struct DeclaredProject {
     pub problems: Vec<PartProblem>,
 }
 
+/// A place in a file of the project, with the path of the file from the folder of `aula.json`. A person reads the name of the
+/// file, from the working directory: a [`Location`], which `Graph::place` and `placeOf` (aula-engine) make from this.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct FilePlace {
+    /// The path of the file, as the graph and the stack frames have it.
+    pub id: String,
+    /// The line, from 1.
+    pub line: u32,
+    /// The column, from 1. 0: it is not known.
+    pub col: u32,
+}
+
 /// A video of `aula.json`, as the code of a run gets it. A path is from the folder of `aula.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -35,8 +47,7 @@ pub struct RunVideo {
     /// Its title.
     pub title: String,
     /// The place of its title in `aula.json`: that of an error of the video that no module has.
-    #[ts(type = "Location")]
-    pub place: Location,
+    pub place: FilePlace,
     /// The seed of its music. `None`: it has no music.
     pub seed: Option<String>,
     /// Its own theme module.
@@ -146,7 +157,10 @@ pub fn declared(
             RunVideo {
                 local_id: video.local_id.clone(),
                 title: video.title.clone(),
-                place: Location { file: "aula.json".to_owned(), ..place(&format!("{path}/title")) },
+                place: {
+                    let Location { line, col, .. } = place(&format!("{path}/title"));
+                    FilePlace { id: "aula.json".to_owned(), line, col }
+                },
                 seed: video.music.clone(),
                 theme: video.theme.as_deref().map(|at| module(format!("{path}/theme"), at)),
                 thumbnail: module(format!("{path}/thumbnail"), &video.thumbnail),
@@ -184,7 +198,7 @@ mod tests {
         let run = project.run(&["one".to_owned()]);
         assert_eq!(run.videos.len(), 1);
         assert_eq!(run.videos[0].chapters, ["real/one/2.ts", "real/one/1.ts"]);
-        assert_eq!(run.videos[0].place.file, "aula.json");
+        assert_eq!(run.videos[0].place.id, "aula.json");
         let gone = |path: &str| match path {
             "./one/1.ts" | "./a.ts" => Err(Diagnostic::error("gone")),
             path => Ok(path.to_owned()),

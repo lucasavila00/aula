@@ -35,10 +35,10 @@ export function projectHost(capabilities: Capabilities<ProjectCapability | RunSt
   return {
     frames: (made) =>
       stackFrames(capabilities, made).map((frame) => {
-        const place = capabilities.project.place(frame.file, frame.line, frame.col);
+        const place = capabilities.project.place(frame.id, frame.line, frame.col);
         if (place == null) return frame;
-        const [file, line, col] = place;
-        return { ...frame, file, line, col };
+        const [id, line, col] = place;
+        return { ...frame, id, line, col };
       }),
     name: (file) => capabilities.project.name(file),
     exists: (file) => capabilities.project.exists(file),

@@ -29,7 +29,7 @@ async function loadedDrawing(
     const message =
       drawing == null ? "the module has no default export" : "the default export of the module is not an AulaDrawing";
     const [line, col] = host.defaultExport?.(part.file) ?? [1, 0];
-    return Engine.invalidDrawing(message, null, { file: part.file, line, col });
+    return Engine.invalidDrawing(message, null, { id: part.file, line, col });
   };
   const error = loaded._tag === "Left" ? loaded.left : invalid();
   return { _tag: "Left", left: [diagnosticOf(capabilities, error, part.file, host)] };
@@ -72,7 +72,7 @@ export async function drawnCode(
   const look = Engine.resolveVideo({
     localId: "drawing",
     title: "Drawing",
-    place: { file, line: 1, col: 1 },
+    place: { id: file, line: 1, col: 1 },
     // A drawing runs no rule, and a setting of a rule needs the rule, which a video can have.
     themes: themes.right.map((theme) => ({ ...theme, part: { ...theme.part, rules: {} } })),
     thumbnail: part,

@@ -36,6 +36,7 @@ import {
   resolveAsset,
   type ChapterResult,
   definedAt,
+  placeOf,
   diagnosticOf,
   error,
   type Color,
@@ -43,13 +44,13 @@ import {
   isError,
   stackHost,
   type Diagnostic,
-  type Location,
   type ChapterText,
   type Narration,
   type FontDefaults,
   type LoadedFont,
   type RoleFont,
   type SceneFile,
+  type FilePlace,
 } from "aula-engine";
 
 // The frames of this module are never the line of a use of a file.
@@ -72,16 +73,13 @@ export interface ReadOptions {
   host?: Host | undefined | null;
 }
 
-/** The place `at` of the tree of the modules, as diagnostics name it. */
-const placeOf = ({ file, line, col }: Location, host: Host): Location => ({ file: host.name(file) ?? file, line, col });
-
 /** Where the files of a run of `project` are used: for chapter `index` (0 is the title card,
  * which runs with the project file) the places that the errors name. */
 function assetPlace(
   project: Pick<ResolvedVideo, "place">,
   host: Host,
   index: number,
-  chapterFrame: Location,
+  chapterFrame: FilePlace,
 ): AssetPlace {
   return {
     host,
@@ -217,8 +215,8 @@ function projectSlot(
   return {
     number: index,
     count: project.chapters.length,
-    source: frame.file,
-    file: host.name(frame.file) ?? frame.file,
+    source: frame.id,
+    file: host.name(frame.id) ?? frame.id,
     frames: (e) => host.frames(e),
     language: project.language,
     asset: (file, used, use) => resolveAsset(currentRun().capabilities, place, file, used, use),
@@ -285,7 +283,7 @@ export interface SceneOptions extends ReadOptions {
 }
 
 /** A construct with no video. */
-const NO_PROJECT: FontProject = { theme: defaultTheme, place: { file: "scene", line: 1, col: 1 }, language: "en" };
+const NO_PROJECT: FontProject = { theme: defaultTheme, place: { id: "scene", line: 1, col: 1 }, language: "en" };
 
 /** Runs `f` as a run of a construct (`started`). */
 function startedScene<T>(options: SceneOptions, f: (slot: ChapterSlot) => T): T {
@@ -379,8 +377,8 @@ export function renderDrawing(
   const host = options.host ?? stackHost(currentRun().capabilities);
   // The drawing runs as the title card of a video with no chapter, at the `AulaDrawing` call:
   // its files (`m.Image`) are found from its module, and the fonts are those of the theme.
-  const { file, line, col } = definedAt(drawing, host);
-  const project = { theme: look.theme, language: look.language, place: { file, line, col }, chapters: [] };
+  const { id, line, col } = definedAt(drawing, host);
+  const project = { theme: look.theme, language: look.language, place: { id, line, col }, chapters: [] };
   const slot = projectSlot(project, 0, host);
   return attempt(project, slot, host, {}, () => drawDrawing(drawing, look.theme, slot));
 }

@@ -23,7 +23,7 @@ export const partOf = (made: unknown): VideoPart => ({
 export const EN: VideoInputs = {
   localId: "video",
   title: "Video",
-  place: { file: "aula.json", line: 1, col: 1 },
+  place: { id: "aula.json", line: 1, col: 1 },
   themes: [],
   thumbnail: partOf(null),
   chapters: [],
@@ -56,7 +56,7 @@ export const lazyVideo = ({ theme: own, themes, chapters, ...video }: TestVideo)
   resolveVideo({
     ...EN,
     ...video,
-    themes: [...(themes ?? []), ...(own == null ? [] : [own])].map((part) => ({ file: "theme.ts", part })),
+    themes: [...(themes ?? []), ...(own == null ? [] : [own])].map((part) => ({ id: "theme.ts", part })),
     chapters: (chapters ?? []).map(partOf),
   });
 

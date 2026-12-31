@@ -28,7 +28,6 @@ use crate::imports::{How, Place, Written, imports, place_in};
 use form::{only_types, required, wrong_form};
 pub use graph::{File, FileId, Found, Graph, Hash, Import, Reach};
 use packages::NOT_MADE;
-pub use packages::Package;
 
 /// The start of the URL of a module of the project, before its `FileId`.
 pub const TREE: &str = "tree:///";
@@ -48,22 +47,20 @@ pub struct Converted {
     default_export: Option<Place>,
 }
 
-/// The error `message`, at `place` in the module `path`.
-pub fn module_error(message: String, path: &str, place: Option<Place>) -> Diagnostic {
-    let place = place.map(|(line, col)| Location::new(path, line, col));
+/// The error `message`, at `place`.
+pub fn module_error(message: String, place: Option<Location>) -> Diagnostic {
     Diagnostic::error(message).code(ERROR).at_opt(place)
 }
 
-/// The error of the name or of the form of the import `one` of the module `importer`.
-fn error_of(importer: &str, Import { written, to }: &Import) -> Option<Diagnostic> {
-    let problem = match to {
+/// The error of the name or of the form of an import. It has no place: that is the place of the import.
+fn error_of(Import { written, to }: &Import) -> Option<Diagnostic> {
+    match to {
         Ok(Found::File(id)) if written.how == How::Require => Some(required(id.as_str(), written)),
         Ok(Found::File(id)) => wrong_form(id.as_str(), written),
         Ok(Found::Provided) if written.how == How::Require => Some(required("", written)),
         Ok(Found::Provided) => wrong_form(&written.specifier, written),
         Err(problem) => Some(problem.clone()),
-    };
-    problem.map(|problem| placed(problem, importer, written))
+    }
 }
 
 /// The code of the module of the picture, the clip or the font `id`: `assetModule` of `aula-engine` gives the same object.
@@ -75,33 +72,25 @@ pub fn asset(id: &FileId) -> String {
 }
 
 /// What V8 gets for the file `path` with the text `text`, which can be one of the package `package`: code or JSON. `found`
-/// gets its imports.
+/// gets its imports. `at` makes the place of an error in the file.
 fn convert(
     path: &str,
     package: Option<&str>,
     text: &str,
+    at: &dyn Fn(Place) -> Location,
     found: &mut Vec<Written>,
 ) -> Result<Converted, Diagnostic> {
     if extension(path) == "json" {
         let text = text.trim_start_matches('\u{feff}');
         serde_json::from_str::<IgnoredAny>(text).map_err(|error| {
             let place = (error.line() as u32, error.column() as u32);
-            module_error(error.to_string(), path, Some(place))
+            module_error(error.to_string(), Some(at(place)))
         })?;
         // As a part of the code, a key `__proto__` is another thing.
         let code = format!("export default JSON.parse({});\n", json!(text));
         return Ok(Converted { code, map: Vec::new(), default_export: None });
     }
-    javascript(path, package, text, found)
-}
-
-/// `problem` with a place: when it has none, that of the import `one` of the module `importer`.
-fn placed(mut problem: Diagnostic, importer: &str, one: &Written) -> Diagnostic {
-    problem.code.get_or_insert_with(|| ERROR.to_owned());
-    if problem.location.is_none() {
-        problem.location = Some(Location::new(importer, one.at.0, one.at.1));
-    }
-    problem
+    javascript(path, package, text, at, found)
 }
 
 /// The error of an `import()`.
@@ -137,13 +126,14 @@ fn javascript(
     path: &str,
     package: Option<&str>,
     text: &str,
+    at: &dyn Fn(Place) -> Location,
     found: &mut Vec<Written>,
 ) -> Result<Converted, Diagnostic> {
     let is_javascript = matches!(extension(path).as_str(), "js" | "mjs");
     let kind = if is_javascript { SourceType::mjs() } else { SourceType::ts() };
     let failed = |one: &OxcDiagnostic| {
-        let place = one.labels.first().map(|label| place_in(text, label.offset()));
-        module_error(one.to_string(), path, place)
+        let place = one.labels.first().map(|label| at(place_in(text, label.offset())));
+        module_error(one.to_string(), place)
     };
     let allocator = Allocator::default();
     let options = ParseOptions { build_module_record: true, ..ParseOptions::default() };

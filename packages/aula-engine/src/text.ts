@@ -3,12 +3,13 @@
 // engine's generated bindings need stay here.
 import type { Capabilities } from "@beff/diy";
 
-import { fault } from "./errors.ts";
+import { fault, placeOf } from "./errors.ts";
 import { type Lexicon, lexiconEntries } from "./lexicon.ts";
 import { getEngine } from "./load.ts";
 import type { Host } from "./run.ts";
 import type { RunStorageCapability } from "./run-storage.ts";
-import type { ChapterText, Location } from "./generated/interfaces/aula-engine-types.js";
+import type { ChapterText } from "./generated/interfaces/aula-engine-types.js";
+import type { FilePlace } from "./generated/project.ts";
 import type { VideoText } from "./generated/narration.ts";
 import type { NarrationLanguage } from "./generated/site.ts";
 import type { Narration } from "./generated/interfaces/aula-engine-engine.js";
@@ -17,7 +18,7 @@ import type { Narration } from "./generated/interfaces/aula-engine-engine.js";
 export interface NarratedVideo {
   readonly title: string;
   /** The place of the title in `aula.json`, from the folder of `aula.json`. */
-  readonly place: Location;
+  readonly place: FilePlace;
   readonly theme: {
     readonly narration: {
       readonly lexicon: Lexicon;
@@ -31,8 +32,7 @@ export interface NarratedVideo {
  * script from. */
 export function videoText(video: NarratedVideo, chapters: readonly ChapterText[], host: Host): VideoText {
   const { lexicon, paragraphPauseSeconds, sentencePauseSeconds } = video.theme.narration;
-  const { file, line, col } = video.place;
-  const place = { file: host.name(file) ?? file, line, col };
+  const place = placeOf(video.place, host);
   return {
     title: { place, parts: [{ text: video.title }] },
     lexicon: { place, entries: lexiconEntries(lexicon) },
