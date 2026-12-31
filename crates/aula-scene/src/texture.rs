@@ -31,14 +31,15 @@
 mod level;
 mod plan;
 mod source;
-pub mod svg;
+mod svg;
 
 pub use level::Level;
 pub use plan::{Plan, pick, plan};
 pub use source::Source;
+pub use svg::svg_problem;
 
 /// The most pixels on a side of a texture. A picture that needs more is drawn at this size, and `aula check` says so.
-pub const MAX_SIDE: u32 = 8192;
+pub(crate) const MAX_SIDE: u32 = 8192;
 
 /// The texture of one picture: its levels, from the planned size down to 1×1 pixel.
 #[derive(Clone, Debug)]

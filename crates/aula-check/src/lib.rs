@@ -43,6 +43,7 @@
 //! | The form of one finding, with its place in a file | `aula-diagnostic` |
 //! | The form of `aula.json` and of a snapshot, which a host reads too | `aula-contract` |
 //! | Draw the tiles of a contact sheet | `aula-render` |
+//! | Hash what one scene shows. The hash of a snapshot puts it together with the script and the clips | `aula-scene` |
 
 mod items;
 mod model;

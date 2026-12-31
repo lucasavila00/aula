@@ -131,10 +131,11 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the exports that give the page the drawing and the sound of a saved video at a time. It runs no chapter and speaks no sentence, because the page can play a saved video with neither.",
   },
   "crates/aula-scene": {
+    kind: "logic",
     whySeparate:
       "It has about 7,500 lines, and the engine, the page and the `aula` program use it. In aula-stage, each change of the scene file would compile the chapter run again. In aula-render, the engine and the page would get its CPU renderer, vello_cpu. In aula-sampler, the `aula` program would get the exports of a page.",
     whyThisBoundary:
-      "It writes a chapter as a scene, reads the scene, and makes the pixels of its pictures. The writer and the reader share one binary form. The size of the pixels comes from the scene, and the page and the `aula` program need the same pixels. To draw them is not in it, because the page uses a canvas and the program uses vello_cpu.",
+      "It writes a chapter as a scene, reads the scene, makes the pixels of its pictures, and makes the hash of what it shows. The writer, the reader and the hash share one binary form. The size of the pixels comes from the scene, and the page and the `aula` program need the same pixels. To draw them is not in it, because the page uses a canvas and the program uses vello_cpu.",
   },
   "crates/aula-script": {
     kind: "logic",

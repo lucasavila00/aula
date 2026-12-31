@@ -2,12 +2,17 @@
 //! parses it when `m.Image` makes it, so `aula check` reports a file that resvg cannot draw. The
 //! textures draw it with resvg at their size, with the same parser.
 
-pub use resvg::tiny_skia::Pixmap;
-pub use resvg::usvg::Tree;
+use resvg::tiny_skia::Pixmap;
+use resvg::usvg::Tree;
+
+/// Why aula cannot draw the SVG file `bytes`: a problem that fits after the name of the file. None: it can.
+pub fn svg_problem(bytes: &[u8]) -> Option<String> {
+    parse(bytes).err()
+}
 
 /// The tree of the SVG file `bytes`, or why aula cannot draw it (a problem that fits after the
 /// name of the file).
-pub fn parse(bytes: &[u8]) -> Result<Tree, String> {
+pub(super) fn parse(bytes: &[u8]) -> Result<Tree, String> {
     let tree = Tree::from_data(bytes, &resvg::usvg::Options::default())
         .map_err(|e| format!("does not parse as SVG: {e}"))?;
     if !tree.root().has_children() {
@@ -21,7 +26,7 @@ pub fn parse(bytes: &[u8]) -> Result<Tree, String> {
 }
 
 /// `tree` stretched to `w`×`h` pixels, as premultiplied RGBA.
-pub fn rasterize(tree: &Tree, (w, h): (u16, u16)) -> Pixmap {
+pub(super) fn rasterize(tree: &Tree, (w, h): (u16, u16)) -> Pixmap {
     let mut target =
         Pixmap::new(u32::from(w.max(1)), u32::from(h.max(1))).expect("a size of 1 or more pixels");
     let size = tree.size();
