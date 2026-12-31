@@ -69,6 +69,19 @@
 //!
 //! Most reads use the library `gix`, not the program git: one page reads the commits of many repositories.
 //!
+//! # How a publish is refused
+//!
+//! `aula_cloud_rules::publish` says when a person can publish a draft, and has the texts. The page of the draft asks it, and
+//! the git + build server asks it again before it calls `Repositories::publish`. This crate then checks what can change until
+//! git writes. It reads the refs under its lock, and git checks them again when it moves them.
+//!
+//! | Check at the write | Why the rule is not enough |
+//! | --- | --- |
+//! | The head of the draft is the commit that the person reviewed | A push can come after the page of the person, and also during the publish. Only git sees it |
+//! | The draft is not published and not closed | The refs of git are the truth, and the database can have lost a row |
+//! | The draft has the newest version | The same: the row of the newest version can be lost |
+//! | The draft has a commit that no version has | The rule does not ask it. A push of such a draft is refused before |
+//!
 //! # How a push is refused
 //!
 //! The hook checks the push while git keeps its new objects apart, so a push that it refuses leaves

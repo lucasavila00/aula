@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 
 use aula_cloud_rules::git::Version;
+use aula_cloud_rules::publish::{PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::activity::{Action, Actor, Draft, record};
 use aula_cloud_store::projects::{self, ProjectId};
-use aula_cloud_store::records::{self, ShownBuild, current, not_publishable, open_comments};
+use aula_cloud_store::records::{self, ShownBuild, current, open_comments};
 use aula_cloud_store::stored::SITES;
 use aula_cloud_store::{Failure, random_bytes, time_of};
 use aula_contract::Finding;
@@ -36,9 +37,15 @@ impl GitBuild {
         let Some(row) = records::draft(&mut *change, &project, &draft).await? else {
             return Ok(Err("the project has no such draft".to_owned()));
         };
-        let open = open_comments(&mut *change, &project, &draft).await?;
-        // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
-        if let Some(why) = not_publishable(&row, None, ShownBuild::of(&builds), open) {
+        let facts = PublishFacts {
+            version: row.version.as_ref().map(|(number, _)| *number),
+            is_closed: row.closed.is_some(),
+            build: ShownBuild::of(&builds).state(),
+            // Git refuses a draft that does not have the newest version: the database can have lost the row of that version.
+            missing: None,
+            open_comments: open_comments(&mut *change, &project, &draft).await?,
+        };
+        if let Some(why) = not_publishable(&facts) {
             return Ok(Err(why.to_string()));
         }
         let site = site.ok_or_else(|| format!("the build of {commit} has no site"))?;

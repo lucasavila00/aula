@@ -6,14 +6,14 @@ use std::io;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aula_cloud_rules::drafts::DraftState;
-use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed, Version, not_in_draft};
+use aula_cloud_rules::git::{CommitId, RepositoryId, Squashed, Version};
+use aula_cloud_rules::publish::NotPublishable;
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::read::{ARCHIVE, Refs, Repository};
 use crate::repositories::{Error, Repositories};
 
 const NO_DRAFT: &str = "the project has no such draft";
-const CLOSED: &str = "the draft is closed: it opens again when your agent changes it";
 const DRAFT_MOVED: &str = "the draft has a new revision: review it, then publish it";
 
 /// A publish that a person asks for.
@@ -64,11 +64,11 @@ impl Repositories {
             return refused(DRAFT_MOVED);
         }
         if refs.closed(draft, commit).is_some() {
-            return refused(CLOSED);
+            return refused(&NotPublishable::Closed.to_string());
         }
         let versions = repository.versions_in(&refs)?;
         if let Some(newest) = repository.version_to_add_in(commit, &versions)? {
-            return refused(&not_in_draft(newest.number));
+            return refused(&NotPublishable::Missing(number(newest.number)?).to_string());
         }
         let squashed = repository.squashed_since(commit, &versions)?;
         // A version has one or more commits: the reader refuses a message with none.
@@ -263,9 +263,14 @@ fn write_commit(git: &Git<'_>, object: &str) -> io::Result<CommitId> {
 /// The head of a draft that is not published.
 fn head<'a>(refs: &'a Refs, draft: &str) -> Result<&'a CommitId, Error> {
     if let Some((version, _)) = refs.published(draft) {
-        return Err(Error::Refused(format!("the draft is published as version {version}")));
+        return Err(Error::Refused(NotPublishable::Published(number(version)?).to_string()));
     }
     refs.draft(draft).ok_or_else(|| Error::Refused(NO_DRAFT.to_owned()))
+}
+
+/// The number of a version, as the rules have it.
+fn number(version: usize) -> io::Result<i64> {
+    i64::try_from(version).map_err(io::Error::other)
 }
 
 /// How long git waits for a ref that a push moves now. Its default is 100 ms: on a busy computer the push takes

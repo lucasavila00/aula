@@ -10,13 +10,12 @@ use aula_cloud_contract::{
 use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
+use aula_cloud_rules::publish::{NotPublishable, PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
-use aula_cloud_store::records::{
-    self, Build, DraftRow, NotPublishable, ShownBuild, VersionRow, current, newest, not_publishable,
-};
+use aula_cloud_store::records::{self, Build, DraftRow, ShownBuild, VersionRow, current, newest};
 use aula_inertia::{Reply, Request, redirect};
 
 use super::WebApp;
@@ -218,12 +217,15 @@ impl Server {
         let issues = self.draft_issues(project, &of, None).await?;
         let shown = ready.as_ref().map(|(number, passed)| (*number, &passed.site));
         let comments = self.comments(project, branch, shown, None).await?;
-        let open_comments = comments.iter().filter(|comment| comment.open).count();
         let has = base.commit().and_then(CommitId::parse);
         let missing = versions.first().filter(|newest| is_behind(&newest.commit, has.as_ref()));
-        let missing_version = missing.map(|newest| newest.number);
-        let not_publishable =
-            not_publishable(draft, missing_version, ShownBuild::of(builds), open_comments);
+        let not_publishable = not_publishable(&PublishFacts {
+            version: draft.version.as_ref().map(|(number, _)| *number),
+            is_closed: draft.closed.is_some(),
+            build: ShownBuild::of(builds).state(),
+            missing: missing.map(|newest| newest.number),
+            open_comments: comments.iter().filter(|comment| comment.open).count(),
+        });
         let first_build = first_build(draft.state(), !builds.is_empty(), newest.person.is_some());
         Ok(DraftNow {
             first_build,
