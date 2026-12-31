@@ -1,0 +1,12 @@
+{
+  "workspaces": ["Cargo.toml", "package.json"],
+  "exclude": [
+    "examples",
+    "fixtures",
+    "projects/en",
+    "projects/es",
+    "projects/pt-br",
+    "repolice-crates/repolice-cli",
+    "repolice-crates/repolice-core"
+  ]
+}

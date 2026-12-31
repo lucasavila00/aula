@@ -1,0 +1,51 @@
+# repolice-cli
+
+<!-- cargo-rdme start -->
+
+## What it is
+
+The program `repolice`: a review of a repository by agents of AI, one rule and one package at a time. It knows the words of
+a repository: git, a workspace, a rule, a package.
+
+## What it refuses
+
+- **An agent.** To start the agents here looks right, but the program has no AI. A script starts them, and each AI has
+  its own script.
+- **A setting for a rule.** A rule says in its own text what it is about.
+- **A copy of what git, cargo and pnpm know.** A package is a workspace member, and the hashes are those of git.
+
+## What it exports
+
+It is a program, so it exports no Rust. A script or an agent calls these commands. A person never does.
+
+| Command | What it does |
+| --- | --- |
+| `repolice todo` | It lists the pairs that need an accuser or a defender: `accuse` or `defend`, the pair, the file of the rule, and the folder of the package. It also deletes the files of pairs that do not exist now |
+| `repolice accuse <pair>` | It reads the answer of the accuser from stdin, and saves "ok" or "accused" |
+| `repolice defend <pair>` | It reads the answer of the defender from stdin, and saves "ok" or "broken" |
+| `repolice broken` | It lists the broken places: the pair, the number of the place, its file and line, and the reason |
+| `repolice wrong <pair> <place>` | It marks a broken place as false, after a person said it |
+
+The prompts of the two agents are [`accuser.md`](prompts/accuser.md) and [`defender.md`](prompts/defender.md).
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Decide what comes next for a pair, and check an answer | `repolice-core` |
+| Correct the code | The agent that reads `repolice broken` |
+
+## Use it
+
+`repolice.json` at the root of the repository names the workspaces, and the packages that no rule looks at:
+
+```json
+{ "workspaces": ["Cargo.toml", "package.json"], "exclude": ["crates/old"] }
+```
+
+A pair is `<path of the package>/<name of the rule>`. The rule `repolice/rules/readme.md` and the package `crates/list`
+are the pair `crates/list/readme`, and its state is in `repolice/state/crates/list/readme.json`. Only the program writes
+this file. Commit the rules and the packages before `todo`, `accuse` and `defend`: they use the hashes of the last
+commit.
+
+<!-- cargo-rdme end -->

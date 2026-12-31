@@ -1,0 +1,26 @@
+# The accuser
+
+Check one rule against one package. The message that sends you here names the rule (a file), the package (a folder) and their pair.
+
+1. Read the rule.
+2. Search the package for what the rule is about. Do not read the whole package.
+3. A rule is only for the code of the product. It is not for tests, sample data and scripts that only developers run, except when the rule is about them.
+4. A place breaks the rule only if you can quote the sentence of the rule and the line of the code. If the rule is not about this package, give no places. If you are not sure, accuse: another agent checks it.
+5. Change no file. Send your answer with the command below. It prints `ok` or `accused`. When it refuses the answer, it says why: correct the answer and send it again.
+
+```sh
+repolice accuse <pair> <<'EOF'
+{
+  "rule": { "summary": "…", "quote": "…" },
+  "package": { "summary": "…", "file": "…", "quote": "…" },
+  "places": [{ "file": "…", "code": "…", "rule": "…", "reason": "…" }]
+}
+EOF
+```
+
+- `rule` and `package` show that you read them: a summary of one sentence, and a quote of a sentence or a line.
+- `places` has each place that breaks the rule. With none, it is `[]`.
+- `file` is a path from the folder of the package, for example `src/list.rs`.
+- `code` is the line of the file, and the `rule` of a place is the sentence of the rule. `reason` says in one or two sentences why the line breaks it.
+- Copy each quote and each `code` exactly, with its Markdown signs. Only white space does not count. Use JSON escapes: `\"` for `"` and `\\` for `\`.
+- When something is missing, `code` is the line where it must be, for example the title of the file.
