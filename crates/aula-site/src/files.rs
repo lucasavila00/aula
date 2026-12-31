@@ -1,5 +1,5 @@
-//! The files of a site: the list of every file of `aula build`, with where its bytes come from, and the HTML of each page. The shell reads the built page, gives
-//! it here with what its project says, and writes each file of the list.
+//! The files of a site: the list of every file of `aula build`, with where its bytes come from, and the HTML of each page. The
+//! shell reads the built page, gives it here with the `aula.json` and the videos, and writes each file of the list.
 //!
 //! The built page is a template with three slots (`{{aula:<name>}}`): the language of the page
 //! (`<html lang="{{aula:lang}}">`), its title (`<title>{{aula:title}}</title>`) and its data
@@ -8,7 +8,7 @@
 
 use crate::markdown;
 use aula_cdn::{HostedFile, Pin, hosted_file};
-use aula_contract::aula_json::{AulaJson, DeclaredPlaylist};
+use aula_contract::aula_json::{AulaJson, DeclaredPlaylist, DeclaredVideo};
 use aula_contract::{AfterVideo, MIX_FOLDER, NarrationLanguage, PlayerVideo};
 use aula_diagnostic::Diagnostic;
 use aula_voices::live_voice;
@@ -33,7 +33,7 @@ pub enum SiteContent {
     Page(String),
     /// A copy of a hosted file, read from its host (through the asset cache).
     Hosted(HostedFile),
-    /// The file of a video with this name, which the CLI made (`SiteFilesOptions::saved`).
+    /// The file of a video with this name, which the CLI made (`SiteFilesOptions::saved_files`).
     Saved(String),
 }
 
@@ -46,47 +46,40 @@ pub struct SiteFile {
     pub content: SiteContent,
 }
 
-/// A video of a project, as the shell reads it, for `site_files`: its `localId`, title, first
-/// paragraph, chapters and what its theme asks the site to load.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A video of a site: what its text and its theme say, and what the build saved. Its title and its chapters are in the
+/// `aula.json`.
+#[derive(Clone, Debug, PartialEq)]
 pub struct SiteSourceVideo {
     /// Its `localId`.
     pub local_id: String,
-    /// Its title.
-    pub title: String,
     /// The first paragraph of its text; none when it has none or its text does not read.
     pub description: Option<String>,
-    /// How many chapters it has.
-    pub chapters: u32,
     /// The notice of its theme, when it has one.
     pub notice: Option<String>,
     /// The track and the seed of its music, when it has music.
     pub music: Option<(String, String)>,
-}
-
-/// The files of the videos of a site in [`MIX_FOLDER`].
-#[derive(Clone, Debug, PartialEq)]
-pub struct SavedVideos {
-    /// The name of each file.
-    pub files: Vec<String>,
-    /// What the pages show of each video, by its `localId`.
-    pub videos: BTreeMap<String, PageVideo>,
-}
-
-impl SavedVideos {
-    /// The `player` of each video, by its `localId`.
-    fn players(&self) -> BTreeMap<String, Value> {
-        self.videos.iter().map(|(id, video)| (id.clone(), video.player.clone())).collect()
-    }
-}
-
-/// What the pages of a site show of a video.
-#[derive(Clone, Debug, PartialEq)]
-pub struct PageVideo {
-    /// A `PlayerVideo` of `aula-contract`.
+    /// What the player knows of it before it loads a file: a `PlayerVideo` of `aula-contract`.
     pub player: Value,
-    /// The name of the PNG file of its thumbnail, one of the files of the videos.
+    /// The name of the PNG file of its thumbnail: one of `SiteFilesOptions::saved_files`.
     pub thumbnail: String,
+}
+
+/// A video of a site, with what the `aula.json` declares of it.
+#[derive(Clone, Copy)]
+struct Video<'a> {
+    declared: &'a DeclaredVideo,
+    source: &'a SiteSourceVideo,
+}
+
+impl<'a> Video<'a> {
+    /// The video `source` of the project of `json`. An error when the project does not list it.
+    fn of(source: &'a SiteSourceVideo, json: &'a AulaJson) -> Result<Self, Diagnostic> {
+        match json.video(&source.local_id) {
+            Some(declared) => Ok(Self { declared, source }),
+            None => Err(Diagnostic::error(format!("the site lists no video {}", source.local_id))
+                .code("site-page")),
+        }
+    }
 }
 
 /// What a site is made with besides its videos and its page.
@@ -96,11 +89,8 @@ pub struct SiteFilesOptions {
     pub base: Option<String>,
     /// True when the page loads the hosted files from the site, which has copies of them.
     pub local_assets: bool,
-    /// The aula-cloud install of the root (the `cloud` field of `aula.json`): the page loads the
-    /// hosted files from it, and the copies come from it. None: their hosts.
-    pub cloud: Option<String>,
-    /// The files of the videos.
-    pub saved: SavedVideos,
+    /// The name of each file of the videos, in [`MIX_FOLDER`].
+    pub saved_files: Vec<String>,
     /// True when the browser speaks the sentences: the site has the model of the voice and the music. False: the final
     /// sounds are files.
     pub live: bool,
@@ -315,20 +305,20 @@ fn without(template: &str, start: &str) -> Result<String, Diagnostic> {
 
 /// The loading screen of `page`: the skeleton of its view.
 fn loading_screen(page: &HtmlPage<'_>) -> &'static str {
-    match &page.video {
+    match page.video {
         None => "list",
-        Some((_, ViewName::Video)) => "video",
-        Some((_, ViewName::Article)) => "article",
-        Some((_, ViewName::Slides)) => "slides",
+        Some(ViewName::Video) => "video",
+        Some(ViewName::Article) => "article",
+        Some(ViewName::Slides) => "slides",
     }
 }
 
-/// A page of a site: its path, its title, the video that it plays with its view (its root element has
+/// A page of a site: its path, its title, the view of the video that it plays (its root element has
 /// `VIDEO_PAGE_MARK`; none: a page of the list), its `<base href>`, which is the site root, and its description.
 struct HtmlPage<'a> {
     path: &'a str,
     title: &'a str,
-    video: Option<(&'a str, ViewName)>,
+    video: Option<ViewName>,
     base: Option<&'a str>,
     description: Option<&'a str>,
 }
@@ -387,50 +377,38 @@ impl ViewName {
     }
 }
 
-/// The videos of `playlist`, in order, of all those of the site, `projects`.
+/// The videos of `playlist`, in order, of all those of the site, `videos`.
 fn videos_of<'a>(
     playlist: &'a DeclaredPlaylist,
-    projects: &'a [SiteSourceVideo],
-) -> impl Iterator<Item = &'a SiteSourceVideo> {
-    playlist
-        .videos
-        .iter()
-        .filter_map(|video| projects.iter().find(|one| one.local_id == video.local_id))
+    videos: &'a [Video<'a>],
+) -> impl Iterator<Item = Video<'a>> {
+    let of = |video: &DeclaredVideo| {
+        videos.iter().find(|one| one.declared.local_id == video.local_id).copied()
+    };
+    playlist.videos.iter().filter_map(of)
 }
 
-/// The playlists of the site list. `saved` has the thumbnails.
-fn listed_playlists(
-    source: &AulaJson,
-    projects: &[SiteSourceVideo],
-    saved: &SavedVideos,
-) -> Result<Vec<SiteListPlaylist>, Diagnostic> {
+/// The playlists of the site list.
+fn listed_playlists(source: &AulaJson, videos: &[Video<'_>]) -> Vec<SiteListPlaylist> {
     let order = || {
         source.playlists.iter().map(|playlist| {
-            let ids = videos_of(playlist, projects).map(|video| video.local_id.clone());
+            let ids = videos_of(playlist, videos).map(|video| video.declared.local_id.clone());
             (playlist.title.as_str(), ids.collect())
         })
     };
-    let video = |project: &SiteSourceVideo| {
-        let local_id = &project.local_id;
-        let saved = saved.videos.get(local_id).ok_or_else(|| {
-            Diagnostic::error(format!("the build saved no video {local_id}")).code("site-page")
-        })?;
-        Ok(SiteListVideo {
-            local_id: local_id.clone(),
-            title: project.title.clone(),
-            description: project.description.clone(),
-            chapters: project.chapters,
-            thumbnail: format!("{MIX_FOLDER}{}", saved.thumbnail),
-            after: AfterVideo::of(order(), |id| id == local_id),
-        })
+    let video = |Video { declared, source }: Video<'_>| SiteListVideo {
+        local_id: declared.local_id.clone(),
+        title: declared.title.clone(),
+        description: source.description.clone(),
+        chapters: declared.chapters.len() as u32,
+        thumbnail: format!("{MIX_FOLDER}{}", source.thumbnail),
+        after: AfterVideo::of(order(), |id| *id == declared.local_id),
     };
-    let playlist = |playlist: &DeclaredPlaylist| {
-        Ok(SiteListPlaylist {
-            id: playlist.id.clone(),
-            title: playlist.title.clone(),
-            description: playlist.description.clone(),
-            videos: videos_of(playlist, projects).map(video).collect::<Result<_, Diagnostic>>()?,
-        })
+    let playlist = |playlist: &DeclaredPlaylist| SiteListPlaylist {
+        id: playlist.id.clone(),
+        title: playlist.title.clone(),
+        description: playlist.description.clone(),
+        videos: videos_of(playlist, videos).map(video).collect(),
     };
     source.playlists.iter().map(playlist).collect()
 }
@@ -438,8 +416,10 @@ fn listed_playlists(
 /// The files of the site of `projects`, with the built page `page` (its `index.html`) and the files `player_files` of
 /// the player (paths from the folder of the page): each file of the player, the site list, the root page, the page of each
 /// playlist and of each view of each video, `llms.txt`, with `local_assets` the copies of the hosted files, and the files
-/// of the videos (`saved`). A site that is not `live` has no hosted file. `source` is the `aula.json` of the project. An
-/// error when the page is not a template of this version, or when `--base` does not start and end with `/`.
+/// of the videos (`saved_files`). A site that is not `live` has no hosted file. `source` is the `aula.json` of the project:
+/// the title and the chapters of each video, and the install that has the hosted files (`cloud`), come from it.
+///
+/// An error when the page is not a template of this version, or when `--base` does not start and end with `/`.
 pub fn site_files(
     projects: &[SiteSourceVideo],
     source: &AulaJson,
@@ -455,17 +435,15 @@ pub fn site_files(
             .hint("for example --base /aula/"));
     }
     let language = source.language;
-    if let Some(lost) = projects.iter().find(|one| source.video(&one.local_id).is_none()) {
-        return Err(Diagnostic::error(format!("the site lists no video {}", lost.local_id))
-            .code("site-page"));
-    }
+    let videos =
+        projects.iter().map(|one| Video::of(one, source)).collect::<Result<Vec<_>, _>>()?;
     let (hosted, weights) = if !options.live {
         (Vec::new(), None)
     } else {
         let (files, weights) = hosted_files(projects, language)?;
         (files, Some(weights))
     };
-    let playlists = listed_playlists(source, projects, &options.saved)?;
+    let playlists = listed_playlists(source, &videos);
     let local_ids: Vec<String> = projects.iter().map(|video| video.local_id.clone()).collect();
     let paths = site_paths(
         &local_ids,
@@ -473,7 +451,7 @@ pub fn site_files(
             playlists: playlists.iter().map(|playlist| playlist.id.clone()).collect(),
             hosted: hosted.clone(),
             local_assets: options.local_assets,
-            cloud: options.cloud.clone(),
+            cloud: source.cloud.clone(),
         },
     );
     let live = weights.and_then(|weights| {
@@ -481,7 +459,7 @@ pub fn site_files(
     });
     let mut files: Vec<SiteFile> =
         player_files.iter().map(|one| file(one.as_str(), SiteContent::Page(one.clone()))).collect();
-    let sections = llms_sections(source, projects);
+    let sections = llms_sections(source, &videos);
     if sections.iter().any(|section| !section.videos.is_empty()) {
         files.push(file(
             "llms.txt",
@@ -490,11 +468,11 @@ pub fn site_files(
     }
     if options.local_assets {
         for pinned in &hosted {
-            let hosted = hosted_file(pinned, options.cloud.as_deref());
+            let hosted = hosted_file(pinned, source.cloud.as_deref());
             files.push(file(hosted.site_path(), SiteContent::Hosted(hosted)));
         }
     }
-    for name in &options.saved.files {
+    for name in &options.saved_files {
         files.push(file(format!("{MIX_FOLDER}{name}"), SiteContent::Saved(name.clone())));
     }
     // The pages: the root, each playlist and each view of each video. They name the site list, so they come after it.
@@ -516,14 +494,14 @@ pub fn site_files(
             description: playlist.description.as_deref(),
         });
     }
-    for (video, views) in projects.iter().zip(&paths.videos) {
+    for (video, views) in videos.iter().zip(&paths.videos) {
         for (view_page, view) in views.iter().zip(ViewName::ALL) {
             pages.push(HtmlPage {
                 path: &view_page.file,
-                title: &video.title,
-                video: Some((&video.local_id, view)),
+                title: &video.declared.title,
+                video: Some(view),
                 base: Some(base.unwrap_or(&view_page.root)),
-                description: video.description.as_deref(),
+                description: video.source.description.as_deref(),
             });
         }
     }
@@ -548,7 +526,7 @@ pub fn site_files(
         language,
         live,
         files: MIX_FOLDER.to_owned(),
-        videos: options.saved.players(),
+        videos: projects.iter().map(|one| (one.local_id.clone(), one.player.clone())).collect(),
     };
     for one in pages {
         let html = player_page(page, &one, &data)?;
@@ -559,14 +537,14 @@ pub fn site_files(
 
 /// The sections of `llms.txt`: the videos, each linking its article page, under the title of its
 /// playlist.
-fn llms_sections(source: &AulaJson, projects: &[SiteSourceVideo]) -> Vec<markdown::LlmsSection> {
+fn llms_sections(source: &AulaJson, videos: &[Video<'_>]) -> Vec<markdown::LlmsSection> {
     let section = |playlist: &DeclaredPlaylist| markdown::LlmsSection {
         heading: playlist.title.clone(),
-        videos: videos_of(playlist, projects)
-            .map(|project| markdown::LlmsVideo {
-                href: crate::page(&project.local_id, ViewName::Article.folder()).href,
-                title: project.title.clone(),
-                notice: project.notice.clone(),
+        videos: videos_of(playlist, videos)
+            .map(|video| markdown::LlmsVideo {
+                href: crate::page(&video.declared.local_id, ViewName::Article.folder()).href,
+                title: video.declared.title.clone(),
+                notice: video.source.notice.clone(),
             })
             .collect(),
     };
@@ -626,35 +604,27 @@ mod tests {
     fn video(local_id: &str, full: bool) -> SiteSourceVideo {
         SiteSourceVideo {
             local_id: local_id.into(),
-            title: format!("The {local_id}"),
             description: full.then(|| "A dot & a \"line\".".into()),
-            chapters: 1,
             notice: None,
             music: full.then(|| ("major-125".into(), "seed".into())),
+            player: serde_json::json!({ "narrator": "aula/george" }),
+            thumbnail: "ef.png".into(),
         }
     }
 
     fn source() -> AulaJson {
         let text = r#"{"language": "en", "theme": "./theme.ts", "title": "Course", "description": "Two lessons.", "playlists": [
             {"id": "basics", "title": "The basics", "videos": [
-                {"localId": "start-here", "title": "Start", "music": false, "thumbnail": "start-here/thumbnail.ts", "chapters": []},
-                {"localId": "next", "title": "Next", "music": false, "thumbnail": "next/thumbnail.ts", "chapters": []}
+                {"localId": "start-here", "title": "The start-here", "music": false, "thumbnail": "start-here/thumbnail.ts", "chapters": ["start-here/a.ts", "start-here/b.ts"]},
+                {"localId": "next", "title": "The next", "music": false, "thumbnail": "next/thumbnail.ts", "chapters": []}
             ]}
         ]}"#;
         aula_contract::aula_json::read("aula.json", Some(text)).unwrap()
     }
 
-    /// What the CLI made of the videos.
-    fn saved() -> SavedVideos {
-        let player = serde_json::json!({ "narrator": "aula/george" });
-        let files = vec!["ab".to_owned(), "cd.svg".to_owned(), "ef.png".to_owned()];
-        let video = PageVideo { player, thumbnail: "ef.png".to_owned() };
-        let videos = ["start-here", "next"].map(|id| (id.to_owned(), video.clone())).into();
-        SavedVideos { files, videos }
-    }
-
     fn options() -> SiteFilesOptions {
-        SiteFilesOptions { base: None, local_assets: true, cloud: None, saved: saved(), live: true }
+        let saved_files = ["ab", "cd.svg", "ef.png"].map(str::to_owned).into();
+        SiteFilesOptions { base: None, local_assets: true, saved_files, live: true }
     }
 
     fn player_files() -> Vec<String> {
@@ -789,6 +759,14 @@ mod tests {
                 "    \n    <p><span lang=\"en\">Loading aula…</span></p></body>\n</html>\n",
             )
         );
+        // The title and the number of the chapters of a video are those of the `aula.json`.
+        let list = text(&files, list_of(&files));
+        for video in [
+            r#"{"localId":"start-here","title":"The start-here","description":"A dot & a \"line\".","chapters":2,"#,
+            r#"{"localId":"next","title":"The next","description":null,"chapters":0,"#,
+        ] {
+            assert!(list.contains(video), "{list}");
+        }
         let root = text(&files, "index.html");
         assert!(root.contains("<html lang=\"en\">\n  <head>\n    <script"), "{root}");
         assert!(
