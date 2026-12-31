@@ -16,6 +16,7 @@ const PACKAGES = [
   "aula-cli-linux-arm64",
   "aula-cli-darwin-arm64",
   "aula-method",
+  "aula-voice",
 ];
 
 type Answers = Record<string, Answer>;
@@ -51,9 +52,11 @@ const provenance = (name: string, commit: string): Answers => {
   };
 };
 
-/** The places before the release 0.49.0. There is no package of the images yet. */
+/** The places before the release 0.49.0. There is no package of the images yet, and npm has only the empty version of
+ * @beff/aula-voice. */
 const before: Answers = {
   ...Object.assign({}, ...PACKAGES.map((name) => npm(name, "0.9.0", "0.48.0"))),
+  ...npm("aula-voice", "0.0.0"),
   [`${RELEASES}?per_page=100&page=1`]: json([{ tag_name: "v0.48.0" }, { tag_name: "kokoro-v1.0-durations" }]),
   [`${IMAGE}/0.49.0`]: noImage("NAME_UNKNOWN"),
   [`${IMAGE}/0.100.0`]: noImage("MANIFEST_UNKNOWN"),

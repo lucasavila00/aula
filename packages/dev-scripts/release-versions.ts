@@ -21,6 +21,7 @@ const PACKAGES = [
   "aula-cli-linux-arm64",
   "aula-cli-darwin-arm64",
   "aula-method",
+  "aula-voice",
 ];
 const NPM = "https://registry.npmjs.org";
 const RELEASES = "https://api.github.com/repos/lucasavila00/aula/releases";

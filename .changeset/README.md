@@ -1,8 +1,8 @@
 # Changesets
 
-Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`) are one fixed version group: they always release together with the same version. The release also makes one package with the `aula` program for each system (`@beff/aula-cli-linux-x64`, `@beff/aula-cli-linux-arm64` and `@beff/aula-cli-darwin-arm64`), at this version. They have no folder and no changeset. The CLI holds the web player of its version.
+Add a changeset with `pnpm changeset` in each PR that changes a published package. The published packages (`@beff/aula`, `@beff/aula-cli`, `@beff/aula-method` and `@beff/aula-voice`) are one fixed version group: they always release together with the same version. The release also makes one package with the `aula` program for each system (`@beff/aula-cli-linux-x64`, `@beff/aula-cli-linux-arm64` and `@beff/aula-cli-darwin-arm64`), at this version. They have no folder and no changeset. The CLI holds the web player of its version.
 
-Each command of the CLI stops when the three installed versions are different (ADR 15). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`. Write each changeset for the user, in STE100.
+Each command of the CLI stops when the installed versions of `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` are different (ADR 15). A change to a private package that the CLI bundles is a change to `@beff/aula-cli`. Write each changeset for the user, in STE100.
 
 ## Release
 
@@ -18,7 +18,7 @@ Each command of the CLI stops when the three installed versions are different (A
 
 | Step | What it does |
 | --- | --- |
-| Check | The commit is in `main`, the tag is `v` and the version of the three packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no images of it (`release-check.sh`). |
+| Check | The commit is in `main`, the tag is `v` and the version of the four packages, and the version is newer than each version on npm and each GitHub release. ghcr.io has no images of it (`release-check.sh`). |
 | Engine | Builds the engine components one time, for all the steps below. |
 | Programs | Builds the `aula` program for each system and packs it as an npm package (`pack-program.sh`), and installs and starts those for Linux. Linux builds the one for macOS too, and `macos-test.yml` tests it on a Mac each day, on `main`. |
 | Packages | Packs and checks the other npm packages (`pack-check.sh`). |
@@ -65,4 +65,4 @@ The workflow can publish only a package that npm has already, and that trusts th
 
 3. Release in the next 2 days: npm drops a trust with no publish after [2 days](https://docs.npmjs.com/trusted-publishers). If it dropped it, delete it on the settings page of the package and do step 2 again.
 
-`packages/dev-scripts/pack-check.sh` builds, packs and checks the three tarballs: no tests or sources, only types in `@beff/aula`, the changelogs, the licenses, an install with an example kit, version skew and the types. CI's lint job runs it on each PR.
+`packages/dev-scripts/pack-check.sh` builds, packs and checks the four tarballs: no tests or sources, only types in `@beff/aula`, only what a page loads and its types in `@beff/aula-voice`, the changelogs, the licenses, an install with an example kit, version skew and the types. CI's lint job runs it on each PR.

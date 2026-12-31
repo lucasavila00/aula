@@ -1,6 +1,12 @@
 // Writes dist/, what a page loads as `@beff/aula-voice` (the `prepare` of this package runs it after build.ts): index.js,
 // and the files that index.js names by their URL: the worker, the audio worklet and the WebAssembly, with threads and without. Each file has no import, so a page
-// uses them with a bundler and with none. The name of each named file has the hash of its content.
+// uses them with a bundler and with none. The name of each named file has the hash of its content. The types (index.d.ts) are
+// src/public.ts and the types of the Rust voice that it names.
+//
+// It also writes the manifest of the published package (package.publish.json, which the pack puts in place of package.json): no
+// development dependency, no script, and only the entries of `publishConfig`.
+//
+// After a change of the TypeScript, run `pnpm --filter @beff/aula-voice bundle`.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -53,3 +59,30 @@ const texts = notices.map((name) => {
   return readFileSync(file, "utf8");
 });
 writeFileSync(join(DIST, "THIRD-PARTY-NOTICES.txt"), texts.join("\n"));
+
+/** Writes the types of `src/<source>`, which has only types, as `dist/<file>`. The comments for a person who works on aula stay out. */
+function declarations(source: string, file: string): void {
+  const text = readFileSync(join(PACKAGE, "src", source), "utf8");
+  const shipped = text.replaceAll(/^\/\/.*\n/gm, "").replaceAll('"./generated/text-voice.ts"', '"./text-voice.js"');
+  writeFileSync(join(DIST, file), shipped.trimStart());
+}
+declarations("public.ts", "index.d.ts");
+declarations("generated/text-voice.ts", "text-voice.d.ts");
+
+const manifest: unknown = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
+if (typeof manifest !== "object" || manifest == null) throw new Error("package.json is not an object");
+const field = (key: string): unknown => Reflect.get(manifest, key);
+const published = {
+  name: field("name"),
+  version: field("version"),
+  type: field("type"),
+  description: field("description"),
+  license: field("license"),
+  keywords: field("keywords"),
+  repository: field("repository"),
+  files: field("files"),
+  sideEffects: field("sideEffects"),
+  exports: Reflect.get(Object(field("publishConfig")), "exports"),
+  publishConfig: { access: "public" },
+};
+writeFileSync(join(PACKAGE, "package.publish.json"), JSON.stringify(published, null, 2) + "\n");

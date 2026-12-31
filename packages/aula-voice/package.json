@@ -1,9 +1,17 @@
 {
   "name": "@beff/aula-voice",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.62.0",
   "description": "A voice that speaks a text in a web page, and the output that plays its sound.",
   "license": "MIT",
+  "keywords": [
+    "text-to-speech",
+    "tts",
+    "speech",
+    "voice",
+    "narration",
+    "webassembly",
+    "browser"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lucasavila00/aula.git",
@@ -19,6 +27,21 @@
     "./notices": "./dist/THIRD-PARTY-NOTICES.txt",
     "./prepared": "./src/prepared.ts",
     "./test": "./test/program-text-voice.ts"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./notices": "./dist/THIRD-PARTY-NOTICES.txt"
+    }
   },
   "scripts": {
     "prepare": "node scripts/build.ts && node scripts/bundle.ts",
