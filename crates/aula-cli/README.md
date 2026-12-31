@@ -2,18 +2,45 @@
 
 <!-- cargo-rdme start -->
 
-The `aula` program: the commands of a release in an executable file, with no Node.
+## What it is
 
-The program has all the files of its release in it: the JavaScript that runs the code of a project, the WebAssembly
-and the player. [`aula-runtime`](../aula-runtime) does the commands. This crate gives it the terminal, the environment
-and the files:
+The `aula` program: the commands of a release in one executable file, with no Node. It knows what a process knows: its
+arguments, its environment, its terminal, its signals and its limits.
 
-| Path | Files |
+All the files of the release are in it: the JavaScript that runs the code of a project, the WebAssembly and the player. So
+it is not in `aula-runtime`: it compiles again after each change of that JavaScript and after each commit.
+
+## What it refuses
+
+- **The work of a command.** It gives a command its environment and prints its answer. `aula install` is the only work here: it
+  starts the package manager of the person and makes links, and needs nothing of the other commands.
+- **The rule of the sandbox.** What the code of a project can reach looks right in `src/sandbox.rs`, but one place has the
+  whole rule: `daemon` of `aula-runtime`. This crate makes the temporary folder and watches the process.
+
+## What it exports
+
+It is a program, so it exports no Rust. A person or an agent calls the commands of `aula --help`, and `aula-runtime` reads
+their arguments. Only other programs of aula call these:
+
+| Arguments | What they do | Who calls it |
+| --- | --- | --- |
+| `aula --commit` | It prints the hash of the commit that the program is made from. | The scripts that check the packages of a release |
+| `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `clip`, `clipImage`, `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`. | The tests that run in Node |
+| `aula daemon run <socket> <max memory>` | It is the daemon (`daemon` of `aula-runtime`): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. Its work uses at most `<max memory>` bytes. | `aula`, when no daemon runs |
+| `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. | `aula --isolation process` and `sandbox` |
+
+The example `aula-compile` compiles the JavaScript of the program with its V8. The build of the program runs it.
+
+## What it does not do
+
+| Work | Who does it |
 | --- | --- |
-| `/dev/null/aula/…` | The files of the release, from the memory of the program. No disk can have a file at such a path. |
-| Each other path | The disk, or the folders of the sandbox |
+| Read the arguments, and do each command but `install` | `aula-runtime` |
+| Put the files of the release over the disk | `Release` of `aula-runtime`. This crate gives it the list of the files and their bytes |
+| Decide what is right in a project, and write the report | `aula-check` |
+| Make the JavaScript and the pages of the release | `packages/aula-cli` and `packages/aula-player` |
 
-`src/install.rs` does the steps of `aula install`: it starts the package manager and makes links.
+## How it works
 
 It starts two other programs:
 
@@ -21,17 +48,6 @@ It starts two other programs:
 | --- | --- | --- |
 | `tsc`, the native TypeScript | The types of the videos ([ADR 51](../../docs/adr/51-aula-checks-the-types.md)) | `typescript/tsc`, next to the `aula` program, with the types of the language |
 | `ffmpeg` | `aula export` and `aula export-cloud` | On `PATH` |
-
-### The arguments that this crate reads
-
-`command` of [`aula-runtime`](../aula-runtime) reads all the other ones.
-
-| Arguments | What they do |
-| --- | --- |
-| `aula --commit` | It prints the hash of the commit that the program is made from. |
-| `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`: the tests that run in Node use them. |
-| `aula daemon run <socket>` | It is the daemon ([`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
-| `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
 
 Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
 [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
@@ -53,8 +69,7 @@ crate runs the command:
 | `SharedDaemon` | `--isolation none`, the default | A socket. The command starts the daemon when none runs (`src/daemon.rs`). |
 | `OwnDaemon` | `--isolation process` and `sandbox` | The stdin and the stdout of `aula daemon run --once`, a child of the command. It makes no socket, because the sandbox of an agent can forbid them. |
 
-`build-cloud` is always in the sandbox, and it takes no `--isolation`. It says when each of its steps starts, and the process
-of the command then starts its clock again. The speech has no limit of its time. Only native code reaches the folder that it
+`build-cloud` is always in the sandbox, and it takes no `--isolation`. Only native code reaches the folder that it
 writes, and the speech server.
 
 With `--isolation sandbox`, the code of the video gets only the files and the addresses of `Permissions`
@@ -64,8 +79,7 @@ when it goes over its memory or its time (`src/sandbox.rs`). aula-cloud runs its
 ### The time zone and the language
 
 The code of a video sees the time zone UTC and the language `en-US` on each computer. V8 reads them from the
-environment of the process, so the program sets `TZ` and `LC_ALL` at its start. `ffmpeg` and `host.env` get the values
-of the person.
+environment of the process, so the daemon sets `TZ` and `LC_ALL` at its start. `ffmpeg` gets the values of the person.
 
 ### Systems
 

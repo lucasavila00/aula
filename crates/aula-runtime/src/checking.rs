@@ -56,6 +56,7 @@ use crate::limits::Own;
 use crate::load::Reach;
 use crate::nodes::{MORE, Place, Runner, guarded, too_large};
 use crate::outside::{First, keep_function, on_thread};
+use crate::player::PLAYER_PAGE;
 use crate::progress::{ProgressLine, Reader};
 use crate::project::{self, Project};
 use crate::run::{Printed, State, load};
@@ -222,7 +223,7 @@ impl Checking {
             kept: Arc::clone(&state.kept),
             temp: state.host.env().temp,
             cloud: project.declared.json.cloud.clone(),
-            page: state.modules.next_to_entry("../web/site").into(),
+            page: state.modules.next_to_entry(PLAYER_PAGE).into(),
             sounds_page: state.modules.next_to_entry(SOUNDS_PAGE).into(),
             project,
             printed: Mutex::default(),

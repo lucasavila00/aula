@@ -8,6 +8,7 @@ use aula_check::project_rules::paths::resolve;
 use aula_contract::{ChapterSound, ChapterTimes, PlayerVideo, SavedScene, VIDEO_FILE, VideoTimes};
 use aula_diagnostic::Diagnostic;
 use aula_sound::opus::decode;
+use cached_dag::machine;
 use serde::de::DeserializeOwned;
 
 use crate::chapters::Failed;
@@ -15,35 +16,16 @@ use crate::checking::problems;
 use crate::command::Command;
 use crate::draw::Scene;
 use crate::export::saved::saved_video;
+use crate::ffmpeg::start_ffmpeg;
 use crate::files::lock_files;
-use crate::host::read;
+use crate::host::{Failure, read};
 use crate::kept::Kept;
 use crate::mp4::{Ffmpeg, Film, Made, Mp4, Progress, WorkFolder, result_line};
 use crate::nodes::{Context, Runner, guarded};
 use crate::outside::new_runtime;
 use crate::progress::{ProgressLine, Reader};
 use crate::run::Printed;
-use crate::{Files, StartFfmpeg, lock};
-
-/// What `aula export-cloud` gets from its process.
-pub struct ExportCloud {
-    /// The files of the disk.
-    pub files: Arc<dyn Files>,
-    /// The current folder.
-    pub cwd: String,
-    /// The folder of the temporary files.
-    pub temp: String,
-    /// The asset cache.
-    pub cache: PathBuf,
-    /// The build id of the program.
-    pub build_id: String,
-    /// Its cores and its memory.
-    pub kept: Arc<Kept>,
-    /// Gives the command that starts ffmpeg, with no argument.
-    pub ffmpeg: StartFfmpeg,
-    /// Writes a text to the output, which a server reads.
-    pub print: fn(&str),
-}
+use crate::{Env, Files, ThisProcess, lock};
 
 /// The folder of the saved files of a video.
 #[derive(Clone)]
@@ -129,47 +111,63 @@ impl Folder {
     }
 }
 
-/// `aula export-cloud <video> <file.mp4>`: writes the file, and says its progress and its result.
+/// `aula export-cloud <video> <file.mp4>`: writes the file, says its progress on the output, and gives the line to print.
+/// `build_id` is that of the program. The work and each ffmpeg get at most `max_memory` bytes together: the caller watches
+/// the process.
 ///
 /// # Errors
 ///
 /// An argument is wrong, a saved file is not there or is not right, or ffmpeg fails.
-pub fn export_cloud(command: &Command, with: &ExportCloud) -> Result<(), Vec<Diagnostic>> {
+pub fn export_cloud(
+    process: &ThisProcess,
+    command: &Command,
+    build_id: &str,
+    max_memory: u64,
+) -> Result<String, Vec<Diagnostic>> {
     // Its drop waits for the native work that runs.
     let runtime = new_runtime().map_err(problems)?;
-    runtime.block_on(guarded(export(command, with))).map_err(problems)
+    runtime.block_on(guarded(export(process, command, build_id, max_memory))).map_err(problems)
 }
 
-async fn export(command: &Command, with: &ExportCloud) -> Result<(), Failed> {
-    let ExportCloud { files, cwd, temp, cache, build_id, kept, ffmpeg, print } = with;
-    let file = Mp4::new(command, cwd, command.positional.get(1), kept)?;
+async fn export(
+    process: &ThisProcess,
+    command: &Command,
+    build_id: &str,
+    max_memory: u64,
+) -> Result<String, Failed> {
+    let Env { cwd, temp, cache, .. } = &process.env;
+    let cores = machine::cores().map_err(|error| Failure::of_file(&error, "count the cores"))?;
+    let kept = Kept::new(cores, machine::memory_within(max_memory));
+    let file = Mp4::new(command, cwd, command.positional.get(1), &kept)?;
     let folder = command.positional.first().map_or("", String::as_str);
-    let folder = Folder { files: Arc::clone(files), path: resolve(cwd, folder).into() };
+    let files = process.files();
+    let folder = Folder { files: Arc::clone(&files), path: resolve(cwd, folder).into() };
     let video: PlayerVideo = folder.json(VIDEO_FILE)?;
     let voice = command.narrators.first().unwrap_or(&video.narrator);
-    let ffmpeg = Ffmpeg::new(Arc::clone(ffmpeg), Arc::default());
+    let env = process.env.clone();
+    let ffmpeg = Ffmpeg::new(Arc::new(move || start_ffmpeg(&env)), Arc::default());
     ffmpeg.starts()?;
 
-    let (print, progress) = (*print, Mutex::new(ProgressLine::new(Reader::Server)));
+    let (print, progress) = (process.stdout, Mutex::new(ProgressLine::new(Reader::Server)));
     let say = Arc::new(move |line: String, working| {
         let mut progress = lock(&progress);
         if let Some(Printed { text, .. }) = progress.show(&line, working) {
-            print(&text);
+            // A closed output does not stop the work.
+            let _ = print(&text);
         }
     });
     let progress = Progress::new(say);
     let context = Context {
-        files: Arc::clone(files),
+        files: Arc::clone(&files),
         cache: cache.clone(),
-        build_id: build_id.clone(),
+        build_id: build_id.to_owned(),
         ffmpeg,
         progress,
         voice: None,
         of_project: None,
     };
-    let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(files), context);
-    let work = WorkFolder::new(&**files, temp)?;
+    let runner = Runner::new(&kept.queue, kept.new_run(), lock_files(&files), context);
+    let work = WorkFolder::new(&*files, temp)?;
     let made = folder.film(&video, voice, &file, &work, &runner).await?;
-    print(&format!("{}\n", result_line(&file.out, made.seconds, voice, None)));
-    Ok(())
+    Ok(result_line(&file.out, made.seconds, voice, None))
 }

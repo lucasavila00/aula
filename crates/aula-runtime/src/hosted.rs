@@ -15,11 +15,12 @@ use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
+use crate::command::Command;
 use crate::host::{Failure, is_there, write_whole};
 use crate::network::{Client, Request};
-use crate::outside::{Going, new_client, new_runtime};
+use crate::outside::{Going, all_urls, new_client, new_runtime};
 use crate::run::State;
-use crate::{Env, Files, Host};
+use crate::{Env, Files, ThisProcess};
 
 /// The asset cache of the person who runs a test.
 #[cfg(test)]
@@ -31,16 +32,14 @@ pub fn own_cache() -> PathBuf {
 }
 
 /// The folder of the hosted files in the asset cache. The code of a project can read it.
-#[must_use]
 pub fn cdn_files(env: &Env) -> PathBuf {
     env.cache.join(CDN_FOLDER)
 }
 
-/// The origin from which a command gets the hosted files when it trusts only its person: the server of `Env::cloud`, or
+/// The origin from which a command gets the hosted files when it trusts only its person: the server of `--cloud`, or
 /// aula's host. The `cloud` of `aula.json` does not count here, because the project chooses it.
-#[must_use]
-pub(crate) fn hosted_origin(env: &Env) -> &str {
-    env.cloud.as_deref().unwrap_or(HOSTED_ORIGIN)
+pub fn hosted_origin(command: &Command) -> &str {
+    command.cloud.as_deref().unwrap_or(HOSTED_ORIGIN)
 }
 
 /// The hosted files of a run.
@@ -94,8 +93,9 @@ impl Failed {
 }
 
 impl Hosted {
-    pub fn new(host: &dyn Host) -> Self {
-        Self { folder: host.env().cache, files: host.own_files(), downloads: HashMap::new() }
+    /// `files` are those with which aula itself writes the asset cache `folder`.
+    pub fn new(folder: PathBuf, files: Arc<dyn Files>) -> Self {
+        Self { folder, files, downloads: HashMap::new() }
     }
 
     /// The path of `file`.
@@ -218,31 +218,32 @@ pub struct HostedCall {
 }
 
 /// The path of a hosted file, with no isolate.
-pub fn hosted_alone(host: &mut dyn Host, call: &HostedCall) -> Result<PathBuf, Diagnostic> {
+pub fn hosted_alone(process: &ThisProcess, call: &HostedCall) -> Result<PathBuf, Diagnostic> {
     let file = of_key(call).map_err(|failure| Diagnostic::error(failure.message))?;
-    get_alone(host, file)
+    get_alone(process, file)
 }
 
 /// Gets `file` with no isolate: its path.
-pub fn get_alone(host: &mut dyn Host, file: HostedFile) -> Result<PathBuf, Diagnostic> {
-    let path = Hosted::new(host).path(&file);
-    get_all_alone(host, vec![file]).map(|_| path)
+pub fn get_alone(process: &ThisProcess, file: HostedFile) -> Result<PathBuf, Diagnostic> {
+    let path = process.env.cache.join(file.cache_path());
+    get_all_alone(process, vec![file]).map(|_| path)
 }
 
 /// Gets `files` with no isolate, at the same time: the path of each one.
 pub fn get_all_alone(
-    host: &mut dyn Host,
+    process: &ThisProcess,
     files: Vec<HostedFile>,
 ) -> Result<Vec<PathBuf>, Diagnostic> {
-    let hosted = Hosted::new(host);
-    let outside = host.files();
+    let disk = process.files();
+    let hosted = Hosted::new(process.env.cache.clone(), Arc::clone(&disk));
     let paths: Vec<_> = files.iter().map(|file| hosted.path(file)).collect();
     let wanted = files.into_iter().zip(paths.clone());
     let missing: Vec<_> =
         wanted.filter_map(|(file, path)| Missing::new(&*hosted.files, file, path)).collect();
     if !missing.is_empty() {
         let failed = |failure: Failure| Diagnostic::error(failure.message);
-        let client = new_client(host, &*outside).map_err(failed)?;
+        let client =
+            new_client(&process.env, &*disk, all_urls(), process.stderr).map_err(failed)?;
         let going = Going::default();
         let download = |one| Missing::download(one, &client, &*hosted.files, &going, None);
         let got = try_join_all(missing.iter().map(download));

@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::future::{Future, pending};
+use std::io;
 use std::panic::resume_unwind;
 use std::pin::pin;
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -20,7 +21,7 @@ use crate::limits::LOOK;
 use crate::network::{Client, certificates, proxies};
 use crate::platform;
 use crate::run::{State, settle, string, text_of};
-use crate::{Env, Files, Host, lock};
+use crate::{Env, Files, Host, MayFetch, lock};
 
 /// A promise that is not settled.
 type Promise = v8::Global<v8::PromiseResolver>;
@@ -107,7 +108,7 @@ impl Outside {
     pub fn client(&mut self, host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
         let client = match self.client.take() {
             Some(client) => client,
-            None => new_client(host, files)?,
+            None => new_client(&host.env(), files, host.may_fetch(), |text| host.stderr(text))?,
         };
         Ok(self.client.insert(client).clone())
     }
@@ -337,10 +338,15 @@ pub fn start<F: Future<Output = ()> + Send + 'static>(
 }
 
 /// The client of a run, with the proxies of its variables and its `Env::extra_certificates`. It
-/// warns about a file that it cannot use, and goes on.
-pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Failure> {
+/// writes a warning with `warn` about a file that it cannot use, and goes on.
+pub fn new_client(
+    env: &Env,
+    files: &dyn Files,
+    may_fetch: MayFetch,
+    warn: impl FnOnce(&str) -> io::Result<()>,
+) -> Result<Client, Failure> {
     let mut extra = RootCertStore::empty();
-    let Env { variables, extra_certificates, .. } = host.env();
+    let Env { variables, extra_certificates, .. } = env;
     if let Some(path) = extra_certificates {
         let path = path.to_string_lossy();
         match certificates(files, &path) {
@@ -348,10 +354,14 @@ pub fn new_client(host: &mut dyn Host, files: &dyn Files) -> Result<Client, Fail
             Err(why) => {
                 let warning =
                     format!("Warning: Ignoring extra certs from `{path}`, load failed: {why}\n");
-                host.stderr(&warning)
-                    .map_err(|error| Failure::of_file(&error, "write to stderr"))?;
+                warn(&warning).map_err(|error| Failure::of_file(&error, "write to stderr"))?;
             }
         }
     }
-    Client::new(host.may_fetch(), extra, proxies(&variables)?)
+    Client::new(may_fetch, extra, proxies(variables)?)
+}
+
+/// Permits each URL: the person trusts all that asks.
+pub fn all_urls() -> MayFetch {
+    Arc::new(|_| Ok(()))
 }

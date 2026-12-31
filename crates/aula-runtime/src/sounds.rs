@@ -11,7 +11,7 @@ use crate::chapters::Failed;
 use crate::draw::write;
 use crate::host::read;
 
-/// The built page, from the entry of the program.
+/// The built page, from the folder of the module of the program.
 pub const SOUNDS_PAGE: &str = "../web/sounds/sounds.html";
 
 /// The page of `list`, from the built page `template`.

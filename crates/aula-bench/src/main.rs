@@ -1,4 +1,4 @@
-//! The benchmark of the Rust engine: `cargo run --release -p aula-bench`.
+//! The benchmark of the Rust engine: `cargo run --release -p aula-bench`, with `--fps <number>` for another frame rate.
 //!
 //! It runs one chapter (`workload.rs`) and reports, for each part of the work, the median time
 //! of several runs and the allocations of one run: running the moves, recording the frames,
@@ -15,31 +15,23 @@ use aula_render::Behind;
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-struct Args {
-    paragraphs: usize,
-    runs: usize,
-    stretch: f64,
-    out: Option<String>,
-}
+/// The paragraphs of the chapter.
+const PARAGRAPHS: usize = 12;
 
-fn args() -> Args {
-    let mut a = Args { paragraphs: 12, runs: 5, stretch: 1.0, out: None };
-    let mut argv = std::env::args().skip(1);
-    while let Some(flag) = argv.next() {
-        let mut value = || argv.next().unwrap_or_else(|| panic!("{flag} needs a value"));
-        match flag.as_str() {
-            "--paragraphs" => a.paragraphs = value().parse().expect("a number"),
-            "--runs" => a.runs = value().parse().expect("a number"),
-            "--fps" => a.stretch = value().parse::<f64>().expect("a number") / FPS,
-            "--out" => a.out = Some(value()),
-            other => panic!("unknown flag {other}: use --paragraphs, --runs, --fps or --out"),
-        }
-    }
-    a
-}
+/// The runs of each part. The table has their median.
+const RUNS: usize = 5;
 
 /// The frame rate of the engine.
 const FPS: f64 = aula_timing::FPS;
+
+/// How many times more frames the chapter has than at the frame rate of the engine: `--fps <number>`.
+fn stretch() -> f64 {
+    match &std::env::args().skip(1).collect::<Vec<_>>()[..] {
+        [] => 1.0,
+        [flag, fps] if flag == "--fps" => fps.parse::<f64>().expect("a number") / FPS,
+        other => panic!("unknown arguments {other:?}: use --fps <number>"),
+    }
+}
 
 /// The median time of `runs` runs of `f`, and the allocations of the last one.
 fn timed<T>(runs: usize, mut f: impl FnMut() -> T) -> (Duration, Allocations, T) {
@@ -68,16 +60,15 @@ fn row(part: &str, time: Duration, used: Allocations) {
 }
 
 fn main() {
-    let a = args();
-    let (paragraphs, stretch, runs) = (a.paragraphs, a.stretch, a.runs);
-    let (moves_time, moves_used, ()) = timed(runs, || workload::moves(paragraphs, stretch));
-    let (both_time, both_used, recording) = timed(runs, || workload::recorded(paragraphs, stretch));
+    let stretch = stretch();
+    let (moves_time, moves_used, ()) = timed(RUNS, || workload::moves(PARAGRAPHS, stretch));
+    let (both_time, both_used, recording) = timed(RUNS, || workload::recorded(PARAGRAPHS, stretch));
     let (scene_time, scene_used, scene) =
-        timed(runs, || recording.scene([0.0, 0.0, 0.0]).to_bytes());
+        timed(RUNS, || recording.scene([0.0, 0.0, 0.0]).to_bytes());
     let frames = recording.frames() as u32;
     let mut sampler = aula_scene::Sampler::new(scene.clone()).expect("a scene");
     sampler.frame(0.0, 0.0, Behind::World);
-    let (sample_time, sample_used, ()) = timed(runs, || {
+    let (sample_time, sample_used, ()) = timed(RUNS, || {
         for k in 1..frames {
             sampler.nth_frame(k, Behind::World);
         }
@@ -86,12 +77,12 @@ fn main() {
     let mut player = aula_render::Player::of(&recording.scene([0.0, 0.0, 0.0])).expect("a scene");
     player.rgba(0, 1280, 720, None, Behind::World);
     let drawn: Vec<u32> = (1..frames).step_by(10).collect();
-    let (draw_time, draw_used, ()) = timed(runs.min(3), || {
+    let (draw_time, draw_used, ()) = timed(RUNS.min(3), || {
         for &k in &drawn {
             player.rgba(k, 1280, 720, None, Behind::World);
         }
     });
-    println!("chapter of {paragraphs} paragraphs, {frames} frames, median of {runs} runs\n");
+    println!("chapter of {PARAGRAPHS} paragraphs, {frames} frames, median of {RUNS} runs\n");
     println!("| Part | Time (ms) | Allocations | Allocated (MiB) | Peak (MiB) |");
     println!("| --- | ---: | ---: | ---: | ---: |");
     row("run the moves", moves_time, moves_used);
@@ -113,9 +104,9 @@ fn main() {
         "| Shape | Steps | Time of a step (µs) | Allocations of a step | Allocated in a step (bytes) |"
     );
     println!("| --- | ---: | ---: | ---: | ---: |");
-    let (without, without_used, _) = timed(runs, || workload::redraw(None));
+    let (without, without_used, _) = timed(RUNS, || workload::redraw(None));
     for (shape, draw) in workload::REDRAWS {
-        let (time, used, steps) = timed(runs, || workload::redraw(Some(draw)));
+        let (time, used, steps) = timed(RUNS, || workload::redraw(Some(draw)));
         let per = |more: f64| more / steps as f64;
         println!(
             "| {shape} | {steps} | {:.2} | {:.1} | {:.0} |",
@@ -123,8 +114,5 @@ fn main() {
             per(used.count as f64 - without_used.count as f64),
             per(used.bytes as f64 - without_used.bytes as f64),
         );
-    }
-    if let Some(path) = a.out {
-        std::fs::write(&path, &scene).expect("write the scene file");
     }
 }

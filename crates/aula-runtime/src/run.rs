@@ -183,7 +183,7 @@ pub fn in_isolate<T>(
             printed: Vec::new(),
             kept,
             outside: Outside::new(address),
-            hosted: Hosted::new(&*host),
+            hosted: Hosted::new(host.env().cache, host.own_files()),
             progress: ProgressLine::new(Reader::Nobody),
             version,
             notice: None,
@@ -242,7 +242,7 @@ pub fn run(program: &Program<'_>, command: &Command, host: Box<dyn Host>) -> Res
 }
 
 /// Compiles a module with the text `text`, and each function in it.
-pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
+pub fn compile(text: &str) -> Result<Vec<u8>, String> {
     platform::start();
     let isolate = &mut v8::Isolate::new(v8::CreateParams::default());
     v8::scope!(let scope, isolate);
@@ -252,10 +252,10 @@ pub fn compile(text: &str) -> Result<Vec<u8>, RunError> {
     let text = string(tc, text);
     // No name: V8 gives the script its URL when it loads the code.
     let Some(module) = modules::compile_text(tc, "", text, CompileOptions::EagerCompile) else {
-        return Err(RunError::Code(thrown!(tc)));
+        return Err(thrown!(tc));
     };
     let code = module.get_unbound_module_script(tc).create_code_cache();
-    let code = code.ok_or_else(|| RunError::Code("V8 gives no code".to_owned()))?;
+    let code = code.ok_or_else(|| "V8 gives no code".to_owned())?;
     Ok(code.to_vec())
 }
 

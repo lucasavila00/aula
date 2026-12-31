@@ -3,15 +3,20 @@
 
 use std::path::Path;
 
+use aula_check::project_rules::paths::resolve;
 use aula_contract::{PLAYER_FOLDER, PLAYER_LIST, PlayerList};
 use aula_diagnostic::{Diagnostic, plural};
 use serde::Deserialize;
 
-use crate::Files;
 use crate::chapters::Failed;
 use crate::checking::problems;
+use crate::command::Command;
 use crate::draw::{make_folder, write};
 use crate::host::{Failure, files_of, is_there, read};
+use crate::{Files, ThisProcess};
+
+/// The folder of the built player and its page, from the folder of the module of the program.
+pub const PLAYER_PAGE: &str = "../web/site";
 
 /// The file of the player with the names of some of its files. Its build writes it next to its page.
 const NAMES: &str = ".player.json";
@@ -87,14 +92,17 @@ pub fn empty_folder(files: &dyn Files, out: &Path) -> Result<(), Diagnostic> {
     Err(refused(format!("the folder {name} is not empty").into()))
 }
 
-/// `aula player <out>`: writes the player that is built in the folder `page` into `out`, a new or an empty folder. A page
+/// `aula player <out>`: writes the player of the release into `out`, a new or an empty folder. A page
 /// of a server plays files, so the files that make speech are not in it. It gives the line to print.
 ///
 /// # Errors
 ///
 /// `out` has something, or a file cannot be written.
-pub fn write_player(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Vec<Diagnostic>> {
-    write_files(files, page, out).map_err(problems)
+pub fn write_player(process: &ThisProcess, command: &Command) -> Result<String, Vec<Diagnostic>> {
+    let out = command.positional.first().map_or("", String::as_str);
+    let out = resolve(&process.env.cwd, out);
+    let page = process.release.page(PLAYER_PAGE);
+    write_files(&*process.files(), &page, Path::new(&out)).map_err(problems)
 }
 
 fn write_files(files: &dyn Files, page: &Path, out: &Path) -> Result<String, Failed> {

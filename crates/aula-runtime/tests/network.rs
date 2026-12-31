@@ -95,10 +95,10 @@ fn check(
     host.cache = folder.to_owned();
     host.extra_certificates = certificates.map(Path::to_owned);
     host.cwd = folder.to_string_lossy().into_owned();
-    host.cloud = Some(url.to_owned());
+    host.hosted_files = true;
     host.tsc = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/no-errors-tsc.sh").into();
     let modules = steps::modules("export const serve = () => steps(['v'], null, {}, 0);");
-    let command = Command::new(CommandName::Check);
+    let command = Command { cloud: Some(url.to_owned()), ..Command::new(CommandName::Check) };
     (Program { stop, ..support::program(&modules) }.run(&command, host), output)
 }
 

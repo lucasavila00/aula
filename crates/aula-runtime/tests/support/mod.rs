@@ -51,8 +51,8 @@ pub struct TestHost {
     output: Output,
     pub cwd: String,
     pub stdin: String,
-    /// The server of the hosted files. With none, the run gets no hosted file.
-    pub cloud: Option<String>,
+    /// Whether the run may get a hosted file.
+    pub hosted_files: bool,
     pub variables: BTreeMap<String, String>,
     pub cache: PathBuf,
     pub extra_certificates: Option<PathBuf>,
@@ -71,7 +71,7 @@ pub fn host(files: impl Files + 'static) -> (TestHost, Output) {
             output: output.clone(),
             cwd: "/work".to_owned(),
             stdin: "export {};".to_owned(),
-            cloud: None,
+            hosted_files: false,
             variables: [("NAME".to_owned(), "é".to_owned())].into(),
             cache: "/home/a/cache".into(),
             extra_certificates: None,
@@ -99,7 +99,6 @@ impl Host for TestHost {
             extra_certificates: self.extra_certificates.clone(),
             terminal: true,
             variables: self.variables.clone(),
-            cloud: self.cloud.clone(),
         }
     }
     fn stdout(&mut self, text: &str) -> io::Result<()> {
@@ -126,7 +125,7 @@ impl Host for TestHost {
         Ok(self.tsc.clone())
     }
     fn may_fetch(&self) -> MayFetch {
-        let no_files = self.cloud.is_none();
+        let no_files = !self.hosted_files;
         Arc::new(move |url| {
             if url.contains("refused") || no_files && url.contains("/aula-cdn/") {
                 return Err(format!("this run may not fetch {url}"));

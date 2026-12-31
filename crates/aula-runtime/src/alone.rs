@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::host::Either;
-use crate::{Host, clips, highlight, hosted, voice};
+use crate::{ThisProcess, clips, highlight, hosted, voice};
 
 /// What `speech.join` gives.
 #[derive(Serialize)]
@@ -34,16 +34,16 @@ struct Joined {
 /// # Errors
 ///
 /// No function has the name here, or the arguments are not those of the function.
-pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String, Box<dyn Error>> {
+pub fn host_call(process: &ThisProcess, name: &str, args: Value) -> Result<String, Box<dyn Error>> {
     let answer = match name {
         "clip" => {
             let (file, with_image): (String, bool) = serde_json::from_value(args)?;
-            let probed = probe_clip(host.files().open(Path::new(&file))?)?;
+            let probed = probe_clip(process.files().open(Path::new(&file))?)?;
             serde_json::to_string(&clips::clip(&file, probed, with_image))
         }
         "clipImage" => {
             let (file,): (String,) = serde_json::from_value(args)?;
-            let probed = probe_clip(host.files().open(Path::new(&file))?)?;
+            let probed = probe_clip(process.files().open(Path::new(&file))?)?;
             serde_json::to_string(&clips::clip_image(&file, probed))
         }
         "highlight" => {
@@ -52,7 +52,7 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
         }
         "hosted" => {
             let (call,) = serde_json::from_value(args)?;
-            serde_json::to_string(&Either::from(hosted::hosted_alone(&mut host, &call)))
+            serde_json::to_string(&Either::from(hosted::hosted_alone(process, &call)))
         }
         "narrations" => {
             let (chapters, sample_rate): (Vec<(Vec<Cue>, Vec<Spoken>)>, f64) =
@@ -89,7 +89,7 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
         }
         "voice.script" => {
             let (call, text) = serde_json::from_value(args)?;
-            serde_json::to_string(&Either::from(voice::script_alone(&mut host, &call, &text)))
+            serde_json::to_string(&Either::from(voice::script_alone(process, &call, &text)))
         }
         _ => return Err(format!("no function {name} without an isolate").into()),
     };

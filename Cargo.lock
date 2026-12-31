@@ -259,7 +259,6 @@ dependencies = [
  "aula-check",
  "aula-diagnostic",
  "aula-runtime",
- "cached-dag",
  "libmimalloc-sys",
  "mimalloc",
  "nix",

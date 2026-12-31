@@ -1,7 +1,9 @@
 //! ffmpeg, which `aula export` starts. Each process ends with its run.
 
+use std::env::split_paths;
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::ExitStatusExt;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -9,10 +11,11 @@ use std::thread;
 
 use aula_diagnostic::Diagnostic;
 use nix::sys::signal::Signal;
+use rustix::fs::{Access, access};
 
 use crate::chapters::Failed;
 use crate::host::Failure;
-use crate::lock;
+use crate::{Env, lock};
 
 /// How ffmpeg ended.
 pub struct Ran {
@@ -169,6 +172,19 @@ impl Stop {
         let signal = status.signal().and_then(|signal| Signal::try_from(signal).ok());
         Ok(Some(Ran { code: status.code(), signal, stdout, stderr }))
     }
+}
+
+/// The command of the ffmpeg on the `PATH` of `env`, with no argument. It has only the variables of `env`.
+///
+/// It has the whole path of the program, and no `pre_exec`: with them, `std` starts a program with `posix_spawn`. Else it copies the
+/// memory tables of this process with `fork`, which takes half a second when the process has 7 GB.
+pub fn start_ffmpeg(env: &Env) -> io::Result<Command> {
+    let path = env.variables.get("PATH").ok_or(ErrorKind::NotFound)?;
+    let mut files = split_paths(path).map(|folder| Path::new(&env.cwd).join(folder).join("ffmpeg"));
+    let runs = |file: &PathBuf| file.is_file() && access(file, Access::EXEC_OK).is_ok();
+    let mut command = Command::new(files.find(runs).ok_or(ErrorKind::NotFound)?);
+    command.env_clear().envs(&env.variables).current_dir(&env.cwd);
+    Ok(command)
 }
 
 /// The failure of an ffmpeg that does not start.
