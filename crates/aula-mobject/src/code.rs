@@ -12,7 +12,7 @@
 use crate::color::{Color, WHITE};
 use crate::fonts::{Chosen, FontError};
 use crate::geometry::P;
-use crate::limits::{Count, product};
+use crate::limits::{CURVES, Count, product};
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
@@ -74,7 +74,7 @@ const GUTTER_GAP: f64 = 0.25;
 /// More spaces than the limit is an error.
 pub fn expand_tabs(code: &str, width: Count) -> Result<String, String> {
     let width = width.get();
-    product(&[("the tabs", code.matches('\t').count()), ("tabWidth", width)])?;
+    product(&[("the tabs", code.matches('\t').count()), ("tabWidth", width)], CURVES)?;
     let mut out = String::with_capacity(code.len());
     let mut column = 0;
     for c in code.chars() {

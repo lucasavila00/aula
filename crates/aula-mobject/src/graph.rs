@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use crate::geometry::{P, Vec2Ext};
-use crate::limits::{Count, product};
+use crate::limits::{Count, VERTEX_PAIRS, product};
 use crate::random::Random;
 
 /// A layout by name.
@@ -118,7 +118,8 @@ pub fn positions(
         Layout::Spectral => spectral(n, edges, scale),
         Layout::Spiral => spiral(n, scale, o.resolution),
         Layout::Spring => {
-            product(&[("the vertices", n), ("iterations", o.iterations.get())])?;
+            let vertices = ("the vertices", n);
+            product(&[vertices, vertices, ("iterations", o.iterations.get())], VERTEX_PAIRS)?;
             spring(n, edges, scale, o.iterations)
         }
         Layout::Tree => tree(n, edges, scale, o)?,

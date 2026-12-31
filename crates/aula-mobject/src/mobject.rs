@@ -23,7 +23,7 @@ use std::rc::{Rc, Weak};
 use crate::camera_effect::CameraEffect;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext, sign};
-use crate::limits::{Count, place, product};
+use crate::limits::{CURVES, Count, place, product};
 use crate::looping::{self, LoopBody};
 use crate::path::Path;
 use crate::{DOWN, FRAME_HEIGHT, FRAME_WIDTH, LEFT, NOTICE_BAND, ORIGIN, RIGHT, UP};
@@ -1515,7 +1515,7 @@ impl Mob {
             }
         });
         let (r, c) = (rows, cols);
-        if product(&[("rows", r), ("cols", c)])?.get() < mobs.len() {
+        if product(&[("rows", r), ("cols", c)], CURVES)? < mobs.len() {
             return Err(format!(
                 "{r} rows and {c} columns have too few cells for {} submobjects",
                 mobs.len()

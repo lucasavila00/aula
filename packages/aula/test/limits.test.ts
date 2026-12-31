@@ -271,6 +271,9 @@ test("counts that multiply have one limit for their product", async () => {
   await using _run = await videoRun(await pageEngine());
   const cells = m.VGroup(m.Dot());
   const vertices = Array.from({ length: 101 }, (_, i) => i);
+  const spring = (iterations: number) => () =>
+    m.Graph(vertices, [], { layout: "spring", layoutConfig: { iterations } });
+  const swirl = ([x, y]: m.Point): m.Point => [-y, x];
   const wrong: [make: () => unknown, message: string][] = [
     [
       () => cells.arrangeInGrid({ rows: 2 ** 30 }),
@@ -295,11 +298,15 @@ test("counts that multiply have one limit for their product", async () => {
     ],
     [
       () => m.StreamLines(() => [1, 0], { nRepeats: 100_000 }),
-      "StreamLines: nRepeats × xRange × yRange × virtualTime / dt is 100 000 × 33 × 17 × 61 = 3 422 100 000; the limit is 100 000",
+      "StreamLines: nRepeats × xRange × yRange is 100 000 × 33 × 17 = 56 100 000; the limit is 100 000",
     ],
     [
-      () => m.Graph(vertices, [], { layout: "spring", layoutConfig: { iterations: 1000 } }),
-      "Graph: the vertices × iterations is 101 × 1 000 = 101 000; the limit is 100 000",
+      () => m.StreamLines(() => [1, 0], { dt: 0.0001 }),
+      "StreamLines: nRepeats × xRange × yRange × virtualTime / dt is 1 × 33 × 17 × 30 001 = 16 830 561; the limit is 5 000 000",
+    ],
+    [
+      spring(10_000),
+      "Graph: the vertices × the vertices × iterations is 101 × 101 × 10 000 = 102 010 000; the limit is 50 000 000",
     ],
     [() => m.thickDiagonal(317), "thickDiagonal: dim × dim is 317 × 317 = 100 489; the limit is 100 000"],
     [
@@ -317,6 +324,9 @@ test("counts that multiply have one limit for their product", async () => {
   ];
   for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
   expect(m.thickDiagonal(316)).toHaveLength(316);
+  // The steps of a calculation make no curve: they have a larger limit.
+  expect(m.StreamLines(swirl, { dt: 0.01, maxAnchorsPerLine: 20 }).streamLines.length).toBeGreaterThan(500);
+  expect(spring(1000)).not.toThrow();
   expect(() => cells.arrangeInGrid({ rows: 1000, cols: 100 })).not.toThrow();
 });
 

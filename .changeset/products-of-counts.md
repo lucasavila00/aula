@@ -4,7 +4,7 @@
 "@beff/aula-cli": patch
 ---
 
-Counts that the engine multiplies have one limit, 100 000, for their product.
+Counts that the engine multiplies have a limit for their product: 100 000 for things that it makes, such as the cells of a grid. The steps of `StreamLines` have the limit 5 000 000, and the pairs of vertices of the `spring` layout 50 000 000.
 
 **Before:** Each count had a limit, but not the product. `m.StreamLines` with two ranges of 90 000 values did not end, and `arrangeInGrid({ rows: 2 ** 30 })` stopped the engine with "an engine bug, not a chapter error".
 

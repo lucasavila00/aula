@@ -10,7 +10,7 @@ use crate::anim::{Anim, Animation, Morph, Stage, align_children};
 use crate::color::{Color, color_at};
 use crate::geometry::P;
 use crate::graphing::arange;
-use crate::limits::{Count, product};
+use crate::limits::{CURVES, Count, FIELD_STEPS, product};
 use crate::mobject::Mob;
 use crate::path::Path;
 use crate::random::Random;
@@ -517,7 +517,7 @@ pub fn field_ranges(
     };
     let xs = full(x, crate::FRAME_WIDTH / 2.0, "xRange")?;
     let ys = full(y, crate::FRAME_HEIGHT / 2.0, "yRange")?;
-    product(&[("xRange", xs.len()), ("yRange", ys.len())])?;
+    product(&[("xRange", xs.len()), ("yRange", ys.len())], CURVES)?;
     Ok((xs, ys))
 }
 
@@ -565,12 +565,9 @@ pub fn stream_lines(
     };
     let max_steps = Count::of_steps(dt, (virtual_time / dt).ceil() + 1.0)
         .map_err(|e| format!("virtualTime {e}"))?;
-    product(&[
-        ("nRepeats", n_repeats.get()),
-        ("xRange", xs.len()),
-        ("yRange", ys.len()),
-        ("virtualTime / dt", max_steps.get()),
-    ])?;
+    let grid = [("nRepeats", n_repeats.get()), ("xRange", xs.len()), ("yRange", ys.len())];
+    product(&grid, CURVES)?;
+    product(&[&grid[..], &[("virtualTime / dt", max_steps.get())]].concat(), FIELD_STEPS)?;
     let mut out = Vec::new();
     for _ in 0..n_repeats.get() {
         for &x in &xs {

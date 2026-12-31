@@ -1052,7 +1052,9 @@ impl Guest for Component {
     fn product(call: String, factors: Vec<(String, u32)>) -> Result<(), Diagnostic> {
         let factors: Vec<(&str, usize)> =
             factors.iter().map(|(name, n)| (name.as_str(), *n as usize)).collect();
-        aula_mobject::limits::product(&factors).map(|_| ()).map_err(|e| bad_range(&call, &e))
+        aula_mobject::limits::product(&factors, aula_mobject::limits::CURVES)
+            .map(|_| ())
+            .map_err(|e| bad_range(&call, &e))
     }
     fn arange(
         call: String,
