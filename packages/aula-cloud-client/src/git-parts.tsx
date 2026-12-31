@@ -1,6 +1,6 @@
 // The state of a run, a commit and a branch: one form on each page, and each opens its own page.
 import type { Capabilities } from "@beff/diy";
-import { Badge, Link, Loader } from "@cloudflare/kumo";
+import { Badge, Loader } from "@cloudflare/kumo";
 import {
   CheckCircleIcon,
   CircleDashedIcon,
@@ -16,6 +16,7 @@ import { InertiaLink } from "aula-inertia/react";
 import { Marked } from "./marked.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
 import type { Check, RunRow, RunState } from "./generated/contract.ts";
+import { PageLink } from "./page-link.tsx";
 import { ordinal, plural } from "./page-texts.ts";
 
 type Look = {
@@ -211,18 +212,9 @@ export function RunLink({
   readonly run: Pick<RunRow, "org" | "address" | "run">;
 }) {
   return (
-    <Link
-      variant="plain"
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/{org}/projects/{address}/runs/{run}"
-          params={{ org, address, run }}
-        />
-      }
-    >
+    <PageLink capabilities={capabilities} to="/{org}/projects/{address}/runs/{run}" params={{ org, address, run }}>
       Run {run}
-    </Link>
+    </PageLink>
   );
 }
 
@@ -256,20 +248,15 @@ export function CommitRef({
     );
   }
   return (
-    <Link
-      variant="plain"
+    <PageLink
+      capabilities={capabilities}
+      to="/{org}/projects/{address}/commit/{commit}"
+      params={{ org, address, commit }}
       className={box}
       title={commit}
-      render={
-        <InertiaLink
-          capabilities={capabilities}
-          to="/{org}/projects/{address}/commit/{commit}"
-          params={{ org, address, commit }}
-        />
-      }
     >
       {look}
-    </Link>
+    </PageLink>
   );
 }
 
@@ -313,8 +300,8 @@ export function BranchRef({
       ? ({ to: "/{org}/projects/{address}", params: { org, address } } as const)
       : ({ to: "/{org}/projects/{address}/drafts/{...branch}", params: { org, address, branch } } as const);
   return (
-    <Link variant="plain" render={<InertiaLink capabilities={capabilities} {...page} />} className={box} title={branch}>
+    <PageLink capabilities={capabilities} {...page} className={box} title={branch}>
       {look}
-    </Link>
+    </PageLink>
   );
 }

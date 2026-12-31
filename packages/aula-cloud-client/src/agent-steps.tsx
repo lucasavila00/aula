@@ -2,6 +2,7 @@
 // project with no playlist show them, each with its own first prompt.
 import type { Capabilities } from "@beff/diy";
 import { ClipboardText, LayerDialog, LinkButton, Tabs, Text } from "@cloudflare/kumo";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
 
 import type { ClipboardCapability } from "./capabilities.ts";
@@ -95,6 +96,7 @@ function ConnectClaudeTeam() {
         className="self-start"
         href="https://claude.ai/customize/connectors/yours"
         external
+        icon={<ArrowSquareOutIcon size={16} aria-hidden="true" />}
       >
         Open your connectors
       </LinkButton>

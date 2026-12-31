@@ -12,7 +12,7 @@
 // (the `onPlay` of the playlist), and the actions of `cloudApp` (`useAction`, or `capabilities.inertia.post`). Only a move
 // out of the app (sign in, sign out) loads a document.
 import type { Capabilities } from "@beff/diy";
-import { Banner, Button, DropdownMenu, Empty, LayerCard, Link, LinkButton, Table, Text } from "@cloudflare/kumo";
+import { Banner, Button, DropdownMenu, Empty, LayerCard, LinkButton, Table, Text } from "@cloudflare/kumo";
 import { MODE_FRAME, type ShownView } from "aula-contract";
 import { usePage } from "@inertiajs/react";
 import { FolderOpenIcon } from "@phosphor-icons/react";
@@ -142,6 +142,7 @@ import { DocumentHead } from "./document-head.tsx";
 import { ShareButton } from "./share.tsx";
 import { VisibilityBadge } from "./visibility.tsx";
 import { FIRST_PLAYLISTS, matches } from "./search.ts";
+import { PageLink } from "./page-link.tsx";
 import { VideoList } from "./videos.tsx";
 
 /** A list of names and values, with a long id that breaks at the edge of the screen. */
@@ -408,11 +409,11 @@ export function Orgs({
       ) : (
         <LayerCard render={<ul />}>
           {orgs.map(({ name, href }) => (
-            <li key={href} className="px-4 py-3">
-              <InertiaLink capabilities={capabilities} href={href}>
+            <LinkRow key={href} as="li" className="wrap-anywhere">
+              <RowLink capabilities={capabilities} href={href}>
                 {name}
-              </InertiaLink>
-            </li>
+              </RowLink>
+            </LinkRow>
           ))}
         </LayerCard>
       )}
@@ -742,18 +743,13 @@ function NewerCommit({
     <StateBanner tone="default" action={action}>
       The draft has a newer commit:{" "}
       <CommitRef capabilities={capabilities} org={org} address={address} commit={commit} />{" "}
-      <Link
-        variant="plain"
-        render={
-          <InertiaLink
-            capabilities={capabilities}
-            to="/{org}/projects/{address}/commit/{commit}"
-            params={{ org, address, commit }}
-          />
-        }
+      <PageLink
+        capabilities={capabilities}
+        to="/{org}/projects/{address}/commit/{commit}"
+        params={{ org, address, commit }}
       >
         {subject}
-      </Link>
+      </PageLink>
     </StateBanner>
   );
 }
@@ -888,18 +884,13 @@ function CommitsView({
         <CommitsTable capabilities={capabilities} label="Commits" org={org} address={address} commits={commits} />
       )}
       <p className="m-0">
-        <Link
-          variant="plain"
-          render={
-            <InertiaLink
-              capabilities={capabilities}
-              to="/{org}/projects/{address}/commits/{...branch}"
-              params={{ org, address, branch }}
-            />
-          }
+        <PageLink
+          capabilities={capabilities}
+          to="/{org}/projects/{address}/commits/{...branch}"
+          params={{ org, address, branch }}
         >
           All commits of the branch
-        </Link>
+        </PageLink>
       </p>
     </section>
   );
@@ -1124,18 +1115,13 @@ export function Branch({
               ) : version == null ? null : (
                 <>
                   Published as{" "}
-                  <Link
-                    variant="plain"
-                    render={
-                      <InertiaLink
-                        capabilities={capabilities}
-                        to="/{org}/projects/{address}/history/{version}"
-                        params={{ org, address, version }}
-                      />
-                    }
+                  <PageLink
+                    capabilities={capabilities}
+                    to="/{org}/projects/{address}/history/{version}"
+                    params={{ org, address, version }}
                   >
                     version {String(version)}
-                  </Link>
+                  </PageLink>
                 </>
               )}
             </DraftBadge>
@@ -2005,12 +1991,9 @@ export function Run({
                   {
                     id: "queue",
                     fact: (
-                      <Link
-                        variant="plain"
-                        render={<InertiaLink capabilities={capabilities} to="/{org}/runs" params={{ org }} />}
-                      >
+                      <PageLink capabilities={capabilities} to="/{org}/runs" params={{ org }}>
                         See the queue
-                      </Link>
+                      </PageLink>
                     ),
                   },
                 ]
@@ -2624,9 +2607,9 @@ export function VideoDiff({
         below={
           <p className="m-0 text-kumo-subtle">
             {from.kind === "draft" ? "from the draft" : "in"}{" "}
-            <Link variant="plain" render={<InertiaLink capabilities={capabilities} href={from.href} />}>
+            <PageLink capabilities={capabilities} href={from.href}>
               {from.name}
-            </Link>
+            </PageLink>
           </p>
         }
       >
