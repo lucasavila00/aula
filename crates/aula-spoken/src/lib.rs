@@ -26,7 +26,7 @@
 //! | `read`, with `Said` and `Sure` | The words of each written word, and how sure the step is of them | The output of `num2words`, for a whole text |
 //! | `say_words` | The same, with the word lists of the caller before and after | |
 //! | `readable` | Only the characters that a person reads | |
-//! | `OPENING`, `FINAL`, `CLAUSE`, `marks`, `is_end_mark`, `without_closing`, `is_factorial` | The one list of the marks of a text, and how they are around a word | The punctuation of a tokenizer |
+//! | `OPENING`, `FINAL`, `CLAUSE`, `marks`, `is_end_mark`, `without_closing` | The one list of the marks of a text, and how they are around a word | The punctuation of a tokenizer |
 //! | `is_short_word` | When a full stop does not end a sentence: `Dr.`, `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 //! | `inline_form`, `has_inline_form` | A word with its sounds in the text, `[word](/sounds/)`. The step does not change it | The form of the G2P `misaki` |
 //!
@@ -126,7 +126,7 @@ pub fn read(words: &[&str], language: Language) -> Vec<Said> {
 /// training texts of aula-voice have only these.
 fn is_readable(c: char) -> bool {
     let mark = is_end_mark(c) || OPENING.contains(c) || "-–—".contains(c);
-    c.is_alphabetic() || is_joiner(c) || (mark && c != ']')
+    c.is_alphabetic() || is_joiner(c) || mark
 }
 
 /// What a voice reads of `text`: each character that it does not read is a gap, and a part between two gaps with no
@@ -170,18 +170,8 @@ pub fn say_words(
     before: impl Fn(&str) -> String,
     after: impl Fn(&str) -> String,
 ) -> Vec<String> {
-    let given: Vec<String> = words
-        .iter()
-        .map(|w| {
-            if has_inline_form(w) {
-                w.to_string()
-            } else {
-                // The inline form has square brackets: a square bracket of the text would take a part of the text into the
-                // inline form. So the text has round brackets.
-                before(&w.replace('[', "(").replace(']', ")"))
-            }
-        })
-        .collect();
+    let given: Vec<String> =
+        words.iter().map(|w| if has_inline_form(w) { w.to_string() } else { before(w) }).collect();
     spoken(&given.iter().map(String::as_str).collect::<Vec<_>>(), language)
         .into_iter()
         .map(|w| if w.is_empty() || has_inline_form(&w) { w } else { after(&w) })
@@ -346,7 +336,7 @@ pub const FINAL: &str = ".!?…";
 pub const CLAUSE: &str = ",;:";
 
 /// The closing marks that can come after the mark of a sentence or a clause.
-const CLOSING: &str = "\"”’')]»";
+const CLOSING: &str = "\"”’')»";
 
 /// `word` with no closing marks at its end: its last character is then the mark of a sentence or a clause, or a letter.
 pub fn without_closing(word: &str) -> &str {
@@ -386,7 +376,7 @@ pub fn is_end_mark(c: char) -> bool {
 }
 
 /// The opening marks, the middle and the end marks of a token. A closing bracket stays in the
-/// middle when the middle opens it (`f(x)`, `a[0]`).
+/// middle when the middle opens it (`f(x)`).
 pub fn marks(t: &str) -> (&str, &str, &str) {
     let core = t.trim_start_matches(|c| OPENING.contains(c));
     let lead = &t[..t.len() - core.len()];
@@ -394,7 +384,7 @@ pub fn marks(t: &str) -> (&str, &str, &str) {
     while let Some(c) = core[..end].chars().last() {
         let opened =
             |open: char| core[..end].matches(open).count() >= core[..end].matches(c).count();
-        if !is_end_mark(c) || (c == ')' && opened('(')) || (c == ']' && opened('[')) {
+        if !is_end_mark(c) || (c == ')' && opened('(')) {
             break;
         }
         end -= c.len_utf8();
@@ -1047,7 +1037,7 @@ fn say<R: Rules>(t: &str) -> Said {
 
 /// True when the middle `core` and the end marks `trail` of a token can be the factorial of a variable (`n!`), or a
 /// letter that ends an exclamation. No rule reads it.
-pub fn is_factorial(core: &str, trail: &str) -> bool {
+fn is_factorial(core: &str, trail: &str) -> bool {
     trail.starts_with('!') && core.len() == 1 && core.starts_with(|c: char| c.is_ascii_lowercase())
 }
 
@@ -1227,8 +1217,6 @@ mod tests {
     #[test]
     fn marks_are_around_the_middle() {
         assert_eq!(marks("(f(x))."), ("(", "f(x)", ")."));
-        assert_eq!(marks("a[0],"), ("", "a[0]", ","));
-        assert_eq!(marks("GB]…"), ("", "GB", "]…"));
         assert_eq!(marks("(9.5%!\""), ("(", "9.5%", "!\""));
         assert_eq!(marks("n!"), ("", "n", "!"));
     }
@@ -1393,7 +1381,7 @@ mod tests {
         for language in [Language::English, Language::Portuguese, Language::Spanish] {
             for text in [
                 "Ca2+", "555-1234", "24/7", "11/12", "10-20", "-v", "0x7aed84", "a@b.com", "w/o",
-                "x*y", "(n!)", "k!.",
+                "x*y", "(n!)", "k!.", "[sic]", "[Dr.", "Lee].", "a[0]",
             ] {
                 assert_eq!(sure(text, language), Sure::Unread, "{text}");
             }
