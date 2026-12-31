@@ -5,8 +5,8 @@
 //! `Command` as data.
 //!
 //! The parser, the list of the commands and the help of each command come from one table (`src/command/table.rs`). So each
-//! argument error has one form and one hint: ``run `aula <command> --help` ``. The program takes `--isolation` and
-//! `--cloud` out of the arguments before `read` gets them: only the help has them.
+//! argument error has one form and one hint: ``run `aula <command> --help` ``. The `aula` program looks at no
+//! argument before `read`, but for those that only other programs of aula use.
 
 mod help;
 mod read;
@@ -46,6 +46,8 @@ pub enum CommandName {
     BuildCloud,
     /// `aula player`.
     Player,
+    /// `aula daemon`.
+    Daemon,
 }
 
 impl CommandName {
@@ -65,8 +67,21 @@ impl CommandName {
             Self::Build => "build",
             Self::BuildCloud => "build-cloud",
             Self::Player => "player",
+            Self::Daemon => "daemon",
         }
     }
+}
+
+/// The process in which a command runs the code of a video, and what the code reaches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Isolation {
+    /// The daemon that all commands share.
+    None,
+    /// A daemon of its own.
+    Process,
+    /// A daemon of its own, which gives the code only some files and addresses.
+    Sandbox,
 }
 
 /// The captions of `aula export`.
@@ -130,6 +145,10 @@ pub struct Command {
     pub copy_cdn: bool,
     /// `--prebuilt`.
     pub prebuilt: bool,
+    /// `--isolation <…>`.
+    pub isolation: Option<Isolation>,
+    /// `--cloud <origin>`: the server of the hosted files.
+    pub cloud: Option<String>,
 }
 
 impl Command {
@@ -158,6 +177,8 @@ impl Command {
             base: None,
             copy_cdn: false,
             prebuilt: false,
+            isolation: None,
+            cloud: None,
         }
     }
 }

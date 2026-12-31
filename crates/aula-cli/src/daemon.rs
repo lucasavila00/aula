@@ -33,20 +33,9 @@ const FILES: u64 = 10_240;
 
 const NO_DAEMON: &str = "no aula daemon runs for this build";
 
-/// Runs `aula daemon <args>`: the exit code.
-pub fn command(args: &[String]) -> Result<i32, Box<dyn Error>> {
-    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["run", "--once"] => once(),
-        ["run", socket, max_memory] => run(Path::new(socket), max_memory.parse()?),
-        ["status"] => status(),
-        ["stop"] => stop(),
-        _ => Err("error: aula daemon takes status or stop".into()),
-    }
-}
-
 /// The daemon. A command starts it: its stdin is the socket `socket`, on which clients can connect already.
 /// The process has at most `max_memory` bytes.
-fn run(socket: &Path, max_memory: u64) -> Result<i32, Box<dyn Error>> {
+pub fn run(socket: &Path, max_memory: u64) -> Result<i32, Box<dyn Error>> {
     close_other_files()?;
     let listener = UnixListener::from(io::stdin().as_fd().try_clone_to_owned()?);
     if listener.local_addr().is_err() {
@@ -123,7 +112,7 @@ fn leave_the_client() -> Result<(), Box<dyn Error>> {
 }
 
 /// Runs the one command of the process that started this one, on its stdin and its stdout.
-fn once() -> Result<i32, Box<dyn Error>> {
+pub fn once() -> Result<i32, Box<dyn Error>> {
     let from = File::from(io::stdin().as_fd().try_clone_to_owned()?);
     let to = File::from(io::stdout().as_fd().try_clone_to_owned()?);
     // Nothing else in this process, and no program that it starts, reads or writes the messages.
@@ -224,7 +213,7 @@ fn running() -> Result<Option<UnixStream>, Box<dyn Error>> {
 }
 
 /// Prints this build and what its daemon does. The exit code is 1 when no daemon runs.
-fn status() -> Result<i32, Box<dyn Error>> {
+pub fn status() -> Result<i32, Box<dyn Error>> {
     println!("build {}", build_id(&program()?)?);
     println!("typescript {TYPESCRIPT}");
     let Some(mut daemon) = running()? else {
@@ -244,7 +233,7 @@ fn status() -> Result<i32, Box<dyn Error>> {
 }
 
 /// Ends the daemon, and waits for its end.
-fn stop() -> Result<i32, Box<dyn Error>> {
+pub fn stop() -> Result<i32, Box<dyn Error>> {
     let Some(mut daemon) = running()? else {
         println!("{NO_DAEMON}");
         return Ok(0);

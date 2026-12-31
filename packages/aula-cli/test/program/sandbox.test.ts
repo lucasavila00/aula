@@ -177,16 +177,3 @@ test("the end of the process is the error of the command", LIMITS, async () => {
   expect(code).toBe(1);
   expect(stderr).toContain("error: the process that ran this command ended\n  fix: run the command again.");
 });
-
-test("a wrong --cloud is an error", LIMITS, async () => {
-  await using made = await sandboxFolder();
-  const takes = "error: --cloud takes an origin, for example https://videos.example.com";
-  for (const [args, error] of [
-    [["check", "--cloud"], takes],
-    [["check", "--cloud", "https://a.test/path"], `${takes}, and it is https://a.test/path`],
-    [["install", "--cloud", "https://a.test"], "error: --cloud is for the commands that run the code of a video"],
-  ] as const)
-    expect(said(await aula(args, { cwd: made.cwd, out: made.at("out"), input: "", env: NO_PROGRAMS }))).toBe(
-      `${error}\nexit 1\n`,
-    );
-});

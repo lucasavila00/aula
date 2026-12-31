@@ -74,8 +74,6 @@ pub struct Run {
     pub stdin: Option<String>,
     /// Whether the command gets only the files and the addresses of `--isolation sandbox`. Only a daemon for one command takes it.
     pub sandbox: bool,
-    /// The origin of `--cloud`: the server of the hosted files.
-    pub cloud: Option<String>,
     /// The most memory that the process can use, in bytes.
     pub max_memory: u64,
     /// The sentences that the command asks of the speech server at the same time.

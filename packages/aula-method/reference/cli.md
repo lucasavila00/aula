@@ -117,7 +117,7 @@ The result is the same:
 npx aula check 3 --isolation process
 ```
 
-`--isolation` on another command is an error. `build-cloud` always runs in the sandbox.
+Each other command takes no `--isolation`. `build-cloud` always runs in the sandbox.
 
 ### The level `sandbox`
 

@@ -2,11 +2,11 @@
 
 use aula_diagnostic::Diagnostic;
 use aula_runtime::command::{
-    Captions, Command, CommandName, Line, command_help, command_list, read,
+    Captions, Command, CommandName, Isolation, Line, command_help, command_list, read,
 };
 
 /// Each command with values for its required arguments.
-const COMMANDS: [(CommandName, &[&str]); 12] = [
+const COMMANDS: [(CommandName, &[&str]); 13] = [
     (CommandName::Install, &[]),
     (CommandName::Check, &[]),
     (CommandName::Timeline, &[]),
@@ -19,13 +19,22 @@ const COMMANDS: [(CommandName, &[&str]); 12] = [
     (CommandName::Build, &["out"]),
     (
         CommandName::BuildCloud,
-        &["out", "--speech-server", "http://127.0.0.1:9", "--language", "en"],
+        &[
+            "out",
+            "--speech-server",
+            "http://127.0.0.1:9",
+            "--language",
+            "en",
+            "--cloud",
+            "http://127.0.0.1:9",
+        ],
     ),
     (CommandName::Player, &["out"]),
+    (CommandName::Daemon, &["stop"]),
 ];
 
 /// Each option, with a value when it takes one.
-const OPTIONS: [&[&str]; 18] = [
+const OPTIONS: [&[&str]; 20] = [
     &["--project", "x"],
     &["--video", "x"],
     &["--json"],
@@ -44,6 +53,8 @@ const OPTIONS: [&[&str]; 18] = [
     &["--base", "x"],
     &["--copy-cdn"],
     &["--prebuilt"],
+    &["--isolation", "process"],
+    &["--cloud", "https://a.test"],
 ];
 
 fn line(args: &[&str]) -> Result<Line, Diagnostic> {
@@ -82,21 +93,21 @@ fn each_command_has_its_help_in_80_columns() {
         assert!(command_list().contains(&format!("{usage}\n")), "{name}");
         assert!(rest.lines().all(|line| line.chars().count() <= 80), "{name}");
         // The help has each option that the command takes, and no other one.
+        let base = [&[name], required].concat();
         for option in OPTIONS {
-            let taken = takes(&[&[name], required].concat(), option);
+            let taken = takes(&base, option);
             let listed = rest.lines().any(|line| line.split_whitespace().next() == Some(option[0]));
             assert_eq!(listed, taken, "{name} {option:?}");
             let used = usage.split(['[', ']', ' ']).any(|word| word == option[0]);
-            assert_eq!(used, taken && option[0] != "--project");
+            // The usage line has no option that many commands share.
+            let shared = ["--project", "--isolation", "--cloud"].contains(&option[0])
+                && !base.contains(&option[0]);
+            assert_eq!(used, taken && !shared, "{name} {option:?}");
         }
-        let program =
-            !["install", "music", "build-cloud", "export-cloud", "player"].contains(&name);
-        assert_eq!(help.contains("\n  --isolation <none|process|sandbox>"), program, "{name}");
-        assert_eq!(
-            help.contains("\n  --cloud <origin>"),
-            program || name == "build-cloud",
-            "{name}"
-        );
+        // The commands that run the code of a video. The process of `build-cloud` is always the sandbox.
+        let runs_a_video =
+            ["check", "timeline", "preview", "speak", "draw", "export", "build"].contains(&name);
+        assert_eq!(takes(&base, &["--isolation", "none"]), runs_a_video, "{name}");
     }
 }
 
@@ -135,6 +146,9 @@ fn a_wrong_argument_of_a_command_is_an_error() {
         }
     }
     assert_eq!(error(&["build-cloud", "out"]).0, "missing --language");
+    assert_eq!(error(&["build-cloud", "out", "--language", "en"]).0, "missing --cloud");
+    let action = error(&["daemon", "start"]).0;
+    assert_eq!(action, "aula daemon takes status or stop, and it is start");
     let (message, fix) = error(&["build", "out", "--speech-server", "http://127.0.0.1:9"]);
     assert_eq!(message, "aula build takes --speech-server only with --prebuilt");
     assert_eq!(fix, "add --prebuilt: in a plain site, the browser speaks with the voice of aula");
@@ -190,9 +204,15 @@ fn a_value_is_one_of_the_choices_of_its_option() {
         (&["--fps", "x"], "--fps x is not a number"),
         (&["--fps", "24"], "--fps 24 must be one of 30, 60"),
         (&["--resolution", "999"], "--resolution 999 must be one of 720, 1080, 1440, 2160"),
+        (&["--isolation"], "missing <none|process|sandbox> after --isolation"),
+        (&["--isolation", "no"], "--isolation no must be one of none, process, sandbox"),
         (&["--captions", "x"], "--captions x must be one of picture, track, srt, off"),
     ] {
         assert_eq!(error(&[&["export", "a.mp4"], args].concat()).0, message);
+    }
+    let takes = "--cloud takes an origin, for example https://videos.example.com, and it is";
+    for value in ["nope", "https://a.test/path", "ftp://a.test"] {
+        assert_eq!(error(&["check", "--cloud", value]).0, format!("{takes} {value}"));
     }
     let given = ["export", "a.mp4", "--fps", "30", "--resolution", "1080", "--captions", "srt"];
     let expected = Command {
@@ -201,6 +221,13 @@ fn a_value_is_one_of_the_choices_of_its_option() {
         resolution: Some(1080),
         captions: Some(Captions::Srt),
         ..Command::new(CommandName::Export)
+    };
+    assert_eq!(command(&given), expected);
+    let given = ["check", "--isolation", "sandbox", "--cloud", "https://a.test"];
+    let expected = Command {
+        isolation: Some(Isolation::Sandbox),
+        cloud: Some("https://a.test".to_owned()),
+        ..Command::new(CommandName::Check)
     };
     assert_eq!(command(&given), expected);
     // A file can have the name `-`.

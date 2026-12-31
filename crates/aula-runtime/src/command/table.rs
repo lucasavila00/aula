@@ -46,16 +46,9 @@ pub struct CommandRow {
 
 /// The option that each command of a project takes. Only the help has it, not the usage line.
 pub const PROJECT: &str = "--project";
-
-/// The options that the program takes out of the arguments (crates/aula-cli/src/isolation.rs). Only the help has them.
-pub const ISOLATION: (&str, &str) = (
-    "--isolation <none|process|sandbox>",
-    "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it; sandbox: as process, for code that you do not trust: the code reaches only its folders and one address, with 4 GB and 60 minutes (default: none)",
-);
-pub const CLOUD: (&str, &str) = (
-    "--cloud <origin>",
-    "the aula-cloud install that gives the voice files and gets the requests of the command (default: the cloud of aula.json, or aula's host)",
-);
+/// The options that each command takes that runs the code of a video on the computer of a person. Only the help has them.
+pub const ISOLATION: &str = "--isolation";
+pub const CLOUD: &str = "--cloud";
 
 macro_rules! one_video {
     () => {
@@ -184,6 +177,18 @@ pub const OPTIONS: &[OptionRow] = &[
         value: None,
         choices: &[],
         about: "the build makes the sound of each video in each voice of theme.narration.prebuiltVoices (default: only the initial narrator), and the page only plays the files (default: the browser speaks)",
+    },
+    OptionRow {
+        name: ISOLATION,
+        value: Some("<none|process|sandbox>"),
+        choices: &["none", "process", "sandbox"],
+        about: "none: the command runs in the background process that all commands share; process: it runs in a process of its own, which ends with it; sandbox: as process, for code that you do not trust: the code reaches only its folders and one address, with 4 GB and 60 minutes (default: none)",
+    },
+    OptionRow {
+        name: CLOUD,
+        value: Some("<origin>"),
+        choices: &[],
+        about: "the aula-cloud install that gives the voice files and gets the requests of the command (default: the cloud of aula.json, or aula's host)",
     },
 ];
 
@@ -333,9 +338,9 @@ pub const COMMANDS: &[CommandRow] = &[
             count: Count::One,
             about: "a new or an empty folder, outside the project",
         }],
-        options: &["--speech-server", "--language"],
+        options: &["--speech-server", "--language", CLOUD],
         repeated: &[],
-        required: &["--language"],
+        required: &["--language", CLOUD],
         summary: "The files of the videos for an aula-cloud server, with their sound.",
         description: "What an aula-cloud server runs to build a project. It checks the videos, speaks each sentence that is not in the asset cache, and writes the files that play the videos into <out>. build.json in <out> has the result: the videos, or the errors of the check. The exit code is 0 in the two cases. It always runs in the sandbox (--isolation sandbox of the other commands). It has 60 minutes.",
     },
@@ -351,5 +356,18 @@ pub const COMMANDS: &[CommandRow] = &[
         required: &[],
         summary: "The web player of this version of aula, as files for a server.",
         description: "Writes the web player of this version of aula into <folder>, for a server that shows the videos of aula build-cloud. player.json lists its files. A site of aula build has the player already. This command needs no project.",
+    },
+    CommandRow {
+        name: CommandName::Daemon,
+        arguments: &[Argument {
+            name: "<status|stop>",
+            count: Count::One,
+            about: "status: print the process and the commands that run in it; stop: end them",
+        }],
+        options: &[],
+        repeated: &[],
+        required: &[],
+        summary: "The background process that all commands share.",
+        description: "aula keeps one process open in the background, so the next command starts faster. It ends 10 minutes after the last command. status prints its build, its process id, the path of its log and the commands that run in it, and exits with 1 when no process runs. stop ends it and the commands that run in it. This command needs no project.",
     },
 ];

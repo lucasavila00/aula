@@ -41,7 +41,7 @@ pub fn of(commands: &Commands, run: Run, client: Writer) -> io::Result<(Remote, 
         temp: run.temp,
         terminal: run.terminal,
         variables: run.variables,
-        cloud: run.cloud,
+        cloud: run.command.cloud,
     };
     let permissions =
         run.sandbox.then(|| Permissions { origins: vec![hosted_origin(&env).to_owned()] });

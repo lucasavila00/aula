@@ -154,7 +154,6 @@ impl Served {
             sandbox: false,
             max_memory: MAX_MEMORY,
             speech_requests_at_once: NonZeroU32::MIN,
-            cloud: None,
         }
     }
 
