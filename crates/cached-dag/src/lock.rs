@@ -155,6 +155,17 @@ impl Making {
         self.kept = named.is_ok();
         named.map_err(failed("write", &self.path))
     }
+
+    /// Gives the name of the result to the folder `made`, which is complete and on the same disk: for a result that is a
+    /// folder, and not the file [`Making::file`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn finish_folder(self, made: &Path) -> Result<(), Error> {
+        // The drop removes the file, which was only the lock.
+        self.files.rename(made, &self.path).map_err(failed("write", &self.path))
+    }
 }
 
 impl Drop for Making {

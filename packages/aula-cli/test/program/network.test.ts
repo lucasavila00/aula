@@ -318,3 +318,30 @@ test("a build makes the speech of a build that was killed", { tags: ["program"],
   first.child.kill("SIGKILL");
   expect(await second.ended()).toEqual(PASSED);
 });
+
+test("two builds with an empty cache download each file one time", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await spokenBy("aula/george");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  made.server.gives = promise;
+  const builds = await Promise.all(["one", "two"].map((name) => made.start(name, "loading the videos")));
+  await expect.poll(() => made.server.downloads(), { timeout: 5000 }).toBeGreaterThan(0);
+  resolve();
+  expect(await Promise.all(builds.map((build) => build.ended()))).toEqual([PASSED, PASSED]);
+  const files = made.server.taken().filter((request) => request.includes("/aula-cdn/"));
+  expect(files.length).toBeGreaterThan(1);
+  expect(files).toEqual([...new Set(files)]);
+  const kept = await fs.readdir(path.join(made.cache, "cdn"), { recursive: true });
+  expect(kept.filter((file) => file.endsWith(".part"))).toEqual([]);
+});
+
+test("a build downloads the file of a build that was killed", { tags: ["program"], timeout: 20_000 }, async () => {
+  await using made = await spokenBy("aula/george");
+  // The first build gets no file.
+  made.server.gives = new Promise(() => undefined);
+  const first = await made.start("one", "loading the videos");
+  await expect.poll(() => made.server.downloads(), { timeout: 5000 }).toBeGreaterThan(0);
+  const second = await made.start("two", "loading the videos");
+  made.server.gives = Promise.resolve();
+  first.child.kill("SIGKILL");
+  expect(await second.ended()).toEqual(PASSED);
+});

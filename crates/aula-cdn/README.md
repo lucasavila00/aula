@@ -14,8 +14,8 @@ It knows the words of a list of files: host, key, hash, cache, license.
 
 - **What a file is for.** The name of a voice or of an instrument looks right here, because each one has a file, but
   `aula-voices` and `aula-sound` have it.
-- **The download, in its library.** A page also gets the library, and it cannot have the network code of the programs. The
-  [program](#the-program) of the crate downloads.
+- **A connection, in its library.** A page also gets the library, and it cannot have the network code of the programs. A program
+  gives the bytes of its answer to `Download`.
 
 ## What it exports
 
@@ -24,6 +24,7 @@ It knows the words of a list of files: host, key, hash, cache, license.
 | `hosted` and `Pin`: a file of the list, by its SHA-256 | A crate names its file in a constant. A file that is not in the list is then a compile error, and not a failed download on the computer of a person |
 | `hosted_file` and `HostedFile`: the URL of a file, its place in the asset cache, and its path in a site | The same file can come from aula's host, from an aula-cloud install or from the site itself. All programs must make the same URL and the same path |
 | `hosted_key`: a file of the list, by its key | A mirror of the host gets the key from a request. It must send no request for a key that is not in the list, and it needs the full SHA-256 to check the download |
+| `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 | `HOSTED_ORIGIN` | The one place with the address of the host |
 | `CDN_FOLDER` | The folder of these files in the asset cache |
 | `has_hash` and `IMMUTABLE` | A file with a hash in its name never changes, so a browser can keep it. The host and a mirror must decide this in the same way |
@@ -38,7 +39,7 @@ The program of the crate has the commands below. A person runs them, and `hosted
 | --- | --- |
 | Which file a voice or a text model has | `aula-voices` |
 | Which file an instrument has | `aula-sound` |
-| Download a file when aula needs it | `aula-runtime`, and the build server of aula-cloud |
+| Send the request for a file when aula needs it | `aula-runtime`, and the build server of aula-cloud |
 
 ## The program
 

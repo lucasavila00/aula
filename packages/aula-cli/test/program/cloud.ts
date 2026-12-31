@@ -29,6 +29,10 @@ export interface Cloud extends TestServer {
   together: number;
   /** It answers a request for speech only after this promise. */
   speaks: Promise<void>;
+  /** It gives a file of aula's CDN only after this promise. */
+  gives: Promise<void>;
+  /** The number of the requests for a file of aula's CDN that `taken` did not give yet. */
+  downloads(): number;
   /** It gives the files of aula's CDN whose path has this text only after a request for speech. */
   late: string | null | undefined;
   /** The number of the requests for speech that `taken` did not give yet. */
@@ -85,6 +89,7 @@ export async function startCloud(): Promise<Cloud> {
       return void response.writeHead(410).end(text);
     }
     if (state.mode === "old" || !files.has(url)) return void response.writeHead(404).end();
+    await state.gives;
     if (state.late != null && url.includes(state.late)) await asked.promise;
     const bytes = Uint8Array.from(await hostedFile({ key: url.slice(CDN.length) }));
     if (state.mode === "wrong") bytes[0] = 255 - (bytes[0] ?? 0);
@@ -100,6 +105,8 @@ export async function startCloud(): Promise<Cloud> {
     wav: speechWav,
     together: 0,
     speaks: Promise.resolve(),
+    gives: Promise.resolve(),
+    downloads: () => requests.filter((request) => request.includes(` ${CDN}`)).length,
     late: null,
     spoken: () => requests.filter((request) => request.includes("/speech application/json")).length,
     taken: () => {

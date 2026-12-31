@@ -10,8 +10,8 @@
 //!
 //! - **What a file is for.** The name of a voice or of an instrument looks right here, because each one has a file, but
 //!   `aula-voices` and `aula-sound` have it.
-//! - **The download, in its library.** A page also gets the library, and it cannot have the network code of the programs. The
-//!   [program](#the-program) of the crate downloads.
+//! - **A connection, in its library.** A page also gets the library, and it cannot have the network code of the programs. A program
+//!   gives the bytes of its answer to `Download`.
 //!
 //! # What it exports
 //!
@@ -20,6 +20,7 @@
 //! | `hosted` and `Pin`: a file of the list, by its SHA-256 | A crate names its file in a constant. A file that is not in the list is then a compile error, and not a failed download on the computer of a person |
 //! | `hosted_file` and `HostedFile`: the URL of a file, its place in the asset cache, and its path in a site | The same file can come from aula's host, from an aula-cloud install or from the site itself. All programs must make the same URL and the same path |
 //! | `hosted_key`: a file of the list, by its key | A mirror of the host gets the key from a request. It must send no request for a key that is not in the list, and it needs the full SHA-256 to check the download |
+//! | `Download`: the place of a file in the asset cache, while a program downloads it. Not in WebAssembly | Two programs, or two builds, can need the same file at the same moment. One downloads it, with the check of its hash, and the others wait (`cached-dag`) |
 //! | `HOSTED_ORIGIN` | The one place with the address of the host |
 //! | `CDN_FOLDER` | The folder of these files in the asset cache |
 //! | `has_hash` and `IMMUTABLE` | A file with a hash in its name never changes, so a browser can keep it. The host and a mirror must decide this in the same way |
@@ -34,7 +35,7 @@
 //! | --- | --- |
 //! | Which file a voice or a text model has | `aula-voices` |
 //! | Which file an instrument has | `aula-sound` |
-//! | Download a file when aula needs it | `aula-runtime`, and the build server of aula-cloud |
+//! | Send the request for a file when aula needs it | `aula-runtime`, and the build server of aula-cloud |
 //!
 //! # The program
 //!
@@ -79,6 +80,12 @@
 //! - **The taggers** (`aula-models/spacy/<model>-3.8.0/`): the weights and the labels of the taggers of spaCy's `pt_core_news_sm` 3.8.0 (CC BY-SA 4.0) and `es_core_news_sm` 3.8.0 (GPL-3.0). No registry names them. The license text of CC BY-SA 4.0 is also that of the G2P models. Each row has a URL of this repository that is pinned by commit.
 //! - **aula-voice** (`aula-voice/models/<family>/`): the weight file `aula-voice-<hash>.avw` of each aula voice. Each is an asset of the model release of aula-voice, with the same bytes. To make it again, give `model.safetensors` and `config.json` of the release to `weight_file` of `crates/aula-voice-tts`. Then run `uv run --frozen python -m aula_voice.avw2 IN OUT` in aula-voice.
 //! - **The music stems** (`aula-ost/stems/`): the 48 stems of the 3 tracks. Each is an asset of the release [`v0.2.0` of aula-ost](https://github.com/lucasavila00/aula-ost/releases/tag/v0.2.0), with the same bytes. The name of a stem on the host starts with its track; the release has the stems of `major-107` with no track in the name (`pad-0.wav`). `python -m aula_ost.build` at the commit of that release made them. The generator does not give the same bytes each time, so the release is the record.
+
+#[cfg(not(target_arch = "wasm32"))]
+mod download;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use download::Download;
 
 /// The origin of aula's host. Every URL of a hosted file is `<origin>/aula-cdn/<key>`, where the
 /// origin is this one or the `cloud` of `aula.json`.

@@ -15,8 +15,7 @@
 //! voices of aula, which are free, have none. This server has no limit of a person: the frontend server checks it before it asks (`docs/adr/34-cloud-rate-limits.md`).
 
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{self, File};
-use std::io::{self, ErrorKind, Write as _};
+use std::io::Write as _;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -37,12 +36,12 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse as _, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use cached_dag::{Claim, Disk, LockFiles, Making, claim, kept_file};
 use futures_util::future::join_all;
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
-use sha2::{Digest as _, Sha256};
-use tokio::sync::{OnceCell, OwnedMutexGuard, oneshot};
+use tokio::sync::{OnceCell, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use url::Url;
@@ -50,7 +49,7 @@ use url::Url;
 use crate::GitBuild;
 use crate::own_voices::Failed;
 use crate::s2s::failed;
-use crate::turns::{Locks, Turns};
+use crate::turns::Turns;
 
 /// The most time of an answer of the speech server. The aula program and the frontend server wait for 5 minutes: more than
 /// this time and `WAIT`. So they get this error.
@@ -99,8 +98,6 @@ pub struct Speech {
     sounds: PathBuf,
     /// The voices of the last list, in its order. They have the last correct list of each server.
     voices: Mutex<Option<Vec<Known>>>,
-    /// The sentences that a request makes now, by their hash.
-    making: Locks,
     /// Who can ask a speech server now.
     turns: Turns,
     /// The builds that run, by their secret.
@@ -130,10 +127,8 @@ impl Asker {
 
 /// A new sentence.
 struct New {
-    /// Its file.
-    file: PathBuf,
-    /// No other request makes it.
-    _own: OwnedMutexGuard<()>,
+    /// The lock of its file: no other request makes it.
+    making: Making,
     /// The version of its voice, which its name has.
     version: String,
 }
@@ -146,7 +141,7 @@ enum Found {
     New(JoinHandle<Result<Answer, Failure>>),
 }
 
-/// What the name of a sentence comes from.
+/// What the name of the file of a sentence comes from. An install paid for these files: another name asks for them again.
 #[derive(Serialize)]
 struct Named<'a> {
     ipa: &'a [WordSounds],
@@ -189,13 +184,11 @@ impl Speech {
         at_once: NonZeroU32,
         sounds: PathBuf,
     ) -> Result<Self, Failure> {
-        fs::create_dir_all(&sounds)?;
         Ok(Self {
             http: crate::runner::client().redirect(Policy::none()).timeout(MOST).build()?,
             servers: servers.into_iter().map(|(name, url)| RealServer { name, url }).collect(),
             sounds,
             voices: Mutex::default(),
-            making: Locks::default(),
             turns: Turns::new(at_once),
             builds: Mutex::default(),
         })
@@ -428,11 +421,11 @@ async fn sentence(
             return Ok(Err(refusal));
         }
     };
-    let named = serde_json::to_vec(&Named { ipa, text, version: &version, voice })?;
-    let name = format!("{:x}", Sha256::digest(named));
+    let named = Named { ipa, text, version: &version, voice };
+    let file = kept_file(&server.speech.sounds, &named).with_extension("wav");
     let mut stopping = server.stopping.subscribe();
     let found = tokio::select! {
-        found = timeout(WAIT, find(&server, &name, version, &asker, &request)) => match found {
+        found = timeout(WAIT, find(&server, &file, version, &asker, &request)) => match found {
             Ok(found) => found?,
             Err(_) => None,
         },
@@ -449,21 +442,21 @@ async fn sentence(
     }
 }
 
-/// The sentence `name`: its sound, or its own task when it is new, from the time when it has its turn. `None`: the server stops.
+/// The sentence of `file`: its sound, or its own task when it is new, from the time when it has its turn. `None`: the server stops.
 async fn find(
     server: &Arc<GitBuild>,
-    name: &str,
+    file: &Path,
     version: String,
     asker: &Asker,
     request: &SpeechRequest,
 ) -> Result<Option<Found>, Failure> {
-    let own = server.speech.making.lock(name).await;
-    let file = server.speech.sounds.join(format!("{name}.wav"));
-    match tokio::fs::read(&file).await {
-        Err(error) if error.kind() == ErrorKind::NotFound => {}
-        read => return Ok(Some(Found::Kept(read?))),
-    }
-    let new = New { file, _own: own, version };
+    let files: Arc<dyn LockFiles> = Arc::new(Disk);
+    // The lock comes before the turn: a sentence that is asked for again is one time in the line.
+    let making = match claim(&files, file, async || Ok(())).await.map_err(not_kept)? {
+        Claim::Here(sound) => return Ok(Some(Found::Kept(sound))),
+        Claim::Own(making, ()) => making,
+    };
+    let new = New { making, version };
     let (starts, started) = oneshot::channel();
     let making = tokio::spawn(make(server.clone(), asker.clone(), request.clone(), new, starts));
     Ok(started.await.is_ok().then_some(Found::New(making)))
@@ -474,7 +467,7 @@ async fn make(
     server: Arc<GitBuild>,
     asker: Asker,
     request: SpeechRequest,
-    new: New,
+    New { making, version }: New,
     starts: oneshot::Sender<()>,
 ) -> Result<Answer, Failure> {
     let mut stopping = server.stopping.subscribe();
@@ -487,11 +480,10 @@ async fn make(
     };
     // An error says that the one who asked is gone.
     starts.send(()).ok();
-    match server.speech.speak(&new.version, &request).await {
+    match server.speech.speak(&version, &request).await {
         Ok((sound, cost)) => {
-            let file = new.file.clone();
             let kept =
-                tokio::task::spawn_blocking(move || keep(&file, &sound).map(|()| sound)).await;
+                tokio::task::spawn_blocking(move || keep(making, &sound).map(|()| sound)).await;
             // Before the error of the disk: the speech server took the money.
             record(&server, &asker, &request, SpeechResult::New, cost).await?;
             Ok(Ok(SpeechAnswer { body: kept??, cost: Some(cost) }))
@@ -507,13 +499,22 @@ async fn make(
     }
 }
 
-/// Writes `sound` at `file`. A file with that name is complete.
-fn keep(file: &Path, sound: &[u8]) -> io::Result<()> {
-    let new = file.with_extension("new");
-    let mut written = File::create(&new)?;
-    written.write_all(sound)?;
-    written.sync_all()?;
-    fs::rename(new, file)
+/// Keeps `sound`. The install paid for it, so its bytes are on the disk before the file has its name.
+fn keep(making: Making, sound: &[u8]) -> Result<(), Failure> {
+    let mut file = making.file().map_err(not_kept)?;
+    file.write_all(sound)?;
+    file.sync_all()?;
+    making.finish().map_err(not_kept)
+}
+
+/// The error of the disk in `error`.
+fn not_kept(error: cached_dag::Error) -> Failure {
+    match error {
+        cached_dag::Error::File(why) => why.into(),
+        cached_dag::Error::TooLarge(_) | cached_dag::Error::Panic(_) => {
+            unreachable!("a sentence of a speech server is no node")
+        }
+    }
 }
 
 /// Writes the row of an answer in `speech_calls`.

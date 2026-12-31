@@ -178,6 +178,10 @@ async fn a_commit_gives_its_videos_with_their_sound() {
     });
     assert_eq!(said, expected);
     assert_eq!(fs::read_dir(&server.install.programs).unwrap().count(), 1);
+    // One build got the program, and the other one waited for it.
+    let requests = server.shared.requests.lock().unwrap().clone();
+    let of_program = |one: &&String| one.contains("/aula-cli-linux-x64-") && one.ends_with(".tgz");
+    assert_eq!(requests.iter().filter(of_program).count(), 1, "{requests:?}");
 
     let [video] = &*site.built.videos else { panic!("{:?}", site.built) };
     assert_eq!((&*video.id, &*video.narrator), ("one", "acme/zoey"));

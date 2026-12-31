@@ -220,6 +220,9 @@
 //! `claim` gives the bytes of the file in memory. For a large result, use `claim_as` with `File::open`: it gives the open file.
 //! The one that makes the result writes it in parts to `making.file()`, and then calls `making.finish()`.
 //!
+//! A result can also be a folder. The one that makes it writes a complete folder at another place of the same disk, and then
+//! calls `making.finish_folder(&made)`. `clean` removes no folder.
+//!
 //! # The lock
 //!
 //! The lock of the result `<name>` is a lock of the system on the file `<name>.part`. The bytes go to this file, and then it gets

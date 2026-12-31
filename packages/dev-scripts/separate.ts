@@ -51,7 +51,7 @@ const AULA: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is the program that checks and uploads the files of aula's host, and `aula`, the page and the two servers of aula-cloud use its list. In aula-contract, each new file on the host would compile almost all of aula again. In aula-voices, the music in the page would need the table of the voices.",
     whyThisBoundary:
-      "It has the list of the files, and the address and the place of each one. A crate that uses a file names it with its hash, so which file a voice or an instrument has is in aula-voices and in aula-sound. The download is in the two programs that need a file, because the page, which also gets this crate with the music, cannot have their network code.",
+      "It has the list of the files, and the address and the place of each one. A crate that uses a file names it with its hash, so which file a voice or an instrument has is in aula-voices and in aula-sound. It also has the lock and the check of a download, which `aula` and the build server share. The request is in these two programs, because the page, which also gets this crate with the music, cannot have their network code.",
   },
   "crates/aula-check": {
     kind: "logic",

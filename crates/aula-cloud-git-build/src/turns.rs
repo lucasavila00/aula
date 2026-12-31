@@ -8,11 +8,11 @@ use tokio::sync::{OwnedMutexGuard, OwnedSemaphorePermit, Semaphore};
 
 /// One lock for each name, while a request uses it.
 #[derive(Default)]
-pub struct Locks(Mutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>);
+struct Locks(Mutex<HashMap<String, Weak<tokio::sync::Mutex<()>>>>);
 
 impl Locks {
     /// Waits for the lock `name`.
-    pub async fn lock(&self, name: &str) -> OwnedMutexGuard<()> {
+    async fn lock(&self, name: &str) -> OwnedMutexGuard<()> {
         self.of(name).lock_owned().await
     }
 
