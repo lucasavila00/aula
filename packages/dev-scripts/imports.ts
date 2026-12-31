@@ -252,8 +252,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["crates/aula-kernels"],
   },
   "crates/aula-voices": {
-    why: "It is the table of the narration languages and of the voices of aula, with the rules on them, for example that a voice speaks the language of its video. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. An author can choose a wrong voice in `aula.json`, and aula-diagnostic reports it at that line. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",
-    imports: ["crates/aula-cdn", "crates/aula-contract", "crates/aula-diagnostic"],
+    why: "It is the table of the narration languages and of the voices of aula, with the facts on them, for example which language a voice speaks. A voice needs its model files, and aula-cdn has the list of the hosted files: a hash that is not in the list does not compile. A speech server and the player name a voice too, so aula-contract has the form of a voice and the languages. The program that needs a voice reports a wrong one, so this crate has no error text. The table has no model: a server that only shows the name of a voice then does not get the code that speaks. Only its test loads the files in the real engine (aula-voice-tts), because a wrong file has a correct hash too.",
+    imports: ["crates/aula-cdn", "crates/aula-contract"],
     tests: ["crates/aula-voice-tts"],
   },
   "crates/cached-dag": {

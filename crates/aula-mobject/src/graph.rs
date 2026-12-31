@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use crate::geometry::{P, Vec2Ext};
+use crate::limits::Count;
 use crate::random::Random;
 
 /// A layout by name.
@@ -51,7 +52,7 @@ pub struct LayoutOptions {
     /// `Tree`: the root.
     pub root: Option<usize>,
     /// `Spring`: the number of steps.
-    pub iterations: usize,
+    pub iterations: Count,
 }
 
 /// The places of a layout, and the order in which they were first set.
@@ -194,13 +195,14 @@ fn distances(n: usize, edges: &[(usize, usize)]) -> Vec<Vec<f64>> {
 }
 
 /// Fruchterman-Reingold, as networkx's `spring_layout`, from a circle.
-fn spring(n: usize, edges: &[(usize, usize)], scale: f64, iterations: usize) -> Placed {
+fn spring(n: usize, edges: &[(usize, usize)], scale: f64, iterations: Count) -> Placed {
     if n <= 1 {
         return circular(n, scale);
     }
     let mut pos: Vec<P> = (0..n).map(|i| on_circle(i, n, 0.5, 0.5)).collect();
     let k = (1.0 / n as f64).sqrt();
     let mut t = 0.1;
+    let iterations = iterations.get();
     let dt = t / (iterations as f64 + 1.0);
     for _ in 0..iterations {
         let mut disp = vec![[0.0, 0.0]; n];
@@ -508,7 +510,7 @@ mod tests {
             vertex_spacing: None,
             partitions: vec![],
             root: None,
-            iterations: 50,
+            iterations: Count::fixed::<50>(),
         }
     }
 

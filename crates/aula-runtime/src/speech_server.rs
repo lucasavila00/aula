@@ -15,6 +15,7 @@ use tokio::time::sleep;
 use url::{Position, Url};
 
 use crate::chapters::Failed;
+use crate::command::Command;
 use crate::host::Failure;
 use crate::network::{Client, Request, Response};
 use crate::outside::First;
@@ -126,8 +127,14 @@ fn gone(message: String) -> Diagnostic {
 }
 
 impl SpeechServer {
+    /// The server of `--speech-server` of `command`, for the run of `first`.
+    pub async fn of(command: &Command, first: &First) -> Result<Option<Arc<Self>>, Failed> {
+        let Some(url) = &command.speech_server else { return Ok(None) };
+        Ok(Some(Arc::new(Self::new(url, first).await?)))
+    }
+
     /// The server at `url`, for the run of `first`.
-    pub async fn new(url: &str, first: &First) -> Result<Self, Failed> {
+    async fn new(url: &str, first: &First) -> Result<Self, Failed> {
         let wrong = || {
             Diagnostic::error("--speech-server is not a URL")
                 .code(BROKEN)

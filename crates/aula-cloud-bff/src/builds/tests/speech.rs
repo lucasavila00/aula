@@ -553,7 +553,7 @@ async fn an_install_moves_from_one_speech_server_to_another() {
     install.fakes.files.insert("more.txt".to_owned(), String::new());
     let old = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(old).await;
-    let says = format!("voice {VOICE}, but the speech server does not have it");
+    let says = format!("this aula-cloud install does not have the voice \"{VOICE}\"");
     assert!(state == "Failed" && error.contains(&says), "{state} {error}");
     install.narrator(MAX);
     let new = install.build(&install.push().await, 1).await;
@@ -653,7 +653,7 @@ async fn a_speech_server_that_stops_keeps_its_last_list() {
     gives(None);
     assert_eq!(list().await.text(), good.text());
     asked();
-    let changed = "the speech server \"beta\" now has another version of the voice beta/max, or does not have it: build again";
+    let changed = "the speech server \"beta\" now has another version of the voice beta/max, or does not have it: run the build or the command again";
     let other = Some(support::voices()).map(|mut voices| {
         voices.voices[0].voice.id = "beta/other".to_owned();
         voices

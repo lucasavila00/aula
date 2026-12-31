@@ -1423,6 +1423,7 @@ mod tests {
     use std::rc::Rc;
 
     use aula_mobject::anim::Stage;
+    use aula_mobject::limits::Count;
     use aula_mobject::shapes::rectangle;
     use aula_mobject::{Color, Mob};
     use aula_stage::FrameSink;
@@ -2048,7 +2049,7 @@ mod tests {
             }),
             Box::new(move |c| {
                 let from = painted(
-                    star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                    star(Count::fixed::<5>(), 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
                     "#FF0000",
                     "#00FF00",
                 );
@@ -2111,8 +2112,10 @@ mod tests {
         };
         let scenes: [Box<dyn Fn(&mut aula_stage::Chapter)>; 6] = [
             Box::new(move |c| {
-                let s = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap())
-                    .shift([1.0, 0.0]);
+                let s = painted(
+                    star(Count::fixed::<5>(), 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                )
+                .shift([1.0, 0.0]);
                 c.add(&s);
                 play(c, rotate(&s, 2.0, [0.5, 0.5]), 1.5);
             }),
@@ -2141,7 +2144,9 @@ mod tests {
                 play(c, succession(vec![transform(&m, &a), transform(&m, &b)]), 2.0);
             }),
             Box::new(move |c| {
-                let m = painted(star(6, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
+                let m = painted(
+                    star(Count::fixed::<6>(), 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                );
                 play(c, fade_in(&m).shift([0.0, 1.0]), 1.0);
                 play(c, fade_out(&m), 1.0);
             }),
@@ -2187,7 +2192,7 @@ mod tests {
         let row = move |n: usize| {
             Mob::group((0..n).map(|k| {
                 let m = if k % 2 == 0 {
-                    star(5, 0.4, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap()
+                    star(Count::fixed::<5>(), 0.4, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap()
                 } else {
                     circle(0.3)
                 };
@@ -2217,7 +2222,9 @@ mod tests {
                 play(c, draw_border_then_fill(&g, Some(4.0), Some(Color::hex("#FF0000"))), 2.0);
             }),
             Box::new(move |c| {
-                let m = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap());
+                let m = painted(
+                    star(Count::fixed::<5>(), 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                );
                 c.add(&m);
                 let o = CircumscribeOpts {
                     shape: Frame::Circle,
@@ -2231,7 +2238,19 @@ mod tests {
                 play(c, circumscribe(&m, o), 1.5);
             }),
             Box::new(move |c| {
-                play(c, flash([1.0, 1.0], 0.3, 12, 0.5, 3.0, Color::hex("#FFFFFF"), 1.0), 1.0);
+                play(
+                    c,
+                    flash(
+                        [1.0, 1.0],
+                        0.3,
+                        Count::fixed::<12>(),
+                        0.5,
+                        3.0,
+                        Color::hex("#FFFFFF"),
+                        1.0,
+                    ),
+                    1.0,
+                );
             }),
         ];
         for (n, moves) in scenes.iter().enumerate() {
@@ -2380,7 +2399,7 @@ mod tests {
     fn a_shape_whose_points_change_changes_in_one_step() {
         use aula_mobject::shapes::star;
         let (mut few, mut kept) = followed(aula_mobject::rate::Named::Smooth, 1.0, |at| {
-            let corners = if at[0] < 1.5 { 5 } else { 6 };
+            let corners = if at[0] < 1.5 { Count::fixed::<5>() } else { Count::fixed::<6>() };
             let star = star(corners, 0.5, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap();
             star.set_fill(Color::hex("#FF0000"), 1.0).move_to([at[0], at[1] + 1.0])
         });
@@ -2403,8 +2422,10 @@ mod tests {
             Box::new(move |c| {
                 let m = painted(rectangle(1.0, 2.0));
                 c.add(&m);
-                let to = painted(star(5, 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap())
-                    .shift([1.0, 0.0]);
+                let to = painted(
+                    star(Count::fixed::<5>(), 1.0, None, 2.0, std::f64::consts::FRAC_PI_2).unwrap(),
+                )
+                .shift([1.0, 0.0]);
                 let anims = vec![transform(&m, &to), rotate(&m, 1.0, [0.0, 0.0])];
                 c.play(&here(), aula_stage::Play { anims, run_time: Some(1.0) }).unwrap();
             }),

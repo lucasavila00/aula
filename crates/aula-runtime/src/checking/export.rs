@@ -9,6 +9,7 @@ use aula_diagnostic::Diagnostic;
 
 use super::running::NotSaved;
 use super::saving::Folder;
+use super::voices::{of_option, problems};
 use super::{Checking, Selected, say, text_of};
 use crate::Files;
 use crate::chapters::Failed;
@@ -65,13 +66,13 @@ impl Checking {
     ) -> Result<(), Failed> {
         // The errors of its themes are findings of the check.
         let Some(video) = selected.videos.first_mut() else { return Ok(()) };
-        if let Some(asked) = command.narrators.first() {
-            let language = self.project.declared.json.language;
-            if let Some(mut problem) = aula_voices::voice_problem(asked, language) {
-                problem.message = format!("--narrator: {}", problem.message);
-                return Err(problem.into());
-            }
-            video.narrator.clone_from(asked);
+        let given = of_option(command);
+        let wrong = problems(&given, self.project.declared.json.language);
+        if !wrong.is_empty() {
+            return Err(Failed::Problems(wrong));
+        }
+        if let Some(asked) = given.first() {
+            video.narrator.clone_from(&asked.id);
         }
         video.prebuilt_voices = None;
         Ok(())

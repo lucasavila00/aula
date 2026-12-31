@@ -1112,7 +1112,7 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
         ).status,
       ).toBe(404);
       expect(await draftOf("finance", "other-language")).toMatch(
-        /theme\.narration\.prebuiltVoices: "aula\/dora-pt" cannot speak a en video\s+fix: give a voice of en, for example aula\/george/,
+        /theme\.narration\.prebuiltVoices: "aula\/dora-pt" speaks pt-BR, and the project is in en\s+fix: give a voice that speaks en: aula\/george/,
       );
       const mute = await draftOf("finance", "mute");
       expect(mute).toMatch(/\) at build[:\n]/);

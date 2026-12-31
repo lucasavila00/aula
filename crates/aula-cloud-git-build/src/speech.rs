@@ -301,7 +301,7 @@ impl Speech {
         let is_same = |one: &ServerVoice| one.voice.id == voice && one.voice.version == version;
         let changed = || {
             format!(
-                "the speech server \"{}\" now has another version of the voice {voice}, or does not have it: build again",
+                "the speech server \"{}\" now has another version of the voice {voice}, or does not have it: run the build or the command again",
                 server.name
             )
         };

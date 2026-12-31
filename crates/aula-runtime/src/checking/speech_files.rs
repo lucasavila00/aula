@@ -19,19 +19,17 @@ use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE};
-use aula_voices::{
-    default_voice, language_of, language_of_locale, needs_speech_server, no_such_voice, not_live,
-    voice_problem, voice_problems,
-};
+use aula_voices::{default_voice, language_of_locale, own_voices};
 use futures_util::future::join_all;
 
 use super::running::Progress;
 use super::saving::StoredVoice;
 use super::speaking::Speaker;
+use super::voices::{Asked, narrator, of_option, voices_of};
 use super::{Checking, problems, say, text_of};
 use crate::Files;
 use crate::chapters::{Failed, ScriptRead, Steps, script_of};
-use crate::command::Command;
+use crate::command::{Command, CommandName};
 use crate::host::{Failure, look};
 use crate::nodes::{Place, guarded};
 use crate::outside::{First, on_thread};
@@ -54,6 +52,19 @@ struct Voices {
     server: Option<Arc<SpeechServer>>,
 }
 
+impl Voices {
+    /// The voices `asked` of `aula speak`, in this order. The others are as for `voices_of`.
+    async fn new(
+        asked: &[Asked],
+        language: Option<NarrationLanguage>,
+        server: Option<Arc<SpeechServer>>,
+    ) -> Result<Self, Failed> {
+        let mut all = voices_of(asked, language, server.as_ref(), CommandName::Speak).await?;
+        all.sort_by_key(|voice| asked.iter().position(|one| one.id == voice.voice.id));
+        Ok(Self { all, server })
+    }
+}
+
 /// The files of a command.
 struct Sounds {
     /// Their folder.
@@ -70,12 +81,6 @@ fn end_of(errors: Vec<Diagnostic>) -> Result<CheckEnd, Failed> {
     if errors.is_empty() { Ok(CheckEnd::done(vec![])) } else { Err(Failed::Problems(errors)) }
 }
 
-/// The voices of `--narrator`, each one time.
-fn given_voices(command: &Command) -> Vec<String> {
-    let mut seen = HashSet::new();
-    command.narrators.iter().filter(|id| seen.insert(*id)).cloned().collect()
-}
-
 /// The name of the file of a sentence at `place`: `L0131`, or `other` with no place. `used` has the names of the ones before,
 /// and the next sentence of a line gets `-2`.
 fn file_name(place: Option<&Location>, other: &str, used: &mut HashSet<String>) -> String {
@@ -87,34 +92,6 @@ fn file_name(place: Option<&Location>, other: &str, used: &mut HashSet<String>) 
 }
 
 impl Speaker {
-    /// The voices `ids`. Each one can speak here: `aula` has it, or the speech server of `command`.
-    async fn voices_of(&self, command: &Command, ids: &[String]) -> Result<Voices, Failed> {
-        let tag = self.language.tag();
-        for id in ids {
-            if let Some(mut problem) = voice_problem(id, self.language) {
-                problem.message = format!("--narrator: {}", problem.message);
-                return Err(problem.into());
-            }
-        }
-        let server = self.server(command).await?;
-        let own = default_voice(self.language);
-        let more = format!(", or give --narrator {own} to use the voice of aula");
-        if server.is_none()
-            && let Some(problem) = not_live(ids, &more)
-        {
-            return Err(problem.into());
-        }
-        let known = self.voices(ids, server.as_ref()).await?;
-        let voice = |id: &String| {
-            let voice = known.iter().find(|one| one.voice.id == *id).cloned();
-            voice.ok_or_else(|| {
-                let message = format!("the speech server has no voice {id} that speaks {tag}");
-                Failed::from(no_such_voice(message, &known))
-            })
-        };
-        Ok(Voices { all: ids.iter().map(voice).collect::<Result<_, _>>()?, server })
-    }
-
     /// Speaks each line of `sounds` in each voice, then writes the files and their page into `files`. An error of a voice stops
     /// no other voice, and the sentences that are spoken get their files.
     async fn write(
@@ -255,16 +232,12 @@ impl Checking {
         let (out, given) =
             command.positional.split_first().map_or(("", &[][..]), |(out, given)| (out, given));
         let RunPlan { targets, chapters } = run_targets(video.count(), given)?;
-        let mut voices = given_voices(command);
-        if voices.is_empty() {
-            let wrong = voice_problems(&listed.narrator, None, self.speaker.language, &video.place);
-            if !wrong.is_empty() {
-                let named = wrong.into_iter().map(|one| self.project.named(one));
-                return Err(Failed::Problems(named.collect()));
-            }
-            voices.push(listed.narrator.clone());
+        let mut asked = of_option(command);
+        if asked.is_empty() {
+            asked.push(narrator(listed, &self.place_of(listed)?));
         }
-        let voices = self.speaker.voices_of(command, &voices).await?;
+        let server = SpeechServer::of(command, &self.first).await?;
+        let voices = Voices::new(&asked, Some(self.speaker.language), server).await?;
         let loaded = self.load_one(&selected, chapters.clone()).await?;
         let count = loaded.last_chapter();
         let chapters = chapters.unwrap_or_else(|| (0..=count).collect());
@@ -300,42 +273,22 @@ impl Checking {
     }
 }
 
-/// The language of `ids`, the voices of a phrase. The first one gives it when the others have it too.
-async fn language_of_voices(
-    command: &Command,
-    ids: &[String],
-    first: &First,
-) -> Result<NarrationLanguage, Failed> {
-    let listed = match &command.speech_server {
-        Some(url) if needs_speech_server(ids) => {
-            SpeechServer::new(url, first).await?.voices().await?
-        }
-        _ => vec![],
-    };
+/// The language of `voices`, those of a phrase. The first one gives it when the others have it too.
+fn language_of(voices: &[ServerVoice]) -> Result<NarrationLanguage, Diagnostic> {
     let mut languages = Vec::new();
-    for id in ids {
-        let voice = listed.iter().find(|one| one.voice.id == *id);
-        let language = match (language_of(id), voice) {
-            (Some(language), _) => language,
-            (None, Some(voice)) => {
-                let locale = &voice.voice.locale;
-                language_of_locale(locale).ok_or_else(|| {
-                    let message = format!(
-                        "--narrator: \"{id}\" speaks {locale}, and aula has no narration in it"
-                    );
-                    Diagnostic::error(message)
-                        .code("voice-language")
-                        .hint("give a voice of en, pt-BR or es")
-                })?
-            }
-            // `voices_of` gives its error.
-            (None, None) => continue,
-        };
-        languages.push((id, language));
+    for ServerVoice { voice, .. } in voices {
+        let language = language_of_locale(&voice.locale).ok_or_else(|| {
+            let message = format!(
+                "--narrator: \"{}\" speaks {}, and aula has no narration in it",
+                voice.id, voice.locale
+            );
+            Diagnostic::error(message)
+                .code("voice-language")
+                .hint("give a voice of en, pt-BR or es")
+        })?;
+        languages.push((&voice.id, language));
     }
-    let Some((one, language)) = languages.first().copied() else {
-        return Ok(NarrationLanguage::En);
-    };
+    let (one, language) = *languages.first().expect("a phrase has a voice");
     if let Some((other, second)) = languages.iter().find(|(_, other)| *other != language) {
         let message = format!(
             "--text is one phrase in one language, but {one} speaks {} and {other} speaks {}",
@@ -343,9 +296,9 @@ async fn language_of_voices(
             second.tag()
         );
         let error = Diagnostic::error(message).code("voice-language");
-        return Err(error
-            .hint("run aula speak one time for each language, each with its own --text")
-            .into());
+        return Err(
+            error.hint("run aula speak one time for each language, each with its own --text")
+        );
     }
     Ok(language)
 }
@@ -364,11 +317,15 @@ pub(super) fn of_phrase(
     let out = resolve(cwd, out).into();
     let (command, phrase) = (command.clone(), phrase.to_owned());
     let work = async move || {
-        let mut ids = given_voices(&command);
-        if ids.is_empty() {
-            ids.push(default_voice(NarrationLanguage::En).to_owned());
-        }
-        let language = language_of_voices(&command, &ids, &first).await?;
+        let asked = of_option(&command);
+        let voices = if asked.is_empty() {
+            let own =
+                own_voices().filter(|one| one.voice.id == default_voice(NarrationLanguage::En));
+            Voices { all: own.collect(), server: None }
+        } else {
+            Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
+        };
+        let language = language_of(&voices.all)?;
         let sentences =
             sentences_of(&phrase, &[], FrontEnd::of(language)).map_err(|mut problem| {
                 problem.message = format!("--text: {}", problem.message);
@@ -384,7 +341,6 @@ pub(super) fn of_phrase(
             Ok::<_, Failure>(Speaker::new(state, narrator, language))
         });
         let speaker = speaker.await?;
-        let voices = speaker.voices_of(&command, &ids).await?;
         let sounds = Sounds { out, title: "Speech".to_owned(), lines };
         let (lines, errors) = speaker.write(sounds, voices, &*files, &page).await?;
         first.ask(move |scope| say(State::of(scope), vec![], &text_of(&lines), false)).await?;

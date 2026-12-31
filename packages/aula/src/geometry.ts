@@ -494,7 +494,7 @@ export type ArcOptions = TipableOptions & {
 /** An arc of `radius` about `arcCenter`, counter-clockwise from `startAngle` by `angle`. */
 export function Arc(opts: ArcOptions = {}): ArcMobject {
   const { radius, startAngle, angle, numComponents, arcCenter, ...rest } = opts;
-  const m = new ArcMobject(engine().arc(radius, startAngle, angle, Math.max(2, Math.round(numComponents ?? 9))));
+  const m = new ArcMobject(engine().arc(radius, startAngle, angle, numComponents));
   m.angle = angle ?? TAU / 4;
   return tipable(m.shift(arcCenter ?? ORIGIN), rest);
 }
@@ -509,7 +509,7 @@ export type ArcBetweenPointsOptions = Omit<ArcOptions, "startAngle" | "arcCenter
 export function ArcBetweenPoints(start: Point, end: Point, opts: ArcBetweenPointsOptions = {}): ArcMobject {
   const { radius, ...rest } = opts;
   const angle = opts.angle ?? TAU / 4;
-  const numComponents = Math.max(2, Math.round(opts.numComponents ?? 9));
+  const numComponents = opts.numComponents ?? 9;
   const shape = engine().arcBetweenPoints(start, end, radius, angle, numComponents);
   const arc = tipable(new ArcMobject(shape.mobject), rest);
   arc.angle = shape.angle;
@@ -735,7 +735,7 @@ export function TangentialArc(
 ): ArcMobject {
   const { corner, ...rest } = opts;
   const cornerPoint: Point | null | undefined = corner == null ? undefined : [corner[0], corner[1]];
-  const numComponents = Math.max(2, Math.round(opts.numComponents ?? 9));
+  const numComponents = opts.numComponents ?? 9;
   const shape = engine().tangentialArc(raw(line1), raw(line2), radius, cornerPoint, numComponents);
   const arc = tipable(new ArcMobject(shape.mobject), rest);
   arc.angle = shape.angle;
@@ -836,7 +836,12 @@ export function DashedLine(
   const line = engine().line(s, e, buff, pathArc);
   const length = norm(sub(e, s));
   const ratio = dashedRatio ?? 0.5;
-  const n = Math.max(2, Math.ceil((length / (dashLength ?? 0.05)) * ratio));
+  const n = engine().count(
+    "DashedLine",
+    "the number of dashes (length / dashLength * dashedRatio)",
+    Math.max(2, Math.ceil((length / (dashLength ?? 0.05)) * ratio)),
+    2,
+  );
   const m = new DashedLineMobject(engine().dashed(line, n, dashedRatio, 0, true));
   return tipable(m, rest);
 }
@@ -1175,9 +1180,7 @@ export class PolygramMobject extends Mobject {
     const { radius, evenlyDistributeAnchors, componentsPerRoundedCorner } = opts;
     if (radius === 0) return this;
     const radii = radius == null ? undefined : Float64Array.from(typeof radius === "number" ? [radius] : [...radius]);
-    const components =
-      componentsPerRoundedCorner == null ? undefined : Math.max(2, Math.round(componentsPerRoundedCorner));
-    engine().roundCorners(raw(this), radii, evenlyDistributeAnchors, components);
+    engine().roundCorners(raw(this), radii, evenlyDistributeAnchors, componentsPerRoundedCorner);
     return this;
   }
 }
@@ -1644,7 +1647,10 @@ export type ParametricFunctionOptions = StyleOptions & {
   useSmoothing?: boolean | null | undefined;
 };
 
+/** The curve of `f` over `range`, the argument `param` of `call`. */
 function samplePaths(
+  call: string,
+  param: string,
   f: (t: number) => Point,
   range: TRange,
   o: {
@@ -1664,10 +1670,8 @@ function samplePaths(
   const lines: Point[][] = [];
   for (let i = 0; i + 1 < edges.length; i += 2) {
     const [t1, t2] = [edges[i] ?? min, edges[i + 1] ?? max];
-    const ts: number[] = [];
-    for (let t = t1; t < t2; t += step) ts.push(scale(t));
-    ts.push(scale(t2));
-    lines.push(ts.map(f));
+    const ts = [...engine().arange(call, param, t1, t2, step), t2];
+    lines.push(ts.map((t) => f(scale(t))));
   }
   return useSmoothing ? smoothPaths(lines) : lines.flatMap(corners);
 }
@@ -1681,7 +1685,7 @@ export function ParametricFunction(
   const tRange = tRangeValue ?? [0, 1];
   const m = new ParametricFunctionMobject(
     pathNode(
-      samplePaths(fn, tRange, {
+      samplePaths("ParametricFunction", "tRange", fn, tRange, {
         ...(scaling == null ? {} : { scaling }),
         ...(dt == null ? {} : { dt }),
         ...(discontinuities == null ? {} : { discontinuities }),
@@ -1721,7 +1725,7 @@ export function FunctionGraph(
   const f = (x: number): Point => [x, fn(x)];
   const m = new FunctionGraphMobject(
     pathNode(
-      samplePaths(f, xRange, {
+      samplePaths("FunctionGraph", "xRange", f, xRange, {
         ...(scaling == null ? {} : { scaling }),
         ...(dt == null ? {} : { dt }),
         ...(discontinuities == null ? {} : { discontinuities }),

@@ -829,7 +829,7 @@ async fn a_build_says_who_corrects_an_error_of_a_voice() {
     install.narrator("acme/nobody");
     let id = install.build(&install.push().await, 1).await;
     let (state, error) = install.ended(id).await;
-    let says = "voice acme/nobody, but the speech server does not have it";
+    let says = r#"this aula-cloud install does not have the voice "acme/nobody""#;
     assert!(state == "Failed" && error.contains(says), "{state} {error}");
     assert!(!asked());
 
@@ -1030,7 +1030,8 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable(&install).await, json!([failed, id]));
     let report = install.report(id).await.unwrap();
     let error = report.errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n");
-    let expected = r#"theme.narration.narrator: "aula/dora-pt" cannot speak a en video"#;
+    let expected =
+        r#"theme.narration.narrator: "aula/dora-pt" speaks pt-BR, and the project is in en"#;
     assert!(error.contains(expected), "{error}");
 
     // The server stops in the middle of the build, a second time: a lost build then gets no next build.

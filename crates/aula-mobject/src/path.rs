@@ -5,6 +5,7 @@
 //! so that `Path::set_between` can morph one into the other (Manim's `align_points`).
 
 use crate::geometry::{P, Vec2Ext, choose, lerp_point, rotate_vector_about};
+use crate::limits::{Count, place};
 
 /// One connected run of cubic curves.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -91,14 +92,18 @@ pub fn curve_partial(curve: &[P], t0: f64, t1: f64) -> Vec<P> {
 /// The curves split into `n` curves (Manim `bezier_remap`): curve `i` is cut into as many
 /// equal pieces of its parameter as there are `k < n` with `k * count / n == i`, so the
 /// earlier curves get more. The curves are of any degree.
-pub fn remap(curves: &[Vec<P>], n: usize) -> Vec<Vec<P>> {
+pub fn remap(curves: &[Vec<P>], n: Count) -> Vec<Vec<P>> {
+    split(curves, n.get())
+}
+
+fn split(curves: &[Vec<P>], n: usize) -> Vec<Vec<P>> {
     let count = curves.len();
     if count == 0 {
         return vec![];
     }
     let mut factors = vec![0usize; count];
     for i in 0..n {
-        factors[i * count / n] += 1;
+        factors[place(i, count, n)] += 1;
     }
     curves
         .iter()
@@ -238,7 +243,7 @@ impl Subpath {
         }
         let flat: Vec<P> =
             if current == 0 { vec![self.start] } else { self.tuples().flatten().collect() };
-        let grown = insert_n_curves(&flat, count - current);
+        let grown = with_more_curves(&flat, count - current);
         self.start = grown[0];
         self.curves = grown.as_chunks::<4>().0.iter().map(|c| [c[1], c[2], c[3]]).collect();
     }
@@ -248,7 +253,12 @@ impl Subpath {
 /// is cut into equal pieces, the earlier curves into more. Four points for each curve.
 /// With no curves and a start point, the result is `n` point curves. With `n == 0`, the
 /// points stay the same.
-pub fn insert_n_curves(points: &[P], n: usize) -> Vec<P> {
+pub fn insert_n_curves(points: &[P], n: Count) -> Vec<P> {
+    with_more_curves(points, n.get())
+}
+
+/// [`insert_n_curves`] for a number that the engine found itself.
+pub(crate) fn with_more_curves(points: &[P], n: usize) -> Vec<P> {
     if n == 0 {
         return points.to_vec();
     }
@@ -258,7 +268,7 @@ pub fn insert_n_curves(points: &[P], n: usize) -> Vec<P> {
         return vec![p; 4 * n];
     }
     let curves: Vec<Vec<P>> = cubics(points).map(|c| c.to_vec()).collect();
-    remap(&curves, count + n).concat()
+    split(&curves, count + n).concat()
 }
 
 impl Path {
@@ -611,12 +621,12 @@ mod tests {
     fn insert_n_curves_splits_evenly() {
         let line = Path::polyline(&[[0.0, 0.0], [1.0, 0.0]], false);
         let flat: Vec<P> = line.tuples().into_iter().flatten().collect();
-        let grown = insert_n_curves(&flat, 2);
+        let grown = with_more_curves(&flat, 2);
         assert_eq!(grown.len(), 12);
         assert_eq!(grown[0], [0.0, 0.0]);
         assert_eq!(grown[11], [1.0, 0.0]);
-        assert_eq!(insert_n_curves(&flat, 0), flat);
-        assert_eq!(insert_n_curves(&[[2.0, 3.0]], 2).len(), 8);
+        assert_eq!(with_more_curves(&flat, 0), flat);
+        assert_eq!(with_more_curves(&[[2.0, 3.0]], 2).len(), 8);
     }
 
     #[test]
@@ -671,7 +681,7 @@ mod tests {
     fn remap_gives_the_earlier_curves_more() {
         let a = vec![[0.0, 0.0], [1.0, 0.0]];
         let b = vec![[1.0, 0.0], [1.0, 1.0]];
-        let out = remap(&[a, b], 3);
+        let out = split(&[a, b], 3);
         assert_eq!(
             out,
             [

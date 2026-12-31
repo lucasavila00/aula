@@ -12,6 +12,7 @@ mod running;
 mod saving;
 mod speaking;
 mod speech_files;
+mod voices;
 
 pub use self::mixing::{ChapterToMix, FinalSound, bed_of, mix_memory, music_error};
 pub use self::saving::{ChapterToSave, SAVE_MEMORY, SavedChapter, StoredVoice};
@@ -35,7 +36,7 @@ use aula_check::types::{
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_contract::{SiteSettings, SnapshotVideo};
-use aula_diagnostic::{Diagnostic, report};
+use aula_diagnostic::{Diagnostic, Location, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
 use aula_timing::timeline::Clip;
@@ -268,6 +269,15 @@ impl Checking {
         Ok(Selected { local_ids, videos, failed })
     }
 
+    /// The place of the video `listed` in `aula.json`, with the name of the file.
+    fn place_of(&self, listed: &ListedVideo) -> Result<Location, Failed> {
+        let mut place = self.project.video(&listed.local_id)?.place.clone();
+        if let Some(name) = self.project.name(&place.file) {
+            place.file = name;
+        }
+        Ok(place)
+    }
+
     /// Loads the videos of `selected` whose themes load, with only `chapters` when it has some, and checks their voices.
     async fn load(
         &self,
@@ -280,11 +290,8 @@ impl Checking {
         let language = self.project.declared.json.language;
         let checked = |(listed, loaded): (&ListedVideo, Either<_, LoadedVideo>)| {
             let mut loaded = loaded.result()?;
-            let ListedVideo { local_id, narrator, prebuilt_voices } = listed;
-            let place = &self.project.video(local_id).map_err(problems)?.place;
-            let voices =
-                aula_voices::voice_problems(narrator, prebuilt_voices.as_deref(), language, place);
-            loaded.findings.splice(0..0, voices.into_iter().map(|one| self.project.named(one)));
+            let place = self.place_of(listed).map_err(problems)?;
+            loaded.findings.splice(0..0, voices::problems_of_video(listed, language, &place));
             Ok(loaded)
         };
         Ok(selected.videos.iter().zip(videos).map(checked).collect())

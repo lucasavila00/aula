@@ -61,7 +61,7 @@ These are errors of the check:
 | Result | Exit code | `<out>/build.json` |
 | --- | --- | --- |
 | The videos are saved. | `0` | `result: "built"` |
-| The author can fix it: the check found errors, a voice is not there, or the speech server refused a sentence. | `0` | `result: "failed"`, with the errors |
+| The author can fix it: the check found errors, a voice is not there or speaks another language, or the speech server refused a sentence. | `0` | `result: "failed"`, with the errors |
 | The person who runs the install can fix it: the speech server does not work. | `0` | `result: "stopped"`, with the errors |
 | The save failed, a defect of aula, or a wrong argument | Not `0` | Do not read it. The last lines of stderr say why. |
 
