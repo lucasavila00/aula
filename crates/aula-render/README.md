@@ -8,8 +8,7 @@ The renderer of aula: it paints the frames of a scene. `aula-scene` gives the co
 light), and vello_cpu paints them on the processor. It knows the words of a picture (frame, pixel, outline) and those of a
 video (scene, caption, clip, still, contact sheet, safe area).
 
-It is one crate because all of it paints with vello_cpu. The commands of a frame are in another crate, so they do not need
-vello_cpu.
+It is one crate because all of it needs vello_cpu, and the commands of a frame do not.
 
 ## What it refuses
 

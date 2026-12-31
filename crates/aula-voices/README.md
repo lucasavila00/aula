@@ -9,7 +9,8 @@ also has the file of the model that reads the text of each language. A voice tha
 ([the contract](../../docs/contracts/speech-server.md)), and only that server has the list of its voices. This crate reads
 such a list. It knows the words of the narration of a video: voice, language, locale, speech server.
 
-It is one crate because the name of a voice, its version and its weight file change together. It has no code that speaks.
+It is one crate because the facts of a voice (its name, its version, its weight file) are in one table. It has no code that
+speaks.
 
 ## What it refuses
 
