@@ -211,8 +211,8 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
           actions.open(card.page);
           return;
         }
-        // Only the full player says its view and opens the next video.
-        if (message.type === "aula-view" || message.type === "aula-next") return;
+        // Only the full player says its view and opens another video.
+        if (message.type === "aula-view" || message.type === "aula-video") return;
         const paragraph = paragraphAt(message.at);
         if (paragraph == null) return;
         if (message.type === "aula-paused") actions.tell(pauseLine(card, { paragraph, narrator }));

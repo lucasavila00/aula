@@ -498,7 +498,7 @@ async fn a_stranger_opens_one_video_with_its_key_and_nothing_else() {
     let frame = format!("http://app.test/acme/v/{link_id}/{main}/bonds/");
     assert_eq!((&props["head"]["title"], &props["frame"]), (&json!("Bonds"), &json!(frame)));
     assert_eq!((&props["bar"]["user"], &props["bar"]["signIn"]), (&json!(null), &json!("/login")));
-    assert_eq!((&props["bar"]["up"], &props["after"]), (&json!(null), &json!(null)));
+    assert_eq!((&props["bar"]["up"], &props["playlist"]), (&json!(null), &json!(null)));
     assert_eq!(install.page_of("none", &link).await, ("Watch".to_owned(), props));
     // The preview of the link reads the HTML.
     let html = install.read(&link).await;
@@ -824,14 +824,17 @@ async fn each_link_opens_for_who_the_contract_says() {
             assert_eq!(component, "Video", "{visibility}");
             assert_eq!(props["issues"][0]["text"], "Too fast.", "{visibility}");
             assert_eq!(props["bar"]["up"]["project"], "finance", "{visibility}");
-            assert_eq!(props["after"]["next"]["title"], "How loans work", "{visibility}");
+            assert_eq!(
+                props["playlist"]["after"]["next"]["title"], "How loans work",
+                "{visibility}"
+            );
             assert_eq!(props["share"]["link"], format!("http://app.test{video}"), "{visibility}");
         }
         if public {
             let (component, props) = install.page_of("none", &video).await;
             assert_eq!((&*component, &props["head"]["title"]), ("Watch", &json!("Bonds")));
             assert_eq!(props["bar"]["up"].is_null(), !listed, "{visibility}");
-            assert_eq!(props["after"].is_null(), !listed, "{visibility}");
+            assert_eq!(props["playlist"].is_null(), !listed, "{visibility}");
             let robots = install.read(&video).await;
             assert_eq!(robots.header("x-robots-tag").is_none(), listed, "{visibility}");
         } else {
@@ -961,12 +964,24 @@ async fn anyone_sees_the_published_videos_of_a_listed_project_and_nothing_else()
     let below = json!({ "project": "finance", "href": project, "level": null });
     assert_eq!(bar["up"].take(), below);
     bar["up"] = json!({ "project": null, "href": "/acme", "level": null });
-    let next = &props["after"]["next"];
+    let playlist = &props["playlist"];
+    let next = &playlist["after"]["next"];
     let link = format!("/acme/v/{other}");
-    let files = format!("http://app.test{link}/{}/loans/", finance.site);
-    assert_eq!((&next["link"], &next["files"]), (&json!(link), &json!(files)));
+    let site = format!("http://app.test{link}/{}/", finance.site);
+    let of_next = json!({
+        "localId": "loans", "title": "How loans work", "link": link,
+        "frame": format!("{site}loans/"), "still": format!("{site}{PICTURE}"),
+    });
+    assert_eq!((next, &playlist["videos"][1]), (&of_next, &of_next));
+    assert_eq!(playlist["videos"].as_array().unwrap().len(), 2);
+    let start = install.read(&format!("{link}/{}/loans/start.json", finance.site)).await;
+    let start: Value = serde_json::from_str(&start.body).unwrap();
+    assert_eq!(
+        (&start["files"], &start["player"]["of the player"]),
+        (&json!(site), &json!("loans"))
+    );
     let (_, last) = install.page_of("none", &link).await;
-    assert_eq!(last["after"], json!({ "type": "end", "playlist": "Money" }));
+    assert_eq!(last["playlist"]["after"], json!({ "type": "end", "playlist": "Money" }));
     let video = |site: &str, id: &str, title: &str, link_id: &str| {
         json!({
             "localId": id, "title": title, "chapters": 1, "seconds": 7.0,

@@ -167,7 +167,7 @@ A project is private, unlisted or public ([ADR 25](../adr/25-cloud-visibility.md
 
 | Link | A member of the organization | No sign-in, private | No sign-in, unlisted | No sign-in, public |
 | --- | --- | --- | --- | --- |
-| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and [what comes after the video](build-play.md#what-comes-after-a-video). A search engine can find it. |
+| `<org>/v/<link id>` | The page of the app: the player, the issues, and the project in the top bar | The sign-in | The title, the description and the player. Nothing of the project or of another video. | The same, with the project and [the playlist of the video](build-play.md#the-playlist-of-a-video). A search engine can find it. |
 | `<org>/embed/<link id>` | The same as with no sign-in | `404` | The player | The player |
 | `P` | The page of the app | The sign-in | The sign-in | The published videos |
 | Each other page of a project | The page of the app | The sign-in | The sign-in | The sign-in |
@@ -247,6 +247,7 @@ The access of a signed-in person stops when the person signs out in that browser
 | URL                                       | What it gives                                                                                         | Who can open it                     |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `<org>/s/<site>/<video>/`, and `article/` and `slides/` in it | The page of the video, with the full player. The server writes it.             | A member of the organization.              |
+| `<org>/s/<site>/<video>/start.json` | [The start of the player](build-play.md#the-start-of-the-player) with this video. | A member of the organization. |
 | `<org>/s/<site>/<video>/<name>`      | A [file](build-play.md#the-files-of-a-build) of this video.                                                   | A member of the organization.              |
 | `<org>/card/<token>/s/<site>/<video>/<name>` | The same files for the card of `watch`, with no page. No cookie is sent or needed.               | Anyone with the token, while the MCP client is signed in. |
 | `<org>/v/<link id>/<site>/<path>`        | The page and the files of the video of the link, for the pages `<org>/v/<link id>` and `<org>/embed/<link id>`. | Anyone with the link.             |
@@ -284,6 +285,7 @@ A link id opens only these paths of a site. The site is the one of a published v
 | Path | What it gives |
 | --- | --- |
 | `<video>/`, `<video>/article/`, `<video>/slides/` | The page of the video |
+| `<video>/start.json` | [The start of the player](build-play.md#the-start-of-the-player) with this video |
 | `<name>` | The times, the saved scenes with their pictures, the clips, the sounds and the thumbnail of this video |
 
 ## The link of an MP4 file

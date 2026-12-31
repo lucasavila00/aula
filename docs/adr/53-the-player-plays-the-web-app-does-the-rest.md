@@ -5,7 +5,7 @@ In aula-cloud, the player is in a frame of the web app.
 | The feature needs | It is in | Examples |
 | --- | --- | --- |
 | Only the video | The player | The captions, the narrator, the transcript, the slides |
-| A person, a project, another video or the server | The web app | The issues, the comments, the playlists, the publish |
+| A person, a project, another video or the server | The web app | The issues, the comments, the pages of the playlists, the publish |
 
 When a feature of the web app needs the player, the two send [messages](../contracts/build-play.md#the-messages-of-a-player-in-a-frame):
 
@@ -14,7 +14,7 @@ When a feature of the web app needs the player, the two send [messages](../contr
 
 A button is in the player only when a person needs it on the video, also in full screen, such as the button **New issue**. It sends an event, and the web app has the rest.
 
-The next video at the end is in the player for the same reason. The web app says which one it is. A click plays it in the open player, because a browser plays sound only in a document that a person clicked. The player then sends an event, and the web app [opens the page of that video around the same frame](../contracts/build-play.md#the-next-video-in-the-open-player).
+The playlist of the video and the next video at the end are in the player for the same reason. The web app says which videos these are. A click plays one in the open player, because a browser plays sound only in a document that a person clicked. The player then sends an event, and the web app [opens the page of that video around the same frame](../contracts/build-play.md#another-video-in-the-open-player).
 
 ## Why
 

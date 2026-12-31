@@ -3,11 +3,11 @@
 // viewer does: it moves the seek bar and clicks the buttons of the player. The player has no code
 // for the stories.
 
-import { type AfterVideo, MODE_FRAME, type NextVideo, type PlayerMessage, readStart, START_ID } from "aula-contract";
+import { type ListedVideo, MODE_FRAME, type PlayerMessage, type VideoPlaylist } from "aula-contract";
 
-import { sendAfter, sendTakes } from "aula-cloud-client/player-messages";
+import { sendPlaylist, sendTakes } from "aula-cloud-client/player-messages";
 import { SETTINGS } from "@beff/aula-player/settings";
-import { playerFile } from "./data.ts";
+import { playerFile, playlistWith } from "./data.ts";
 import type { Mode } from "./overview.tsx";
 import { NARRATOR } from "./paragraphs.ts";
 
@@ -77,24 +77,8 @@ async function openRows(page: Document, rows: readonly string[]): Promise<void> 
   }
 }
 
-/** The second video of the playlist as the next one: its page has what the player reads of it. */
-async function nextVideo(): Promise<NextVideo> {
-  const link = new URL("bank-reserves/index.html", SITE).href;
-  // A frame that runs no script: it only gives the document of the page.
-  const frame = document.createElement("iframe");
-  frame.setAttribute("sandbox", "allow-same-origin");
-  frame.hidden = true;
-  const { promise: loaded, resolve } = Promise.withResolvers<void>();
-  frame.addEventListener("load", () => resolve(), { once: true });
-  frame.src = link;
-  document.body.append(frame);
-  await loaded;
-  const start = readStart(frame.contentDocument?.getElementById(START_ID)?.textContent ?? "");
-  frame.remove();
-  if ("refused" in start) throw new Error(start.refused);
-  const { files, player } = start.value;
-  return { title: player.title, link, files, player };
-}
+/** The playlist of the video, as the page of aula-cloud gives it. A link opens the page of the player. */
+const PLAYLIST = playlistWith((localId) => playerFile(`site/${localId}/index.html`));
 
 /** Seeks to the end and plays it. */
 async function playEnd(page: Document): Promise<void> {
@@ -106,8 +90,8 @@ async function playEnd(page: Document): Promise<void> {
 interface MomentPage {
   readonly folder: string;
   readonly site?: string | null | undefined;
-  /** What comes after the video: the web app sends it when the frame loads. */
-  readonly after?: (() => Promise<AfterVideo<NextVideo>>) | null | undefined;
+  /** The playlist of the video: the web app sends it when the frame loads. */
+  readonly playlist?: VideoPlaylist<ListedVideo> | null | undefined;
   readonly show?: ((page: Document) => Promise<void>) | null | undefined;
 }
 
@@ -115,6 +99,7 @@ interface MomentPage {
  * paused at 0:00. */
 const inVideo = (show: (page: Document) => Promise<void>): MomentPage => ({
   folder: VIDEO,
+  playlist: PLAYLIST,
   show: async (page) => {
     await works(page, false);
     await show(page);
@@ -137,15 +122,12 @@ const MOMENTS = {
   }),
   voices: inVideo((page) => openRows(page, ["narrator"])),
   info: inVideo((page) => openRows(page, ["advanced", "info"])),
-  article: { folder: `${VIDEO}article/` },
-  slides: { folder: `${VIDEO}slides/` },
-  end: {
-    ...inVideo(playEnd),
-    after: async () => ({ type: "video", number: 2, next: await nextVideo() }),
-  },
+  article: { folder: `${VIDEO}article/`, playlist: PLAYLIST },
+  slides: { folder: `${VIDEO}slides/`, playlist: PLAYLIST },
+  end: inVideo(playEnd),
   endOfPlaylist: {
     ...inVideo(playEnd),
-    after: () => Promise.resolve({ type: "end", playlist: "How banks work" }),
+    playlist: { ...PLAYLIST, videos: [], after: { type: "end", playlist: PLAYLIST.title } },
   },
 } satisfies Record<string, MomentPage>;
 
@@ -157,14 +139,14 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
     localStorage.setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
-    const { folder, site, after, show }: MomentPage = MOMENTS[moment];
+    const { folder, site, playlist, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       // The page of the video shows this story in its frame: it gets the voice, as from the player of aula-cloud.
       const voice: PlayerMessage = { type: "aula-narrator", narrator: NARRATOR };
       parent.postMessage(voice, "*");
       // As the web app does for a published video: the player shows the button **New issue**.
       sendTakes(frame, "issue");
-      if (after != null) sendAfter(frame, await after());
+      if (playlist != null) sendPlaylist(frame, playlist);
       const page = frame.contentDocument;
       if (page != null) await show?.(page);
     };

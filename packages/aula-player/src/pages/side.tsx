@@ -3,7 +3,7 @@
 // page of the playlist, the title of the video, its notice when it has one (`VideoState.theme.notice`), the view
 // switch and the errors, then the parts of the video: in the player, the tabs (Chapters, Transcript)
 // and the panel of the selected tab; in another view, the list of the chapters, each a button to its
-// section or its slide. The other videos of the playlist are on its page (library.tsx), not here. The
+// section or its slide. Below them is the playlist of the video (playlist.tsx). The
 // island (view.ts) keeps what it shows in the store `side` of the page's shell, and the UI state
 // (src/ui/state.ts) has the tab: each component selects the fields that it shows (`useSelector`).
 //
@@ -13,8 +13,7 @@
 // dom-effects.ts). The class names without a utility (`side`, `chapters`, `cue`…) name the parts for
 // the tests.
 
-import { Banner, Button, LayerCard, Loader, TableOfContents, Tabs, Text } from "@cloudflare/kumo";
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { Banner, LayerCard, Loader, TableOfContents, Tabs, Text } from "@cloudflare/kumo";
 import { Link, useMatches, useNavigate } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
@@ -34,6 +33,8 @@ import { slidesOf } from "../slide-list.ts";
 import { PAGE_PART } from "../focus.ts";
 import { SIDE, SIDE_BOX, SIDE_HEAD, SIDE_OF_ARTICLE, SIDE_OF_PLAYER } from "../layout.ts";
 import { useReveal } from "./dom-effects.ts";
+import { ListHead } from "./list-head.tsx";
+import { Playlist } from "./playlist.tsx";
 import { RouterUpLink } from "./up-link.tsx";
 
 /** The view of the URL and its video: the route that matches last has them (router.tsx). */
@@ -138,9 +139,10 @@ function ViewSwitch({
 /** The look of a panel: the one box with its own scroll, the height that is left, 240 px or more.
  * The basis is a length (`0px`), not the `0%` of Tailwind's `flex-1`: in the narrow and medium
  * layouts `main` has only a min-height, so a percentage basis against that indefinite height
- * takes the size of the content, and the panel grows with the page instead of scrolling. */
+ * takes the size of the content, and the panel grows with the page instead of scrolling. On a wide screen, above a playlist, it has
+ * the height of its content, and it gets smaller when the playlist needs its share (playlist.tsx). */
 const PANEL =
-  "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain p-4 pb-end-6 focus-visible:-outline-offset-2 wide:pb-4";
+  "panel min-h-60 flex-[1_1_0px] overflow-y-auto overscroll-contain p-4 pb-end-6 focus-visible:-outline-offset-2 wide:pb-4 group-has-[.playlist]/side:wide:min-h-0 group-has-[.playlist]/side:wide:flex-[0_1_auto]";
 
 /** A row of a list of chapters. */
 interface ChapterRow {
@@ -478,30 +480,20 @@ function ViewChapters({
   return (
     <>
       {article ? (
-        <Button
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls="panel-chapters"
-          onClick={() => {
-            setOpen(!open);
-          }}
-          className="chapters-button h-11 w-full flex-none justify-between rounded-none border-t border-kumo-line px-4 wide:hidden"
-        >
+        <div className="chapters-head flex-none border-kumo-line max-wide:border-t">
+          <ListHead name={name} panel="panel-chapters" open={open} onOpen={setOpen} />
+        </div>
+      ) : (
+        <h2 className="m-0 flex h-10 flex-none items-center border-b border-kumo-line px-4 text-[14px] leading-5 font-medium max-wide:h-11">
           {name}
-          <CaretDownIcon aria-hidden="true" className={`size-4 ${open ? "rotate-180" : ""}`} />
-        </Button>
-      ) : null}
-      <h2
-        className={`m-0 flex h-10 flex-none items-center border-b border-kumo-line px-4 text-[14px] leading-5 font-medium max-wide:h-11 ${article ? "max-wide:hidden" : ""}`}
-      >
-        {name}
-      </h2>
+        </h2>
+      )}
       <div
         ref={panel}
         id="panel-chapters"
         className={
           article
-            ? `article-chapters p-4 columns:min-h-60 columns:flex-[1_1_0px] columns:overflow-y-auto columns:overscroll-contain ${open ? "" : "max-wide:hidden"}`
+            ? `article-chapters p-4 columns:min-h-60 columns:flex-[1_1_0px] columns:overflow-y-auto columns:overscroll-contain group-has-[.playlist]/side:columns:min-h-0 group-has-[.playlist]/side:columns:flex-[0_1_auto] ${open ? "" : "max-wide:hidden"}`
             : `slide-chapters ${PANEL}`
         }
       >
@@ -600,6 +592,7 @@ export function Side({ shell }: { shell: Pick<Shell, SideColumnShell> }) {
         ) : (
           <SlideChapters key={shown.video} shell={shell} />
         )}
+        <Playlist shell={shell} />
       </LayerCard>
     </aside>
   );

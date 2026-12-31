@@ -7,8 +7,8 @@
 //! | `/<org>/projects/<address>/history/<version>/videos/<video>` | The video of a version | A person |
 //!
 //! The link names the one parent of the page: the project, the draft or the version. **Next** opens the next video of
-//! the playlist in the same version or revision. The player shows at its end what comes after the video (`AfterVideo`),
-//! also in the same version or revision.
+//! the playlist in the same version or revision. The player shows the playlist and what comes after the video
+//! (`VideoPlaylist`), also in the same version or revision.
 //!
 //! A person gets the page of the app, with the issues. A stranger gets a page with its own data type, which has only
 //! what anyone can see.
@@ -27,14 +27,17 @@ use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::records::{self, DraftRow, Revision, ShownBuild, VersionRow};
-use aula_contract::{AfterVideo, NextVideo, SiteVideo, SnapshotVideo};
+use aula_contract::{ListedVideo, SiteVideo, SnapshotVideo, VideoPlaylist};
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
 use super::changes::base_of;
 use super::drafts::{draft_href, level_of};
 use super::history::version_level;
-use super::view::{Passed, View, bar_of_no_member, missing, page_head, path_of, project_href};
+use super::view::{
+    Passed, View, bar_of_no_member, missing, open_still_url, page_head, path_of, project_href,
+    still_url,
+};
 use super::{Stranger, Visitor, WebApp};
 use crate::answer::Failure;
 use crate::embed::code;
@@ -286,7 +289,7 @@ fn no_video(why: NoVideo) -> Reply {
 }
 
 /// The page of a stranger: the one video that the link id opens. Only for a listed project, it has the way up to the
-/// project and what comes after the video.
+/// project and the playlist.
 async fn page_of_stranger(
     server: &Server,
     stranger: &Stranger,
@@ -295,7 +298,7 @@ async fn page_of_stranger(
 ) -> Result<WatchProps, Failure> {
     let Opened { project, hash, site, video } = opened;
     // The site is in the URL, so the player loads each file from one version.
-    let files = |link_id: &str, id: &str| {
+    let player = |link_id: &str, id: &str| {
         WATCH_FILE.href(&LinkFilePath {
             org: stranger.org.address.to_string(),
             link_id: link_id.to_owned(),
@@ -303,20 +306,22 @@ async fn page_of_stranger(
             path: format!("{id}/"),
         })
     };
-    let frame = format!("{}{}", server.config.app_url.url, files(&link_id, &video.id));
-    let (mut up, mut after) = (None, None);
+    let frame = format!("{}{}", server.config.app_url.url, player(&link_id, &video.id));
+    let (mut up, mut playlist) = (None, None);
     if project.visibility == Visibility::PublicListed {
         let (name, href) = (Some(project.name.clone()), project_href(&project));
         up = Some(TopBarUp { project: name, href, level: None });
-        let link = |next: &SiteVideo| watch_href(&project, &next.link_id);
-        let files = |next: &SiteVideo| files(&next.link_id, &next.id);
-        after = after_video(server, &site, &video.id, link, files).await?;
+        playlist = playlist_of(server, &site, &video.id, |one| Urls {
+            link: watch_href(&project, &one.link_id),
+            frame: player(&one.link_id, &one.id),
+            still: open_still_url(&project, &hash, one),
+        });
     }
     Ok(WatchProps {
         bar: TopBarData { up, ..bar_of_no_member(server, stranger.person.as_ref()) },
         head: PageHead { title: video.title, description: video.description },
         frame,
-        after,
+        playlist,
     })
 }
 
@@ -335,19 +340,23 @@ async fn video_page(
     let known = site.video(local_id).ok_or_else(|| no_video(None))?;
     let said = server.said(known).await?;
     let bar = bar_of(view, project, of, known).await?;
-    let files = |id: &str| {
+    let player = |id: &str| {
         let path = SiteFilePath { org: org.clone(), site: hash.clone(), path: format!("{id}/") };
         SITE_FILE.href(&path)
     };
-    let link = |next: &SiteVideo| match of {
-        VideoOf::Published(_) => watch_href(project, &next.link_id),
+    let link = |one: &SiteVideo| match of {
+        VideoOf::Published(_) => watch_href(project, &one.link_id),
         VideoOf::Revision { draft, revision } => {
-            revision_href(project, &draft.branch, revision.number, &next.id)
+            revision_href(project, &draft.branch, revision.number, &one.id)
         }
-        VideoOf::Version(version) => version_href(project, version.number, &next.id),
+        VideoOf::Version(version) => version_href(project, version.number, &one.id),
     };
-    let after = after_video(server, &site, local_id, link, |next| files(&next.id)).await?;
-    let frame = format!("{}{}", server.config.app_url.url, files(local_id));
+    let playlist = playlist_of(server, &site, local_id, |one| Urls {
+        link: link(one),
+        frame: player(&one.id),
+        still: still_url(project, &hash, one),
+    });
+    let frame = format!("{}{}", server.config.app_url.url, player(local_id));
     // A place that the video does not have does not count.
     let start = query.at.as_ref().and_then(|at| start_of(&said.video, at)).unwrap_or_default();
     let takes = takes(project, of.draft());
@@ -399,7 +408,7 @@ async fn video_page(
         link_id: known.link_id.clone(),
         title: known.title.clone(),
         frame: format!("{frame}{start}"),
-        after,
+        playlist,
         share: shared.then(|| share_of(server, project, known)),
         paragraphs: paragraphs_of(&said),
         issues,
@@ -495,35 +504,41 @@ pub async fn bar_of_error(view: &View, path: &str) -> Result<Option<TopBarData>,
     Ok(level.map(|level| view.bar_in_level(&project, level)))
 }
 
-/// What comes after the video `video` of `site`. `link` gives the path of the page of a video, and `files` the path of the
-/// folder of its files.
-async fn after_video(
+/// The paths of a video of a playlist.
+struct Urls {
+    /// That of its page.
+    link: String,
+    /// That of the page of its player.
+    frame: String,
+    /// That of its picture.
+    still: String,
+}
+
+/// The playlist of the video `video` of `site`, with the paths `urls` of each video.
+fn playlist_of(
     server: &Server,
     site: &SiteFile,
     video: &str,
-    link: impl Fn(&SiteVideo) -> String,
-    files: impl Fn(&SiteVideo) -> String,
-) -> Result<Option<AfterVideo<NextVideo>>, Failure> {
-    let playlists = site.playlists().map(|(playlist, videos)| (playlist.title.as_str(), videos));
-    let Some(after) = AfterVideo::of(playlists, |one| one.id == video) else { return Ok(None) };
-    let url = &server.config.app_url.url;
-    let shown = async |next: &SiteVideo| {
-        Ok::<_, Failure>(NextVideo {
-            title: next.title.clone(),
-            link: link(next),
-            files: format!("{url}{}", files(next)),
-            player: server.play(next).await?.player,
-        })
+    urls: impl Fn(&SiteVideo) -> Urls,
+) -> Option<VideoPlaylist<ListedVideo>> {
+    let app = &server.config.app_url.url;
+    let listed = |one: &SiteVideo| {
+        let Urls { link, frame, still } = urls(one);
+        ListedVideo {
+            local_id: one.id.clone(),
+            title: one.title.clone(),
+            link,
+            frame: format!("{app}{frame}"),
+            still: format!("{app}{still}"),
+        }
     };
-    Ok(Some(match after {
-        AfterVideo::Video { number, next } => {
-            AfterVideo::Video { number, next: shown(next).await? }
-        }
-        AfterVideo::Playlist { playlist, next } => {
-            AfterVideo::Playlist { playlist, next: shown(next).await? }
-        }
-        AfterVideo::End { playlist } => AfterVideo::End { playlist },
-    }))
+    let playlists: Vec<_> = site
+        .playlists()
+        .map(|(playlist, videos)| {
+            (playlist.title.as_str(), videos.into_iter().map(listed).collect())
+        })
+        .collect();
+    VideoPlaylist::of(&playlists, |one| one.local_id == video)
 }
 
 /// The link of the published video `video` for the dialog **Share**: the same for each visibility. The player for a page

@@ -8,13 +8,14 @@
 
 import { printErrors } from "@beff/client";
 import { fault, Lazy } from "aula-engine";
+import { START_FILE } from "aula-contract";
 import { parseJson, settled } from "aula-contract/either";
 import type { Listing, SiteList } from "aula-engine";
 import { Parsers } from "aula-engine/parsers";
 import { FileError } from "aula-ui/crash";
 
 import type { FilesLike } from "./capabilities.ts";
-import type { PageStart } from "./page-start.ts";
+import { type PageStart, startIn } from "./page-start.ts";
 
 /** `bytes`, the list at `url`, decoded as the `SiteList` of this build
  * (`Parsers.SiteList` of aula-engine). Any other shape is a `FileError` with the
@@ -53,6 +54,10 @@ export function siteFiles(
   const getClip = lazies.keyed(download);
   const files = {
     start,
+    video: async (frame: string) => {
+      const { files: folder, player } = startIn(new TextDecoder().decode(await download(`${frame}${START_FILE}`)));
+      return { files: folder, player };
+    },
     clip: (url: string) => settled(getClip(url)),
     [Symbol.asyncDispose]: () => lazies[Symbol.asyncDispose](),
   };

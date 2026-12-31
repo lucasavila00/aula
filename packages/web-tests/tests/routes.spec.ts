@@ -197,7 +197,7 @@ test("on a phone, a wheel over the chapter list of the article scrolls the page,
 }) => {
   // The side column is above the article: its chapter list is a part of the page, not a box with
   // its own scroll that keeps the wheel. A short scroll keeps the links of the views in view.
-  const button = page.locator(".side .chapters-button");
+  const button = page.locator(".side .chapters-head .list-button");
   await backKeepsScroll(page, { width: 390, height: 500 }, () => button, 40);
   await button.click();
   const list = page.locator(".side").getByRole("navigation", { name: "Chapters" });

@@ -127,6 +127,7 @@ export const ENGLISH_CATALOG = {
     chapters: "Chapters",
     transcript: "Transcript",
     playFrom: "Play from {clock}",
+    position: "{number} of {count}",
   },
   end: {
     next: "Next",

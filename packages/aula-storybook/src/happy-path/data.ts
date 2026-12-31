@@ -29,7 +29,7 @@ import type {
   VideoProps,
   VideosProps,
 } from "aula-cloud-client/contract";
-import { comesNext, NO_CLOSED } from "../cloud/fixtures.ts";
+import { NO_CLOSED, playlistAt } from "../cloud/fixtures.ts";
 import { codeChangesOf } from "../cloud/repository.ts";
 import { draftWith, versionWith } from "../cloud/with-changes.ts";
 import explainers from "aula-cloud-client/test-data/explainers.json" with { type: "json" };
@@ -540,10 +540,17 @@ export const drafts: BranchesProps = {
   ],
 };
 
-/** The video after `VIDEO` in the first playlist. */
-const nextWith = (linkOf: (localId: string) => string): VideoProps["after"] => {
-  const next = EXPLAINERS[0]?.videos[1];
-  return next && comesNext(next.title, linkOf(next.localId));
+/** The first playlist, on the page of its first video `VIDEO`. */
+export const playlistWith = (linkOf: (localId: string) => string): NonNullable<VideoProps["playlist"]> => {
+  const { title = "", videos = [] } = EXPLAINERS[0] ?? {};
+  const listed = videos.map(({ localId, title: name }) => ({
+    localId,
+    title: name,
+    link: linkOf(localId),
+    frame: playerFile(`site/${localId}/`),
+    still: still(localId),
+  }));
+  return playlistAt(title, listed, 0);
 };
 
 /** The page of the video with its issues, with `frame` as the page of its player. */
@@ -556,7 +563,7 @@ export const video = (frame: string): VideoProps => ({
   linkId: linkIdOf(ADDRESS, VIDEO),
   title: VIDEO_TITLE,
   frame,
-  after: nextWith(videoLink),
+  playlist: playlistWith(videoLink),
   share: { link: `${APP}${videoLink(VIDEO)}`, embed: null, visibility: "private" },
   paragraphs: PARAGRAPHS,
   issues,
@@ -595,7 +602,7 @@ export const videoOfDraft = (frame: string): VideoProps => {
     commit: HEAD,
     draft: BRANCH,
     share: null,
-    after: nextWith(draftLink),
+    playlist: playlistWith(draftLink),
     issues: [],
     draftIssues: issuesOfPage(draftLink(VIDEO)),
     closed: NO_CLOSED,
@@ -628,7 +635,7 @@ export const videoOfOldRevision =
     return {
       ...newest,
       commit: SECOND_COMMIT,
-      after: nextWith((localId) => revisionLinkOf(2, localId)),
+      playlist: playlistWith((localId) => revisionLinkOf(2, localId)),
       bar: { ...newest.bar, draft: bar && { ...bar, revision: { number: 2, newest: 3, state, ready } } },
     };
   };

@@ -123,6 +123,7 @@ export const SPANISH_CATALOG: UiCatalog = {
     chapters: "Capítulos",
     transcript: "Transcripción",
     playFrom: "Reproducir desde {clock}",
+    position: "{number} de {count}",
   },
   end: {
     next: "Siguiente",

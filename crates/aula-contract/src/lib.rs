@@ -57,7 +57,6 @@
 //!    `pnpm check:static` then give an error for each place that does not agree with the change.
 //! 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
-mod after_video;
 pub mod asset_cache;
 pub mod aula_json;
 mod dollars;
@@ -67,6 +66,7 @@ mod max_memory;
 pub mod settings_file;
 mod sound_list;
 pub mod typescript;
+mod video_playlist;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -77,11 +77,11 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use ts_rs::TS;
 
-pub use after_video::{AfterVideo, NextVideo};
 pub use dollars::{Dollars, SPEECH_COST};
 pub use drawn_frames::DrawnFrames;
 pub use max_memory::MaxMemoryGigabytes;
 pub use sound_list::{SOUNDS_ID, SoundFile, SoundList};
+pub use video_playlist::{AfterVideo, ListedVideo, VideoPlaylist};
 
 /// The number of the contract of a build: it is in [`BuildJson`]. A host accepts only its own number.
 /// What a player and its host exchange has no number.
@@ -92,6 +92,9 @@ pub use sound_list::{SOUNDS_ID, SoundFile, SoundList};
 pub const CONTRACT: u64 = 1;
 /// The id of the element with the [`Start`] of a player, in the page that a host shows.
 pub const START_ID: &str = "aula-start";
+/// The file with the [`Start`] of a video, in the folder of the page of the full player with it. The player reads it to open
+/// the video in the place of another one.
+pub const START_FILE: &str = "start.json";
 /// The empty place for the picture of the video in the loading screen of a player page. The host puts an `<img>` in it, so
 /// the picture shows before each script.
 pub const STILL_PLACE: &str = r#"<div class="splash-still"></div>"#;
@@ -933,9 +936,13 @@ pub enum PlayerMessage {
         /// The view.
         view: ShownView,
     },
-    /// A person opened the next video at the end of the video: the player shows it now, in the same document. It is the one
-    /// of the last `AulaAfter`. Only the full player sends it.
-    AulaNext,
+    /// A person opened another video of the last `AulaPlaylist`: the player shows it now, in the same document. Only the full
+    /// player sends it.
+    AulaVideo {
+        /// The `localId` of the video.
+        #[serde(rename = "localId")]
+        local_id: String,
+    },
     /// A person pressed the aula button in a card: the card opens the page of the full video. Only the lite player sends it.
     AulaOpen,
 }
@@ -1008,10 +1015,10 @@ pub enum PageMessage {
         /// What the person writes.
         what: Writing,
     },
-    /// What comes after the video: the player shows it at the end. Without this message, it shows nothing there.
-    AulaAfter {
-        /// The next video, or the end of the only playlist.
-        after: AfterVideo<NextVideo>,
+    /// The playlist of the video, and what comes after the video. Without this message, the player shows no other video.
+    AulaPlaylist {
+        /// The playlist.
+        playlist: VideoPlaylist<ListedVideo>,
     },
 }
 

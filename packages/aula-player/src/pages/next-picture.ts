@@ -1,9 +1,7 @@
 // The picture of the next video, on a canvas of the end screen (end-screen.tsx). The paint worker paints it from the scene of
 // the thumbnail, in the pixels of the canvas.
 
-import type { NextVideo } from "aula-contract";
-
-import type { Shell } from "../shell.ts";
+import type { NextPicture } from "../saved/protocol.ts";
 
 /** The background of a picture, as a colour of CSS, and whether a dark text is easier to read on it than a white one. */
 interface Field {
@@ -21,12 +19,11 @@ function fieldOf(parts: readonly number[]): Field {
   return { color: `rgb(${parts.map((part) => String(Math.round(part * 255))).join(" ")})`, pale: light > 0.18 };
 }
 
-/** Paints the picture of `next` on `canvas`, in the pixels of its box, and again when the box gets another size. `painted`
+/** Paints the picture that `paintPicture` gives for a width on `canvas`, in the pixels of its box, and again when the box gets another size. `painted`
  * gets the field around the picture. The function that it returns stops it. */
 export function paintNextPicture(
-  paintPicture: Shell["picture"],
+  paintPicture: (width: number) => Promise<NextPicture>,
   canvas: HTMLCanvasElement,
-  { files, player }: NextVideo,
   painted: (field: Field) => void,
 ): () => void {
   let shown = 0;
@@ -40,7 +37,7 @@ export function paintNextPicture(
       const width = Math.round(canvas.clientWidth * ratio);
       // A box that does not show has no size.
       if (stopped || width === 0 || width === shown) break;
-      const { picture, background } = await paintPicture(files, player.thumbnail, width);
+      const { picture, background } = await paintPicture(width);
       shown = width;
       canvas.width = picture.width;
       canvas.height = picture.height;

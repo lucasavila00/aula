@@ -33,6 +33,7 @@ import {
 
 import { type ViewName, VIEWS } from "aula-engine";
 
+import { hostedRoot } from "../page-start.ts";
 import { type Place, placeAt, type Router } from "../route.ts";
 import type { ReactNode } from "react";
 
@@ -359,15 +360,15 @@ export type SiteRouter = ReturnType<typeof siteRouter>;
 /** The place of the URL that `router` shows. */
 export const placeOf = (router: SiteRouter): Place => placeAt(router.history.location.pathname, router.basepath);
 
-/** The router of the app (route.ts) on `router`. On the page of a host, `rootOf` gives the root of the page of a video: each
- * video can have its own. */
-export const appRouter = (router: SiteRouter, rootOf: ((video: string) => URL) | null | undefined): Router => ({
+/** The router of the app (route.ts) on `router`. */
+export const appRouter = (router: SiteRouter): Router => ({
   current: () => placeOf(router),
-  push: (name) => {
+  push: (name, frame) => {
     const place = placeOf(router);
     if (place.video === name && place.view === "video") return;
-    const root = place.video === name ? null : rootOf?.(name);
-    if (root != null) router.update({ ...router.options, basepath: root.pathname });
+    // On the page of a host, each video can have its own root.
+    const root = place.video === name || frame == null ? null : hostedRoot(new URL(frame).pathname, name);
+    if (root != null) router.update({ ...router.options, basepath: root });
     void router.navigate({ to: "/$video/", params: { video: name }, replace: root != null });
   },
   changed: (changed) => {

@@ -9,7 +9,7 @@
 // The rules:
 //
 // - The first list chooses the video of the URL. A list that comes after it is in its place, and chooses no video: the page of
-//   a host gets the next video later.
+//   a host gets each other video of the playlist later.
 // - The URL is a video, or a page of the list: the landing page of a library, or the page
 //   of a playlist (`shownAt` of src/library.ts). On a page of the list the player hides, and no video is
 //   chosen until the viewer picks one: no video builds there.

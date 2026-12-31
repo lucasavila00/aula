@@ -122,6 +122,7 @@ export const PORTUGUESE_CATALOG: UiCatalog = {
     chapters: "Capítulos",
     transcript: "Transcrição",
     playFrom: "Reproduzir de {clock}",
+    position: "{number} de {count}",
   },
   end: {
     next: "Próximo",

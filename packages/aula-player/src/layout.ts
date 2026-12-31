@@ -31,7 +31,7 @@ export const BUTTONS = "flex items-center gap-aula-1";
 
 /** The side column of a video. */
 export const SIDE =
-  "flex shrink-0 grow flex-col wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:py-3 wide:pr-panel-right short:static short:p-0";
+  "group/side flex shrink-0 grow flex-col wide:sticky wide:top-0 wide:col-start-2 wide:row-start-1 wide:m-0 wide:h-dvh wide:w-auto wide:py-3 wide:pr-panel-right short:static short:p-0";
 
 /** The side column below the player: as wide as the player, and in the wide layout as its column. */
 export const SIDE_OF_PLAYER = "medium:mx-auto medium:w-(--aula-column) short:mx-auto short:w-(--aula-column)";
@@ -44,7 +44,7 @@ export const SIDE_BOX =
   "flex min-h-0 flex-1 flex-col pr-inset-right pl-inset-left wide:px-0 max-wide:overflow-visible max-wide:rounded-none max-wide:shadow-none max-wide:ring-0 short:rounded-none short:px-0 short:shadow-none short:ring-0";
 
 /** The head of the panel: the title and the view switch. */
-export const SIDE_HEAD = "flex flex-none flex-col gap-3 px-4 pt-2 pb-4";
+export const SIDE_HEAD = "max-wide:-order-2 flex flex-none flex-col gap-3 px-4 pt-2 pb-4";
 
 /** The place of the article beside the side column. */
 export const ARTICLE_PLACE =

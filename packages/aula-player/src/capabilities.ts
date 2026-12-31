@@ -14,7 +14,7 @@ import type { Crash } from "aula-ui/crash";
 import type { AssetStore } from "./asset-cache.ts";
 import type { Card, FullVideo, WebApp } from "./frame-host.ts";
 import type { PageModeSource } from "./page-mode.ts";
-import type { PageStart } from "./page-start.ts";
+import type { PageStart, PageVideo } from "./page-start.ts";
 import type { PlayerEventHandler } from "./player-events.ts";
 import type { SettingStore } from "./settings.ts";
 import type { FromProcessor, ToProcessor } from "./worklet.ts";
@@ -31,6 +31,8 @@ interface Music {
 export interface FilesLike {
   /** The start of the page. */
   readonly start: PageStart;
+  /** The video whose page of the full player is at `frame`, from the host of the page. */
+  video(frame: string): Promise<PageVideo>;
   /** The bytes of the saved file at `url` of a clip, or of the picture of a sound (`ClipTimes` of the times of a video). */
   clip(url: string): Promise<Either<unknown, Uint8Array>>;
   /** What the site lists (its title, its playlists and their videos). On the page of a host, the videos of `start` now. */

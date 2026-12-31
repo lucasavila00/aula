@@ -24,7 +24,7 @@ use aula_cloud_rules::Visibility;
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_contract::SiteVideo;
+use aula_contract::{START_FILE, SiteVideo};
 use aula_site::{ViewName, video_page};
 
 use crate::answer::Failure;
@@ -46,6 +46,8 @@ pub struct Opened {
 pub enum OpenedFile {
     /// The page of a view of the video.
     Page(ViewName, Played),
+    /// What the player reads of the video, to open it in the place of another one.
+    Start(Played),
     /// A file of the video.
     File(VideoFile),
 }
@@ -116,7 +118,7 @@ impl Server {
         Ok(listed)
     }
 
-    /// What `link_id` of `org` opens at `path` of the site `site`: the page of its video, or a file of the video by its name. `path` has no
+    /// What `link_id` of `org` opens at `path` of the site `site`: the page of its video with its [`START_FILE`], or a file of the video by its name. `path` has no
     /// `%`.
     ///
     /// The site can be that of each published version that has the video, so a person who watches during a publish
@@ -147,6 +149,9 @@ impl Server {
         let site = if site == hash { Some(of_now) } else { self.site(site).await? };
         let Some(site) = site else { return Ok(None) };
         let Some(video) = site.linked(link_id) else { return Ok(None) };
+        if path.strip_suffix(START_FILE) == Some(&format!("{}/", video.id)) {
+            return Ok(Some(OpenedFile::Start(self.played(&site, video).await?)));
+        }
         Ok(match video_page(path) {
             Some((id, view)) if id == video.id => {
                 Some(OpenedFile::Page(view, self.played(&site, video).await?))

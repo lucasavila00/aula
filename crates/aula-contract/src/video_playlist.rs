@@ -1,10 +1,7 @@
-//! What comes after a video: the one rule of a site and of a host.
+//! The playlist of a video, and what comes after the video: the one rule of a site and of a host.
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use ts_rs::TS;
-
-use crate::PlayerVideo;
 
 /// What the player shows at the end of a video. `V` is a video.
 ///
@@ -64,16 +61,42 @@ impl<V> AfterVideo<V> {
     }
 }
 
-/// A video that a player shows at the end of another one. The two are of the same build.
-#[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct NextVideo {
+/// The playlist of a video: the player shows it, and opens each video of it in the place of its own one. `V` is a video.
+///
+/// All the videos are of the same build.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+pub struct VideoPlaylist<V> {
+    /// Its title.
+    pub title: String,
+    /// Its videos, in order. The video of the player is one of them.
+    pub videos: Vec<V>,
+    /// What comes after the video of the player.
+    pub after: AfterVideo<V>,
+}
+
+impl<V: Clone> VideoPlaylist<V> {
+    /// The playlist of the video that `is` finds: the first one that has it. `playlists` has the title and the videos of
+    /// each playlist, in order. `None`: no playlist has the video.
+    pub fn of(playlists: &[(&str, Vec<V>)], is: impl Fn(&V) -> bool) -> Option<Self> {
+        let (title, videos) = playlists.iter().find(|(_, videos)| videos.iter().any(&is))?;
+        let after = AfterVideo::of(playlists.iter().cloned(), is)?;
+        Some(Self { title: (*title).to_owned(), videos: videos.clone(), after })
+    }
+}
+
+/// A video that a player can open in the place of its own one. It is small: the player gets the [`Start`](crate::Start) of
+/// the video when it needs it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedVideo {
+    /// Its `localId`.
+    pub local_id: String,
     /// Its title.
     pub title: String,
     /// The URL of its page, or its path at the origin of the host.
     pub link: String,
-    /// The URL of the folder of its files, as in [`Start`](crate::Start).
-    pub files: String,
-    /// The video: `player` of its [`PlayFile`](crate::PlayFile). The host does not read it.
-    #[ts(as = "PlayerVideo")]
-    pub player: Value,
+    /// The URL of the page of the full player with it. It ends with `/`, and [`START_FILE`](crate::START_FILE) is in it.
+    pub frame: String,
+    /// The URL of its picture.
+    pub still: String,
 }

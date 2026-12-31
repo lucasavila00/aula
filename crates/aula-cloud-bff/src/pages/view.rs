@@ -330,7 +330,7 @@ pub fn info(site: &SiteFile) -> Info {
 }
 
 /// The URL of the picture of `video` of the site of `project` with the hash `site`, for a person.
-fn still_url(project: &Project, site: &str, video: &SiteVideo) -> String {
+pub fn still_url(project: &Project, site: &str, video: &SiteVideo) -> String {
     let org = project.org.to_string();
     let path = format!("{}/{}", video.id, video.picture);
     SITE_FILE.href(&SiteFilePath { org, site: site.to_owned(), path })
