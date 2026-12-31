@@ -13,8 +13,8 @@ file. That server does not have the runtime of the commands.
 
 ## What it refuses
 
-- **A file that it finds by itself, a thread and a connection.** The caller gives the bytes of a model, the interface that
-  reads them, and the speech of a server.
+- **A file that it finds by itself, a thread and a connection.** The caller gives the folder of the model files, the
+  interface that reads them, and the sound of a server.
 - **A rule that the engine or the page needs too.** They must not get the text model. The cut of a sentence at its
   silence looks right here, but `aula-script` has it: the page cuts a sentence as the build does.
 
@@ -25,13 +25,11 @@ Its API has no picture, no music and no command line.
 | Module | Why it is here |
 | --- | --- |
 | `script` | What a video says: the text that the project gives (`script::VideoText`), its paragraphs with their readings (`script::Cue`), and the problems of the text |
-| `lexicon` | The words that a person says in another way: those of aula, and those of a project |
-| `text` | The phonemes of a text, from the rules of a language and its model |
 | `unclear` | The words that an author must check, because their reading can be wrong |
-| `speech` | The speech of one sentence with the place of each word in it, and its time before it is spoken ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
+| `speech` | The speech and the time of one sentence, with the place of each word in it ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)), and the speech in the sound that a server gave |
 | `cue` | The sentences of a paragraph one after the other, with their pauses |
-| `stored` | The name and the bytes of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
-| `voice` | A voice of aula in native code: its files, its models, and the speech of a sentence |
+| `stored` | The key, the bytes and the time of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
+| `voice` | A voice of aula in native code. It reads a part of a text, speaks a sentence, predicts its time, and names the files of the speech. A caller keeps its models and sees no phoneme and no token |
 
 The program `narration-types` writes the types that the project reads as TypeScript.
 

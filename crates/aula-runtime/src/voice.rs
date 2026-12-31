@@ -9,15 +9,11 @@ use std::sync::Arc;
 use aula_cdn::HostedFile;
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::cue::{CueTime, MEASURES, MeasuredCue, measured, time};
-use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Cue, Lexicon, Script, VideoText};
+use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
+use aula_narration::script::{Cue, Script, VideoText};
 use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
-use aula_narration::stored::SpeechKey;
-use aula_narration::text::Reader;
-use aula_narration::voice::{Voice, g2p_file, new_g2p, weight_file};
-use cached_dag::results::MEASURED_FOLDER;
-use cached_dag::{Claim, LockFiles, claim, in_order, kept_file};
+use aula_narration::voice::{Models, Voice, g2p_file, weight_file};
+use cached_dag::{Claim, LockFiles, claim, in_order};
 use serde::Deserialize;
 use tokio::sync::Semaphore;
 
@@ -26,7 +22,7 @@ use crate::chapters::Failed;
 use crate::checking::tell;
 use crate::files::lock_files;
 use crate::host::Failure;
-use crate::hosted::{self, Arrival, get_alone};
+use crate::hosted::{self, Arrival, Hosted, get_alone};
 use crate::mp4::{Ffmpeg, Progress};
 use crate::nodes::{Context, OfProject, Place, Runner, run};
 use crate::outside::First;
@@ -62,8 +58,6 @@ fn no_file(failed: &hosted::Failed) -> Diagnostic {
 #[derive(Clone)]
 pub struct Narrator {
     voice: Arc<Voice>,
-    /// The asset cache.
-    cache: PathBuf,
     /// Those of the asset cache.
     files: Arc<dyn LockFiles>,
     pub runner: Runner,
@@ -103,7 +97,6 @@ impl Narrator {
         }
         Ok(Self {
             voice,
-            cache,
             files,
             runner,
             g2p: hosted::begin(state, call.g2p())?,
@@ -126,14 +119,12 @@ impl Narrator {
     pub async fn script(&self, place: Place, text: &Arc<VideoText>) -> Result<Script, Failed> {
         text.check_length(self.voice.language)?;
         self.g2p.clone().await.map_err(|failed| no_file(&failed))?;
-        let lexicon = Arc::new(Lexicon::default());
         let read = async |part| {
-            let (text, lexicon) = (Arc::clone(text), Arc::clone(&lexicon));
-            let place = Place { chapter: part, ..place };
-            run!(self.runner, place, ReadScript { text, part, lexicon })
+            let (text, place) = (Arc::clone(text), Place { chapter: part, ..place });
+            run!(self.runner, place, ReadScript { text, part })
         };
         let parts = in_order((0..text.parts()).map(read)).await?;
-        Ok(text.script(parts, FrontEnd::of(self.voice.language)))
+        Ok(text.script(parts, self.voice.language))
     }
 
     /// Waits for the model files of the speech.
@@ -150,13 +141,6 @@ impl Narrator {
     ) -> Result<SentenceSpeech, Failed> {
         self.ready().await?;
         run!(self.runner, place, Speak { sentence: sentence.clone() })
-    }
-
-    /// The file of the measured cue of `sentences` with `pause` seconds between them.
-    fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
-        let sentences: Vec<_> =
-            sentences.iter().map(|one| SpeechKey::live(self.voice.language, one)).collect();
-        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
     }
 
     /// The measured cue in the file `path`, or `None` when it is not there.
@@ -184,7 +168,7 @@ impl Narrator {
         self.ready().await?;
         let kept = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
-            let file = self.measured_file(&sentences, cue.sentence_pause);
+            let file = self.voice.measured_file(&sentences, cue.sentence_pause);
             let kept = self.kept(&file)?;
             Ok((cue.sentence_pause, sentences, file, kept))
         };
@@ -254,11 +238,9 @@ pub(crate) fn script_alone(
     call: &VoiceCall,
     text: &VideoText,
 ) -> Result<Script, Diagnostic> {
-    let front_end = FrontEnd::of(call.language);
-    let file = get_alone(host, call.g2p())?;
-    let mut g2p = new_g2p(&*lock_files(&host.own_files()), call.language, &file)?;
-    let mut reader = Reader { front_end, g2p: &mut g2p };
-    let lexicon = Lexicon::default();
-    let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
-    Ok(text.script(parts, front_end))
+    get_alone(host, call.g2p())?;
+    let Hosted { files, folder, .. } = Hosted::new(host);
+    let voice = Voice::new(call.language, folder, Arc::<Models>::default(), lock_files(&files));
+    let parts = (0..text.parts()).map(|part| voice.read(text, part)).collect::<Result<_, _>>()?;
+    Ok(text.script(parts, call.language))
 }

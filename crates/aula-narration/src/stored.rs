@@ -1,16 +1,14 @@
 //! The stored speech of a sentence ([ADR 59](../../../docs/adr/59-speech-is-one-sentence.md)): what its name
-//! comes from, and its bytes. The measured speech of a cue is in the cache too. The samples of the audio that a
-//! speech server gives are read here too.
+//! comes from, and its bytes. The measured speech of a cue is in the cache too.
 
 use aula_contract::{NarrationLanguage, SPEECH_START, SpeechClock, SpokenSentence};
 use aula_diagnostic::Diagnostic;
-use aula_sound::resample::resampled;
 use aula_timing::SAMPLE_RATE;
 use aula_voices::live_voice;
 use serde::Serialize;
 
 use crate::cue::MeasuredCue;
-use crate::speech::SentenceSpeech;
+use crate::speech::{SentenceSpeech, SentenceTime};
 
 /// The value of a sample of 1 in a stored speech.
 const FULL: f32 = 32_767.0;
@@ -95,6 +93,17 @@ pub fn read(bytes: &[u8]) -> Result<SentenceSpeech, Diagnostic> {
     Ok(SentenceSpeech { samples, words: clock.words })
 }
 
+/// The time of the speech of `bytes` ([`bytes`]): it reads no sample.
+///
+/// # Errors
+///
+/// `bytes` does not start as a stored speech.
+pub fn time(bytes: &[u8]) -> Result<SentenceTime, Diagnostic> {
+    let SpeechClock { samples, words } =
+        SpeechClock::read(&mut &*bytes).map_err(|error| Diagnostic::error(error.to_string()))?;
+    Ok(SentenceTime::Spoken { samples, words, spoken: None })
+}
+
 /// The file of a measured cue is the JSON of its value.
 impl MeasuredCue {
     /// The bytes of its file.
@@ -110,30 +119,5 @@ impl MeasuredCue {
     /// The bytes are not such a file.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Diagnostic> {
         serde_json::from_slice(bytes).map_err(|error| Diagnostic::error(error.to_string()))
-    }
-}
-
-/// The samples of the speech `wav` of a voice service, mono, at the rate of the video: resampled
-/// when the file has another rate.
-///
-/// # Errors
-///
-/// `wav` is not a WAV file of speech.
-pub fn speech_wav(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
-    let (rate, samples) = aula_media::speech_samples(wav).map_err(Diagnostic::error)?;
-    resampled(samples, rate, SAMPLE_RATE as u32).map_err(Diagnostic::error)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_video() {
-        let samples: Vec<f32> = (0..1000).map(|i| (i as f32 / 10.0).sin() / 4.0).collect();
-        assert_eq!(speech_wav(&aula_media::float_wav(&samples, 24_000)).unwrap().len(), 2000);
-        let same = aula_media::float_wav(&samples, SAMPLE_RATE as u32);
-        assert_eq!(speech_wav(&same).unwrap(), samples);
-        assert!(speech_wav(&[0; 10]).is_err());
     }
 }

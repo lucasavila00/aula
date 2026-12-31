@@ -17,14 +17,13 @@ use aula_check::types::SnapshotMusic;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
     NarrationLanguage, ParagraphTimes, PinnedFile, PlayerVideo, SavedFile, SavedScene, ServerVoice,
-    SpeechClock, SpeechPiece, SpokenCue, SpokenSentence, Starts, VideoMusic, VideoSample,
-    VideoTimes, file_name,
+    SpeechPiece, SpokenCue, SpokenSentence, Starts, VideoMusic, VideoSample, VideoTimes, file_name,
 };
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
-use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
+use aula_narration::cue::{CueTime, MeasuredCue, joined, time};
 use aula_narration::script::Cue;
-use aula_narration::speech::{SentenceSpeech, SentenceTime};
+use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
 use aula_timing::EmbedKind;
 use aula_timing::FPS;
@@ -86,13 +85,10 @@ impl StoredVoice {
             let times = sentences.iter().map(|one| {
                 let file = self.file(one)?;
                 hash.update(Sha256::digest(&file));
-                let SpeechClock { samples, words } = SpeechClock::read(&mut &*file)
-                    .map_err(|error| Diagnostic::error(error.to_string()))?;
-                Ok::<_, Failed>(SentenceTime::Spoken { samples, words, spoken: 0 })
+                Ok::<_, Failed>(stored::time(&file)?)
             });
             let time = time(times.collect::<Result<_, _>>()?, cue.sentence_pause);
-            let time = time.ok_or_else(|| cue.no_spoken(chapter as u32))?;
-            all.push(CueTime { spoken: None, ..time });
+            all.push(time.ok_or_else(|| cue.no_spoken(chapter as u32))?);
         }
         Ok((all, hash.finalize().into()))
     }
@@ -107,8 +103,8 @@ impl StoredVoice {
         Ok(stored::read(&self.file(sentence)?)?)
     }
 
-    /// The speech of each of `cues`.
-    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<CueSpeech>, Failed> {
+    /// The samples of each of `cues`.
+    pub(super) fn speech(&self, cues: &[Cue]) -> Result<Vec<Vec<f32>>, Failed> {
         let cue = |cue: &Cue| {
             let sentences = cue.spoken_sentences()?;
             let sentences =

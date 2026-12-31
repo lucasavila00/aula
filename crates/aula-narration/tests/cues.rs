@@ -71,22 +71,21 @@ fn the_pause_of_a_cue_is_between_the_sounds_of_its_sentences() {
     let speeches = [speech(9600, &[7200, 12_000]), speech(4800, &[7200])];
     let second = 26_400 + 48_000 - 16_800;
     let made = joined(speeches.to_vec(), 1.0);
-    assert_eq!(made.sentences, [0, second]);
-    assert_eq!(made.words, [7200, 12_000, second + 7200]);
-    assert_eq!(made.samples.len(), second as usize + 21_600);
+    assert_eq!(made.len(), second as usize + 21_600);
     let (last, next) = (7200 + 9600, second as usize + 7200);
     assert_eq!(next - last, 48_000);
-    assert!(made.samples[last..next].iter().all(|&sample| sample == 0.0));
-    assert!(made.samples[next..next + 4800].iter().all(|&sample| sample == 0.5));
-    // A pause shorter than the two margins is the two margins.
-    assert_eq!(joined(speeches.to_vec(), 0.1).sentences, [0, 26_400]);
-    // The predicted cue has the same places.
+    assert!(made[last..next].iter().all(|&sample| sample == 0.0));
+    assert!(made[next..next + 4800].iter().all(|&sample| sample == 0.5));
+    // The times have the same places.
     let times = speeches.map(|SentenceSpeech { samples, words }| SentenceTime::Spoken {
         samples: samples.len() as u32,
         words,
-        spoken: 2,
+        spoken: Some(2),
     });
-    let time = time(times.to_vec(), 1.0).unwrap();
-    assert_eq!((time.words, time.sentences), (made.words, made.sentences));
-    assert_eq!((time.samples as usize, time.spoken), (made.samples.len(), Some(4)));
+    let made_time = time(times.to_vec(), 1.0).unwrap();
+    assert_eq!(made_time.sentences, [0, second]);
+    assert_eq!(made_time.words, [7200, 12_000, second + 7200]);
+    assert_eq!((made_time.samples as usize, made_time.spoken), (made.len(), Some(4)));
+    // A pause shorter than the two margins is the two margins.
+    assert_eq!(time(times.to_vec(), 0.1).unwrap().sentences, [0, 26_400]);
 }

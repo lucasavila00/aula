@@ -15,7 +15,6 @@ use aula_check::targets::{RunPlan, RunTarget, paragraph_cue, run_targets};
 use aula_check::video::CheckedPasses;
 use aula_contract::{NarrationLanguage, ServerVoice, SoundFile, SoundList};
 use aula_diagnostic::{Diagnostic, Location};
-use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::{Cue, CueSentence, sentences_of};
 use aula_narration::stored;
 use aula_timing::{ChapterText, SAMPLE_RATE};
@@ -326,11 +325,10 @@ pub(super) fn of_phrase(
             Voices::new(&asked, None, SpeechServer::of(&command, &first).await?).await?
         };
         let language = language_of(&voices.all)?;
-        let sentences =
-            sentences_of(&phrase, &[], FrontEnd::of(language)).map_err(|mut problem| {
-                problem.message = format!("--text: {}", problem.message);
-                problem.code("wrong-argument")
-            })?;
+        let sentences = sentences_of(&phrase, &[], language).map_err(|mut problem| {
+            problem.message = format!("--text: {}", problem.message);
+            problem.code("wrong-argument")
+        })?;
         let mut used = HashSet::new();
         let line = |sentence| Line { file: file_name(None, "text", &mut used), sentence };
         let lines = sentences.into_iter().map(line).collect();

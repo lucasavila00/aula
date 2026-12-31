@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use aula_contract::{NarrationLanguage, PlayerVoice, ServerVoice, SpokenSentence};
-use aula_narration::speech::warped;
-use aula_narration::stored::{SpeechKey, bytes, speech_wav};
+use aula_narration::speech::of_server;
+use aula_narration::stored::{SpeechKey, bytes};
 use aula_voices::default_voice;
 use cached_dag::results::SPEECH_FOLDER;
 use cached_dag::{Claim, Making, claim, in_order, joined, kept_file};
@@ -164,7 +164,7 @@ impl Asked {
             Answer::Later(later) => return Ok(Some((self, later))),
         };
         let own = self.narrator.sentence(self.place, sentence).await?;
-        let speech = warped(&speech_wav(&sound)?, &sentence.plain, &own)?;
+        let speech = of_server(&sound, sentence, &own)?;
         self.making.keep(&bytes(&speech))?;
         // The sentence has its turn until its speech is there.
         drop(self.turn);

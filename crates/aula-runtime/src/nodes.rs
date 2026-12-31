@@ -17,7 +17,7 @@ use aula_check::steps::{
 use aula_contract::SpokenSentence;
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
-use aula_narration::script::{Cue, Lexicon, Part, VideoText};
+use aula_narration::script::{Cue, Part, VideoText};
 use aula_narration::speech::{SentenceSpeech, SentenceTime, SpokenSpeech};
 use aula_narration::stored;
 use aula_narration::voice::{SENTENCE_MEMORY, Voice};
@@ -117,7 +117,7 @@ nodes! {
     /// Draws the texts of the slides of a video.
     SlideTexts { step: SlideTextsStep } -> Answer,
     /// Reads a part of the script: the title or a chapter. The asset cache keeps it.
-    ReadScript { text: Arc<VideoText>, part: usize, lexicon: Arc<Lexicon> } -> Part,
+    ReadScript { text: Arc<VideoText>, part: usize } -> Part,
     /// Predicts the time of a sentence. The asset cache keeps it.
     Time { sentence: SpokenSentence } -> SentenceTime,
     /// Makes the speech of a sentence. The asset cache keeps it.
@@ -330,7 +330,7 @@ impl cached_dag::Node for VideoNode {
                 let input = (&step.chapters, step.seconds);
                 context.answer_file(DRAW_FOLDER, &step.local_id, None, input)
             }
-            Self::ReadScript { text, part, .. } => {
+            Self::ReadScript { text, part } => {
                 let language = context.voice().ok()?.language;
                 context.kept(CHECK_FOLDER, &(context.build(), language, text.part_key(*part)))
             }
@@ -398,9 +398,8 @@ impl cached_dag::Node for VideoNode {
             | Self::OrderChapter { .. }
             | Self::DrawChapter { .. }
             | Self::SlideTexts { .. } => unreachable!("an isolate does this node"),
-            Self::ReadScript { text, part, lexicon } => {
-                let read = context.voice()?.reads(|reader| Ok(text.read(*part, lexicon, reader)));
-                Output::ReadScript(read?)
+            Self::ReadScript { text, part } => {
+                Output::ReadScript(context.voice()?.read(text, *part)?)
             }
             Self::Time { sentence } => Output::Time(context.voice()?.time(sentence)?),
             Self::Speak { sentence } => Output::Speak(context.voice()?.speech(sentence)?.speech),

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::speech::{Call, SentenceSpeech, SentenceTime, SpokenSpeech};
 
-/// The predicted clock of a cue, near the clock of its speech.
+/// The clock of a cue: that of its speech, or a predicted one, which is near it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CueTime {
     /// The samples of the cue.
@@ -35,7 +35,8 @@ impl From<CueTime> for Spoken {
 }
 
 /// What a [`MeasuredCue`] has of its speech: a part of the name of its file, so a file has all of them.
-pub const MEASURES: [&str; 4] = ["loudness", "mids", "highs", "the sound at the rate of the video"];
+pub(crate) const MEASURES: [&str; 4] =
+    ["loudness", "mids", "highs", "the sound at the rate of the video"];
 
 /// The speech of a cue with no samples, measured in its audio.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,17 +57,6 @@ pub struct MeasuredCue {
     pub highs: f64,
     /// What the voice of the browser needs to speak each sentence.
     pub speech: Vec<SpeechSentence>,
-}
-
-/// The speech of a cue.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct CueSpeech {
-    /// Its samples.
-    pub samples: Vec<f32>,
-    /// The sample where each word starts.
-    pub words: Vec<u32>,
-    /// The sample where the samples of each sentence start.
-    pub sentences: Vec<u32>,
 }
 
 /// The samples of silence between the speeches of two sentences, for `pause` seconds from the last sound of
@@ -110,14 +100,11 @@ fn with_gaps(sounds: &[Vec<f32>], gap: u32) -> Vec<f32> {
     sounds.join(&*vec![0.0; gap as usize])
 }
 
-/// The speech of a cue from the speech of each of its sentences, with `pause` seconds between them.
+/// The samples of a cue from the speech of each of its sentences, with `pause` seconds between them. [`time`] gives the places.
 #[must_use]
-pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> CueSpeech {
-    let gap = gap(pause);
-    let parts = |SentenceSpeech { samples, words }| ((samples.len() as u32, words), samples);
-    let (speeches, sounds): (Vec<_>, Vec<_>) = sentences.into_iter().map(parts).unzip();
-    let Places { words, sentences, .. } = Places::of(&speeches, gap);
-    CueSpeech { samples: with_gaps(&sounds, gap), words, sentences }
+pub fn joined(sentences: Vec<SentenceSpeech>, pause: f64) -> Vec<f32> {
+    let sounds: Vec<_> = sentences.into_iter().map(|one| one.samples).collect();
+    with_gaps(&sounds, gap(pause))
 }
 
 /// The measured cue of the speech of each of its sentences, with `pause` seconds between them.
@@ -137,21 +124,21 @@ pub fn measured(sentences: Vec<SpokenSpeech>, pause: f64) -> MeasuredCue {
     MeasuredCue { samples, words, sentences, gap, loudness, mids, highs, speech }
 }
 
-/// The predicted time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a
+/// The time of a cue from the time of each of its sentences, with `pause` seconds between them. `None`: a
 /// sentence has nothing to say.
 #[must_use]
 pub fn time(times: Vec<SentenceTime>, pause: f64) -> Option<CueTime> {
     if times.is_empty() {
         return None;
     }
-    let (mut speeches, mut all) = (vec![], 0);
+    let (mut speeches, mut all) = (vec![], Some(0));
     for time in times {
         let SentenceTime::Spoken { samples, words, spoken } = time else {
             return None;
         };
         speeches.push((samples, words));
-        all += spoken;
+        all = all.zip(spoken).map(|(all, spoken)| all + spoken);
     }
     let Places { samples, words, sentences } = Places::of(&speeches, gap(pause));
-    Some(CueTime { samples, words, sentences, spoken: Some(all) })
+    Some(CueTime { samples, words, sentences, spoken: all })
 }

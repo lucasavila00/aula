@@ -1,13 +1,12 @@
 //! The narration script of a video from its written text: the words that the narrator speaks, and the problems of the
 //! text.
 //!
-//! The parts of a script ([`VideoText::parts`]) can be read at the same time, each with a G2P of its own:
+//! The parts of a script ([`VideoText::parts`]) can be read at the same time:
 //!
-//! 1. [`VideoText::read`] reads one part: the title, or a chapter.
+//! 1. [`Voice::read`](crate::voice::Voice::read) reads one part: the title, or a chapter.
 //! 2. [`VideoText::script`] makes the script from all the parts.
 
 use std::ops::Range;
-use std::sync::OnceLock;
 
 use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
@@ -276,10 +275,6 @@ pub fn narration(
     narration::narration(&lines, spoken, sample_rate).map_err(error)
 }
 
-/// The project lexicon of a script. The first part that is read makes it.
-#[derive(Default)]
-pub struct Lexicon(OnceLock<(Project, Vec<Diagnostic>)>);
-
 /// One part of a script: the title, or a chapter.
 #[derive(Serialize, Deserialize)]
 pub struct Part {
@@ -411,7 +406,7 @@ impl VideoText {
         1 + self.chapters.len()
     }
 
-    /// All that decides the part `part` ([`Self::read`]) in a language, and nothing else. The errors of the lexicon are at its
+    /// All that decides the part `part` in a language, and nothing else. The errors of the lexicon are at its
     /// place, and the title has them.
     pub fn part_key(&self, part: usize) -> impl Serialize + '_ {
         let LexiconText { place, entries } = &self.lexicon;
@@ -421,13 +416,12 @@ impl VideoText {
     }
 
     /// Reads the part `part`: 0 is the title.
-    pub fn read(&self, part: usize, lexicon: &Lexicon, reader: &mut Reader<'_>) -> Part {
+    pub(crate) fn read(&self, part: usize, reader: &mut Reader<'_>) -> Part {
         let LexiconText { place, entries } = &self.lexicon;
-        let (project, problems) =
-            lexicon.0.get_or_init(|| lexicon::project(entries, place, reader.front_end));
+        let (project, problems) = lexicon::project(entries, place, reader.front_end);
         match part.checked_sub(1).and_then(|chapter| self.chapters.get(chapter)) {
-            None => Part { lexicon: problems.clone(), ..self.title.read(project, reader) },
-            Some(chapter) => chapter.read(project, reader),
+            None => Part { lexicon: problems, ..self.title.read(&project, reader) },
+            Some(chapter) => chapter.read(&project, reader),
         }
     }
 
@@ -463,9 +457,10 @@ impl VideoText {
         Pauses { paragraphs: self.paragraph_pause_seconds, sentences: self.sentence_pause_seconds }
     }
 
-    /// The script of `parts`, which are all the parts in order.
+    /// The script in `language` of `parts`, which are all the parts in order.
     #[must_use]
-    pub fn script(&self, mut parts: Vec<Part>, front_end: FrontEnd) -> Script {
+    pub fn script(&self, mut parts: Vec<Part>, language: NarrationLanguage) -> Script {
+        let front_end = FrontEnd::of(language);
         let mut texts = parts.iter().map(|part| part.texts.iter().map(Read::spoken));
         let title = texts.next().and_then(|mut title| title.next()).unwrap_or_default();
         let chapters = texts.map(|mut chapter| Texts {
@@ -507,7 +502,7 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 }
 
 /// The sentences of `text`, as a build speaks them in a paragraph, with the sounds `ipa`. Each other word has the reading of
-/// the language.
+/// `language`.
 ///
 /// # Errors
 ///
@@ -515,8 +510,9 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 pub fn sentences_of(
     text: &str,
     ipa: &[WordSounds],
-    front_end: FrontEnd,
+    language: NarrationLanguage,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
+    let front_end = FrontEnd::of(language);
     let spoken = lexicon::of_server(text, ipa, front_end)?.join(" ");
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said| Read { said, place: None, pause: None, says: vec![] };
@@ -530,7 +526,7 @@ pub fn sentences_of(
 }
 
 /// The sentence of a request to a speech server, as a build speaks it in a paragraph: `text`, with the sounds `ipa`. Each other
-/// word has the reading of the language.
+/// word has the reading of `language`.
 ///
 /// # Errors
 ///
@@ -538,9 +534,9 @@ pub fn sentences_of(
 pub fn one_sentence(
     text: &str,
     ipa: &[WordSounds],
-    front_end: FrontEnd,
+    language: NarrationLanguage,
 ) -> Result<SpokenSentence, Diagnostic> {
-    let mut sentences = sentences_of(text, ipa, front_end)?;
+    let mut sentences = sentences_of(text, ipa, language)?;
     match (sentences.pop(), sentences.len()) {
         (Some(sentence), 0) => Ok(sentence.spoken),
         (_, others) => Err(Diagnostic::error(format!(

@@ -5,25 +5,22 @@ mod music;
 
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::{env, fs, process};
 
 use aula_cdn::Pin;
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::{Diagnostic, Severity};
-use aula_narration::lexicon::FrontEnd;
-use aula_narration::script::{Cue, Lexicon, Script, VideoText};
-use aula_narration::speech::token_batches;
-use aula_narration::text::Reader;
-use aula_narration::unclear::UnclearWord;
-use aula_narration::voice::{Models, Voice};
-use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_g2p::parity;
 use aula_voice_tts::tokens::Tokens;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+
+use crate::script::{Cue, Script, VideoText};
+use crate::unclear::UnclearWord;
+use crate::voice::{Models, Voice};
 
 const EN: NarrationLanguage = NarrationLanguage::En;
 const PT: NarrationLanguage = NarrationLanguage::PtBr;
@@ -57,44 +54,39 @@ fn cached(file: &Pin) -> Vec<u8> {
     got.stdout
 }
 
-/// The G2P of a language.
-struct Model {
-    front_end: FrontEnd,
-    g2p: NeuralG2p,
-}
+/// The voice of a language, with the file of its G2P. The tests share the models.
+struct Model(Voice);
 
 impl Model {
     fn of(language: NarrationLanguage) -> Model {
-        let front_end = FrontEnd::of(language);
-        let g2p = NeuralG2p::new(front_end.language(), &cached(&text_model(language)[0])).unwrap();
-        Model { front_end, g2p }
+        static MODELS: LazyLock<Arc<Models>> = LazyLock::new(Arc::default);
+        cached(&text_model(language)[0]);
+        Model(Voice::new(language, cache(), Arc::clone(&MODELS), Arc::new(cached_dag::Disk)))
     }
 
-    fn reader(&mut self) -> Reader<'_> {
-        Reader { front_end: self.front_end, g2p: &mut self.g2p }
+    /// The phonemes of `text` from the G2P.
+    fn read(&self, text: &str) -> String {
+        self.0.reads(|reader| reader.phonemes(text)).unwrap()
     }
 
     /// The phonemes and the token ids that the voice gets for `text`, with the pads.
-    fn tokens(&mut self, text: &str) -> (String, Vec<u32>) {
-        let batch = token_batches(&mut self.reader(), text).unwrap().unwrap_or_default();
-        (batch.0, batch.1.tokens)
+    fn tokens(&self, text: &str) -> (String, Vec<u32>) {
+        let Tokens { ids, phonemes, .. } = Tokens::of(&self.read(text));
+        (phonemes, ids)
     }
 
-    fn phonemes(&mut self, text: &str) -> String {
+    fn phonemes(&self, text: &str) -> String {
         self.tokens(text).0
     }
 
-    fn script(&mut self, text: Value) -> Script {
-        let front_end = self.front_end;
+    fn script(&self, text: Value) -> Script {
         let text: VideoText = serde_json::from_value(text).unwrap();
-        let lexicon = Lexicon::default();
-        let mut reader = self.reader();
-        let parts = (0..text.parts()).map(|part| text.read(part, &lexicon, &mut reader)).collect();
-        text.script(parts, front_end)
+        let parts = (0..text.parts()).map(|part| self.0.read(&text, part).unwrap()).collect();
+        text.script(parts, self.0.language)
     }
 
     /// The unclear words of a paragraph with the text `text`.
-    fn unclear(&mut self, text: &str) -> Vec<String> {
+    fn unclear(&self, text: &str) -> Vec<String> {
         let script = self.script(video("Yes", &[], "Yes", &[text]));
         unclear(script).pop().unwrap()
     }
@@ -188,12 +180,12 @@ fn python(data: &str, changed: impl Fn(&str) -> bool) -> Vec<(&str, &str)> {
 
 #[test]
 fn the_english_voice_gets_the_phonemes_of_python() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let json = |text: &str| text.split(|c: char| !c.is_alphanumeric()).any(|word| word == "json");
     let rows = python(parity::ENGLISH, json);
     assert_eq!(rows.len(), 1098);
     for (text, phonemes) in rows {
-        assert_eq!(en.reader().phonemes(text).unwrap(), phonemes, "{text}");
+        assert_eq!(en.read(text), phonemes, "{text}");
     }
     for text in ["", " ", "\n\t "] {
         assert_eq!(en.phonemes(text), "");
@@ -202,7 +194,7 @@ fn the_english_voice_gets_the_phonemes_of_python() {
 
 /// A symbol that is not in the token table is dropped, as the tokenizer of aula-voice does.
 fn has_the_tokens_of_python(language: NarrationLanguage, data: &str, count: usize) {
-    let mut model = Model::of(language);
+    let model = Model::of(language);
     let rows = python(data, |text| text.contains('/'));
     assert_eq!(rows.len(), count);
     for (text, phonemes) in rows {
@@ -222,7 +214,7 @@ fn the_spanish_voice_gets_the_tokens_of_python() {
 
 #[test]
 fn english_texts_have_their_phonemes() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     for (text, phonemes) in [
         // The punctuation and the stress marks stay.
         (
@@ -309,7 +301,7 @@ fn english_texts_have_their_phonemes() {
 
 /// Each form has the phonemes of its words: the spoken step runs before the G2P, so it gets no digit.
 fn reads_the_same(language: NarrationLanguage, pairs: &[(&str, &str)]) {
-    let mut model = Model::of(language);
+    let model = Model::of(language);
     for (text, words) in pairs {
         assert_eq!(model.phonemes(text), model.phonemes(words), "{text}");
     }
@@ -375,7 +367,7 @@ fn spanish_forms_are_said_as_words() {
         ],
     );
     // The voice has no token for the opening marks.
-    let mut es = Model::of(ES);
+    let es = Model::of(ES);
     for text in ["¿Quién llama? ¡Nadie!", "Dime, ¿cuándo llegas?", "¿¡Cómo!?"] {
         let (phonemes, ids) = es.tokens(text);
         assert!(!phonemes.contains(['¿', '¡']), "{phonemes}");
@@ -384,23 +376,23 @@ fn spanish_forms_are_said_as_words() {
 }
 
 /// The spoken words of the first paragraph `text` of a video with the lexicon `lexicon`.
-fn spoken(model: &mut Model, lexicon: &[(&str, &str)], text: &str) -> String {
+fn spoken(model: &Model, lexicon: &[(&str, &str)], text: &str) -> String {
     let [_, _, cue] = cues(model.script(video("Words", lexicon, "Words", &[text])));
     cue.words.join(" ")
 }
 
 #[test]
 fn a_word_of_the_project_lexicon_has_its_reading_in_each_language() {
-    let mut pt = Model::of(PT);
-    let words = spoken(&mut pt, &[("nginx", "ˈẽdʒĩ ˈʃis")], "o nginx roda");
+    let pt = Model::of(PT);
+    let words = spoken(&pt, &[("nginx", "ˈẽdʒĩ ˈʃis")], "o nginx roda");
     let phonemes = pt.phonemes(&words);
     assert_eq!(phonemes, "ʊ ˈe\u{303}ʤi\u{303} ʃˈis xˈɔdɐ");
     assert_ne!(phonemes, pt.phonemes("o nginx roda"));
-    let mut es = Model::of(ES);
+    let es = Model::of(ES);
     for (text, phonemes) in
         [("el nginx corre", "el ˈenʧin ˈekis kˈore"), ("¿nginx corre?", "ˈenʧin ˈekis kˈore?")]
     {
-        let words = spoken(&mut es, &[("nginx", "ˈentʃin ˈekis")], text);
+        let words = spoken(&es, &[("nginx", "ˈentʃin ˈekis")], text);
         assert_eq!(es.phonemes(&words), phonemes);
     }
 }
@@ -412,7 +404,7 @@ const LEXICON: [(&str, &str); 3] =
 /// has its time.
 #[test]
 fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let [object, britain, gigabytes] = [LEXICON[1].1, LEXICON[2].1, "ˈɡɪɡəˌbaɪts"];
     let text = "So (aula's) Mobject is here.";
     let [title, heading, cue] =
@@ -440,19 +432,19 @@ fn a_word_of_the_project_lexicon_is_spoken_with_its_reading() {
             &format!("{object} and/or [GB](/{gigabytes}/), and/or [aula](/ˈaʊlə/)."),
         ),
     ] {
-        assert_eq!(spoken(&mut en, &LEXICON, text), words);
+        assert_eq!(spoken(&en, &LEXICON, text), words);
     }
     // aula's lexicon reads "GB" as "gigabytes", and the entry of the project replaces it.
     assert_eq!(en.phonemes("GB"), en.phonemes("gigabytes"));
-    let words = spoken(&mut en, &LEXICON, "It is GB.");
+    let words = spoken(&en, &LEXICON, "It is GB.");
     assert_eq!(en.phonemes(&words), en.phonemes("It is Great Britain."));
-    let words = spoken(&mut en, &[], "Yes and/or |GB=ˈɡɪɡəˌbaɪts|.");
+    let words = spoken(&en, &[], "Yes and/or |GB=ˈɡɪɡəˌbaɪts|.");
     assert_eq!(en.phonemes(&words), en.phonemes("Yes and/or gigabytes."));
 }
 
 #[test]
 fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let led = "[lead](/ˈlɛd/)";
     let text = "Why |lead=ˈlɛd| pipes failed.";
     let [title, heading, cue] = cues(en.script(video(
@@ -469,7 +461,7 @@ fn pronounce_gives_the_reading_of_a_word_in_the_title_a_heading_and_a_say() {
 /// `plain` is the text for a speech server, and `ipa` the sounds of its words that have a reading.
 #[test]
 fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sentence() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let text =
         "It takes 50 ms. Then the |GB=ˈdʒiː ˈbiː| drive and the 2 |lead=ˈlɛd| pipes, as JSON, end.";
     let [_, heading, cue] = cues(en.script(video("Pipes", &[], "Units", &[text])));
@@ -495,7 +487,7 @@ fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sen
     assert_eq!(cue.plain, ["Felix's", "GB", "is", "red."]);
     assert_eq!(cue.ipa[0].sounds, "ˈfiːlɪksɪz");
     // Each language has its rules.
-    let mut pt = Model::of(PT);
+    let pt = Model::of(PT);
     let [title, _, _] = cues(pt.script(video("Dez ms", &[], "Fim", &["Fim."])));
     assert_eq!(title.plain, ["Dez", "milissegundos."]);
 }
@@ -503,8 +495,8 @@ fn a_cue_has_the_text_and_the_sounds_of_each_word_and_the_first_word_of_each_sen
 /// The `'s` after a word of `pronounce` is a part of the word.
 #[test]
 fn a_possessive_after_pronounce_is_spoken() {
-    let mut en = Model::of(EN);
-    let words = spoken(&mut en, &[], "The |nginx=ˈɛndʒɪn ˈɛks|'s file.");
+    let en = Model::of(EN);
+    let words = spoken(&en, &[], "The |nginx=ˈɛndʒɪn ˈɛks|'s file.");
     assert_eq!(en.phonemes(&words), "ði ˈɛnʤɪn ˈɛksɪz fˈaɪl.");
 }
 
@@ -537,7 +529,7 @@ fn a_sentence_over_the_limit_is_an_error_at_its_say() {
             254,
         ),
     ] {
-        let mut model = Model::of(language);
+        let model = Model::of(language);
         assert_eq!(model.phonemes(most).chars().count(), 250);
         let start = most.split(' ').take(8).collect::<Vec<_>>().join(" ");
         let long = |start: &str, length: &str| {
@@ -564,7 +556,7 @@ const NO_SHORT_A: &str = "pronounce: the reading of \"run\": British English has
 
 #[test]
 fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let bad = "The |lead pipes=ˈlɛd ˈpaɪps| |GB= | |run=ˈɹɑn";
     let script = en.script(video(bad, &[], bad, &["Yes.", bad]));
     let messages = |found: &[Diagnostic]| -> Vec<(u32, String)> {
@@ -601,7 +593,7 @@ fn a_text_that_the_narrator_cannot_say_is_an_error_at_its_line() {
 
 #[test]
 fn a_bad_entry_of_the_lexicon_is_an_error_at_the_video_and_the_others_apply() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let lexicon = [
         ("two words", "ˈtuː"),
         ("(aula)", "ˈaʊlə"),
@@ -631,7 +623,7 @@ fn a_bad_entry_of_the_lexicon_is_an_error_at_the_video_and_the_others_apply() {
 
 #[test]
 fn an_unclear_word_has_its_kind() {
-    let mut en = Model::of(EN);
+    let en = Model::of(EN);
     let none: [&str; 0] = [];
     // The word has no marks around it and no possessive, and each use is in the list.
     let text = "(Vrelkin) and “Vrelkin's” file. Vrelkin, then.";
@@ -655,11 +647,11 @@ fn an_unclear_word_has_its_kind() {
     let text = "It is 4 GB or 8GB, at 9:30am and 3:00pm. The MB and 2 * 3.";
     assert_eq!(en.unclear(text), ["ambiguous *: times"]);
     // `GB` and `3:00` are ambiguous in English only. "nginx" is a word of the training that the model is not sure of.
-    let mut pt = Model::of(PT);
+    let pt = Model::of(PT);
     let text = "O Vrelkin de GB roda o nginx às 3:00.";
     assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
     assert_eq!(pt.unclear("O café e o pão estão na mesa."), none);
-    let mut es = Model::of(ES);
+    let es = Model::of(ES);
     let text = "¿Vrelkin usa GB a las 3:00? El laser corta el metal.";
     assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure laser"]);
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
@@ -667,8 +659,8 @@ fn an_unclear_word_has_its_kind() {
 
 #[test]
 fn a_word_that_pronounce_or_the_lexicon_decides_is_clear() {
-    let mut en = Model::of(EN);
-    let mut found = |lexicon: &[(&str, &str)], says: &[&str]| {
+    let en = Model::of(EN);
+    let found = |lexicon: &[(&str, &str)], says: &[&str]| {
         let script = en.script(video("The lexicon of sin", lexicon, "Lottie in GB", says));
         unclear(script).into_iter().map(|words| words.join(", ")).collect::<Vec<_>>()
     };
