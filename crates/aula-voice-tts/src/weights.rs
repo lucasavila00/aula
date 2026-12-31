@@ -26,7 +26,7 @@
 use crate::Error;
 use crate::config::{self, Parts, Settings};
 use crate::flow;
-use crate::meaning::{self, Vocabulary};
+use crate::meaning::{self, Table, Vocabulary};
 use crate::rate::Rate;
 use aula_kernels::safetensors;
 pub use aula_kernels::transformer::CHANNELS;
@@ -55,6 +55,8 @@ pub(crate) const LEVEL_IN: &str = "model.head.level_in.weight";
 pub(crate) const VOWELS: &str = "vowel_tokens";
 pub(crate) const READING: &str = "model.reading_tokens.weight";
 pub(crate) const TEXT_STATES: &str = "model.text_states.weight";
+/// The table of the pieces of the language model.
+const TEXT_TABLE: &str = "model.text_model.tokens.weight";
 /// The key of the vocabulary of the language model, in the header of a weight file and in that of model.safetensors.
 const VOCABULARY: &str = "vocabulary";
 const MAX_HEAD_BLOCKS: usize = 64;
@@ -64,24 +66,25 @@ const MAX_VOICES: usize = 1 << 12;
 /// The tensors of a weight file, as float32.
 pub struct Weights {
     pub vocab: usize,
-    pub voices: usize,
     pub head_blocks: usize,
     /// The settings that are not constants of the engine.
     pub(crate) settings: Settings,
     /// That of the language model, for a voice that has one.
     pub(crate) vocabulary: Option<Vocabulary>,
+    /// The names and the shapes of `tensors`.
+    pub(crate) list: Vec<(String, Vec<usize>)>,
     pub tensors: Vec<Vec<f32>>,
 }
 
-/// The names and shapes of the tensors of a model, in the order of the weight file. `pieces` is the size of the vocabulary
-/// of its language model.
+/// The names and shapes of the tensors of a model, in the order of the weight file. `table` is that of its language model, if
+/// it has one.
 pub(crate) fn tensor_list(
     vocab: usize,
     voices: usize,
     head_blocks: usize,
     parts: Parts,
     rate: Rate,
-    pieces: usize,
+    table: Table,
 ) -> Vec<(String, Vec<usize>)> {
     // Three values for each bin of the head's window: log magnitude, phase, aperiodic log magnitude.
     let (c, levels, bins) = (CHANNELS, parts.high_levels, rate.bins());
@@ -141,7 +144,7 @@ pub(crate) fn tensor_list(
     }
     if parts.meaning {
         add(s(TEXT_STATES), &[meaning::STATES, c]);
-        meaning::tensors("model.text_model", pieces, &mut add);
+        meaning::tensors("model.text_model", table, &mut add);
     }
     list
 }
@@ -196,17 +199,23 @@ impl Weights {
             .get("tensors")
             .and_then(Value::as_array)
             .ok_or_else(|| bad("the header has no tensor list"))?;
-        let levels = listed.iter().find(|item| item[0] == LEVEL_IN);
-        let levels = levels.and_then(|item| safetensors::count(&item[1][0])).unwrap_or(0);
+        let size = |name: &str, axis: usize| {
+            let item = listed.iter().find(|item| item[0] == name);
+            item.and_then(|item| safetensors::count(&item[1][axis])).unwrap_or(0)
+        };
+        let levels = size(LEVEL_IN, 0);
         let settings = config::check(settings, vocab, head_blocks, levels)?;
         let vocabulary = match header.get(VOCABULARY).and_then(Value::as_str) {
             Some(pieces) if settings.parts.meaning => Some(Vocabulary::new(pieces)?),
             None if settings.parts.meaning => return Err(bad("the header has no vocabulary")),
             _ => None,
         };
-        let pieces = vocabulary.as_ref().map_or(0, Vocabulary::len);
+        let table = Table {
+            pieces: vocabulary.as_ref().map_or(0, Vocabulary::len),
+            width: size(TEXT_TABLE, 1).max(1),
+        };
         let expected =
-            tensor_list(vocab, voices, head_blocks, settings.parts, settings.rate, pieces);
+            tensor_list(vocab, voices, head_blocks, settings.parts, settings.rate, table);
         if listed.len() != expected.len() {
             return Err(bad(format!("{} tensors; the model has {}", listed.len(), expected.len())));
         }
@@ -266,7 +275,7 @@ impl Weights {
                 file.len()
             )));
         }
-        Ok(Weights { vocab, voices, head_blocks, settings, vocabulary, tensors })
+        Ok(Weights { vocab, head_blocks, settings, vocabulary, list: expected, tensors })
     }
 }
 
@@ -360,8 +369,11 @@ pub fn weight_file(model: &[u8], config: &[u8]) -> Result<Vec<u8>, Error> {
     let levels = shape_of("head.level_in.weight").map_or(0, |shape| at(shape, 1));
     let parts = Parts::of(settings, levels)?;
     let pieces = metadata.get(VOCABULARY).and_then(Value::as_str).filter(|_| parts.meaning);
-    let count = pieces.map_or(0, |pieces| pieces.lines().count());
-    let list = tensor_list(vocab, voices, head_blocks, parts, rate, count);
+    let table = Table {
+        pieces: pieces.map_or(0, |pieces| pieces.lines().count()),
+        width: shape_of("text_model.tokens.weight").map_or(1, |shape| at(shape, 1)),
+    };
+    let list = tensor_list(vocab, voices, head_blocks, parts, rate, table);
     let names: Vec<&str> =
         list.iter().map(|(name, _)| name.strip_prefix("model.").unwrap_or(name)).collect();
     let unused: Vec<&str> =
@@ -472,6 +484,16 @@ pub fn synthetic_weight_file_with(
     settings: &str,
     edit: impl Fn(&mut String, &mut Vec<usize>),
 ) -> Vec<u8> {
+    synthetic_weight_file_of(settings, 128, edit)
+}
+
+/// [`synthetic_weight_file_with`] and a language model whose table has rows of `width` numbers.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn synthetic_weight_file_of(
+    settings: &str,
+    width: usize,
+    edit: impl Fn(&mut String, &mut Vec<usize>),
+) -> Vec<u8> {
     let (vocab, voices) = (178, 2);
     let mut s: u32 = 2;
     let mut next = move || {
@@ -485,8 +507,8 @@ pub fn synthetic_weight_file_with(
         Rate::Khz48 => 43,
     };
     let parts = Parts::of(&settings_json, levels).unwrap();
-    let pieces = SYNTHETIC_VOCABULARY.lines().count();
-    let tensors = tensor_list(vocab, voices, 8, parts, rate, pieces);
+    let table = Table { pieces: SYNTHETIC_VOCABULARY.lines().count(), width };
+    let tensors = tensor_list(vocab, voices, 8, parts, rate, table);
     let mut declared = tensors.clone();
     for (name, shape) in &mut declared {
         edit(name, shape);
