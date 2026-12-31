@@ -1,8 +1,10 @@
 //! What a language model knows of each word of a sentence, for a voice that has one (`text_states` in the `student_config`
-//! of its config.json). It is ELECTRA-small of Google (Apache-2.0), an encoder of the form of BERT. The networks of the
-//! lengths and of the pitch read its states next to the tokens: `aula_voice.meaning` of aula-voice is the reference.
+//! of its config.json). It has the form of ELECTRA-small, an encoder as BERT: the English one is ELECTRA-small of Google, and
+//! the Spanish one is SELECTRA small of Recognai (both Apache-2.0). The networks of the lengths and of the pitch read its states
+//! next to the tokens: `aula_voice.meaning` of aula-voice is the reference.
 //!
-//! 1. [`Vocabulary`] cuts each word of the text into pieces (WordPiece, small letters with no accents).
+//! 1. [`Vocabulary`] cuts each word of the text into pieces (WordPiece, with no accents, and in small letters if the vocabulary has no
+//!    capitals).
 //! 2. The blocks read the pieces of the whole sentence. Two of their outputs side by side are the states of a piece.
 //! 3. A word has the mean of its pieces, on the scale of the training. Each token of a word has the states of its word. A
 //!    token with no word has 0.
@@ -21,8 +23,7 @@ use crate::Error;
 use crate::model::GROW;
 use crate::weights::CHANNELS;
 
-/// The channels of the tables, those of the blocks, those of a head and those in the feed-forward part.
-const TABLE: usize = 128;
+/// The channels of the blocks, those of a head and those in the feed-forward part.
 const INNER: usize = 256;
 const HEAD: usize = 64;
 const FEEDFORWARD: usize = 1024;
@@ -36,18 +37,30 @@ const PLACES: usize = 512;
 /// The epsilon of its layer norms.
 const EPS: f32 = 1e-12;
 
-/// The tensors before the blocks, and all of them.
-const BEFORE: usize = 6;
-const AFTER: usize = BEFORE + LAYERS * POST_NORM_TENSORS;
+/// The table of the pieces of a language model.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Table {
+    pub pieces: usize,
+    /// The numbers of a piece. A layer (`up`) takes them to the blocks, if the blocks have another size.
+    pub width: usize,
+}
 
-/// Calls `add` with the name and the shape of each tensor of a model with `pieces` pieces, in the order of [`states`].
-pub(crate) fn tensors(prefix: &str, pieces: usize, add: &mut dyn FnMut(String, &[usize])) {
-    add(format!("{prefix}.tokens.weight"), &[pieces, TABLE]);
-    add(format!("{prefix}.places.weight"), &[PLACES, TABLE]);
-    add(format!("{prefix}.norm.weight"), &[TABLE]);
-    add(format!("{prefix}.norm.bias"), &[TABLE]);
-    add(format!("{prefix}.up.weight"), &[TABLE, INNER]);
-    add(format!("{prefix}.up.bias"), &[INNER]);
+/// The tensors before the blocks, for a table with rows of `width` numbers.
+fn before(width: usize) -> usize {
+    if width == INNER { 4 } else { 6 }
+}
+
+/// Calls `add` with the name and the shape of each tensor of a model with the table `table`, in the order of [`states`].
+pub(crate) fn tensors(prefix: &str, table: Table, add: &mut dyn FnMut(String, &[usize])) {
+    let Table { pieces, width } = table;
+    add(format!("{prefix}.tokens.weight"), &[pieces, width]);
+    add(format!("{prefix}.places.weight"), &[PLACES, width]);
+    add(format!("{prefix}.norm.weight"), &[width]);
+    add(format!("{prefix}.norm.bias"), &[width]);
+    if width != INNER {
+        add(format!("{prefix}.up.weight"), &[width, INNER]);
+        add(format!("{prefix}.up.bias"), &[INNER]);
+    }
     for b in 0..LAYERS {
         post_norm_tensors::<INNER>(&format!("{prefix}.blocks.{b}"), FEEDFORWARD, add);
     }
@@ -62,6 +75,8 @@ pub(crate) struct Vocabulary {
     start: usize,
     end: usize,
     unknown: usize,
+    /// Whether a word keeps its capitals: a piece has one.
+    cased: bool,
 }
 
 /// The longest word in letters. A longer one is unknown.
@@ -77,18 +92,23 @@ impl Vocabulary {
             number.ok_or_else(|| Error::new(format!("the vocabulary of the voice has no {piece}")))
         };
         let (start, end, unknown) = (special("[CLS]")?, special("[SEP]")?, special("[UNK]")?);
-        Ok(Vocabulary { numbers, start, end, unknown })
+        // "[CLS]" and the others are no pieces of words.
+        let cased = pieces
+            .lines()
+            .filter(|piece| !piece.starts_with('['))
+            .any(|piece| piece.contains(char::is_uppercase));
+        Ok(Vocabulary { numbers, start, end, unknown, cased })
     }
 
     /// Adds the pieces of `word` to `out`, as the tokenizer of BERT gives them.
     pub fn cut(&self, word: &str, out: &mut Vec<usize>) {
-        let letters: String = word
+        let plain = word
             .chars()
             .filter(|&c| !matches!(c, '\0' | '\u{fffd}') && !is_control(c))
             .nfd()
-            .filter(|&c| get_general_category(c) != Category::NonspacingMark)
-            .flat_map(char::to_lowercase)
-            .collect();
+            .filter(|&c| get_general_category(c) != Category::NonspacingMark);
+        let letters: String =
+            if self.cased { plain.collect() } else { plain.flat_map(char::to_lowercase).collect() };
         let mut rest = &letters[..];
         while let Some(first) = rest.chars().next() {
             // A mark is a word of its own.
@@ -225,21 +245,31 @@ pub(crate) fn states(
         )));
     }
     s.grow(rows);
-    let table = take(&mut s.table, rows * TABLE);
-    for (i, (row, &piece)) in table.as_chunks_mut::<TABLE>().0.iter_mut().zip(&s.pieces).enumerate()
-    {
-        let (token, place) = (&w[0][piece * TABLE..][..TABLE], &w[1][i * TABLE..][..TABLE]);
-        for c in 0..TABLE {
-            row[c] = token[c] + place[c];
-        }
-    }
-    layer_norm_eps(table, rows, TABLE, &w[2], &w[3], EPS);
+    // The weight of the norm has a number for each one of a row.
+    let width = w[2].len();
+    let before = before(width);
+    let after = before + LAYERS * POST_NORM_TENSORS;
     let x = take(&mut s.x, rows * INNER);
-    linear(table, rows, TABLE, &w[4], &w[5], INNER, x, false, &mut s.stack.gemm);
+    let read = |rows: &mut [f32]| {
+        for (i, (row, &piece)) in rows.chunks_exact_mut(width).zip(&s.pieces).enumerate() {
+            let (token, place) = (&w[0][piece * width..][..width], &w[1][i * width..][..width]);
+            for ((out, token), place) in row.iter_mut().zip(token).zip(place) {
+                *out = token + place;
+            }
+        }
+        layer_norm_eps(rows, s.pieces.len(), width, &w[2], &w[3], EPS);
+    };
+    if width == INNER {
+        read(x);
+    } else {
+        let table = take(&mut s.table, rows * width);
+        read(table);
+        linear(table, rows, width, &w[4], &w[5], INNER, x, false, &mut s.stack.gemm);
+    }
     let means = take(&mut s.words, count * STATES);
-    let (mean, scale) = (&w[AFTER], &w[AFTER + 1]);
+    let (mean, scale) = (&w[after], &w[after + 1]);
     for b in 0..LAYERS {
-        let t = &w[BEFORE + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
+        let t = &w[before + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
         post_norm_block::<INNER, HEAD>(t, FEEDFORWARD, EPS, x, rows, &mut s.stack);
         let Some(side) = TAKEN.iter().position(|&layer| layer == b + 1) else { continue };
         for (word, row) in means.as_chunks_mut::<STATES>().0.iter_mut().enumerate() {
@@ -281,6 +311,18 @@ pub(crate) fn add(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Capitals stay when the vocabulary has capitals, and accents never stay: the tokenizer of SELECTRA small.
+    #[test]
+    fn a_vocabulary_with_capitals_keeps_them() {
+        let pieces = ["[UNK]", "[CLS]", "[SEP]", "El", "el", "Nan", "##du", "manana"];
+        let vocabulary = Vocabulary::new(&pieces.join("\n")).unwrap();
+        let mut out = Vec::new();
+        for word in ["\u{c9}l", "el", "\u{d1}and\u{fa}", "ma\u{f1}ana", "Ma\u{f1}ana"] {
+            vocabulary.cut(word, &mut out);
+        }
+        assert_eq!(out, [3, 4, 5, 6, 7, 0]);
+    }
 
     /// The pieces are those of the tokenizer of ELECTRA-small with these pieces.
     #[test]

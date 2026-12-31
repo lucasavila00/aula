@@ -14,7 +14,7 @@ test("the default voice is the default voice of the language", async () => {
   expect((await resolvedVideo({ title: "No voice", chapters: [], language: "pt-BR" })).theme.narration.narrator).toBe(
     "aula/dora-pt",
   );
-  for (const voice of ["aula/george", "aula/dora-pt", "aula/dora-es"]) {
+  for (const voice of ["aula/george", "aula/dora-pt", "aula/jorge"]) {
     expect(
       (await resolvedVideo({ title: "Voice", chapters: [], theme: { narration: { narrator: voice } } })).theme.narration
         .narrator,

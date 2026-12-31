@@ -4,6 +4,7 @@
 use aula_kernels::portable;
 
 use crate::config::Parts;
+use crate::meaning::Table;
 use crate::weights::synthetic_weight_file;
 use crate::{Engine, Options, Rate};
 
@@ -187,13 +188,10 @@ fn the_voiced_filters_of_a_model_change_only_its_voiced_frames() {
 
 /// [`IDS`] spoken by a model with the levels of the highs. `edit` changes its weights.
 fn with_levels(edit: impl Fn(&str, &mut [f32])) -> crate::Speech {
-    use crate::weights::{STUDENT_CONFIG, Weights, synthetic_weight_file_with, tensor_list};
+    use crate::weights::{STUDENT_CONFIG, Weights, synthetic_weight_file_with};
     let settings = STUDENT_CONFIG.replacen('{', "{\"high_levels\": true, ", 1);
     let mut weights = Weights::read(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
-    let parts = Parts { high_levels: 35, ..Parts::default() };
-    let list =
-        tensor_list(weights.vocab, weights.voices, weights.head_blocks, parts, Rate::Khz24, 0);
-    for ((name, _), values) in list.iter().zip(&mut weights.tensors) {
+    for ((name, _), values) in weights.list.iter().zip(&mut weights.tensors) {
         edit(name, values);
     }
     let mut engine = Engine::of(weights);
@@ -248,14 +246,23 @@ fn a_model_with_the_levels_of_the_highs_makes_its_sound_from_them() {
 /// The words of the text change the lengths and the pitch of a voice with a language model, and not those of another voice.
 #[test]
 fn a_model_that_knows_the_words_reads_them_in_the_text() {
-    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_with};
+    use crate::weights::{STUDENT_CONFIG, synthetic_weight_file_of, synthetic_weight_file_with};
     let parts = "{\"reading_encoder\": true, \"text_states\": 512, ";
     let settings = STUDENT_CONFIG.replacen('{', parts, 1);
+    let words = [0, 1, 1, 1, 0, 2, 2, 3, 0];
+    // A table with rows as wide as the blocks has no layer to them.
+    let wide = synthetic_weight_file_of(&settings, 256, |_, _| {});
+    assert!(!String::from_utf8_lossy(&wide).contains("text_model.up"));
+    let mut wide = Engine::new(&wide).unwrap();
+    let mut say = |text| {
+        wide.speak(&IDS, &Options { text, words: &words, ..Options::default() }).unwrap().audio
+    };
+    assert_ne!(say("the cat ."), say("the cafe ."));
+
     let mut knows = Engine::new(&synthetic_weight_file_with(&settings, |_, _| {})).unwrap();
     let mut speak = |text: &str, words: &[u32]| {
         portable(|| knows.speak(&IDS, &Options { text, words, ..Options::default() }))
     };
-    let words = [0, 1, 1, 1, 0, 2, 2, 3, 0];
     let speech = speak("the cat .", &words).unwrap();
     assert_eq!(speak("the cat .", &words).unwrap(), speech);
     // Capitals and accents do not count, and each token has the states of its word.
@@ -504,13 +511,12 @@ fn a_model_with_other_settings_does_not_load() {
 /// The raw files of a release whose model has the tensors of `file` (an engine weight file):
 /// `model.safetensors` with each tensor in its PyTorch layout, and `config.json`.
 fn raw_release(file: &[u8]) -> (Vec<u8>, Vec<u8>) {
-    use crate::weights::{STUDENT_CONFIG, Weights, tensor_list};
+    use crate::weights::{STUDENT_CONFIG, Weights};
     let w = Weights::read(file).unwrap();
-    let list = tensor_list(w.vocab, w.voices, w.head_blocks, Parts::default(), Rate::Khz24, 0);
     let mut header = Vec::new();
     let mut data: Vec<u8> = Vec::new();
     let mut vowels = Vec::new();
-    for ((name, shape), values) in list.iter().zip(&w.tensors) {
+    for ((name, shape), values) in w.list.iter().zip(&w.tensors) {
         if name == "vowel_tokens" {
             vowels = (0..values.len()).filter(|&i| values[i] == 1.0).collect::<Vec<_>>();
             continue;
@@ -605,7 +611,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
     file.extend(header.as_bytes());
     pad(&mut file);
     let mut at = (8 + length).div_ceil(16) * 16;
-    for (tensor, shape) in tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, 0) {
+    for (tensor, shape) in tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, Table::default()) {
         let size = shape.iter().product::<usize>() * 4;
         file.extend(if tensor == name { bytes } else { &good[at..at + size] });
         pad(&mut file);
@@ -616,7 +622,7 @@ fn with_tensor(name: &str, dtype: &str, bytes: &[u8]) -> Vec<u8> {
 
 /// The index of the tensor `name` in the weight file.
 fn index_of(name: &str) -> usize {
-    crate::weights::tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, 0)
+    crate::weights::tensor_list(178, 2, 8, Parts::default(), Rate::Khz24, Table::default())
         .iter()
         .position(|(n, _)| n == name)
         .unwrap()

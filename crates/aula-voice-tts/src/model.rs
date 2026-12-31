@@ -19,7 +19,7 @@ use crate::musl::{self, eight};
 use crate::rate::{BIN_HZ, HARMONIC_LIMIT, PARTS, Rate};
 use crate::weights::{
     ACOUSTIC_LAYERS, CHANNELS, ENCODER_LAYERS, FEEDFORWARD, HEAD, HEAD_INNER as INNER, HEAD_KERNEL,
-    PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights, tensor_list,
+    PROSODY_LAYERS, READING, STACK, TEXT_STATES, VOWELS, Weights,
 };
 
 // The head "convnext-src" of aula-voice. The values that config.json also has are checked against the
@@ -602,10 +602,8 @@ impl Model {
             "text_model.up.weight",
         ];
         let Settings { parts, rate, .. } = w.settings;
-        let pieces = w.vocabulary.as_ref().map_or(0, Vocabulary::len);
-        let list = tensor_list(w.vocab, w.voices, w.head_blocks, parts, rate, pieces);
-        let l = layout(&list);
-        for (tensor, (name, shape)) in t.iter_mut().zip(list) {
+        let l = layout(&w.list);
+        for (tensor, (name, shape)) in t.iter_mut().zip(w.list) {
             if linear.iter().any(|suffix| name.ends_with(suffix)) {
                 *tensor = pack(tensor, shape[0], shape[1]);
             }
@@ -1244,9 +1242,10 @@ mod tests {
 
     /// A model with no head blocks and weights of 0.
     fn empty_model() -> Model {
+        let table = crate::meaning::Table::default();
+        let list = crate::weights::tensor_list(1, 1, 0, Parts::default(), RATE, table);
         let weights = crate::weights::Weights {
             vocab: 1,
-            voices: 1,
             head_blocks: 0,
             settings: crate::config::Settings {
                 rate: RATE,
@@ -1255,10 +1254,8 @@ mod tests {
                 parts: Parts::default(),
             },
             vocabulary: None,
-            tensors: tensor_list(1, 1, 0, Parts::default(), RATE, 0)
-                .iter()
-                .map(|(_, s)| vec![0.0; s.iter().product()])
-                .collect(),
+            tensors: list.iter().map(|(_, s)| vec![0.0; s.iter().product()]).collect(),
+            list,
         };
         Model::new(weights)
     }

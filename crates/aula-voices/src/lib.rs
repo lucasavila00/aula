@@ -290,7 +290,7 @@ mod tests {
             assert!(seen.insert(voice.id), "{} twice", voice.id);
         }
         let ids: Vec<_> = voices().iter().map(|voice| voice.id).collect();
-        assert_eq!(ids, ["aula/george", "aula/dora-pt", "aula/dora-es"]);
+        assert_eq!(ids, ["aula/george", "aula/dora-pt", "aula/jorge"]);
         for (row, id) in LANGUAGES.iter().zip(ids) {
             assert_eq!(default_voice(row.language), id);
             assert!(speaks(voice(id).unwrap().locale, row.language), "{}", row.language.tag());
