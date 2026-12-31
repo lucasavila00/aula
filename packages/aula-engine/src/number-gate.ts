@@ -80,8 +80,8 @@ function finder(shape: NumberShape): Find {
   if ("list" in shape) {
     const find = finder(shape.list);
     return (value) => {
-      // A Uint32Array has only whole numbers.
-      if (!hasParts(value) || value instanceof Uint32Array) return undefined;
+      // These have only whole numbers, and the bytes of a photo are millions of them.
+      if (!hasParts(value) || value instanceof Uint8Array || value instanceof Uint32Array) return undefined;
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the interface of the engine has a list here
       const list = value as ArrayLike<unknown>;
       for (let i = 0; i < list.length; i++) {

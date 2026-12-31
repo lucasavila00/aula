@@ -14,6 +14,10 @@ const OPTIONS = new Set(["options", "settings", "style", "change"]);
 /** The numbers of the WIT that JavaScript has as a number. */
 const WHOLE = new Set(["u8", "u16", "u32"]);
 
+/** The types with no number of an author. JavaScript has a 64-bit number as a bigint, which is always whole, and
+ * only the engine writes the lists of `s32`. */
+const NO_NUMBER = new Set(["string", "bool", "u64", "s64", "s32", "_", ""]);
+
 const camel = (name: string): string =>
   name.replace("%", "").replaceAll(/-(.)/g, (_, letter: string) => letter.toUpperCase());
 const pascal = (name: string): string => camel(`-${name}`);
@@ -50,7 +54,11 @@ export function numberArgumentsSource(wit: string): string {
     [...code.matchAll(/\bvariant ([\w-]+) \{([^}]*)\}/g)].map(([, name = "", body = ""]) => [name, body]),
   );
 
-  /** The shape of the numbers in `type`; undefined when it has none. */
+  /** The types that are a name: a resource or one of a set. */
+  const names = new Set([...code.matchAll(/\b(?:resource|enum) ([\w-]+)/g)].map(([, name]) => name));
+
+  /** The shape of the numbers in `type`; undefined when it has none. An unknown type is an error: its numbers would
+   * have no check. */
   const shapeOf = (type: string): NumberShape | null | undefined => {
     if (type === "f64" || type === "f32") return "number";
     if (type === "point") return "point";
@@ -84,7 +92,10 @@ export function numberArgumentsSource(wit: string): string {
       return fields.length === 0 ? undefined : { record: fields };
     }
     const variant = variants.get(type);
-    if (variant == null) return undefined;
+    if (variant == null) {
+      if (NO_NUMBER.has(type) || names.has(type) || outer === "borrow") return undefined;
+      throw new Error(`engine.wit: number-arguments.ts does not know the type ${type}`);
+    }
     return casesOf(
       parts(variant).map((one) => {
         const [, name = "", of = ""] = /^([\w%-]+)(?:\((.*)\))?$/s.exec(one) ?? [];
@@ -117,8 +128,11 @@ export function numberArgumentsSource(wit: string): string {
     const written = author;
     author = undefined;
     const [, name, list = "", result = ""] =
-      /^\s*([\w%-]+)(?:: (?:static )?func)?\((.*?)\)(?: -> (.*))?;$/.exec(line) ?? [];
-    if (name == null) continue;
+      /^\s*((?!func\b)[\w%-]+)(?:: (?:static )?func)?\((.*?)\)(?: -> (.*))?;$/.exec(line) ?? [];
+    if (name == null) {
+      if (!/\b(?:func|constructor)\b/.test(line.replace(/\/\/.*/, ""))) continue;
+      throw new Error(`engine.wit: write this function on one line, so that its numbers get a check: ${line.trim()}`);
+    }
     const params = parts(list).map(named);
     const at = (param: string): number => params.findIndex(([other]) => other === param);
     const own = at("param") === -1 ? undefined : `{${String(at("param"))}}`;
