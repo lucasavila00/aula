@@ -48,19 +48,19 @@ Metaphor: the bank as a two-column balance sheet.
 Ambient motion: drift
 A bank in two columns (12.0 s, starts at 2.8 s)  two-columns/a-bank-in-two-columns.ts
    22    2.9s paragraph
-   23    3.1s   say  A bank owns loans. On the other side,
-   24    3.1s   show the loans block rises on the left, matched by gold equity on the right (25%)
+   23    3.0s   say  A bank owns loans. On the other side,
+   24    3.0s   show the loans block rises on the left, matched by gold equity on the right (25%)
    28    6.5s   say  it owes deposits.
    29    6.5s   show a deposits block slides under the equity, which shrinks to the gap above it (25%)
    33    9.6s paragraph
-   34    9.8s   say  So
+   34    9.7s   say  So
    35   10.0s   say  the gap between them is equity.
    36   10.0s   show the gold equity block pulses (25%)
 
 Pace: 115 words a minute (23 words in 12.0 s of narration)
   Longest paragraph: 11 words, 5.0 s  two-columns/a-bank-in-two-columns.ts:22
   Silence: 27% (3.2 s)
-  Longest silence: 1.8 s at 8.0 s  two-columns/a-bank-in-two-columns.ts:22
+  Longest silence: 1.8 s at 7.9 s  two-columns/a-bank-in-two-columns.ts:22
   Longest still picture: 3.5 s at 6.5 s  two-columns/a-bank-in-two-columns.ts:29
   Mean shot length: 3.5 s (2 shots)
   Waits: 0 (0.0 s)
