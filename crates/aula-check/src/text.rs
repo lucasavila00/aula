@@ -1,14 +1,11 @@
-//! The texts of a check: the lines of `aula check`, and the view of `aula timeline`.
-
-use std::collections::HashSet;
+//! The texts of a check: a note, and the view of `aula timeline`.
 
 use crate::numbers::duration_text;
 use aula_contract::ItemKind;
-use aula_diagnostic::report::{self, Entry, finding_line, location_prefix};
-use aula_diagnostic::{Diagnostic, Location, plural};
+use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::unclear::UnclearKind;
 
-use crate::model::{count, findings, notes};
 use crate::types::{
     ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
 };
@@ -28,33 +25,6 @@ fn note_fix(note: &WordNote) -> String {
             format!("write the words, or ${{pronounce({word}, {{ ipa: \"<its sounds>\" }})}}")
         }
     }
-}
-
-/// The last line of `timeline` and `preview`: the counts of the video, with its open moves.
-pub(crate) fn count_line(
-    local_id: &str,
-    errors: u32,
-    warnings: u32,
-    open_moves: u32,
-    notes: u32,
-) -> String {
-    format!(
-        "{local_id}: {}, {}, {}, {}",
-        plural(errors as usize, "error", "errors"),
-        plural(warnings as usize, "warning", "warnings"),
-        plural(open_moves as usize, "open move", "open moves"),
-        plural(notes as usize, "note", "notes"),
-    )
-}
-
-/// The counts of `check`, whose errors have the open moves: `1 error, 2 warnings, 3 notes`.
-fn counts(errors: u32, warnings: u32, notes: u32) -> String {
-    format!(
-        "{}, {}, {}",
-        plural(errors as usize, "error", "errors"),
-        plural(warnings as usize, "warning", "warnings"),
-        plural(notes as usize, "note", "notes"),
-    )
 }
 
 /// The code of a note: its kind.
@@ -92,127 +62,28 @@ fn note_text(note: &WordNote) -> String {
 }
 
 /// The indent of a finding or a note under its item: the column of the text of the items.
-const UNDER: &str = "              ";
+const UNDER: usize = 14;
 
 /// The entry of a note.
 fn note_entry(note: &WordNote) -> Entry {
     let place = note.place.as_ref();
-    let file = place.map(|at| at.file.clone());
-    let prefix = place.map(|at| at.line.to_string()).unwrap_or_default();
     let kind = note_kind_name(note.kind);
     Entry {
-        file,
-        prefix,
+        file: place.map(|at| at.file.clone()),
+        line: place.map_or(0, |at| at.line),
+        col: 0,
         text: note_text(note),
         code: Some(kind.to_string()),
         fix: Some(note_fix(note)),
     }
 }
 
-/// The entries of a checked video: its findings, then its notes.
-fn video_entries(v: &CheckedVideo) -> Vec<Entry> {
-    let findings = findings(v);
-    let mut entries: Vec<Entry> = findings.iter().map(Entry::from).collect();
-    entries.extend(notes(v).into_iter().map(note_entry));
-    entries
-}
-
-/// The lines of the report of a check run of `videos` (the checked videos, in order) and the
-/// findings of the playlist checks. The findings of the types, `types`, are first. A clean video prints no line, and the last count line gives the
-/// totals of the project `label` with the videos `local_ids`. A run that is not clean ends with one `next:` line, unless
-/// it is the report of `aula build`.
-pub(crate) fn check_report(
-    label: &str,
-    local_ids: &[String],
-    types: &[Diagnostic],
-    videos: &[CheckedVideo],
-    playlist: &[Diagnostic],
-    site: bool,
-) -> Vec<String> {
-    let mut seen_fixes = HashSet::new();
-    let of_no_video = |findings: &[Diagnostic], seen_fixes: &mut HashSet<String>| {
-        report::lines(&findings.iter().map(Entry::from).collect::<Vec<_>>(), None, seen_fixes)
-    };
-    let mut lines = of_no_video(types, &mut seen_fixes);
-    let (mut errors, mut warnings) = count(&[types, playlist].concat());
-    let mut notes_count = 0u32;
-    let mut first_non_clean: Option<&str> = None;
-    let mut first_wrong: Option<&str> = None;
-    for v in videos {
-        let count = notes(v).len() as u32;
-        if v.errors == 0 && v.warnings == 0 && count == 0 {
-            continue;
-        }
-        errors += v.errors;
-        warnings += v.warnings;
-        notes_count += count;
-        first_non_clean.get_or_insert(&v.local_id);
-        if v.errors > 0 {
-            first_wrong.get_or_insert(&v.local_id);
-        }
-        lines.extend(report::lines(&video_entries(v), Some(&v.local_id), &mut seen_fixes));
-        lines.push(format!("{}: {}", v.local_id, counts(v.errors, v.warnings, count)));
-    }
-    lines.extend(of_no_video(playlist, &mut seen_fixes));
-    let counts = counts(errors, warnings, notes_count);
-    lines.push(format!("{label}: {}, {counts}", plural(local_ids.len(), "video", "videos")));
-    if !site && (first_non_clean.is_some() || !types.is_empty() || !playlist.is_empty()) {
-        let first = first_non_clean.or(local_ids.first().map(String::as_str)).unwrap_or(label);
-        lines.push(match first_wrong.or((local_ids.len() == 1).then_some(first)) {
-            _ if errors == 0 => format!("next: aula timeline --video {first}"),
-            Some(id) => {
-                format!("next: fix the first error of each file, then run aula check --video {id}")
-            }
-            // No video has the errors of the project.
-            None => "next: fix the first error of each file, then run aula check".to_owned(),
-        });
-    }
-    lines
-}
-
-/// Adds a fix line below a timeline finding, aligned to the text after its `prefix`, when that
-/// fix text was not printed yet.
-fn add_fix(
-    out: &mut Vec<String>,
-    prefix: &str,
-    fix: Option<&str>,
-    seen_fixes: &mut HashSet<String>,
-) {
-    if let Some(fix) = fix
-        && seen_fixes.insert(fix.to_string())
-    {
-        let extra = prefix.chars().count() + usize::from(!prefix.is_empty());
-        out.push(format!("{UNDER}{}fix: {fix}", " ".repeat(extra)));
-    }
-}
-
-/// The findings and the notes under an item (`item_line`), a chapter or the video.
-fn under(
-    findings: &[Diagnostic],
-    notes: &[WordNote],
-    item_line: Option<u32>,
-    seen_fixes: &mut HashSet<String>,
-) -> Vec<String> {
-    let mut out = Vec::new();
-    for d in findings {
-        let prefix = match d.location.as_ref() {
-            Some(at) if Some(at.line) != item_line => location_prefix(at),
-            _ => String::new(),
-        };
-        let line = finding_line(None, &prefix, &Entry::from(d).text);
-        out.push(format!("{UNDER}{line}"));
-        add_fix(&mut out, &prefix, d.hint.as_deref(), seen_fixes);
-    }
-    for note in notes {
-        let prefix = match note.place.as_ref() {
-            Some(at) if Some(at.line) != item_line => at.line.to_string(),
-            _ => String::new(),
-        };
-        let line = finding_line(None, &prefix, &note_text(note));
-        out.push(format!("{UNDER}{line}"));
-        add_fix(&mut out, &prefix, Some(&note_fix(note)), seen_fixes);
-    }
-    out
+/// The entries of `findings`, then those of `notes`.
+pub(crate) fn entries<'a>(
+    findings: impl IntoIterator<Item = &'a Diagnostic>,
+    notes: impl IntoIterator<Item = &'a WordNote>,
+) -> Vec<Entry> {
+    findings.into_iter().map(Entry::from).chain(notes.into_iter().map(note_entry)).collect()
 }
 
 /// The second column of an item: `  12.5s`, or `      -` when the chapter is not timed.
@@ -254,7 +125,7 @@ fn item_lines(item: &CheckedItem) -> Vec<String> {
 /// heading, its length, its start in the video when it is known, and its file), the
 /// findings and notes of the chapter, and each item with its findings and notes under it. A
 /// chapter that did not load has only its `##` line and its findings.
-fn chapter_text(c: &ChapterCheck, seen_fixes: &mut HashSet<String>) -> String {
+fn chapter_text(c: &ChapterCheck, printer: &mut Printer) -> String {
     let mut lines = vec![format!("## {}", c.name)];
     let loaded = loaded(c);
     if loaded {
@@ -264,11 +135,14 @@ fn chapter_text(c: &ChapterCheck, seen_fixes: &mut HashSet<String>) -> String {
         lines.push(format!("Ambient motion: {}", c.ambient_motion));
         lines.push(format!("{}{length}  {}", c.heading, c.file));
     }
-    lines.extend(under(&c.findings, &c.notes, None, seen_fixes));
+    // A chapter that did not load names no file.
+    let under = Under { indent: UNDER, file: loaded.then_some(&c.file), line: None };
+    lines.extend(printer.lines(&entries(&c.findings, &c.notes), under, None));
     if loaded {
         for item in &c.items {
             lines.extend(item_lines(item));
-            lines.extend(under(&item.findings, &item.unclear, Some(item.line), seen_fixes));
+            let under = Under { line: Some(item.line), ..under };
+            lines.extend(printer.lines(&entries(&item.findings, &item.unclear), under, None));
         }
     }
     format!("{}\n", lines.join("\n"))
@@ -319,14 +193,14 @@ fn pace_text(pace: Option<&Pace>) -> String {
 }
 
 /// `aula timeline --words`: the number and the heading of each chapter, then the text of each of its paragraphs, with an
-/// empty line between. `numbers` has the number of each chapter of `v`. None when the text of a chapter was not read.
-pub fn words_text(v: &CheckedVideo, numbers: &[u32]) -> Option<String> {
+/// empty line between. None when the text of a chapter was not read.
+pub fn words_text(v: &CheckedVideo) -> Option<String> {
     let mut blocks = Vec::new();
-    for (c, number) in v.chapters.iter().zip(numbers) {
+    for c in &v.chapters {
         if !loaded(c) {
             return None;
         }
-        blocks.push(format!("{number}. {}", c.heading).trim_end().to_string());
+        blocks.push(format!("{}. {}", c.number, c.heading).trim_end().to_string());
         let mut says: Vec<&str> = Vec::new();
         // An empty item after the last one ends the last paragraph.
         for item in c.items.iter().map(Some).chain([None]) {
@@ -348,20 +222,19 @@ fn loaded(c: &ChapterCheck) -> bool {
 
 /// `aula timeline`: the title with the findings and notes of the video, then each
 /// chapter with its items, the findings under them, and its pace; then the pace of the video
-/// when the video has more than one timed chapter, the length of the video, and the count line. With no timing or with
-/// only one paragraph, there is no pace.
-pub fn timeline_text(v: &CheckedVideo) -> String {
-    let mut out = format!("# {}\n", v.title);
-    let mut seen_fixes = HashSet::new();
-    let head = under(&v.findings, &v.notes, None, &mut seen_fixes);
-    if !head.is_empty() {
-        out.push_str(&head.join("\n"));
-        out.push('\n');
-    }
+/// when the video has more than one timed chapter, the length of the video, and `count_line`. With no timing or with
+/// only one paragraph, there is no pace. `types` are the findings of the types of the command: they are first.
+pub(crate) fn timeline_text(types: &[Diagnostic], v: &CheckedVideo, count_line: &str) -> String {
+    let mut printer = Printer::default();
+    let mut head = printer.lines(&entries(types, []), Under::default(), None);
+    head.push(format!("# {}", v.title));
+    let under = Under { indent: UNDER, ..Under::default() };
+    head.extend(printer.lines(&entries(&v.findings, &v.notes), under, None));
+    let mut out = format!("{}\n", head.join("\n"));
     let has_pace = |c: &ChapterCheck| c.seconds.is_some() && c.line.is_none();
     for c in &v.chapters {
         out.push('\n');
-        out.push_str(&chapter_text(c, &mut seen_fixes));
+        out.push_str(&chapter_text(c, &mut printer));
         if has_pace(c) {
             out.push('\n');
             out.push_str(&pace_text(c.pace.as_ref()));
@@ -375,12 +248,6 @@ pub fn timeline_text(v: &CheckedVideo) -> String {
     if let Some(length) = &v.length {
         out.push_str(&length_text(length));
     }
-    out.push_str(&count_line(
-        &v.local_id,
-        v.errors,
-        v.warnings,
-        v.open_moves,
-        notes(v).len() as u32,
-    ));
+    out.push_str(count_line);
     out
 }

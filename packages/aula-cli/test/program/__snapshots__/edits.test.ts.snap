@@ -23,13 +23,16 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:8 error[module-error]: the package "a-kit" is not in node_modules
-                  fix: install the package, or correct its name. The path of a file starts with "./"
+              draft/two.ts
+                1:8 error[module-error]: the package "a-kit" is not in node_modules
+                    fix: install the package, or correct its name. The path of a file starts with "./"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 [draft: preview]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   1:8 error[module-error]: the package "a-kit" is not in node_modules
       fix: install the package, or correct its name. The path of a file starts with "./"
@@ -121,13 +124,16 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
-                  fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+              draft/two.ts
+                1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
+                    fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 [draft: preview]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   1:8 error[import-missing]: no file "./gone.png" (looked for draft/gone.png)
       fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
@@ -547,7 +553,7 @@ draft/theme.ts
   1 error[bad-module]: the theme draft/theme.ts has no default export
     fix: write \`export default { ... }\` with the fields of the theme, or \`export default {}\`
 project: 3 videos, 2 errors, 2 warnings, 0 notes
-next: fix the first error of each file, then run aula check --video ready
+next: fix the first error of each file, then run aula check
 exit 1
 
 [build]
@@ -738,9 +744,23 @@ exit 1
 `;
 
 exports[`draft/thumbnail.ts has a syntax error 1`] = `
-"[draft: preview thumbnail, draft: preview]
+"[draft: preview thumbnail]
 draft/thumbnail.ts
   4:14 error[module-error]: Unexpected token
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+exit 1
+
+[draft: preview]
+draft/thumbnail.ts
+  4:14 error[module-error]: Unexpected token
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/one: stills/sheet-00.png, motion/sheet-00.png
+<out>/two: stills/sheet-00.png, motion/sheet-00.png
+draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 
 [draft: check]
@@ -810,10 +830,25 @@ exit 1
 `;
 
 exports[`draft/thumbnail.ts is empty 1`] = `
-"[draft: preview thumbnail, draft: preview]
+"[draft: preview thumbnail]
 draft/thumbnail.ts
   1 error[drawing-invalid]: the module has no default export
     fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+exit 1
+
+[draft: preview]
+draft/thumbnail.ts
+  1 error[drawing-invalid]: the module has no default export
+    fix: write \`export default AulaDrawing((theme) => m.Circle())\`: its function gives one object of m, and m.VGroup(a, b) for more
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/one: stills/sheet-00.png, motion/sheet-00.png
+<out>/two: stills/sheet-00.png, motion/sheet-00.png
+draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 
 [draft: check]
@@ -896,9 +931,23 @@ exit 1
 `;
 
 exports[`draft/thumbnail.ts throws 1`] = `
-"[draft: preview thumbnail, draft: preview]
+"[draft: preview thumbnail]
 draft/thumbnail.ts
   1:7 error[thrown]: not ready
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+exit 1
+
+[draft: preview]
+draft/thumbnail.ts
+  1:7 error[thrown]: not ready
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/one: stills/sheet-00.png, motion/sheet-00.png
+<out>/two: stills/sheet-00.png, motion/sheet-00.png
+draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 
 [draft: check]
@@ -989,12 +1038,15 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              18:14 error[module-error]: Unexpected token
+              draft/two.ts
+                18:14 error[module-error]: Unexpected token
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 [draft: preview]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   18:14 error[module-error]: Unexpected token
 draft: 1 error, 1 warning, 0 open moves, 0 notes
@@ -1081,13 +1133,16 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1 error[bad-module]: the default export of the module is not an AulaChapter
-                fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
+              draft/two.ts
+                1 error[bad-module]: the default export of the module is not an AulaChapter
+                  fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 [draft: preview]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   1 error[bad-module]: the default export of the module is not an AulaChapter
     fix: write \`export default AulaChapter(…)\` in the module: aula.json lists it
@@ -1187,12 +1242,15 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:7 error[thrown]: not ready
+              draft/two.ts
+                1:7 error[thrown]: not ready
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
 
 [draft: preview]
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
 draft/two.ts
   1:7 error[thrown]: not ready
 draft: 1 error, 1 warning, 0 open moves, 0 notes
@@ -1283,7 +1341,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              2:14 error[module-error]: Unexpected token
+              kit/side.ts
+                2:14 error[module-error]: Unexpected token
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1352,7 +1411,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
+              draft/two.ts
+                1:10 error[module-error]: The requested module '../kit/side.ts' does not provide an export named 'side'
 
 draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
@@ -1387,7 +1447,7 @@ later/one.ts
   11:9 warning[test-warning]: a warning of a move
 later: 0 errors, 1 warning, 0 notes
 project: 3 videos, 2 errors, 4 warnings, 0 notes
-next: fix the first error of each file, then run aula check --video draft
+next: fix the first error of each file, then run aula check
 exit 1
 
 [build]
@@ -1425,8 +1485,9 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
-                   fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
+              draft/two.ts
+                1:22 error[import-missing]: no file "../kit/side.ts" (looked for kit/side.ts)
+                     fix: add the file, or correct the path: it starts at the folder of this file, like "./pictures/shot.png"
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1496,7 +1557,8 @@ One  draft/one.ts
               11:9 warning[test-warning]: a warning of a move
 
 ## 2
-              1:7 error[thrown]: not ready
+              kit/side.ts
+                1:7 error[thrown]: not ready
 
 draft: 1 error, 1 warning, 0 open moves, 0 notes
 exit 1
@@ -1763,9 +1825,23 @@ exit 1
 `;
 
 exports[`the picture of a thumbnail is cut short 1`] = `
-"[draft: preview thumbnail, draft: preview]
+"[draft: preview thumbnail]
 draft/thumbnail.ts
   3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+draft: 1 error, 0 warnings, 0 open moves, 0 notes
+exit 1
+
+[draft: preview]
+draft/thumbnail.ts
+  3:36 error[asset-file]: m.Image: "draft/photo.svg" does not parse as SVG: the document does not have a root node
+draft/one.ts
+  11:9 warning[test-warning]: a warning of a move
+draft/two.ts
+  13:9 warning[test-warning]: a warning of a move
+<out>/title: stills/sheet-00.png, motion/sheet-00.png
+<out>/one: stills/sheet-00.png, motion/sheet-00.png
+<out>/two: stills/sheet-00.png, motion/sheet-00.png
+draft: 1 error, 2 warnings, 0 open moves, 0 notes
 exit 1
 
 [draft: check]
@@ -1874,7 +1950,7 @@ aula.json
   26:20 warning[music]: draft: none
   34:20 warning[music]: later: warm-field, major-107: pulse-0 piano-0 pad-0 bass-3
 project: 3 videos, 2 errors, 5 warnings, 0 notes
-next: fix the first error of each file, then run aula check --video later
+next: fix the first error of each file, then run aula check
 exit 1
 
 [build]
