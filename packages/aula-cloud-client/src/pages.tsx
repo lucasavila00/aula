@@ -84,6 +84,7 @@ import type {
   ClipboardCapability,
   CloudInertiaCapability,
   CloudShellCapability,
+  TimerCapability,
   HttpCapability,
 } from "./capabilities.ts";
 import { ArchivedBadge } from "./archived-badge.tsx";
@@ -128,6 +129,7 @@ import { notReadyPrompt, quoted, runPrompt } from "./prompts.ts";
 import { NewIssueDialog } from "./new-issue-dialog.tsx";
 import { NewCommentDialog } from "./new-comment-dialog.tsx";
 import { useField } from "./reason-dialog.tsx";
+import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
 import { onPlayer, PLAYER_FRAME, type PlayerHeard, sendPlaylist, sendMode, sendTakes } from "./player-messages.ts";
 import { OrgSettingsSections } from "./org-settings.tsx";
 import { PlaylistRows, ProjectBox, ProjectCountsLine } from "./project.tsx";
@@ -241,7 +243,7 @@ function ProjectShell({
 /** A video in the player of its aula version, in a frame. The name of the frame gives the
  * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
  * that loaded gets it again. A frame that loaded also gets `takes` and `playlist`, and gets those of another `video` when the
- * page changes to it. */
+ * page changes to it. When the player does not start, an error covers the frame until it does. */
 function VideoFrame({
   capabilities,
   title,
@@ -253,8 +255,8 @@ function VideoFrame({
   onNarrator,
   onView,
   onVideo,
-}: PlayerHeard & {
-  capabilities: Capabilities<AppearanceCapability>;
+}: Omit<PlayerHeard, "onStarted"> & {
+  capabilities: Capabilities<AppearanceCapability | TimerCapability>;
   title: string;
   src: string;
   /** What names the video of `takes` and `playlist`. Null: the player shows another one. */
@@ -265,6 +267,7 @@ function VideoFrame({
   playlist: VideoProps["playlist"];
 }) {
   const { subscribe, mode } = capabilities.appearance;
+  const [start, setStart] = useState<"waits" | "late" | "started">("waits");
   /** The last video that the player got `takes` and `playlist` of. Null: the frame did not load. */
   const told = useRef<string | null | undefined>(null);
   const tell = (frame: HTMLIFrameElement): void => {
@@ -274,23 +277,33 @@ function VideoFrame({
     if (playlist != null) sendPlaylist(frame, playlist);
   };
   return (
-    <iframe
-      {...{ [PLAYER_FRAME]: "" }}
-      ref={(frame) => {
-        if (frame == null) return undefined;
-        if (told.current != null && told.current !== video) tell(frame);
-        return onPlayer(frame, { onWrite, onNarrator, onView, onVideo });
-      }}
-      name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
-      title={title}
-      src={src}
-      onLoad={({ currentTarget: frame }) => {
-        sendMode(frame, mode());
-        tell(frame);
-      }}
-      allow="autoplay *; fullscreen *; screen-wake-lock *"
-      className="block h-full w-full border-0"
-    />
+    <div
+      className="relative h-full min-h-0"
+      ref={() => (start === "waits" ? capabilities.timer(START_MS, () => setStart("late")) : undefined)}
+    >
+      <iframe
+        {...{ [PLAYER_FRAME]: "" }}
+        ref={(frame) => {
+          if (frame == null) return undefined;
+          if (told.current != null && told.current !== video) tell(frame);
+          return onPlayer(frame, { onStarted: () => setStart("started"), onWrite, onNarrator, onView, onVideo });
+        }}
+        name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
+        title={title}
+        src={src}
+        onLoad={({ currentTarget: frame }) => {
+          sendMode(frame, mode());
+          tell(frame);
+        }}
+        allow="autoplay *; fullscreen *; screen-wake-lock *"
+        className="block h-full w-full border-0"
+      />
+      {start === "late" && (
+        <p role="alert" className={`${NOT_STARTED} text-[16px] leading-6`}>
+          {notStarted("Load the page again.")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -2083,7 +2096,7 @@ function PlayerPage({
   below,
   children,
 }: {
-  readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability>;
+  readonly capabilities: Capabilities<AppearanceCapability | CloudInertiaCapability | TimerCapability>;
   /** What names the video: all around the frame starts again for another one. */
   readonly video: string;
   readonly bar: ReactNode;
@@ -2179,7 +2192,9 @@ export function Video({
   takes,
   share,
   ...video
-}: VideoProps & { readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability> }) {
+}: VideoProps & {
+  readonly capabilities: Capabilities<CloudShellCapability | CalendarCapability | TimerCapability>;
+}) {
   const { url } = usePage();
   const { org, address, draft, title, paragraphs } = video;
   const [writing, setWriting] = useState(false);
@@ -2619,7 +2634,9 @@ export function Watch({
   frame,
   playlist,
 }: WatchProps & {
-  readonly capabilities: Capabilities<CloudInertiaCapability | ClipboardCapability | AppearanceCapability>;
+  readonly capabilities: Capabilities<
+    CloudInertiaCapability | ClipboardCapability | AppearanceCapability | TimerCapability
+  >;
 }) {
   const { title, description } = head;
   const { url } = usePage();

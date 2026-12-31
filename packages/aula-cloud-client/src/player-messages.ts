@@ -1,7 +1,7 @@
 // The messages between the web app and the player in the frame of a video page
 // (docs/contracts/build-play.md). The web app sends its mode, light or dark, what a person can write on the video, the
-// playlist of the video, and the paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do five things: ask the
-// server if it has a new version of the web app, open the dialog of an issue or of a comment on a paragraph that the page
+// playlist of the video, and the paragraph to go to. The code of the video runs in that frame too, so a message of the frame can be false. It can do six things: ask the
+// server if it has a new version of the web app, say that the player started, open the dialog of an issue or of a comment on a paragraph that the page
 // knows, choose the voice whose times the page shows, hide the lists below the frame, and open the page of a video of the playlist,
 // which the server gave.
 
@@ -69,6 +69,8 @@ export function playerMessage(
 
 /** What the page does with the messages of its player. */
 export interface PlayerHeard {
+  /** The HTML of the player runs. */
+  readonly onStarted: () => void;
   /** A person pressed the write button in the paragraph `at`. */
   readonly onWrite?: ((at: Paragraph) => void) | null | undefined;
   /** The player has this voice now. */
@@ -85,6 +87,7 @@ export function onPlayer(frame: HTMLIFrameElement, page: PlayerHeard): () => voi
   const window = frame.ownerDocument.defaultView;
   const heard = (event: MessageEvent): void => {
     const message = messageOf(frame, event);
+    if (message?.type === "aula-started") page.onStarted();
     if (message?.type === "aula-write") page.onWrite?.(message.at);
     if (message?.type === "aula-narrator") page.onNarrator?.(message.narrator);
     if (message?.type === "aula-view") page.onView(message.view);

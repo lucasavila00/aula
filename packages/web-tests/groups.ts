@@ -13,12 +13,15 @@ export const BROWSER_NAMES: readonly Browser[] = ["chromium", "firefox", "webkit
 // (landing), Cache Storage (workers),
 // the full load of a new version of the site (new-version), the real
 // narrator in WebAssembly (offline), the stream of the final sound (sound-stream), the page of sounds from the disk (sounds), a text that a page speaks (voice), the audio processor at each sample rate (audio-render), the part of a page that scrolls (video-page),
-// the place that the link of a row covers (cloud-rows), the player in the card of a chat (card), and
+// the place that the link of a row covers (cloud-rows), the player in a frame of another site (card, embed), and
 // in WebKit the pixels (golden) and the missing `Symbol.dispose` (no-dispose). Routes, layouts,
 // menus, requests and bundles are the same React and engine code in each browser: a file that is
 // not here runs only in the `*-chromium` projects. In a file that is here, a test with the tag `@chromium` also
 // runs only there, and a test with the tag `@safari` (a fake of what Safari does) does not run in Firefox. A file that runs in WebKit uses the `test` of
 // test.ts.
+//
+// A test of a page that runs in a frame of another site (the card, the embed page) runs in the three browsers: each one has
+// its own rules for a frame, for its sandbox and for its CSP.
 const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "pages.spec.ts": ["chromium", "firefox", "webkit"],
   "landing.spec.ts": ["chromium", "firefox", "webkit"],
@@ -34,6 +37,7 @@ const BROWSERS_OF: Readonly<Record<string, readonly Browser[]>> = {
   "video-page.spec.ts": ["chromium", "firefox", "webkit"],
   "cloud-rows.spec.ts": ["chromium", "firefox", "webkit"],
   "card.spec.ts": ["chromium", "firefox", "webkit"],
+  "embed.spec.ts": ["chromium", "firefox", "webkit"],
   "no-dispose.spec.ts": ["webkit"],
 };
 
@@ -74,7 +78,7 @@ export const GROUPS: readonly Group[] = [
     packages: CLOUD,
     // cloud-app.spec.ts takes about 6 minutes in CI: with one worker for it, the other one has nothing to do at the end.
     fullyParallel: true,
-    testMatch: ["cloud-app.spec.ts", "card.spec.ts", "cloud-rows.spec.ts", "video-page.spec.ts"],
+    testMatch: ["cloud-app.spec.ts", "card.spec.ts", "embed.spec.ts", "cloud-rows.spec.ts", "video-page.spec.ts"],
   },
   {
     name: "player",

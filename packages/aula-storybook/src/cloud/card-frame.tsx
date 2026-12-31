@@ -4,6 +4,7 @@
 
 import type { Card } from "aula-cloud-client/contract";
 import { type CardActions, type CardPlay, CARD_CLASS, cardView } from "aula-cloud-client/card-view";
+import { type Timer, timer } from "aula-cloud-client/timer";
 import { playerFile } from "../happy-path/data.ts";
 import { NARRATOR, PARAGRAPHS } from "../happy-path/paragraphs.ts";
 import { VIDEO } from "../happy-path/team.ts";
@@ -35,14 +36,21 @@ const CHAT: Record<"refuses" | "takes" | "waits", CardActions["say"]> = {
 };
 
 /** What the card gets for its video. */
-const VIDEO_OF: Record<"builds" | "failed" | "plays" | "refused" | "waits", () => Promise<CardPlay>> = {
+const VIDEO_OF: Record<"builds" | "failed" | "notStarted" | "plays" | "refused" | "waits", () => Promise<CardPlay>> = {
   builds: async () => ({ state: "loading" }),
   failed: async () => ({ state: "error" }),
+  notStarted: async () => ({ html: "", paragraphs: PARAGRAPHS }),
   plays: async () => ({ html: await picturePage(), paragraphs: PARAGRAPHS }),
   refused: async () => ({
     refused: "The card did not get the video. Open the full player.\nThe person did not allow the tool.",
   }),
   waits: () => new Promise(() => undefined),
+};
+
+/** A timer whose time is over at once. */
+const over: Timer = (_, run) => {
+  queueMicrotask(run);
+  return () => undefined;
 };
 
 /** The cards. With `second`, a card presses the write button of its player when it opens. */
@@ -64,12 +72,15 @@ export function CardFrame({
     const actions: CardActions = {
       open: () => undefined,
       listen: (_, heard) => {
+        if (video === "notStarted") return;
+        heard({ type: "aula-started" });
         heard({ type: "aula-narrator", narrator: NARRATOR });
         if (second != null) heard(pressedAt(second));
       },
       say: CHAT[chat ?? "refuses"],
       tell: () => undefined,
       play: VIDEO_OF[video ?? "plays"],
+      after: video === "notStarted" ? over : timer(window),
     };
     element.replaceChildren(...cards.map((card) => cardView(card, actions)));
   };

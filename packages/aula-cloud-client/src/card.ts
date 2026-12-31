@@ -5,13 +5,13 @@
 // Each card calls the tool watch through the host when it opens, gets the lite page of the player (the
 // player lite) from the app with `fetch`, makes each URL of it absolute (no `<base>`:
 // Claude's CSP has `base-uri 'self'`), adds the `aula-start` element (the start of the player
-// in the contract) as the first element of its head, and plays it in a
+// in the contract) and the script that says that the page runs as the first elements of its head, and plays it in a
 // nested `srcdoc` frame with `sandbox="allow-scripts"`. Not a `blob:` document: it gets Claude's CSP, and Safari then
 // refuses it, because the origin of the card is not in `frame-ancestors`. The player runs
 // there, in an opaque origin. `App` reads only the messages of the host (`window.parent`), so the frame cannot call a
 // tool or answer for the host. It can send
 // only a `PlayerMessage`. When a file did not load, the card makes the player again, one time for each
-// card that opens. When the person pressed the write button, the card opens its text box, and sends the text to
+// card that opens. When the frame does not say that the player started, the card shows an error. When the person pressed the write button, the card opens its text box, and sends the text to
 // the chat as a message of the person. When the video paused, the card tells the agent the place.
 // The card itself loads no script of the app and puts none of its HTML in its own
 // document.
@@ -23,9 +23,10 @@ import {
   type AppEventMap,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
-import { type PlayerMessage, readPlayerMessage, START_ID } from "aula-contract";
+import { type PlayerMessage, readPlayerMessage, START_ID, STARTED_SCRIPT } from "aula-contract";
 import { settled } from "aula-contract/either";
 
+import { timer } from "./timer.ts";
 import { watchedParser, type Card, type Shown } from "./generated/contract.ts";
 import {
   CARD_REFUSED,
@@ -99,7 +100,9 @@ async function playerFrame(card: Card): Promise<CardPlay> {
   data.type = "application/json";
   // JSON in a script element: `<` as an escape, so that no `</script>` ends it.
   data.textContent = JSON.stringify(start).replaceAll("<", "\\u003c");
-  parsed.head.prepend(data);
+  const started = parsed.createElement("script");
+  started.textContent = STARTED_SCRIPT;
+  parsed.head.prepend(data, started);
   return { html: `<!doctype html>\n${parsed.documentElement.outerHTML}`, paragraphs };
 }
 
@@ -128,6 +131,7 @@ const actions: CardActions = {
     void app.openLink({ url: link }, NO_END);
   },
   play: playerFrame,
+  after: timer(window),
 };
 
 function render(result: ToolResult): void {

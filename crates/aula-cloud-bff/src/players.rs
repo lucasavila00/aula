@@ -3,7 +3,7 @@
 use aula_cloud_contract::{PLAYER_FILE, PlayerPath};
 use aula_cloud_store::bucket::Bucket;
 use aula_cloud_store::players::{key, list};
-use aula_contract::{PlayerList, START_ID, STILL_PLACE, Start};
+use aula_contract::{PlayerList, START_ID, STARTED_SCRIPT, STILL_PLACE, Start};
 use axum::response::Html;
 use html_escape::encode_double_quoted_attribute;
 
@@ -23,7 +23,7 @@ pub struct Still<'a> {
 }
 
 /// The page `path` of the player of aula `version`, that starts with `start` (`docs/contracts/build-play.md`), with the
-/// picture `still` in its loading screen.
+/// picture `still` in its loading screen. The page tells the page around it that it runs: the player of `version` does not.
 pub async fn page(
     server: &Server,
     version: &str,
@@ -51,7 +51,7 @@ pub async fn page(
     let folder = PlayerPath { version: version.to_owned(), path: String::new() };
     let folder = format!("{}{}", server.config.app_url.url, PLAYER_FILE.href(&folder));
     Ok(Html(format!(
-        "{before}<head><base href=\"{}\"><script id=\"{START_ID}\" type=\"application/json\">{start}</script>{after}",
+        "{before}<head><base href=\"{}\"><script id=\"{START_ID}\" type=\"application/json\">{start}</script><script>{STARTED_SCRIPT}</script>{after}",
         encode_double_quoted_attribute(&folder),
     )))
 }

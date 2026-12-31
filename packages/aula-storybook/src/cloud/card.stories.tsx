@@ -46,6 +46,8 @@ export const Waiting: Story = { args: { cards: [card], video: "waits" } };
 export const Refused: Story = { args: { cards: [card], video: "refused" } };
 export const Building: Story = { args: { cards: [cardDraft], video: "builds" } };
 export const BuildFailed: Story = { args: { cards: [cardDraft], video: "failed" } };
+/** The browser refused the frame of the player. */
+export const NotStarted: Story = { args: { cards: [card], video: "notStarted" } };
 
 /** Writes the comment in the text box of the first card. */
 const write: Play = async ({ canvas, userEvent }) => {

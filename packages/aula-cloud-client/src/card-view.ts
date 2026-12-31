@@ -9,6 +9,8 @@ import { iconHtml } from "aula-ui/icon-html";
 
 import { placeOf, startOf } from "./clock.ts";
 import type { Card, VideoParagraph } from "./generated/contract.ts";
+import { NOT_STARTED, notStarted, START_MS } from "./not-started.ts";
+import type { Timer } from "./timer.ts";
 
 /** The state of a video that is not ready: the server prepares it, or it could not. */
 type CardVideoState = "loading" | "error";
@@ -33,6 +35,7 @@ export interface CardActions {
   tell(place: string): void;
   /** What plays the video of `card`. */
   play(card: Card): Promise<CardPlay>;
+  readonly after: Timer;
 }
 
 /** One element with its class and text. */
@@ -139,14 +142,14 @@ function whenVisible(run: () => void): void {
 /** The box of the player: it asks for the player when the card opens. It has the player in a frame of scripts only (never
  * `allow-same-origin`: the video's code runs in an opaque origin), a line while the video is not ready,
  * or the refusal of the video. A chat can ask the person before it lets the card
- * call the tool: when no answer comes, the box says so. When the player has a missing file,
+ * call the tool: when no answer comes, the box says so. When the player does not start, an error covers its frame until it does. When the player has a missing file,
  * the box makes the player again, one time for each card that opens (ADR 43). `write` gets each press of the
  * write button. The frame runs the code of the video: its messages have the numbers of a paragraph, and the
  * words come from the server. */
 function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => void): HTMLElement {
   const box = element(
     "div",
-    "player flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
+    "player relative flex aspect-video w-full items-center justify-center overflow-hidden bg-black",
     "",
   );
   const showStatus = (state: CardVideoState | "waiting", words: string): void => {
@@ -164,16 +167,16 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
     );
   };
   showStatus("loading", "Loading…");
-  const asks = window.setTimeout(() => {
+  const answered = actions.after(ASKS_MS, () => {
     showStatus(
       "waiting",
       `The video is not here yet. If the chat asks you, allow the card to load it, or open ${openedBy(card)}.`,
     );
-  }, ASKS_MS);
+  });
   let again = true;
   const attempt = (): void => {
     void actions.play(card).then((answer) => {
-      window.clearTimeout(asks);
+      answered();
       if ("refused" in answer) {
         showError(answer.refused);
         return;
@@ -182,7 +185,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
         showStatus(answer.state, stateText(card, answer.state));
         // A build of the link ends in about a minute: ask again until it turns into the video or
         // an error, or until a refusal. The card stops when the host removes it.
-        if (answer.state === "loading" && box.isConnected) window.setTimeout(whenVisible, BUILDS_MS, attempt);
+        if (answer.state === "loading" && box.isConnected) actions.after(BUILDS_MS, () => whenVisible(attempt));
         return;
       }
       const frame = document.createElement("iframe");
@@ -192,9 +195,19 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
       frame.srcdoc = answer.html;
       const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
         answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
+      const late = element("p", NOT_STARTED, notStarted(`Open ${openedBy(card)}.`));
+      late.role = "alert";
+      const started = actions.after(START_MS, () => {
+        box.append(late);
+      });
       let missing = false;
       let narrator: string | null | undefined = null;
       actions.listen(frame, (message) => {
+        if (message.type === "aula-started") {
+          started();
+          late.remove();
+          return;
+        }
         if (message.type === "aula-file-missing") {
           if (missing) return;
           missing = true;
@@ -270,18 +283,18 @@ function rowOf(card: Card, actions: CardActions): { readonly root: HTMLElement; 
   status.role = "status";
   const row = element("div", "row flex h-8 items-center pl-2.5", "");
   row.append(text, status, button);
-  let shown = 0;
+  let ended: (() => void) | null | undefined = null;
   return {
     root: row,
     sent: () => {
-      window.clearTimeout(shown);
+      ended?.();
       text.hidden = true;
       status.textContent = "Sent to the chat";
       status.insertAdjacentHTML("afterbegin", iconHtml("check", "size-4"));
-      shown = window.setTimeout(() => {
+      ended = actions.after(SENT_MS, () => {
         status.replaceChildren();
         text.hidden = false;
-      }, SENT_MS);
+      });
     },
   };
 }
