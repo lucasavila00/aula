@@ -272,7 +272,9 @@ pub struct CircumscribeOpts {
 /// and fades out or is undrawn in the second half.
 pub fn circumscribe(mob: &Mob, o: CircumscribeOpts) -> Anim {
     let frame = match o.shape {
-        Frame::Rectangle => surrounding_rectangle(&[mob.clone()], o.color, [o.buff; 2], 0.0),
+        Frame::Rectangle => {
+            surrounding_rectangle(std::slice::from_ref(mob), o.color, [o.buff; 2], 0.0)
+        }
         Frame::Circle => {
             let radius = mob.width().hypot(mob.height()) / 2.0 + o.buff;
             circle(radius).move_to(mob.get_center())
