@@ -66,6 +66,8 @@ export interface LayoutConfig {
 /** The options of `addEdges`. */
 export interface AddEdgesOptions {
   edgeType?: ((start: Point, end: Point, config: EdgeConfig) => Mobject) | null | undefined;
+  /** On the `edgeConfig` of the graph: the config of every new edge; a key `"u,v"` gives the config
+   * of that edge. */
   edgeConfig?: EdgeConfigs | null | undefined;
 }
 
@@ -205,8 +207,8 @@ export class GraphMobject extends Mobject {
     super(handle);
     this.#directed = directed;
     const names = new Set(vertices.map(String));
-    this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
-    this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
+    this.#defaultVertexConfig = sharedVertexConfig(o.vertexConfig, names);
+    this.#defaultEdgeConfig = sharedEdgeConfig(o.edgeConfig);
     if (o.edgeType != null) this.#edgeType = o.edgeType;
     if (o.vertexType == null) checkVertexKeys(directed ? "DiGraph" : "Graph", o.vertexConfig, names);
     this.addVertices(...vertices, {
@@ -260,6 +262,8 @@ export class GraphMobject extends Mobject {
           labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
           labelFillColor?: Color | null | undefined;
           vertexType?: ((config: VertexTypeConfig) => Mobject) | null | undefined;
+          /** On the `vertexConfig` of the graph: the config of every new vertex; a key that is a
+           * vertex name gives the config of that vertex. */
           vertexConfig?: VertexConfigs | null | undefined;
           vertexMobjects?: Readonly<Record<string, Mobject>> | null | undefined;
         }
@@ -267,9 +271,9 @@ export class GraphMobject extends Mobject {
   ): Mobject[] {
     const vertices = args.filter((a): a is Vertex => typeof a !== "object");
     const o = args.find((a) => typeof a === "object") ?? {};
-    if (o.vertexType == null) {
-      checkVertexKeys("addVertices", o.vertexConfig, new Set([...this.vertices.keys(), ...vertices].map(String)));
-    }
+    const names = new Set([...this.vertices.keys(), ...vertices].map(String));
+    if (o.vertexType == null) checkVertexKeys("addVertices", o.vertexConfig, names);
+    const shared = sharedVertexConfig(o.vertexConfig, names);
     const center = this.length > 0 ? this.getCenter() : ORIGIN;
     return vertices.map((v) => {
       if (this.vertices.has(v)) wrong("addVertices", `the vertex ${JSON.stringify(v)} is already in the graph`);
@@ -282,6 +286,7 @@ export class GraphMobject extends Mobject {
           : labels[String(v)];
       const config = {
         ...this.#defaultVertexConfig,
+        ...shared,
         ...vertexConfigOf(o.vertexConfig, v),
         ...(label == null ? {} : { label }),
       };
@@ -314,9 +319,10 @@ export class GraphMobject extends Mobject {
     const missing = [...new Set(edges.flat())].filter((v) => !this.vertices.has(v));
     added.push(...this.addVertices(...missing));
     if (o?.edgeType != null) this.#edgeType = o.edgeType;
+    const shared = sharedEdgeConfig(o?.edgeConfig);
     for (const [u, v] of edges) {
       const key = edgeKey(u, v);
-      const config = { ...this.#defaultEdgeConfig, ...edgeConfigOf(o?.edgeConfig, key) };
+      const config = { ...this.#defaultEdgeConfig, ...shared, ...edgeConfigOf(o?.edgeConfig, key) };
       const edge = this.#edgeMobject(u, v, config);
       this.#ends.set(key, [u, v]);
       this.#edgeConfig.set(key, config);
@@ -368,6 +374,16 @@ function checkVertexKeys(call: string, config: VertexConfigs | undefined | null,
       `the options are ${Object.keys(VERTEX_OPTIONS).join(", ")}`,
     );
   }
+}
+
+/** The options of `config` for all the vertices: those that are not the config of one of `names`. */
+function sharedVertexConfig(config: VertexConfigs | undefined | null, names: ReadonlySet<string>): VertexConfig {
+  return Object.fromEntries(Object.entries(config ?? {}).filter(([k]) => !names.has(k)));
+}
+
+/** The options of `config` for all the edges: those that are not the config of one edge. */
+function sharedEdgeConfig(config: EdgeConfigs | undefined | null): EdgeConfig {
+  return Object.fromEntries(Object.entries(config ?? {}).filter(([k]) => !k.includes(",")));
 }
 
 function vertexConfigOf(config: VertexConfigs | undefined | null, v: Vertex): VertexConfig {
