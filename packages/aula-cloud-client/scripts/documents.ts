@@ -31,7 +31,7 @@ ${faviconLink(readFileSync(new URL(import.meta.resolve("aula-ui/mark.svg")), "ut
 <script>${MODE_SCRIPT}</script>
 <link rel="stylesheet" href="/app/${builtFile("app.css")}">
 ${scripts}</head>
-<body class="bg-kumo-base font-app ${KUMO_BODY}">
+<body class="bg-kumo-base font-app text-kumo-default ${KUMO_BODY}">
 ${body}
 </body>
 </html>

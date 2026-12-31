@@ -99,7 +99,7 @@ export async function appServer(
       if (visit == null) {
         const data = JSON.stringify(page).replaceAll("<", "\\u003c");
         html(`<head><meta name="viewport" content="width=device-width, initial-scale=1"><script>${MODE_SCRIPT}</script><style>${PAGE_STYLE}</style><link rel="stylesheet" href="/app/${style}"><script type="module" src="/app/${script}"></script></head>
-<body class="bg-kumo-base font-app ${KUMO_BODY}"><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
+<body class="bg-kumo-base font-app text-kumo-default ${KUMO_BODY}"><script data-page="app" type="application/json">${data}</script><div id="app"></div></body>`);
         return;
       }
       app.visits.push(url.pathname + url.search);
