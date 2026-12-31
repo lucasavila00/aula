@@ -134,7 +134,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whySeparate:
       "The engine, the voice module of the page and the native programs use it. In aula-narration, the first two would get the model that reads text. In aula-spoken, the text tool of aula-voice (another repository) would get the types of the contract and of the times, which it does not use.",
     whyThisBoundary:
-      "It has the times that need no model: the estimate from the text, the sentences, and the start and the end of the sound in samples. What needs the readings of the words or the answer of a model is in aula-narration.",
+      "It has the times that need no model: the estimate from the text, the sentences, and the start and the end of the sound in samples. What needs the readings of the words, the answer of a model or the speech of each sentence is in aula-narration.",
   },
   "crates/aula-site": {
     whySeparate:

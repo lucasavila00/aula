@@ -7,11 +7,11 @@ use std::sync::Arc;
 use aula_check::project_rules::paths::resolve;
 use aula_check::run::{CheckEnd, Report, has_error};
 use aula_check::sheets::{PreviewDrawn, preview_sheets, sheets_line};
+use aula_check::steps::DrawKeeps;
 use aula_check::targets::{preview_jobs, preview_targets};
 use aula_check::types::{ChapterDrawn, CheckedVideo};
-use aula_check::video::VideoToCheck;
+use aula_check::video::{ChaptersToCheck, VideoToCheck};
 use aula_diagnostic::Diagnostic;
-use aula_narration::chapters::{ChaptersToCheck, DrawKeeps};
 use aula_timing::ChapterText;
 use cached_dag::in_order;
 

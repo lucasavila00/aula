@@ -12,7 +12,7 @@
 use crate::color::{Color, WHITE};
 use crate::fonts::{Chosen, FontError};
 use crate::geometry::P;
-use crate::limits::Count;
+use crate::limits::{CURVES, Count, product};
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
@@ -71,8 +71,10 @@ const GUTTER_GAP: f64 = 0.25;
 
 /// `code` with each tab replaced by spaces up to the next multiple of `width` columns
 /// (Python's `str.expandtabs`, as Manim's `tab_width`).
-pub fn expand_tabs(code: &str, width: Count) -> String {
+/// More spaces than the limit is an error.
+pub fn expand_tabs(code: &str, width: Count) -> Result<String, String> {
     let width = width.get();
+    product(&[("the tabs", code.matches('\t').count()), ("tabWidth", width)], CURVES)?;
     let mut out = String::with_capacity(code.len());
     let mut column = 0;
     for c in code.chars() {
@@ -93,7 +95,7 @@ pub fn expand_tabs(code: &str, width: Count) -> String {
             }
         }
     }
-    out
+    Ok(out)
 }
 
 /// The lines of a paragraph: one group of glyphs for each line, on baselines `step` apart.
@@ -293,7 +295,7 @@ mod tests {
 
     #[test]
     fn tabs_expand_to_the_next_stop() {
-        assert_eq!(expand_tabs("\tx\n a\tb", Count::fixed::<4>()), "    x\n a  b");
-        assert_eq!(expand_tabs("a\tb", Count::fixed::<0>()), "ab");
+        assert_eq!(expand_tabs("\tx\n a\tb", Count::fixed::<4>()).unwrap(), "    x\n a  b");
+        assert_eq!(expand_tabs("a\tb", Count::fixed::<0>()).unwrap(), "ab");
     }
 }

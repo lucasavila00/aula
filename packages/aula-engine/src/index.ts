@@ -123,9 +123,11 @@ export type { Lexicon, Reading } from "./lexicon.ts";
 export type { RunStorage, RunStorageCapability } from "./run-storage.ts";
 export type { CoreModule, EngineClient } from "./load.ts";
 export type { Assets, AssetsCapability, FileUrl, Highlight, HighlightCapability } from "./files.ts";
-export type { ChapterDrawing, ChapterRead, ChapterStep } from "./generated/narration.ts";
 export type {
+  ChapterDrawing,
   ChapterDrawn,
+  ChapterRead,
+  ChapterStep,
   ListedVideo,
   LoadStep,
   LoadedVideo,

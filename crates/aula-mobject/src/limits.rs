@@ -84,6 +84,36 @@ impl Count {
     }
 }
 
+/// The steps of all the lines of `StreamLines`. A step makes no curve of its own, but it calls the
+/// function of the author: about 5 seconds of `aula check` for so many.
+pub const FIELD_STEPS: usize = 5_000_000;
+
+/// The pairs of vertices in all the iterations of the `spring` layout: about 5 seconds of
+/// `aula check` for so many.
+pub const VERTEX_PAIRS: usize = 50_000_000;
+
+/// The product of counts that the engine multiplies, up to `limit`: [`CURVES`] for things that it
+/// makes, such as the cells of a grid, and a limit of its own for the steps of a calculation, which
+/// make nothing. Each factor has its name in the words of the author. The error is the end of a
+/// sentence that starts with the name of the call. The engine has 32 bits, and two correct counts
+/// can have a larger product, so the calculation is in 128 bits.
+pub fn product(factors: &[(&str, usize)], limit: usize) -> Result<usize, String> {
+    let total = factors.iter().fold(1u128, |all, &(_, n)| all.saturating_mul(n as u128));
+    if total <= limit as u128 {
+        return Ok(total as usize);
+    }
+    let list = |part: &dyn Fn(&(&str, usize)) -> String| {
+        factors.iter().map(part).collect::<Vec<_>>().join(" × ")
+    };
+    Err(format!(
+        "{} is {} = {}; the limit is {}",
+        list(&|(name, _)| name.to_string()),
+        list(&|(_, n)| grouped(*n)),
+        spaced(&total.to_string()),
+        grouped(limit)
+    ))
+}
+
 /// The place in a list of `len` for step `i` of `steps`: `i * len / steps`. The engine has 32 bits, and
 /// the product of two counts within the limit does not fit a `usize` there.
 pub(crate) fn place(i: usize, len: usize, steps: usize) -> usize {

@@ -159,6 +159,9 @@ A number that you give is finite: `NaN` or `Infinity` is the error `bad-argument
 | Nested animations | 100 | One flat `Succession` or `AnimationGroup`. |
 | Curves of one object | 100 000 | Fewer points. |
 | A count (`numComponents`, `blinks`), or the values that the step of a range gives | 100 000 | A smaller count, or a larger step. |
+| Counts that multiply: `rows` × `cols` of `arrangeInGrid`, `xRange` × `yRange` of `ArrowVectorField`, `nRepeats` × `xRange` × `yRange` of `StreamLines` | 100 000 | A smaller count, or a larger step. |
+| Steps of `StreamLines`: its lines × `virtualTime / dt` | 5 000 000 | A larger `dt`, or fewer lines. |
+| Work of the `spring` layout of `Graph`: vertices × vertices × `iterations` | 50 000 000 | Fewer `iterations`. |
 | Shapes in one frame | 20 000 | Many small marks as one path. |
 | Recording of one chapter | 1 GiB of outlines | Fewer objects or points in the move. Shift, scale and fade store no outline. |
 | Scene of one chapter | 1 MB after gzip | [The size of a scene](#the-size-of-a-scene). |

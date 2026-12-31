@@ -143,7 +143,7 @@ fn id(phoneme: char) -> Option<u32> {
 }
 
 /// True for a phoneme that is a sound: a letter of the table that is not a stress mark. In
-/// context, a short word can lose its stress, so the alignment leaves the stress marks out. Spaces and marks are not sounds.
+/// context, a short word can lose its stress, so the stress marks do not help to find a word in the speech. Spaces and marks are not sounds.
 pub fn is_sound(c: char) -> bool {
     c.is_alphabetic() && !is_stress(c) && id(c).is_some()
 }
@@ -197,14 +197,6 @@ fn keep_vocab(phonemes: &str) -> (String, Vec<usize>) {
     kept.into_iter().unzip()
 }
 
-/// The number of words of `phonemes` that the narrator speaks: each run between spaces or
-/// hyphens with a sound in it. The G2P writes each spoken word as its own run, after its text
-/// normalization, so "1,024" is four words ("one thousand twenty four"), and a mark alone ("—") is
-/// none.
-pub fn spoken_words(phonemes: &str) -> usize {
-    phonemes.split([' ', '-']).filter(|run| run.chars().any(is_sound)).count()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,12 +226,6 @@ mod tests {
         assert!(!is_sound('\u{303}') && !is_sound('→'));
         // A letter that is not in the table is no sound of the narrator.
         assert!(!is_sound('g'));
-    }
-
-    #[test]
-    fn spoken_words_are_the_runs_with_a_sound() {
-        assert_eq!(spoken_words("wˈʌn θˈaʊzənd — ˈ"), 2);
-        assert_eq!(spoken_words("wˈɜːd-fə-wˈɜːd, wˈaɪfaɪ"), 4);
     }
 
     /// The table is `model.vocab` of the pinned `tokenizer.json`, and the hyphen.

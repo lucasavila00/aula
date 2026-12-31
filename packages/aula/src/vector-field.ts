@@ -278,7 +278,7 @@ export class StreamLinesMobject extends VectorFieldMobject {
   create(
     lagRatio?: number | null | undefined,
     runTime?: number | ((virtualTime: number) => number) | null | undefined,
-    opts: AnimationOptions = {},
+    opts: Omit<AnimationOptions, "runTime"> = {},
   ): Animation {
     const time =
       runTime == null ? this.virtualTime : typeof runTime === "function" ? runTime(this.virtualTime) : runTime;

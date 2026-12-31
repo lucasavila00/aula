@@ -7,7 +7,6 @@ import {
   type DecimalNumberOptions,
   type StyleOptions,
   type TexOptions,
-  type TextOptions,
   BLACK,
   DecimalNumber,
   Integer,
@@ -26,18 +25,25 @@ import type { Color, Point, MobjectHandle } from "aula-engine";
 import { AnimationGroup, Create, FadeIn, Write } from "./animations.ts";
 import { BackgroundRectangle, Polygon } from "./geometry.ts";
 
-import { Paragraph } from "./text-layouts.ts";
+import { type ParagraphOptions, Paragraph } from "./text-layouts.ts";
 
 /** An entry of a table or a matrix: a string, a number or a mobject. */
 export type Entry = string | number | Mobject;
 
-/** The options that `elementToMobjectConfig` gives each entry. */
-export type ElementConfig = TextOptions & TexOptions & DecimalNumberOptions;
+/** The options of an entry that `elementToMobject` of the author makes: those of any text, formula
+ * or number. */
+export type ElementConfig = ParagraphOptions & TexOptions & DecimalNumberOptions;
 
 /** Manim's `element_to_mobject`: makes the mobject of an entry, with `elementToMobjectConfig`. */
-export type ElementToMobject = {
-  bivariance(item: Entry, config: ElementConfig): Mobject;
+export type ElementToMobject<Config> = {
+  bivariance(item: Entry, config: Config): Mobject;
 }["bivariance"];
+
+/** The function that makes the entries, when it is not the one of the table: it takes the options
+ * of any entry. */
+interface OwnEntries {
+  elementToMobject: ElementToMobject<ElementConfig>;
+}
 
 /** Puts `rect` behind the other submobjects of `mob` (Manim `add_to_back`). */
 function addToBack(mob: Mobject, rect: Mobject): void {
@@ -78,7 +84,7 @@ function styleOptionsRecord(style: StyleOptions) {
 }
 
 /** The options of Table (Manim's keyword arguments). */
-export interface TableOptions {
+export interface TableOptions<Config> {
   rowLabels?: readonly Mobject[] | null | undefined;
   colLabels?: readonly Mobject[] | null | undefined;
   topLeftEntry?: Mobject | null | undefined;
@@ -90,8 +96,9 @@ export interface TableOptions {
   entriesBackgroundColor?: Color | null | undefined;
   includeBackgroundRectangle?: boolean | null | undefined;
   backgroundRectangleColor?: Color | null | undefined;
-  elementToMobject?: ElementToMobject | null | undefined;
-  elementToMobjectConfig?: ElementConfig | null | undefined;
+  elementToMobject?: ElementToMobject<Config> | null | undefined;
+  /** The options that `elementToMobject` gets for each entry. */
+  elementToMobjectConfig?: Config | null | undefined;
   arrangeInGridConfig?: GridConfig | null | undefined;
   lineConfig?: StyleOptions | null | undefined;
 }
@@ -270,13 +277,23 @@ export class TableMobject extends Mobject {
   }
 }
 
-function entryText(make: (s: string, c: ElementConfig) => Mobject): ElementToMobject {
+function entryText<Config>(make: (s: string, c: Config) => Mobject): ElementToMobject<Config> {
   return (i, c) => (i instanceof Mobject ? i : make(String(i), c));
+}
+
+/** A function that makes a table: with entries of its own kind, `elementToMobjectConfig` takes
+ * their options (`Config`); with your `elementToMobject`, it takes those of any entry. */
+export interface TableFunction<Config, Item = Entry> {
+  (table: readonly (readonly Item[])[], opts: TableOptions<ElementConfig> & OwnEntries): TableMobject;
+  (table: readonly (readonly Item[])[], opts?: TableOptions<Config> | null | undefined): TableMobject;
 }
 
 /** Manim's `Table(table, opts)`: each entry becomes `elementToMobject(entry, elementToMobjectConfig)`
  * (a `Paragraph` by default), in a grid with lines between the rows and the columns. */
-export function Table(table: readonly (readonly Entry[])[], opts: TableOptions = {}): TableMobject {
+export const Table: TableFunction<ParagraphOptions> = (
+  table: readonly (readonly Entry[])[],
+  opts?: TableOptions<ElementConfig> | null | undefined,
+): TableMobject => {
   const {
     rowLabels,
     colLabels,
@@ -293,7 +310,7 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
     elementToMobjectConfig: elementToMobjectConfigValue,
     arrangeInGridConfig: arrangeInGridConfigValue,
     lineConfig: lineConfigValue,
-  } = opts;
+  } = opts ?? {};
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const entriesBackgroundColor = entriesBackgroundColorValue ?? BLACK;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
@@ -347,43 +364,41 @@ export function Table(table: readonly (readonly Entry[])[], opts: TableOptions =
   if (addBackgroundRectanglesToEntries) t.addBackgroundToEntries(entriesBackgroundColor);
   if (includeBackgroundRectangle) addBackground(t, backgroundRectangleColor);
   return t;
+};
+
+/** `Table` with other entries: `defaults` are the options that the author does not give. */
+function tableOf(defaults: TableOptions<ElementConfig> & OwnEntries) {
+  return (table: readonly (readonly Entry[])[], opts?: TableOptions<ElementConfig> | null | undefined): TableMobject =>
+    Table(table, { ...defaults, ...opts, elementToMobject: opts?.elementToMobject ?? defaults.elementToMobject });
 }
 
 /** A Table of `MathTex` entries (Manim `MathTable`). */
-export function MathTable(table: readonly (readonly Entry[])[], opts: TableOptions = {}): TableMobject {
-  return Table(table, { elementToMobject: entryText((s, c) => MathTex(s, c)), ...opts });
-}
+export const MathTable: TableFunction<TexOptions> = tableOf({ elementToMobject: entryText((s, c) => MathTex(s, c)) });
 /** A Table of mobjects as they are (Manim `MobjectTable`). */
-export function MobjectTable(table: readonly (readonly Mobject[])[], opts: TableOptions = {}): TableMobject {
-  return Table(table, { elementToMobject: entryText((s) => Tex(s)), ...opts });
-}
+export const MobjectTable: TableFunction<TexOptions, Mobject> = tableOf({ elementToMobject: entryText((s) => Tex(s)) });
 /** A Table of `Integer` entries (Manim `IntegerTable`). */
-export function IntegerTable(table: readonly (readonly Entry[])[], opts: TableOptions = {}): TableMobject {
-  return Table(table, { elementToMobject: numberEntry(Integer), ...opts });
-}
+export const IntegerTable: TableFunction<DecimalNumberOptions> = tableOf({ elementToMobject: numberEntry(Integer) });
 /** A Table of `DecimalNumber` entries with one decimal place (Manim `DecimalTable`). */
-export function DecimalTable(table: readonly (readonly Entry[])[], opts: TableOptions = {}): TableMobject {
-  return Table(table, {
-    elementToMobject: numberEntry(DecimalNumber),
-    elementToMobjectConfig: { numDecimalPlaces: 1 },
-    ...opts,
-  });
-}
+export const DecimalTable: TableFunction<DecimalNumberOptions> = tableOf({
+  elementToMobject: numberEntry(DecimalNumber),
+  elementToMobjectConfig: { numDecimalPlaces: 1 },
+});
 
-function numberEntry(make: (n: number, o: DecimalNumberOptions) => Mobject): ElementToMobject {
+function numberEntry(make: (n: number, o: DecimalNumberOptions) => Mobject): ElementToMobject<DecimalNumberOptions> {
   return (item, config) => (item instanceof Mobject ? item : make(Number(item), config));
 }
 
 /** The options of Matrix (Manim's keyword arguments). */
-export interface MatrixOptions {
+export interface MatrixOptions<Config> {
   vBuff?: number | null | undefined;
   hBuff?: number | null | undefined;
   bracketHBuff?: number | null | undefined;
   bracketVBuff?: number | null | undefined;
   addBackgroundRectanglesToEntries?: boolean | null | undefined;
   includeBackgroundRectangle?: boolean | null | undefined;
-  elementToMobject?: ElementToMobject | null | undefined;
-  elementToMobjectConfig?: ElementConfig | null | undefined;
+  elementToMobject?: ElementToMobject<Config> | null | undefined;
+  /** The options that `elementToMobject` gets for each entry. */
+  elementToMobjectConfig?: Config | null | undefined;
   elementAlignmentCorner?: Point | null | undefined;
   leftBracket?: string | null | undefined;
   rightBracket?: string | null | undefined;
@@ -439,9 +454,19 @@ export class MatrixMobject extends Mobject {
   }
 }
 
+/** A function that makes a matrix: with entries of its own kind, `elementToMobjectConfig` takes
+ * their options (`Config`); with your `elementToMobject`, it takes those of any entry. */
+export interface MatrixFunction<Config, Item = Entry> {
+  (matrix: readonly (readonly Item[])[], opts: MatrixOptions<ElementConfig> & OwnEntries): MatrixMobject;
+  (matrix: readonly (readonly Item[])[], opts?: MatrixOptions<Config> | null | undefined): MatrixMobject;
+}
+
 /** Manim's `Matrix(matrix, opts)`: each entry is `elementToMobject(entry, elementToMobjectConfig)`
  * (a `MathTex` by default), between brackets that `\\left` and `\\right` draw. */
-export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions = {}): MatrixMobject {
+export const Matrix: MatrixFunction<TexOptions> = (
+  matrix: readonly (readonly Entry[])[],
+  opts?: MatrixOptions<ElementConfig> | null | undefined,
+): MatrixMobject => {
   const {
     vBuff: vBuffValue,
     hBuff: hBuffValue,
@@ -456,7 +481,7 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
     rightBracket: rightBracketValue,
     stretchBrackets: stretchBracketsValue,
     bracketConfig: bracketConfigValue,
-  } = opts;
+  } = opts ?? {};
   const addBackgroundRectanglesToEntries = addBackgroundRectanglesToEntriesValue ?? false;
   const includeBackgroundRectangle = includeBackgroundRectangleValue ?? false;
   const elementToMobject = elementToMobjectValue ?? entryText((s, c) => MathTex(s, c));
@@ -492,24 +517,28 @@ export function Matrix(matrix: readonly (readonly Entry[])[], opts: MatrixOption
   if (addBackgroundRectanglesToEntries) m.addBackgroundToEntries();
   if (includeBackgroundRectangle) addBackground(m, BLACK);
   return m;
+};
+
+/** `Matrix` with other entries: `defaults` are the options that the author does not give. */
+function matrixOf(defaults: MatrixOptions<ElementConfig> & OwnEntries) {
+  return (
+    matrix: readonly (readonly Entry[])[],
+    opts?: MatrixOptions<ElementConfig> | null | undefined,
+  ): MatrixMobject =>
+    Matrix(matrix, { ...defaults, ...opts, elementToMobject: opts?.elementToMobject ?? defaults.elementToMobject });
 }
 
 /** A Matrix of `DecimalNumber` entries with one decimal place (Manim `DecimalMatrix`). */
-export function DecimalMatrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions = {}): MatrixMobject {
-  return Matrix(matrix, {
-    elementToMobject: numberEntry(DecimalNumber),
-    elementToMobjectConfig: { numDecimalPlaces: 1 },
-    ...opts,
-  });
-}
+export const DecimalMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({
+  elementToMobject: numberEntry(DecimalNumber),
+  elementToMobjectConfig: { numDecimalPlaces: 1 },
+});
 /** A Matrix of `Integer` entries (Manim `IntegerMatrix`). */
-export function IntegerMatrix(matrix: readonly (readonly Entry[])[], opts: MatrixOptions = {}): MatrixMobject {
-  return Matrix(matrix, { elementToMobject: numberEntry(Integer), ...opts });
-}
+export const IntegerMatrix: MatrixFunction<DecimalNumberOptions> = matrixOf({ elementToMobject: numberEntry(Integer) });
 /** A Matrix of mobjects as they are (Manim `MobjectMatrix`). */
-export function MobjectMatrix(matrix: readonly (readonly Mobject[])[], opts: MatrixOptions = {}): MatrixMobject {
-  return Matrix(matrix, { elementToMobject: entryText((s) => Tex(s)), ...opts });
-}
+export const MobjectMatrix: MatrixFunction<TexOptions, Mobject> = matrixOf({
+  elementToMobject: entryText((s) => Tex(s)),
+});
 
 /** The LaTeX of a matrix (a list is one column) in brackets (Manim `matrix_to_tex_string`). */
 export function matrixToTexString(matrix: readonly (readonly Entry[])[] | readonly Entry[]): string {

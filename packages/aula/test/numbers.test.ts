@@ -57,8 +57,8 @@ test("a number that is not finite is an error that names the call and the argume
       "NumberLine: numbersToInclude[1] must be a finite number; got the number NaN",
     ],
     [
-      () => m.VGroup(m.Dot(), m.Dot()).arrangeInGrid({ rows: -1 }),
-      "Mobject.arrangeInGrid: rows must be a whole number from 0 to 4294967295; got the number -1",
+      () => m.Square().stretch(2, -1),
+      "Mobject.stretch: dim must be a whole number from 0 to 4294967295; got the number -1",
     ],
     [() => m.smooth(NaN), "a rate function: t must be a finite number; got the number NaN"],
     [() => m.ValueTracker(NaN), "ValueTracker: value must be a finite number; got the number NaN"],

@@ -815,6 +815,7 @@ export abstract class CoordinateSystem extends Mobject {
     fn: (x: number) => number,
     opts: StyleOptions & {
       xRange?: Range | null | undefined;
+      /** No effect on the picture, as in Manim. */
       useVectorized?: boolean | null | undefined;
       /** Colours along the graph by value: a list of colours spread over the range of the axis
        * `colorscaleAxis`, or a list of `[color, pivot]`. */
@@ -884,7 +885,11 @@ export abstract class CoordinateSystem extends Mobject {
   /** The curve of `function(t)` = `[x, y]` in coordinates (Manim `plot_parametric_curve`). */
   plotParametricCurve(
     fn: (t: number) => readonly [number, number],
-    opts: StyleOptions & { tRange?: Range | null | undefined; useVectorized?: boolean | null | undefined } = {},
+    opts: StyleOptions & {
+      tRange?: Range | null | undefined;
+      /** No effect on the picture, as in Manim. */
+      useVectorized?: boolean | null | undefined;
+    } = {},
   ): Mobject {
     const { tRange: tRangeValue, useVectorized: _, ...style } = opts;
     const tRange = tRangeValue ?? [0, 1, 0.01];
@@ -1103,6 +1108,7 @@ export abstract class CoordinateSystem extends Mobject {
     opts: StyleOptions & {
       yIntercept?: number | null | undefined;
       samples?: number | null | undefined;
+      /** No effect on the picture, as in Manim. */
       useVectorized?: boolean | null | undefined;
       xRange?: Range | null | undefined;
     } = {},
@@ -1237,7 +1243,8 @@ export interface AxesOptions {
   axisConfig?: NumberLineOptions | null | undefined;
   xAxisConfig?: NumberLineOptions | null | undefined;
   yAxisConfig?: NumberLineOptions | null | undefined;
-  /** A tip at the end of each axis (default true). */
+  /** A tip at the end of each axis (default true). No effect on a plane, as in Manim: there,
+   * `axisConfig: { includeTip: true }` adds the tips. */
   tips?: boolean | null | undefined;
 }
 
@@ -1625,7 +1632,10 @@ export function ComplexPlane(opts: NumberPlaneOptions = {}): ComplexPlaneMobject
 export type AzimuthUnits = "PI radians" | "TAU radians" | "degrees" | "gradians" | null | undefined;
 
 /** The options of PolarPlane (Manim's keyword arguments). */
-export interface PolarPlaneOptions extends Omit<AxesOptions, "xRange" | "yRange" | "xLength" | "yLength"> {
+export interface PolarPlaneOptions extends Omit<
+  AxesOptions,
+  "xRange" | "yRange" | "xLength" | "yLength" | "axisConfig"
+> {
   /** True (the default): `applyFunction` makes the lines smooth after it maps them. */
   makeSmoothAfterApplyingFunctions?: boolean | null | undefined;
   radiusMax?: number | null | undefined;
@@ -1640,6 +1650,7 @@ export interface PolarPlaneOptions extends Omit<AxesOptions, "xRange" | "yRange"
   azimuthDirection?: "CCW" | "CW" | null | undefined;
   azimuthLabelBuff?: number | null | undefined;
   azimuthLabelFontSize?: number | null | undefined;
+  /** NumberLine options for both axes. */
   radiusConfig?: NumberLineOptions | null | undefined;
   backgroundLineStyle?: LineStyle | null | undefined;
   fadedLineStyle?: LineStyle | null | undefined;
@@ -1850,7 +1861,7 @@ export function PolarPlane(opts: PolarPlaneOptions = {}): PolarPlaneMobject {
 // --- charts ----------------------------------------------------------------------------------
 
 /** The options of BarChart (Manim's keyword arguments) with those of Axes. */
-export interface BarChartOptions extends AxesOptions {
+export interface BarChartOptions extends Omit<AxesOptions, "xRange"> {
   barNames?: readonly string[] | null | undefined;
   barColors?: readonly Color[] | null | undefined;
   barWidth?: number | null | undefined;

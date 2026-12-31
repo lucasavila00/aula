@@ -152,11 +152,14 @@ export class StealthTipMobject extends ArrowTipMobject {
 /** The options of a tip (Manim's keyword arguments). */
 export type TipOptions = StyleOptions & {
   length?: number | null | undefined;
-  width?: number | null | undefined;
+  /** The start angle of the triangle. No effect on the other tips, as in Manim. */
   startAngle?: number | null | undefined;
 };
-/** A tip shape: `m.ArrowTriangleFilledTip`, `m.StealthTip`, … */
-export type TipShape = (opts?: TipOptions | null | undefined) => ArrowTipMobject;
+/** The options of a triangle tip: only a triangle has a width of its own. */
+export type TriangleTipOptions = TipOptions & { width?: number | null | undefined };
+/** A tip shape: `m.ArrowTriangleFilledTip`, `m.StealthTip`, … It can get the `width` of the
+ * triangle tips, and the other shapes do not use it. */
+export type TipShape = (opts?: TriangleTipOptions | null | undefined) => ArrowTipMobject;
 
 /** Manim's `ArrowTip` is abstract: make a tip with one of the tip shapes. */
 export function ArrowTip(): ArrowTipMobject {
@@ -172,7 +175,7 @@ function polygonTip(vertices: readonly Point[], o: TipOptions, fill: number, str
 }
 /** A triangle tip that points left before it is placed (Manim `ArrowTriangleTip`). Alone, it is
  * blue, as Manim's `Triangle`; on a path, it takes the colour of the path. */
-export function ArrowTriangleTip(opts: TipOptions | null | undefined = {}): ArrowTipMobject {
+export function ArrowTriangleTip(opts: TriangleTipOptions | null | undefined = {}): ArrowTipMobject {
   opts ??= {};
   const {
     fillOpacity: fillOpacityValue,
@@ -191,7 +194,7 @@ export function ArrowTriangleTip(opts: TipOptions | null | undefined = {}): Arro
   const t = polygonTip([...vs, vs[0] ?? ORIGIN], { color: BLUE, ...style }, fillOpacity, strokeWidth);
   return t.stretchToFitWidth(length).stretchToFitHeight(width);
 }
-export function ArrowTriangleFilledTip(opts: TipOptions | null | undefined = {}): ArrowTipMobject {
+export function ArrowTriangleFilledTip(opts: TriangleTipOptions | null | undefined = {}): ArrowTipMobject {
   return ArrowTriangleTip({ fillOpacity: 1, strokeWidth: 0, ...opts });
 }
 /** A circle tip (Manim `ArrowCircleTip`): its path starts at angle 0, as in Manim. */
@@ -461,7 +464,7 @@ export class ArcMobject extends TipableVMobjectMobject {
     return this.angle;
   }
   /** The centre of the circle of the first curve (Manim `get_arc_center`), or the origin when
-   * the first curve is straight. aula prints no warning. */
+   * the first curve is straight. `warning` has no effect: aula prints no warning. */
   getArcCenter(_opts: { warning?: boolean | null | undefined } = {}): Point {
     const [a1, h1, h2, a2] = this.getPoints();
     if (!a1 || !h1 || !h2 || !a2) return ORIGIN;
@@ -732,7 +735,11 @@ export function TangentialArc(
   line1: Mobject,
   line2: Mobject,
   radius: number,
-  opts: ArcBetweenPointsOptions & { corner?: readonly [number, number] | null | undefined } = {},
+  opts: Omit<ArcBetweenPointsOptions, "radius" | "angle"> & {
+    corner?: readonly [number, number] | null | undefined;
+    /** No effect, as in Manim: the lines and `radius` give the angle. */
+    angle?: number | null | undefined;
+  } = {},
 ): ArcMobject {
   const { corner, ...rest } = opts;
   const cornerPoint: Point | null | undefined = corner == null ? undefined : [corner[0], corner[1]];
@@ -882,6 +889,7 @@ export type ArrowSettings = LineOptions & {
   maxTipLengthToLengthRatio?: number | null | undefined;
   maxStrokeWidthToLengthRatio?: number | null | undefined;
   tipShape?: TipShape | null | undefined;
+  /** The tip at the start of a DoubleArrow. No effect on the other arrows, as in Manim. */
   tipShapeStart?: TipShape | null | undefined;
   tipShapeEnd?: TipShape | null | undefined;
 };
@@ -1490,14 +1498,17 @@ export function Label(label: string | Mobject, opts: LabelOptions = {}): Mobject
   );
 }
 
-/** The options of LabeledLine and LabeledArrow (Manim's keyword arguments). */
-export type LabeledLineOptions = ArrowSettings &
-  LabelOptions & {
-    /** Where the label sits, as a share of the line from its start. */
-    labelPosition?: number | null | undefined;
-    start?: Point | Mobject | null | undefined;
-    end?: Point | Mobject | null | undefined;
-  };
+/** The label of a LabeledLine or a LabeledArrow, and the ends of its line. */
+type LineLabelOptions = LabelOptions & {
+  /** Where the label sits, as a share of the line from its start. */
+  labelPosition?: number | null | undefined;
+  start?: Point | Mobject | null | undefined;
+  end?: Point | Mobject | null | undefined;
+};
+/** The options of LabeledLine (Manim's keyword arguments). */
+export type LabeledLineOptions = LineOptions & LineLabelOptions;
+/** The options of LabeledArrow (Manim's keyword arguments). */
+export type LabeledArrowOptions = ArrowSettings & LineLabelOptions;
 
 function labelOptions(o: LabelOptions): LabelOptions {
   return {
@@ -1528,7 +1539,7 @@ export function LabeledLine(label: string | Mobject, opts: LabeledLineOptions = 
   return putLabel(Line(start, end, rest), label, labelPosition, opts);
 }
 /** An arrow with a label (Manim `LabeledArrow`). */
-export function LabeledArrow(label: string | Mobject, opts: LabeledLineOptions = {}): ArrowMobject {
+export function LabeledArrow(label: string | Mobject, opts: LabeledArrowOptions = {}): ArrowMobject {
   const {
     labelPosition: labelPositionValue,
     labelConfig: _l,

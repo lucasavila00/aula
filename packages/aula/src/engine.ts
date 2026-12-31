@@ -1081,12 +1081,16 @@ export class Mobject {
     const times = engine().count("Mobject.repeat", "count", count, 0);
     for (const m of this.familyMembersWithPoints()) {
       const own = m.getPoints();
+      engine().product("Mobject.repeat", [
+        ["count", times],
+        ["the curves of the object", m.getNumCurves()],
+      ]);
       m.setPoints(Array.from({ length: times }, () => own).flat());
     }
     return this;
   }
   /** The own points of each family member take those of `mobject`'s family, member by member;
-   * the style stays (Manim `match_points`). */
+   * the style stays (Manim `match_points`). `copySubmobjects` has no effect, as in Manim. */
   matchPoints(mobject: Mobject, _opts: { copySubmobjects?: boolean | null | undefined } = {}): this {
     const theirs = mobject.getFamily();
     this.getFamily().forEach((m, i) => {
@@ -3019,7 +3023,12 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const { fontSize, color, fillOpacity, strokeWidth, lineSpacing, t2c, t2s, t2w, t2g, gradient, tabWidth } = opts;
   const { height, width } = opts;
-  const content = text.replaceAll("\t", " ".repeat(engine().count("Text", "tabWidth", tabWidth ?? 4, 0)));
+  const tab = engine().count("Text", "tabWidth", tabWidth ?? 4, 0);
+  engine().product("Text", [
+    ["the tabs", text.split("\t").length - 1],
+    ["tabWidth", tab],
+  ]);
+  const content = text.replaceAll("\t", " ".repeat(tab));
   const mob = wrap(
     engine().text(content, {
       fontSize,
@@ -3414,6 +3423,7 @@ export type Mobjects = Mobject | readonly Mobjects[];
 export interface VMobjectOptions extends StyleOptions {
   jointType?: LineJointType | null | undefined;
   capStyle?: CapStyleType | null | undefined;
+  /** No effect, as in Manim. */
   closeNewPoints?: boolean | null | undefined;
   preFunctionHandleToAnchorScaleFactor?: number | null | undefined;
   makeSmoothAfterApplyingFunctions?: boolean | null | undefined;

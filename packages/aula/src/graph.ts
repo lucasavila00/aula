@@ -12,16 +12,24 @@ export type Vertex = string | number;
 export type Edge = readonly [Vertex, Vertex];
 
 /** The style of a vertex: the options of `vertexType` (by default those of `m.Dot`). */
-export type VertexConfig = StyleOptions & {
-  radius?: number | null | undefined;
-  label?: Mobject | null | undefined;
-};
+export type VertexConfig = StyleOptions & { radius?: number | null | undefined };
+/** What `vertexType` gets: the style, and the label when `labels` gives one. */
+export type VertexTypeConfig = VertexConfig & { label?: Mobject | null | undefined };
 /** The style of an edge, with `tipConfig` for DiGraph (the options of `addTip`). */
 export type EdgeConfig = StyleOptions & {
   buff?: number | null | undefined;
   pathArc?: number | null | undefined;
   tipConfig?: { tipLength?: number | null | undefined; tipWidth?: number | null | undefined } | null | undefined;
 };
+
+/** The config of every vertex; a key that is a vertex name gives the config of that vertex. */
+export type VertexConfigs = VertexConfig & {
+  readonly [vertex: string]: VertexConfig | VertexConfig[keyof VertexConfig];
+};
+/** An edge as a key: `"u,v"`. */
+export type EdgeKey = `${string},${string}`;
+/** The config of every edge; a key `"u,v"` gives the config of that edge. */
+export type EdgeConfigs = EdgeConfig & Readonly<Record<EdgeKey, EdgeConfig>>;
 
 /** A layout name of Manim (from networkx). */
 export type LayoutName =
@@ -58,7 +66,7 @@ export interface LayoutConfig {
 /** The options of `addEdges`. */
 export interface AddEdgesOptions {
   edgeType?: ((start: Point, end: Point, config: EdgeConfig) => Mobject) | null | undefined;
-  edgeConfig?: (EdgeConfig & Readonly<Record<string, unknown>>) | null | undefined;
+  edgeConfig?: EdgeConfigs | null | undefined;
 }
 
 /** A layout function: the position of each vertex. */
@@ -89,21 +97,21 @@ export interface GraphOptions extends GraphLayoutOptions {
   labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
   labelFillColor?: Color | null | undefined;
   /** Makes a vertex from its config (default: `m.Dot`, or a labelled dot with a label). */
-  vertexType?: ((config: VertexConfig) => Mobject) | null | undefined;
+  vertexType?: ((config: VertexTypeConfig) => Mobject) | null | undefined;
   /** The config of every vertex; a key that is a vertex name gives the config of that vertex. */
-  vertexConfig?: (VertexConfig & Readonly<Record<string, unknown>>) | null | undefined;
+  vertexConfig?: VertexConfigs | null | undefined;
   /** Mobjects to use as vertices, by name. */
   vertexMobjects?: Readonly<Record<string, Mobject>> | null | undefined;
   /** Makes an edge (default: `m.Line`). */
   edgeType?: ((start: Point, end: Point, config: EdgeConfig) => Mobject) | null | undefined;
   /** The config of every edge; a key `"u,v"` gives the config of that edge. */
-  edgeConfig?: (EdgeConfig & Readonly<Record<string, unknown>>) | null | undefined;
+  edgeConfig?: EdgeConfigs | null | undefined;
 }
 
-const edgeKey = (u: Vertex, v: Vertex): string => `${String(u)},${String(v)}`;
+const edgeKey = (u: Vertex, v: Vertex): EdgeKey => `${String(u)},${String(v)}`;
 
 /** A dot with a label in its centre (Manim `LabeledDot`), black on white. */
-function labeledDot(config: VertexConfig): Mobject {
+function labeledDot(config: VertexTypeConfig): Mobject {
   const { label, radius, ...style } = config;
   const size = label == null ? 0 : Math.max(label.width, label.height);
   const dot = Dot(ORIGIN, { radius: radius ?? 0.1 + size / 2, ...style });
@@ -200,6 +208,7 @@ export class GraphMobject extends Mobject {
     this.#defaultVertexConfig = Object.fromEntries(Object.entries(o.vertexConfig ?? {}).filter(([k]) => !names.has(k)));
     this.#defaultEdgeConfig = Object.fromEntries(Object.entries(o.edgeConfig ?? {}).filter(([k]) => !k.includes(",")));
     if (o.edgeType != null) this.#edgeType = o.edgeType;
+    if (o.vertexType == null) checkVertexKeys(directed ? "DiGraph" : "Graph", o.vertexConfig, names);
     this.addVertices(...vertices, {
       ...(o.labels == null ? {} : { labels: o.labels }),
       labelFillColor: o.labelFillColor ?? BLACK,
@@ -250,14 +259,17 @@ export class GraphMobject extends Mobject {
           positions?: Readonly<Record<string, Point>> | null | undefined;
           labels?: boolean | Readonly<Record<string, Mobject>> | null | undefined;
           labelFillColor?: Color | null | undefined;
-          vertexType?: ((config: VertexConfig) => Mobject) | null | undefined;
-          vertexConfig?: (VertexConfig & Readonly<Record<string, unknown>>) | null | undefined;
+          vertexType?: ((config: VertexTypeConfig) => Mobject) | null | undefined;
+          vertexConfig?: VertexConfigs | null | undefined;
           vertexMobjects?: Readonly<Record<string, Mobject>> | null | undefined;
         }
     )[]
   ): Mobject[] {
     const vertices = args.filter((a): a is Vertex => typeof a !== "object");
     const o = args.find((a) => typeof a === "object") ?? {};
+    if (o.vertexType == null) {
+      checkVertexKeys("addVertices", o.vertexConfig, new Set([...this.vertices.keys(), ...vertices].map(String)));
+    }
     const center = this.length > 0 ? this.getCenter() : ORIGIN;
     return vertices.map((v) => {
       if (this.vertices.has(v)) wrong("addVertices", `the vertex ${JSON.stringify(v)} is already in the graph`);
@@ -273,7 +285,7 @@ export class GraphMobject extends Mobject {
         ...vertexConfigOf(o.vertexConfig, v),
         ...(label == null ? {} : { label }),
       };
-      const make = o.vertexType ?? (label == null ? (c: VertexConfig) => Dot(ORIGIN, c) : labeledDot);
+      const make = o.vertexType ?? (label == null ? (c: VertexTypeConfig) => Dot(ORIGIN, c) : labeledDot);
       const mob = (o.vertexMobjects?.[String(v)] ?? make(config)).moveTo(o.positions?.[String(v)] ?? center);
       this.vertices.set(v, mob);
       this.add(mob);
@@ -334,20 +346,37 @@ export class GraphMobject extends Mobject {
   }
 }
 
-function vertexConfigOf(
-  config: (VertexConfig & Readonly<Record<string, unknown>>) | undefined | null,
-  v: Vertex,
-): VertexConfig {
+/** The options of a VertexConfig. */
+const VERTEX_OPTIONS: Readonly<Record<keyof VertexConfig, true>> = {
+  color: true,
+  fillColor: true,
+  fillOpacity: true,
+  strokeColor: true,
+  strokeWidth: true,
+  strokeOpacity: true,
+  radius: true,
+};
+
+/** An error for a key of `config` that is not an option and names no vertex: a type cannot tell
+ * a wrong option from the name of a vertex. */
+function checkVertexKeys(call: string, config: VertexConfigs | undefined | null, names: ReadonlySet<string>): void {
+  for (const key of Object.keys(config ?? {})) {
+    if (Object.hasOwn(VERTEX_OPTIONS, key) || names.has(key)) continue;
+    wrong(
+      call,
+      `vertexConfig has the key ${JSON.stringify(key)}, which is not an option and not a vertex of the graph`,
+      `the options are ${Object.keys(VERTEX_OPTIONS).join(", ")}`,
+    );
+  }
+}
+
+function vertexConfigOf(config: VertexConfigs | undefined | null, v: Vertex): VertexConfig {
   const own = config?.[String(v)];
   return typeof own === "object" && own != null ? own : {};
 }
 
-function edgeConfigOf(
-  config: (EdgeConfig & Readonly<Record<string, unknown>>) | undefined | null,
-  key: string,
-): EdgeConfig {
-  const own = config?.[key];
-  return typeof own === "object" && own != null ? own : {};
+function edgeConfigOf(config: EdgeConfigs | undefined | null, key: EdgeKey): EdgeConfig {
+  return config?.[key] ?? {};
 }
 
 /** Manim's `Graph(vertices, edges, opts)`: dots joined by lines, in the `"spring"` layout by

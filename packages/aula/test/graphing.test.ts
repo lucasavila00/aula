@@ -465,3 +465,30 @@ test("a plot in alwaysRedraw follows axes that move, on each step", async () => 
   });
   expect(steps).toBeGreaterThan(60);
 });
+
+test("a wrong option of a vertex is an error, and a vertex type of the author takes its own options", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const names: string[] = ["a", "b"];
+  expect(() => m.Graph(names, [], { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: Graph: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
+  );
+  const styled = m.Graph(names, [["a", "b"]], {
+    vertexConfig: { radius: 0.2, b: { radius: 0.5 } },
+    edgeConfig: { strokeWidth: 2, "a,b": { strokeWidth: 9 } },
+  });
+  expect([styled.get("a").width, styled.get("b").width, styled.get(["a", "b"]).getStrokeWidth()])
+    .toMatchInlineSnapshot(`
+    [
+      0.40000000000000013,
+      1,
+      9,
+    ]
+  `);
+  expect(() => styled.addVertices("c", { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
+    `[AulaError: addVertices: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
+  );
+  const squares = m.Graph(names, [], { vertexType: () => m.Square(), vertexConfig: { sideLength: 2 } });
+  expect(squares.get("a").width).toBe(2);
+  // @ts-expect-error -- an edge has no option `colour`
+  m.Graph(names, [], { edgeConfig: { colour: "#ff0000" } });
+});

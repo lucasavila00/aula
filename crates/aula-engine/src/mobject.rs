@@ -726,8 +726,8 @@ impl GuestMobjectHandle for MobjectRes {
     fn arrange_in_grid(&self, o: GridSettings) -> Result<(), Diagnostic> {
         let l = label!("arrangeInGrid");
         let options = aula_mobject::mobject::GridSettings {
-            rows: o.rows.map(|x| x as usize),
-            cols: o.cols.map(|x| x as usize),
+            rows: o.rows.map(|n| count(l, "rows", n, 0)).transpose()?,
+            cols: o.cols.map(|n| count(l, "cols", n, 0)).transpose()?,
             buff: [o.buff.0, o.buff.1],
             cell_alignment: xy(o.cell_alignment),
             row_alignments: o.row_alignments,

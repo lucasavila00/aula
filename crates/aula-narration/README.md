@@ -15,8 +15,8 @@ file. That server does not have the runtime of the commands.
 
 - **A file that it finds by itself, a thread and a connection.** The caller gives the bytes of a model, the interface that
   reads them, and the speech of a server.
-- **A rule that needs no reading of a word.** The silence around a sentence looks right here. `aula-script` has
-  it, because the engine and the page need it with no text model.
+- **A rule that the engine or the page needs too.** They must not get the text model. The cut of a sentence at its
+  silence looks right here, but `aula-script` has it: the page cuts a sentence as the build does.
 
 Its API has no picture, no music and no command line.
 
@@ -28,11 +28,10 @@ Its API has no picture, no music and no command line.
 | `lexicon` | The words that a person says in another way: those of aula, and those of a project |
 | `text` | The phonemes of a text, from the rules of a language and its model |
 | `unclear` | The words that an author must check, because their reading can be wrong |
-| `speech` | The speech of one sentence, and its time before it is spoken ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
+| `speech` | The speech of one sentence with the place of each word in it, and its time before it is spoken ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
 | `cue` | The sentences of a paragraph one after the other, with their pauses |
 | `stored` | The name and the bytes of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
 | `voice` | A voice of aula in native code: its files, its models, and the speech of a sentence |
-| `chapters` | What each step of the work on a chapter takes and gives. The commands and the JavaScript of the project share these types |
 
 The program `narration-types` writes the types that the project reads as TypeScript.
 
@@ -46,6 +45,7 @@ The program `narration-types` writes the types that the project reads as TypeScr
 | The list of the voices and of their files | `aula-voices` |
 | The pauses, the margins of a sentence, and the estimate with no model | `aula-script` |
 | Get a file, ask a speech server, and keep the speech | `aula-runtime`, and `aula-cloud-git-build` for its server |
+| Say which steps a check has, and what each one gives | `aula-check` |
 | Mix the speech with the music | `aula-sound` |
 
 <!-- cargo-rdme end -->
