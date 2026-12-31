@@ -50,6 +50,12 @@ const END_CONTROLS =
 const AULA_BUTTON =
   "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/autoplay:hidden max-compact:[.write:not([hidden])~.autoplay:not([hidden])~&]:hidden";
 
+/** With the write button and the autoplay switch, a narrow bar has less space between its buttons, and the narrowest one has
+ * no time. */
+const FULL_ROW = "max-compact:has-[.write:not([hidden])~.autoplay:not([hidden])]:gap-0";
+const FULL_ROW_TIME =
+  "max-compact:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:ml-0 [@media(max-width:359px)]:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:invisible [@media(max-width:359px)]:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:w-0";
+
 /** The aula button of the bar: it opens the full video of a small player, else the homepage of aula. */
 function aulaButton(controls: UiStrings["controls"], fullVideo: FullVideo | null | undefined): string {
   const name = fullVideo == null ? controls.aulaLink : controls.fullVideo;
@@ -93,7 +99,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             <span class="head pointer-events-none absolute left-0 top-1/2 mt-[calc(var(--aula-seek-head)/-2)] size-(--aula-seek-head) rounded-full bg-fg [contain:strict] will-change-transform" aria-hidden="true"></span>
             <span class="tip pointer-events-none absolute bottom-[calc(100%_+_var(--aula-space-1))] z-5 -translate-x-1/2 whitespace-nowrap rounded-(--aula-radius-s) bg-menu px-aula-2 py-0.5 text-[12px] text-fg" aria-hidden="true" hidden></span>
           </span>
-          <div class="buttons ${BUTTONS}">
+          <div class="buttons ${BUTTONS} ${FULL_ROW}">
             <button class="play ${CONTROL_BUTTON} group-data-[input=touch]/player:hidden group-data-[playback=ended]/main:group-has-[.end-screen[data-shown]]/player:grid!" aria-label="${controls.play}" disabled>
               ${iconHtml("play", "icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden group-data-[playback=ended]/main:hidden")}
               ${iconHtml("pause", "icon-pause hidden size-6 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
@@ -104,7 +110,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
               ${iconHtml("speaker-slash", "hidden size-6 fill-current group-aria-pressed/mute:block")}
             </button>
             <input class="volume m-0 w-[72px] cursor-pointer accent-fg max-medium:hidden" type="range" aria-label="${controls.volume}" min="0" max="1" step="0.05" value="1" />
-            <span class="time mr-auto ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums">0:00 / 0:00</span>
+            <span class="time mr-auto ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums ${FULL_ROW_TIME}">0:00 / 0:00</span>
             <button class="write peer/write ${CONTROL_BUTTON}" hidden>
               ${iconHtml("comment", "size-6 fill-current")}
             </button>

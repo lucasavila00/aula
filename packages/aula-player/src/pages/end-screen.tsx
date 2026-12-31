@@ -75,12 +75,14 @@ function sizeOf(next: ListedVideo, playlist: string | null | undefined): keyof t
 const LINK =
   "group/link cursor-pointer text-inherit no-underline outline-none before:absolute before:inset-0 before:content-[''] focus-visible:outline-none focus-visible:after:absolute focus-visible:after:inset-x-1.5 focus-visible:after:top-1.5 focus-visible:after:bottom-[calc(var(--bar)_+_6px)] focus-visible:after:rounded-m focus-visible:after:border-3 focus-visible:after:border-solid focus-visible:after:content-['']";
 
-/** While the countdown runs, a phone has a smaller picture and at most two lines of the title: the buttons take the space. */
-const COUNTS = "@max-[480px]/end:[--go:32px] @max-[480px]/end:[--pw:min(36cqw,var(--limit))]";
+/** While the countdown runs, a phone has a smaller picture, smaller texts and at most two lines of the title: the buttons fit
+ * above the control bar, whose upper edge is over this screen. */
+const COUNTS =
+  "@max-[480px]/end:content-start! @max-[480px]/end:pt-2 @max-[380px]/end:pt-1 @max-[480px]/end:[--go:26px]! @max-[350px]/end:[--go:20px]! @max-[480px]/end:[--line:12px]! @max-[480px]/end:[--pw:min(38cqw,var(--limit))]!";
 
 /** The buttons of the countdown. Their colours are their own: the background of the screen can have each colour. */
 const COUNT_BUTTON =
-  "min-h-8 cursor-pointer rounded-round border-0 px-[clamp(10px,1.8cqw,22px)] py-1 text-[clamp(12px,1.6cqw,20px)] leading-tight font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-current";
+  "min-h-8 @max-[480px]/end:min-h-7 @max-[350px]/end:min-h-6 cursor-pointer rounded-round border-0 px-[clamp(10px,1.8cqw,22px)] py-1 text-[clamp(12px,1.6cqw,20px)] leading-tight font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-current";
 
 /** The motion of the picture and of the text when the screen comes over the picture of the player. */
 const MOTION = {
@@ -174,7 +176,7 @@ function Next({
             className={`${LINK} ${shown?.pale === true ? "focus-visible:after:border-accent-fill" : "focus-visible:after:border-focus"}`}
           >
             <span
-              className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[clamp(10px,1.8cqw,22px)] gap-y-[clamp(6px,2cqw,24px)] ${MOTION[place].text}`}
+              className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[clamp(10px,1.8cqw,22px)] gap-y-[clamp(6px,2cqw,24px)] ${counts ? "@max-[480px]/end:gap-y-1! @max-[350px]/end:gap-y-0.5!" : ""} ${MOTION[place].text}`}
             >
               <span className="relative grid size-(--go) place-items-center rounded-full bg-accent-fill text-white ring-1 ring-white/20 transition-transform duration-200 group-hover/link:scale-110 group-active/link:scale-94 motion-reduce:transition-none">
                 {counts ? <Ring /> : null}
@@ -195,12 +197,16 @@ function Next({
                       aria-hidden="true"
                       className="size-[1.15em] flex-none @max-[480px]/end:hidden"
                     />
-                    <span className={`min-w-0 wrap-anywhere ${counts ? "line-clamp-1" : ""}`}>{playlist}</span>
+                    <span
+                      className={`min-w-0 wrap-anywhere ${counts ? "line-clamp-2 @max-[480px]/end:line-clamp-1" : ""}`}
+                    >
+                      {playlist}
+                    </span>
                   </span>
                 )}
               </span>
               <span
-                className={`col-span-2 min-w-0 text-(length:--title) leading-[1.2] font-bold tracking-[-0.015em] text-balance wrap-anywhere group-hover/link:underline group-hover/link:decoration-[0.07em] group-hover/link:underline-offset-[0.15em] ${counts ? "line-clamp-3 @max-[480px]/end:line-clamp-2" : ""}`}
+                className={`col-span-2 min-w-0 text-(length:--title) leading-[1.2] font-bold tracking-[-0.015em] text-balance wrap-anywhere group-hover/link:underline group-hover/link:decoration-[0.07em] group-hover/link:underline-offset-[0.15em] ${counts ? "line-clamp-3 @max-[480px]/end:line-clamp-2 @max-[350px]/end:line-clamp-1 @max-[480px]/end:text-[length:min(var(--title),16px)]" : ""}`}
               >
                 {number == null ? next.title : `${String(number)}. ${next.title}`}
               </span>
@@ -208,11 +214,11 @@ function Next({
           </a>
           {countdown != null ? (
             <div
-              className={`relative mt-[clamp(8px,2.4cqw,28px)] flex flex-wrap gap-[clamp(6px,1cqw,12px)] ${MOTION[place].text}`}
+              className={`relative mt-[clamp(5px,2.4cqw,28px)] @max-[350px]/end:mt-0.75 flex flex-wrap gap-[clamp(6px,1cqw,12px)] ${MOTION[place].text}`}
             >
               <button
                 type="button"
-                className={`${COUNT_BUTTON} bg-menu text-white hover:bg-menu-hover`}
+                className={`${COUNT_BUTTON} bg-menu-hover text-white hover:bg-track`}
                 onClick={countdown.cancel}
               >
                 {end.cancel}
