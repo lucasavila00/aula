@@ -3,7 +3,7 @@
 // text through `Writes`, so a write that changes nothing costs nothing. It writes ARIA with
 // `setAttribute`. The settings menu, the dialog of the voices and the Info dialog are React
 // (src/pages/settings.tsx, #1281), in a portal in the player box: this file keeps the bar, the
-// captions button, the toast, the context menu and the controls
+// captions button, the autoplay switch, the toast, the context menu and the controls
 // over the picture.
 
 import type { Writes } from "../writes.ts";
@@ -25,6 +25,8 @@ export interface UiDom {
   forward: HTMLButtonElement;
   /** The captions button. */
   captions: HTMLButtonElement;
+  /** The autoplay switch. Its `data-on` and `data-off` are its tooltips. */
+  autoplay: HTMLButtonElement;
   /** The mute button, the volume slider and the full screen button. */
   mute: HTMLButtonElement;
   volume: HTMLInputElement;
@@ -60,6 +62,7 @@ export function uiDom(root: ParentNode): UiDom {
     back: find(center, ".back10", HTMLButtonElement),
     forward: find(center, ".forward10", HTMLButtonElement),
     captions: find(player, ".controls .captions", HTMLButtonElement),
+    autoplay: find(player, ".controls .autoplay", HTMLButtonElement),
     mute: find(player, ".controls .mute", HTMLButtonElement),
     volume: find(player, ".controls .volume", HTMLInputElement),
     fullscreen: find(player, ".controls .fullscreen", HTMLButtonElement),
@@ -71,7 +74,7 @@ export function uiDom(root: ParentNode): UiDom {
 }
 
 /** Writes the DOM of `dom` from `state`: the settings button (expanded while the menu is open,
- * which React shows), the mode of the page, the captions button, the size and
+ * which React shows), the mode of the page, the captions button, the autoplay switch, the size and
  * the colours of the caption line, the mute button and the volume slider, the context
  * menu at its point, the toast, and the controls over the picture. */
 export function render(dom: UiDom, state: UiState, writes: Writes): void {
@@ -80,6 +83,10 @@ export function render(dom: UiDom, state: UiState, writes: Writes): void {
   writes.attribute(root, "data-mode", pageMode(state));
   const { on } = setting(state, "captions");
   writes.attribute(dom.captions, "aria-pressed", String(on));
+  const autoplay = setting(state, "autoplay");
+  writes.hidden(dom.autoplay, !state.autoplay.offered);
+  writes.attribute(dom.autoplay, "aria-checked", String(autoplay));
+  writes.attribute(dom.autoplay, "title", dom.autoplay.dataset[autoplay ? "on" : "off"]);
   const volume = setting(state, "volume");
   writes.attribute(dom.mute, "aria-pressed", String(volume.muted));
   writes.value(dom.volume, String(volume.level));
@@ -121,6 +128,9 @@ export function listen(dom: UiDom, send: (event: UiEvent) => void, now: () => nu
   listenControls(dom, send, now);
   dom.captions.addEventListener("click", () => {
     send({ type: "captions click" });
+  });
+  dom.autoplay.addEventListener("click", () => {
+    send({ type: "autoplay click" });
   });
   dom.mute.addEventListener("click", () => {
     send({ type: "mute click" });

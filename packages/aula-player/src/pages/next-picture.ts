@@ -4,10 +4,13 @@
 import type { NextPicture } from "../saved/protocol.ts";
 
 /** The background of a picture, as a colour of CSS, and whether a dark text is easier to read on it than a white one. */
-interface Field {
+export interface Field {
   readonly color: string;
   readonly pale: boolean;
 }
+
+/** The field with no picture: the box of the player. */
+export const EMPTY: Field = { color: "var(--aula-stage)", pale: false };
 
 /** The field of the background `parts` (red, green and blue, from 0 to 1). */
 function fieldOf(parts: readonly number[]): Field {
@@ -20,9 +23,9 @@ function fieldOf(parts: readonly number[]): Field {
 }
 
 /** Paints the picture that `paintPicture` gives for a width on `canvas`, in the pixels of its box, and again when the box gets another size. `painted`
- * gets the field around the picture. The function that it returns stops it. */
+ * gets the field around the picture: a next video whose files did not load has a title and no picture. The function that it returns stops it. */
 export function paintNextPicture(
-  paintPicture: (width: number) => Promise<NextPicture>,
+  paintPicture: (width: number) => Promise<NextPicture | null | undefined>,
   canvas: HTMLCanvasElement,
   painted: (field: Field) => void,
 ): () => void {
@@ -37,8 +40,13 @@ export function paintNextPicture(
       const width = Math.round(canvas.clientWidth * ratio);
       // A box that does not show has no size.
       if (stopped || width === 0 || width === shown) break;
-      const { picture, background } = await paintPicture(width);
+      const next = await paintPicture(width);
       shown = width;
+      if (next == null) {
+        painted(EMPTY);
+        continue;
+      }
+      const { picture, background } = next;
       canvas.width = picture.width;
       canvas.height = picture.height;
       canvas.getContext("bitmaprenderer")?.transferFromImageBitmap(picture);

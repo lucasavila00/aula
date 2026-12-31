@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { type Choice, type Speed, VIDEO, type VideoTheme, viewer } from "../../src/settings.ts";
 import {
   AWAKE_MS,
+  COUNTDOWN,
   controlsShown,
   type UiEffect,
   type ItemId,
@@ -59,6 +60,7 @@ const kept = (speed: Choice<Speed>): UiEvent => ({
     captions: VIDEO,
     captionColors: VIDEO,
     captionWords: VIDEO,
+    autoplay: VIDEO,
     speed,
     volume: VIDEO,
     mix: VIDEO,
@@ -79,6 +81,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captions: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
+      autoplay: VIDEO,
       speed: VIDEO,
       volume: VIDEO,
       mix: VIDEO,
@@ -95,6 +98,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
       captions: { on: true, size: "medium" },
       captionColors: "white-on-dark",
       captionWords: false,
+      autoplay: true,
       speed: 1,
       volume: { level: 1, muted: false },
       mix: DEFAULT_MIX,
@@ -121,6 +125,7 @@ test("the start state: the menu closed, each setting at the video's value (the c
     article: null,
     canFullscreen: false,
     chosen: false,
+    autoplay: { next: null, offered: false, ended: false, shows: true, stopped: false, countdown: null },
   });
 });
 
@@ -373,6 +378,7 @@ test("the kept settings are the state, and the sound takes the kept volume: the 
       captions: viewer({ on: false, size: "small" }),
       captionColors: VIDEO,
       captionWords: viewer(true),
+      autoplay: VIDEO,
       speed: VIDEO,
       volume: viewer({ level: 0.5, muted: false }),
       mix: VIDEO,
@@ -652,4 +658,86 @@ test("the Appearance row (#1214): Auto follows the browser's mode; a pick keeps 
   expect(reset.effects).toEqual([{ kind: "keep", setting: "mode" }]);
   expect(reset.state.settings.mode).toEqual(VIDEO);
   expect(pageMode(reset.state)).toBe("dark");
+});
+
+/** The end of a video with the next video "rates": the countdown runs. */
+const counting = (): UiState =>
+  after(started("en"), { type: "next", name: "rates", known: true }, { type: "ended", ended: true }).state;
+const left = (state: UiState): number | null | undefined => state.autoplay.countdown?.left;
+
+test("at the end of a video, the countdown goes by the clock, and its end opens the next video one time", () => {
+  const start = reduce(reduce(started("en"), { type: "next", name: "rates", known: true }).state, {
+    type: "ended",
+    ended: true,
+  });
+  expect(left(start.state)).toBe(COUNTDOWN);
+  const id = start.state.autoplay.countdown?.id ?? 0;
+  expect(start.effects).toEqual([{ kind: "countdown", id }]);
+  expect(left(reduce(start.state, { type: "countdown", id, passed: 1004 }).state)).toBe(9);
+  // A hidden tab: the timer came late.
+  expect(left(reduce(start.state, { type: "countdown", id, passed: 7300 }).state)).toBe(3);
+  const over = reduce(start.state, { type: "countdown", id, passed: 60_000 });
+  expect(over.effects).toEqual([{ kind: "choose", name: "rates" }]);
+  expect(left(over.state)).toBeUndefined();
+  expect(reduce(over.state, { type: "countdown", id, passed: 61_000 })).toEqual({ state: over.state, effects: [] });
+});
+
+test("the countdown needs a next video, the end of the video and the setting", () => {
+  const ended: UiEvent = { type: "ended", ended: true };
+  expect(left(after(started("en"), ended).state)).toBeUndefined();
+  expect(left(after(started("en"), { type: "next", name: "rates", known: true }).state)).toBeUndefined();
+  // The page can say later what comes next.
+  expect(left(after(started("en"), ended, { type: "next", name: "rates", known: true }).state)).toBe(COUNTDOWN);
+  const off = after(started("en"), { type: "autoplay click" }, { type: "next", name: "rates", known: true }, ended);
+  expect(off.effects[0]).toEqual([{ kind: "keep", setting: "autoplay" }]);
+  expect(setting(off.state, "autoplay")).toBe(false);
+  expect(left(off.state)).toBeUndefined();
+  expect(left(reduce(off.state, { type: "autoplay click" }).state)).toBe(COUNTDOWN);
+});
+
+test("Cancel, a text that the viewer writes and a video that opens stop the countdown until the next end; the switch and a move back stop it too", () => {
+  const cancel = reduce(counting(), { type: "cancel click" });
+  expect(left(cancel.state)).toBeUndefined();
+  expect(cancel.effects).toEqual([{ kind: "focus", target: "next" }]);
+  const again: UiEvent[] = [
+    { type: "ended", ended: false },
+    { type: "ended", ended: true },
+  ];
+  for (const event of [{ type: "cancel click" }, { type: "write click" }, { type: "opens" }] satisfies UiEvent[]) {
+    const { state } = after(counting(), event, { type: "settings click" }, { type: "settings click" });
+    expect([event.type, left(state)]).toEqual([event.type, undefined]);
+    expect([event.type, left(after(state, ...again).state)]).toEqual([event.type, COUNTDOWN]);
+  }
+  expect(left(reduce(counting(), { type: "autoplay click" }).state)).toBeUndefined();
+  expect(left(reduce(counting(), { type: "ended", ended: false }).state)).toBeUndefined();
+});
+
+test("while a menu, a dialog or another view is open, no countdown runs; when it closes, a new one starts", () => {
+  for (const [open, close] of [
+    [{ type: "settings click" }, { type: "outside click" }],
+    [{ type: "menu click", item: "narrator" }, { type: "dialog closed" }],
+    [{ type: "info click" }, { type: "info closed" }],
+    [{ type: "context menu", x: 1, y: 1 }, { type: "context closed" }],
+    [
+      { type: "player view", shows: false },
+      { type: "player view", shows: true },
+    ],
+  ] satisfies [UiEvent, UiEvent][]) {
+    const first = counting();
+    const during = reduce(first, open).state;
+    expect([open.type, left(during)]).toEqual([open.type, undefined]);
+    const { state } = reduce(during, close);
+    expect([open.type, left(state)]).toEqual([open.type, COUNTDOWN]);
+    expect(state.autoplay.countdown?.id).not.toBe(first.autoplay.countdown?.id);
+  }
+});
+
+test("the switch stays while the page does not know the next video yet", () => {
+  const shows = after(
+    started("en"),
+    { type: "next", name: "rates", known: true },
+    { type: "next", name: null, known: false },
+  );
+  expect(shows.state.autoplay).toMatchObject({ next: null, offered: true });
+  expect(reduce(shows.state, { type: "next", name: null, known: true }).state.autoplay.offered).toBe(false);
 });

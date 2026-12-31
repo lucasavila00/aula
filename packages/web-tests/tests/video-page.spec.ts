@@ -138,13 +138,16 @@ for (const [name, after, text] of [
     await expect(main).toHaveAttribute("data-playback", "ended");
     await expect(player.locator("main .play")).toHaveAccessibleName("Watch again");
     const end = player.locator(".end-screen").filter({ visible: true });
+    const autoplay = player.getByRole("switch", { name: "Autoplay", exact: true });
+    await expect(autoplay).toHaveCount(text == null || text.startsWith("Congratulations") ? 0 : 1);
     if (text == null) {
       await expect(player.locator(".end-screen")).toHaveCount(0);
       await expect(player.locator(".playlist")).toHaveCount(0);
       return;
     }
-    await expect(end).toHaveText(text);
     const link = end.getByRole("link");
+    if (!text.startsWith("Congratulations")) await end.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(end).toHaveText(text);
     if (text.startsWith("Congratulations")) {
       await expect(link).toHaveCount(0);
       return;
@@ -272,6 +275,96 @@ test("a click on the next video plays it in the same document of the player; Bac
   await shows(1, "paused");
   await page.reload();
   await shows(1, "paused");
+});
+
+test("a next video that does not load does not stop this one: only when the countdown opens it, the player shows the error @chromium", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const next = nextVideo(media.url);
+  const props = (): VideoProps => ({
+    ...videoTypical,
+    playlist: playlistWith(media.url, { type: "video", number: 2, next }),
+    frame: `${media.url}${VIDEO}/`,
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    { [PAGE]: { component: "Video", props } },
+    () => true,
+  );
+  appUrl = server.url;
+  let asked = 0;
+  await page.route(`${next.frame}start.json`, async (route) => {
+    asked++;
+    await route.fulfill({ status: 404 });
+  });
+  await page.goto(new URL(PAGE, server.url).href);
+  const player = page.frameLocator("main iframe");
+  const main = player.locator("main");
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await expect(player.getByRole("switch", { name: "Autoplay", exact: true })).toBeVisible();
+  // The player asks for it only near the end.
+  expect(asked).toBe(0);
+  await main.locator(".player").hover({ position: { x: 8, y: 8 } });
+  await player.locator("main .play").click();
+  await player.locator("main .seek").press("End");
+  const end = player.locator(".end-screen").filter({ visible: true });
+  await expect(end).toContainText("Up next in");
+  await expect(end.getByRole("link", { name: next.title })).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  await page.clock.fastForward(11_000);
+  await expect(player.getByText("The app stopped because of an error.")).toBeVisible();
+  expect(asked).toBe(2);
+});
+
+test("at the end of the countdown, the next video plays in the same document of the player, and the page follows", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const next = nextVideo(media.url);
+  const at = (title: string, playlist: VideoPlaylist<ListedVideo> | null | undefined, frame: string) => ({
+    component: "Video" as const,
+    props: (): VideoProps => ({ ...videoTypical, title, head: { ...videoTypical.head, title }, playlist, frame }),
+  });
+  const app: App = { version: "1.0.0", visits: [] };
+  await using server = await appServer(
+    app,
+    {
+      [PAGE]: at("Money", playlistWith(media.url, { type: "video", number: 2, next }), `${media.url}${VIDEO}/`),
+      [next.link]: at(next.title, null, next.frame),
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.goto(new URL(PAGE, server.url).href);
+  const player = page.frameLocator("main iframe");
+  const main = player.locator("main");
+  await expect(main).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await player.locator("html").evaluate((html) => {
+    html.dataset["mark"] = "the first load";
+  });
+  await main.locator(".player").hover({ position: { x: 8, y: 8 } });
+  await player.locator("main .play").click();
+  await player.locator("main .seek").press("End");
+  await expect(player.locator(".end-screen")).toContainText("Up next in");
+  await page.clock.fastForward(11_000);
+  await expect(page).toHaveURL(new URL(next.link, server.url).href);
+  await expect(page).toHaveTitle(next.title);
+  await expect(main).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  await expect(player.locator("html")).toHaveAttribute("data-mark", "the first load");
+  expect(app.visits).toEqual([next.link]);
 });
 
 test("a click on a video of the playlist plays it in the same document of the player, and Back opens the one before paused", async ({

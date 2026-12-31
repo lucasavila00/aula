@@ -32,7 +32,7 @@ test("at the end of a video, the next one of its playlist is one link; a seek hi
   await expect(next).toHaveAttribute("href", /\/light-theme\/$/);
   await expect(page.locator("main .play")).toHaveAccessibleName("Watch again");
   // The picture has the pixels of its box, and its background is the one of the screen.
-  const [drawn, shown] = await next
+  const [drawn, shown] = await end(page)
     .locator("canvas")
     .evaluate((canvas: HTMLCanvasElement) => [canvas.width, Math.round(canvas.clientWidth * devicePixelRatio)]);
   expect(drawn).toBe(shown);
@@ -45,6 +45,65 @@ test("at the end of a video, the next one of its playlist is one link; a seek hi
   await next.click();
   await expect(page).toHaveURL(/\/light-theme\/$/);
   await expect(end(page)).toHaveCount(0);
+});
+
+test("with autoplay on, the next video plays after a countdown; Cancel, a move back and the switch stop it", async ({
+  page,
+}) => {
+  // The time of the page goes on, and the test moves it forward.
+  await page.clock.install();
+  await playEnd(page, "first-video/");
+  await page.locator("html").evaluate((html) => {
+    html.dataset["mark"] = "the first load";
+  });
+  const count = end(page).getByText("Up next in");
+  const autoplay = page.getByRole("switch", { name: "Autoplay", exact: true });
+  const again = async (): Promise<void> => {
+    await press(page.locator("main .play"));
+    await page.locator("main .seek").press("End");
+    await expect(count).toBeVisible();
+  };
+  await expect(autoplay).toHaveAttribute("title", "Autoplay is on");
+  await expect(count).toBeVisible();
+  await page.clock.fastForward(4000);
+  await expect(count).toHaveText(/^Up next in [1-6]$/);
+  // A screen reader reads it one time.
+  await expect(page.getByText("Up next in 10: A light theme", { exact: true })).toHaveCount(1);
+
+  await end(page).getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(count).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Next 4. A light theme", exact: true })).toBeFocused();
+  await page.clock.fastForward(20_000);
+  await expect(end(page)).toHaveText("Next4. A light theme");
+  await expect(page).toHaveURL(/\/first-video\/$/);
+
+  await again();
+  await page.locator("main .seek").press("ArrowLeft");
+  await expect(count).toHaveCount(0);
+  await page.clock.fastForward(20_000);
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "paused");
+  await expect(page).toHaveURL(/\/first-video\/$/);
+
+  // An open menu holds the countdown.
+  await again();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(count).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(count).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await expect(page).toHaveURL(/\/light-theme\/$/);
+  await expect(page.locator("main")).toHaveAttribute("data-playback", "playing", { timeout: 30_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-mark", "the first load");
+
+  await page.locator("main .seek").press("End");
+  await expect(end(page)).toContainText("Short");
+  await expect(count).toBeVisible();
+  await autoplay.click();
+  await expect(autoplay).toHaveAttribute("title", "Autoplay is off");
+  await expect(count).toHaveCount(0);
+  await expect(end(page)).toHaveText("ShortShort Dot");
+  await page.reload();
+  await expect(autoplay).toHaveAttribute("aria-checked", "false");
 });
 
 test("after the last video of a playlist comes the first one of the next playlist, at the end of the slides and of the article too", async ({
@@ -115,6 +174,7 @@ test("after the last video of the only playlist, there is a message with no link
   await expect(end(page)).toBeVisible();
   await expect(end(page)).toHaveText(message);
   await expect(end(page).getByRole("link")).toHaveCount(0);
+  await expect(page.locator("main .autoplay")).toBeHidden();
   await page.getByRole("tab", { name: "Artículo", exact: true }).click();
   await expect(end(page)).toBeVisible();
   await expect(end(page)).toHaveText(message);

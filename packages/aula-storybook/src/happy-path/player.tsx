@@ -139,6 +139,8 @@ export function PlayerAt({ moment, mode }: { readonly moment: Moment; readonly m
   const open = (frame: HTMLIFrameElement | null | undefined): void => {
     if (frame == null) return;
     localStorage.setItem(SETTINGS.mode.key, JSON.stringify(SETTINGS.mode.keep(mode)));
+    // The end of the video stays: no countdown opens the next one.
+    localStorage.setItem(SETTINGS.autoplay.key, JSON.stringify(SETTINGS.autoplay.keep(false)));
     const { folder, site, playlist, show }: MomentPage = MOMENTS[moment];
     const start = async (): Promise<void> => {
       // The page of the video shows this story in its frame: it gets the voice, as from the player of aula-cloud.

@@ -20,7 +20,8 @@ import type { Capabilities } from "@beff/diy";
 import { fault, once } from "aula-engine";
 import type { HttpCapability } from "aula-engine/capability";
 
-import { type PageStart, videoOf } from "./page-start.ts";
+import { settled, type Either } from "aula-contract/either";
+import { type PageStart, type PageVideo, videoOf } from "./page-start.ts";
 import { BUILD_FACTS } from "./build-facts.ts";
 import type { PageIo } from "./capabilities.ts";
 import { getClipUrlMemoized } from "./clip-url.ts";
@@ -234,6 +235,7 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
         // An error went up: playback, the workers and the frame loop stop, and the error screen takes
         // the place of the page. The first error wins.
         player.pause();
+        page.ended(false);
         videos.stop();
         stopWorkers(capabilities);
         splash.fail();
@@ -278,20 +280,32 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     void checkVideo();
   };
   const { webApp, card } = capabilities.page;
-  /** Gets what plays the video `one`, when the page does not have it: only the page of a host starts with one video. */
-  const ready = ({ localId, frame }: ListedVideo): Promise<void> =>
-    once(capabilities, `video ${localId}`, async () => {
-      if (site.videos.has(localId)) return;
+  /** The loads of `load` that run or gave their video, by the id of the video. */
+  const loads = new Map<string, Promise<Either<unknown, PageVideo>>>();
+  /** Gets what plays the video `one`: only the page of a host starts with one video. A load that fails is a `Left`, and never
+   * an error of the page: the viewer watches another video. The caller that opens `one` throws it. A later call loads it
+   * again. */
+  const load = ({ localId, frame }: ListedVideo): Promise<Either<unknown, PageVideo>> => {
+    const start = async (): Promise<Either<unknown, PageVideo>> => {
+      const had = site.videos.get(localId);
+      if (had != null) return { _tag: "Right", right: had };
       const files = capabilities.files.files() ?? fault("the page has no files", "report it");
-      const video = await files.video(frame);
-      site.videos.set(localId, video);
-      videos.add(video);
+      const got = await settled(files.video(frame));
+      if (got._tag === "Left") {
+        loads.delete(localId);
+        return got;
+      }
+      site.videos.set(localId, got.right);
+      videos.add(got.right);
       await list();
-    });
+      return got;
+    };
+    const running = loads.get(localId) ?? start();
+    loads.set(localId, running);
+    return running;
+  };
   webApp?.onPlaylist((playlist) => {
     page.playlist(playlist);
-    // So the next video plays at once, and its picture is ready at the end.
-    if (playlist.after.type !== "end") void ready(playlist.after.next);
   });
   const around = webApp ?? card;
   if (around != null) {
@@ -404,7 +418,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   };
   /** The video of the last click. */
   let clicked: string | null | undefined = null;
-  /** The viewer clicked the video `name`: it plays, and the URL of its player goes into the history. */
+  /** The one way to open a video: a click, or the end of the countdown. The video `name` plays, and the URL of its player
+   * goes into the history. */
   const choose = async (name: string): Promise<void> => {
     clicked = name;
     const one = page.listed(name);
@@ -412,8 +427,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     page.opening(missing?.localId);
     if (missing != null) {
       player.pause();
-      await ready(missing);
+      const got = await load(missing);
       if (clicked !== name) return;
+      if (got._tag === "Left") throw got.left;
     }
     const again = chosenVideo() === name;
     send({ type: "chose", name });
@@ -427,9 +443,8 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
     picture: async (ofList, width) => {
-      await ready(ofList);
-      const { files, player: played } = videoOf(site, ofList.localId);
-      return videos.picture(files, played.thumbnail, width);
+      const got = await load(ofList);
+      return got._tag === "Left" ? null : videos.picture(got.right.files, got.right.player.thumbnail, width);
     },
     splash: {
       settled: () => {

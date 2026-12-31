@@ -10,7 +10,7 @@
 // buttons in the middle (the large play button, which takes a click at any place of the picture; after the first play,
 // the buttons of touch), the control bar (the seek bar with its ready parts, the part that is
 // being made and the label of a place, then a row of buttons with the write button
-// (only on aula-cloud: it takes the place of the link to aula at less than 360 px), the settings button, the aula
+// (only on aula-cloud), the autoplay switch (only with a next video), the captions button, the settings button, the aula
 // link (aula's mark, #1532) and full screen), the player's own context menu (whose item opens
 // the Info dialog, as the Info row of the settings menu does), and the box of the dialogs.
 
@@ -48,7 +48,13 @@ const END_CONTROLS =
   "group-data-[playback=ended]/main:group-has-[.end-screen[data-shown]]/player:bg-[linear-gradient(transparent,var(--aula-bar)_var(--aula-space-6))]";
 /** The classes of the aula button: a narrow bar has no place for it. */
 const AULA_BUTTON =
-  "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden";
+  "max-compact:group-data-[input=mouse]/player:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/write:hidden [@media(max-width:359px)]:peer-[:not([hidden])]/autoplay:hidden max-compact:[.write:not([hidden])~.autoplay:not([hidden])~&]:hidden";
+
+/** With the write button and the autoplay switch, a narrow bar has less space between its buttons, and the narrowest one has
+ * no time. */
+const FULL_ROW = "max-compact:has-[.write:not([hidden])~.autoplay:not([hidden])]:gap-0";
+const FULL_ROW_TIME =
+  "max-compact:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:ml-0 [@media(max-width:359px)]:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:invisible [@media(max-width:359px)]:[&:has(~.write:not([hidden])~.autoplay:not([hidden]))]:w-0";
 
 /** The aula button of the bar: it opens the full video of a small player, else the homepage of aula. */
 function aulaButton(controls: UiStrings["controls"], fullVideo: FullVideo | null | undefined): string {
@@ -93,7 +99,7 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
             <span class="head pointer-events-none absolute left-0 top-1/2 mt-[calc(var(--aula-seek-head)/-2)] size-(--aula-seek-head) rounded-full bg-fg [contain:strict] will-change-transform" aria-hidden="true"></span>
             <span class="tip pointer-events-none absolute bottom-[calc(100%_+_var(--aula-space-1))] z-5 -translate-x-1/2 whitespace-nowrap rounded-(--aula-radius-s) bg-menu px-aula-2 py-0.5 text-[12px] text-fg" aria-hidden="true" hidden></span>
           </span>
-          <div class="buttons ${BUTTONS}">
+          <div class="buttons ${BUTTONS} ${FULL_ROW}">
             <button class="play ${CONTROL_BUTTON} group-data-[input=touch]/player:hidden group-data-[playback=ended]/main:group-has-[.end-screen[data-shown]]/player:grid!" aria-label="${controls.play}" disabled>
               ${iconHtml("play", "icon-play size-6 fill-current group-data-[playback=playing]/main:hidden group-data-[playback=starting]/main:hidden group-data-[playback=ended]/main:hidden")}
               ${iconHtml("pause", "icon-pause hidden size-6 fill-current group-data-[playback=playing]/main:block group-data-[playback=starting]/main:block")}
@@ -104,9 +110,17 @@ export function markup(strings: UiStrings, fullVideo?: FullVideo | null | undefi
               ${iconHtml("speaker-slash", "hidden size-6 fill-current group-aria-pressed/mute:block")}
             </button>
             <input class="volume m-0 w-[72px] cursor-pointer accent-fg max-medium:hidden" type="range" aria-label="${controls.volume}" min="0" max="1" step="0.05" value="1" />
-            <span class="time mr-auto ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums">0:00 / 0:00</span>
+            <span class="time mr-auto ml-aula-3 flex-none text-[13px] text-fg-2 tabular-nums ${FULL_ROW_TIME}">0:00 / 0:00</span>
             <button class="write peer/write ${CONTROL_BUTTON}" hidden>
               ${iconHtml("comment", "size-6 fill-current")}
+            </button>
+            <button class="autoplay peer/autoplay group/autoplay ${CONTROL_BUTTON}" role="switch" aria-checked="true" aria-label="${controls.autoplay}" data-on="${controls.autoplayOn}" data-off="${controls.autoplayOff}" hidden>
+              <span class="relative block h-3.5 w-[34px] rounded-round bg-track">
+                <span class="absolute top-1/2 left-0 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-fg-2 text-stage [transition:translate_150ms] group-aria-checked/autoplay:translate-x-3.5 group-aria-checked/autoplay:bg-fg motion-reduce:[transition:none]">
+                  ${iconHtml("play-fill", "hidden size-3 fill-current group-aria-checked/autoplay:block")}
+                  ${iconHtml("pause-fill", "size-3 fill-current group-aria-checked/autoplay:hidden")}
+                </span>
+              </span>
             </button>
             <button class="captions relative ${CONTROL_BUTTON} aria-pressed:after:absolute aria-pressed:after:right-aula-3 aria-pressed:after:bottom-aula-1 aria-pressed:after:left-aula-3 aria-pressed:after:h-0.5 aria-pressed:after:rounded-round aria-pressed:after:bg-focus aria-pressed:after:content-['']" aria-label="${controls.captions}" aria-pressed="true">
               ${iconHtml("captions", "size-6 fill-current")}

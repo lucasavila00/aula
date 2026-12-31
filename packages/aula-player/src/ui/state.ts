@@ -53,6 +53,9 @@ export const AWAKE_MS = 3000;
 /** The seconds of a jump of the center buttons and of the Left and Right keys. */
 export const JUMP = 10;
 
+/** The seconds of the countdown to the next video. */
+export const COUNTDOWN = 10;
+
 /** The toast of a full screen whose orientation lock did not occur, and how long it shows. */
 export const TURN_MS = 4000;
 
@@ -123,7 +126,7 @@ export interface UiState {
   video: { name: string; theme: VideoTheme | null | undefined } | null | undefined;
   /** The toast: its id, and its text. */
   toast: { id: number; text: string } | null | undefined;
-  /** The last id of a toast: the end of an old toast changes nothing. */
+  /** The last id of a toast or of a countdown: the timer of an old one changes nothing. */
   ids: number;
   /** The controls over the picture. */
   controls: Controls;
@@ -137,6 +140,24 @@ export interface UiState {
   canFullscreen: boolean;
   /** A video is chosen: the center buttons and the shortcut keys work. */
   chosen: boolean;
+  autoplay: Autoplay;
+}
+
+/** The autoplay of the next video. The countdown runs while the video is at its end, the player shows, the setting is on,
+ * there is a next video, and no menu and no dialog is open (`counted`). */
+interface Autoplay {
+  /** The video that comes next. Null: none, or the page does not know it yet. */
+  next: string | null | undefined;
+  /** The switch shows: the last video that the page knows about has a next one. */
+  offered: boolean;
+  /** The video is at its end. */
+  ended: boolean;
+  /** The view of the player shows, and not the article or the slides. */
+  shows: boolean;
+  /** The countdown of this end is over: the viewer canceled it, or a video opens. */
+  stopped: boolean;
+  /** The countdown that runs, with the seconds that are left. */
+  countdown: { id: number; left: number } | null | undefined;
 }
 
 /** An item of the Captions submenu that sets the captions. */
@@ -329,6 +350,11 @@ export type UiEvent =
   | { type: "field change"; field: FieldId; value: number }
   | { type: "outside click" }
   | { type: "captions click" }
+  | { type: "autoplay click" }
+  /** "Cancel" of the countdown to the next video. */
+  | { type: "cancel click" }
+  /** The write button: the viewer writes on this video. */
+  | { type: "write click" }
   | { type: "mute click" }
   | { type: "volume"; value: number }
   | { type: "fullscreen click" }
@@ -389,13 +415,23 @@ export type UiEvent =
   | { type: "tab click"; tab: ListPanel }
   /** The viewer opened the text or the Markdown of an article, or went to a chapter of it. */
   | { type: "article click"; article: NonNullable<UiState["article"]> }
+  /** The video that comes after the one that plays: null for none. Not known: the page gets the answer later. */
+  | { type: "next"; name: string | null | undefined; known: boolean }
+  /** The video came to its end, or left it. */
+  | { type: "ended"; ended: boolean }
+  /** The view of the player shows, or another one. */
+  | { type: "player view"; shows: boolean }
+  /** A video opens: a click, or the end of the countdown. */
+  | { type: "opens" }
+  /** The countdown `id` runs for `passed` milliseconds. */
+  | { type: "countdown"; id: number; passed: number }
   /** Full screen started, but the screen did not turn to landscape. */
   | { type: "lock failed" };
 
-/** What the state gives the focus to: the settings button, the context menu, or an item of the menu.
+/** What the state gives the focus to: the settings button, the context menu, the next video of the end screen, or an item of the menu.
  * The dialogs and the tabs are Kumo's: they move the focus in them, and a dialog that closes gives it to
  * the settings button (src/pages/dialogs.tsx). */
-export type FocusTarget = "settings" | "context" | ItemId;
+export type FocusTarget = "settings" | "context" | "next" | ItemId;
 
 export type UiEffect =
   /** Keep the state's choice of the setting (`writeSetting`). */
@@ -423,7 +459,11 @@ export type UiEffect =
   /** The time of the controls ends after `ms`: the event `awake end`. */
   | { kind: "awake timer"; ms: number }
   /** The focus leaves the controls. */
-  | { kind: "blur" };
+  | { kind: "blur" }
+  /** The event `countdown` comes each second, while the countdown `id` runs. */
+  | { kind: "countdown"; id: number }
+  /** The video `name` opens and plays, as a click on it does. */
+  | { kind: "choose"; name: string };
 
 /** The result of an event: the new state, and the effects to do. */
 export interface Step {
@@ -441,6 +481,7 @@ export function startState(language: NarrationLanguage, page: PlayerPage, hostMo
       captions: VIDEO,
       captionColors: VIDEO,
       captionWords: VIDEO,
+      autoplay: VIDEO,
       speed: VIDEO,
       volume: VIDEO,
       mix: VIDEO,
@@ -473,6 +514,7 @@ export function startState(language: NarrationLanguage, page: PlayerPage, hostMo
     article: null,
     canFullscreen: false,
     chosen: false,
+    autoplay: { next: null, offered: false, ended: false, shows: true, stopped: false, countdown: null },
   };
 }
 
@@ -548,8 +590,17 @@ const withChoice = <K extends SettingName>(state: UiState, name: K, choice: Choi
   settings: { ...state.settings, [name]: choice },
 });
 
-/** The settings that a submenu changes, and the volume. */
-type Changed = "captions" | "captionColors" | "captionWords" | "speed" | "volume" | "mix" | "resolution" | "mode";
+/** The settings that a submenu or a control of the bar changes. */
+type Changed =
+  | "captions"
+  | "captionColors"
+  | "captionWords"
+  | "autoplay"
+  | "speed"
+  | "volume"
+  | "mix"
+  | "resolution"
+  | "mode";
 
 /** The effect of a change of each of these settings, after it is kept: the player plays at a new
  * speed or volume, and the music at a new mix. */
@@ -557,6 +608,7 @@ const AFTER: Record<Changed, readonly UiEffect[]> = {
   captions: [],
   captionColors: [],
   captionWords: [],
+  autoplay: [],
   speed: [{ kind: "speed" }],
   volume: [{ kind: "volume" }],
   mix: [{ kind: "mix" }],
@@ -845,11 +897,43 @@ function pick(state: UiState, picked: Choice<string>): Step {
   };
 }
 
+/** `state` with `changes` of the autoplay. */
+const withAutoplay = (state: UiState, changes: Partial<Autoplay>): UiState => ({
+  ...state,
+  autoplay: { ...state.autoplay, ...changes },
+});
+
+/** The countdown `id` runs for `passed` milliseconds. At its end, the next video opens. */
+function countdown(state: UiState, id: number, passed: number): Step {
+  const { countdown: runs, next } = state.autoplay;
+  if (runs?.id !== id || next == null) return same(state);
+  const left = COUNTDOWN - Math.round(passed / 1000);
+  if (left > 0) return same(withAutoplay(state, { countdown: { id, left } }));
+  return { state: withAutoplay(state, { stopped: true }), effects: [{ kind: "choose", name: next }] };
+}
+
+/** `step` with the countdown that its state asks for: each event that makes the state ask for it starts a new one, and each
+ * event after which the state does not ask for it stops it. */
+function counted({ state, effects }: Step): Step {
+  const { next, ended, shows, stopped, countdown: runs } = state.autoplay;
+  const counts = ended && shows && !stopped && next != null && setting(state, "autoplay") && !opensPart(state);
+  if (counts === (runs != null)) return { state, effects };
+  if (!counts) return { state: withAutoplay(state, { countdown: null }), effects };
+  const id = state.ids + 1;
+  return {
+    state: { ...withAutoplay(state, { countdown: { id, left: COUNTDOWN } }), ids: id },
+    effects: [...effects, { kind: "countdown", id }],
+  };
+}
+
 /** The one place that changes the state. Pure. The captions button and "Show" of the menu are one
  * setting. The settings button opens and closes the menu: a click (or Enter, Space) opens it on its
  * first row, Down on its first row and Up on its last row. A click out of the menu closes it. A
  * change of the volume turns the sound on. */
-export function reduce(state: UiState, event: UiEvent): Step {
+export const reduce = (state: UiState, event: UiEvent): Step => counted(step(state, event));
+
+/** The step of `event`, before the countdown. */
+function step(state: UiState, event: UiEvent): Step {
   switch (event.type) {
     case "settings click":
       return state.menu.open ? close(state, true) : show(state, "main", first);
@@ -868,6 +952,23 @@ export function reduce(state: UiState, event: UiEvent): Step {
       return state.menu.open ? close(state, false) : same(state);
     case "captions click":
       return captions(state, toggled(state));
+    case "autoplay click":
+      return change(state, "autoplay", viewer(!setting(state, "autoplay")));
+    case "cancel click":
+      return { state: withAutoplay(state, { stopped: true }), effects: [{ kind: "focus", target: "next" }] };
+    case "write click":
+    case "opens":
+      return same(withAutoplay(state, { stopped: true }));
+    case "next": {
+      const offered = event.known ? event.name != null : state.autoplay.offered;
+      return same(withAutoplay(state, { next: event.name, offered }));
+    }
+    case "ended":
+      return same(withAutoplay(state, { ended: event.ended, stopped: false }));
+    case "player view":
+      return same(withAutoplay(state, { shows: event.shows }));
+    case "countdown":
+      return countdown(state, event.id, event.passed);
     case "mute click":
       return toggledSound(state);
     case "volume":

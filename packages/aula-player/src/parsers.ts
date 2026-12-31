@@ -29,6 +29,11 @@ export interface KeptCaptionWords {
   on: boolean;
 }
 
+/** The kept autoplay: on or off. */
+export interface KeptAutoplay {
+  on: boolean;
+}
+
 /** The kept speed: a speed of the player (`SPEEDS` of src/settings.ts). */
 export interface KeptSpeed {
   speed: number;
@@ -55,6 +60,7 @@ export const Parsers = parse.buildParsers<{
   KeptCaptions: KeptCaptions;
   KeptCaptionColors: KeptCaptionColors;
   KeptCaptionWords: KeptCaptionWords;
+  KeptAutoplay: KeptAutoplay;
   KeptSpeed: KeptSpeed;
   KeptVolume: KeptVolume;
   BedMix: BedMix;

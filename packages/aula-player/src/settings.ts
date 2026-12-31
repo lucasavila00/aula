@@ -3,7 +3,7 @@
 // setting is one of two
 // choices (`Choice`): the video's value, with no key, or the viewer's value, with a key. The video's
 // value comes from the theme of the video (`VideoTheme`); a setting with no field in the theme (the
-// speed, the volume, the mark of the spoken word, the mix of the music) has its hard-wired default as
+// speed, the volume, the autoplay, the mark of the spoken word, the mix of the music) has its hard-wired default as
 // the video's value. The app reads each key once, before the
 // first build, and writes it when the viewer changes the setting: a pick keeps a key, and the reset
 // ("Auto · …") removes it. A kept value that is not valid here (bad JSON, a shape
@@ -64,6 +64,8 @@ export interface SettingValues {
   captionColors: CaptionColors;
   /** The captions on the video mark the word that is spoken (#1198). */
   captionWords: boolean;
+  /** At the end of a video, the next one opens after a countdown. */
+  autoplay: boolean;
   speed: Speed;
   volume: KeptVolume;
   mix: BedMix;
@@ -78,8 +80,8 @@ export interface SettingValues {
 /** The name of a setting. */
 export type SettingName = keyof SettingValues;
 
-/** A setting of the settings menu: the volume has its slider in the control bar. */
-export type MenuSetting = Exclude<SettingName, "volume">;
+/** A setting of the settings menu: the volume has its slider in the control bar, and the autoplay its switch. */
+export type MenuSetting = Exclude<SettingName, "volume" | "autoplay">;
 
 /** The choice of each setting. */
 export type Choices = { [K in SettingName]: Choice<SettingValues[K]> };
@@ -129,6 +131,7 @@ const times =
  * - `aula.captions`: `{ "on": false, "size": "large" }`.
  * - `aula.captions.colors`: `{ "colors": "yellow-on-dark" }` (#1159).
  * - `aula.captionWords`: `{ "on": true }` (#1198).
+ * - `aula.autoplay`: `{ "on": false }`.
  * - `aula.speed`: `{ "speed": 1.5 }` (#1151).
  * - `aula.volume`: `{ "level": 0.5, "muted": false }`. A level under 0 or over 1 is not valid here.
  * - `aula.mix`: `BedMix`, as the mix of the site: `{ "underVoiceLu": 28,
@@ -166,6 +169,14 @@ export const SETTINGS: { [K in SettingName]: Setting<SettingValues[K]> } = {
     keep: (on) => ({ on }),
     parse: (value) => {
       const parsed = Parsers.KeptCaptionWords.safeParse(value);
+      return parsed.success ? { success: true, data: parsed.data.on } : { success: false };
+    },
+  },
+  autoplay: {
+    key: "aula.autoplay",
+    keep: (on) => ({ on }),
+    parse: (value) => {
+      const parsed = Parsers.KeptAutoplay.safeParse(value);
       return parsed.success ? { success: true, data: parsed.data.on } : { success: false };
     },
   },
@@ -219,6 +230,7 @@ export const SETTINGS_DEFAULTS = {
   captions: { on: true, size: "medium" },
   captionColors: "white-on-dark",
   captionWords: false,
+  autoplay: true,
   speed: 1,
   volume: { level: 1, muted: false },
   mix: DEFAULT_MIX,
@@ -330,6 +342,7 @@ export const videoValues = (
   captions: theme ? { on: theme.captions.on, size: theme.captions.size } : SETTINGS_DEFAULTS.captions,
   captionColors: theme?.captions.colors ?? SETTINGS_DEFAULTS.captionColors,
   captionWords: SETTINGS_DEFAULTS.captionWords,
+  autoplay: SETTINGS_DEFAULTS.autoplay,
   speed: SETTINGS_DEFAULTS.speed,
   volume: SETTINGS_DEFAULTS.volume,
   mix: SETTINGS_DEFAULTS.mix,
@@ -362,6 +375,7 @@ export const readSettings = (store: SettingStore, voices: readonly string[]): Ch
   captions: readSetting(store, SETTINGS.captions, voices),
   captionColors: readSetting(store, SETTINGS.captionColors, voices),
   captionWords: readSetting(store, SETTINGS.captionWords, voices),
+  autoplay: readSetting(store, SETTINGS.autoplay, voices),
   speed: readSetting(store, SETTINGS.speed, voices),
   volume: readSetting(store, SETTINGS.volume, voices),
   mix: readSetting(store, SETTINGS.mix, voices),

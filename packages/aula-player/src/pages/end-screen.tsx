@@ -2,6 +2,9 @@
 // (video-playlist.ts). It is one component with one layout: over the picture of the player, at the end of the article, and as
 // the last slide. It shows nothing when nothing comes after the video, as on the page of an unlisted project.
 //
+// With autoplay on, the screen of the player counts down to the next video (`counted` of ui/state.ts). Play now and the end of
+// the countdown open it in the same way as a click on it.
+//
 // All of the next video is one link. A plain click plays the video in this document, on a static site and in the frame of
 // aula-cloud: a browser lets a page play sound only after a click in it. Its picture is the thumbnail, which the paint worker paints in the pixels of the
 // screen, and the background of the picture fills the rest of the screen. The sizes are shares of the box (`cqw`), so a phone
@@ -18,7 +21,9 @@ import { plainClick } from "aula-ui/plain-click";
 import { useState } from "react";
 
 import type { Shell } from "../shell.ts";
-import { paintNextPicture } from "./next-picture.ts";
+import { fill } from "../ui-catalog/index.ts";
+import { COUNTDOWN } from "../ui/state.ts";
+import { EMPTY, type Field, paintNextPicture } from "./next-picture.ts";
 
 /** What the end screen uses. */
 export type EndScreenShell = "side" | "strings" | "playback" | "picture";
@@ -65,9 +70,19 @@ function sizeOf(next: ListedVideo, playlist: string | null | undefined): keyof t
   return next.title.length > 48 ? "long" : "usual";
 }
 
-/** The ring of the keyboard focus: inside the link, above the control bar. */
-const FOCUS =
-  "outline-none focus-visible:outline-none focus-visible:after:absolute focus-visible:after:inset-x-1.5 focus-visible:after:top-1.5 focus-visible:after:bottom-[calc(var(--bar)_+_6px)] focus-visible:after:rounded-m focus-visible:after:border-3 focus-visible:after:border-solid focus-visible:after:content-['']";
+/** The link of the next video: a click at any place of the box is a click on it. The ring of the keyboard focus is inside the
+ * box, above the control bar. */
+const LINK =
+  "group/link cursor-pointer text-inherit no-underline outline-none before:absolute before:inset-0 before:content-[''] focus-visible:outline-none focus-visible:after:absolute focus-visible:after:inset-x-1.5 focus-visible:after:top-1.5 focus-visible:after:bottom-[calc(var(--bar)_+_6px)] focus-visible:after:rounded-m focus-visible:after:border-3 focus-visible:after:border-solid focus-visible:after:content-['']";
+
+/** While the countdown runs, a phone has a smaller picture, smaller texts and at most two lines of the title: the buttons fit
+ * above the control bar, whose upper edge is over this screen. */
+const COUNTS =
+  "@max-[480px]/end:content-start! @max-[480px]/end:pt-2 @max-[380px]/end:pt-1 @max-[480px]/end:[--go:26px]! @max-[350px]/end:[--go:20px]! @max-[480px]/end:[--line:12px]! @max-[480px]/end:[--pw:min(38cqw,var(--limit))]!";
+
+/** The buttons of the countdown. Their colours are their own: the background of the screen can have each colour. */
+const COUNT_BUTTON =
+  "min-h-8 @max-[480px]/end:min-h-7 @max-[350px]/end:min-h-6 cursor-pointer rounded-round border-0 px-[clamp(10px,1.8cqw,22px)] py-1 text-[clamp(12px,1.6cqw,20px)] leading-tight font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-current";
 
 /** The motion of the picture and of the text when the screen comes over the picture of the player. */
 const MOTION = {
@@ -79,13 +94,43 @@ const MOTION = {
   article: { picture: "", text: "" },
 } as const;
 
-/** The next video: one link with its picture, a play button, its place and its title. */
+/** The ring around the play button: it fills in the time of the countdown, or in one step for each second with reduced
+ * motion. */
+function Ring() {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+      className="absolute -inset-[9%] -rotate-90 fill-none stroke-current [stroke-width:5]"
+    >
+      <circle cx="50" cy="50" r="47" className="opacity-25" />
+      <circle
+        cx="50"
+        cy="50"
+        r="47"
+        pathLength="1"
+        strokeDasharray="1"
+        className="animate-countdown motion-reduce:[animation-timing-function:steps(10)]!"
+        style={{ animationDuration: `${String(COUNTDOWN)}s` }}
+      />
+    </svg>
+  );
+}
+
+/** The countdown to the next video: the seconds that are left, and how the viewer stops it. */
+interface Countdown {
+  readonly left: number;
+  readonly cancel: () => void;
+}
+
+/** The next video: one link with its picture, a play button, its place and its title, and the countdown to it. */
 function Next({
   shell,
   place,
   next,
   number,
   playlist,
+  countdown,
 }: {
   shell: Pick<Shell, EndScreenShell>;
   place: EndPlace;
@@ -94,61 +139,101 @@ function Next({
   number: number | null | undefined;
   /** The title of its playlist, when it is another one. */
   playlist: string | null | undefined;
+  countdown: Countdown | null | undefined;
 }) {
-  const [color, setColor] = useState<string | null | undefined>(null);
-  const [pale, setPale] = useState(false);
+  const [field, setField] = useState<Field | null | undefined>(null);
   const { picture } = shell;
   const paints = (canvas: HTMLCanvasElement | null | undefined): (() => void) =>
-    canvas == null
-      ? () => undefined
-      : paintNextPicture(
-          (width) => picture(next, width),
-          canvas,
-          (field) => {
-            setColor(field.color);
-            setPale(field.pale);
-          },
-        );
+    canvas == null ? () => undefined : paintNextPicture((width) => picture(next, width), canvas, setField);
   const size = sizeOf(next, playlist);
+  const counts = countdown != null;
+  const { end } = shell.strings;
+  const choose = (): void => {
+    shell.playback.choose(next.localId);
+  };
+  // The picture can come late: the countdown shows before it.
+  const shown = field ?? (counts ? EMPTY : null);
   return (
     <div
       className={`end-screen ${PLACES[place]}`}
-      data-shown={color == null ? undefined : true}
-      style={{ background: color ?? "transparent" }}
+      data-shown={shown == null ? undefined : true}
+      style={{ background: shown?.color ?? "transparent" }}
     >
-      <a
-        href={next.link}
-        onClick={plainClick(() => {
-          shell.playback.choose(next.localId);
-        })}
-        className={`group/next cursor-pointer no-underline ${pale ? "text-stage focus-visible:after:border-accent-fill" : "text-white focus-visible:after:border-focus"} ${CONTENT[place]} ${COLUMNS} ${SIZES[size]} ${FOCUS}`}
+      <div
+        className={`group/next ${shown?.pale === true ? "text-stage" : "text-white"} ${CONTENT[place]} ${COLUMNS} ${SIZES[size]} ${counts ? COUNTS : ""}`}
       >
         <span className={`block aspect-video overflow-hidden ${MOTION[place].picture}`}>
           <canvas
             ref={paints}
             aria-hidden="true"
-            className="block size-full transition-transform duration-350 group-hover/next:scale-[1.025] group-active/next:scale-100 motion-reduce:transition-none"
+            className="block size-full transition-transform duration-350 group-has-[a:hover]/next:scale-[1.025] group-has-[a:active]/next:scale-100 motion-reduce:transition-none"
           />
         </span>
-        <span
-          className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[clamp(10px,1.8cqw,22px)] gap-y-[clamp(6px,2cqw,24px)] text-left ${MOTION[place].text}`}
-        >
-          <span className="grid size-(--go) place-items-center rounded-full bg-accent-fill text-white ring-1 ring-white/20 transition-transform duration-200 group-hover/next:scale-110 group-active/next:scale-94 motion-reduce:transition-none">
-            <PlayIcon weight="fill" aria-hidden="true" className="size-[47%]" />
-          </span>
-          <span
-            className={`flex min-w-0 gap-[0.45em] text-(length:--line) leading-[1.3] font-semibold text-balance ${size === "longer" ? "items-start" : "items-center"}`}
+        <div className="min-w-0 text-left">
+          <a
+            href={next.link}
+            onClick={plainClick(choose)}
+            className={`${LINK} ${shown?.pale === true ? "focus-visible:after:border-accent-fill" : "focus-visible:after:border-focus"}`}
           >
-            {playlist == null ? null : (
-              <QueueIcon weight="bold" aria-hidden="true" className="size-[1.15em] flex-none @max-[480px]/end:hidden" />
-            )}
-            <span className="min-w-0 wrap-anywhere">{playlist ?? shell.strings.end.next}</span>
-          </span>
-          <span className="col-span-2 min-w-0 text-(length:--title) leading-[1.2] font-bold tracking-[-0.015em] text-balance wrap-anywhere group-hover/next:underline group-hover/next:decoration-[0.07em] group-hover/next:underline-offset-[0.15em]">
-            {number == null ? next.title : `${String(number)}. ${next.title}`}
-          </span>
-        </span>
-      </a>
+            <span
+              className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[clamp(10px,1.8cqw,22px)] gap-y-[clamp(6px,2cqw,24px)] ${counts ? "@max-[480px]/end:gap-y-1! @max-[350px]/end:gap-y-0.5!" : ""} ${MOTION[place].text}`}
+            >
+              <span className="relative grid size-(--go) place-items-center rounded-full bg-accent-fill text-white ring-1 ring-white/20 transition-transform duration-200 group-hover/link:scale-110 group-active/link:scale-94 motion-reduce:transition-none">
+                {counts ? <Ring /> : null}
+                <PlayIcon weight="fill" aria-hidden="true" className="size-[47%]" />
+              </span>
+              <span className="min-w-0 text-(length:--line) leading-[1.3] font-semibold text-balance">
+                {countdown != null ? (
+                  <span aria-hidden="true" className="block tabular-nums">
+                    {fill(end.upNext, { seconds: countdown.left })}
+                  </span>
+                ) : null}
+                {playlist == null ? (
+                  <span className={counts ? "sr-only" : ""}>{end.next}</span>
+                ) : (
+                  <span className={`flex gap-[0.45em] ${size === "longer" ? "items-start" : "items-center"}`}>
+                    <QueueIcon
+                      weight="bold"
+                      aria-hidden="true"
+                      className="size-[1.15em] flex-none @max-[480px]/end:hidden"
+                    />
+                    <span
+                      className={`min-w-0 wrap-anywhere ${counts ? "line-clamp-2 @max-[480px]/end:line-clamp-1" : ""}`}
+                    >
+                      {playlist}
+                    </span>
+                  </span>
+                )}
+              </span>
+              <span
+                className={`col-span-2 min-w-0 text-(length:--title) leading-[1.2] font-bold tracking-[-0.015em] text-balance wrap-anywhere group-hover/link:underline group-hover/link:decoration-[0.07em] group-hover/link:underline-offset-[0.15em] ${counts ? "line-clamp-3 @max-[480px]/end:line-clamp-2 @max-[350px]/end:line-clamp-1 @max-[480px]/end:text-[length:min(var(--title),16px)]" : ""}`}
+              >
+                {number == null ? next.title : `${String(number)}. ${next.title}`}
+              </span>
+            </span>
+          </a>
+          {countdown != null ? (
+            <div
+              className={`relative mt-[clamp(5px,2.4cqw,28px)] @max-[350px]/end:mt-0.75 flex flex-wrap gap-[clamp(6px,1cqw,12px)] ${MOTION[place].text}`}
+            >
+              <button
+                type="button"
+                className={`${COUNT_BUTTON} bg-menu-hover text-white hover:bg-track`}
+                onClick={countdown.cancel}
+              >
+                {end.cancel}
+              </button>
+              <button
+                type="button"
+                className={`${COUNT_BUTTON} bg-white text-stage ring-1 ring-black/20 hover:bg-white/85`}
+                onClick={choose}
+              >
+                {end.playNow}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }
@@ -203,8 +288,16 @@ function Message({
   );
 }
 
-/** What comes after the video of the page, in `place`. */
-export function EndScreen({ shell, place }: { shell: Pick<Shell, EndScreenShell>; place: EndPlace }) {
+/** What comes after the video of the page, in `place`, with the countdown to it (null: none runs). */
+export function EndScreen({
+  shell,
+  place,
+  countdown,
+}: {
+  shell: Pick<Shell, EndScreenShell>;
+  place: EndPlace;
+  countdown?: Countdown | null | undefined;
+}) {
   const after = useSelector(shell.side, (side) => side.after);
   if (after == null) return null;
   if (after.type === "end") return <Message shell={shell} place={place} playlist={after.playlist} />;
@@ -217,16 +310,37 @@ export function EndScreen({ shell, place }: { shell: Pick<Shell, EndScreenShell>
       next={next}
       number={after.type === "video" ? after.number : null}
       playlist={after.type === "playlist" ? after.playlist : null}
+      countdown={countdown}
     />
   );
 }
 
-/** The end screen in the player box. It is there from the last chapter, so its picture is ready at the end. */
-export function EndOfPlayer({ shell }: { shell: Pick<Shell, EndScreenShell> }) {
-  const { chapter, count } = useSelector(
+/** The end screen in the player box, with the countdown. It is there from the last chapter, so its picture is ready at the
+ * end. A screen reader reads the countdown one time, when it starts: the text of `aria-live` does not have the seconds that
+ * are left. */
+export function EndOfPlayer({ shell }: { shell: Pick<Shell, EndScreenShell | "ui"> }) {
+  const { chapter, count, after } = useSelector(
     shell.side,
-    (side) => ({ chapter: side.current.chapter, count: side.chapters.length }),
+    (side) => ({ chapter: side.current.chapter, count: side.chapters.length, after: side.after }),
     { compare: shallow },
   );
-  return count > 0 && chapter === count - 1 ? <EndScreen shell={shell} place="player" /> : null;
+  const left = useSelector(shell.ui.state, (ui) => ui.autoplay.countdown?.left);
+  const countdown: Countdown | null | undefined =
+    left == null
+      ? null
+      : {
+          left,
+          cancel: () => {
+            shell.ui.send({ type: "cancel click" });
+          },
+        };
+  const next = left == null || after == null || after.type === "end" ? null : after.next;
+  return (
+    <>
+      <p aria-live="polite" className="sr-only">
+        {next == null ? "" : `${fill(shell.strings.end.upNext, { seconds: COUNTDOWN })}: ${next.title}`}
+      </p>
+      {count > 0 && chapter === count - 1 ? <EndScreen shell={shell} place="player" countdown={countdown} /> : null}
+    </>
+  );
 }

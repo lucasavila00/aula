@@ -392,6 +392,7 @@ function setup(real?: Parts | null | undefined) {
     working: () => undefined,
     article: () => undefined,
     watched: () => undefined,
+    ended: () => undefined,
     transcript: (chapters) => {
       transcripts.push(
         chapters.flatMap(({ title, start, blocks }) => [

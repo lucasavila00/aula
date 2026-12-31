@@ -21,6 +21,7 @@ import {
 } from "aula-engine";
 import type { ClockCapability, HttpCapability } from "aula-engine/capability";
 import type { ChapterTimes, PlayerVideo, VideoTimes } from "aula-contract";
+import { settled } from "aula-contract/either";
 
 import { getScenesMemoized, paintPicture, paintStill, slideChapter } from "../render/render-task.ts";
 import { type PageStart, videoOf } from "../page-start.ts";
@@ -279,12 +280,17 @@ export function videosHost(
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
 
-  /** The thumbnail of the next video, for the end of this one. */
+  /** The thumbnail of the next video, for the end of this one. A scene that does not load is no error of the page: the viewer
+   * watches this video. */
   const picture = async ({ id, files, thumbnail, width }: Extract<ToVideos, { kind: "picture" }>): Promise<void> => {
     const scene = await once(capabilities, `next:${files}${thumbnail.scene.name}`, () =>
-      readScene(capabilities, files, thumbnail),
+      settled(readScene(capabilities, files, thumbnail)),
     );
-    const next = await paintPicture(capabilities, scene, width);
+    if (scene._tag === "Left") {
+      post({ kind: "pictured", id, next: null }, []);
+      return;
+    }
+    const next = await paintPicture(capabilities, scene.right, width);
     post({ kind: "pictured", id, next }, [next.picture]);
   };
 

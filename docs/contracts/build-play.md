@@ -349,10 +349,10 @@ A `next` is a `ListedVideo`.
 
 ### Another video in the open player
 
-A browser plays sound only in a document that a person clicked. So the frame of the web app does not load again for another video. A click in the list and a click on the next video at the end do the same.
+A browser plays sound only in a document that a person clicked. So the frame of the web app does not load again for another video. A click in the list, a click on the next video at the end, and the end of the countdown to the next video do the same.
 
-1. A person clicks a video.
-2. The player plays that video in the same document. It reads `start.json` of the video: that of the next video before the click, and that of each other video after the click. The voice, the speed, the captions and the full screen stay.
+1. A person clicks a video, or the countdown ends.
+2. The player plays that video in the same document. It reads `start.json` of the video: that of the next video in the last chapter of this one, and that of each other video after the click. When the file of the next video does not load, the person continues to watch this video. The player tries again when it opens the next video, and only then shows the error. The voice, the sound, the speed, the captions and the full screen stay.
 3. The player forgets the last `aula-takes` and what comes after the video: they are about the video before. The list stays when it has the new video. It sends `aula-video`.
 4. The web app finds the `localId` in the playlist that its own server gave, and opens the `link` of that video. It ignores another `localId`. The address, the title and all around the frame are then those of the video. The element of the frame and its `src` stay.
 5. The web app sends `aula-takes` and `aula-playlist` of that video. Each later message is about it.
