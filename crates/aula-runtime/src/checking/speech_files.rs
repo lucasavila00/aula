@@ -326,6 +326,10 @@ pub(super) fn of_phrase(
         };
         let language = language_of(&voices.all)?;
         let sentences = sentences_of(&phrase, &[], language).map_err(|mut problem| {
+            // A word that no rule reads has the error of a `say`.
+            if problem.code.is_some() {
+                return problem;
+            }
             problem.message = format!("--text: {}", problem.message);
             problem.code("wrong-argument")
         })?;

@@ -5,5 +5,5 @@ export default AulaChapter({
   heading: say`Silent paragraph`,
   metaphor: "a sheet",
   ambientMotion: "off",
-  timeline: () => [paragraph({}, {}), say`...`],
+  timeline: () => [paragraph({}, {}), say`...`, paragraph({}, {}), say`Ca2+ goes in.`],
 });

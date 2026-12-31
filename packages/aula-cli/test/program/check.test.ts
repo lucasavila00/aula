@@ -248,7 +248,7 @@ export default AulaChapter({
   ambientMotion: "off",
   timeline: () => [
     paragraph({}, {}),
-    say\`A dot named __init__ comes in.\`,
+    say\`A dot named Vrelkin comes in.\`,
     show\`a dot comes in\`\`25%\`((s) => { s.warn("first", "the first dot"); s.play(m.FadeIn(m.Dot())); }),
     paragraph({}, {}),
     say\`Then a square comes in.\`,
@@ -288,8 +288,8 @@ test(
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
         15:5 error[show-open-move]: show: the move "it stays" has no animation yet
              fix: give the show its move, show\`note\`\`25%\`((s) => { … }), or make it a hold, show\`note\`\`25%\`(() => {})
-        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
       one: 2 errors, 0 warnings, 1 note
       project: 1 video, 2 errors, 0 warnings, 1 note
       next: fix the first error of each file, then run aula check --video one
@@ -297,7 +297,7 @@ test(
       "
     `);
     expect(counted(await run("check", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"2 errors, 0 warnings: bad-argument, show-open-move, note __init__, exit 1"`,
+      `"2 errors, 0 warnings: bad-argument, show-open-move, note Vrelkin, exit 1"`,
     );
     expect(said(await run("timeline", "1:9"))).toMatchInlineSnapshot(`
       "# The video one
@@ -308,9 +308,9 @@ test(
       Two dots  chapter.ts
                     13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
           8       - paragraph
-                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-          9       -   say  A dot named __init__ comes in.
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+          9       -   say  A dot named Vrelkin comes in.
          10       -   show a dot comes in (25%)
 
       one: 1 error, 0 warnings, 0 open moves, 1 note
@@ -318,13 +318,13 @@ test(
       "
     `);
     expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"1 errors, 0 warnings: bad-argument, note __init__, exit 1"`,
+      `"1 errors, 0 warnings: bad-argument, note Vrelkin, exit 1"`,
     );
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         13:84 error[bad-argument]: runTime: runTime must be a number of seconds > 0; got the number -1
-        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
       one: 1 error, 0 warnings, 0 open moves, 1 note
       exit 1
       "
@@ -338,11 +338,11 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.6 s)  chapter.ts
+      Two dots (9.4 s)  chapter.ts
           8    2.2s paragraph
-                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-          9    2.4s   say  A dot named __init__ comes in.
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+          9    2.4s   say  A dot named Vrelkin comes in.
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
 
@@ -351,13 +351,13 @@ test(
       "
     `);
     expect(counted(await run("timeline", "1:9", "--json"))).toMatchInlineSnapshot(
-      `"0 errors, 1 warnings: note __init__, first, exit 0"`,
+      `"0 errors, 1 warnings: note Vrelkin, first, exit 0"`,
     );
     expect(said(await run("preview", written.out, "1:9"))).toMatchInlineSnapshot(`
       "chapter.ts
         10:42 warning[first]: the first dot
-        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
+        8 note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+          fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
       <out>/two-dots-L9: stills/sheet-00.png, motion/sheet-00.png
       one: 0 errors, 1 warning, 0 open moves, 1 note
       exit 0
@@ -403,22 +403,22 @@ test(
       ## two-dots
       Metaphor: a dot
       Ambient motion: off
-      Two dots (9.6 s)  dots.ts
+      Two dots (9.4 s)  dots.ts
                     4:12 warning[head-rule]: the chapter is wrong
                          fix: first line
                               second line \\u{1b}[31mred
           8    2.2s paragraph
-                    note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-                    fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-          9    2.4s   say  A dot named __init__ comes in.
+                    note[unknown]: "Vrelkin": aula does not know it, and guesses how it sounds
+                    fix: give its sounds in IPA: { ipa: "…" }, with pronounce or in the video lexicon
+          9    2.4s   say  A dot named Vrelkin comes in.
          10    2.4s   show a dot comes in (25%)
                     warning[first]: the first dot
-         11    6.2s paragraph
-         12    6.3s   say  Then a square comes in.
-         13    6.3s   show a square comes in (25%)
+         11    6.0s paragraph
+         12    6.2s   say  Then a square comes in.
+         13    6.2s   show a square comes in (25%)
                     warning[second]: the square
-         14    8.7s   say  It stays.
-         15    8.7s   open it stays (25%)
+         14    8.5s   say  It stays.
+         15    8.5s   open it stays (25%)
 
       one: 0 errors, 3 warnings, 1 open move, 1 note
       exit 0
@@ -1109,14 +1109,14 @@ test(
 );
 
 test(
-  "a word with signs has a note with the words that the voice says, and none with a reading",
+  "a word that no rule reads is an error at each use, and none with a reading",
   { tags: ["program"], timeout: 10_000 },
   async () => {
     const says = [
       "A file named __init__, and the rest.",
       'A file named ${pronounce("__init__", { ipa: "ɪˈnɪt" })}, and the rest.',
       'A file named "${pronounce("_", { ipa: "ɪˈnɪt" })}", and the rest.',
-      "A file named __, and the rest.",
+      "I met [Dr. Lee] there.",
     ];
     await using signs = await writtenProject({
       "aula.json": aulaJson(ONE, {}),
@@ -1127,14 +1127,14 @@ test(
     });
     expect(said(await signs.run(["check"]))).toMatchInlineSnapshot(`
       "chapter.ts
-        8 note[unread]: "__init__": no rule reads this number or sign, and the voice says "init"
-          fix: write the words, or \${pronounce("__init__", { ipa: "<its sounds>" })}
-        8 note[unread]: "__": no rule reads this number or sign, and the voice says nothing for it
-          fix: write the words, or \${pronounce("__", { ipa: "<its sounds>" })}
-      one: 0 errors, 0 warnings, 2 notes
-      project: 1 video, 0 errors, 0 warnings, 2 notes
-      next: aula timeline --video one
-      exit 0
+        9:5 error[say-unread]: say: no rule of aula reads "__init__,"
+            fix: write the words that the narrator says; or, for one word with no square bracket, keep it in the captions with \${pronounce("<word>", { ipa: "<its sounds>" })}
+        12:5 error[say-unread]: say: no rule of aula reads "[Dr."
+        12:5 error[say-unread]: say: no rule of aula reads "Lee]"
+      one: 3 errors, 0 warnings, 0 notes
+      project: 1 video, 3 errors, 0 warnings, 0 notes
+      next: fix the first error of each file, then run aula check --video one
+      exit 1
       "
     `);
   },

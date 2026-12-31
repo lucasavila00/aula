@@ -23,7 +23,7 @@ use crate::lexicon::{self, FrontEnd, LexiconEntry, Project, ServerText, for_serv
 use crate::say::{SayTexts, SpokenPart, say_texts};
 use crate::speech;
 use crate::text::Reader;
-use crate::unclear::{UnclearWord, unclear};
+use crate::unclear::{UnclearWord, unclear, unread_words};
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -318,11 +318,14 @@ impl Read {
         }
     }
 
-    /// The error of each sentence of `line`, the cue of this text, that is too long for one call of the voice
-    /// ([`speech::over_limit`]), and the words of the cue whose reading is not clear.
+    /// The error of each word that no rule of aula reads, the error of each sentence of `line`, the cue of this text, that is
+    /// too long for one call of the voice ([`speech::over_limit`]), and the words of the cue whose reading is not clear.
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
-        let (mut problems, mut guesses) = (vec![], vec![]);
+        let unread = unread_words(&self.spoken().words, reader.front_end).into_iter();
+        let mut problems: Vec<_> =
+            unread.map(|(word, problem)| problem.at_opt(self.place_of(word))).collect();
+        let mut guesses = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
             let text = line.words[start..end].join(" ");
             let problem = match reader.read(&text) {
@@ -506,14 +509,18 @@ fn cue(line: Line, read: &Read, front_end: FrontEnd) -> Cue {
 ///
 /// # Errors
 ///
-/// `text` has no words, or `ipa` is not correct.
+/// `text` has no words or a word that no rule of aula reads, or `ipa` is not correct.
 pub fn sentences_of(
     text: &str,
     ipa: &[WordSounds],
     language: NarrationLanguage,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     let front_end = FrontEnd::of(language);
-    let spoken = lexicon::of_server(text, ipa, front_end)?.join(" ");
+    let words = lexicon::of_server(text, ipa, front_end)?;
+    if let Some((_, problem)) = unread_words(&words, front_end).into_iter().next() {
+        return Err(problem);
+    }
+    let spoken = words.join(" ");
     let said = SayTexts { text: lexicon::written_words(&spoken), spoken, problems: vec![] };
     let of = |said| Read { said, place: None, pause: None, says: vec![] };
     let texts = [of(SayTexts::default()), of(said)];

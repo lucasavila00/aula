@@ -75,7 +75,7 @@ A word is a run with no space.
 
 ## Pronunciation
 
-aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). For each other form, `aula check` gives a [note](#words-whose-reading-is-not-clear), and you pick the words. Until then, each voice says only the numbers and the letters of the form: `foo=bar` is "foo bar", and `__` is silent. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
+aula writes a number, a sign or a file name as words, before every voice, when its form has one reading (`12x`, `$5M`, `10-20%`, `v1.4.2`, `C++`). A word that no rule of aula reads (`[sic]`, `Ca2+`, `24/7`, `10 - 3`, `n!`, `__`) is an error of `aula check` and of `aula speak` (`say-unread`). Write the words that the narrator says: "ten minus three". For one word with no square bracket, `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}` keeps the form in the captions. A number takes the gender of the noun after it. In Spanish, `$` alone is "pesos" and `US$` is "dólares". Captions show the written text.
 
 aula's lexicon fixes words that the G2P reads badly. To hear how a voice says a word, speak its sentence alone: [`aula speak <out> --video <id> <chapter>:<line>`](./cli.md#speak). Give each other word its reading in one of these places:
 
@@ -180,9 +180,8 @@ The nasal vowels `æ̃ ɑ̃ ɒ̃ ɔ̃ ɛ̃` are for French words. An American di
 - **Ambiguous:** in English, aula's lexicon picks one reading (`sin`, `GB`, `*`, `3:00`).
 - **Unknown:** the G2P does not know the word and guesses how it sounds (`Manim`). About half of these guesses are wrong.
 - **Unsure:** the G2P knows the word, but it is not sure how it sounds here.
-- **Unread:** the word has a digit or a sign, and aula has no rule for it (`Ca2+`, `24/7`, `10 - 3`, `n!`). The note shows the words that the voice says.
 
-To remove a note, give the word its reading in the video lexicon or with `pronounce`. For an unread word, write the words in the `say`, or keep the form in the captions: `${pronounce("24/7", { ipa: "ˈtwɛnti ˈfɔː ˈsɛvən" })}`. `pronounce` takes one word, so write `10 - 3` as "ten minus three".
+To remove a note, give the word its reading in the video lexicon or with `pronounce`.
 
 ## The music bed
 

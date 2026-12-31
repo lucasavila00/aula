@@ -461,14 +461,17 @@ fn apart(text: &str, after: bool, before: bool) -> String {
 ///
 /// # Errors
 ///
-/// A place that is not in the text, that is only a mark or that comes two times, and sounds that the language does not have.
+/// An inline form in the text, a place that is not in the text, that is only a mark or that comes two times, and sounds that the
+/// language does not have.
 pub(crate) fn of_server(
     text: &str,
     ipa: &[WordSounds],
     front_end: FrontEnd,
 ) -> Result<Vec<String>, Diagnostic> {
-    // A square bracket of the text is never the start of an inline form.
-    let text = text.replace('[', "(").replace(']', ")");
+    // Only `ipa` gives a reading: an inline form of the text is not one.
+    if let Some(word) = aula_timing::words(text).into_iter().find(|word| has_inline_form(word)) {
+        return Err(unread(word));
+    }
     let mut words: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
     let count = plural(words.len(), "word", "words");
     for WordSounds { word: place, sounds } in ipa {
@@ -511,6 +514,13 @@ pub(crate) fn ambiguous(t: &str) -> Option<&'static str> {
         "cos" => Some("koz"),
         _ => None,
     }
+}
+
+/// The error of the word `word`, which no rule of aula reads.
+pub(crate) fn unread(word: &str) -> Diagnostic {
+    Diagnostic::error(format!("say: no rule of aula reads {word:?}")).code("say-unread").hint(
+        "write the words that the narrator says; or, for one word with no square bracket, keep it in the captions with ${pronounce(\"<word>\", { ipa: \"<its sounds>\" })}",
+    )
 }
 
 /// The words of a cue, each with how sure the spoken step of `front_end` is of it. A word of the tables of this file
@@ -907,7 +917,7 @@ mod project_tests {
     #[test]
     fn a_word_before_each_end_mark_is_the_word() {
         let p = project();
-        for end in [".", "?", "!", "…", "?!", "!\"", "!)", "]…"] {
+        for end in [".", "?", "!", "…", "?!", "!\"", "!)"] {
             assert_eq!(apply(&p, &format!("aula{end}")), format!("[aula](/ˈaʊlə/){end}"));
         }
     }
@@ -939,8 +949,8 @@ mod tests {
             "the [Mobject](/ˈɛm ˈɒbʤɪkt/) class"
         );
         assert_eq!(
-            apply("4 [GB](/ɡˈɪɡə bˌaɪts/), in  JSON [1]."),
-            "four [GB](/ɡˈɪɡə bˌaɪts/), in [JSON](/ʤˈeɪsən/) (one)."
+            apply("4 [GB](/ɡˈɪɡə bˌaɪts/), in  JSON."),
+            "four [GB](/ɡˈɪɡə bˌaɪts/), in [JSON](/ʤˈeɪsən/)."
         );
         for front_end in [FrontEnd::Portuguese, FrontEnd::Spanish] {
             assert_eq!(
@@ -1124,12 +1134,6 @@ mod tests {
     fn a_changed_text_has_one_space_between_words() {
         assert_eq!(apply("a\n\tNoether  b\n"), "a [Noether](/nˈɜːtə/) b");
         assert_eq!(apply("a\n\tb  c\n"), "a\n\tb  c\n");
-    }
-
-    #[test]
-    fn a_text_has_round_brackets() {
-        assert_eq!(apply("[a] WASM"), "(a) [WASM](/wˈɒzəm/)");
-        assert_eq!(apply("[a] b"), "(a) b");
     }
 
     #[test]
