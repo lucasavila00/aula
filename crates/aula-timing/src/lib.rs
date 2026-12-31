@@ -17,13 +17,14 @@
 //!
 //! # What it exports
 //!
-//! | Module | Why it is here |
+//! | Concept | Why it is here |
 //! | --- | --- |
-//! | `text` | What a chapter says and shows: its heading, its spoken lines, its moves and its clips. `words` is the one function that splits a text into words: a word has no name, only its number |
-//! | `clock` | The one conversion between seconds, audio samples and frames, and the two rates of a video. Two crates that round in different ways put a word and its picture at different places |
-//! | `narration` | When each word and each sentence of the speech starts. `sample_at` is also the estimate of a word when no voice spoke |
-//! | `timeline` | Where each speech, each clip and each chapter is. `video` puts the chapters one after the other: its users have the same start of each one. `sounds` puts the silence of each wait in a speech |
-//! | `pace` | How fast the narrator speaks, and how long the silences and the still pictures are. A report and a rule of a kit have the same numbers |
+//! | `ChapterText`, with `ParagraphText`, `Say`, `Move` and `Embed` | What a chapter says and shows: its heading, its spoken lines, its moves and its clips. `written` joins the parts of a line to its text |
+//! | `words`, with `has_inline_form` | It is the one function that splits a text into words: a word has no name, only its number |
+//! | `Clock`, `FPS`, `SAMPLE_RATE` | The one conversion between seconds, audio samples and frames, and the two rates of a video. Two crates that round in different ways put a word and its picture at different places |
+//! | Module `narration` | When each word and each sentence of the speech starts, in audio samples. `sample_at` is also the estimate of a word when no voice spoke |
+//! | Module `timeline` | Where each speech, each clip and each chapter is. `video` puts the chapters one after the other: its users have the same start of each one. `sounds` puts the silence of each wait in a speech |
+//! | Module `pace` | How fast the narrator speaks, and how long the silences and the still pictures are. A report and a rule of a kit have the same numbers |
 //!
 //! # What it does not do
 //!
@@ -35,15 +36,14 @@
 //! | Mix the sound | `aula-sound` |
 //! | Make the captions from the times of the words | `aula-caption` |
 
-pub mod clock;
+mod clock;
 pub mod narration;
 pub mod pace;
-pub mod text;
+mod text;
 pub mod timeline;
 
 pub use clock::{Clock, FPS, SAMPLE_RATE};
-pub use narration::Narration;
-pub use pace::Pace;
 pub use text::{
     ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form, words,
+    written,
 };

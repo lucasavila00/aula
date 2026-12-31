@@ -18,7 +18,7 @@ use aula_mobject::{Color, Mob};
 use aula_scene::{Recorder, Recording};
 use aula_stage::chapter::Timed;
 use aula_stage::{Chapter, FrameSink, Header, Options};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
 /// Audio samples a second of the workload's narration.
@@ -47,9 +47,8 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
         sentences: vec![],
         text: "A request reaches the server.".into(),
         spoken: None,
-        start_frame: 0,
-        speech_start_frame: sample(0.2),
-        end_frame: sample(2.0),
+        speech_start: sample(0.2),
+        end: sample(2.0),
         words: vec![],
     };
     let mut cues = vec![heading];
@@ -59,21 +58,20 @@ fn narration(paragraphs: usize, stretch: f64) -> Narration {
         let words: Vec<Word> = aula_timing::words(&text)
             .into_iter()
             .enumerate()
-            .map(|(k, w)| Word { text: w.into(), start_frame: sample(at + 0.3 + k as f64 * WORD) })
+            .map(|(k, w)| Word { text: w.into(), start: sample(at + 0.3 + k as f64 * WORD) })
             .collect();
         let end = at + 0.3 + words.len() as f64 * WORD;
         cues.push(Cue {
             sentences: vec![],
             text,
             spoken: None,
-            start_frame: sample(at),
-            speech_start_frame: sample(at + 0.3),
-            end_frame: sample(end),
+            speech_start: sample(at + 0.3),
+            end: sample(end),
             words,
         });
         at = end + 1.0;
     }
-    Narration { sample_rate: RATE, end_frame: sample(at), cues }
+    Narration { sample_rate: RATE, end: sample(at), cues }
 }
 
 fn label(content: &str, size: f64, y: f64) -> Mob {

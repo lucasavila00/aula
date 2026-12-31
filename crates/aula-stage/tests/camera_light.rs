@@ -6,7 +6,7 @@ use aula_mobject::camera_effect::{self, CameraEffect};
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::text::text;
 use aula_stage::{Chapter, Header};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
 /// The place of the call: this test file and line.
@@ -26,19 +26,18 @@ fn narration() -> Narration {
         let start = 72_000 + say * 96_000;
         [("It", start), ("moves.", start + 24_000)]
     });
-    let words = words.map(|(text, start_frame)| Word { text: text.into(), start_frame }).collect();
-    let cue = |text: &str, speech_start_frame, end_frame, words| Cue {
+    let words = words.map(|(text, start)| Word { text: text.into(), start }).collect();
+    let cue = |text: &str, speech_start, end, words| Cue {
         sentences: vec![],
         text: text.into(),
         spoken: None,
-        start_frame: speech_start_frame,
-        speech_start_frame,
-        end_frame,
+        speech_start,
+        end,
         words,
     };
     Narration {
         sample_rate: 24_000.0,
-        end_frame: 576_000,
+        end: 576_000,
         cues: vec![
             cue("A heading.", 0, 48_000, vec![]),
             cue(&["It moves."; 5].join(" "), 72_000, 552_000, words),

@@ -218,9 +218,9 @@ test(
       const start = narration.cues[0]?.sentences[1];
       if (start?.word !== 2) throw new Error("no start of the second sentence");
       // The first word of the second sentence is after the margin.
-      expect(narration.cues[0]?.words[2]?.startFrame).toBe(start.startFrame + LEAD);
+      expect(narration.cues[0]?.words[2]?.start).toBe(start.start + LEAD);
       // One second of wait there, as the engine puts it for a move.
-      const wait = { sample: start.startFrame, samples: RATE };
+      const wait = { sample: start.start, samples: RATE };
       // The chapter with the wait: silence at its sample, as the engine places the pieces of the
       // speech around a wait.
       const heard = new Float32Array(samples.length + wait.samples);

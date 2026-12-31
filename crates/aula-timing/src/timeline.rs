@@ -256,7 +256,7 @@ mod tests {
             clock: Clock { rate, fps: FPS },
             samples,
             frames,
-            narration: Narration { sample_rate: rate, end_frame: samples, cues: vec![] },
+            narration: Narration { sample_rate: rate, end: samples, cues: vec![] },
             cues: vec![],
             clips: vec![],
             moves: vec![],

@@ -12,7 +12,7 @@ use aula_mobject::shapes::rectangle;
 use aula_scene::scene::{Scene, Space};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Header, Options};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
 /// The place of the call: this test file and line.
@@ -29,24 +29,20 @@ fn narration() -> Narration {
     let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
+        .map(|(text, start)| Word { text: text.into(), start })
         .collect();
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+    let cue = |text: &str, speech_start, end, words| Cue {
         sentences: vec![],
         text: text.into(),
         spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
+        speech_start,
+        end,
         words,
     };
     Narration {
         sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![]),
-            cue(text, 48000, 52000, 232000, words),
-        ],
+        end: 240000,
+        cues: vec![cue("A heading.", 2000, 42000, vec![]), cue(text, 52000, 232000, words)],
     }
 }
 

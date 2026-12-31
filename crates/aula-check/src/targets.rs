@@ -203,7 +203,7 @@ pub fn paragraph_cue(text: &ChapterText, name: &str, line: u32) -> Result<u32, D
 #[cfg(test)]
 mod tests {
     use aula_diagnostic::Location;
-    use aula_timing::text::ParagraphText;
+    use aula_timing::ParagraphText;
 
     use super::*;
 

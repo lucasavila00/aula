@@ -2,8 +2,9 @@
 //! paragraph (`drawn-timeline`).
 
 use aula_stage::Chapter;
+use aula_timing::ChapterText;
+use aula_timing::narration::Narration;
 use aula_timing::timeline::ChapterTimeline;
-use aula_timing::{ChapterText, Narration};
 
 use crate::bindings::exports::aula::engine::engine::{
     DrawnTimeline, ParagraphView, Still, StillEmbed,
@@ -26,7 +27,7 @@ pub(crate) fn drawn_timeline(chapter: &Chapter) -> DrawnTimeline {
 /// The frame of the card: 60 % of the end of the cue of the heading, or of the title of the
 /// video, so the card is still there; at most the last frame.
 fn card_frame(timeline: &ChapterTimeline) -> i64 {
-    let end = timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end_frame));
+    let end = timeline.narration.cues.first().map_or(0, |cue| timeline.clock.frame(cue.end));
     ((0.6 * end as f64).floor() as i64).clamp(0, (timeline.frames - 1).max(0))
 }
 
@@ -164,7 +165,7 @@ fn paragraph_frames(narration: &Narration, text: &ChapterText) -> Vec<i64> {
     let clock = narration.clock();
     let at = |sample: i64| clock.frame(sample);
     (0..text.paragraphs.len())
-        .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.start_frame)))
+        .map_while(|n| narration.cues.get(n + 1).map(|cue| at(cue.speech_start)))
         .collect()
 }
 
@@ -180,9 +181,8 @@ mod tests {
     fn cue(start: i64, end: i64) -> Cue {
         Cue {
             text: String::new(),
-            start_frame: start,
-            speech_start_frame: start,
-            end_frame: end,
+            speech_start: start,
+            end,
             words: vec![],
             spoken: None,
             sentences: vec![],
@@ -215,7 +215,7 @@ mod tests {
             clock: Clock { rate, fps: rate },
             samples: frames,
             frames,
-            narration: Narration { sample_rate: rate, end_frame: frames, cues },
+            narration: Narration { sample_rate: rate, end: frames, cues },
             cues: vec![],
             clips,
             moves,

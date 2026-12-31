@@ -8,10 +8,8 @@ use aula_contract::ItemKind;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
-use aula_timing::ChapterText;
-use aula_timing::FPS;
-use aula_timing::text::Move;
 use aula_timing::timeline::{self, ChapterTimeline};
+use aula_timing::{ChapterText, FPS, Move};
 
 use crate::items::{self, TimelineEntry};
 use crate::targets::unique;
@@ -326,6 +324,6 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
     }
     let whole = chapters.iter().filter(|c| c.part.is_none());
     let paces: Vec<_> = whole.filter_map(|c| c.pace.clone()).collect();
-    video.video = (!paces.is_empty()).then(|| Pace::from(&aula_timing::Pace::video(&paces)));
+    video.video = (!paces.is_empty()).then(|| Pace::from(&aula_timing::pace::Pace::video(&paces)));
     video
 }

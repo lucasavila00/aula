@@ -86,7 +86,7 @@ function waitedAt(run: ChapterRun | undefined | null, narration: Narration, text
   const words = narration.cues[1]?.words ?? [];
   const delayed = run?.timeline.narration.cues[1]?.words ?? [];
   const i = words.findIndex((w) => w.text === text);
-  const shift = (k: number): number => (delayed[k]?.startFrame ?? 0) - (words[k]?.startFrame ?? 0);
+  const shift = (k: number): number => (delayed[k]?.start ?? 0) - (words[k]?.start ?? 0);
   return shift(i) - (i > 0 ? shift(i - 1) : 0);
 }
 

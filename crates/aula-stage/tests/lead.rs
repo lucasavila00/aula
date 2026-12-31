@@ -8,7 +8,7 @@ mod support;
 use aula_diagnostic::Diagnostic;
 use aula_mobject::color::BLACK;
 use aula_stage::{Chapter, Header, Options};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::Sentence;
 use support::narration;
 
@@ -18,10 +18,10 @@ use support::narration;
 fn with_margin(margin: i64) -> Narration {
     let mut n = narration();
     let paragraph = &mut n.cues[1];
-    paragraph.speech_start_frame -= margin;
+    paragraph.speech_start -= margin;
     paragraph.sentences = vec![
-        Sentence { word: 0, start_frame: 52000 - margin },
-        Sentence { word: 4, start_frame: 142000 - margin },
+        Sentence { word: 0, start: 52000 - margin },
+        Sentence { word: 4, start: 142000 - margin },
     ];
     n
 }

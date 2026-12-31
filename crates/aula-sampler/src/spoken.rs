@@ -281,7 +281,7 @@ mod tests {
     use aula_sound::stretch::stretch;
     use aula_timing::narration::Narration;
     use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace};
-    use aula_timing::{Clock, FPS, text::EmbedKind};
+    use aula_timing::{Clock, EmbedKind, FPS};
 
     /// Noise from -0.5 to 0.5.
     fn noise(seed: u32, samples: usize) -> Vec<f32> {
@@ -397,7 +397,7 @@ mod tests {
             clock: Clock { rate: SAMPLE_RATE, fps: FPS },
             samples,
             frames: 0,
-            narration: Narration { sample_rate: SAMPLE_RATE, end_frame: samples, cues: vec![] },
+            narration: Narration { sample_rate: SAMPLE_RATE, end: samples, cues: vec![] },
             cues: cues.into_iter().map(place).collect(),
             clips: clips.into_iter().map(clip).collect(),
             moves: vec![],

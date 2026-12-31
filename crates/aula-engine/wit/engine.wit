@@ -1237,31 +1237,29 @@ interface engine {
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i
   /// of its text (`words`).
-  record narration-word { text: string, start-frame: u32 }
+  record narration-word { text: string, start: u32 }
   /// Where one sentence of a cue starts: its first word (word i of the cue's text) and the audio
   /// sample where the samples of the sentence start, before its first sound. A wait for that
   /// word goes there.
-  record narration-sentence { word: u32, start-frame: u32 }
+  record narration-sentence { word: u32, start: u32 }
   /// One cue of a narration (the title, a chapter heading or a paragraph), in audio samples:
-  /// where it starts (any silence before its speech included), where its speech starts and
-  /// ends, its words (none in an estimate), `spoken`, the number of words that the narrator
+  /// where its speech starts and ends, its words (none in an estimate), `spoken`, the number of words that the narrator
   /// spoke after its text normalization (none in an estimate), and where each sentence starts
   /// (an estimate has its first sentence only).
   record narration-cue {
     text: string,
-    start-frame: u32,
-    speech-start-frame: u32,
-    end-frame: u32,
+    speech-start: u32,
+    end: u32,
     words: list<narration-word>,
     spoken: option<u32>,
     sentences: list<narration-sentence>,
   }
   /// The narration of one chapter (crates/aula-narration makes it), or its estimate
   /// (`estimate-narration`): its cues in audio samples from the chapter start, and the length of
-  /// its audio (`end-frame`, after the pause of the last cue). A prefix has only the first cues.
+  /// its audio (`end`, after the pause of the last cue). A prefix has only the first cues.
   record narration {
     sample-rate: f64,
-    end-frame: u32,
+    end: u32,
     cues: list<narration-cue>,
   }
 

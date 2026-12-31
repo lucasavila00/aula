@@ -13,7 +13,7 @@ pub struct Word {
     /// The word as written.
     pub text: String,
     /// Audio sample where the word starts.
-    pub start_frame: i64,
+    pub start: i64,
 }
 
 /// The speech of one cue: its length and the start of each word, in samples from the start of the speech. The narration of a
@@ -42,7 +42,7 @@ pub struct Sentence {
     /// The first word of the sentence.
     pub word: usize,
     /// Audio sample where the samples of the sentence start.
-    pub start_frame: i64,
+    pub start: i64,
 }
 
 /// One narration cue: the title, a chapter heading or a paragraph.
@@ -51,12 +51,10 @@ pub struct Sentence {
 pub struct Cue {
     /// The spoken text.
     pub text: String,
-    /// First audio sample of the cue (any silence before its speech included).
-    pub start_frame: i64,
-    /// Where speech starts.
-    pub speech_start_frame: i64,
-    /// Where speech ends.
-    pub end_frame: i64,
+    /// The audio sample where its speech starts.
+    pub speech_start: i64,
+    /// The audio sample where its speech ends.
+    pub end: i64,
     /// Word timings, from the token durations of the narrator (aula-voice): one for each word of
     /// `text`, in order. None in an estimate.
     pub words: Vec<Word>,
@@ -77,7 +75,7 @@ pub struct Narration {
     /// Audio samples per second.
     pub sample_rate: f64,
     /// The length of the audio in samples: it ends after the pause of the last cue.
-    pub end_frame: i64,
+    pub end: i64,
     /// The cues of the chapter: its heading (or the title), then its paragraphs.
     pub cues: Vec<Cue>,
 }
@@ -115,7 +113,7 @@ fn text_weights(text: &str) -> Vec<f64> {
 /// character estimate weighted by punctuation.
 pub fn sample_at(cue: &Cue, word: usize) -> i64 {
     if !cue.words.is_empty() {
-        return cue.words.get(word).map_or(cue.end_frame, |w| w.start_frame);
+        return cue.words.get(word).map_or(cue.end, |w| w.start);
     }
     let text = &cue.text;
     let weights = text_weights(text);
@@ -123,9 +121,9 @@ pub fn sample_at(cue: &Cue, word: usize) -> i64 {
         Some((byte, _)) => text[..*byte].chars().count(),
         None => weights.len() - 1,
     };
-    let start = cue.speech_start_frame;
+    let start = cue.speech_start;
     let estimate =
-        start as f64 + weights[index] / weights[weights.len() - 1] * (cue.end_frame - start) as f64;
+        start as f64 + weights[index] / weights[weights.len() - 1] * (cue.end - start) as f64;
     estimate as i64
 }
 
@@ -138,15 +136,14 @@ mod tests {
             text: "A line ends there.".into(),
             spoken: None,
             sentences: vec![],
-            start_frame: 0,
-            speech_start_frame: 100,
-            end_frame: 1900,
+            speech_start: 100,
+            end: 1900,
             words: if words {
                 vec![
-                    Word { text: "A".into(), start_frame: 100 },
-                    Word { text: "line".into(), start_frame: 300 },
-                    Word { text: "ends".into(), start_frame: 800 },
-                    Word { text: "there.".into(), start_frame: 1200 },
+                    Word { text: "A".into(), start: 100 },
+                    Word { text: "line".into(), start: 300 },
+                    Word { text: "ends".into(), start: 800 },
+                    Word { text: "there.".into(), start: 1200 },
                 ]
             } else {
                 vec![]

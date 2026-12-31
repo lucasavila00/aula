@@ -10,7 +10,7 @@ use aula_mobject::shapes::rectangle;
 use aula_render::{Behind, ClipPicture, Player};
 use aula_scene::{Recorder, Recording};
 use aula_stage::{Chapter, Header, Options};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
 macro_rules! here {
@@ -22,11 +22,10 @@ macro_rules! here {
 /// The player of chapter 1 of `count` (10 s, with the title card in the count): a white logo in screen
 /// space at the left, and a red box in world space in the middle, which has a higher `z_index`.
 fn chapter(count: usize) -> Player {
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame, words| Cue {
+    let cue = |text: &str, speech_start, end, words| Cue {
         text: text.into(),
-        start_frame,
-        speech_start_frame,
-        end_frame,
+        speech_start,
+        end,
         words,
         spoken: None,
         sentences: vec![],
@@ -34,14 +33,14 @@ fn chapter(count: usize) -> Player {
     let words = aula_timing::words("A box appears.")
         .into_iter()
         .zip([52000, 62000, 82000])
-        .map(|(text, start_frame)| Word { text: text.into(), start_frame })
+        .map(|(text, start)| Word { text: text.into(), start })
         .collect();
     let narration = Narration {
         sample_rate: 24000.0,
-        end_frame: 240000,
+        end: 240000,
         cues: vec![
-            cue("A heading.", 0, 2000, 42000, vec![]),
-            cue("A box appears.", 48000, 52000, 192000, words),
+            cue("A heading.", 2000, 42000, vec![]),
+            cue("A box appears.", 52000, 192000, words),
         ],
     };
     let recording = Rc::new(RefCell::new(Recording::default()));

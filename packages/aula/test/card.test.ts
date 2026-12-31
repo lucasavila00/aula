@@ -60,7 +60,7 @@ test("the card fades out before the first word, and a logo in screen space stays
   // The letters of the card are gone 1 second after the last word of the heading.
   const words = narration.cues[0];
   if (words == null) throw new Error("the heading has no cue");
-  const gone = words.endFrame / narration.sampleRate + 1;
+  const gone = words.end / narration.sampleRate + 1;
   const card = layers.filter((layer) => layer.start < 1 && layer !== logo[0]);
   expect(card.length).toBeGreaterThan(20);
   for (const layer of card) expect(layer.stop).toBeLessThan(gone + 0.05);

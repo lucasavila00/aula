@@ -24,7 +24,7 @@ impl Chapter {
             .filter_map(|(i, p)| {
                 let cue = self.cues.get(i + 1)?;
                 let words = cue.spoken?;
-                let seconds = self.clock.seconds(cue.end_frame - cue.speech_start_frame);
+                let seconds = self.clock.seconds(cue.end - cue.speech_start);
                 Some((words, seconds, p.place.clone()))
             })
             .collect()
@@ -55,21 +55,17 @@ impl Chapter {
                 _ => self.written.paragraphs.get(k - 1).and_then(|p| p.place.clone()),
             }
         };
-        let speech_start = |k: usize| {
-            self.cues[k].words.first().map_or(self.cues[k].speech_start_frame, |w| w.start_frame)
-        };
+        let speech_start =
+            |k: usize| self.cues[k].words.first().map_or(self.cues[k].speech_start, |w| w.start);
         // The silences between the speech of the cues, in audio samples, with their items.
         let mut gaps: Vec<(i64, i64, Option<Location>)> = vec![];
         if !self.cues.is_empty() {
             gaps.push((0, speech_start(0), item(0)));
         }
         for k in 0..self.cues.len() {
-            let end = self.cues[k].end_frame;
-            let next = if k + 1 < self.cues.len() {
-                speech_start(k + 1)
-            } else {
-                self.narration.end_frame
-            };
+            let end = self.cues[k].end;
+            let next =
+                if k + 1 < self.cues.len() { speech_start(k + 1) } else { self.narration.end };
             gaps.push((end, next.max(end), item(k)));
         }
         let mut silence = 0;
