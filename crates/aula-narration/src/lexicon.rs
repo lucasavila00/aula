@@ -14,7 +14,7 @@
 //! of square ones (the inline form would take them).
 //!
 //! A word keeps its place in the word timings: the narrator reads each word of a cue alone with
-//! the same phonemizer (`timesOfWords`), so the lexicon gives it the same phonemes there.
+//! the same rules, so the lexicon gives it the same phonemes there.
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location, plural};
@@ -262,8 +262,7 @@ fn hyphens(t: &str) -> String {
 
 impl FrontEnd {
     /// The language of the spoken step and of the neural G2P of this front end.
-    #[must_use]
-    pub fn language(self) -> Language {
+    pub(crate) fn language(self) -> Language {
         match self {
             FrontEnd::British => Language::English,
             FrontEnd::Portuguese => Language::Portuguese,
@@ -528,11 +527,11 @@ pub(crate) fn read(words: &[&str], front_end: FrontEnd) -> Vec<Said> {
 
 /// An entry of the project lexicon.
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
-pub struct LexiconEntry {
+pub(crate) struct LexiconEntry {
     /// The written word.
-    pub word: String,
+    pub(crate) word: String,
     /// Its sounds, in the International Phonetic Alphabet.
-    pub ipa: String,
+    pub(crate) ipa: String,
 }
 
 /// The project lexicon (`theme.narration.lexicon`, issue #483): each written word of the
@@ -635,11 +634,9 @@ impl Project {
     }
 }
 
-/// The front end of a narration language: the G2P that reads its words. Each export that reads
-/// a `say` takes the language and gives its front end to the project rules and to the speech of
-/// aula-voice.
+/// The front end of a narration language: its rules, and the G2P that reads its words.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub enum FrontEnd {
+pub(crate) enum FrontEnd {
     /// English.
     British,
     /// Brazilian Portuguese.
@@ -650,7 +647,7 @@ pub enum FrontEnd {
 
 impl FrontEnd {
     /// The front end of the narration language `language`.
-    pub fn of(language: NarrationLanguage) -> FrontEnd {
+    pub(crate) fn of(language: NarrationLanguage) -> FrontEnd {
         match language {
             NarrationLanguage::En => FrontEnd::British,
             NarrationLanguage::PtBr => FrontEnd::Portuguese,

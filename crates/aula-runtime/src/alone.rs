@@ -7,15 +7,27 @@ use aula_cdn::Pin;
 use aula_media::probe_clip;
 use aula_narration::cue;
 use aula_narration::script::{Cue, narration};
+use aula_narration::speech::{SentenceSpeech, SentenceTime};
 use aula_narration::stored::SpeechKey;
 use aula_timing::narration::Spoken;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
 use cached_dag::kept_file;
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::host::Either;
 use crate::{Host, clips, highlight, hosted, voice};
+
+/// What `speech.join` gives.
+#[derive(Serialize)]
+struct Joined {
+    samples: Vec<f32>,
+    /// The sample where each word starts.
+    words: Vec<u32>,
+    /// The sample where each sentence starts.
+    sentences: Vec<u32>,
+}
 
 /// The answer, as JSON, of the function `name` of `host` for the arguments `args`, a JSON array.
 ///
@@ -50,8 +62,19 @@ pub fn host_call(mut host: impl Host, name: &str, args: Value) -> Result<String,
             serde_json::to_string(&Either::from(made))
         }
         "speech.join" => {
-            let (sentences, pause) = serde_json::from_value(args)?;
-            serde_json::to_string(&cue::joined(sentences, pause))
+            let (speeches, pause): (Vec<SentenceSpeech>, f64) = serde_json::from_value(args)?;
+            let time = |one: &SentenceSpeech| {
+                let (samples, words) = (one.samples.len() as u32, one.words.clone());
+                SentenceTime::Spoken { samples, words, spoken: None }
+            };
+            let time = cue::time(speeches.iter().map(time).collect(), pause);
+            let (words, sentences) =
+                time.map(|time| (time.words, time.sentences)).unwrap_or_default();
+            serde_json::to_string(&Joined {
+                samples: cue::joined(speeches, pause),
+                words,
+                sentences,
+            })
         }
         "speech.name" => {
             let (language, sentence) = serde_json::from_value(args)?;

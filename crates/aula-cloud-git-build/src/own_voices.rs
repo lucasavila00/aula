@@ -20,7 +20,6 @@ use crate::runner::Install;
 use aula_cdn::HostedFile;
 use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
 use aula_diagnostic::{Diagnostic, causes};
-use aula_narration::lexicon::FrontEnd;
 use aula_narration::script::one_sentence;
 use aula_narration::speech::SentenceSpeech;
 use aula_narration::stored;
@@ -176,7 +175,7 @@ impl OwnVoices {
         text: &str,
         ipa: &[WordSounds],
     ) -> Spoken {
-        let sentence = one_sentence(text, ipa, FrontEnd::of(language));
+        let sentence = one_sentence(text, ipa, language);
         let sentence = sentence.map_err(Failed::Refused)?;
         let (models, files) = (Arc::clone(&self.models), Arc::new(Disk));
         let voice = Voice::new(language, self.cache.clone(), models, files);

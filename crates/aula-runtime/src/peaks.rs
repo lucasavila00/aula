@@ -15,7 +15,7 @@ use std::{env, fs, thread};
 use aula_check::sheets::{Sheet, Tile};
 use aula_contract::NarrationLanguage;
 use aula_mobject::shapes::square;
-use aula_narration::script::{Lexicon, VideoText};
+use aula_narration::script::VideoText;
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
 use aula_scene::Recording;
 use aula_sound::mix::{ChapterMix, Sound};
@@ -116,10 +116,8 @@ fn sentence() -> u64 {
             "paragraphPauseSeconds": 1, "sentencePauseSeconds": 1, "chapters": [],
         });
         let text: VideoText = serde_json::from_value(text).expect("a text");
-        let lexicon = Lexicon::default();
-        let part =
-            voice.reads(|reader| Ok(text.read(0, &lexicon, reader))).expect("the G2P is there");
-        let script = text.script(vec![part], aula_narration::lexicon::FrontEnd::of(language));
+        let part = voice.read(&text, 0).expect("the G2P is there");
+        let script = text.script(vec![part], language);
         script.cues[0][0].spoken_sentences().expect("sentences").swap_remove(0)
     };
     let short = sentence("A short one.");

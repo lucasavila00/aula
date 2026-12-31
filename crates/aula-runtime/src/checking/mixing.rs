@@ -6,7 +6,6 @@ use std::sync::{Arc, OnceLock};
 use aula_cdn::{Pin, hosted_file};
 use aula_check::types::SnapshotMusic;
 use aula_diagnostic::Diagnostic;
-use aula_narration::cue::CueSpeech;
 use aula_narration::script::Cue;
 use aula_sound::mix::{ChapterMix, Sound};
 use aula_sound::music::{Bed, Chapter, Ducks, Mix, Take};
@@ -142,10 +141,10 @@ impl FinalSound {
 fn mixed(
     bed: Option<&Bed>,
     timeline: &ChapterTimeline,
-    speeches: &[CueSpeech],
+    speeches: &[Vec<f32>],
     (index, count): (usize, usize),
 ) -> Result<Vec<f32>, String> {
-    let speeches: Vec<_> = speeches.iter().map(|one| Some(&*one.samples)).collect();
+    let speeches: Vec<_> = speeches.iter().map(|one| Some(&**one)).collect();
     let chapter = || Chapter::of(timeline, &speeches, index as u32, count as u32);
     let mix = match bed {
         Some(bed) => ChapterMix::new(bed, &chapter())?,

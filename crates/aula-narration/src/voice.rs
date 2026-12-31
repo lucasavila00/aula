@@ -1,5 +1,5 @@
-//! The voices of aula in native code ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)): their models, the speech and
-//! the times of a sentence, and the file that keeps the speech in the asset cache.
+//! The voices of aula in native code ([ADR 21](../../docs/adr/21-every-boundary-is-chosen.md)): the readings of a text, the
+//! speech and the times of a sentence, and the files that keep them in the asset cache. A caller sees no model.
 //!
 //! Two programs speak: the `aula` program (`crates/aula-runtime`), and the git + build server of aula-cloud
 //! (`crates/aula-cloud-git-build`). A sentence has the same samples and the same file in the two.
@@ -10,7 +10,7 @@
 //! 1. It gets `g2p_file` and `weight_file` of the language, and puts them in the asset cache.
 //! 2. It keeps one `Models`. The first sentence reads a model, and all the sentences of the process use the same weights. Each
 //!    sentence that runs at the same time as another one has a work space of its own.
-//! 3. It calls `Voice::speech` for each sentence, with `SENTENCE_MEMORY` of free memory.
+//! 3. It calls `Voice::read` for each part of a text and `Voice::speech` for each sentence, with `SENTENCE_MEMORY` of free memory.
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -25,10 +25,12 @@ use aula_voice_g2p::neural::NeuralG2p;
 use aula_voice_tts::Engine;
 use aula_voices::text_models::text_model;
 use aula_voices::voice_files;
-use cached_dag::results::SPEECH_FOLDER;
+use cached_dag::results::{MEASURED_FOLDER, SPEECH_FOLDER};
 use cached_dag::{LockFiles, kept_file};
 
+use crate::cue::MEASURES;
 use crate::lexicon::FrontEnd;
+use crate::script::{Part, VideoText};
 use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_of};
 use crate::stored::SpeechKey;
 use crate::text::{Reader, check_symbols};
@@ -152,11 +154,7 @@ fn read(files: &dyn LockFiles, file: &Path) -> Result<Vec<u8>, Diagnostic> {
 }
 
 /// The G2P of `language` in the model file `file`.
-///
-/// # Errors
-///
-/// The file is not there, or it is not a G2P of the language.
-pub fn new_g2p(
+fn new_g2p(
     files: &dyn LockFiles,
     language: NarrationLanguage,
     file: &Path,
@@ -164,7 +162,7 @@ pub fn new_g2p(
     let front_end = FrontEnd::of(language);
     let g2p = NeuralG2p::new(front_end.language(), &read(files, file)?);
     let g2p = g2p.map_err(|error| failed(&error))?;
-    check_symbols(front_end, g2p.symbols()).map_err(|error| failed(&error.message))?;
+    check_symbols(front_end, g2p.symbols())?;
     Ok(g2p)
 }
 
@@ -202,12 +200,25 @@ impl Voice {
         kept_file(&self.cache.join(SPEECH_FOLDER), &SpeechKey::live(self.language, sentence))
     }
 
-    /// Does `work` with the G2P of the language.
+    /// The file of the measured cue of `sentences`, with `pause` seconds between them.
+    #[must_use]
+    pub fn measured_file(&self, sentences: &[SpokenSentence], pause: f64) -> PathBuf {
+        let sentences: Vec<_> =
+            sentences.iter().map(|one| SpeechKey::live(self.language, one)).collect();
+        kept_file(&self.cache.join(MEASURED_FOLDER), &(sentences, pause, MEASURES))
+    }
+
+    /// Reads the part `part` of `text`: 0 is the title. [`VideoText::script`] makes the script of all of them.
     ///
     /// # Errors
     ///
-    /// That of `work`, or the G2P cannot be read.
-    pub fn reads<T>(
+    /// The G2P cannot be read. A problem of the text is in the part.
+    pub fn read(&self, text: &VideoText, part: usize) -> Result<Part, Diagnostic> {
+        self.reads(|reader| Ok(text.read(part, reader)))
+    }
+
+    /// Does `work` with the G2P of the language.
+    pub(crate) fn reads<T>(
         &self,
         work: impl FnOnce(&mut Reader<'_>) -> Result<T, Diagnostic>,
     ) -> Result<T, Diagnostic> {

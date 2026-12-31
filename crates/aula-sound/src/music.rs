@@ -113,7 +113,7 @@
 //! # The other layers
 //!
 //! With the library v0.1.0 of aula-ost, the full bed is about 10 LU louder with no duck than under
-//! speech (`crates/aula-narration/tests/with_models/music.rs` measures both).
+//! speech (`crates/aula-narration/src/tests/music.rs` measures both).
 //!
 //! `Fade`: the first chapter fades in over [`FADE_IN`] seconds. The last chapter fades out over
 //! [`FADE_OUT`] seconds, and the fade starts after the last word: when the chapter has less than

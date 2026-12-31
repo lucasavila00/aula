@@ -8,7 +8,7 @@ use aula_voice_tts::tokens::MAX_CALL_PHONEMES;
 use crate::lexicon::FrontEnd;
 
 /// The neural G2P of one language.
-pub trait G2p {
+pub(crate) trait G2p {
     /// The phonemes of `text`, and the words whose phonemes can be wrong.
     ///
     /// # Errors
@@ -24,11 +24,11 @@ impl G2p for NeuralG2p {
 }
 
 /// The front end of a language with its neural G2P: it reads a text.
-pub struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     /// The rules of the language.
-    pub front_end: FrontEnd,
+    pub(crate) front_end: FrontEnd,
     /// The model of the language.
-    pub g2p: &'a mut dyn G2p,
+    pub(crate) g2p: &'a mut dyn G2p,
 }
 
 impl Reader<'_> {
@@ -37,7 +37,7 @@ impl Reader<'_> {
     /// # Errors
     ///
     /// A reading of the text is not right, or a sentence is too long for the model.
-    pub fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
+    pub(crate) fn read(&mut self, text: &str) -> Result<Reading, Diagnostic> {
         let written = text;
         let text = crate::lexicon::say(text, self.front_end)?;
         let more = format!("more than {MAX_CALL_PHONEMES}");
@@ -45,14 +45,14 @@ impl Reader<'_> {
     }
 
     /// The phonemes of `text`.
-    pub fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
+    pub(crate) fn phonemes(&mut self, text: &str) -> Result<String, Diagnostic> {
         Ok(self.read(text)?.phonemes)
     }
 }
 
 /// The error of a G2P of `front_end` whose model writes the symbols `writes`: a reading cannot use one of them
 /// (`aula_voice_g2p::ipa`).
-pub fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
+pub(crate) fn check_symbols(front_end: FrontEnd, writes: &[String]) -> Result<(), Diagnostic> {
     let language = front_end.language();
     let other: Vec<&String> = writes.iter().filter(|s| !ipa::has_symbol(language, s)).collect();
     if other.is_empty() {

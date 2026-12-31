@@ -13,7 +13,7 @@
 //! the speech, and not equal to it. The checks use it, and never the clock of the speech.
 //!
 //! A voice of a speech server has no durations: its sound is found by its level too, and its word starts come from the
-//! speech of aula-voice ([`warped`]).
+//! speech of aula-voice ([`of_server`]).
 
 use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
@@ -54,22 +54,22 @@ pub struct SpokenSpeech {
     pub speech: SentenceSpeech,
     /// The first sample of its sound in the audio of the model call, and the sample after its last one, at the rate of the
     /// video.
-    pub sound: (u32, u32),
+    pub(crate) sound: (u32, u32),
     /// The call.
-    pub call: Call,
+    pub(crate) call: Call,
     /// The frames of each token.
-    pub frames: Vec<u32>,
+    pub(crate) frames: Vec<u32>,
 }
 
 /// What a model reads for a sentence.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Call {
+pub(crate) struct Call {
     /// The tokens, with the pads.
-    pub tokens: Vec<u32>,
+    pub(crate) tokens: Vec<u32>,
     /// The words and the marks of the text, with a space between them (`Reading::text`).
-    pub text: String,
+    pub(crate) text: String,
     /// For each token, the number of its word or mark in `text`, from 1, or 0 for none.
-    pub words: Vec<u32>,
+    pub(crate) words: Vec<u32>,
 }
 
 impl Call {
@@ -85,36 +85,35 @@ impl Call {
     }
 
     /// The options of the engine for this call.
-    #[must_use]
-    pub fn options(&self) -> Options<'_> {
+    pub(crate) fn options(&self) -> Options<'_> {
         Options { text: &self.text, words: &self.words, ..Options::default() }
     }
 }
 
-/// The predicted time of a sentence, or why it has no speech.
+/// The time of a sentence, or why it has no speech.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum SentenceTime {
     /// It has no phonemes.
     NoPhonemes,
     /// Its phonemes have no sound.
     NoSpoken,
-    /// Its clock, near the clock of its speech.
+    /// Its clock: that of its speech, or a predicted one, which is near it.
     Spoken {
         /// The samples of the sentence.
         samples: u32,
         /// The sample where each word starts.
         words: Vec<u32>,
-        /// The number of words that the narrator speaks: a number is its words.
-        spoken: u32,
+        /// The number of words that the narrator speaks: a number is its words. A stored speech does not have it.
+        spoken: Option<u32>,
     },
 }
 
 /// The lengths of the tokens of a call.
-pub struct Frames {
+pub(crate) struct Frames {
     /// The frames of each token.
-    pub tokens: Vec<u32>,
+    pub(crate) tokens: Vec<u32>,
     /// The sample rate of the model. It gives the samples of a frame.
-    pub rate: Rate,
+    pub(crate) rate: Rate,
 }
 
 impl Frames {
@@ -131,18 +130,17 @@ impl Frames {
 
 /// What a model gives for one call: the samples of the speech, cut to its sound with its margins and equalized, where that
 /// sound is in all the audio of the call, and the frames of each token. All are at the rate of the model.
-pub struct Said {
+pub(crate) struct Said {
     /// The samples.
-    pub samples: Vec<f32>,
+    pub(crate) samples: Vec<f32>,
     /// The place of the sound.
-    pub sound: SentenceSound,
+    pub(crate) sound: SentenceSound,
     /// The frames.
-    pub frames: Frames,
+    pub(crate) frames: Frames,
 }
 
 /// The G2P that writes the tokens of `language`: a model for another one is an error.
-#[must_use]
-pub fn g2p_of(language: NarrationLanguage) -> G2p {
+pub(crate) fn g2p_of(language: NarrationLanguage) -> G2p {
     match language {
         NarrationLanguage::En => G2p::AulaEn,
         NarrationLanguage::PtBr => G2p::AulaPt,
@@ -264,7 +262,7 @@ fn clock(sound: SentenceSound, words: &[i64], rate: f64) -> SentenceClock {
 /// hyphens with a sound in it. The G2P writes each spoken word as its own run, after its text
 /// normalization, so "1,024" is four words ("one thousand twenty four"), and a mark alone ("—") is
 /// none.
-pub fn spoken_words(phonemes: &str) -> usize {
+fn spoken_words(phonemes: &str) -> usize {
     phonemes.split([' ', '-']).filter(|run| run.chars().any(tokens::is_sound)).count()
 }
 
@@ -283,7 +281,7 @@ fn starts(rate: f64, words: Vec<i64>) -> Vec<u32> {
 /// # Errors
 ///
 /// The sentence has nothing to say, it is too long, or its text or its speech cannot be made.
-pub fn speak(
+pub(crate) fn speak(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
     model: impl FnOnce(&Call) -> Result<Said, Diagnostic>,
@@ -320,7 +318,7 @@ pub fn speak(
 /// # Errors
 ///
 /// The sentence is too long, or its text cannot be read.
-pub fn predict(
+pub(crate) fn predict(
     reader: &mut Reader<'_>,
     sentence: &SpokenSentence,
     model: impl FnOnce(&Call) -> Result<Frames, Diagnostic>,
@@ -337,19 +335,35 @@ pub fn predict(
     Ok(SentenceTime::Spoken {
         samples: at_rate(rate, SAMPLE_RATE, clock.samples) as u32,
         words: starts(rate, clock.words),
-        spoken: spoken_words(&read.phonemes) as u32,
+        spoken: Some(spoken_words(&read.phonemes) as u32),
     })
+}
+
+/// The samples of the WAV file `wav`, mono, at the rate of the video: resampled when the file has another rate.
+fn wav_samples(wav: &[u8]) -> Result<Vec<f32>, Diagnostic> {
+    let (rate, samples) = aula_media::speech_samples(wav).map_err(Diagnostic::error)?;
+    resampled(samples, rate, SAMPLE_RATE as u32).map_err(Diagnostic::error)
+}
+
+/// The speech in the WAV file `wav` that a speech server gave for `sentence`. It has no times, so the starts of the words
+/// come from `own`, the speech of aula-voice of the same sentence.
+///
+/// # Errors
+///
+/// `wav` is not a WAV file of speech, it has no sound, or it does not align with `own`.
+pub fn of_server(
+    wav: &[u8],
+    sentence: &SpokenSentence,
+    own: &SentenceSpeech,
+) -> Result<SentenceSpeech, Diagnostic> {
+    warped(&wav_samples(wav)?, &sentence.plain, own)
 }
 
 /// The speech of a voice with no durations: `audio` is its audio of the sentence `text`. The start of each
 /// word is the sample of the start of that word in `reference` (the speech of aula-voice of the same
 /// sentence) on the warp of the two sounds. The first word starts at the first sound of both. The warp hears the two
 /// sounds at its own rate.
-///
-/// # Errors
-///
-/// `audio` has no sound, or it does not align with the reference.
-pub fn warped(
+fn warped(
     audio: &[f32],
     text: &str,
     reference: &SentenceSpeech,
@@ -369,19 +383,6 @@ pub fn warped(
         .map_err(|e| Diagnostic::error(e.to_string()).code("warp-error"))?;
     let words = starts(WARP_RATE.into(), words.into_iter().map(i64::from).collect());
     Ok(SentenceSpeech { samples, words })
-}
-
-/// The phonemes of `text` and what the model reads for it, with no cut. None when it has no phonemes.
-///
-/// # Errors
-///
-/// The G2P cannot read `text`.
-pub fn token_batches(
-    reader: &mut Reader<'_>,
-    text: &str,
-) -> Result<Option<(String, Call)>, Diagnostic> {
-    let (call, phonemes) = Call::of(&reader.read(text)?);
-    Ok((!phonemes.is_empty()).then_some((phonemes, call)))
 }
 
 #[cfg(test)]
@@ -450,7 +451,7 @@ mod tests {
             // The predicted sound is six tokens: its two edges are equal.
             let samples = lead + 6 * 2 * hop + trail;
             let words = vec![lead, lead + (3 * 2 - EDGE_FRAMES as u32) * hop];
-            assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: 2 });
+            assert_eq!(time, SentenceTime::Spoken { samples, words, spoken: Some(2) });
         }
     }
 
@@ -491,13 +492,22 @@ mod tests {
     }
 
     #[test]
-    fn token_batches_keep_the_phonemes_of_the_table() {
-        let batches = token_batches(&mut reader(&mut Letters), "Ab, gb.").unwrap();
+    fn a_call_keeps_the_phonemes_of_the_table() {
+        let made = Call::of(&reader(&mut Letters).read("Ab, gb.").unwrap());
         let call = Call {
             tokens: vec![0, 43, 44, 3, 16, 44, 4, 0],
             text: "Ab, gb.".into(),
             words: vec![0, 1, 1, 1, 0, 1, 1, 0],
         };
-        assert_eq!(batches, Some(("ab, b.".to_string(), call)));
+        assert_eq!(made, (call, "ab, b.".to_string()));
+    }
+
+    #[test]
+    fn a_speech_at_another_rate_comes_back_at_the_rate_of_the_video() {
+        let samples: Vec<f32> = (0..1000).map(|i| (i as f32 / 10.0).sin() / 4.0).collect();
+        assert_eq!(wav_samples(&aula_media::float_wav(&samples, 24_000)).unwrap().len(), 2000);
+        let same = aula_media::float_wav(&samples, SAMPLE_RATE as u32);
+        assert_eq!(wav_samples(&same).unwrap(), samples);
+        assert!(wav_samples(&[0; 10]).is_err());
     }
 }

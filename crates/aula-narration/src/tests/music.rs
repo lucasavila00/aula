@@ -6,10 +6,7 @@
 use std::f64::consts::PI;
 
 use aula_contract::NarrationLanguage;
-use aula_narration::cue::{CueSpeech, joined};
-use aula_narration::script::{Cue, narration};
-use aula_narration::speech::{Call, Frames, Said, speak};
-use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN, speech_by_level};
+use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::levels;
 use aula_sound::mix::{ChapterMix, Sound};
 use aula_sound::music::{BAND_UNDER_VOICE, Bed, Chapter, Ducks, Mix, Span, SpanKind, Take, Voice};
@@ -17,9 +14,12 @@ use aula_sound::resample::resampled;
 use aula_timing::narration::Spoken;
 use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
-use aula_voice_tts::Engine;
 use aula_voices::voice_files;
 use serde_json::{Value, json};
+
+use crate::cue::{CueTime, joined, time};
+use crate::script::{Cue, narration};
+use crate::stored;
 
 use super::{EN, ES, Model, PT, cached, parts, place, say};
 
@@ -99,7 +99,7 @@ fn true_peak(samples: &[f32]) -> f64 {
 
 /// The cues of a chapter with the heading `heading` and `paragraphs`, each with its says, at the pauses of a video that
 /// sets none.
-fn cues(model: &mut Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
+fn cues(model: &Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
     let paragraph = |says: &&[&str]| -> Value {
         json!({ "place": place(4), "says": says.iter().map(|text| say(5, text)).collect::<Vec<_>>() })
     };
@@ -118,37 +118,28 @@ fn cues(model: &mut Model, heading: &str, paragraphs: &[&[&str]]) -> Vec<Cue> {
     script.cues.into_iter().nth(1).unwrap()
 }
 
-/// The speech of each of `cues` by the default voice of `language`.
-fn spoken(model: &mut Model, language: NarrationLanguage, cues: &[Cue]) -> Vec<CueSpeech> {
-    let mut engine = Engine::new(&cached(&voice_files(language)[0])).unwrap();
-    let mut speech = |cue: &Cue| {
-        let sentences = cue.spoken_sentences().unwrap().into_iter().map(|sentence| {
-            let said = |call: &Call| {
-                let said = engine.speak(&call.tokens, &call.options()).unwrap();
-                let rate = engine.rate();
-                let hertz = rate.hertz().into();
-                let (mut samples, sound) =
-                    speech_by_level(&said.audio, &sentence.plain, hertz).unwrap();
-                engine.equalize(&mut samples);
-                Ok(Said { samples, sound, frames: Frames { tokens: said.durations, rate } })
-            };
-            speak(&mut model.reader(), &sentence, said).unwrap().speech
-        });
-        joined(sentences.collect(), cue.sentence_pause)
+/// The speech of a cue.
+struct CueSpeech {
+    samples: Vec<f32>,
+    time: CueTime,
+}
+
+/// The speech of each of `cues` by the voice of `model`.
+fn spoken(model: &Model, cues: &[Cue]) -> Vec<CueSpeech> {
+    cached(&voice_files(model.0.language)[0]);
+    let speech = |cue: &Cue| {
+        let sentences = cue.spoken_sentences().unwrap().into_iter();
+        let speeches: Vec<_> = sentences.map(|one| model.0.speech(&one).unwrap().speech).collect();
+        let times = speeches.iter().map(|one| stored::time(&stored::bytes(one)).unwrap());
+        let time = time(times.collect(), cue.sentence_pause).unwrap();
+        CueSpeech { samples: joined(speeches, cue.sentence_pause), time }
     };
-    cues.iter().map(&mut speech).collect()
+    cues.iter().map(speech).collect()
 }
 
 /// The timeline of the chapter that says `cues` with `speeches`, with no wait and no clip: each speech is in one piece.
 fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
-    let places = |places: &[u32]| Some(places.iter().map(|&at| at.into()).collect());
-    let spoken = |speech: &CueSpeech| Spoken {
-        samples: speech.samples.len() as i64,
-        words: places(&speech.words),
-        sentences: places(&speech.sentences),
-        spoken: None,
-    };
-    let spoken: Vec<_> = speeches.iter().map(spoken).collect();
+    let spoken: Vec<Spoken> = speeches.iter().map(|one| one.time.clone().into()).collect();
     let narration = narration(&cues, &spoken, SAMPLE_RATE).unwrap();
     let place = |cue: &aula_timing::narration::Cue| {
         let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
@@ -195,7 +186,7 @@ struct Levels {
 /// instruments of its place: chapter 1 has the pad and the bass, chapter 2 the pulse too, and chapter 4 all.
 #[test]
 fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
-    let mut model = Model::of(EN);
+    let model = Model::of(EN);
     let paragraphs: [&[&str]; 6] = [
         &[
             "The sprout drinks the steady air through the field and the work begins again.",
@@ -222,8 +213,8 @@ fn the_music_is_as_far_under_the_voice_as_the_mix_says() {
             "The rain takes in the quiet shade of the row as the season moves onward.",
         ],
     ];
-    let cues = cues(&mut model, "A seed is planted", &paragraphs);
-    let speeches = spoken(&mut model, EN, &cues);
+    let cues = cues(&model, "A seed is planted", &paragraphs);
+    let speeches = spoken(&model, &cues);
     let drawn = timeline(cues, &speeches);
     let mut silent = drawn.clone();
     silent.cues.iter_mut().for_each(|cue| cue.pieces.clear());
@@ -357,9 +348,9 @@ fn no_band_of_the_music_is_near_the_voice() {
         (ES, &["Una imagen empieza a moverse cuando empiezan sus palabras."]),
     ];
     for (language, text) in texts {
-        let mut model = Model::of(language);
-        let cues = cues(&mut model, "2", &[text]);
-        let speech = spoken(&mut model, language, &cues[1..]).swap_remove(0).samples;
+        let model = Model::of(language);
+        let cues = cues(&model, "2", &[text]);
+        let speech = spoken(&model, &cues[1..]).swap_remove(0).samples;
         let dark = darker(&speech, 3.0);
         for (track, bed) in &beds {
             let music = |speech: &[f32]| {
@@ -400,7 +391,7 @@ fn no_band_of_the_music_is_near_the_voice() {
 /// enough.
 #[test]
 fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
-    let mut model = Model::of(PT);
+    let model = Model::of(PT);
     let paragraphs: [&[&str]; 2] = [
         &[
             "A narração lê cada palavra com a voz da sua língua.",
@@ -411,8 +402,8 @@ fn the_true_peak_of_a_video_is_at_most_minus_1_dbtp() {
             "O filho caminha pela terra e sonha com o ferro do carro.",
         ],
     ];
-    let cues = cues(&mut model, "O som da língua", &paragraphs);
-    let speeches = spoken(&mut model, PT, &cues);
+    let cues = cues(&model, "O som da língua", &paragraphs);
+    let speeches = spoken(&model, &cues);
     let drawn = timeline(cues, &speeches);
     let samples: Vec<_> = speeches.iter().map(|one| Some(&*one.samples)).collect();
     let music = ChapterMix::new(&bed("major-125"), &Chapter::of(&drawn, &samples, 0, 1)).unwrap();
