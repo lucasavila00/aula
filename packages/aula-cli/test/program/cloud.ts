@@ -112,7 +112,8 @@ export async function startCloud(): Promise<Cloud> {
 }
 
 /** Runs `aula build-cloud` in `cwd` for the install `cloud`: its exit code, its output, `build.json` when it wrote one, and
- * its other files by their paths. With `cache`, that folder is the asset cache. `program` is that of `aula`. */
+ * its other files by their paths. With `cache`, that folder is the asset cache. `program` is that of `aula`. With `silent`,
+ * the install has no speech server. */
 export async function buildCloud(
   cloud: Cloud,
   {
@@ -120,14 +121,17 @@ export async function buildCloud(
     out,
     cache,
     program,
+    silent,
   }: {
     cwd: string;
     out: string;
     cache?: string | null | undefined;
     program?: string | null | undefined;
+    silent?: boolean | null | undefined;
   },
 ) {
-  const args = ["build-cloud", out, "--speech-server", cloud.url, "--language", "en", "--cloud", cloud.url];
+  const speech = silent === true ? [] : ["--speech-server", cloud.url];
+  const args = ["build-cloud", out, ...speech, "--language", "en", "--cloud", cloud.url];
   const env = { ...NO_PROGRAMS, ...(cache == null ? {} : { AULA_CACHE: cache }) };
   const ran = await aula(args, { cwd, out, input: "", env, program });
   const text = ran.files.get("build.json");

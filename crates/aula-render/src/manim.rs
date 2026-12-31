@@ -23,6 +23,7 @@
 //! `scene.renderer.get_frame()` after `render()`, as RGB.
 
 use aula_mobject::color::WHITE;
+use aula_mobject::limits::Count;
 use aula_mobject::shapes::{cubic_bezier, point_squares, rectangle, regular_polygon, square};
 use aula_mobject::{Mob, SCALE};
 use aula_scene::Recording;
@@ -63,7 +64,7 @@ fn stills_match_manim_within_the_limit() {
         ),
         (
             "regular-polygon",
-            regular_polygon(6, 1.0, None),
+            regular_polygon(Count::fixed::<6>(), 1.0, None),
             LIMIT,
             include_bytes!("../fixtures/manim/regular-polygon.png"),
         ),

@@ -2,6 +2,8 @@
 //! gradient, HSV and HSL, and the WCAG 2.2 contrast. Opacity is kept separately in
 //! [`crate::Style`], as in Manim.
 
+use crate::limits::Count;
+
 /// An sRGB colour with components in 0..=1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color {
@@ -93,7 +95,8 @@ pub fn hex_of(c: [f64; 4], with_alpha: bool) -> String {
 
 /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim's
 /// `color_gradient`). One colour repeats; no colour is an error when `n` is not 0.
-pub fn gradient(colors: &[Color], n: usize) -> Result<Vec<Color>, String> {
+pub fn gradient(colors: &[Color], n: Count) -> Result<Vec<Color>, String> {
+    let n = n.get();
     if n == 0 {
         return Ok(vec![]);
     }
@@ -253,16 +256,19 @@ mod tests {
 
     #[test]
     fn gradient_ends_on_the_last_colour() {
-        let g = gradient(&[BLACK, WHITE], 3).unwrap();
+        let g = gradient(&[BLACK, WHITE], Count::fixed::<3>()).unwrap();
         assert_eq!(
             g.iter().map(|c| c.to_hex()).collect::<Vec<_>>(),
             ["#000000", "#7F7F7F", "#FFFFFF"]
         );
         // One colour of several is the last one, as Manim's `color_gradient`.
-        assert_eq!(gradient(&[BLACK, WHITE], 1).unwrap(), [WHITE]);
-        assert_eq!(gradient(&[PURE_YELLOW], 2).unwrap(), [PURE_YELLOW, PURE_YELLOW]);
-        assert!(gradient(&[], 0).unwrap().is_empty());
-        assert!(gradient(&[], 2).is_err());
+        assert_eq!(gradient(&[BLACK, WHITE], Count::fixed::<1>()).unwrap(), [WHITE]);
+        assert_eq!(
+            gradient(&[PURE_YELLOW], Count::fixed::<2>()).unwrap(),
+            [PURE_YELLOW, PURE_YELLOW]
+        );
+        assert!(gradient(&[], Count::fixed::<0>()).unwrap().is_empty());
+        assert!(gradient(&[], Count::fixed::<2>()).is_err());
     }
 
     #[test]

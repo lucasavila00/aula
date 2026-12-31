@@ -662,7 +662,7 @@ mod tests {
     #[test]
     fn the_chords_of_an_arc_are_cairos() {
         let mut recording = Recording::default();
-        recording.frame(&[arc(1.0, 0.0, FRAC_PI_2, 9)]);
+        recording.frame(&[arc(1.0, 0.0, FRAC_PI_2, aula_mobject::shapes::ARC_COMPONENTS)]);
         let bytes = recording.scene([0.0; 3]).to_bytes();
         let scene = aula_scene::SceneView::new(&bytes).unwrap();
         let hold = scene.segment(scene.layer(0).first);

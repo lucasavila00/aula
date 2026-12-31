@@ -171,6 +171,23 @@ fn nums(label: &str, param: &str, xs: &[f64]) -> Result<Vec<f64>, Diagnostic> {
     xs.iter().enumerate().map(|(i, x)| num(label, &format!("{param}[{i}]"), *x)).collect()
 }
 
+/// A count of an author: a whole number of `least` or more, up to the limit.
+pub(crate) fn count(
+    label: &str,
+    param: &str,
+    n: f64,
+    least: usize,
+) -> Result<aula_mobject::limits::Count, Diagnostic> {
+    aula_mobject::limits::Count::new(n, least).map_err(|e| {
+        crate::convert::err_code(format!("{label}: {param} {e}"), None, "bad-argument")
+    })
+}
+
+/// The error of a range of `label`: `e` starts with the name of the argument.
+pub(crate) fn bad_range(label: &str, e: &str) -> Diagnostic {
+    crate::convert::err_code(format!("{label}: {e}"), None, "bad-argument")
+}
+
 /// `"#RRGGBB"`.
 pub(crate) fn color(label: &str, param: &str, s: &str) -> Result<Color, Diagnostic> {
     let b = s.as_bytes();
@@ -588,8 +605,8 @@ impl Guest for Component {
     fn check_file(used: String, path: String, size: Option<u64>) -> Option<Diagnostic> {
         file_use::check_file(&used, &path, size).err()
     }
-    fn expand_tabs(code: String, width: u32) -> String {
-        aula_mobject::code::expand_tabs(&code, width as usize)
+    fn expand_tabs(code: String, width: f64) -> Result<String, Diagnostic> {
+        Ok(aula_mobject::code::expand_tabs(&code, count("Code", "tabWidth", width, 0)?))
     }
     fn code(code: HighlightedCode, settings: CodeSettings) -> Result<MobjectHandle, Diagnostic> {
         mobject::code(code, settings)
@@ -604,12 +621,11 @@ impl Guest for Component {
     fn v_group(children: Vec<MobjectHandleBorrow<'_>>) -> Result<MobjectHandle, Diagnostic> {
         let children: Vec<Mob> = children.iter().map(mobject::of).collect();
         aula_mobject::limits::group_depth("VGroup", &children).map_err(crate::convert::breach)?;
-        Ok(mobject::wrap(Mob::group(children)))
+        mobject::wrap(Mob::group(children))
     }
     fn polygon(points: Vec<(f64, f64)>) -> Result<MobjectHandle, Diagnostic> {
         let m = aula_mobject::shapes::polygon(&pts("Polygon", "vertices", &points)?);
-        aula_mobject::limits::curves(&m, "Polygon").map_err(crate::convert::breach)?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn polygram(groups: Vec<Vec<(f64, f64)>>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Polygram";
@@ -619,13 +635,11 @@ impl Guest for Component {
             .map(|(i, g)| pts(l, &format!("vertexGroups[{i}]"), g))
             .collect::<Result<Vec<_>, _>>()?;
         let m = aula_mobject::shapes::polygram(&groups);
-        aula_mobject::limits::curves(&m, l).map_err(crate::convert::breach)?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn polyline(points: Vec<(f64, f64)>) -> Result<MobjectHandle, Diagnostic> {
         let m = aula_mobject::shapes::polyline(&pts("Polyline", "points", &points)?);
-        aula_mobject::limits::curves(&m, "Polyline").map_err(crate::convert::breach)?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn path_boolean(
         op: BooleanOp,
@@ -678,7 +692,7 @@ impl Guest for Component {
     }
     fn curves_remap(
         curves: Vec<Vec<(f64, f64)>>,
-        n: u32,
+        n: f64,
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
         let l = "bezierRemap";
         let c = curves
@@ -686,7 +700,8 @@ impl Guest for Component {
             .enumerate()
             .map(|(i, c)| curve_of(l, c, 0.0).map(|(c, _)| c).map_err(|_| bad_curve(l, i)))
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(aula_mobject::path::remap(&c, n as usize).into_iter().map(points).collect())
+        let n = count(l, "newNumberOfCurves", n, 0)?;
+        Ok(aula_mobject::path::remap(&c, n).into_iter().map(points).collect())
     }
     fn path_length(points_: Vec<(f64, f64)>) -> Result<f64, Diagnostic> {
         Ok(aula_mobject::path::path_length(&pts("arcLength", "points", &points_)?))
@@ -892,7 +907,7 @@ impl Guest for Component {
             vertex_spacing: o.vertex_spacing.map(|p| pt(l, "vertexSpacing", p)).transpose()?,
             partitions: sets(o.partitions.unwrap_or_default()),
             root: o.root.map(|r| r as usize),
-            iterations: o.iterations.unwrap_or(50) as usize,
+            iterations: count(l, "iterations", o.iterations.unwrap_or(50.0), 0)?,
         };
         let edges: Vec<(usize, usize)> =
             edges.into_iter().map(|(a, b)| (a as usize, b as usize)).collect();
@@ -919,7 +934,7 @@ impl Guest for Component {
         let f = Callback(f);
         let l = "ImplicitFunction";
         let (min_depth, max_quads) =
-            (num(l, "minDepth", min_depth)?, num(l, "maxQuads", max_quads)?);
+            (num(l, "minDepth", min_depth)?, count(l, "maxQuads", max_quads, 1)?);
         let (x, y) = (pt(l, "xRange", x)?, pt(l, "yRange", y)?);
         run(|| {
             let curves = aula_mobject::implicit::implicit_curves(
@@ -994,10 +1009,11 @@ impl Guest for Component {
         };
         Ok(a.lerp(b, num(l, "alpha", alpha)?).to_hex())
     }
-    fn color_gradient(colors: Vec<String>, n: u32) -> Result<Vec<String>, Diagnostic> {
+    fn color_gradient(colors: Vec<String>, n: f64) -> Result<Vec<String>, Diagnostic> {
         let l = "colorGradient";
         let c = colors.iter().map(|c| parsed(l, c)).collect::<Result<Vec<_>, _>>()?;
-        let g = aula_mobject::color::gradient(&c, n as usize).map_err(|e| {
+        let n = count(l, "lengthOfOutput", n, 0)?;
+        let g = aula_mobject::color::gradient(&c, n).map_err(|e| {
             crate::convert::err_code(format!("{l}: {e}; got 0"), None, "bad-argument")
         })?;
         Ok(g.into_iter().map(Color::to_hex).collect())
@@ -1014,9 +1030,9 @@ impl Guest for Component {
     fn hsl_to_rgb(c: (f64, f64, f64)) -> (f64, f64, f64) {
         triple(aula_mobject::color::hsl_to_rgb([c.0, c.1, c.2]))
     }
-    fn insert_curves(points: Vec<(f64, f64)>, n: u32) -> Result<Vec<(f64, f64)>, Diagnostic> {
+    fn insert_curves(points: Vec<(f64, f64)>, n: f64) -> Result<Vec<(f64, f64)>, Diagnostic> {
         let ps = pts("insertNCurves", "points", &points)?;
-        Ok(aula_mobject::path::insert_n_curves(&ps, n as usize)
+        Ok(aula_mobject::path::insert_n_curves(&ps, count("insertNCurves", "n", n, 0)?)
             .into_iter()
             .map(|p| (p[0], p[1]))
             .collect())
@@ -1024,22 +1040,34 @@ impl Guest for Component {
     fn point_squares(points: Vec<(f64, f64)>, side: f64) -> Result<MobjectHandle, Diagnostic> {
         let l = "PMobject";
         let side = num(l, "strokeWidth", side)?;
-        Ok(mobject::wrap(aula_mobject::shapes::point_squares(&pts(l, "points", &points)?, side)))
+        mobject::wrap(aula_mobject::shapes::point_squares(&pts(l, "points", &points)?, side))
     }
     fn square_centres(points_: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
         points(aula_mobject::effects::square_centres(&raw_points(&points_)))
     }
-    fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
-        aula_mobject::graphing::arange(start, stop, step)
+    fn count(call: String, param: String, n: f64, least: u32) -> Result<u32, Diagnostic> {
+        Ok(count(&call, &param, n, least as usize)?.get() as u32)
     }
-    fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<(f64, f64)> {
-        points(aula_mobject::effects::point_cloud_dot_points(epsilon, radius))
+    fn arange(
+        call: String,
+        param: String,
+        start: f64,
+        stop: f64,
+        step: f64,
+    ) -> Result<Vec<f64>, Diagnostic> {
+        aula_mobject::graphing::arange(start, stop, step)
+            .map_err(|e| bad_range(&call, &format!("{param} {e}")))
+    }
+    fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Result<Vec<(f64, f64)>, Diagnostic> {
+        aula_mobject::effects::point_cloud_dot_points(epsilon, radius).map(points).map_err(|e| {
+            bad_range("PointCloudDot", &format!("radius (in steps of 1 / density) {e}"))
+        })
     }
     fn rectangle(w: Option<f64>, h: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Rectangle";
         let w = num_or(l, "width", w, 4.0)?;
         let h = num_or(l, "height", h, 2.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::rectangle(w, h)))
+        mobject::wrap(aula_mobject::shapes::rectangle(w, h))
     }
     fn rounded_rectangle(
         w: Option<f64>,
@@ -1050,46 +1078,49 @@ impl Guest for Component {
         let w = num_or(l, "width", w, 4.0)?;
         let h = num_or(l, "height", h, 2.0)?;
         let r = num_or(l, "cornerRadius", r, 0.5)?;
-        Ok(mobject::wrap(aula_mobject::shapes::rounded_rectangle(w, h, r)))
+        mobject::wrap(aula_mobject::shapes::rounded_rectangle(w, h, r))
     }
     fn square(side: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Square";
         let side = num_or(l, "sideLength", side, 2.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::square(side)))
+        mobject::wrap(aula_mobject::shapes::square(side))
     }
     fn arc(
         r: Option<f64>,
         start: Option<f64>,
         angle: Option<f64>,
-        n: Option<u32>,
+        n: Option<f64>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Arc";
-        let n = n.unwrap_or(aula_mobject::shapes::ARC_COMPONENTS as u32) as usize;
-        Ok(mobject::wrap(aula_mobject::shapes::arc(
+        let n = match n {
+            Some(n) => count(l, "numComponents", n, 2)?,
+            None => aula_mobject::shapes::ARC_COMPONENTS,
+        };
+        mobject::wrap(aula_mobject::shapes::arc(
             num_or(l, "radius", r, 1.0)?,
             num_or(l, "startAngle", start, 0.0)?,
             num_or(l, "angle", angle, TAU / 4.0)?,
             n,
-        )))
+        ))
     }
     fn circle(r: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Circle";
         let r = num_or(l, "radius", r, 1.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::circle(r)))
+        mobject::wrap(aula_mobject::shapes::circle(r))
     }
     fn dot(p: (f64, f64), r: Option<f64>, c: String) -> Result<MobjectHandle, Diagnostic> {
         let l = "Dot";
-        Ok(mobject::wrap(aula_mobject::shapes::dot(
+        mobject::wrap(aula_mobject::shapes::dot(
             pt(l, "point", p)?,
             num_or(l, "radius", r, aula_mobject::defaults::DEFAULT_DOT_RADIUS)?,
             color(l, "color", &c)?,
-        )))
+        ))
     }
     fn ellipse(w: Option<f64>, h: Option<f64>) -> Result<MobjectHandle, Diagnostic> {
         let l = "Ellipse";
         let w = num_or(l, "width", w, 2.0)?;
         let h = num_or(l, "height", h, 1.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::ellipse(w, h)))
+        mobject::wrap(aula_mobject::shapes::ellipse(w, h))
     }
     fn annular_sector(
         inner: Option<f64>,
@@ -1102,21 +1133,19 @@ impl Guest for Component {
         let outer = num_or(l, "outerRadius", outer, 2.0)?;
         let angle = num_or(l, "angle", angle, TAU / 4.0)?;
         let start = num_or(l, "startAngle", start, 0.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::annular_sector(inner, outer, angle, start)))
+        mobject::wrap(aula_mobject::shapes::annular_sector(inner, outer, angle, start))
     }
     fn regular_polygon(
-        n: u32,
+        n: f64,
         radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "RegularPolygon";
-        if n < 3 {
-            return Err(wrong(l, "n", "a whole number >= 3", format!("the number {n}")));
-        }
+        let n = count(l, "n", n, 3)?;
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let radius = num_or(l, "radius", radius, 1.0)?;
-        let m = aula_mobject::shapes::regular_polygon(n as usize, radius, start);
-        Ok(mobject::wrap(m))
+        let m = aula_mobject::shapes::regular_polygon(n, radius, start);
+        mobject::wrap(m)
     }
     fn triangle(
         radius: Option<f64>,
@@ -1125,26 +1154,24 @@ impl Guest for Component {
         let l = "Triangle";
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let radius = num_or(l, "radius", radius, 1.0)?;
-        Ok(mobject::wrap(aula_mobject::shapes::triangle(radius, start)))
+        mobject::wrap(aula_mobject::shapes::triangle(radius, start))
     }
     fn star(
-        n: u32,
+        n: f64,
         outer: Option<f64>,
         inner: Option<f64>,
         density: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Star";
-        if n < 2 {
-            return Err(wrong(l, "n", "a whole number >= 2", format!("the number {n}")));
-        }
+        let n = count(l, "n", n, 2)?;
         let outer = num_or(l, "outerRadius", outer, 1.0)?;
         let inner = inner.map(|r| num(l, "innerRadius", r)).transpose()?;
         let density = num_or(l, "density", density, 2.0)?;
         let start_angle = num_or(l, "startAngle", start_angle, TAU / 4.0)?;
-        let m = aula_mobject::shapes::star(n as usize, outer, inner, density, start_angle)
+        let m = aula_mobject::shapes::star(n, outer, inner, density, start_angle)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn line(
         start: (f64, f64),
@@ -1153,12 +1180,12 @@ impl Guest for Component {
         path_arc: Option<f64>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Line";
-        Ok(mobject::wrap(aula_mobject::shapes::line_with(
+        mobject::wrap(aula_mobject::shapes::line_with(
             pt(l, "start", start)?,
             pt(l, "end", end)?,
             num_or(l, "buff", buff, 0.0)?,
             num_or(l, "pathArc", path_arc, 0.0)?,
-        )))
+        ))
     }
     fn cubic_bezier(
         s: (f64, f64),
@@ -1167,28 +1194,28 @@ impl Guest for Component {
         e: (f64, f64),
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "CubicBezier";
-        Ok(mobject::wrap(aula_mobject::shapes::cubic_bezier(
+        mobject::wrap(aula_mobject::shapes::cubic_bezier(
             pt(l, "startAnchor", s)?,
             pt(l, "startHandle", h1)?,
             pt(l, "endHandle", h2)?,
             pt(l, "endAnchor", e)?,
-        )))
+        ))
     }
     fn dashed(
         m: MobjectHandleBorrow<'_>,
-        n: Option<u32>,
+        n: Option<f64>,
         ratio: Option<f64>,
         offset: Option<f64>,
         equal_lengths: Option<bool>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "DashedVMobject";
-        Ok(mobject::wrap(aula_mobject::shapes::dashed_pattern(
+        mobject::wrap(aula_mobject::shapes::dashed_pattern(
             &mobject::of(&m),
-            n.unwrap_or(15) as usize,
+            count(l, "numDashes", n.unwrap_or(15.0), 0)?,
             num(l, "dashedRatio", ratio.unwrap_or(0.5))?,
             num(l, "dashOffset", offset.unwrap_or(0.0))?,
             equal_lengths.unwrap_or(true),
-        )))
+        ))
     }
     fn arrow(
         s: (f64, f64),
@@ -1196,11 +1223,11 @@ impl Guest for Component {
         o: bindings::exports::aula::engine::engine::ArrowOptions,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "Arrow";
-        Ok(mobject::wrap(aula_mobject::shapes::arrow(
+        mobject::wrap(aula_mobject::shapes::arrow(
             pt(l, "start", s)?,
             pt(l, "end", e)?,
             mobject::arrow_options(l, o)?,
-        )))
+        ))
     }
     fn double_arrow(
         s: (f64, f64),
@@ -1208,11 +1235,11 @@ impl Guest for Component {
         o: bindings::exports::aula::engine::engine::ArrowOptions,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "DoubleArrow";
-        Ok(mobject::wrap(aula_mobject::shapes::double_arrow(
+        mobject::wrap(aula_mobject::shapes::double_arrow(
             pt(l, "start", s)?,
             pt(l, "end", e)?,
             mobject::arrow_options(l, o)?,
-        )))
+        ))
     }
     fn background_rectangle(
         m: MobjectHandleBorrow<'_>,
@@ -1225,12 +1252,12 @@ impl Guest for Component {
             Some(c) => color(l, "color", &c)?,
             None => aula_mobject::color::BLACK,
         };
-        Ok(mobject::wrap(aula_mobject::shapes::background_rectangle(
+        mobject::wrap(aula_mobject::shapes::background_rectangle(
             &mobject::of(&m),
             c,
             num(l, "fillOpacity", opacity.unwrap_or(0.75))?,
             num(l, "buff", buff.unwrap_or(0.0))?,
-        )))
+        ))
     }
     fn surrounding_rectangle(
         m: MobjectHandleBorrow<'_>,
@@ -1238,18 +1265,18 @@ impl Guest for Component {
         buff: Option<f64>,
     ) -> Result<MobjectHandle, Diagnostic> {
         let l = "SurroundingRectangle";
-        Ok(mobject::wrap(aula_mobject::shapes::surrounding_rectangle(
+        mobject::wrap(aula_mobject::shapes::surrounding_rectangle(
             &mobject::of(&m),
             color_or(l, "color", c, aula_mobject::color::PURE_YELLOW)?,
             num_or(l, "buff", buff, aula_mobject::defaults::SMALL_BUFF)?,
-        )))
+        ))
     }
     fn arc_between_points(
         start: (f64, f64),
         end: (f64, f64),
         radius: Option<f64>,
         angle: f64,
-        num_components: u32,
+        num_components: f64,
     ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
         let l = "ArcBetweenPoints";
         let start = pt(l, "start", start)?;
@@ -1261,12 +1288,12 @@ impl Guest for Component {
             end,
             radius,
             angle,
-            num_components as usize,
+            count(l, "numComponents", num_components, 2)?,
         )
         .map_err(|e| crate::convert::err_code(e, None, "bad-argument"))?;
         let turned = num("Arc", "angle", turned)?;
         Ok(bindings::exports::aula::engine::engine::ArcShape {
-            mobject: mobject::wrap(m),
+            mobject: mobject::wrap(m)?,
             angle: turned,
         })
     }
@@ -1275,7 +1302,7 @@ impl Guest for Component {
         line2: MobjectHandleBorrow<'_>,
         radius: f64,
         corner: Option<(f64, f64)>,
-        num_components: u32,
+        num_components: f64,
     ) -> Result<bindings::exports::aula::engine::engine::ArcShape, Diagnostic> {
         let l = "TangentialArc";
         let radius = num("Arc", "radius", radius)?;
@@ -1288,11 +1315,11 @@ impl Guest for Component {
         if !b.has_points() {
             return Err(no_points("Mobject.getStart", &b));
         }
-        let (m, angle) =
-            aula_mobject::shapes::tangential_arc(&a, &b, radius, corner, num_components as usize)
-                .map_err(|e| crate::convert::err_code(e, None, "bad-argument"))?;
+        let n = count(l, "numComponents", num_components, 2)?;
+        let (m, angle) = aula_mobject::shapes::tangential_arc(&a, &b, radius, corner, n)
+            .map_err(|e| crate::convert::err_code(e, None, "bad-argument"))?;
         let angle = num("Arc", "angle", angle)?;
-        Ok(bindings::exports::aula::engine::engine::ArcShape { mobject: mobject::wrap(m), angle })
+        Ok(bindings::exports::aula::engine::engine::ArcShape { mobject: mobject::wrap(m)?, angle })
     }
     fn surround(
         m: MobjectHandleBorrow<'_>,
@@ -1337,8 +1364,7 @@ impl Guest for Component {
     ) -> Result<MobjectHandle, Diagnostic> {
         let arcs: Vec<Mob> = arcs.iter().map(mobject::of).collect();
         let m = aula_mobject::shapes::arc_polygon_from_arcs(&arcs);
-        aula_mobject::limits::curves(&m, m.class_name()).map_err(crate::convert::breach)?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn angle(
         line1: MobjectHandleBorrow<'_>,
@@ -1379,13 +1405,16 @@ impl Guest for Component {
             options.elbow.unwrap_or(false),
             &style,
         );
-        Ok(bindings::exports::aula::engine::engine::AngleShape { mobject: mobject::wrap(m), value })
+        Ok(bindings::exports::aula::engine::engine::AngleShape {
+            mobject: mobject::wrap(m)?,
+            value,
+        })
     }
     fn round_corners(
         m: MobjectHandleBorrow<'_>,
         radii: Option<Vec<f64>>,
         evenly_distribute_anchors: Option<bool>,
-        components_per_rounded_corner: Option<u32>,
+        components_per_rounded_corner: Option<f64>,
     ) -> Result<(), Diagnostic> {
         let m = mobject::of(&m);
         let radii = nums("Polygram.roundCorners", "radius", &radii.unwrap_or_else(|| vec![0.5]))?;
@@ -1393,8 +1422,14 @@ impl Guest for Component {
             &m,
             &radii,
             evenly_distribute_anchors.unwrap_or(false),
-            components_per_rounded_corner.unwrap_or(2) as usize,
-        );
+            count(
+                "Polygram.roundCorners",
+                "componentsPerRoundedCorner",
+                components_per_rounded_corner.unwrap_or(2.0),
+                2,
+            )?,
+        )
+        .map_err(crate::convert::breach)?;
         if m.set_points(&ps).is_none() {
             return Err(crate::convert::err_code(
                 format!(
@@ -1411,8 +1446,8 @@ impl Guest for Component {
         Ok(())
     }
     fn regular_groups(
-        num_vertices: u32,
-        density: Option<u32>,
+        num_vertices: f64,
+        density: Option<f64>,
         radius: Option<f64>,
         start_angle: Option<f64>,
     ) -> Result<Vec<Vec<(f64, f64)>>, Diagnostic> {
@@ -1420,8 +1455,8 @@ impl Guest for Component {
         let radius = num_or(l, "radius", radius, 1.0)?;
         let start = start_angle.map(|a| num(l, "startAngle", a)).transpose()?;
         let groups = aula_mobject::geometry::regular_groups(
-            num_vertices as usize,
-            density.unwrap_or(2) as usize,
+            count(l, "numVertices", num_vertices, 1)?,
+            count(l, "density", density.unwrap_or(2.0), 1)?,
             radius,
             start,
         );
@@ -1444,8 +1479,8 @@ impl Guest for Component {
             grid_xstep.map(|x| num(l, "gridXstep", x)).transpose()?,
             grid_ystep.map(|x| num(l, "gridYstep", x)).transpose()?,
             color,
-        );
-        Ok(())
+        )
+        .map_err(|e| bad_range(l, &e))
     }
     fn outline(
         mobjects: Vec<MobjectHandleBorrow<'_>>,
@@ -1454,8 +1489,8 @@ impl Guest for Component {
         let buff = convert::at_least_0("Outline", "buff", buff)?;
         let mobjects: Vec<Mob> = mobjects.iter().map(mobject::of).collect();
         aula_mobject::outline::outline(&mobjects, buff)
-            .map(mobject::wrap)
             .ok_or_else(|| convert::no_size("Outline"))
+            .and_then(mobject::wrap)
     }
     fn box_around(
         mobjects: Vec<MobjectHandleBorrow<'_>>,
@@ -1478,7 +1513,7 @@ impl Guest for Component {
         let (m, tip) = aula_mobject::shapes::brace(&mobject::of(&m), direction, buff, sharpness)
             .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(bindings::exports::aula::engine::engine::BraceShape {
-            mobject: mobject::wrap(m),
+            mobject: mobject::wrap(m)?,
             tip: tip as u32,
         })
     }
@@ -1506,7 +1541,7 @@ impl Guest for Component {
             aula_mobject::shapes::arc_brace(arc_mobject.as_ref(), direction, buff, sharpness)
                 .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok(bindings::exports::aula::engine::engine::BraceShape {
-            mobject: mobject::wrap(m),
+            mobject: mobject::wrap(m)?,
             tip: tip as u32,
         })
     }
@@ -1599,7 +1634,7 @@ impl Guest for Component {
         dx: Option<f64>,
         sample_type: Option<InputSampleType>,
         width_scale_factor: Option<f64>,
-    ) -> RiemannSamples {
+    ) -> Result<RiemannSamples, Diagnostic> {
         let sample = match sample_type.unwrap_or(InputSampleType::Left) {
             InputSampleType::Left => aula_mobject::graphing::RiemannSampleType::Left,
             InputSampleType::Right => aula_mobject::graphing::RiemannSampleType::Right,
@@ -1610,8 +1645,9 @@ impl Guest for Component {
             dx.unwrap_or(0.1),
             sample,
             width_scale_factor.unwrap_or(1.001),
-        );
-        RiemannSamples { lefts, samples, rights }
+        )
+        .map_err(|e| bad_range("getRiemannRectangles", &format!("xRange (in steps of dx) {e}")))?;
+        Ok(RiemannSamples { lefts, samples, rights })
     }
     fn riemann_rectangles(
         rects: Vec<RiemannRectangle>,
@@ -1646,16 +1682,16 @@ impl Guest for Component {
         .map_err(|e| {
             crate::convert::err_code(format!("colorGradient: {e}; got 0"), None, "bad-argument")
         })?;
-        Ok(mobject::wrap(m))
+        mobject::wrap(m)
     }
     fn plot_antiderivative(
         x: f64,
         y_intercept: Option<f64>,
-        samples: Option<u32>,
+        samples: Option<f64>,
         f: u32,
     ) -> Result<f64, Diagnostic> {
         let y_intercept = y_intercept.unwrap_or(0.0);
-        let samples = samples.unwrap_or(50) as usize;
+        let samples = count("plotAntiderivativeGraph", "samples", samples.unwrap_or(50.0), 2)?;
         let cb = Callback(f);
         run(|| {
             Ok(aula_mobject::graphing::antiderivative(x, y_intercept, samples, |t| {
@@ -1701,26 +1737,26 @@ impl Guest for Component {
             dy_mob.as_ref(),
             &s,
         );
-        Ok(mobject::wrap(group))
+        mobject::wrap(group)
     }
-    fn evenly_spaced(start: f64, stop: f64, count: f64) -> Vec<f64> {
-        aula_mobject::graphing::evenly_spaced(start, stop, count)
+    fn evenly_spaced(start: f64, stop: f64, num_lines: f64) -> Result<Vec<f64>, Diagnostic> {
+        let n = count("getVerticalLinesToGraph", "numLines", num_lines, 0)?;
+        Ok(aula_mobject::graphing::evenly_spaced(start, stop, n))
     }
     fn parallel_line_shifts(
         x_range: (f64, f64),
         freq: f64,
         ratio: Option<f64>,
         unit: (f64, f64),
-    ) -> Vec<((f64, f64), bool)> {
-        aula_mobject::graphing::parallel_line_shifts(
+    ) -> Result<Vec<((f64, f64), bool)>, Diagnostic> {
+        let shifts = aula_mobject::graphing::parallel_line_shifts(
             x_range,
             freq,
             ratio.unwrap_or(1.0),
             [unit.0, unit.1],
         )
-        .into_iter()
-        .map(|(p, bright)| ((p[0], p[1]), bright))
-        .collect()
+        .map_err(|e| bad_range("NumberPlane", &format!("the range of an axis {e}")))?;
+        Ok(shifts.into_iter().map(|(p, bright)| ((p[0], p[1]), bright)).collect())
     }
     fn fraction(x: f64, max: u32) -> (f64, f64) {
         aula_mobject::graphing::fraction(x, max)
@@ -1732,8 +1768,8 @@ impl Guest for Component {
         azimuth_offset: f64,
         radius: f64,
         value_scale: f64,
-    ) -> Vec<PolarLabel> {
-        aula_mobject::graphing::polar_label_specs(
+    ) -> Result<Vec<PolarLabel>, Diagnostic> {
+        let specs = aula_mobject::graphing::polar_label_specs(
             a_values.as_deref(),
             azimuth_step,
             clockwise,
@@ -1741,9 +1777,11 @@ impl Guest for Component {
             radius,
             value_scale,
         )
-        .into_iter()
-        .map(|s| PolarLabel { turn: s.turn, point: point(s.point), value: s.value })
-        .collect()
+        .map_err(|e| bad_range("PolarPlane", &e))?;
+        Ok(specs
+            .into_iter()
+            .map(|s| PolarLabel { turn: s.turn, point: point(s.point), value: s.value })
+            .collect())
     }
     fn polar_plane(
         x_axis: MobjectHandleBorrow<'_>,
@@ -1764,7 +1802,9 @@ impl Guest for Component {
         };
         let x = mobject::of(&x_axis);
         let y = mobject::of(&y_axis);
-        Ok(mobject::wrap(aula_mobject::graphing::polar_plane(&x, &y, &o)))
+        mobject::wrap(
+            aula_mobject::graphing::polar_plane(&x, &y, &o).map_err(|e| bad_range(l, &e))?,
+        )
     }
     fn bar_chart_layout(
         values: Vec<f64>,
@@ -1823,11 +1863,11 @@ impl Guest for Component {
         )
         .map_err(|e| crate::convert::err_code(format!("{l}: {e}"), None, "bad-argument"))?;
         Ok((
-            mobject::wrap(result.root),
-            mobject::wrap(result.elements),
-            mobject::wrap(result.elements_without_labels),
-            mobject::wrap(result.horizontal_lines),
-            mobject::wrap(result.vertical_lines),
+            mobject::wrap(result.root)?,
+            mobject::wrap(result.elements)?,
+            mobject::wrap(result.elements_without_labels)?,
+            mobject::wrap(result.horizontal_lines)?,
+            mobject::wrap(result.vertical_lines)?,
             h_buff,
             v_buff,
         ))
@@ -1865,7 +1905,7 @@ impl Guest for Component {
             num_or(l, "vBuff", v_buff, 0.8)?,
             pt(l, "elementAlignmentCorner", alignment.unwrap_or((1.0, -1.0)))?,
         );
-        Ok((mobject::wrap(elements), height, n))
+        Ok((mobject::wrap(elements)?, height, n))
     }
     fn matrix_brackets(
         elements: MobjectHandleBorrow<'_>,
@@ -1876,7 +1916,7 @@ impl Guest for Component {
         stretch: Option<bool>,
         bracket_v_buff: Option<f64>,
         bracket_h_buff: Option<f64>,
-    ) -> MobjectHandle {
+    ) -> Result<MobjectHandle, Diagnostic> {
         let root = aula_mobject::tables::matrix_brackets(
             &mobject::of(&elements),
             &mobject::of(&left),
@@ -1890,7 +1930,7 @@ impl Guest for Component {
         mobject::wrap(root)
     }
     fn always_redraw(make: u32) -> Result<MobjectHandle, Diagnostic> {
-        run(|| Ok(mobject::wrap(mobject::always_redraw(make))))
+        run(|| mobject::wrap(mobject::always_redraw(make)))
     }
     fn redrawn(m: MobjectHandleBorrow<'_>) {
         REDRAWN.with(|r| *r.borrow_mut() = Some(mobject::of(&m)));
@@ -2217,7 +2257,7 @@ impl Guest for Component {
         Ok(AnimationRes::handle(aula_mobject::effects::flash(
             pt(l, "point", p)?,
             num(l, "lineLength", o.line_length.unwrap_or(0.2))?,
-            o.num_lines.unwrap_or(12) as usize,
+            count(l, "numLines", o.num_lines.unwrap_or(12.0), 0)?,
             num(l, "flashRadius", o.flash_radius.unwrap_or(0.1))?,
             num(l, "lineStrokeWidth", o.line_stroke_width.unwrap_or(3.0))?,
             c,
@@ -2258,7 +2298,7 @@ impl Guest for Component {
         mobject::loop_checks(start_at)?;
         let anim = take(a.get::<AnimationRes>(), "Loop", "this animation")?;
         let made = mobject::looped(anim, start_at)?;
-        Ok(mobject::wrap(made))
+        mobject::wrap(made)
     }
     fn driven(
         m: Option<MobjectHandleBorrow<'_>>,
@@ -2398,9 +2438,13 @@ impl Guest for Component {
             .map(point)
             .collect()
     }
-    fn field_ranges(x: Option<FieldRange>, y: Option<FieldRange>) -> (Vec<f64>, Vec<f64>) {
+    fn field_ranges(
+        x: Option<FieldRange>,
+        y: Option<FieldRange>,
+    ) -> Result<(Vec<f64>, Vec<f64>), Diagnostic> {
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
         aula_mobject::motion::field_ranges(range(x), range(y))
+            .map_err(|e| bad_range("ArrowVectorField", &e))
     }
     fn vector_field_color(
         value: f64,
@@ -2439,10 +2483,10 @@ impl Guest for Component {
         x_range: Option<FieldRange>,
         y_range: Option<FieldRange>,
         noise_factor: Option<f64>,
-        n_repeats: Option<u32>,
+        n_repeats: Option<f64>,
         dt: Option<f64>,
         virtual_time: Option<f64>,
-        max_anchors_per_line: Option<u32>,
+        max_anchors_per_line: Option<f64>,
         padding: Option<f64>,
     ) -> Result<(Vec<StreamLine>, f64), Diagnostic> {
         let l = "StreamLines";
@@ -2450,10 +2494,9 @@ impl Guest for Component {
         let virtual_time = num_or(l, "virtualTime", virtual_time, 3.0)?;
         let noise_factor = noise_factor.map(|x| num(l, "noiseFactor", x)).transpose()?;
         let padding = num_or(l, "padding", padding, 3.0)?;
-        let max_anchors_per_line = max_anchors_per_line.unwrap_or(100) as usize;
-        if max_anchors_per_line == 0 {
-            return Err(wrong(l, "maxAnchorsPerLine", "1 or more", "0".into()));
-        }
+        let n_repeats = count(l, "nRepeats", n_repeats.unwrap_or(1.0), 0)?;
+        let max_anchors_per_line =
+            count(l, "maxAnchorsPerLine", max_anchors_per_line.unwrap_or(100.0), 1)?;
         let cb = Callback(field_func);
         let range = |r: Option<FieldRange>| r.map(|r| (r.lo, r.hi, r.step));
         run(|| {
@@ -2462,12 +2505,13 @@ impl Guest for Component {
                 range(x_range),
                 range(y_range),
                 noise_factor,
-                n_repeats.unwrap_or(1) as usize,
+                n_repeats,
                 dt,
                 virtual_time,
                 max_anchors_per_line,
                 padding,
-            );
+            )
+            .map_err(|e| bad_range(l, &e))?;
             let records: Vec<StreamLine> = lines
                 .into_iter()
                 .map(|l| StreamLine {

@@ -7,17 +7,17 @@ use std::f64::consts::TAU;
 use crate::ORIGIN;
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext, sign};
+use crate::limits::Count;
 use crate::mobject::{Mob, Style};
 use crate::numbers::{Number, decimal_number};
 use crate::path::{Path, Subpath};
 use crate::shapes::line;
 
 /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
-/// values. A step of 0 gives none.
-pub fn arange(start: f64, stop: f64, step: f64) -> Vec<f64> {
-    let n = ((stop - start) / step).ceil();
-    let n = if n.is_finite() { n as usize } else { 0 };
-    (0..n).map(|i| start + i as f64 * step).collect()
+/// values. A step of 0 or less, or more values than the limit, is an error ([`Count::of_steps`]).
+pub fn arange(start: f64, stop: f64, step: f64) -> Result<Vec<f64>, String> {
+    let n = Count::of_steps(step, ((stop - start) / step).ceil())?;
+    Ok((0..n.get()).map(|i| start + i as f64 * step).collect())
 }
 
 /// True when the last point is the first point, within Manim's tolerance for a closed
@@ -258,7 +258,7 @@ pub struct NumberLineOpts {
 }
 
 /// Manim `NumberLine.get_tick_range`.
-pub fn tick_range(o: &NumberLineOpts) -> Vec<f64> {
+pub fn tick_range(o: &NumberLineOpts) -> Result<Vec<f64>, String> {
     let [x_min, mut x_max, step] = o.x_range;
     if !o.include_tip {
         x_max += 1e-6;
@@ -268,11 +268,11 @@ pub fn tick_range(o: &NumberLineOpts) -> Vec<f64> {
     }
     let start = if o.exclude_origin_tick { step } else { 0.0 };
     let mut all: Vec<f64> =
-        arange(start, x_min.abs() + 1e-6, step).into_iter().map(|x| -x).collect();
-    all.extend(arange(start, x_max, step));
+        arange(start, x_min.abs() + 1e-6, step)?.into_iter().map(|x| -x).collect();
+    all.extend(arange(start, x_max, step)?);
     all.sort_by(f64::total_cmp);
     all.dedup();
-    all
+    Ok(all)
 }
 
 /// The point of `x` on a line from `start` to `end` for the range `[min, max]`.
@@ -280,12 +280,21 @@ fn n2p(start: P, end: P, min: f64, max: f64, x: f64) -> P {
     start.add(end.sub(start).mul((x - min) / (max - min)))
 }
 
+/// Why there is no number line.
+#[derive(Debug)]
+pub enum NumberLineError {
+    /// A number has a face that does not exist.
+    Font(crate::text::FontError),
+    /// The range gives no ticks: the end of a sentence that starts with its name.
+    Range(String),
+}
+
 /// Manim `NumberLine(x_range, ...)`: the line (its own path, from `min` to `max`), and its
 /// children: with `include_tip`, the tip at the end, then the ticks (a group) and the numbers
 /// (a group, empty without numbers). As in Manim's `add_tip`, the line stops at the base of
 /// the tip, and [`Mob::end`] is the tip point. The line is a
 /// [`Kind::Axis`](crate::mobject::Kind::Axis), not an arrow.
-pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
+pub fn number_line(o: &NumberLineOpts) -> Result<Mob, NumberLineError> {
     let [min, max, _] = o.x_range;
     let style =
         Style { stroke: o.color, fill: o.color, stroke_width: o.stroke_width, ..Style::default() };
@@ -302,7 +311,7 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
     }
     let ticks = Mob::group([]);
     if o.include_ticks {
-        for x in tick_range(o) {
+        for x in tick_range(o).map_err(NumberLineError::Range)? {
             let long = o.numbers_with_elongated_ticks.iter().any(|e| (x - e).abs() < 1e-8);
             let size = if long { o.tick_size * o.longer_tick_multiple } else { o.tick_size };
             let tick = line([0.0, -size], [0.0, size]).move_to(n2p(start, end, min, max, x));
@@ -317,7 +326,10 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
     nl.rotate_about(o.rotation, centre);
     if o.include_numbers || o.numbers_to_include.is_some() {
         let (start, end) = (nl.start(), nl.end());
-        let xs = o.numbers_to_include.clone().unwrap_or_else(|| tick_range(o));
+        let xs = match &o.numbers_to_include {
+            Some(xs) => xs.clone(),
+            None => tick_range(o).map_err(NumberLineError::Range)?,
+        };
         for x in xs {
             if o.numbers_to_exclude.contains(&x) {
                 continue;
@@ -330,7 +342,8 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
                 unit: None,
                 edge_to_fix: [-1.0, 0.0],
             };
-            let label = decimal_number(number, o.font_size, o.color, &o.number_face)?;
+            let label = decimal_number(number, o.font_size, o.color, &o.number_face)
+                .map_err(NumberLineError::Font)?;
             label.next_to_point(
                 n2p(start, end, min, max, x),
                 o.label_direction,
@@ -347,9 +360,9 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, crate::text::FontError> {
 }
 
 /// `count` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
-pub fn evenly_spaced(start: f64, stop: f64, count: f64) -> Vec<f64> {
-    let denominator = (count - 1.0).max(1.0);
-    let n = if count.is_finite() && count > 0.0 { count.trunc() as usize } else { 0 };
+pub fn evenly_spaced(start: f64, stop: f64, count: Count) -> Vec<f64> {
+    let n = count.get();
+    let denominator = n.saturating_sub(1).max(1) as f64;
     (0..n).map(|i| start + ((stop - start) * i as f64) / denominator).collect()
 }
 
@@ -405,9 +418,10 @@ pub fn input_to_graph_point(
 pub fn antiderivative(
     x: f64,
     y_intercept: f64,
-    samples: usize,
+    samples: Count,
     mut f: impl FnMut(f64) -> f64,
 ) -> f64 {
+    let samples = samples.get();
     let last = samples as f64 - 1.0;
     let mut sum = 0.0;
     for i in 1..samples {
@@ -448,8 +462,8 @@ pub fn riemann_sample_positions(
     dx: f64,
     sample: RiemannSampleType,
     width_scale_factor: f64,
-) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
-    let xs = arange(start, stop, dx);
+) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>), String> {
+    let xs = arange(start, stop, dx)?;
     let offset = match sample {
         RiemannSampleType::Left => 0.0,
         RiemannSampleType::Right => dx,
@@ -457,7 +471,7 @@ pub fn riemann_sample_positions(
     };
     let samples: Vec<f64> = xs.iter().map(|&x| x + offset).collect();
     let rights: Vec<f64> = xs.iter().map(|&x| x + width_scale_factor * dx).collect();
-    (xs, samples, rights)
+    Ok((xs, samples, rights))
 }
 
 /// Rounds a colour to its hex form, as the TypeScript engine calls do.
@@ -474,7 +488,7 @@ pub fn riemann_rectangles(
     fill_opacity: f64,
     blend: bool,
 ) -> Result<Mob, String> {
-    let gradient = crate::color::gradient(colors, rects.len())?;
+    let gradient = crate::color::gradient(colors, Count::new(rects.len() as f64, 0)?)?;
     let mut out = Vec::with_capacity(rects.len());
     for (i, cell) in rects.iter().enumerate() {
         let xs = [cell.left[0], cell.right[0], cell.graph[0]];
@@ -619,13 +633,13 @@ pub fn parallel_line_shifts(
     freq: f64,
     ratio: f64,
     unit: P,
-) -> Vec<(P, bool)> {
+) -> Result<Vec<(P, bool)>, String> {
     let r = if ratio == 0.0 { 1.0 } else { ratio };
     let step = freq / r;
     let ranges = [
         vec![0.0],
-        arange(step, (x_max - x_min).min(x_max), step),
-        arange(-step, (x_min - x_max).max(x_min), -step),
+        arange(step, (x_max - x_min).min(x_max), step)?,
+        arange(step, (x_max - x_min).min(-x_min), step)?.into_iter().map(|x| -x).collect(),
     ];
     let mut out = Vec::new();
     for inputs in ranges {
@@ -634,7 +648,7 @@ pub fn parallel_line_shifts(
             out.push((unit.mul(x), bright));
         }
     }
-    out
+    Ok(out)
 }
 
 /// The fraction nearest to `x` with a denominator up to `max` (Python's `limit_denominator`).
@@ -670,13 +684,13 @@ pub fn polar_label_specs(
     azimuth_offset: f64,
     radius: f64,
     value_scale: f64,
-) -> Vec<PolarLabel> {
+) -> Result<Vec<PolarLabel>, String> {
     let turns = match a_values {
         Some(v) => v.to_vec(),
-        None => arange(0.0, 1.0, 1.0 / azimuth_step),
+        None => arange(0.0, 1.0, 1.0 / azimuth_step).map_err(|e| format!("azimuthStep {e}"))?,
     };
     let d = if clockwise { -1.0 } else { 1.0 };
-    turns
+    Ok(turns
         .into_iter()
         .map(|turn| {
             let angle = d * turn * TAU + azimuth_offset;
@@ -686,7 +700,7 @@ pub fn polar_label_specs(
                 value: turn * value_scale,
             }
         })
-        .collect()
+        .collect())
 }
 
 /// The stroke options of a graph line: a line, a ray or a circle of a plane.
@@ -729,13 +743,14 @@ pub struct PolarPlaneSettings {
 
 /// The circles and rays of a polar plane (Manim `PolarPlane`): its group, whose children are
 /// the faded lines, the background lines and the two axes.
-pub fn polar_plane(x_axis: &Mob, y_axis: &Mob, s: &PolarPlaneSettings) -> Mob {
+pub fn polar_plane(x_axis: &Mob, y_axis: &Mob, s: &PolarPlaneSettings) -> Result<Mob, String> {
     let r = if s.faded_line_ratio == 0.0 { 1.0 } else { s.faded_line_ratio };
     let rstep = s.radius_step / r;
     let astep = TAU / s.azimuth_step / r;
     let mut bright_circles = Vec::new();
     let mut faded_circles = Vec::new();
-    for (k, radius) in arange(0.0, s.radius_max + rstep, rstep).into_iter().enumerate() {
+    let radii = arange(0.0, s.radius_max + rstep, rstep).map_err(|e| format!("radiusStep {e}"))?;
+    for (k, radius) in radii.into_iter().enumerate() {
         let c = crate::shapes::circle((radius * s.unit_size).max(1e-6));
         if (k as f64 % r) == 0.0 {
             bright_circles.push(c);
@@ -746,7 +761,8 @@ pub fn polar_plane(x_axis: &Mob, y_axis: &Mob, s: &PolarPlaneSettings) -> Mob {
     let ray = line(ORIGIN, s.x_axis_end);
     let mut bright_rays = Vec::new();
     let mut faded_rays = Vec::new();
-    for (k, a) in arange(0.0, TAU, astep).into_iter().enumerate() {
+    let turns = arange(0.0, TAU, astep).map_err(|e| format!("azimuthStep {e}"))?;
+    for (k, a) in turns.into_iter().enumerate() {
         let l = ray.copy().rotate_about(a + s.azimuth_offset, ORIGIN);
         if (k as f64 % r) == 0.0 {
             bright_rays.push(l);
@@ -762,7 +778,7 @@ pub fn polar_plane(x_axis: &Mob, y_axis: &Mob, s: &PolarPlaneSettings) -> Mob {
     let faded = Mob::group(faded_lines);
     s.background_line_style.apply(&background);
     s.faded_line_style.apply(&faded);
-    Mob::group([faded, background, x_axis.clone(), y_axis.clone()])
+    Ok(Mob::group([faded, background, x_axis.clone(), y_axis.clone()]))
 }
 
 /// The ranges and lengths of a bar chart (Manim `BarChart`).
@@ -836,11 +852,11 @@ pub(crate) mod tests {
     #[test]
     fn ticks_as_manim() {
         let o = opts();
-        assert_eq!(tick_range(&o).len(), 15);
+        assert_eq!(tick_range(&o).unwrap().len(), 15);
         let o = NumberLineOpts { x_range: [2.0, 5.0, 1.0], ..opts() };
-        assert_eq!(tick_range(&o), vec![2.0, 3.0, 4.0, 5.0]);
+        assert_eq!(tick_range(&o).unwrap(), vec![2.0, 3.0, 4.0, 5.0]);
         let o = NumberLineOpts { exclude_origin_tick: true, include_tip: true, ..opts() };
-        assert!(!tick_range(&o).contains(&0.0) && !tick_range(&o).contains(&7.0));
+        assert!(!tick_range(&o).unwrap().contains(&0.0) && !tick_range(&o).unwrap().contains(&7.0));
     }
 
     #[test]

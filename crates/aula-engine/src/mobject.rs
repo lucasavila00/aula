@@ -4,6 +4,7 @@
 use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::defaults::{DEFAULT_ARROW_TIP_LENGTH, DEFAULT_FONT_SIZE, MED_SMALL_BUFF};
 use aula_mobject::geometry::js_number;
+use aula_mobject::graphing::NumberLineError;
 use aula_mobject::shapes::ArrowOpts;
 use aula_mobject::{Color, Mob, motion};
 
@@ -16,14 +17,16 @@ use crate::bindings::exports::aula::engine::engine::{
     ShapedText, TextRole, TextSettings, TextSlant,
 };
 use crate::point;
-use crate::{AnimationRes, Callback, color, color_or, hex, num, num_or, pt, pts, run};
+use crate::{AnimationRes, Callback, color, color_or, count, hex, num, num_or, pt, pts, run};
 
 /// A shared handle to one node.
 pub(crate) struct MobjectRes(pub(crate) Mob);
 
-/// A new handle of `m`.
-pub(crate) fn wrap(m: Mob) -> MobjectHandle {
-    MobjectHandle::new(MobjectRes(m))
+/// A new handle of `m`: the one place that makes a handle. An object with more curves than the
+/// limit ([`aula_mobject::limits::CURVES`]) is an error.
+pub(crate) fn wrap(m: Mob) -> Result<MobjectHandle, Diagnostic> {
+    aula_mobject::limits::curves(&m, m.class_name()).map_err(crate::convert::breach)?;
+    Ok(MobjectHandle::new(MobjectRes(m)))
 }
 
 /// The node of a borrowed handle.
@@ -65,7 +68,7 @@ pub(crate) fn text(content: String, o: TextSettings) -> Result<MobjectHandle, Di
         s.fill_opacity = fill_opacity;
         s.stroke_width = stroke_width;
     });
-    Ok(wrap(text))
+    wrap(text)
 }
 
 /// The style options of a shape, checked (Manim's `styled` order: color, fill, stroke).
@@ -190,13 +193,7 @@ pub(crate) fn image(
             ));
         }
     }
-    Ok(wrap(aula_mobject::shapes::image(aula_mobject::ImageFile {
-        path,
-        mime,
-        width,
-        height,
-        bytes,
-    })))
+    wrap(aula_mobject::shapes::image(aula_mobject::ImageFile { path, mime, width, height, bytes }))
 }
 
 /// Source code (`m.Code`) that the highlighter of the `aula` program coloured.
@@ -235,7 +232,7 @@ pub(crate) fn code(code: HighlightedCode, o: CodeSettings) -> Result<MobjectHand
         .into_iter()
         .map(|runs| runs.into_iter().map(run).collect())
         .collect::<Result<_, Diagnostic>>()?;
-    aula_mobject::code::code(&lines, &options).map(wrap).map_err(font_error)
+    wrap(aula_mobject::code::code(&lines, &options).map_err(font_error)?)
 }
 
 /// A formula from glyph paths (`m.MathTex`, `m.Tex`).
@@ -274,7 +271,7 @@ pub(crate) fn tex(
         }
         paths.push(part);
     }
-    Ok(wrap(aula_mobject::svg::tex(paths, c, intern(name))))
+    wrap(aula_mobject::svg::tex(paths, c, intern(name)))
 }
 
 /// `always_redraw` with a JS make function.
@@ -466,7 +463,7 @@ pub(crate) fn loop_checks(start_at: f64) -> Result<(), Diagnostic> {
 }
 
 impl GuestMobjectHandle for MobjectRes {
-    fn children(&self) -> Vec<MobjectHandle> {
+    fn children(&self) -> Result<Vec<MobjectHandle>, Diagnostic> {
         self.m().children().into_iter().map(wrap).collect()
     }
     fn children_version(&self) -> f64 {
@@ -486,7 +483,7 @@ impl GuestMobjectHandle for MobjectRes {
         self.m().remove(&of(&m));
         Ok(())
     }
-    fn family(&self) -> Vec<MobjectHandle> {
+    fn family(&self) -> Result<Vec<MobjectHandle>, Diagnostic> {
         self.m().family().into_iter().map(wrap).collect()
     }
     fn family_version(&self) -> f64 {
@@ -498,7 +495,7 @@ impl GuestMobjectHandle for MobjectRes {
     fn id(&self) -> u32 {
         self.m().id() as u32
     }
-    fn copy(&self) -> MobjectHandle {
+    fn copy(&self) -> Result<MobjectHandle, Diagnostic> {
         wrap(self.m().copy())
     }
     fn bounds(&self) -> Option<((f64, f64), (f64, f64))> {
@@ -798,8 +795,8 @@ impl GuestMobjectHandle for MobjectRes {
         aula_mobject::limits::curves(&other, other.class_name()).map_err(crate::convert::breach)?;
         loop_kept()
     }
-    fn add_n_more_submobjects(&self, n: u32) -> Result<(), Diagnostic> {
-        self.m().add_n_more_submobjects(n as usize);
+    fn add_n_more_submobjects(&self, n: f64) -> Result<(), Diagnostic> {
+        self.m().add_n_more_submobjects(count(label!("addNMoreSubmobjects"), "n", n, 0)?);
         loop_kept()
     }
     fn get_subpath_split_indices_from_points(
@@ -993,11 +990,11 @@ impl GuestMobjectHandle for MobjectRes {
             Ok(())
         })
     }
-    fn generate_target(&self) -> MobjectHandle {
+    fn generate_target(&self) -> Result<MobjectHandle, Diagnostic> {
         wrap(self.m().generate_target())
     }
-    fn target(&self) -> Option<MobjectHandle> {
-        self.m().target().map(wrap)
+    fn target(&self) -> Result<Option<MobjectHandle>, Diagnostic> {
+        self.m().target().map(wrap).transpose()
     }
     fn set_target(&self, t: MobjectHandleBorrow<'_>) {
         self.m().set_target(of(&t));
@@ -1094,8 +1091,8 @@ pub(crate) fn decimal_number(value: f64, o: NumberSettings) -> Result<MobjectHan
         color(l, "color", &o.color)?,
         &face_style(l, o.face)?,
     )
-    .map(wrap)
     .map_err(font_error)
+    .and_then(wrap)
 }
 
 /// A number line (`m.NumberLine`).
@@ -1156,8 +1153,11 @@ pub(crate) fn number_line(o: NumberLineSettings) -> Result<MobjectHandle, Diagno
             .map(|xs| nums("numbersToInclude", &xs))
             .transpose()?,
     })
-    .map(wrap)
-    .map_err(font_error)
+    .map_err(|e| match e {
+        NumberLineError::Font(e) => font_error(e),
+        NumberLineError::Range(e) => crate::bad_range(l, &format!("xRange {e}")),
+    })
+    .and_then(wrap)
 }
 
 /// Class names for `named` live as long as the instance (a few short strings).

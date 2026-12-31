@@ -180,3 +180,115 @@ test(
     });
   },
 );
+
+test("a count or a step that gives too much, or nothing, is an error before the engine makes the curves", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const axes = m.Axes();
+  const curve = axes.plot((x) => x);
+  const line = m.Line([0, 0], [1, 0]);
+  const over = "must be a whole number up to 100 000; got the number 100001";
+  const wrong: [make: () => unknown, message: string][] = [
+    [() => m.Arc({ numComponents: -1 }), "Arc: numComponents must be a whole number >= 2; got the number -1"],
+    [() => m.Arc({ numComponents: 2.5 }), "Arc: numComponents must be a whole number >= 2; got the number 2.5"],
+    [() => m.Arc({ numComponents: NaN }), "Arc: numComponents must be a whole number >= 2; got the number NaN"],
+    [
+      () => m.Arc({ numComponents: Infinity }),
+      "Arc: numComponents must be a whole number >= 2; got the number Infinity",
+    ],
+    [() => m.Arc({ numComponents: 100_001 }), `Arc: numComponents ${over}`],
+    [() => m.ArcBetweenPoints([0, 0], [1, 0], { numComponents: 100_001 }), `ArcBetweenPoints: numComponents ${over}`],
+    [() => m.RegularPolygon(-1), "RegularPolygon: n must be a whole number >= 3; got the number -1"],
+    [() => m.RegularPolygon(2.5), "RegularPolygon: n must be a whole number >= 3; got the number 2.5"],
+    [() => m.RegularPolygon(100_001), `RegularPolygon: n ${over}`],
+    [() => m.RegularPolygram(-1), "RegularPolygram: numVertices must be a whole number >= 1; got the number -1"],
+    [() => m.Star(100_001), `Star: n ${over}`],
+    [() => m.Star(60_000), "this Star has 120 000 curves; the limit is 100 000"],
+    [() => m.DashedVMobject(m.Circle(), { numDashes: 100_001 }), `DashedVMobject: numDashes ${over}`],
+    [
+      () => m.DashedLine([0, 0], [1, 0], { dashLength: 1e-7 }),
+      "DashedLine: the number of dashes (length / dashLength * dashedRatio) must be a whole number up to 100 000; got the number 5000000",
+    ],
+    [
+      () => m.Square().roundCorners({ componentsPerRoundedCorner: 50_000 }),
+      "this Square has 200 000 curves; the limit is 100 000",
+    ],
+    [
+      // 65 536 * 65 536 is 0 in 32 bits.
+      () => m.RegularPolygon(65_536).roundCorners({ componentsPerRoundedCorner: 65_536 }),
+      "this RegularPolygon has 4 294 967 295 curves; the limit is 100 000",
+    ],
+    [() => m.Square().insertNCurves(-1), "insertNCurves: n must be a whole number >= 0; got the number -1"],
+    [
+      () => m.VGroup(m.Dot()).addNMoreSubmobjects(-1),
+      "Mobject.addNMoreSubmobjects: n must be a whole number >= 0; got the number -1",
+    ],
+    [() => m.Flash([0, 0], { numLines: -1 }), "Flash: numLines must be a whole number >= 0; got the number -1"],
+    [() => m.Blink(m.Dot(), { blinks: 100_001 }), `Blink: blinks ${over}`],
+    [() => m.Square().getPieces(2.5), "Mobject.getPieces: nPieces must be a whole number >= 0; got the number 2.5"],
+    [() => m.Text("a", { tabWidth: -1 }), "Text: tabWidth must be a whole number >= 0; got the number -1"],
+    [
+      () => axes.getVerticalLinesToGraph(curve, { numLines: 2.5 }),
+      "getVerticalLinesToGraph: numLines must be a whole number >= 0; got the number 2.5",
+    ],
+    [() => axes.plotImplicitCurve((x) => x, { maxQuads: 100_001 }), `ImplicitFunction: maxQuads ${over}`],
+    [
+      () => m.StreamLines(() => [1, 1], { dt: 1e-9 }),
+      "StreamLines: virtualTime has a step of 1e-9, which gives 3 000 000 001 values; the limit is 100 000",
+    ],
+    [
+      () => m.Rectangle({ gridXstep: 1e-6 }),
+      "Rectangle: gridXstep has a step of 0.000001, which gives 4 000 000 values; the limit is 100 000",
+    ],
+    [
+      () => m.NumberLine({ xRange: [2, 3, 1e-6], includeTip: true }),
+      "NumberLine: xRange has a step of 0.000001, which gives 1 000 000 values; the limit is 100 000",
+    ],
+    [() => axes.plot((x) => x, { xRange: [0, 1, 0] }), "plot: xRange must have a step > 0; got the number 0"],
+    [
+      () => axes.getRiemannRectangles(curve, { dx: 0 }),
+      "getRiemannRectangles: xRange (in steps of dx) must have a step > 0; got the number 0",
+    ],
+    [
+      () => m.PointCloudDot({ density: 1000 }),
+      "PointCloudDot: radius (in steps of 1 / density) has a step of 0.001, which gives 12 571 640 values; the limit is 100 000",
+    ],
+    [
+      () => m.ParametricFunction((t) => [t, t], { tRange: [0, 1, -1] }),
+      "ParametricFunction: tRange must have a step > 0; got the number -1",
+    ],
+    [
+      () => m.FunctionGraph((x) => x, { xRange: [0, 1, 1e-9] }),
+      "FunctionGraph: xRange has a step of 1e-9, which gives 1 000 000 000 values; the limit is 100 000",
+    ],
+  ];
+  for (const [make, message] of wrong) expect(make).toThrow(expect.objectContaining({ message }));
+  expect(m.RegularPolygon(100_000).getNumCurves()).toBe(100_000);
+  expect(() => m.Blink(m.Dot(), { blinks: 100_000 })).not.toThrow();
+  expect(line.insertNCurves(0).getNumCurves()).toBe(1);
+});
+
+test("curves added to a path of many curves keep the path", async () => {
+  await using _run = await videoRun(await pageEngine());
+  // 60 000 * 100 000 does not fit 32 bits.
+  const flat = m.Line([0, 0], [1, 0]).insertNCurves(59_999);
+  expect(flat.insertNCurves(40_000).getNumCurves()).toBe(100_000);
+  expect(flat.getEnd()[0]).toBeCloseTo(1, 9);
+});
+
+test("the error of a count is at the line of the call", async () => {
+  await using _run = await videoRun(await pageEngine());
+  let line = 0;
+  const found = await firstError(
+    () =>
+      moving((s) => {
+        line = here() + 1;
+        s.add(m.RegularPolygon(-1));
+      }),
+    1,
+  );
+  expect(found).toEqual({
+    message: "RegularPolygon: n must be a whole number >= 3; got the number -1",
+    hint: undefined,
+    line,
+  });
+});

@@ -10,7 +10,6 @@ license.workspace = true
 [dependencies]
 aula-cdn.workspace = true
 aula-contract.workspace = true
-aula-diagnostic.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
