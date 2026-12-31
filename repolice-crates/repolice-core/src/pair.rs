@@ -1,7 +1,9 @@
-//! A pair is one rule and one package. It has one file with its state.
+//! A pair is one rule and one package. It has a file with its suspicions, and a file with its outcomes.
 use std::fmt::{self, Display};
 
 use serde::{Deserialize, Serialize};
+
+use crate::text::{ReadFile, check_filled, line_of, squeeze};
 
 /// A package: the path of a workspace member, from the root of the repository.
 #[derive(Clone, Deserialize, Eq, Ord, PartialEq, PartialOrd)]
@@ -27,120 +29,153 @@ impl Display for Pair {
     }
 }
 
-/// The state in the file of a pair. A pair that is to check has no file, or a file with an old hash.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum State {
-    /// The accuser says that the package breaks the rule.
-    Accused,
-    /// The defender agrees.
-    Broken,
-    /// No accusation is true.
-    Ok,
-}
-
-impl Display for State {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Accused => "accused",
-            Self::Broken => "broken",
-            Self::Ok => "ok",
-        })
-    }
-}
-
-/// The file of a pair.
+/// The file that the first agent writes for a pair.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Record {
+pub struct Suspicions {
     /// The hash of the file of the rule in git, at the check.
-    rule: String,
+    pub rule: String,
     /// The hash of the folder of the package in git, at the check.
-    package: String,
-    /// What the last answer says.
-    pub state: State,
-    /// The places of the accuser, and then the known places that it did not give. Their numbers start at 1, and change only
-    /// at a new check.
-    pub places: Vec<Place>,
+    pub package: String,
+    /// The places that can break the rule. Their numbers start at 1, and change only at a new check.
+    pub places: Vec<Suspicion>,
 }
 
-/// A place that breaks the rule, as the accuser says.
+/// A place that can break the rule.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Place {
+pub struct Suspicion {
     /// The path of the file, from the folder of the package.
     pub file: String,
     /// The line where `code` starts.
     pub line: usize,
-    /// The text of the file that breaks the rule.
+    /// The text of the file that can break the rule.
     pub code: String,
     /// The sentence of the rule.
     pub rule: String,
-    /// The reason of the accuser. The reason of the defender replaces it.
+    /// Why the agent suspects it.
     pub reason: String,
-    /// If the place breaks the rule. It is absent until the defender answers.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub r#true: Option<bool>,
 }
 
-impl Record {
-    /// The file of a pair after the accuser. `rule` and `package` are the hashes that git has now.
-    pub fn new(rule: String, package: String, places: Vec<Place>) -> Self {
-        let state = if places.is_empty() { State::Ok } else { State::Accused };
-        Self { rule, package, state, places }
+/// The file that the second agent writes for a pair.
+#[derive(Default, Deserialize, Serialize)]
+pub struct Outcomes(Vec<Outcome>);
+
+/// The end of the suspicion that has the same file, code and sentence of the rule.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Outcome {
+    file: String,
+    code: String,
+    rule: String,
+    status: Status,
+}
+
+/// How a suspicion ended.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum Status {
+    /// It is no bug.
+    Closed {
+        /// What the code does.
+        why: String,
+    },
+    /// It is a bug, and an issue has the proof and the work.
+    Proven {
+        /// The number of the issue.
+        issue: u32,
+    },
+}
+
+impl Suspicions {
+    /// If an agent must check the pair. `rule` and `package` are the hashes that git has now.
+    pub fn is_old(&self, rule: &str, package: &str) -> bool {
+        self.rule != rule || self.package != package
     }
 
-    /// Reads the text of the file of a pair.
-    pub fn parse(text: &str) -> Result<Self, String> {
-        serde_json::from_str(text).map_err(|error| error.to_string())
-    }
-
-    /// The text of the file of the pair.
-    pub fn text(&self) -> String {
-        serde_json::to_string_pretty(self).expect("texts and numbers are always JSON") + "\n"
-    }
-
-    /// Marks the place `number` as false, after a person said it.
-    pub fn wrong(&mut self, number: usize) -> Result<(), String> {
-        let place = number.checked_sub(1).and_then(|index| self.places.get_mut(index));
-        let Some(place) = place.filter(|place| place.r#true == Some(true)) else {
-            return Err(format!(
-                "Place {number} is not a broken place of this pair. `repolice broken` lists the broken places."
-            ));
+    /// The numbers of the suspicions that are still there and have no outcome. `rule` is the text of the rule.
+    pub fn open(&self, outcomes: &Outcomes, rule: &str, file_text: ReadFile<'_>) -> Vec<usize> {
+        let is_open = |place: &Suspicion| {
+            line_now(&place.file, &place.code, &place.rule, rule, file_text).is_some()
+                && !outcomes.0.iter().any(|outcome| outcome.is_of(place))
         };
-        place.r#true = Some(false);
-        self.settle();
+        (1..)
+            .zip(&self.places)
+            .filter(|(_, place)| is_open(place))
+            .map(|(number, _)| number)
+            .collect()
+    }
+}
+
+impl Suspicion {
+    /// If two suspicions have the same file, code and sentence of the rule.
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        is_same([&self.file, &self.code, &self.rule], [&other.file, &other.code, &other.rule])
+    }
+}
+
+impl Outcomes {
+    /// Saves how the suspicion `number` of `suspicions` ended, and drops each outcome whose code or sentence is gone.
+    /// `rule` is the text of the rule.
+    pub fn end(
+        &mut self,
+        suspicions: &Suspicions,
+        number: usize,
+        status: Status,
+        rule: &str,
+        file_text: ReadFile<'_>,
+    ) -> Result<(), String> {
+        let place = number.checked_sub(1).and_then(|index| suspicions.places.get(index));
+        let place = place.ok_or(format!(
+            "There is no place {number}. The number of places of this pair is {}.",
+            suspicions.places.len()
+        ))?;
+        if let Status::Closed { why } = &status {
+            check_filled("why", why)?;
+        }
+        if line_now(&place.file, &place.code, &place.rule, rule, file_text).is_none() {
+            return Err(format!(
+                "Place {number} needs no outcome: its code or its sentence of the rule is not in the last commit."
+            ));
+        }
+        match self.0.iter().find(|outcome| outcome.is_of(place)).map(|outcome| &outcome.status) {
+            Some(Status::Closed { why }) => {
+                return Err(format!("Place {number} is closed already: {why}"));
+            }
+            Some(Status::Proven { issue }) if matches!(status, Status::Proven { .. }) => {
+                return Err(format!("Place {number} is proven already, in issue {issue}."));
+            }
+            Some(Status::Proven { .. }) | None => {}
+        }
+        self.0.retain(|outcome| {
+            !outcome.is_of(place)
+                && line_now(&outcome.file, &outcome.code, &outcome.rule, rule, file_text).is_some()
+        });
+        let Suspicion { file, code, rule, .. } = place;
+        self.0.push(Outcome { file: file.clone(), code: code.clone(), rule: rule.clone(), status });
         Ok(())
     }
+}
 
-    /// Sets the state from the verdicts: one true place is enough for "broken".
-    pub(crate) fn settle(&mut self) {
-        let broken = self.places.iter().any(|place| place.r#true == Some(true));
-        self.state = if broken { State::Broken } else { State::Ok };
+impl Outcome {
+    fn is_of(&self, place: &Suspicion) -> bool {
+        is_same([&self.file, &self.code, &self.rule], [&place.file, &place.code, &place.rule])
     }
 }
 
-/// What comes next for a pair.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Next {
-    /// It is to check: an accuser.
-    Accuse,
-    /// It is accused: a defender.
-    Defend,
-    /// It is broken: a correction of the package.
-    Fix,
-    /// Nothing, until a hash changes.
-    Nothing,
+/// The line of `code` in `file` now. It has none when the code, or its sentence of the rule, is gone.
+pub(crate) fn line_now(
+    file: &str,
+    code: &str,
+    sentence: &str,
+    rule: &str,
+    file_text: ReadFile<'_>,
+) -> Option<usize> {
+    line_of("rule", sentence, rule).ok()?;
+    line_of("code", code, &file_text(file).ok()?).ok()
 }
 
-/// What comes next for the pair with the file `record`. `rule` and `package` are the hashes that git has now.
-pub fn next(record: Option<&Record>, rule: &str, package: &str) -> Next {
-    match record {
-        Some(record) if record.rule == rule && record.package == package => match record.state {
-            State::Accused => Next::Defend,
-            State::Broken => Next::Fix,
-            State::Ok => Next::Nothing,
-        },
-        _ => Next::Accuse,
-    }
+/// If two places have the same file, code and sentence of the rule. White space does not count.
+fn is_same(a: [&str; 3], b: [&str; 3]) -> bool {
+    a.map(squeeze) == b.map(squeeze)
 }

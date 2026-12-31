@@ -1,16 +1,37 @@
 # Start a run
 
-repolice is a tool for agents. A person never runs it. This text is for you, the AI that starts a run. Each tool of AI can do it: you need only to start an agent with a prompt and a model. A tool that has a script for it can use the script, and the script does the same as this text.
+repolice is a tool for agents. A person never runs it, and never reads what the agents found. This text is for you, the AI that starts a run. You need only to start an agent with a prompt and a model.
 
-1. Commit all changes. `repolice` reads the hashes of the last commit, and refuses a rule or a package with changes.
-2. Run `repolice todo` at the root of the repository. Each line of its answer is one job: `accuse`, `defend` or `fix`, then the pair, the file of the rule and the folder of the package.
-3. For each `accuse` line, start an agent with the model of an accuser. For each `defend` line, start one with the model of a defender. The README of `repolice-cli` names the model of each one for your AI. The message of the agent is:
+The work has two roles. Do the one that you were asked to do. Another AI can do the other role at the same time, in its own checkout: no role waits for the other, and each one commits only its own folder. The README of `repolice-cli` names the model of each role for your AI.
+
+For the command `repolice`, run `pnpm -s repolice` at the root of the repository.
+
+## The role "suspect"
+
+1. Commit all changes, and run `repolice todo suspect`. Each line is one job: the pair, the file of the rule and the folder of the package.
+2. For each line, start a cheap agent with this message. Start at most five agents at the same time, and start the next one when one ends. A tool that has a script for this step can use the script.
 
    ```text
-   Read repolice-crates/repolice-cli/prompts/accuser.md and do it. Rule: <file of the rule>. Package: <folder of the package>. Pair: <pair>. For the command `repolice`, run `pnpm -s repolice` at the root of the repository. Give the word that the command prints.
+   Read repolice-crates/repolice-cli/prompts/suspect.md and do it. Rule: <file of the rule>. Package: <folder of the package>. Pair: <pair>. For the command `repolice`, run `pnpm -s repolice` at the root of the repository. Give the number that the command prints.
    ```
 
-   With `defender.md` for a `defend` line. The agent gives `ok`, `accused` or `broken`.
-4. Start at most five agents at the same time, and start the next one when one ends. GLM limits the number of its agents at the same time.
-5. Change no code before the last agent ends. An agent changes no file: the command writes the file of the pair.
-6. When the last agent ends, run `repolice todo` again. A `fix` line is a known bug: do what [`fixer.md`](fixer.md) says. To continue a run that stopped, start again at step 2.
+3. Change no code before the last agent ends. The agents share your checkout, and the command writes the files.
+4. Commit the files of `repolice/suspicions/`, and open a pull request with them. To continue a run that stopped, start again at step 1.
+
+## The role "prove"
+
+1. Take the suspicions from the main branch. When the other role has an open pull request, copy them from its branch, and do not commit the copy:
+
+   ```sh
+   git fetch origin
+   git restore --source=origin/<branch> --worktree -- repolice/suspicions
+   ```
+
+2. Run `repolice todo prove`. Each line is one job: the folder of the package, then each pair with the numbers of the places to do. Leave out a package that has an open pull request of this role.
+3. For each line, start a strong agent in its own branch and worktree, with this message. Start at most five agents at the same time.
+
+   ```text
+   Read repolice-crates/repolice-cli/prompts/prove.md and do it. Your work: <the line>. The branch that has the suspicions: <branch>. For the command `repolice`, run `pnpm -s repolice` at the root of your worktree. Give the pull request in one or two lines.
+   ```
+
+4. Each agent commits the files of `repolice/outcomes/` in its pull request. You commit nothing. Tell a person in one or two lines which pull requests are ready.

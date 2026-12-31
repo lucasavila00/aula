@@ -4,15 +4,15 @@
 
 ## What it is
 
-The decisions of a code review by two agents, as plain functions: the first agent accuses a package, the second one
-defends it. It knows the words of a review: rule, package, pair, place, answer, state.
+The decisions of a code review by agents, as plain functions: a first agent suspects places of a package, and a second
+one proves each place or closes it. It knows the words of a review: rule, package, pair, place, suspicion, outcome.
 
 ## What it refuses
 
 - **Files, git, cargo and pnpm.** To read a rule or a workspace here looks right, but the crate gets texts and hashes from
   its caller. So its result depends only on them.
 - **A model of AI.** It has no name of a model and no prompt: another AI can do the same work.
-- **What a rule means.** The crate finds a quote in a text. An agent decides if the quote breaks the rule.
+- **What a rule means.** The crate finds a quote in a text. An agent proves that the quote breaks the rule.
 
 ## What it exports
 
@@ -20,16 +20,16 @@ defends it. It knows the words of a review: rule, package, pair, place, answer, 
 | --- | --- |
 | `Config` and `Workspace`: the file `repolice.json` | It says which workspace members the rules look at |
 | `Package` and `Pair` | A package is the path of a workspace member. A pair is one rule and one package, the unit of the work |
-| `Record`, `Place` and `State`: the file of a pair | It keeps the last answer, and the hashes of git for the rule and the package |
-| `next` and `Next`: what comes next for a pair | One function decides it, for the list of the work and before each answer |
-| `accuse`, `defend` and `ReadFile`: the check of an answer | Each quote of an answer must be in its text. So the agent has read the text. `accuse` also keeps the places of the last check that are still there, except those that a defender called false |
-| `ACCUSATION` and `DEFENSE`: the form of each answer | A prompt shows the same form as a refusal |
+| `Suspicions` and `Suspicion`: the file of the first agent for a pair | It keeps the places, and the hashes of git for the rule and the package at the check. It says if the pair needs a new check, and which places have no outcome |
+| `Outcomes` and `Status`: the file of the second agent for a pair | It keeps how each place ended: closed with the reason, or proven with the number of its issue. A place and its outcome have the same file, code and sentence of the rule |
+| `suspect` and `ReadFile`: the check of an answer | Each quote of an answer must be in its text. So the agent has read the text. `suspect` also keeps each place of the last check that is still there |
+| `ANSWER`: the form of an answer | The prompt shows the same form as a refusal |
 
 ## What it does not do
 
 | Work | Who does it |
 | --- | --- |
 | Find the workspace members and the hashes, and read and write the files | `repolice-cli` |
-| Tell an agent how to accuse and how to defend | The prompts of `repolice-cli` |
+| Tell an agent how to suspect and how to prove | The prompts of `repolice-cli` |
 
 <!-- cargo-rdme end -->
