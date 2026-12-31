@@ -12,6 +12,7 @@ use aula_cloud_values::Role;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;
+use crate::projects::no_address;
 use crate::roles::{Allowed, Member, RoleColumn, column};
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -48,7 +49,7 @@ pub async fn end_membership(change: &mut PgConnection, org: &OrgId, person: &str
 /// The address `text` for an organization, or why it cannot be one: a sentence for a person. The paths of the app and those of the
 /// organizations start at the same place, so an address cannot be the first part of a path of the app.
 pub fn new_address(text: &str) -> Result<OrgAddress, String> {
-    let address = OrgAddress::parse(text)?;
+    let address = OrgAddress::parse(text).map_err(no_address)?;
     if is_reserved(address.as_str()) {
         return Err(format!("The app uses the address {address} itself. Change it."));
     }

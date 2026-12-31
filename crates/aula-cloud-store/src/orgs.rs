@@ -4,7 +4,7 @@ use sqlx::{PgConnection, Result};
 use uuid::Uuid;
 
 use crate::Store;
-use crate::projects::Address;
+use crate::projects::{Address, NotAnAddress};
 
 /// The id of an organization: a UUID. It never changes, and it is in no URL.
 #[derive(Clone, Debug, PartialEq, Eq, sqlx::Type)]
@@ -24,9 +24,9 @@ impl OrgId {
 pub struct OrgAddress(String);
 
 impl OrgAddress {
-    /// The address, or why `text` cannot be one: a sentence for a person. This checks only its characters: the frontend
+    /// The address, or why `text` cannot be one. This checks only its characters: the frontend
     /// server owns the paths of the app, and refuses an address that is the start of one.
-    pub fn parse(text: &str) -> Result<Self, String> {
+    pub fn parse(text: &str) -> Result<Self, NotAnAddress> {
         Ok(Self(Address::parse(text)?.to_string()))
     }
 

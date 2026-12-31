@@ -23,6 +23,7 @@ use aula_cloud_store::records::Build;
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::settings::Settings;
 use aula_cloud_store::stored::RunReport;
+use aula_cloud_store::tasks::NoRetry;
 use aula_cloud_store::test_support::bucket::{TestBucket, key, place};
 use aula_cloud_store::test_support::database::{Databases, password};
 use aula_cloud_values::AgentSetup;
@@ -487,12 +488,12 @@ impl Install {
     }
 
     /// Retries the newest build of a commit of the project.
-    pub async fn retry(&self, commit: &str) -> Result<RunId, String> {
+    pub async fn retry(&self, commit: &str) -> Result<RunId, NoRetry> {
         self.retry_in(&self.project().await, commit).await
     }
 
     /// Retries the newest build of a commit of `project`.
-    async fn retry_in(&self, project: &Project, commit: &str) -> Result<RunId, String> {
+    async fn retry_in(&self, project: &Project, commit: &str) -> Result<RunId, NoRetry> {
         let store = &self.server.store;
         let newest = store.builds_of(&project.id, commit).await.unwrap().remove(0);
         let run = self.run(newest.run).await;
@@ -727,8 +728,7 @@ async fn a_push_gives_a_video_that_a_signed_in_person_watches() {
     assert_eq!(install.get(&wrong, &[]).await.0, StatusCode::FORBIDDEN);
 
     // A build that passed has no retry.
-    let why = format!("{} has its site", install.run(id).await.task.name());
-    assert_eq!(install.retry(&commit).await.unwrap_err(), why);
+    assert_eq!(install.retry(&commit).await.unwrap_err(), NoRetry::HasResult);
 
     let runs = install.props("/acme/projects/finance/runs").await["runs"].take();
     let row = &runs["items"][0];
@@ -1015,7 +1015,7 @@ async fn a_build_that_does_not_run_or_pass_says_why() {
     assert_eq!(not_publishable(&install).await, json!([why, null]));
     let active = install.retry(&commit).await.unwrap_err();
     install.start_queue();
-    assert_eq!(active, format!("run {id} makes {} now", install.run(id).await.task.name()));
+    assert_eq!(active, NoRetry::Runs(id));
     assert_eq!(install.ended(id).await.0, "Failed");
     let failed = "the videos of the draft could not be prepared: ask your agent to correct the draft, then publish it";
     assert_eq!(not_publishable(&install).await, json!([failed, id]));

@@ -22,7 +22,7 @@ use super::Stranger;
 use super::drafts::draft_href;
 use super::projects::head_of;
 use crate::answer::Failure;
-use crate::projects::no_project;
+use crate::projects::{no_project, takes_new_work};
 use crate::roles::Member;
 use crate::server::Server;
 use crate::sign_in::Person;
@@ -169,7 +169,7 @@ impl View {
     /// them.
     pub async fn with_settings(&self, address: &str) -> Result<Project, Reply> {
         let project = self.project(address).await?;
-        project.takes_new_work().map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
+        takes_new_work(&project).map_err(|why| failure(StatusCode::FORBIDDEN, why))?;
         Ok(project)
     }
 

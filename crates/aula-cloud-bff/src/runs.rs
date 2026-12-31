@@ -6,7 +6,7 @@ use aula_cloud_store::downloads::{Options, captions};
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::StateColumn;
-use aula_cloud_store::runs::{Run, RunId, why};
+use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::tasks::TaskId;
 use aula_cloud_values::RunState;
 use chrono::{DateTime, Utc};
@@ -55,6 +55,13 @@ pub struct ListedRun {
     pub ended_at: Option<DateTime<Utc>>,
     /// The email of the person who stopped it.
     pub stopped_by: Option<String>,
+}
+
+/// Why a run did not pass, in one line: `stopped_by` is the email of the person who stopped it, and `error` the first line of its
+/// error.
+pub fn why(stopped_by: Option<&str>, error: Option<&str>) -> Option<String> {
+    let stopped = stopped_by.map(|person| format!("stopped by {person}"));
+    stopped.or_else(|| error.map(str::to_owned))
 }
 
 /// The runs of the end of a query, which can name each column of `runs` and `tasks`.

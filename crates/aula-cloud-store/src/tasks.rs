@@ -15,7 +15,7 @@ use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
 use crate::projects::{Project, ProjectId};
-use crate::records::{CommitColumn, latest};
+use crate::records::CommitColumn;
 use crate::runs::{New, Run, RunId, start};
 use crate::{Failure, Store};
 
@@ -248,25 +248,25 @@ impl Task {
         &self,
         change: &mut PgConnection,
         bucket: &Bucket,
-    ) -> Result<Option<String>, Failure> {
-        let name = self.name();
+    ) -> Result<Option<NoRetry>, Failure> {
         if let Some(newest) = Run::newest(change, self.id).await?
             && newest.state.is_active()
         {
-            return Ok(Some(format!("run {} makes {name} now", newest.id)));
+            return Ok(Some(NoRetry::Runs(newest.id)));
         }
         let there = self.kind.has_result(change, bucket, self.id).await?;
-        Ok(there.then(|| match self.kind {
-            TaskKind::Build(_) => format!("{name} has its site"),
-            TaskKind::Download(_) => {
-                format!("{name} has its file: call download with {}", self.id)
-            }
-        }))
+        Ok(there.then_some(NoRetry::HasResult))
     }
 }
 
-/// Why the server does not start the build of the head of an open draft: its revision has no person.
-pub const NO_PERSON: &str = "The build waits: nobody has the email of the person who pushed. That person must sign in first";
+/// Why Retry does not work now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoRetry {
+    /// This run makes the result now.
+    Runs(RunId),
+    /// The result is there.
+    HasResult,
+}
 
 /// The answer to a request.
 pub struct Asked {
@@ -330,77 +330,20 @@ pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Re
     Ok(())
 }
 
-/// The tool that gives the result of a task to an agent.
-pub enum ResultTool {
-    /// `download`: the task is a download.
-    Download,
-    /// `project`: the build of the newest version.
-    Project,
-    /// `draft`: the build of the newest revision of a draft.
-    Draft {
-        /// The branch of the draft.
-        branch: String,
-    },
-    /// The build of an older revision: `run` gives its state, and no tool gives its links.
-    Older,
-}
-
-impl ResultTool {
-    /// The sentence that says to call it for the result of `task`.
-    #[must_use]
-    pub fn call(&self, project: &Project, task: &Task) -> Option<String> {
-        let path = project.path();
-        match self {
-            Self::Download => Some(format!("For the link, call download with {}.", task.id)),
-            Self::Project => {
-                Some(format!("For the videos or the errors, call project with {path}."))
-            }
-            Self::Draft { branch } => {
-                Some(format!("For the videos or the errors, call draft with {path} and {branch}."))
-            }
-            Self::Older => None,
-        }
-    }
-}
-
 impl Store {
-    /// The tool that gives the result of `task`. `draft` shows the newest revision only, and `project` the newest version only.
-    pub async fn result_tool(&self, project: &Project, task: &Task) -> Result<ResultTool> {
-        let commit = match &task.kind {
-            TaskKind::Download(_) => return Ok(ResultTool::Download),
-            TaskKind::Build(build) => &build.commit,
-        };
-        // The build of a version is that of the draft that it published.
-        let newest = latest(&self.database, &project.id).await?;
-        if newest.is_some_and(|newest| newest.commit == *commit || newest.source == *commit) {
-            return Ok(ResultTool::Project);
-        }
-        let draft = self.draft_at(&project.id, commit).await?;
-        Ok(draft.map_or(ResultTool::Older, |draft| ResultTool::Draft { branch: draft.branch }))
-    }
-
-    /// What an agent calls after the run `run` of `task` started.
-    pub async fn next_call(&self, project: &Project, task: &Task, run: RunId) -> Result<String> {
-        let tool = self.result_tool(project, task).await?;
-        Ok(tool.call(project, task).unwrap_or_else(|| {
-            format!("It is the build of an older revision. For its state, call run with {run}.")
-        }))
-    }
-
     /// Whether [`Store::retry`] works for `task` now.
     pub async fn can_retry(&self, task: &Task) -> Result<bool, Failure> {
         let mut database = self.database.acquire().await?;
         Ok(task.no_retry(&mut database, &self.bucket).await?.is_none())
     }
 
-    /// Starts a new run of `task` of `project`, or says why not: a run makes it now, or its result is
-    /// there.
+    /// Starts a new run of `task` of `project`, or says why not.
     pub async fn retry(
         &self,
         project: &Project,
         task: &Task,
         by: Actor<'_>,
-    ) -> Result<Result<RunId, String>, Failure> {
+    ) -> Result<Result<RunId, NoRetry>, Failure> {
         let mut change = self.database.begin().await?;
         one_at_a_time(&mut change, &project.id).await?;
         if let Some(why) = task.no_retry(&mut change, &self.bucket).await? {

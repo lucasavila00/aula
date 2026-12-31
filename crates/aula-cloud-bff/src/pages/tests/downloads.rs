@@ -163,6 +163,9 @@ async fn an_agent_asks_for_a_file_and_a_person_downloads_it() {
         let said = install.about("run", run).await;
         assert!(text(&said).contains(&format!("\n{call}\nThe log, ")), "{said}");
     }
+    let refused = install.about("retry", run).await;
+    let says = format!("retry refused: download {id} has its file: call download with {id}");
+    assert_eq!((&refused["isError"], text(&refused)), (&json!(true), &*says));
     let given = install.link(id).await;
     let (ready, link) = text(&given).split_once('\n').unwrap();
     let says = format!(

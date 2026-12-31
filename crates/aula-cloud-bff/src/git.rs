@@ -18,6 +18,7 @@ use crate::answer::Failure;
 use crate::git_build::forwarded;
 use crate::limits::no_build;
 use crate::pages::WebApp;
+use crate::projects::takes_new_work;
 use crate::roles::{Allowed, Member};
 use crate::server::Server;
 use crate::session::id_of;
@@ -96,7 +97,7 @@ pub async fn answer(app: WebApp, org: Option<Org>, request: Request, path: GitPa
         if let Err(why) = member.allow(Right::Push) {
             return refuse(&why);
         }
-        if let Err(why) = project.takes_new_work() {
+        if let Err(why) = takes_new_work(&project) {
             return refuse(&why);
         }
         match no_build(server, &server.store.settings.now(), &member.person).await {

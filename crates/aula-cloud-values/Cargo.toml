@@ -1,6 +1,6 @@
 [package]
 name = "aula-cloud-values"
-description = "The values of aula-cloud: the closed lists of its rows, the roles with their rights, the names of its settings, the values of git, and the calls between its two servers."
+description = "The values of aula-cloud: the closed lists of its rows, the roles with their rights, the names of its settings, the values of git, the calls between its two servers, and the sentences that both servers say."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
