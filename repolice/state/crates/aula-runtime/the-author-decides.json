@@ -1,14 +1,21 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "80fbdb38bef3a2736d66a939cfd62558205252bb",
+  "package": "0e6795e46e04e4b56200c0c26a6ab58c07f8d50e",
   "state": "accused",
   "places": [
     {
       "file": "src/highlight/syntax.rs",
       "line": 96,
-      "code": "syntaxes().find_syntax_by_token(token).filter(|s| s.name != \"Plain Text\").map(Language)",
+      "code": "    syntaxes().find_syntax_by_token(token).filter(|s| s.name != \"Plain Text\").map(Language)",
       "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
       "reason": "The language of a code block can be a file extension that more than one grammar of the set claims (such as \"m\" for Objective-C and MATLAB, or \"fs\" for F# and a GLSL shader); the lookup takes one of them by the order of the set, with no error or note."
+    },
+    {
+      "file": "src/load/graph.rs",
+      "line": 416,
+      "code": "            let with_end = next_to(&format!(\"{specifier}.ts\"));",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "For an import of a project file, the code adds `.ts` to the specifier the author wrote and loads that file when the exact path is not there, with no error or note; it completes the author's path silently."
     }
   ]
 }

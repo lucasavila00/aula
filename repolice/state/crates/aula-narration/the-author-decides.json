@@ -1,6 +1,6 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
-  "package": "8917df0fdc152cb82a5b5af750af93994148cfe8",
+  "package": "41d4d287033bffdba8962260d2cbc13f137eb80c",
   "state": "accused",
   "places": [
     {
@@ -15,7 +15,7 @@
       "line": 64,
       "code": "(clock.samples(pause) - margins).max(0) as u32",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "A sentence pause that the author set shorter than the two speech margins is silently raised to the margins, with no error or note, and the reference does not describe this minimum."
+      "reason": "The gap subtracts the two speech margins from the pause and clamps a negative result to zero, so a pause shorter than the margins becomes the margins with no error from this function."
     },
     {
       "file": "src/script.rs",

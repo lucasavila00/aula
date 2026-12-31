@@ -1,98 +1,111 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
   "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/lib.rs",
       "line": 107,
       "code": "pub const NOTICE_BAND: f64 = 0.4;",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`NOTICE_BAND` is the reserved band at the bottom of a video frame where the player shows its notice. That is a word of the aula player, not of the Manim geometry kind."
+      "reason": "`NOTICE_BAND` is the reserved band of a video player's notice, not a word of Manim geometry; the README export table cannot make a video-layout word fit the Manim kind, even though `Mob` also uses it for `to_edge` and `to_corner`.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 112,
       "code": "pub const CAPTION_BAND: f64 = 2.0;",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`CAPTION_BAND` is the band where narration captions show. Captions are a word of the player and of aula-stage, not of a Manim geometry library."
+      "reason": "`CAPTION_BAND` is the band of narration captions, a word of the caption and player layout, not of a Manim geometry library; the README's list of frame bands is a text justification and does not change the kind.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 93,
       "code": "pub const EXPORT_HEIGHT: u32 = 1080;",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`EXPORT_HEIGHT` is the default height of an MP4 file in aula's export plans. An option of the export program is not a word of the Manim geometry kind."
+      "reason": "`EXPORT_HEIGHT` is the default pixel height of an MP4 export plan when `--resolution` is absent, a word of the `aula` export program rather than of Manim geometry, and only `aula-runtime` uses it.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 132,
       "code": "pub const SAFE_AREA: SafeArea =",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "`SAFE_AREA` is a margin computed from the ambient motions of aula-stage and exported for the stage and the renderer. No geometry or mobject library has such a video-layout constant; it is here only for those callers."
+      "reason": "`SAFE_AREA` is a content margin computed from the ambient motions of `aula-stage` and used only by `aula-stage` and `aula-render`; no geometry or mobject library has such a video-layout constant, and `aula-mobject` itself never reads it.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 116,
       "code": "pub struct SafeArea {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "`SafeArea` is the public type of that video content margin for the stage and the renderer. No Manim geometry library has this frame-layout type; it exists only because those callers need it."
+      "reason": "`SafeArea` is the public type that carries the margin of `SAFE_AREA`; `aula-mobject` itself never uses it, and it exists only so the stage and renderer callers can read that video-layout margin.",
+      "true": true
     },
     {
       "file": "src/geometry.rs",
       "line": 161,
       "code": "pub fn js_number(x: f64) -> String {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "`js_number` formats a number as JavaScript's `String` and `JSON.stringify` do, for the messages of aula-engine. No geometry library has this JavaScript formatting helper; it exists only for that caller."
+      "reason": "The crate itself uses `js_number` in `shapes`, `tables` and `limits` to build the error messages of its own public geometry and table calls, so it is not here only because a caller needs it; formatting numbers in those messages is part of the crate's own product code.",
+      "true": false
     },
     {
       "file": "src/fonts.rs",
       "line": 231,
       "code": "pub enum Role {",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`Role` names the roles of a video theme (`bodyFont`, `headingFont` and `monoFont`). These are words of aula's `m`, not of Manim."
+      "reason": "`Role` names the video theme's `bodyFont`, `headingFont` and `monoFont` roles (`Body`, `Heading`, `Mono`), words of aula's theme and `m`, not of a Manim geometry library.",
+      "true": true
     },
     {
       "file": "src/fonts.rs",
       "line": 179,
       "code": "pub struct RoleFont {",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`RoleFont` is the family and weight of a theme role, a structure of the aula font theme rather than a Manim concept."
+      "reason": "`RoleFont` is the family and weight of a theme role, a structure carrying the theme's font-role data rather than a Manim geometry concept.",
+      "true": true
     },
     {
       "file": "src/fonts.rs",
       "line": 189,
       "code": "pub struct Defaults {",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`Defaults` carries the theme's `bodyFont`, `headingFont` and `monoFont` with their weights. Those fields are words of aula's theme, not of a Manim geometry library."
+      "reason": "`Defaults` carries the theme's `body`, `heading` and `mono` role fonts and weights, which are words of aula's theme rather than of Manim geometry.",
+      "true": true
     },
     {
       "file": "src/color.rs",
       "line": 220,
       "code": "pub fn ink() -> Color {",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`ink` reads the video theme's `picture.ink` that the host sets before each chapter. A global theme ink is a word of aula's theme, not of a Manim colour library."
+      "reason": "`ink` reads the video theme's global `picture.ink` that the host sets before a chapter; a host-set theme ink default is a word of aula's theme, not of a Manim colour library.",
+      "true": true
     },
     {
       "file": "src/color.rs",
       "line": 226,
       "code": "pub fn set_ink(c: Color) {",
       "rule": "The kind decides which words the package knows, and what it gives to other packages.",
-      "reason": "`set_ink` sets that per-chapter global theme `picture.ink` for the host. No Manim colour library has a host-set global ink default."
+      "reason": "`set_ink` is the host setter for that per-chapter global theme `picture.ink`; no Manim colour library has a host-set global ink default, and it is here because the theme caller needs it.",
+      "true": true
     },
     {
       "file": "src/lib.rs",
       "line": 62,
       "code": "pub mod ids;",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "The `ids` module exports `IdMap`, `IdSet` and a custom `IdHasher` only to give aula-scene fast lookups by node serial number. These hash containers are a recorder implementation helper, not a thing of a Manim geometry library."
+      "reason": "`aula-mobject` never uses its `ids` module; `IdMap`, `IdSet` and `IdHasher` are specialized node-serial hash containers exported only for the recorder in `aula-scene`, not part of a Manim geometry API.",
+      "true": true
     },
     {
       "file": "src/limits.rs",
       "line": 124,
       "code": "pub fn grouped(n: usize) -> String {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
-      "reason": "`grouped` formats a number with spaces every three digits for error messages. That display format is for the messages of the engine and the recorder, not a limit of memory or of the time of a computer."
+      "reason": "`grouped` is used by `aula-mobject` itself in `limits.rs` and `mobject/tree.rs` to write the counts of its own limit errors, so it is not here only because the engine or scene caller needs it, and formatting those counts with spaces is part of its own error output.",
+      "true": false
     }
   ]
 }
