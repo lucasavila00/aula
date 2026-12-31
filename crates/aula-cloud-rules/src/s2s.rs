@@ -21,8 +21,8 @@ mod speech;
 use std::fmt;
 
 pub use calls::{
-    BaseOf, Call, ChangesOf, CloseDraft, Log, MakeRepository, NewestCommits, OneCommit,
-    Paths, Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
+    BaseOf, Call, ChangesOf, CloseDraft, Log, MakeRepository, NewestCommits, OneCommit, Paths,
+    Publish, READ_FILE, ReadFile, SquashedBy, Tree, VersionCommits,
 };
 pub use contract::contract;
 pub use speech::{ASK_SPEECH, AskSpeech, SpeechAnswer, SpeechRefusal, answered};
