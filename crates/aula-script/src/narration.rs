@@ -69,12 +69,9 @@ pub struct Pauses {
     pub sentences: f64,
 }
 
-#[cfg(test)]
-impl Default for Pauses {
-    /// The defaults of the theme of the video.
-    fn default() -> Pauses {
-        Pauses { paragraphs: 2.0, sentences: 1.0 }
-    }
+impl Pauses {
+    /// Those of the default theme.
+    pub const DEFAULT: Self = Self { paragraphs: 2.0, sentences: 1.0 };
 }
 
 impl Line {
@@ -89,7 +86,7 @@ impl Line {
     fn plain(text: String, kind: Kind) -> Line {
         let words = aula_timing::words(&text).into_iter().map(str::to_string).collect();
         let mut line = [Line::new(text, words, kind)];
-        set_pauses(&mut line, Pauses::default());
+        set_pauses(&mut line, Pauses::DEFAULT);
         let [line] = line;
         line
     }
@@ -381,7 +378,7 @@ mod tests {
             }],
         };
         let chapters =
-            script(Text::written("Lines!"), vec![Texts::written(&text)], Pauses::default());
+            script(Text::written("Lines!"), vec![Texts::written(&text)], Pauses::DEFAULT);
         let texts: Vec<Vec<&str>> =
             chapters.iter().map(|c| c.iter().map(|l| l.text.as_str()).collect()).collect();
         assert_eq!(
@@ -429,7 +426,7 @@ mod tests {
         // The title card, a chapter of two paragraphs, a chapter of only a heading, and a last
         // chapter of one paragraph: the last cue of each chapter has the gap between chapters,
         // and the last cue of the video has none.
-        let set = Pauses::default();
+        let set = Pauses::DEFAULT;
         assert_eq!(
             pauses(&[2, 0, 1], set),
             [vec![2.0], vec![1.5, 2.0, 2.0], vec![2.0], vec![1.5, 0.0]]
@@ -580,7 +577,7 @@ mod tests {
         let heading = Text { words: vec!["[Files](/fˈIlz/)".into()], ..Text::written("Files") };
         let chapter = Texts { heading, paragraphs: vec![paragraph] };
         // The heading has a reading (`pronounce` or the project lexicon).
-        let chapters = script(Text::written("Sizes"), vec![chapter], Pauses::default());
+        let chapters = script(Text::written("Sizes"), vec![chapter], Pauses::DEFAULT);
         assert_eq!(chapters[0][0].words, ["Sizes."]);
         assert_eq!(chapters[1][0].text, "Files.");
         assert_eq!(chapters[1][0].words, ["[Files](/fˈIlz/)."]);
@@ -630,7 +627,7 @@ mod tests {
 
     #[test]
     fn an_empty_title_or_heading_does_not_become_a_lone_stop() {
-        let chapters = script(Text::default(), vec![Texts::default()], Pauses::default());
+        let chapters = script(Text::default(), vec![Texts::default()], Pauses::DEFAULT);
         assert_eq!(chapters[0][0].text, "");
         assert!(chapters[0][0].words.is_empty());
         assert_eq!(chapters[1][0].text, "");

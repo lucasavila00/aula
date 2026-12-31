@@ -18,6 +18,8 @@
 // frame. WebKit can send the event of a change late, or not at all (#862): then the state that
 // `check` reads is the change, and a wait for the end of an interruption does not wait for ever.
 
+import { settled } from "aula-contract/either";
+
 import { loadFile } from "./load-file.ts";
 import { type FromOutput, PROCESSOR, type ToOutput } from "./sound-worklet.ts";
 
@@ -37,7 +39,7 @@ export interface SoundOutput {
   /** Starts the clock and plays one silent sample. Call it inside a click: Safari starts sound
    * only in a context that a click started. It resolves when the clock runs. While the system
    * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
-   * does not start the sound. */
+   * does not start the sound. After a script of the worklet that did not load, it loads it again. */
   resume(): Promise<void>;
   /** Resolves when the script of the worklet loaded, and rejects when it did not. It makes the context. */
   loaded(): Promise<void>;
@@ -75,6 +77,8 @@ interface Made {
   readonly context: AudioContext;
   readonly gain: GainNode;
   readonly loaded: Promise<void>;
+  /** True when the script did not load. */
+  failed: boolean;
 }
 
 /** The time constant of a change of the output level, in seconds. */
@@ -170,11 +174,17 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
     new Promise((resolve) => {
       waits.push(() => resolve("changed"));
     });
+  /** The end of the context, after `close`: a browser refuses to close it two times. */
+  let closing: Promise<void> | null | undefined = null;
   /** One shared wait so play and the document unlock do not start two resume loops. */
   let gate: Promise<void> | null | undefined = null;
   /** Loads the worklet's script, then makes the node and sends it the messages that wait. */
   const load = async (context: AudioContext, audioWorklet: AudioWorklet, gain: GainNode): Promise<void> => {
-    await loadFile(worklet, () => audioWorklet.addModule(worklet));
+    const script = await settled(loadFile(worklet, () => audioWorklet.addModule(worklet)));
+    if (script._tag === "Left") {
+      if (made?.context === context) made.failed = true;
+      throw script.left;
+    }
     const loaded = new browser.AudioWorkletNode(context, PROCESSOR, {
       numberOfInputs: 0,
       numberOfOutputs: 1,
@@ -206,14 +216,19 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
     context.addEventListener("statechange", () => {
       // The state that the event says can be one that `check` saw already.
       const state: string = context.state;
-      if (state !== seen) change(state);
+      if (made?.context === context && state !== seen) change(state);
     });
     // A failure that no caller of `loaded` takes goes up to the page's error handler.
-    made = { context, gain, loaded: load(context, audioWorklet, gain) };
+    made = { context, gain, loaded: load(context, audioWorklet, gain), failed: false };
     for (const listener of makers.splice(0)) listener(context.sampleRate);
     return made;
   };
   const run = async (): Promise<void> => {
+    if (made?.failed === true) {
+      // Chromium and Firefox keep the failure of a script for the life of its context: only a new one asks for it again.
+      void made.context.close();
+      made = null;
+    }
     const { context, gain } = get();
     // Safari starts the sound only in a context that a click started: one silent sample.
     const unlock = context.createBufferSource();
@@ -292,7 +307,8 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
     },
     loaded: () => get().loaded,
     close: async () => {
-      await made?.context.close();
+      closing ??= made?.context.close();
+      await closing;
     },
     changed: (listener) => {
       listeners.push(listener);

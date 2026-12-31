@@ -53,6 +53,7 @@ export {
   UR,
   WHITE,
 } from "./generated/constants.ts";
+export { DEFAULT_PAUSES } from "./generated/narration.ts";
 export {
   CLIP_TYPES,
   DEFAULT_MIX,

@@ -29,10 +29,18 @@ export interface VoicePage {
   readonly output: SoundOutput;
   /** The samples as an audio buffer of the browser, `AUDIO_RATE` samples a second. */
   readonly buffer: (samples: Float32Array<ArrayBuffer>) => AudioBuffer;
+  /** Resolves after `milliseconds`. */
+  readonly wait: (milliseconds: number) => Promise<void>;
 }
 
 /** The samples in a second of the speech of `audio`: those that the model makes. */
 export const AUDIO_RATE = 48_000;
+
+/** The seconds of speech that the output has before the voice makes no more: a minute of it is about 11 MB. A page in the
+ * background gets its turn one time a second or less often, and a slow computer needs some seconds for a long sentence. */
+const AHEAD = 20;
+/** The milliseconds between two looks at a text that plays. */
+const LOOK = 250;
 
 /** A request with no answer yet. */
 interface Waiting {
@@ -45,6 +53,9 @@ interface Playing {
   /** The number of its play command, and of its sound. */
   readonly id: number;
   readonly end: () => void;
+  readonly fail: (error: unknown) => void;
+  /** The last change of the sound: from audio time `time`, it plays from the sample `at`, or it is still there. */
+  clock: { readonly time: number; readonly at: number; readonly moving: boolean };
   /** The samples of the whole text, when its last sentence is there. */
   length: number | null | undefined;
 }
@@ -100,7 +111,7 @@ class VoiceCalls {
       this.check();
       this.#worker.postMessage({ kind: "speak", id, text, sentence, rate }, []);
       const sound = await this.#answer();
-      if (sound == null) return;
+      if (sound == null) throw new Error("the worker gave no sound for a sentence");
       const last = sentence + 1 === sound.sentences;
       yield { sound, last };
       if (last) return;
@@ -135,24 +146,51 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
     end();
   };
   output.listen((message) => {
-    if (message.kind === "stalled" && message.id === playing?.id && message.at === playing.length) stop();
+    if (playing == null || message.id !== playing.id) return;
+    if (message.kind === "segment") playing.clock = message;
+    else if (message.at === playing.length) stop();
   });
+  /** Starts the clock again after the browser or the system stopped it. */
+  const wake = async (mine: Playing): Promise<void> => {
+    const woken = await settled(output.resume());
+    if (woken._tag === "Left") mine.fail(woken.left);
+  };
+  output.changed(() => {
+    if (playing != null && !output.running()) void wake(playing);
+  });
+  /** Looks at the clock while `mine` plays: WebKit does not tell each change of it. */
+  const watch = async (mine: Playing): Promise<void> => {
+    while (playing === mine) {
+      output.check();
+      await page.wait(LOOK);
+    }
+  };
 
-  /** Gives the output each sentence of `text`, until `mine` does not play any more. */
+  /** Gives the output each sentence of `text`, until `mine` does not play any more. The output drops those that played. */
   const play = async (mine: Playing, text: SpokenText): Promise<void> => {
     const rate = output.rate();
     let index = 0;
     let start = 0;
+    /** The number and the end of each sentence that the output has. */
+    let there: { readonly index: number; readonly limit: number }[] = [];
+    const played = (): number => {
+      const { time, at, moving } = mine.clock;
+      return moving ? at + (output.now() - time) * rate : at;
+    };
     for await (const { sound, last } of calls.sentences(text, rate)) {
       if (playing !== mine) return;
       const { samples } = sound;
       const limit = start + samples.length;
       if (last) mine.length = limit;
       const pieces = [{ index, start, samples }];
-      output.send({ kind: "audio", generation: mine.id, rate, pieces, drop: [], limit });
+      const now = played();
+      const drop = there.filter((one) => one.limit <= now).map((one) => one.index);
+      there = [...there.filter((one) => one.limit > now), { index, limit }];
+      output.send({ kind: "audio", generation: mine.id, rate, pieces, drop, limit });
       if (index === 0) output.send({ kind: "play", id: mine.id, at: 0, limit });
       index++;
       start = limit;
+      while (!last && playing === mine && start - played() > AHEAD * rate) await page.wait(LOOK);
     }
   };
 
@@ -161,11 +199,12 @@ export async function pageVoice(page: VoicePage, options: VoiceOptions): Promise
       calls.check();
       stop();
       const ended = Promise.withResolvers<void>();
-      const mine: Playing = { id: ++command, end: ended.resolve, length: null };
+      const clock = { time: 0, at: 0, moving: false };
+      const mine: Playing = { id: ++command, end: ended.resolve, fail: ended.reject, clock, length: null };
       playing = mine;
-      // The first error of the three ends the text. `resume` comes first: it must be inside the click.
+      // The first error ends the text. `resume` comes first: it must be inside the click.
       const work = async (): Promise<void> => {
-        await Promise.all([output.resume(), output.loaded(), play(mine, { text, options: how })]);
+        await Promise.all([output.resume(), output.loaded(), play(mine, { text, options: how }), watch(mine)]);
         await ended.promise;
       };
       const spoken = await settled(Promise.race([work(), ended.promise]));

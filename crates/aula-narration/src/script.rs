@@ -25,7 +25,7 @@ use crate::speech;
 use crate::text::Reader;
 use crate::unclear::{UnclearWord, unclear};
 
-pub use crate::lexicon::{Lexicon, LexiconEntry};
+pub use crate::lexicon::{Lexicon, LexiconEntry, Source};
 
 /// The most seconds of the narration of a video, by its estimate: a limit against abuse.
 const MOST_SECONDS: f64 = 3600.0;
@@ -341,7 +341,7 @@ impl Read {
     fn listen(&self, line: &Line, reader: &mut Reader<'_>) -> (Vec<Diagnostic>, Vec<UnclearWord>) {
         let ends = line.sentences.iter().skip(1).copied().chain([line.words.len()]);
         let words: Vec<&str> = line.words.iter().map(String::as_str).collect();
-        let unread = unread_words(&words, reader.front_end);
+        let unread = unread_words(&words, reader.front_end, Source::Video);
         let mut guesses = vec![];
         let mut too_long = vec![];
         for (start, end) in line.sentences.iter().copied().zip(ends) {
@@ -540,12 +540,13 @@ pub fn sentences_of(
     ipa: &[WordSounds],
     lexicon: &Lexicon,
     language: NarrationLanguage,
+    source: Source,
 ) -> Result<Vec<CueSentence>, Diagnostic> {
     let front_end = FrontEnd::of(language);
     let words = lexicon::of_server(text, ipa, front_end)?;
     let words = words.iter().map(|word| lexicon.read(word)).collect::<Result<Vec<_>, _>>()?;
     let written: Vec<&str> = words.iter().map(String::as_str).collect();
-    if let Some((_, problem)) = unread_words(&written, front_end).into_iter().next() {
+    if let Some((_, problem)) = unread_words(&written, front_end, source).into_iter().next() {
         return Err(problem);
     }
     let spoken = words.join(" ");
@@ -571,7 +572,7 @@ pub fn one_sentence(
     ipa: &[WordSounds],
     language: NarrationLanguage,
 ) -> Result<SpokenSentence, Diagnostic> {
-    let mut sentences = sentences_of(text, ipa, &Lexicon::default(), language)?;
+    let mut sentences = sentences_of(text, ipa, &Lexicon::default(), language, Source::Request)?;
     match (sentences.pop(), sentences.len()) {
         (Some(sentence), 0) => Ok(sentence.spoken),
         (_, others) => Err(Diagnostic::error(format!(

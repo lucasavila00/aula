@@ -48,17 +48,15 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use aula_contract::{NarrationLanguage, WordSounds};
-use aula_diagnostic::{Diagnostic, report};
-use aula_narration::cue::gap;
+use aula_diagnostic::Diagnostic;
+use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_narration::cue::default_gap;
 use aula_narration::models::{TextModel, VoiceModel, g2p_file, weight_file};
-use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, sentences_of};
+use aula_narration::script::{CueSentence, Lexicon, LexiconEntry, Source, sentences_of};
 use aula_sound::resample::resampled;
 use aula_timing::SAMPLE_RATE;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-
-/// The seconds of silence between two sentences: that of a video with the default theme of aula.
-const SENTENCE_PAUSE: f64 = 1.0;
 
 /// The voice that a page asks for.
 #[derive(Deserialize, TS)]
@@ -131,7 +129,9 @@ fn status(call: impl FnOnce(&mut State) -> Result<usize, Diagnostic>) -> i32 {
     with(|s| match call(s) {
         Ok(value) => value as i32,
         Err(error) => {
-            s.error = report::text(&[error]).trim_end().to_owned();
+            // The page throws it: its class says that it is an error, and a visitor can read it.
+            let entry = Entry { text: error.message.clone(), code: None, ..Entry::from(&error) };
+            s.error = Printer::default().lines(&[entry], Under::default(), None).join("\n");
             -1
         }
     })
@@ -208,7 +208,7 @@ pub extern "C" fn read_text() -> i32 {
         let SpokenText { text, options } = json(s, "speak")?;
         let ipa = options.and_then(|one| one.ipa).unwrap_or_default();
         let (language, lexicon) = s.asked();
-        s.sentences = sentences_of(&text, &ipa, lexicon, *language)?;
+        s.sentences = sentences_of(&text, &ipa, lexicon, *language, Source::Request)?;
         Ok(s.sentences.len())
     })
 }
@@ -225,7 +225,7 @@ pub extern "C" fn speak(sentence: u32, rate: u32) -> i32 {
         let spoken = text_model.speech(sentence, |call| voice.speak(call, sentence))?;
         let mut samples = spoken.speech.samples;
         if !last {
-            samples.resize(samples.len() + gap(SENTENCE_PAUSE) as usize, 0.0);
+            samples.resize(samples.len() + default_gap() as usize, 0.0);
         }
         s.samples = resampled(samples, SAMPLE_RATE as u32, rate).map_err(Diagnostic::error)?;
         Ok(s.samples.len())

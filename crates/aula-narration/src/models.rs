@@ -11,8 +11,8 @@ use aula_voices::live_voice;
 use aula_voices::text_models::text_model;
 
 use crate::lexicon::FrontEnd;
-use crate::script::{Part, SpokenSentence, VideoText};
-use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_of};
+use crate::script::SpokenSentence;
+use crate::speech::{self, Call, Frames, Said, SpokenSpeech, g2p_of};
 use crate::text::{Reader, check_symbols};
 
 /// The model file of the G2P of `language`. `cloud` is the origin of the aula-cloud install that has it.
@@ -33,8 +33,8 @@ pub(crate) fn failed(error: &impl ToString) -> Diagnostic {
 
 /// The model that reads the texts of a language, for one thread.
 pub struct TextModel {
-    front_end: FrontEnd,
-    g2p: NeuralG2p,
+    pub(crate) front_end: FrontEnd,
+    pub(crate) g2p: NeuralG2p,
 }
 
 impl TextModel {
@@ -50,19 +50,8 @@ impl TextModel {
         Ok(Self { front_end, g2p })
     }
 
-    /// One with the same weights in memory and a work space of its own.
-    #[must_use]
-    pub fn another(&self) -> Self {
-        Self { front_end: self.front_end, g2p: self.g2p.another() }
-    }
-
     pub(crate) fn reader(&mut self) -> Reader<'_> {
         Reader { front_end: self.front_end, g2p: &mut self.g2p }
-    }
-
-    /// Reads the part `part` of `text`: 0 is the title. [`VideoText::script`] makes the script of all of them.
-    pub fn read(&mut self, text: &VideoText, part: usize) -> Part {
-        text.read(part, &mut self.reader())
     }
 
     /// The speech of `sentence`: `voice` speaks its call ([`VoiceModel::speak`]).
@@ -77,23 +66,10 @@ impl TextModel {
     ) -> Result<SpokenSpeech, Diagnostic> {
         speech::speak(&mut self.reader(), sentence, voice)
     }
-
-    /// The predicted time of `sentence`: `voice` gives the lengths of its call ([`VoiceModel::lengths`]).
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::speech`].
-    pub fn time(
-        &mut self,
-        sentence: &SpokenSentence,
-        voice: impl FnOnce(&Call) -> Result<Frames, Diagnostic>,
-    ) -> Result<SentenceTime, Diagnostic> {
-        speech::predict(&mut self.reader(), sentence, voice)
-    }
 }
 
 /// The model that speaks a language, for one thread.
-pub struct VoiceModel(Engine);
+pub struct VoiceModel(pub(crate) Engine);
 
 impl VoiceModel {
     /// That of `language`, in the bytes of [`weight_file`].
@@ -105,12 +81,6 @@ impl VoiceModel {
         let engine = Engine::new(file).map_err(|error| failed(&error))?;
         engine.check_g2p(g2p_of(language)).map_err(|error| failed(&error))?;
         Ok(Self(engine))
-    }
-
-    /// As [`TextModel::another`].
-    #[must_use]
-    pub fn another(&self) -> Self {
-        Self(self.0.another())
     }
 
     /// What it says for `call`, the call of `sentence`.
@@ -127,17 +97,5 @@ impl VoiceModel {
                 .map_err(|error| failed(&error))?;
         engine.equalize(&mut samples);
         Ok(Said { samples, sound, frames: Frames { tokens: spoken.durations, rate } })
-    }
-
-    /// The lengths of the tokens of `call`, with no sound.
-    ///
-    /// # Errors
-    ///
-    /// The model cannot speak the call.
-    pub fn lengths(&mut self, call: &Call) -> Result<Frames, Diagnostic> {
-        let rate = self.0.rate();
-        let frames = self.0.durations(&call.tokens, &call.options());
-        let tokens = frames.map_err(|error| failed(&error))?.to_vec();
-        Ok(Frames { tokens, rate })
     }
 }

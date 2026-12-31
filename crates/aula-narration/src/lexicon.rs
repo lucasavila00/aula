@@ -477,22 +477,43 @@ fn shared<'a>(said: &'a str, written: &[&str]) -> Vec<Vec<&'a str>> {
     out
 }
 
+/// Where a text comes from: its errors use the words of the one who wrote it.
+#[derive(Clone, Copy, Debug)]
+pub enum Source {
+    /// The code of a video.
+    Video,
+    /// A request for speech: `ipa` has the sounds of its words.
+    Request,
+}
+
 /// The errors of a cue: the parts of `words` with no clear words, each with the number of its first written word.
-pub(crate) fn unread_words(words: &[&str], front_end: FrontEnd) -> Vec<(usize, Diagnostic)> {
+pub(crate) fn unread_words(
+    words: &[&str],
+    front_end: FrontEnd,
+    source: Source,
+) -> Vec<(usize, Diagnostic)> {
     let unclear = said(words, front_end).err().unwrap_or_default();
-    unclear.into_iter().map(|(word, one)| (word, unread(&one))).collect()
+    unclear.into_iter().map(|(word, one)| (word, unread(&one, source))).collect()
 }
 
 /// The error of a part of a text with no clear words.
-fn unread(unclear: &Unclear) -> Diagnostic {
+fn unread(unclear: &Unclear, source: Source) -> Diagnostic {
     let Unclear { text, reason, fix, .. } = unclear;
     let one_word = !text.contains(|c: char| c.is_whitespace() || c == '[' || c == ']');
-    let name = format!(
-        "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
-    );
-    Diagnostic::error(format!("say: {text:?} is not clear: {reason}"))
+    let (what, sounds) = match source {
+        Source::Video => (
+            "say",
+            format!(
+                "; or, to keep {text:?} in the captions, give its sounds: ${{pronounce({text:?}, {{ ipa: \"…\" }})}}"
+            ),
+        ),
+        Source::Request => {
+            ("the text", "; or give its sounds in `ipa`, with the number of the word".to_owned())
+        }
+    };
+    Diagnostic::error(format!("{what}: {text:?} is not clear: {reason}"))
         .code("say-unread")
-        .hint(format!("{fix}{}", if one_word { &name } else { "" }))
+        .hint(format!("{fix}{}", if one_word { &sounds } else { "" }))
 }
 
 /// A text as the G2P gets it, and its words that have their phonemes.
@@ -521,7 +542,8 @@ pub(crate) fn say_each(words: &[String], front_end: FrontEnd) -> Result<Vec<ForG
 }
 
 fn said_or_error(words: &[&str], front_end: FrontEnd) -> Result<Vec<Said>, Diagnostic> {
-    said(words, front_end).map_err(|unclear| unread(&unclear[0].1))
+    // The words of a request are clear here: `sentences_of` read them.
+    said(words, front_end).map_err(|unclear| unread(&unclear[0].1, Source::Video))
 }
 
 fn for_g2p(said: Said, front_end: FrontEnd) -> Result<ForG2p, Diagnostic> {

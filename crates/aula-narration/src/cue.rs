@@ -1,6 +1,7 @@
 //! The speech and the times of a cue from those of its sentences, with the pauses between them.
 
 use aula_contract::SpeechSentence;
+use aula_script::narration::Pauses;
 use aula_script::pace::{LEAD_MARGIN, TRAIL_MARGIN};
 use aula_sound::loudness::{Levels, levels};
 use aula_timing::narration::Spoken;
@@ -58,11 +59,16 @@ pub struct MeasuredCue {
 /// The samples of silence between the speeches of two sentences, for `pause` seconds from the last sound of
 /// one to the first sound of the next. The margins of the two speeches are a part of the pause: it is not
 /// shorter than they are.
-#[must_use]
-pub fn gap(pause: f64) -> u32 {
+fn gap(pause: f64) -> u32 {
     let clock = Clock { rate: SAMPLE_RATE, fps: FPS };
     let margins = clock.samples(LEAD_MARGIN) + clock.samples(TRAIL_MARGIN);
     (clock.samples(pause) - margins).max(0) as u32
+}
+
+/// The samples of silence between two sentences of a text that has no theme: those of the default theme.
+#[must_use]
+pub fn default_gap() -> u32 {
+    gap(Pauses::DEFAULT.sentences)
 }
 
 /// The places of the speeches of the sentences of a cue, one after the other.

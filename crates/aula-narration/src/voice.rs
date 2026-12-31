@@ -24,7 +24,7 @@ use cached_dag::{LockFiles, kept_file};
 
 use crate::models::{TextModel, VoiceModel, failed, g2p_file, weight_file};
 use crate::script::{Part, SpokenSentence, VideoText};
-use crate::speech::{SentenceTime, SpokenSpeech};
+use crate::speech::{Call, Frames, SentenceTime, SpokenSpeech, predict};
 use crate::stored::SpeechKey;
 
 /// The memory of the voice for one sentence, or for a part of the script: the models are there already.
@@ -57,13 +57,13 @@ trait Model: Sized {
 
 impl Model for VoiceModel {
     fn another(&self) -> Self {
-        self.another()
+        Self(self.0.another())
     }
 }
 
 impl Model for TextModel {
     fn another(&self) -> Self {
-        self.another()
+        Self { front_end: self.front_end, g2p: self.g2p.another() }
     }
 }
 
@@ -170,7 +170,7 @@ impl Voice {
     ///
     /// The G2P cannot be read. A problem of the text is in the part.
     pub fn read(&self, text: &VideoText, part: usize) -> Result<Part, Diagnostic> {
-        self.reads(|model| Ok(model.read(text, part)))
+        self.reads(|model| Ok(text.read(part, &mut model.reader())))
     }
 
     /// Does `work` with the text model.
@@ -215,6 +215,14 @@ impl Voice {
     ///
     /// As [`Self::speech`].
     pub fn time(&self, sentence: &SpokenSentence) -> Result<SentenceTime, Diagnostic> {
-        self.reads(|text| text.time(sentence, |call| self.runs(|voice| voice.lengths(call))))
+        let lengths = |call: &Call| {
+            self.runs(|VoiceModel(engine)| {
+                let rate = engine.rate();
+                let frames = engine.durations(&call.tokens, &call.options());
+                let tokens = frames.map_err(|error| failed(&error))?.to_vec();
+                Ok(Frames { tokens, rate })
+            })
+        };
+        self.reads(|text| predict(&mut text.reader(), sentence, lengths))
     }
 }

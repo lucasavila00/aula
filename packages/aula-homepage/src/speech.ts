@@ -36,17 +36,20 @@ const messageOf = (error: unknown): string => (error instanceof Error ? error.me
 export function startSpeech(load: typeof loadVoice, show: (speech: Speech, actions: SpeechActions) => void): void {
   let speech: Speech = { language: "en", texts: EXAMPLES, state: "loading", error: null };
   let voice: Voice | null | undefined = null;
+  /** The number of the last choice of a language. */
+  let choice = 0;
   const change = (next: Partial<Speech>): void => {
     speech = { ...speech, ...next };
     show(speech, actions);
   };
   const choose = async (language: Language): Promise<void> => {
+    const mine = ++choice;
     voice?.close();
     voice = null;
     change({ language, state: "loading", error: null });
     const loaded = await settled(load({ language }));
-    // The person chose another language before the voice came.
-    if (speech.language !== language) {
+    // The person chose again before the voice came.
+    if (mine !== choice) {
       if (loaded._tag === "Right") loaded.right.close();
       return;
     }
