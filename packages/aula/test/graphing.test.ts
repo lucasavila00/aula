@@ -522,16 +522,13 @@ test("the numbers of a NumberLine and of Axes take each option of decimalNumberC
     strokeWidth: 2,
     fillOpacity: 0.5,
   };
-  const looks = (n: m.Mobject | undefined): unknown =>
-    n == null
-      ? n
-      : [
-          n.submobjects.length,
-          Math.round(n.fontSize),
-          n.getFillColor(),
-          n.submobjects[0]?.getStrokeWidth(),
-          n.submobjects[0]?.getFillOpacity(),
-        ];
+  const looks = (n: m.Mobject): unknown => [
+    n.submobjects.length,
+    Math.round(n.fontSize),
+    n.getFillColor(),
+    n.submobjects[0]?.getStrokeWidth(),
+    n.submobjects[0]?.getFillOpacity(),
+  ];
   const opts: m.NumberLineOptions = { xRange: [1000, 3000, 1000], length: 6, decimalNumberConfig: config };
   const line = m.NumberLine({ ...opts, includeNumbers: true });
   // `+1000.0%` has 8 glyphs. `addNumbers` makes the same numbers.

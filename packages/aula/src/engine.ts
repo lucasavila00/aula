@@ -2931,7 +2931,7 @@ export interface FaceOptions {
 }
 
 /** The request to the font resolver of a text of `label` with these options. */
-export function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
+function faceStyle(label: string, o: FaceOptions, role: TextRole): FaceStyle {
   return {
     ...(o.font == null ? {} : { font: o.font }),
     role: o.role ?? role,

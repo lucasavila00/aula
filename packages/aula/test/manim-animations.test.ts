@@ -504,19 +504,19 @@ test("the Transform animations and Succession use lagRatio, pathArc and pathFunc
         },
       );
     };
-    const pair = (y = 0): m.Mobject => m.VGroup(m.Dot([1, y]), m.Dot([2, y]));
+    const pair = (y: number): m.Mobject => m.VGroup(m.Dot([1, y]), m.Dot([2, y]));
     const above: m.PathFunc = (starts, ends, t) => starts.map((p, i) => [m.interpolate(p, ends[i] ?? p, t)[0], 3]);
     const rateFunc = m.linear;
 
-    const turned = pair();
+    const turned = pair(0);
     half("Rotate, lagRatio 1", m.Rotate(turned, m.PI, { aboutPoint: m.ORIGIN, lagRatio: 1, rateFunc }), () => [
       ...turned.submobjects,
     ]);
-    const straight = pair();
+    const straight = pair(0);
     half("Rotate, pathArc 0", m.Rotate(straight, m.PI, { aboutPoint: m.ORIGIN, pathArc: 0, rateFunc }), () => [
       ...straight.submobjects,
     ]);
-    const whole = pair();
+    const whole = pair(0);
     half("Rotating, lagRatio 1", m.Rotating(whole, { angle: m.PI, aboutPoint: m.ORIGIN, lagRatio: 1 }), () => [
       ...whole.submobjects,
     ]);
@@ -531,7 +531,7 @@ test("the Transform animations and Succession use lagRatio, pathArc and pathFunc
     matched("TransformMatchingShapes, pathArcCenters", { pathArc: m.PI, pathArcCenters: [0, 1] });
 
     const between = (name: string, opts: m.TransformOptions): void => {
-      const [from, to] = [pair(), pair(2)];
+      const [from, to] = [pair(0), pair(2)];
       const make = (p: m.Mobject): m.Animation => m.Rotating(p, { angle: 0 });
       half(name, m.TransformAnimations(make(from), make(to), { rateFunc, ...opts }), () => from.submobjects);
     };
