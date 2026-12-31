@@ -22,5 +22,3 @@ These do not break the rule:
 **Example.** "The U.S. Army" and "He lives in the U.S. Prices rose." have the same form, and only the second one has two sentences. aula refuses the two. The author writes "the US Army", or "in the US. Prices rose."
 
 The rule is for all that an author gives to aula: the text of the narration, the scenes, the settings of a video and the commands. It is not for the text that a person writes in the web app of aula-cloud.
-
-The reasons are in [ADR 60](../../docs/adr/60-the-author-picks-the-words.md).

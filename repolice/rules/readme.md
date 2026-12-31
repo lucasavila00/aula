@@ -17,5 +17,3 @@ The text is true:
 The text describes the role of the package, and not the packages that use it. "`aula-cli` needs it" is not a reason for an export.
 
 When a part is missing, the place is the title of the README.
-
-The reasons are in [ADR 21](../../docs/adr/21-every-boundary-is-chosen.md).
