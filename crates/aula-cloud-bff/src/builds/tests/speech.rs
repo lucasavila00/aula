@@ -522,7 +522,7 @@ async fn second() -> (Url, Arc<support::Shared>) {
 async fn an_install_moves_from_one_speech_server_to_another() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
-    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    let (acme, (beta, of_beta)) = (install.fakes.app.clone(), second().await);
     install.speaks_with(&[("beta", &beta), ("acme", &acme)]).await;
     let (_, answer) = install.tool("voices", json!({})).await;
     let offered: Value =
@@ -566,7 +566,7 @@ async fn a_list_that_is_not_complete_is_an_error_with_the_name_of_the_server() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;
-    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    let (acme, (beta, of_beta)) = (install.fakes.app.clone(), second().await);
     install.speaks_with(&[("acme", &acme), ("beta", &beta)]).await;
     let list = async |install: &Install| {
         let said = install.says(install.http.get(format!("{url}/voices"))).await;
@@ -607,7 +607,7 @@ async fn a_speech_server_that_stops_keeps_its_last_list() {
     let mut install = Install::new(10).await;
     install.sign_in().await;
     let url = install.narration_url().await;
-    let (acme, (beta, of_beta)) = (install.fakes.install.app.clone(), second().await);
+    let (acme, (beta, of_beta)) = (install.fakes.app.clone(), second().await);
     install.speaks_with(&[("acme", &acme), ("beta", &beta)]).await;
     let list = async || install.says(install.http.get(format!("{url}/voices"))).await;
     let gives = |version: Option<&str>| {
@@ -821,7 +821,7 @@ impl Install {
         let port = config.git_build_url.port().unwrap();
         let of_git = git_config(
             &self.fakes.at(""),
-            &self.fakes.install.app,
+            &self.fakes.app,
             git_limits(),
             "052",
             config.database_url.clone(),

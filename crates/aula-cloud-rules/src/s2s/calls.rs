@@ -1,6 +1,6 @@
 //! The calls with a JSON answer, and the one that gives a file.
 
-use crate::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId, Squashed};
+use crate::git::{CodeChanges, Commit, CommitId, Entry, RepositoryId};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -35,8 +35,8 @@ calls! {
     Log: "/log" => Vec<Commit>,
     OneCommit: "/commit" => Option<Commit>,
     BaseOf: "/base" => Option<CommitId>,
-    SquashedBy: "/squashed" => Vec<Squashed>,
-    VersionCommits: "/version-commits" => Vec<Squashed>,
+    SquashedBy: "/squashed" => NewestCommits,
+    VersionCommits: "/version-commits" => NewestCommits,
     BranchOf: "/branch-of" => Option<String>,
     Tree: "/tree" => Option<Vec<Entry>>,
     Paths: "/paths" => Option<Vec<String>>,
@@ -79,23 +79,35 @@ pub struct BaseOf {
     pub commit: CommitId,
 }
 
-/// The commits that a publish of `commit` puts in its version, oldest first.
+/// The commits that a publish of `commit` puts in its version.
 #[derive(Serialize, Deserialize, TS)]
 pub struct SquashedBy {
     /// The repository.
     pub repository: RepositoryId,
     /// The commit.
     pub commit: CommitId,
+    /// The most commits of the answer.
+    pub most: usize,
 }
 
-/// The commits that the version with the commit `commit` of `main` squashed, oldest first. Empty when the commit is no
-/// version.
+/// The commits that the version with the commit `commit` of `main` squashed. None when the commit is no version.
 #[derive(Serialize, Deserialize, TS)]
 pub struct VersionCommits {
     /// The repository.
     pub repository: RepositoryId,
     /// The commit of `main`.
     pub commit: CommitId,
+    /// The most commits of the answer.
+    pub most: usize,
+}
+
+/// The commits of a version, or of the next one.
+#[derive(Default, Serialize, Deserialize, TS)]
+pub struct NewestCommits {
+    /// The newest ones, newest first.
+    pub commits: Vec<Commit>,
+    /// The number of all of them.
+    pub count: usize,
 }
 
 /// The branch of `commit`: `main` for a version, the draft of the version that squashed it, or else the first branch

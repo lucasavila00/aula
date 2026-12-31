@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, FileTimes};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -11,17 +11,98 @@ use std::time::{Duration, Instant, SystemTime};
 use aula_contract::{FILES, Finding, PLAYS, PlayFile};
 use cached_dag::{Disk, Folder, FolderLimit, clean};
 use serde_json::json;
+use ssri::Integrity;
 use tempfile::TempDir;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 use url::Url;
 
-use super::{Event, Site, client, download};
+use super::registry::download;
+use super::{Commit, Event, Report, Site, Work, build, client};
 use crate::test_support::{
     self as support, BUILT, SOON, Server, Shared, processes, serve, tarball, until, version,
     video_theme,
 };
+
+impl Server {
+    /// Gives the program of `version` to the registry, in its package. `wrong` changes the archive after its
+    /// integrity.
+    fn publish_program(&self, version: &str, program: &[u8], wrong: bool) {
+        let name = "@beff/aula-cli-linux-x64";
+        let path = format!("{name}/-/aula-cli-linux-x64-{version}.tgz");
+        let mut files = vec![("package/aula".to_owned(), program.to_owned())];
+        for file in fs::read_dir(support::aula().with_file_name("typescript")).unwrap() {
+            let path = file.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            files.push((format!("package/typescript/{name}"), fs::read(&path).unwrap()));
+        }
+        let files: Vec<(&str, &[u8])> =
+            files.iter().map(|(path, bytes)| (&**path, &**bytes)).collect();
+        let mut archive = tarball(&files);
+        let dist = json!({
+            "tarball": format!("https://registry.npmjs.org/{path}"),
+            "integrity": Integrity::from(&archive).to_string(),
+        });
+        if wrong {
+            archive.push(0);
+        }
+        let about = json!({ "name": name, "version": version, "dist": dist }).to_string();
+        let mut files = self.shared.files.lock().unwrap();
+        files.insert(format!("/registry/{name}/{version}"), about.into_bytes());
+        files.insert(format!("/registry/{path}"), archive);
+    }
+
+    /// Builds the commit `id` in the work folder `work`.
+    async fn build(&self, commit: &(PathBuf, String), work: &str) -> Report {
+        self.build_with(commit, work, |_| ()).await
+    }
+
+    /// Builds the commit `id` in the work folder `work`. `happens` gets its steps and its lines.
+    async fn build_with(
+        &self,
+        (repository, id): &(PathBuf, String),
+        work: &str,
+        happens: impl FnMut(Event<'_>) + Send,
+    ) -> Report {
+        let work = tempfile::Builder::new().prefix(work).rand_bytes(0).tempdir_in(self.at(""));
+        let work = Work::new(work.unwrap()).unwrap();
+        let mut git = Command::new("git");
+        git.arg("--git-dir").arg(repository);
+        let speech = Some(self.app.clone());
+        let commit = Commit { git, id, subject: "a commit", speech };
+        build(&self.install, commit, &work, happens).await
+    }
+
+    /// The packages that the builds asked of the registry since the last call, in the order of their names.
+    fn asked_packages(&self) -> Vec<String> {
+        let mut requests = self.shared.requests.lock().unwrap();
+        let mut packages: Vec<_> = requests
+            .extract_if(.., |request| request.contains("/registry/"))
+            .map(|request| {
+                let path = request.strip_prefix("GET /registry/").unwrap();
+                path.split("/-/").next().unwrap().to_owned()
+            })
+            .collect();
+        packages.sort();
+        packages
+    }
+
+    /// The requests for a sentence, in the order of their texts.
+    fn spoken(&self) -> Vec<String> {
+        let requests = self.shared.requests.lock().unwrap();
+        let mut spoken: Vec<_> =
+            requests.iter().filter(|request| request.contains("/speech")).cloned().collect();
+        spoken.sort();
+        spoken
+    }
+
+    /// The errors of the build of `files`.
+    async fn errors(&self) -> String {
+        let report = self.build(&self.commit(|_| ()), "work").await;
+        report.result.expect_err("the build fails").to_string()
+    }
+}
 
 /// The bytes of each file below `folder`.
 fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {

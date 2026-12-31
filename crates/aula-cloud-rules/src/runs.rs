@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// The state of a run (ADR 39): `queued` (it waits for a place to run) and `running` are not ended;
-/// `passed`, `failed`, `refused` and `stopped` are ended.
+/// `passed`, `failed` and `stopped` are ended.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum RunState {
@@ -42,16 +42,4 @@ pub enum SpeechResult {
     Cached,
     /// It got none: the answer was an error.
     Failed,
-}
-
-impl SpeechResult {
-    /// Its text in the column `result` of `speech_calls`.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::New => "new",
-            Self::Cached => "cached",
-            Self::Failed => "failed",
-        }
-    }
 }

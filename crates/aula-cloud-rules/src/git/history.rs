@@ -1,37 +1,12 @@
-//! The commits, and the versions that they publish.
+//! The commits.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::CommitId;
 
-/// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct Version {
-    /// 1 is the first.
-    pub number: usize,
-    /// The commit of `main`.
-    pub commit: CommitId,
-    /// The time of that commit, in Unix seconds.
-    pub time: i64,
-    /// The title.
-    pub title: String,
-    /// The draft that it published.
-    pub draft: String,
-    /// The head of that draft.
-    pub source: CommitId,
-    /// The commit of `main` before it.
-    pub base: Option<CommitId>,
-    /// The person who published it.
-    pub published_by: String,
-    /// The version of aula that built it.
-    pub aula: String,
-    /// The commits of the draft that it has, oldest first.
-    pub squashed: Vec<Squashed>,
-}
-
 /// A commit of a draft: its id and the first line of its message.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Squashed {
     pub commit: CommitId,
@@ -67,12 +42,15 @@ pub struct Commit {
 }
 
 impl Commit {
-    /// The email of the person who made it part of the project: who published it when it is one of `versions`, else who
-    /// pushed it. Each is checked. `versions` are all those of the repository. The author of a commit is a text that
-    /// nobody checks: do not show it.
-    pub fn person<'a>(&'a self, versions: &'a [Version]) -> &'a str {
-        let version = versions.iter().find(|version| version.commit == self.id);
-        version.map_or(&self.committer.email, |version| &version.published_by)
+    /// The email of the person who made it part of the project: who published it when it is the commit of one of
+    /// `versions`, else who pushed it. Each is checked. `versions` has the commit and the publisher of each version of the
+    /// repository. The author of a commit is a text that nobody checks: do not show it.
+    pub fn person<'a>(
+        &'a self,
+        versions: impl IntoIterator<Item = (&'a CommitId, &'a str)>,
+    ) -> &'a str {
+        let version = versions.into_iter().find(|(commit, _)| **commit == self.id);
+        version.map_or(&self.committer.email, |(_, publisher)| publisher)
     }
 
     /// The first line of its message, and the other lines.

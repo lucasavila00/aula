@@ -40,7 +40,7 @@ use crate::config::Config;
 use crate::orgs::tests::{CARL, MARIA};
 use crate::server::{Server, router};
 use crate::web_app::WebApp;
-use aula_cloud_git_build::test_support::{SOON, until};
+use aula_cloud_git_build::test_support::{self as support, SOON, until};
 use aula_cloud_store::test_support::bucket::{TestBucket, place};
 use aula_cloud_store::test_support::database::Databases;
 
@@ -333,7 +333,7 @@ impl Install {
     /// Publishes a draft in git, and writes the row of the version, with no build: the commit of `main`.
     async fn publishes(&self, project: &RepositoryId, publish: &Publish<'_>) -> String {
         let project = ProjectId::of(project.clone());
-        self.git_build.git.publish(&project, publish).await.unwrap().unwrap();
+        support::publish(&self.git_build, &project, publish).await;
         let bare = self.git_build.config.repositories().join(format!("{}.git", project.key()));
         let main = self.git(&["--git-dir", bare.to_str().unwrap(), "rev-parse", "main"]);
         sqlx::query(
@@ -941,6 +941,20 @@ async fn a_project_with_a_version_and_a_draft() {
     assert_eq!(shown(&props), json!([[first], [of_first]]));
     let props = install.page("/acme/projects/finance/history/1").await.1;
     assert_eq!(shown(&props), json!([[first], [of_first]]));
+
+    // A draft with more commits than the page shows: the newest 30, newest first, and the number of all of them.
+    for number in 0..29 {
+        let text = format!("commit {number}\n\nMore text.");
+        install.git(&["commit", "--quiet", "--allow-empty", "--message", &text]);
+    }
+    let last = install.commit("ana/more-bonds", "the last one").await;
+    let all = install.git(&["rev-list", &last, "--max-count=30"]);
+    let props = install.page("/acme/projects/finance/drafts/ana/more-bonds").await.1;
+    let commits = props["commits"].as_array().unwrap();
+    assert_eq!(json!(all.lines().collect::<Vec<_>>()), shown(&props)[0]);
+    assert_eq!((commits.len(), &props["commitCount"]), (30, &json!(32)));
+    let of = |at: usize| json!([commits[at]["subject"], commits[at]["author"]]);
+    assert_eq!((of(0), of(1)), (json!(["the last one", ANA]), json!(["commit 28", ANA])));
 }
 
 /// A sentence whose words after `same` changed.

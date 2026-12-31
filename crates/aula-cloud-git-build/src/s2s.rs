@@ -49,11 +49,11 @@ pub fn router(server: &Arc<GitBuild>) -> io::Result<Router> {
         .merge(on(|server, BaseOf { repository, commit }| async move {
             server.git.base(&id(repository), &commit).await
         }))
-        .merge(on(|server, SquashedBy { repository, commit }| async move {
-            server.git.squashed(&id(repository), &commit).await
+        .merge(on(|server, SquashedBy { repository, commit, most }| async move {
+            server.git.squashed(&id(repository), &commit, most).await
         }))
-        .merge(on(|server, VersionCommits { repository, commit }| async move {
-            server.git.version_commits(&id(repository), &commit).await
+        .merge(on(|server, VersionCommits { repository, commit, most }| async move {
+            server.git.version_commits(&id(repository), &commit, most).await
         }))
         .merge(on(|server, BranchOf { repository, commit }| async move {
             server.git.branch_of(&id(repository), &commit).await

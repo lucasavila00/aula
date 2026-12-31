@@ -10,7 +10,7 @@ use std::{fs, io};
 
 use aula_cloud_rules::drafts::{is_behind, is_draft};
 use aula_cloud_rules::git::{
-    CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed, Version,
+    CodeEntryKind, Commit, CommitId, Entry, RepositoryId, Signature, Squashed,
 };
 use gix::object::Kind;
 use gix::object::tree::EntryKind;
@@ -292,6 +292,31 @@ fn signature(signature: &gix::actor::SignatureRef<'_>) -> Signature {
         email: signature.email.to_string(),
         time: signature.seconds(),
     }
+}
+
+/// A published version: a commit of `main`, from its message (`docs/contracts/git.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Version {
+    /// 1 is the first.
+    pub number: usize,
+    /// The commit of `main`.
+    pub commit: CommitId,
+    /// The time of that commit, in Unix seconds.
+    pub time: i64,
+    /// The title.
+    pub title: String,
+    /// The draft that it published.
+    pub draft: String,
+    /// The head of that draft.
+    pub source: CommitId,
+    /// The commit of `main` before it.
+    pub base: Option<CommitId>,
+    /// The person who published it.
+    pub published_by: String,
+    /// The version of aula that built it.
+    pub aula: String,
+    /// The commits of the draft that it has, oldest first.
+    pub squashed: Vec<Squashed>,
 }
 
 /// The version of a commit of `main`, with the number 0, or `None` when its message is not that of a version.

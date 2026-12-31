@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_rules::git::Version;
+use aula_cloud_git::Version;
 use aula_cloud_rules::publish::{PublishFacts, not_publishable};
 use aula_cloud_rules::s2s::Publish;
 use aula_cloud_rules::sites::SiteFile;

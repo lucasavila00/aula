@@ -11,7 +11,9 @@ use aula_cloud_rules::DraftState;
 use aula_cloud_rules::drafts::{FirstBuild, first_build, is_behind, is_draft};
 use aula_cloud_rules::git::{Commit, CommitId, Squashed};
 use aula_cloud_rules::publish::{NotPublishable, PublishFacts, not_publishable};
-use aula_cloud_rules::s2s::{BranchOf, Call, Log, OneCommit, SquashedBy, VersionCommits};
+use aula_cloud_rules::s2s::{
+    BranchOf, Call, Log, NewestCommits, OneCommit, SquashedBy, VersionCommits,
+};
 use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::iso;
 use aula_cloud_store::projects::Project;
@@ -34,7 +36,7 @@ use crate::revisions::ready;
 use crate::server::Server;
 
 /// The most commits of the page of a draft or of a version.
-const COMMITS: usize = 30;
+pub const COMMITS: usize = 30;
 /// What a person reads on the page of the changes of a video whose build did not pass.
 pub const NO_CHANGES: &str = "the changes show when the videos are ready";
 /// The most commits that the page of the commits of a branch shows at a time.
@@ -274,11 +276,11 @@ pub async fn draft_page(
     let repository = id.repository().clone();
     let squashed = match version {
         Some((_, main)) => {
-            let call = VersionCommits { repository, commit: main.clone() };
+            let call = VersionCommits { repository, commit: main.clone(), most: COMMITS };
             view.squashed(&project, &now.versions, call).await?
         }
         None => {
-            let call = SquashedBy { repository, commit: head.clone() };
+            let call = SquashedBy { repository, commit: head.clone(), most: COMMITS };
             view.squashed(&project, &now.versions, call).await?
         }
     };
@@ -457,37 +459,24 @@ impl View {
         &self,
         project: &Project,
         versions: &[VersionRow],
-        call: impl Call<Answer = Vec<Squashed>>,
+        call: impl Call<Answer = NewestCommits>,
     ) -> Result<SquashedCommits, Failure> {
         if !self.member.person.code_mode {
             return Ok(SquashedCommits::default());
         }
-        let git = &self.server.git;
-        let squashed = git.call(call).await?;
-        let mut commits = Vec::new();
-        for squashed in squashed.iter().rev().take(COMMITS) {
-            let repository = project.id.repository().clone();
-            let commit = squashed.commit.clone();
-            commits.extend(git.call(OneCommit { repository, commit }).await?);
-        }
+        let NewestCommits { commits, count } = self.server.git.call(call).await?;
         let (commits, runs) = with_builds(&self.server, project, versions, &commits).await?;
-        Ok(SquashedCommits { commits, runs, count: squashed.len() })
+        Ok(SquashedCommits { commits, runs, count })
     }
-}
-
-/// The email of the person who made `commit` part of the project: who published it when it is one of `versions`, else who
-/// pushed it. The author of a commit is a text that nobody checks: do not show it.
-fn person_of<'a>(commit: &'a Commit, versions: &'a [VersionRow]) -> &'a str {
-    let version = versions.iter().find(|version| version.commit == commit.id);
-    version.map_or(&commit.committer.email, |version| &version.published_by)
 }
 
 fn row_of(commit: &Commit, versions: &[VersionRow], check: Option<Check>) -> CommitRow {
     let (subject, _) = commit.subject_and_body();
+    let versions = versions.iter().map(|one| (&one.commit, &*one.published_by));
     CommitRow {
         hash: commit.id.to_string(),
         subject,
-        author: person_of(commit, versions).to_owned(),
+        author: commit.person(versions).to_owned(),
         time: iso_time(commit.author.time),
         check,
     }

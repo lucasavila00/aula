@@ -1,6 +1,45 @@
 # aula-cloud-client
 
-The web app and the MCP card of aula-cloud. It is private: `pnpm build:cloud-images` puts its build in the Docker image of [the frontend server](../../crates/aula-cloud-bff/README.md).
+## What it is
+
+The web app of aula-cloud: the React pages that a person sees in the browser, and the card that the tool `show` puts in a chat. It is a frontend of one server, as that of Gitea is.
+
+It knows all the words of aula-cloud. It is private: `pnpm build:cloud-images` puts its build in the Docker image of [the frontend server](../../crates/aula-cloud-bff/README.md).
+
+## What it refuses
+
+- **A decision.** The button **Publish** needs to know if a draft can be published. This looks right here, but the server decides, and the page shows its answer.
+- **A part that the player also shows**, for example the error screen: it is in `aula-ui`.
+- **A part that any web app needs**, for example a link or the call of an action: it is in `aula-inertia`.
+- **A type of the data of a page that is written by hand.** The Rust types of the server give it.
+
+It draws no video, so it has no engine: it shows the player in a frame.
+
+## What it exports
+
+What it gives to the server is its build:
+
+| File | Who uses it |
+| --- | --- |
+| `dist/app/` | The server sends it to a browser, at `/app/…` |
+| `dist/card.html` | The server gives it to a chat, as the view of the tool `show` |
+| `dist/licenses/` | The licenses of the packages in the two, for the image |
+| `./documents`, two functions | `pnpm build:cloud-images` writes the HTML documents of the server with them |
+
+The other entries of `exports` are for the stories of `aula-storybook` and for the browser tests: `.` has the pages, `./contract` the types of their data, and each other entry one part of a page. No product code imports them.
+
+## What it does not do
+
+| Work | Who does it |
+| --- | --- |
+| Make the data of a page, and check who asks | [`aula-cloud-bff`](../../crates/aula-cloud-bff/README.md) |
+| Declare the pages, the actions and their types | [`aula-cloud-contract`](../../crates/aula-cloud-contract/README.md) |
+| Follow a link, send an action and refuse wrong data | [`aula-inertia`](../aula-inertia/README.md) |
+| The stylesheet, the palette and the error screen | [`aula-ui`](../aula-ui/README.md) |
+| Play a video | The player of the version of aula that made it |
+| The messages between a page and a player | [`aula-contract`](../aula-contract/README.md) |
+
+## The files
 
 | File                                                                    | Does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

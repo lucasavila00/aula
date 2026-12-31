@@ -34,19 +34,6 @@ pub enum CodeEntryKind {
     Gitlink,
 }
 
-impl CodeEntryKind {
-    /// Its mode, as git writes it.
-    pub fn mode(self) -> &'static str {
-        match self {
-            Self::Tree => "40000",
-            Self::Blob => "100644",
-            Self::Exec => "100755",
-            Self::Symlink => "120000",
-            Self::Gitlink => "160000",
-        }
-    }
-}
-
 /// The changes of the files between two commits. The git + build server makes them, and a page shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 pub struct CodeChanges {

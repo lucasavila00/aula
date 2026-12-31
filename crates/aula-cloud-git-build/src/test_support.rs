@@ -11,6 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use aula_cloud_git::Publish;
+use aula_cloud_store::projects::ProjectId;
 use aula_contract::{
     MaxMemoryGigabytes, NarrationLanguage, SPEECH_COST, ServerVoices, SpeechRequest,
 };
@@ -28,7 +30,8 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use url::Url;
 
-use crate::runner::{Commit, Event, Install, Report, Work, build, client};
+use crate::GitBuild;
+use crate::runner::{Install, client};
 
 /// The files of a server by their paths, and the requests that it got.
 #[derive(Default)]
@@ -51,10 +54,10 @@ pub struct Shared {
 /// An install, its project and its servers.
 pub struct Server {
     temp: TempDir,
-    /// The install.
-    pub install: Install,
-    /// The URL of the speech server.
-    pub speech: Url,
+    /// The install of the build runner.
+    pub(crate) install: Install,
+    /// The origin of its servers: npm, the CDN files and the speech.
+    pub app: Url,
     /// What its servers give and got.
     pub shared: Arc<Shared>,
     /// The files of the commit.
@@ -190,7 +193,7 @@ pub fn video_theme(head: &str) -> String {
 }
 
 /// A `.tar.gz` file with `files`. A path can be a wrong one.
-pub fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
+pub(crate) fn tarball(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut tar = Builder::new(GzEncoder::new(Vec::new(), Compression::none()));
     for (path, bytes) in files {
         let mut header = Header::new_gnu();
@@ -208,23 +211,23 @@ impl Server {
     pub async fn start() -> Self {
         tokio::task::spawn_blocking(assets).await.unwrap();
         let shared = Arc::new(Shared { voices: Mutex::new(Some(voices())), ..Shared::default() });
-        let app = serve(Arc::clone(&shared)).await;
+        let origin = serve(Arc::clone(&shared)).await;
         let temp = TempDir::new().unwrap();
         let programs = temp.path().join("programs");
         fs::create_dir(&programs).unwrap();
-        let url = |path: &str| format!("{app}{path}").parse().unwrap();
+        let url = |path: &str| format!("{origin}{path}").parse().unwrap();
+        let app: Url = url("/");
         let install = Install {
             http: client().build().unwrap(),
             registry: url("/registry/"),
             programs,
-            app: url("/"),
+            app: app.clone(),
             cache: temp.path().join("cache"),
             language: NarrationLanguage::En,
             max_memory: MaxMemoryGigabytes::try_from(4.0).unwrap(),
             speech_requests_at_once: 8.try_into().unwrap(),
         };
-        let mut server =
-            Self { temp, install, speech: url("/"), shared, files: project(Some(&app)) };
+        let mut server = Self { temp, install, app, shared, files: project(Some(&origin)) };
         let program = json!({ "version": version() });
         server.package("@beff/aula-cli", &program);
         server
@@ -235,33 +238,6 @@ impl Server {
         keep_program(&self.install.programs);
     }
 
-    /// Gives the program of `version` to the registry, in its package. `wrong` changes the archive after its
-    /// integrity.
-    pub fn publish_program(&self, version: &str, program: &[u8], wrong: bool) {
-        let name = "@beff/aula-cli-linux-x64";
-        let path = format!("{name}/-/aula-cli-linux-x64-{version}.tgz");
-        let mut files = vec![("package/aula".to_owned(), program.to_owned())];
-        for file in fs::read_dir(aula().with_file_name("typescript")).unwrap() {
-            let path = file.unwrap().path();
-            let name = path.file_name().unwrap().to_str().unwrap();
-            files.push((format!("package/typescript/{name}"), fs::read(&path).unwrap()));
-        }
-        let files: Vec<(&str, &[u8])> =
-            files.iter().map(|(path, bytes)| (&**path, &**bytes)).collect();
-        let mut archive = tarball(&files);
-        let dist = json!({
-            "tarball": format!("https://registry.npmjs.org/{path}"),
-            "integrity": Integrity::from(&archive).to_string(),
-        });
-        if wrong {
-            archive.push(0);
-        }
-        let about = json!({ "name": name, "version": version, "dist": dist }).to_string();
-        let mut files = self.shared.files.lock().unwrap();
-        files.insert(format!("/registry/{name}/{version}"), about.into_bytes());
-        files.insert(format!("/registry/{path}"), archive);
-    }
-
     /// Makes `name` the one package of the project, with `package` as its package.json.
     pub fn package(&mut self, name: &str, package: &Value) {
         let archive = tarball(&[("package/package.json", package.to_string().as_bytes())]);
@@ -270,7 +246,7 @@ impl Server {
 
     /// Makes `names` the packages of the project, each one with the tarball `archive`. `change` changes their entries in
     /// package-lock.json.
-    pub fn lock(&mut self, names: &[&str], archive: &[u8], change: impl Fn(&mut Value)) {
+    pub(crate) fn lock(&mut self, names: &[&str], archive: &[u8], change: impl Fn(&mut Value)) {
         let dependencies: BTreeMap<_, _> = names.iter().map(|name| (*name, "1.0.0")).collect();
         let dependencies = json!({ "dependencies": dependencies });
         let mut packages = BTreeMap::from([(String::new(), dependencies.clone())]);
@@ -312,56 +288,11 @@ impl Server {
         git(&["commit", "--quiet", "--message", "One"]);
         (folder.join(".git"), git(&["rev-parse", "HEAD"]))
     }
+}
 
-    /// Builds the commit `id` in the work folder `work`.
-    pub async fn build(&self, commit: &(PathBuf, String), work: &str) -> Report {
-        self.build_with(commit, work, |_| ()).await
-    }
-
-    /// Builds the commit `id` in the work folder `work`. `happens` gets its steps and its lines.
-    pub async fn build_with(
-        &self,
-        (repository, id): &(PathBuf, String),
-        work: &str,
-        happens: impl FnMut(Event<'_>) + Send,
-    ) -> Report {
-        let work = tempfile::Builder::new().prefix(work).rand_bytes(0).tempdir_in(&self.temp);
-        let work = Work::new(work.unwrap()).unwrap();
-        let mut git = Command::new("git");
-        git.arg("--git-dir").arg(repository);
-        let speech = Some(self.speech.clone());
-        let commit = Commit { git, id, subject: "a commit", speech };
-        build(&self.install, commit, &work, happens).await
-    }
-
-    /// The packages that the builds asked of the registry since the last call, in the order of their names.
-    pub fn asked_packages(&self) -> Vec<String> {
-        let mut requests = self.shared.requests.lock().unwrap();
-        let mut packages: Vec<_> = requests
-            .extract_if(.., |request| request.contains("/registry/"))
-            .map(|request| {
-                let path = request.strip_prefix("GET /registry/").unwrap();
-                path.split("/-/").next().unwrap().to_owned()
-            })
-            .collect();
-        packages.sort();
-        packages
-    }
-
-    /// The requests for a sentence, in the order of their texts.
-    pub fn spoken(&self) -> Vec<String> {
-        let requests = self.shared.requests.lock().unwrap();
-        let mut spoken: Vec<_> =
-            requests.iter().filter(|request| request.contains("/speech")).cloned().collect();
-        spoken.sort();
-        spoken
-    }
-
-    /// The errors of the build of `files`.
-    pub async fn errors(&self) -> String {
-        let report = self.build(&self.commit(|_| ()), "work").await;
-        report.result.expect_err("the build fails").to_string()
-    }
+/// Publishes a draft only in git. A person publishes with a call, which also asks for a build that passed and writes the rows.
+pub async fn publish(server: &GitBuild, project: &ProjectId, publish: &Publish<'_>) {
+    server.git.publish(project, publish).await.unwrap().unwrap();
 }
 
 /// The processes that run in the folder `folder`, or in one of its folders.

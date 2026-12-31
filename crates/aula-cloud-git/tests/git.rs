@@ -13,8 +13,10 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use aula_cloud_git::{FileLimit, GitHttp, Head, Host, Person, Publish, Push, Repositories};
-use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId, Version};
+use aula_cloud_git::{
+    FileLimit, GitHttp, Head, Host, Person, Publish, Push, Repositories, Version,
+};
+use aula_cloud_rules::git::{CodeEntryKind, CommitId, FileDiff, FileStatus, RepositoryId};
 use axum::extract::Request;
 use axum::{Router, routing};
 use libtest_mimic::{Arguments, Trial};
@@ -1439,12 +1441,12 @@ fn the_pages_read_a_repository() {
 
         let entries = |id: &str| -> Vec<_> {
             let tree = repository.tree(id).unwrap().unwrap();
-            tree.into_iter().map(|entry| (entry.name, entry.kind.mode(), entry.kind)).collect()
+            tree.into_iter().map(|entry| (entry.name, entry.kind)).collect()
         };
         let root = [
-            ("a.txt".to_owned(), "100644", CodeEntryKind::Blob),
-            ("link".to_owned(), "120000", CodeEntryKind::Symlink),
-            ("videos".to_owned(), "40000", CodeEntryKind::Tree),
+            ("a.txt".to_owned(), CodeEntryKind::Blob),
+            ("link".to_owned(), CodeEntryKind::Symlink),
+            ("videos".to_owned(), CodeEntryKind::Tree),
         ];
         assert_eq!(entries(&commit.tree), root);
         assert_eq!(entries(&first), root);

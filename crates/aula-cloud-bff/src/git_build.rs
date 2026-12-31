@@ -1,5 +1,5 @@
 //! The calls to the git + build server (`crates/aula-cloud-git-build`): the reads of git, a new repository, Publish, the
-//! close of a draft, the first build of a commit, and the speech. `aula_cloud_rules::s2s` has their types.
+//! close of a draft, and the speech. `aula_cloud_rules::s2s` has their types.
 //!
 //! Each other action on a build is only its row (`builds.rs`). When the other server does not answer, or has other
 //! calls or another database, a call gives [`Down`]: the pages and the tools say when to try again, and the log has
