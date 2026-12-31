@@ -2,9 +2,9 @@
 
 use aula_contract::ItemKind;
 use aula_diagnostic::Location;
-use aula_timing::narration::sample_at;
+use aula_timing::ChapterText;
+use aula_timing::narration::{Narration, sample_at};
 use aula_timing::timeline::ChapterTimeline;
-use aula_timing::{ChapterText, Narration};
 
 use crate::types::ItemClip;
 
@@ -68,7 +68,7 @@ pub(crate) fn timeline(drawn: Option<&ChapterTimeline>, text: &ChapterText) -> V
         out.push(TimelineEntry {
             kind: ItemKind::Paragraph,
             place: p.place.clone(),
-            seconds: cue.map(|(n, cue)| seconds_at(n, cue.speech_start_frame)),
+            seconds: cue.map(|(n, cue)| seconds_at(n, cue.speech_start)),
             text: String::new(),
             timing: String::new(),
             notes: p.notes.clone(),
@@ -174,7 +174,7 @@ mod tests {
     /// The chapter with `narration`, drawn with a start of each of its `moves` and with no clip.
     fn drawn(narration: Narration, moves: Vec<i64>) -> ChapterTimeline {
         let clock = narration.clock();
-        let samples = narration.end_frame;
+        let samples = narration.end;
         ChapterTimeline {
             clock,
             samples,
@@ -204,7 +204,7 @@ mod tests {
     fn a_say_after_an_emoji_starts_on_its_first_word() {
         let text = chapter(vec![paragraph(&["🙂 𝑥 is here.", "Then it grows."], &[])]);
         let n = one_word_a_second(&text);
-        let start = n.cues[1].speech_start_frame;
+        let start = n.cues[1].speech_start;
         let items = timeline(Some(&drawn(n, vec![])), &text);
         // "Then" is word 4: 4 s after the start of the speech.
         let seconds = C.frame(start + 4000) as f64 / FPS;
@@ -296,10 +296,8 @@ mod tests {
         assert_eq!(says, [expected(0), expected(2)]);
         // A split by word count would give another second: the engine uses character weight.
         let word_count = aula_timing::words(&cue.text).len().max(1) as i64;
-        let by_words = seconds_at(
-            &n,
-            cue.speech_start_frame + 2 * (cue.end_frame - cue.speech_start_frame) / word_count,
-        );
+        let by_words =
+            seconds_at(&n, cue.speech_start + 2 * (cue.end - cue.speech_start) / word_count);
         assert!((says[1] - by_words).abs() > 1e-6, "engine weight must win");
     }
 }

@@ -97,10 +97,9 @@ use crate::facts::StageFacts;
 use crate::timeline::{delayed, wait_sample};
 use aula_timing::narration::{Cue, Narration, sample_at};
 use aula_timing::pace::Pace;
-use aula_timing::text::{
-    ChapterText, Embed, EmbedKind, Move, ParagraphText, Say, SayPart, has_inline_form,
+use aula_timing::{
+    ChapterText, Clock, Embed, EmbedKind, FPS, Move, ParagraphText, Say, SayPart, has_inline_form,
 };
-use aula_timing::{Clock, FPS};
 
 /// The least seconds of one part of a move: below it, the narration waits.
 pub const MIN_PART: f64 = 0.5;
@@ -589,7 +588,7 @@ impl Chapter {
             problems: vec![],
             pass: Pass::Render,
             written: ChapterText::default(),
-            narration: Narration { sample_rate: 1.0, end_frame: 0, cues: vec![] },
+            narration: Narration { sample_rate: 1.0, end: 0, cues: vec![] },
             moves: 0,
             moving: None,
             say_frames: 0,
@@ -611,7 +610,7 @@ impl Chapter {
     /// `play` and `wait` run back to back from t = 0, at 60 frames a second, on frames of colour
     /// `background`.
     pub fn scene(background: Color, sink: Option<Box<dyn FrameSink>>) -> Chapter {
-        let narration = Narration { sample_rate: 1.0, end_frame: 0, cues: vec![] };
+        let narration = Narration { sample_rate: 1.0, end: 0, cues: vec![] };
         Chapter::new(&narration, 0, 1, background, Options { lint: false }, sink)
     }
 
@@ -630,7 +629,7 @@ impl Chapter {
             narration: narration.clone(),
             cues: narration.cues.clone(),
             clock,
-            chapter_frames: clock.frame(narration.end_frame),
+            chapter_frames: clock.frame(narration.end),
             lint: options.lint,
             sink,
             ..Chapter::blank(chapter, chapter_count, background)
@@ -767,7 +766,7 @@ impl Chapter {
             ),
             Some((_, Some(ambient_motion))) => self.ambient_motion = ambient_motion,
         }
-        let text = aula_timing::text::written(&heading);
+        let text = aula_timing::written(&heading);
         if text.trim().is_empty() {
             self.problem(
                 "empty-heading",
@@ -840,7 +839,7 @@ impl Chapter {
                 .at(self.place.clone()));
             };
             // The first say starts on the first word of the speech: its move can lead it.
-            let at = self.frame_of(item.speech_start_frame) + self.delay - self.lead;
+            let at = self.frame_of(item.speech_start) + self.delay - self.lead;
             self.wait_frames(at - self.frame);
         }
         Ok(())
@@ -856,7 +855,7 @@ impl Chapter {
     pub fn say_parts(&mut self, place: &Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         self.end_move()?;
         let place = self.here(place);
-        let written = aula_timing::text::written(&parts);
+        let written = aula_timing::written(&parts);
         let text = written.as_str();
         if text.trim().is_empty() {
             self.problem(
@@ -1661,7 +1660,7 @@ impl Chapter {
                 let Some(cue) = self.cues.get(i + 1) else { return TimedParagraph::default() };
                 TimedParagraph {
                     spoken_words: cue.spoken,
-                    seconds: self.clock.seconds(cue.end_frame - cue.speech_start_frame),
+                    seconds: self.clock.seconds(cue.end - cue.speech_start),
                     word_times: !cue.words.is_empty(),
                     says: (0..=p.says.len())
                         .map(|k| self.clock.seconds(sample_at(cue, p.first_word(k))))
@@ -1732,7 +1731,7 @@ impl Chapter {
             return Some((0.0, 0.0));
         }
         let cue = self.cues.first()?;
-        Some((self.seconds(cue.speech_start_frame), self.seconds(cue.end_frame)))
+        Some((self.seconds(cue.speech_start), self.seconds(cue.end)))
     }
 
     /// Adds `mobs` to the stage, in screen space: they stay at their place on the screen, and the
@@ -1823,7 +1822,7 @@ impl Chapter {
                 let full = self.chapter_frames - self.fade_frames();
                 if self.frame > full + self.delay {
                     let late = self.frame - full - self.delay;
-                    self.narration_waits(self.narration.end_frame, late);
+                    self.narration_waits(self.narration.end, late);
                 }
                 self.wait_frames(self.chapter_frames + self.delay - self.frame);
                 self.pace = self.measure_pace();

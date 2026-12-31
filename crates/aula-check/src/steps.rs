@@ -4,8 +4,9 @@
 use aula_diagnostic::Diagnostic;
 use aula_narration::cue::CueTime;
 use aula_narration::script::{Cue, VideoText, narration};
+use aula_timing::SAMPLE_RATE;
+use aula_timing::narration::Narration;
 use aula_timing::timeline::ChapterTimeline;
-use aula_timing::{Narration, SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;

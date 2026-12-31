@@ -4,9 +4,9 @@ use aula_diagnostic::{Diagnostic, Location, Severity};
 use aula_narration::script::Cue;
 use aula_narration::unclear::UnclearKind;
 use aula_script::narration::Kind;
-use aula_timing::text::{Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
+use aula_timing::narration::Narration;
 use aula_timing::timeline::{ChapterTimeline, Clip};
-use aula_timing::{ChapterText, Clock, Narration};
+use aula_timing::{ChapterText, Clock, Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
 
 use crate::items::TimelineEntry;
 use crate::model::*;
@@ -76,7 +76,7 @@ fn pace() -> Pace {
 }
 
 /// The pace of a chapter, as its drawing gives it.
-fn measured() -> aula_timing::Pace {
+fn measured() -> aula_timing::pace::Pace {
     serde_json::to_value(pace()).and_then(serde_json::from_value).expect("a pace")
 }
 
@@ -393,7 +393,7 @@ fn title_timeline() -> ChapterTimeline {
         clock: Clock { rate: 24_000.0, fps: 60.0 },
         samples: 60_000,
         frames: 150,
-        narration: Narration { sample_rate: 24_000.0, end_frame: 60_000, cues: vec![] },
+        narration: Narration { sample_rate: 24_000.0, end: 60_000, cues: vec![] },
         cues: vec![],
         moves: vec![],
         clips: vec![],
@@ -610,7 +610,7 @@ fn chapter_of(
     name: &str,
     text: ChapterText,
     found: &[Diagnostic],
-    pace: Option<aula_timing::Pace>,
+    pace: Option<aula_timing::pace::Pace>,
 ) -> CheckedChapter {
     CheckedChapter {
         number: 1,

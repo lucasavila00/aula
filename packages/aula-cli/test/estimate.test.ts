@@ -46,7 +46,7 @@ test("the estimated narration pauses after each cue as the narration does", asyn
   const { value: text } = readChapter(project, 1, {});
   if (text == null) throw new Error("the chapter did not read");
   const chapters = [0, 1].map((index) => estimateNarration(tested, project, [text], index).cues);
-  expect(chapters.map((cues) => cues.map((c) => `${String(c.startFrame)}-${String(c.endFrame)} ${c.text}`)))
+  expect(chapters.map((cues) => cues.map((c) => `${String(c.speechStart)}-${String(c.end)} ${c.text}`)))
     .toMatchInlineSnapshot(`
       [
         [
@@ -87,6 +87,6 @@ test("the estimate of a paragraph cue speaks at the rate of its language", async
     const paragraphCue = estimate.cues[1];
     if (paragraphCue == null) throw new Error(`no paragraph cue in ${language}`);
     expect(paragraphCue.text).toBe("A bank owns loans.");
-    expect(paragraphCue.endFrame - paragraphCue.startFrame).toBe(frames);
+    expect(paragraphCue.end - paragraphCue.speechStart).toBe(frames);
   }
 });

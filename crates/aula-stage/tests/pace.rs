@@ -4,9 +4,10 @@
 use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
 use aula_stage::{Chapter, Header, Options};
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
+use aula_timing::pace::Pace;
 use aula_timing::pace::{Paragraph, Stretch};
-use aula_timing::{Narration, Pace};
 
 /// 24 kHz: 400 samples a frame at 60 frames a second.
 const RATE: f64 = 24000.0;
@@ -24,15 +25,14 @@ fn cue(text: &str, spoken: Option<usize>, starts: &[f64], end: f64) -> Cue {
     let words = aula_timing::words(text)
         .into_iter()
         .zip(starts)
-        .map(|(text, &s)| Word { text: text.into(), start_frame: at(s) })
+        .map(|(text, &s)| Word { text: text.into(), start: at(s) })
         .collect();
     Cue {
         sentences: vec![],
         text: text.into(),
         spoken,
-        start_frame: at(starts[0]),
-        speech_start_frame: at(starts[0]),
-        end_frame: at(end),
+        speech_start: at(starts[0]),
+        end: at(end),
         words,
     }
 }
@@ -45,7 +45,7 @@ fn narration(spoken: bool, second: usize) -> Narration {
     let count = |n: usize| spoken.then_some(n);
     Narration {
         sample_rate: RATE,
-        end_frame: at(11.0),
+        end: at(11.0),
         cues: vec![
             cue("A heading.", count(2), &[0.0, 0.5], 1.0),
             cue(
@@ -130,7 +130,7 @@ fn a_wait_in_the_speech_is_a_silence_at_its_move() {
     // Short pauses (0.5 s each): the wait of 1 s, at 4 s for the move of line 9, is the
     // longest silence.
     let mut n = narration(true, 3);
-    n.end_frame = at(7.0);
+    n.end = at(7.0);
     n.cues[0] = cue("A heading.", Some(2), &[0.0, 0.5], 1.5);
     n.cues[2] = cue("The end comes.", Some(3), &[5.5, 5.75, 6.0], 6.5);
     let s = draw(1, &n);

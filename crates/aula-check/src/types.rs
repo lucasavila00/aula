@@ -37,7 +37,7 @@ pub struct ChapterDrawn {
     pub timeline: Option<ChapterTimeline>,
     /// The pace.
     #[ts(type = "Pace | null", optional = nullable)]
-    pub pace: Option<aula_timing::Pace>,
+    pub pace: Option<aula_timing::pace::Pace>,
 }
 
 /// One chapter of a check, as its runs give it.
@@ -56,7 +56,7 @@ pub struct CheckedChapter {
     /// The timeline of its timed run, or none.
     pub timeline: Option<ChapterTimeline>,
     /// The pace of its timed run, or none.
-    pub pace: Option<aula_timing::Pace>,
+    pub pace: Option<aula_timing::pace::Pace>,
     /// What the command asked for of it: the whole chapter when none.
     pub part: Option<ChapterPart>,
 }
@@ -289,8 +289,8 @@ pub struct PaceStretch {
     pub place: Option<Location>,
 }
 
-impl From<&aula_timing::Pace> for Pace {
-    fn from(pace: &aula_timing::Pace) -> Self {
+impl From<&aula_timing::pace::Pace> for Pace {
+    fn from(pace: &aula_timing::pace::Pace) -> Self {
         let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {
             seconds: s.seconds,
             at: s.at,

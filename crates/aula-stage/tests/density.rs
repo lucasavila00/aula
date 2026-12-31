@@ -6,7 +6,7 @@
 use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
 use aula_stage::{Chapter, Header, Options, TimedParagraph};
-use aula_timing::Narration;
+use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
 /// A sentence of `n` words.
@@ -28,14 +28,13 @@ fn drawn(n: usize, spoken: Option<usize>, speech: f64, length: f64) -> Chapter {
         sentences: vec![],
         text: text.into(),
         spoken,
-        start_frame: at(start),
-        speech_start_frame: at(start),
-        end_frame: at(end),
+        speech_start: at(start),
+        end: at(end),
         words: vec![],
     };
     let narration = Narration {
         sample_rate: rate,
-        end_frame: at(length),
+        end: at(length),
         cues: vec![
             cue("A heading.", spoken.map(|_| 2), 0.0, 1.0),
             cue(&text, spoken, 2.0, 2.0 + speech),
@@ -85,28 +84,26 @@ fn held(speech: f64) -> TimedParagraph {
     let words = text
         .split(' ')
         .enumerate()
-        .map(|(i, w)| Word { text: w.into(), start_frame: at(2.0 + speech * i as f64 / 4.0) })
+        .map(|(i, w)| Word { text: w.into(), start: at(2.0 + speech * i as f64 / 4.0) })
         .collect();
     let narration = Narration {
         sample_rate: rate,
-        end_frame: at(2.0 + speech + 1.0),
+        end: at(2.0 + speech + 1.0),
         cues: vec![
             Cue {
                 sentences: vec![],
                 text: "A heading.".into(),
                 spoken: Some(2),
-                start_frame: 0,
-                speech_start_frame: 0,
-                end_frame: at(1.0),
+                speech_start: 0,
+                end: at(1.0),
                 words: vec![],
             },
             Cue {
                 sentences: vec![],
                 text: text.into(),
                 spoken: Some(4),
-                start_frame: at(2.0),
-                speech_start_frame: at(2.0),
-                end_frame: at(2.0 + speech),
+                speech_start: at(2.0),
+                end: at(2.0 + speech),
                 words,
             },
         ],

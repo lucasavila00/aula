@@ -3,8 +3,8 @@
 use aula_caption::{Block, CaptionedVideo};
 use aula_diagnostic as d;
 use aula_mobject::camera_effect::{CameraEffect, Change};
+use aula_timing as t;
 use aula_timing::narration as n;
-use aula_timing::text as t;
 use aula_timing::timeline as tl;
 
 use crate::bindings::aula::engine::types::{
@@ -351,61 +351,53 @@ pub(crate) fn chapter_text(x: ChapterText) -> t::ChapterText {
 pub(crate) fn narration(x: Narration) -> n::Narration {
     n::Narration {
         sample_rate: x.sample_rate,
-        end_frame: x.end_frame.into(),
+        end: x.end.into(),
         cues: x
             .cues
             .into_iter()
             .map(|c| n::Cue {
                 text: c.text,
-                start_frame: c.start_frame.into(),
-                speech_start_frame: c.speech_start_frame.into(),
-                end_frame: c.end_frame.into(),
+                speech_start: c.speech_start.into(),
+                end: c.end.into(),
                 words: c
                     .words
                     .into_iter()
-                    .map(|w| n::Word { text: w.text, start_frame: w.start_frame.into() })
+                    .map(|w| n::Word { text: w.text, start: w.start.into() })
                     .collect(),
                 spoken: c.spoken.map(|n| n as usize),
                 sentences: c
                     .sentences
                     .into_iter()
-                    .map(|s| n::Sentence {
-                        word: s.word as usize,
-                        start_frame: s.start_frame.into(),
-                    })
+                    .map(|s| n::Sentence { word: s.word as usize, start: s.start.into() })
                     .collect(),
             })
             .collect(),
     }
 }
 
-/// The WIT form of a narration (its frames are positive and fit in 32 bits).
+/// The WIT form of a narration (its samples are positive and fit in 32 bits).
 pub(crate) fn narration_record(x: n::Narration) -> Narration {
-    let frame = |f: i64| f as u32;
+    let sample = |sample: i64| sample as u32;
     Narration {
         sample_rate: x.sample_rate,
-        end_frame: frame(x.end_frame),
+        end: sample(x.end),
         cues: x
             .cues
             .into_iter()
             .map(|c| NarrationCue {
                 text: c.text,
-                start_frame: frame(c.start_frame),
-                speech_start_frame: frame(c.speech_start_frame),
-                end_frame: frame(c.end_frame),
+                speech_start: sample(c.speech_start),
+                end: sample(c.end),
                 words: c
                     .words
                     .into_iter()
-                    .map(|w| NarrationWord { text: w.text, start_frame: frame(w.start_frame) })
+                    .map(|w| NarrationWord { text: w.text, start: sample(w.start) })
                     .collect(),
                 spoken: c.spoken.map(|n| n as u32),
                 sentences: c
                     .sentences
                     .into_iter()
-                    .map(|s| NarrationSentence {
-                        word: s.word as u32,
-                        start_frame: frame(s.start_frame),
-                    })
+                    .map(|s| NarrationSentence { word: s.word as u32, start: sample(s.start) })
                     .collect(),
             })
             .collect(),
@@ -414,7 +406,7 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
 
 /// The WIT form of the pace of a chapter or of a video, with its derived numbers.
 pub(crate) fn pace_record(
-    x: &aula_timing::Pace,
+    x: &aula_timing::pace::Pace,
 ) -> crate::bindings::exports::aula::engine::engine::Pace {
     use crate::bindings::exports::aula::engine::engine::{Pace, PaceParagraph, PaceStretch};
     let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {

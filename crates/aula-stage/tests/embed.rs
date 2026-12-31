@@ -60,7 +60,7 @@ fn the_clip_is_a_wait_of_the_narration_before_the_next_say() {
     );
     // 120 frames of clip and the tail (15 frames).
     assert_eq!(s.waits(), vec![(142000, 135 * 400)]);
-    assert_eq!(s.narration().end_frame, 240000 + 135 * 400);
+    assert_eq!(s.narration().end, 240000 + 135 * 400);
     let played = s.played();
     assert_eq!(played.len(), 1);
     assert_eq!((played[0].path.as_str(), played[0].kind), ("clips/a.mp4", EmbedKind::Video));
@@ -74,8 +74,8 @@ fn the_next_say_starts_after_the_tail() {
     let s = render(&|s| s.embed(&here!(), "a clip", "a.mp4", None, clip(1.0)), None);
     let after = s.narration();
     // The words of the second say come later by the clip and the tail.
-    assert_eq!(after.cues[1].words[4].start_frame, 142000 + (60 + 15) * 400);
-    assert_eq!(after.cues[1].words[3].start_frame, 102000);
+    assert_eq!(after.cues[1].words[4].start, 142000 + (60 + 15) * 400);
+    assert_eq!(after.cues[1].words[3].start, 102000);
 }
 
 #[test]
@@ -159,10 +159,8 @@ fn the_clip_plays_before_the_samples_of_the_next_sentence() {
     // The samples of each sentence start 150 ms (3600 samples) before its first word: the margin
     // before its first sound. The clip comes before that margin, not between it and the word.
     let mut n = narration();
-    n.cues[1].sentences = vec![
-        Sentence { word: 0, start_frame: 52000 - 3600 },
-        Sentence { word: 4, start_frame: 142000 - 3600 },
-    ];
+    n.cues[1].sentences =
+        vec![Sentence { word: 0, start: 52000 - 3600 }, Sentence { word: 4, start: 142000 - 3600 }];
     let mut s = Chapter::new(&n, 1, 2, BLACK, Options { lint: true }, None);
     written(&mut s, "A line ends there.", &|s| {
         s.embed(&here!(), "a clip", "a.mp4", None, clip(2.0))
@@ -171,5 +169,5 @@ fn the_clip_plays_before_the_samples_of_the_next_sentence() {
     assert_eq!(s.waits(), vec![(142000 - 3600, 135 * 400)]);
     assert_eq!(s.played()[0].start, 142000 - 3600);
     // The next sentence comes after the clip and the tail, with its margin.
-    assert_eq!(s.narration().cues[1].words[4].start_frame, 142000 + 135 * 400);
+    assert_eq!(s.narration().cues[1].words[4].start, 142000 + 135 * 400);
 }

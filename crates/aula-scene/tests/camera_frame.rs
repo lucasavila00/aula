@@ -14,8 +14,8 @@ use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::{Chapter, Header, Options};
-use aula_timing::Narration;
 use aula_timing::narration::Cue;
+use aula_timing::narration::Narration;
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -26,22 +26,18 @@ macro_rules! here {
 
 /// A chapter of 10 s: a heading cue (2 s) and one paragraph cue with one say.
 fn narration() -> Narration {
-    let cue = |text: &str, start_frame, speech_start_frame, end_frame| Cue {
+    let cue = |text: &str, speech_start, end| Cue {
         sentences: vec![],
         text: text.into(),
         spoken: None,
-        start_frame,
-        speech_start_frame,
-        end_frame,
+        speech_start,
+        end,
         words: vec![],
     };
     Narration {
         sample_rate: 24000.0,
-        end_frame: 240000,
-        cues: vec![
-            cue("A heading.", 0, 2000, 42000),
-            cue("The camera goes close.", 48000, 48000, 238000),
-        ],
+        end: 240000,
+        cues: vec![cue("A heading.", 2000, 42000), cue("The camera goes close.", 48000, 238000)],
     }
 }
 

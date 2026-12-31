@@ -13,8 +13,8 @@ use aula_scene::sample::op;
 use aula_scene::scene::{Scene, ViewKind};
 use aula_scene::{Behind, Recorder, Recording, Sampler};
 use aula_stage::{Chapter, Header, Options};
-use aula_timing::Narration;
 use aula_timing::narration::Cue;
+use aula_timing::narration::Narration;
 
 /// The place of the call: this test file and line.
 macro_rules! here {
@@ -32,18 +32,17 @@ fn chapter(
     mode: &str,
     play: impl FnOnce(&mut Chapter, &Mob) -> Result<(), Diagnostic>,
 ) -> Result<Scene, Diagnostic> {
-    let cue = |text: &str, start_frame, end_frame| Cue {
+    let cue = |text: &str, start, end| Cue {
         sentences: vec![],
         text: text.into(),
         spoken: None,
-        start_frame,
-        speech_start_frame: start_frame,
-        end_frame,
+        speech_start: start,
+        end,
         words: vec![],
     };
     let cues =
         vec![cue("A heading.", 0, 42000), cue("The zoomed display shows it.", 48000, 238000)];
-    let narration = Narration { sample_rate: 24000.0, end_frame: 240000, cues };
+    let narration = Narration { sample_rate: 24000.0, end: 240000, cues };
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
     let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: false }, Some(sink));

@@ -206,7 +206,7 @@ fn set_pauses(lines: &mut [Line], pauses: Pauses) {
 /// speech is the pause less the margins on each side of it, and never less than none. A speech
 /// with no sentence starts (an estimate, a fake narrator) has no margins. After the last cue, the
 /// next speech is of the same narrator: the first cue of the next chapter.
-/// The caller puts the samples of each speech at its `speech_start_frame`. A speech with
+/// The caller puts the samples of each speech at its `speech_start`. A speech with
 /// another number of starts than its words is an error.
 pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<Narration, String> {
     let clock = Clock { rate: sample_rate, fps: aula_timing::FPS };
@@ -223,7 +223,6 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
     for (line, speech) in lines.iter().zip(spoken) {
         let (lead, trail) = margins(speech);
         let speech_start = before.map_or(0, |(end, sound)| end.max(sound - lead));
-        let at = speech_start;
         let end = speech_start + speech.samples;
         let mut words = Vec::new();
         if let Some(starts) = &speech.words {
@@ -241,7 +240,7 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .zip(starts)
                 .map(|(text, start)| Word {
                     text: (*text).to_string(),
-                    start_frame: speech_start + start,
+                    start: speech_start + start,
                 })
                 .collect();
         }
@@ -258,29 +257,28 @@ pub fn narration(lines: &[Line], spoken: &[Spoken], sample_rate: f64) -> Result<
                 .sentences
                 .iter()
                 .zip(starts)
-                .map(|(&word, start)| Sentence { word, start_frame: speech_start + start })
+                .map(|(&word, start)| Sentence { word, start: speech_start + start })
                 .collect(),
             None => line
                 .sentences
                 .first()
-                .map(|&word| Sentence { word, start_frame: speech_start })
+                .map(|&word| Sentence { word, start: speech_start })
                 .into_iter()
                 .collect(),
         };
         cues.push(Cue {
             text: line.text.clone(),
             spoken: speech.spoken,
-            start_frame: at,
-            speech_start_frame: speech_start,
-            end_frame: end,
+            speech_start,
+            end,
             words,
             sentences,
         });
         before = Some((end, end - trail + clock.samples(line.pause)));
         last_lead = lead;
     }
-    let end_frame = before.map_or(0, |(end, sound)| end.max(sound - last_lead));
-    Ok(Narration { sample_rate, end_frame, cues })
+    let end = before.map_or(0, |(end, sound)| end.max(sound - last_lead));
+    Ok(Narration { sample_rate, end, cues })
 }
 
 /// Characters per second of the sound of the aula-voice narrator: its clock (`time`) on the
@@ -348,7 +346,7 @@ pub fn estimate_seconds(chapters: &[Vec<Line>], language: NarrationLanguage) -> 
     };
     let chapter = |lines: &Vec<Line>| {
         let estimate = estimate(lines, language);
-        estimate.end_frame as f64 / ESTIMATE_RATE + lines.iter().map(missing).sum::<f64>()
+        estimate.end as f64 / ESTIMATE_RATE + lines.iter().map(missing).sum::<f64>()
     };
     chapters.iter().map(chapter).sum()
 }
@@ -476,15 +474,14 @@ mod tests {
         );
         // The heading at once: 5 characters at CHARS_PER_SECOND (a heading has the speed of a
         // paragraph), then the pause after a heading (1.5 s). An estimate has no margins.
-        assert_eq!(n.cues[0].start_frame, 0);
-        assert_eq!(n.cues[0].speech_start_frame, 0);
-        assert_eq!(n.cues[0].end_frame, (5.0 / CHARS_PER_SECOND * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].speech_start, 0);
+        assert_eq!(n.cues[0].end, (5.0 / CHARS_PER_SECOND * 100.0f64).round() as i64);
         assert_eq!(
-            n.cues[1].end_frame - n.cues[1].speech_start_frame,
+            n.cues[1].end - n.cues[1].speech_start,
             (7.0 / CHARS_PER_SECOND * 100.0f64).round() as i64
         );
-        assert_eq!(n.cues[1].start_frame, n.cues[0].end_frame + 150);
-        assert_eq!(n.end_frame, n.cues[1].end_frame + 200);
+        assert_eq!(n.cues[1].speech_start, n.cues[0].end + 150);
+        assert_eq!(n.end, n.cues[1].end + 200);
     }
 
     #[test]
@@ -495,7 +492,7 @@ mod tests {
         let n = estimate(&[one], NarrationLanguage::En);
         // 29 characters, and two pauses of 0.75 s.
         let seconds = 29.0 / CHARS_PER_SECOND + 1.5;
-        assert_eq!(n.cues[0].end_frame, (seconds * 100.0f64).round() as i64);
+        assert_eq!(n.cues[0].end, (seconds * 100.0f64).round() as i64);
     }
 
     #[test]
@@ -511,22 +508,21 @@ mod tests {
             },
         ];
         let n = narration(&lines, &spoken, 1000.0).unwrap();
-        let starts: Vec<(i64, i64, i64)> =
-            n.cues.iter().map(|c| (c.start_frame, c.speech_start_frame, c.end_frame)).collect();
+        let starts: Vec<(i64, i64)> = n.cues.iter().map(|c| (c.speech_start, c.end)).collect();
         // Each speech has its two margins (150 and 200 samples at 1000 a second), so the silence
         // after a speech is its pause less 350 samples: 1.5 s after the heading.
-        assert_eq!(starts, [(0, 0, 1000), (2150, 2150, 4150)]);
-        assert_eq!(n.cues[1].words[1].start_frame, 2650);
-        assert_eq!(n.end_frame, 4150 + 1650);
+        assert_eq!(starts, [(0, 1000), (2150, 4150)]);
+        assert_eq!(n.cues[1].words[1].start, 2650);
+        assert_eq!(n.end, 4150 + 1650);
         // A prefix is the start of the whole narration.
         let prefix = narration(&lines, &spoken[..1], 1000.0).unwrap();
         assert_eq!(prefix.cues.len(), 1);
-        assert_eq!(prefix.end_frame, 2150);
+        assert_eq!(prefix.end, 2150);
         // A speech with no sentence starts has no margins: the whole pause is after it.
         let plain: Vec<Spoken> =
             spoken.iter().map(|s| Spoken { sentences: None, ..s.clone() }).collect();
         let n = narration(&lines, &plain, 1000.0).unwrap();
-        assert_eq!((n.cues[1].start_frame, n.end_frame), (2500, 6500));
+        assert_eq!((n.cues[1].speech_start, n.end), (2500, 6500));
     }
 
     #[test]
@@ -542,7 +538,7 @@ mod tests {
             narration(&lines, &[spoken], 1000.0)
         };
         let n = made(4, 2).unwrap();
-        let starts: Vec<_> = n.cues[0].sentences.iter().map(|s| (s.word, s.start_frame)).collect();
+        let starts: Vec<_> = n.cues[0].sentences.iter().map(|s| (s.word, s.start)).collect();
         assert_eq!(starts, [(0, 0), (2, 1900)]);
         // The words that the narrator counted.
         assert_eq!(n.cues[0].spoken, Some(5));
@@ -570,9 +566,9 @@ mod tests {
             first.pause = pause;
             let lines = [first, line("A line.", Kind::Paragraph)];
             let n = narration(&lines, &[spoken(), spoken()], 1000.0).unwrap();
-            let last_sound = n.cues[0].speech_start_frame + 650;
-            let next_sound = n.cues[1].speech_start_frame + 150;
-            assert_eq!(n.cues[1].words[0].start_frame, next_sound);
+            let last_sound = n.cues[0].speech_start + 650;
+            let next_sound = n.cues[1].speech_start + 150;
+            assert_eq!(n.cues[1].words[0].start, next_sound);
             // A pause shorter than the two margins is heard as the two margins.
             assert_eq!(next_sound - last_sound, (heard * 1000.0f64).round() as i64, "{pause}");
         }
@@ -615,7 +611,7 @@ mod tests {
         let (cue, n) = narrated(paragraph);
         assert_eq!(cue.words.len(), 9);
         let words: Vec<(&str, i64)> =
-            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start_frame)).collect();
+            n.cues[0].words.iter().map(|w| (w.text.as_str(), w.start)).collect();
         assert_eq!(
             words,
             [

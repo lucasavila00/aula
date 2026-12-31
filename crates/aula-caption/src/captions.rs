@@ -238,9 +238,9 @@ fn blocks(
         // The start of each word: its time, or in an estimate the speech shared by the words.
         let timed = cue.words.len() == words.len();
         let at = |k: usize| match cue.words.get(k) {
-            Some(word) if timed => word.start_frame,
-            _ if k as i64 >= n => cue.end_frame,
-            _ => cue.speech_start_frame + (cue.end_frame - cue.speech_start_frame) * k as i64 / n,
+            Some(word) if timed => word.start,
+            _ if k as i64 >= n => cue.end,
+            _ => cue.speech_start + (cue.end - cue.speech_start) * k as i64 / n,
         };
         let laid = layout(&cue.text, &words, language);
         let (shaped, blocks) = &*laid;
@@ -282,18 +282,17 @@ mod tests {
         use aula_timing::narration::{Cue, Word};
         Narration {
             sample_rate: 10.0,
-            end_frame: cues.last().map_or(0, |c| c.2),
+            end: cues.last().map_or(0, |c| c.2),
             cues: cues
                 .iter()
                 .map(|(text, starts, end)| Cue {
                     text: text.to_string(),
-                    start_frame: starts.first().copied().unwrap_or(0),
-                    speech_start_frame: starts.first().copied().unwrap_or(0),
-                    end_frame: *end,
+                    speech_start: starts.first().copied().unwrap_or(0),
+                    end: *end,
                     words: aula_timing::words(text)
                         .iter()
                         .zip(*starts)
-                        .map(|(w, s)| Word { text: w.to_string(), start_frame: *s })
+                        .map(|(w, s)| Word { text: w.to_string(), start: *s })
                         .collect(),
                     spoken: None,
                     sentences: Vec::new(),

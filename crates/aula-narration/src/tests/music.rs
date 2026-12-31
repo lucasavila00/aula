@@ -142,12 +142,12 @@ fn timeline(cues: Vec<Cue>, speeches: &[CueSpeech]) -> ChapterTimeline {
     let spoken: Vec<Spoken> = speeches.iter().map(|one| one.time.clone().into()).collect();
     let narration = narration(&cues, &spoken, SAMPLE_RATE).unwrap();
     let place = |cue: &aula_timing::narration::Cue| {
-        let (at, samples) = (cue.speech_start_frame, cue.end_frame - cue.speech_start_frame);
+        let (at, samples) = (cue.speech_start, cue.end - cue.speech_start);
         CuePlace { at, samples, pieces: vec![Piece { from: 0, at, samples }] }
     };
     ChapterTimeline {
         clock: Clock { rate: SAMPLE_RATE, fps: FPS },
-        samples: narration.end_frame,
+        samples: narration.end,
         frames: 0,
         cues: narration.cues.iter().map(place).collect(),
         narration,

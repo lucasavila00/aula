@@ -34,7 +34,7 @@
 
 use std::f64::consts::PI;
 
-use aula_timing::clock::Clock;
+use aula_timing::Clock;
 
 /// How an ambient motion moves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
