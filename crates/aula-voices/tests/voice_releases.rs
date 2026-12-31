@@ -80,10 +80,10 @@ const RELEASES: [Release; 3] = [
     },
     Release {
         language: NarrationLanguage::Es,
-        tag: "v0.0.1-jorge",
-        model: "6c1aa8891f7964ab30d515068a2904889c7cd579e6647f1708feae671f0ecd6e",
-        config: "a69b93990dbce12243d540759ed45ff8b8c63d8b25ea641bfa4946811b1b1847",
-        float32: "fdf39fc93c8b4a54716527e1691e07565707c220c1baea891ee4d130068e6382",
+        tag: "v0.0.2-jorge",
+        model: "88169fa22b9b794672a9eaf6b16b47c3459eae723fdc6bad5b36759105c59417",
+        config: "f48fc11340cbf2462af2c7c73b399bf8a13f290cf328fb00970b87041be8a508",
+        float32: "2682caea8f36a48bd50e1b732b46cef6f2ed7edbc00f4163bf50a15f6d4d045c",
         calls: &[(
             "poɾ kˈe espˈeɾa la xuɡˈada? empjˈesa en la pɾimˈeɾa palˈabɾa de su fɾˈase, i nˈo ˈantes!",
             "por qué espera la jugada ? empieza en la primera palabra de su frase , y no antes !",
