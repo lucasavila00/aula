@@ -3,9 +3,7 @@
 use std::iter;
 
 use super::CommandName;
-use super::table::{
-    Argument, CLOUD, COMMANDS, CommandRow, Count, ISOLATION, OPTIONS, OptionRow, PROJECT,
-};
+use super::table::{Argument, COMMANDS, CommandRow, Count, OPTIONS, OptionRow};
 
 const WIDTH: usize = 80;
 
@@ -34,13 +32,10 @@ fn usage_line(row: &CommandRow) -> String {
         false if row.repeated.contains(&option.name) => format!("[{} ...]", with_value(option)),
         false => format!("[{}]", with_value(option)),
     };
-    // The program reads this one.
-    let cloud = (row.name == CommandName::BuildCloud).then(|| CLOUD.0.to_owned());
     ["aula".to_owned(), row.name.as_str().to_owned()]
         .into_iter()
         .chain(row.arguments.iter().map(argument))
         .chain(options.map(option))
-        .chain(cloud)
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -83,18 +78,9 @@ pub fn command_help(name: CommandName) -> String {
         lines.extend(columns(&rows.collect::<Vec<_>>()));
     }
     let own = OPTIONS.iter().filter(|option| row.options.contains(&option.name));
-    let project = OPTIONS.iter().filter(|option| option.name == PROJECT && row.has_project());
-    let mut options: Vec<_> =
-        own.chain(project).map(|option| (with_value(option), option.about)).collect();
-    let program: &[(&str, &str)] = match name {
-        CommandName::Install
-        | CommandName::Music
-        | CommandName::ExportCloud
-        | CommandName::Player => &[],
-        CommandName::BuildCloud => &[CLOUD],
-        _ => &[ISOLATION, CLOUD],
-    };
-    options.extend(program.iter().map(|(name, about)| ((*name).to_owned(), *about)));
+    let shared = OPTIONS.iter().filter(|option| row.shares(option));
+    let options: Vec<_> =
+        own.chain(shared).map(|option| (with_value(option), option.about)).collect();
     if !options.is_empty() {
         lines.push("Options:".to_owned());
         lines.extend(columns(&options));
@@ -121,10 +107,6 @@ pub fn command_list() -> String {
         "Run `aula <command> --help` for the arguments and the options of a command.".to_owned(),
         "Run `aula --version` for the version.".to_owned(),
     ]);
-    lines.extend(wrap(
-        "aula keeps one process open in the background, so the next command starts faster. Run `aula daemon status` to see it, and `aula daemon stop` to end it.",
-        WIDTH,
-    ));
     lines.push(EXIT.to_owned());
     lines.join("\n")
 }

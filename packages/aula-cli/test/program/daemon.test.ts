@@ -90,7 +90,9 @@ test("aula daemon says that no daemon runs", LIMITS, async () => {
     `build <id>\ntypescript <version>\n${NO_DAEMON}exit 1\n`,
   );
   expect(said(await run("stop"))).toBe(`${NO_DAEMON}exit 0\n`);
-  expect(said(await run("nothing"))).toBe("error: aula daemon takes status or stop\nexit 1\n");
+  expect(said(await run("nothing"))).toBe(
+    "error[wrong-argument]: aula daemon takes status or stop, and it is nothing\nfix: run `aula daemon --help`\nexit 1\n",
+  );
 });
 
 test("the socket has a place in the temporary folder of this computer", LIMITS, async () => {
@@ -277,17 +279,20 @@ test.for(["process", "sandbox"])("with --isolation %s, no process and no socket 
   expect(await fs.readdir(daemon.at("run"))).toEqual([]);
 });
 
-test("a wrong --isolation is an error", LIMITS, async () => {
+test("an error of --isolation or --cloud has the form of the other options", LIMITS, async () => {
   await using daemon = await daemonFolder();
   const cwd = await daemon.project("project");
   const run = async (args: readonly string[]) => said(await daemon.run(cwd, args));
-  expect(await run(["check", "--isolation", "no"])).toBe(
-    "error: --isolation takes none, process or sandbox, and it is no\nexit 1\n",
-  );
-  expect(await run(["check", "--isolation"])).toBe("error: --isolation takes none, process or sandbox\nexit 1\n");
-  expect(await run(["--version", "--isolation", "process"])).toBe(
-    "error: --isolation is for the commands that run the code of a video\nexit 1\n",
-  );
+  const error = (message: string, command: string) =>
+    `error[wrong-argument]: ${message}\nfix: run \`aula${command} --help\`\nexit 1\n`;
+  for (const [args, message, command] of [
+    [["check", "--isolation", "no"], "--isolation no must be one of none, process, sandbox", " check"],
+    [["check", "--isolation"], "missing <none|process|sandbox> after --isolation", " check"],
+    [["install", "--cloud", "https://a.test"], "aula install takes no --cloud", " install"],
+    [["build-cloud", "out", "--isolation", "none"], "aula build-cloud takes no --isolation", " build-cloud"],
+    [["nope", "--isolation", "process"], "unknown command nope", ""],
+  ] as const)
+    expect(await run(args)).toBe(error(message, command));
 });
 
 test.skipIf(AS_ROOT)("a command that cannot use the daemon says how to run", LIMITS, async () => {

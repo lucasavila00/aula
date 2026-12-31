@@ -3,8 +3,9 @@
 use aula_diagnostic::Diagnostic;
 
 use super::help::{command_help, command_list};
-use super::table::{COMMANDS, CommandRow, Count, OPTIONS, OptionRow, PROJECT};
-use super::{Captions, Command, CommandName};
+use super::table::{CLOUD, COMMANDS, CommandRow, Count, ISOLATION, OPTIONS, OptionRow, PROJECT};
+use super::{Captions, Command, CommandName, Isolation};
+use url::Url;
 
 /// What a command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +124,12 @@ fn command(row: &'static CommandRow, args: &[String]) -> Result<Command, Diagnos
     {
         return Err(error(format!("unexpected argument {extra}")));
     }
+    if row.name == CommandName::Daemon
+        && let [action] = &*command.positional
+        && !["status", "stop"].contains(&&**action)
+    {
+        return Err(error(format!("aula daemon takes status or stop, and it is {action}")));
+    }
     Ok(command)
 }
 
@@ -187,9 +194,29 @@ fn set(command: &mut Command, option: &OptionRow, value: String) -> Result<(), S
         "--base" => command.base = Some(value),
         "--copy-cdn" => command.copy_cdn = true,
         "--prebuilt" => command.prebuilt = true,
+        ISOLATION => {
+            command.isolation = Some(match value.as_str() {
+                "none" => Isolation::None,
+                "process" => Isolation::Process,
+                "sandbox" => Isolation::Sandbox,
+                _ => return Err(not_a_choice(option, &value)),
+            });
+        }
+        CLOUD if is_origin(&value) => command.cloud = Some(value),
+        CLOUD => {
+            let takes = "takes an origin, for example https://videos.example.com";
+            return Err(format!("{takes}, and it is {value}"));
+        }
         name => unreachable!("{name} has no field"),
     }
     Ok(())
+}
+
+/// Whether `text` is a scheme, a host and a port, with no path.
+fn is_origin(text: &str) -> bool {
+    Url::parse(text).is_ok_and(|url| {
+        ["http", "https"].contains(&url.scheme()) && url.origin().ascii_serialization() == text
+    })
 }
 
 /// The number `value` of `option`, which takes only its choices.
@@ -206,12 +233,21 @@ fn not_a_choice(option: &OptionRow, value: &str) -> String {
 }
 
 impl CommandRow {
-    /// Whether the command works on a project. It then takes `--project`.
-    pub(crate) fn has_project(&self) -> bool {
-        !matches!(self.name, CommandName::ExportCloud | CommandName::Music | CommandName::Player)
+    /// Whether many commands take `option`, and this one too. Only its help says so, not its usage line.
+    pub(crate) fn shares(&self, option: &OptionRow) -> bool {
+        use CommandName::{Daemon, ExportCloud, Install, Music, Player};
+        match option.name {
+            PROJECT => !matches!(self.name, ExportCloud | Music | Player | Daemon),
+            // `aula build-cloud` always runs in the sandbox, and it needs `--cloud`.
+            ISOLATION | CLOUD => !matches!(
+                self.name,
+                Install | CommandName::BuildCloud | ExportCloud | Music | Player | Daemon
+            ),
+            _ => false,
+        }
     }
 
     fn takes(&self, option: &OptionRow) -> bool {
-        self.options.contains(&option.name) || (option.name == PROJECT && self.has_project())
+        self.options.contains(&option.name) || self.shares(option)
     }
 }

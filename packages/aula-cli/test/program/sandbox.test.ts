@@ -131,6 +131,15 @@ test("a command reads the asset cache, and only aula itself writes it", LIMITS, 
   expect(inside).toMatchObject({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
 });
 
+// The error is one of the sandbox: another level takes such a cache.
+test("build-cloud is in the sandbox with no option", LIMITS, async () => {
+  await using made = await sandboxFolder();
+  const args = ["build-cloud", made.at("site"), "--language", "en", "--cloud", "http://127.0.0.1:9"];
+  const env = { ...NO_PROGRAMS, AULA_CACHE: path.join(made.cwd, "cache") };
+  const { code, stderr } = await aula(args, { cwd: made.cwd, out: made.at("out"), input: "", env });
+  expect({ code, stderr }).toEqual({ code: 1, stderr: expect.stringContaining("the two folders must be separate") });
+});
+
 test("export needs ffmpeg, which the sandbox does not start", LIMITS, async () => {
   await using made = await sandboxFolder();
   const { code, stderr } = await made.run(
@@ -176,17 +185,4 @@ test("the end of the process is the error of the command", LIMITS, async () => {
   const { code, stderr } = await made.run("sandbox", ["check"], made.cwd, "");
   expect(code).toBe(1);
   expect(stderr).toContain("error: the process that ran this command ended\n  fix: run the command again.");
-});
-
-test("a wrong --cloud is an error", LIMITS, async () => {
-  await using made = await sandboxFolder();
-  const takes = "error: --cloud takes an origin, for example https://videos.example.com";
-  for (const [args, error] of [
-    [["check", "--cloud"], takes],
-    [["check", "--cloud", "https://a.test/path"], `${takes}, and it is https://a.test/path`],
-    [["install", "--cloud", "https://a.test"], "error: --cloud is for the commands that run the code of a video"],
-  ] as const)
-    expect(said(await aula(args, { cwd: made.cwd, out: made.at("out"), input: "", env: NO_PROGRAMS }))).toBe(
-      `${error}\nexit 1\n`,
-    );
 });

@@ -30,12 +30,8 @@ It starts two other programs:
 | --- | --- |
 | `aula --commit` | It prints the hash of the commit that the program is made from. |
 | `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`: the tests that run in Node use them. |
-| `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
-| `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 | `aula daemon run <socket>` | It is the daemon ([`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
-| `aula daemon status` | It shows the daemon of this build of the program. |
-| `aula daemon stop` | It ends that daemon. |
 
 Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
 [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
@@ -45,7 +41,7 @@ Each command first reads the settings of the computer, `~/.config/aula/config.js
 | Command | Where it runs |
 | --- | --- |
 | `check`, `timeline`, `preview`, `speak`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
-| `install`, `music`, `player` and `export-cloud` | In the process of the command |
+| `install`, `music`, `player`, `export-cloud` and `daemon` | In the process of the command |
 | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 
 The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the

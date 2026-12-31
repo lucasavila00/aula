@@ -18,12 +18,11 @@ use crate::client::{Connection, Failed, OwnDaemon, Runner, answers, message};
 /// The most time of a command. aula-cloud ends a build after the same time.
 const TIME: Duration = Duration::from_secs(60 * 60);
 
-/// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `cloud` is the
-/// origin of `--cloud`, `config` has the settings of the computer, and `env` is the environment of this process.
+/// Runs `command` in the sandbox, and prints its output: the exit code. The person wrote it as `args`. `config` has the
+/// settings of the computer, and `env` is the environment of this process.
 pub fn run(
     mut command: Command,
     args: Vec<String>,
-    cloud: Option<String>,
     config: &Config,
     env: Env,
 ) -> Result<i32, Box<dyn Error>> {
@@ -44,7 +43,7 @@ pub fn run(
         ..env
     };
     fs::create_dir_all(cdn_files(&env))?;
-    let run = Run { sandbox: true, ..message(command, args, cloud, config, env)? };
+    let run = Run { sandbox: true, ..message(command, args, config, env)? };
     let request = Request::Run(Box::new(run));
     let Connection { mut to, mut from, process } = OwnDaemon.connect()?;
     let process = process.ok_or("error: the sandbox has no process")?;

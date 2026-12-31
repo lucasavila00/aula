@@ -26,12 +26,8 @@
 //! | --- | --- |
 //! | `aula --commit` | It prints the hash of the commit that the program is made from. |
 //! | `aula --host <function>` | It reads the arguments of the function as a JSON array on stdin, and prints its answer as JSON. The functions are `highlight`, `hosted`, `narrations`, `speech.join`, `speech.name`, `voice.files` and `voice.script`: the tests that run in Node use them. |
-//! | `--isolation <none, process or sandbox>` | On a command that runs the code of a video: the process that runs it (below). The default is `none`. |
-//! | `--cloud <origin>` | The aula-cloud install of the hosted files, in place of the `cloud` of `aula.json`. |
 //! | `aula daemon run <socket>` | It is the daemon ([`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)): a process that stays open and runs the commands of its clients. Its stdin is the socket at the path `<socket>`, on which it listens. |
 //! | `aula daemon run --once` | It is a daemon for one command. The messages are on its stdin and its stdout, and it ends with the command. |
-//! | `aula daemon status` | It shows the daemon of this build of the program. |
-//! | `aula daemon stop` | It ends that daemon. |
 //!
 //! Each command first reads the settings of the computer, `~/.config/aula/config.jsonc` (`Config` of
 //! [`daemon` of `aula-runtime`](../aula-runtime/src/daemon.rs)). When this file is wrong, the command stops.
@@ -41,7 +37,7 @@
 //! | Command | Where it runs |
 //! | --- | --- |
 //! | `check`, `timeline`, `preview`, `speak`, `draw`, `build`, `export` and `build-cloud`: they run the code of a video | In a daemon |
-//! | `install`, `music`, `player` and `export-cloud` | In the process of the command |
+//! | `install`, `music`, `player`, `export-cloud` and `daemon` | In the process of the command |
 //! | `--help`, `--version` and wrong arguments | In the process of the command, with no JavaScript |
 //!
 //! The first ones always send one message to a daemon and print its answers (`src/client.rs`). The trait `Runner` is the
@@ -122,7 +118,6 @@ mod client;
 mod daemon;
 mod environment;
 mod install;
-mod isolation;
 mod release;
 mod sandbox;
 
@@ -136,7 +131,7 @@ use std::{env, process, thread};
 
 use aula_check::project_rules::paths::resolve;
 use aula_diagnostic::report;
-use aula_runtime::command::{Command, CommandName, Line};
+use aula_runtime::command::{Command, CommandName, Isolation, Line};
 use aula_runtime::daemon::{Config, Limits, until_over};
 use aula_runtime::{
     Disk, Env, ExportCloud, Files, Host, Kept, MayFetch, StartFfmpeg, export_cloud, write_player,
@@ -146,7 +141,6 @@ use rustix::process::{getpriority_process, setpriority_process};
 
 use client::{OwnDaemon, SharedDaemon};
 use environment::environment;
-use isolation::{Options, RunsIn};
 use release::{PLAYER, Release, SOUNDS};
 
 /// The allocator of the program. The one of musl gives each large block back to the system, and gets it again at the next
@@ -308,22 +302,24 @@ fn export_of_cloud(command: &Command, env: Env, max_memory: u64) -> Result<i32, 
 }
 
 /// Runs `aula <args>`: the exit code.
-fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
-    if args == ["--commit"] {
-        println!("{}", env!("AULA_COMMIT"));
-        return Ok(0);
+fn aula(args: Vec<String>) -> Result<i32, Box<dyn Error>> {
+    // Those that only other programs of aula use.
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--commit"] => {
+            println!("{}", env!("AULA_COMMIT"));
+            return Ok(0);
+        }
+        ["--host", name] => {
+            let given = serde_json::from_reader(io::stdin().lock())?;
+            println!("{}", aula_runtime::host_call(Terminal::new(environment()?), name, given)?);
+            return Ok(0);
+        }
+        ["daemon", "run", "--once"] => return daemon::once(),
+        ["daemon", "run", socket, max_memory] => {
+            return daemon::run(Path::new(socket), max_memory.parse()?);
+        }
+        _ => {}
     }
-    if let [option, name] = args.as_slice()
-        && option == "--host"
-    {
-        let given = serde_json::from_reader(io::stdin().lock())?;
-        println!("{}", aula_runtime::host_call(Terminal::new(environment()?), name, given)?);
-        return Ok(0);
-    }
-    if args.first().is_some_and(|first| first == "daemon") {
-        return daemon::command(&args[1..]);
-    }
-    let Options { runs_in, cloud } = isolation::take(&mut args)?;
     let line = aula_runtime::command::read(&args)
         .map_err(|error| report::text(&[error]).trim_end().to_owned())?;
     let command = match line {
@@ -341,19 +337,29 @@ fn aula(mut args: Vec<String>) -> Result<i32, Box<dyn Error>> {
     };
     let env = environment()?;
     let config = Config::read(&env.config)?;
-    match runs_in {
-        RunsIn::SharedDaemon => {
-            let daemon = SharedDaemon::new(&env, config.max_memory())?;
-            client::run(command, args, cloud, &config, env, &daemon)
-        }
-        RunsIn::OwnDaemon => client::run(command, args, cloud, &config, env, &OwnDaemon),
-        RunsIn::Sandbox => sandbox::run(command, args, cloud, &config, env),
-        RunsIn::ThisProcess if command.name == CommandName::Install => install(&command),
-        RunsIn::ThisProcess if command.name == CommandName::ExportCloud => {
-            export_of_cloud(&command, env, config.max_memory())
-        }
-        RunsIn::ThisProcess if command.name == CommandName::Music => music(&command, env),
-        RunsIn::ThisProcess => player(&command),
+    match command.name {
+        CommandName::Daemon if command.positional == ["stop"] => daemon::stop(),
+        CommandName::Daemon => daemon::status(),
+        CommandName::Install => install(&command),
+        CommandName::Music => music(&command, env),
+        CommandName::Player => player(&command),
+        CommandName::ExportCloud => export_of_cloud(&command, env, config.max_memory()),
+        // A server runs the code of other people: no option changes this.
+        CommandName::BuildCloud => sandbox::run(command, args, &config, env),
+        CommandName::Check
+        | CommandName::Timeline
+        | CommandName::Preview
+        | CommandName::Speak
+        | CommandName::Draw
+        | CommandName::Export
+        | CommandName::Build => match command.isolation.unwrap_or(Isolation::None) {
+            Isolation::None => {
+                let daemon = SharedDaemon::new(&env, config.max_memory())?;
+                client::run(command, args, &config, env, &daemon)
+            }
+            Isolation::Process => client::run(command, args, &config, env, &OwnDaemon),
+            Isolation::Sandbox => sandbox::run(command, args, &config, env),
+        },
     }
 }
 

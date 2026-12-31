@@ -77,7 +77,6 @@ mod tests {
             sandbox: false,
             max_memory: 1 << 30,
             speech_requests_at_once: NonZeroU32::MIN,
-            cloud: None,
         }))
     }
 
