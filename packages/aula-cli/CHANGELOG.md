@@ -1,5 +1,148 @@
 # @beff/aula-cli
 
+## 0.62.0
+
+### Minor Changes
+
+- 2f8da5d: aula gives an error for a text or an option that it cannot use as you wrote it.
+
+  **Before:** aula dropped or changed some of them with no message. `<span color=#FF0000>` had no colour, `slant: "italics"` was upright, a wrong name in `edgeConfig` had no effect, and `3:16` was always read as a time.
+
+  **Now:** each one is an error that shows what you wrote and what to write.
+
+  | You write                                                                         | What to do                                                                         |
+  | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | An attribute of `MarkupText` with no quotes, with a wrong name, or two times      | Write `<span foreground="#FF0000">`                                                |
+  | A wrong word for an option with a fixed list of words, such as `slant: "italics"` | Write one of the words that the error lists                                        |
+  | A name in the options of a `Graph` that is not one of its vertices or edges       | Correct the name. `"b,a"` is the edge `"a,b"` of a `Graph`, and not of a `DiGraph` |
+  | A `layout` with no position for a vertex                                          | Give the position                                                                  |
+  | A number of a `NumberLine` with more decimal places than its label                | Set `decimalNumberConfig.numDecimalPlaces`                                         |
+  | `9:30` or `3:16` in a `say`                                                       | `9:30 am` (`9h30` in Portuguese and Spanish), or the words                         |
+  | `V = abc` or `mc²` in a `say`                                                     | `V = a b c`, `m c²`, or the full name                                              |
+  | `sentencePauseSeconds` or `paragraphPauseSeconds` below 0.35                      | 0.35 or more                                                                       |
+  | `aula preview 0:14`                                                               | `aula preview 0`: the title card has no lines                                      |
+
+- c0eff72: aula reads a number or a sign aloud only when its form has one meaning. Another form is an error of `aula check`.
+
+  **Before:** aula took one meaning of `5m` ("five m"), `12x`, `50000`, `$ 20` in Spanish ("veinte pesos"), or `200` with no noun in Portuguese and Spanish ("duzentos"), with no message or only a note. Some common forms had wrong words: `9.81 m/s²` was "nine point eight one m s squared".
+
+  **Now:** a form with more than one meaning is the error `say-unread`, which says why the form is not clear and what to write: `5 m`, `12×`, `50,000`, `US$ 20`, "duzentas". More forms with one meaning are read, for example `9.81 m/s²`, `pp. 5–7`, `sin(30°)` and `World War II`. The note `ambiguous` of `aula check` is gone.
+
+  [Pronunciation](https://github.com/lucasavila00/aula/blob/main/packages/aula-method/reference/narration.md#pronunciation) has the two tables.
+
+- 5364616: A type error (`TS<number>`) stops `aula build` and `aula export`.
+
+  **Before:** only `aula check` stopped at a type error. `aula build` and `aula export` gave a warning, and wrote the site or the MP4 file.
+
+  **Now:** a type error is an error of `aula build`, with `--prebuilt` too, and of `aula export`. The exit code is 1, and they write no site and no MP4 file. A build in aula-cloud fails too. `aula preview`, `aula timeline`, `aula speak` and `aula draw` continue to give a warning.
+
+### Patch Changes
+
+- a4252bb: aula-cloud has no invitations: an organization admin adds a person who has an account.
+
+  **Before:** an admin invited an email. It waited in its own table until the first sign-in, and an admin could cancel it.
+
+  **Now:** the person signs in one time, and then an admin adds them with **Add person** on the page **People**. They are a member at once. The field suggests the emails of the people of the install.
+
+- 65f423d: The player opens the next video by itself, as YouTube does.
+
+  **Before:** at the end of a video, the player showed the next video and waited for a click.
+
+  **Now:** the end screen counts down 10 seconds, and then the next video plays. **Play now** opens it at once, and **Cancel** stops the countdown. A switch next to the captions button turns the autoplay off. The browser keeps that choice for all videos.
+
+  In aula-cloud, a next video that does not load no longer replaces the video that a person watches with an error.
+
+- 1b96645: A build of aula-cloud belongs to a commit, and no longer to a draft.
+
+  **Before:** aula-cloud refused a push when its newest commit was already in another draft.
+
+  **Now:** two drafts can have the same commit, and they use its one build. The address of the page of a commit has the branch: `commits/<branch>/<commit>`.
+
+- b213533: **Before:** George, the English voice of aula, learned the average of all his takes of a sentence. The level of his pitch jumped from one sentence to the next (aula-voice v0.0.22-george).
+
+  **Now:** he learns from chosen takes: those near the normal level of that kind of sentence, and of these the ones with the widest pitch. He keeps one level from sentence to sentence, and moves more inside a sentence (aula-voice v0.0.23-george). His voice file has the same size. aula makes the English speech again one time.
+
+- cea463f: aula-cloud: the home page `/` shows the projects and the videos of each organization.
+
+  **Before:** the page was a list of the names of the organizations.
+
+  **Now:** each organization has a section with its 3 newest projects, and each project has a row with the pictures of its first 8 videos. A person opens an organization, a project or a video from there.
+
+- e32f383: **Before:** each sentence of Jorge, the Spanish voice of aula, was one random take of the pitch, the rhythm and the loudness. The level of his pitch jumped from one sentence to the next (aula-voice v0.0.1-jorge).
+
+  **Now:** he learned from chosen takes, as George did: those near the normal level of that kind of sentence, and of these the ones with the widest pitch. He keeps one level from sentence to sentence (aula-voice v0.0.2-jorge). His voice file has the same size. aula makes the Spanish speech again one time.
+
+- b891db2: The Markdown of a video and `llms.txt` keep each character of the text.
+
+  **Before:** a Markdown reader did not show the `<T>` of `Vec<T>`, and showed `&lt;` as `<`.
+
+  **Now:** it shows the text as the author wrote it. The same is true for a text that starts with `---`, and for a text with a line break.
+
+- 10cca09: In aula-cloud, a click on the next video at the end of a video plays it. The open player plays it, and the page around the player changes to that of the next video. Before, the page of the next video opened with the video paused.
+- 8bc3e54: The player deletes the older versions of a voice.
+
+  **Before:** the browser kept each version of a voice file that a person downloaded, about 30 MB each.
+
+  **Now:** when a new version of a file is there, the older ones go.
+
+- beddc36: `alignOnBorder` and `shiftOntoScreen` stop at the top of the band of the notice. **Before:** they moved an object to the bottom edge of the frame, and the notice of the video could cover it. **Now:** they use the same bottom edge as `toEdge` and `toCorner`.
+- 9f23404: Two `aula` programs download a voice or music file one time.
+
+  **Before:** two `aula` programs that started with an empty asset cache both downloaded the same file, for example the 30 MB of a voice.
+
+  **Now:** one of them downloads the file, and the other one waits for it. When the first one stops, the other one downloads the file.
+
+- 0de45d9: The engine has each function one time, and the types of `@beff/aula` lose the records that no video can use.
+
+  **Before:** the engine had a second function for some work that another one does, for example for the left edge of an object. The types of `@beff/aula` also had the timeline of a whole video, which only the tests of aula made.
+
+  **Now:** these types are gone: `TimedVideo`, `VideoChapter`, `VideoCue`, `VideoClip`, `CaptionWord`, `SceneParts` and `SceneData`. `CaptionBlock` has no `from` and no `to`. All that a video calls stays: `getLeft`, `scale`, `rotate`, `Uncreate` and the others. The pictures, the sound and the files of a video do not change.
+
+- 2a7c896: The site list of `aula build` (`site-<hash>.json`) no longer has the field `mix`. Each site had the same values in it. The player now has the values itself, so the music sounds the same. The setting **Music** of the player stays.
+- 88b0136: `aula build` speaks only the sentences that changed.
+
+  **Before:** when one sentence of a paragraph changed, a build with no `--prebuilt` spoke all the sentences of the paragraph again. A new pause between the sentences did the same, and a build that stopped in the middle of a paragraph lost the sentences that it finished.
+
+  **Now:** a change of one sentence speaks one sentence, a new pause speaks none, and a build that stops keeps each sentence that it finished. After a build with `--prebuilt`, a build without it speaks no sentence again. The times and the loudness of a video are the same as before.
+
+- ead3361: The types of `@beff/aula` have only what an author calls.
+
+  **Before:** they also had the functions with which the `aula` program loads, checks and draws a video. A video could import them, but only the program can use them.
+
+  **Now:** these 22 values are gone: `isAulaChapter`, `noticeText`, `resolveChapters`, `resolveVideo`, `invalidDrawing`, `isAulaDrawing`, `checkChapter`, `checkFonts`, `checkLexicon`, `readChapter`, `renderChapter`, `renderScene`, `traceScene`, `exampleCards`, `renderDrawing`, `withProjectFonts`, `videoRun`, `projectFindings`, `playlistFindings`, `rulesOf`, `themePartProblems` and `badPart`.
+
+  All the types stay. These values stay too: `m`, `AulaChapter`, `AulaDrawing`, `embed`, `paragraph`, `pronounce`, `say`, `show`, `tagText`, `endsSentence`, `matchesGlob`, `TRACKS` and `NOTICE_BAND_SHARE`.
+
+- c43ee7a: The player shows the playlist of the video.
+
+  **Before:** the player did not show that a video is in a playlist. The space below the chapters was empty.
+
+  **Now:** the videos of the playlist are below the chapters, with the position of the video, such as "3 of 12". A click plays a video in the open player. On a phone, a row below the title has the position, and it opens the list. It is the same on a site of `aula build` and in aula-cloud.
+
+- 26c8ae6: aula-cloud: the red button of a dialog that archives or removes something is readable in dark mode.
+
+  **Before:** it had white text on light pink, a contrast of 1.7:1.
+
+  **Now:** it has white text on dark red in the two modes, a contrast of 6.5:1.
+
+- 20f0d4c: **Before:** a key or a click on the seek bar started from the last value that the bar had, which was up to one second old. So a click just behind the position could do nothing, and End just after **Watch again** played the video from its start.
+
+  **Now:** each key starts from the position of the player, and each click goes to the place that the label of the bar names.
+
+- 567366e: The error of a file that is too large rounds its size up.
+
+  **Before:** a picture some bytes over the limit gave `"huge.png" is 10.0 MB, and the limit is 10.0 MB`.
+
+  **Now:** it gives `"huge.png" is 10.1 MB, and the limit is 10.0 MB`. The same is true for a font, a clip and the picture of a sound.
+
+- 0fc8993: aula cuts a text into sentences, and the voice makes a pause between two sentences.
+
+  **Before:** aula guessed if the point of a short word ends the sentence. "The U.S. Army" and "J. Smith" had a pause in the middle, and "at 9 a.m. Then we go." had no pause.
+
+  **Now:** the next word decides. A small letter goes on ("the U.S. dollar"), and a word such as "The" or "Then" starts a new sentence. When both are possible, `aula check` gives the error `say-unread` with the words to write: "the US Army", "J Smith".
+
+  Titles such as "Gen." and "Sen." are read before a name, and so is "9 a. m." in Spanish.
+
 ## 0.61.0
 
 ### Minor Changes

@@ -1,5 +1,57 @@
 # @beff/aula-method
 
+## 0.62.0
+
+### Minor Changes
+
+- 2f8da5d: aula gives an error for a text or an option that it cannot use as you wrote it.
+
+  **Before:** aula dropped or changed some of them with no message. `<span color=#FF0000>` had no colour, `slant: "italics"` was upright, a wrong name in `edgeConfig` had no effect, and `3:16` was always read as a time.
+
+  **Now:** each one is an error that shows what you wrote and what to write.
+
+  | You write                                                                         | What to do                                                                         |
+  | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | An attribute of `MarkupText` with no quotes, with a wrong name, or two times      | Write `<span foreground="#FF0000">`                                                |
+  | A wrong word for an option with a fixed list of words, such as `slant: "italics"` | Write one of the words that the error lists                                        |
+  | A name in the options of a `Graph` that is not one of its vertices or edges       | Correct the name. `"b,a"` is the edge `"a,b"` of a `Graph`, and not of a `DiGraph` |
+  | A `layout` with no position for a vertex                                          | Give the position                                                                  |
+  | A number of a `NumberLine` with more decimal places than its label                | Set `decimalNumberConfig.numDecimalPlaces`                                         |
+  | `9:30` or `3:16` in a `say`                                                       | `9:30 am` (`9h30` in Portuguese and Spanish), or the words                         |
+  | `V = abc` or `mc²` in a `say`                                                     | `V = a b c`, `m c²`, or the full name                                              |
+  | `sentencePauseSeconds` or `paragraphPauseSeconds` below 0.35                      | 0.35 or more                                                                       |
+  | `aula preview 0:14`                                                               | `aula preview 0`: the title card has no lines                                      |
+
+- c0eff72: aula reads a number or a sign aloud only when its form has one meaning. Another form is an error of `aula check`.
+
+  **Before:** aula took one meaning of `5m` ("five m"), `12x`, `50000`, `$ 20` in Spanish ("veinte pesos"), or `200` with no noun in Portuguese and Spanish ("duzentos"), with no message or only a note. Some common forms had wrong words: `9.81 m/s²` was "nine point eight one m s squared".
+
+  **Now:** a form with more than one meaning is the error `say-unread`, which says why the form is not clear and what to write: `5 m`, `12×`, `50,000`, `US$ 20`, "duzentas". More forms with one meaning are read, for example `9.81 m/s²`, `pp. 5–7`, `sin(30°)` and `World War II`. The note `ambiguous` of `aula check` is gone.
+
+  [Pronunciation](https://github.com/lucasavila00/aula/blob/main/packages/aula-method/reference/narration.md#pronunciation) has the two tables.
+
+- 5364616: A type error (`TS<number>`) stops `aula build` and `aula export`.
+
+  **Before:** only `aula check` stopped at a type error. `aula build` and `aula export` gave a warning, and wrote the site or the MP4 file.
+
+  **Now:** a type error is an error of `aula build`, with `--prebuilt` too, and of `aula export`. The exit code is 1, and they write no site and no MP4 file. A build in aula-cloud fails too. `aula preview`, `aula timeline`, `aula speak` and `aula draw` continue to give a warning.
+
+### Patch Changes
+
+- 88b0136: `aula build` speaks only the sentences that changed.
+
+  **Before:** when one sentence of a paragraph changed, a build with no `--prebuilt` spoke all the sentences of the paragraph again. A new pause between the sentences did the same, and a build that stopped in the middle of a paragraph lost the sentences that it finished.
+
+  **Now:** a change of one sentence speaks one sentence, a new pause speaks none, and a build that stops keeps each sentence that it finished. After a build with `--prebuilt`, a build without it speaks no sentence again. The times and the loudness of a video are the same as before.
+
+- 0fc8993: aula cuts a text into sentences, and the voice makes a pause between two sentences.
+
+  **Before:** aula guessed if the point of a short word ends the sentence. "The U.S. Army" and "J. Smith" had a pause in the middle, and "at 9 a.m. Then we go." had no pause.
+
+  **Now:** the next word decides. A small letter goes on ("the U.S. dollar"), and a word such as "The" or "Then" starts a new sentence. When both are possible, `aula check` gives the error `say-unread` with the words to write: "the US Army", "J Smith".
+
+  Titles such as "Gen." and "Sen." are read before a name, and so is "9 a. m." in Spanish.
+
 ## 0.61.0
 
 ### Minor Changes
