@@ -4,16 +4,6 @@ The `aula` command of [aula](https://github.com/lucasavila00/aula): it runs chap
 
 `aula build` writes a website of the videos. With `--prebuilt`, the website has the speech of the videos. `aula build-cloud` makes the files of the videos for a server such as aula-cloud: [the contract](../../docs/contracts/build-play.md).
 
-## The program
-
-aula is a native program for Linux (x64 and arm64) and for macOS 15 or later on Apple silicon. On Windows it runs in WSL. npm installs the program with this package: it is in `@beff/aula-cli-<system>`, an optional dependency, and npm takes only that of your system. The `aula` command starts it. When it is not there, the command says what to run.
-
-The program also has the web player of the version. `aula player <folder>` writes it into a folder, for a host such as aula-cloud.
-
-The `aula` command of the package needs Node 22.15, or 24 or later. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
-
-The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. `reference/site.md` ("The model file") and `reference/narration.md` ("The music bed") of `@beff/aula-method` have the aula-voice release, the download and the music.
-
 ## What it is
 
 The npm package of a command line program. In the source of aula, it is also the JavaScript that the program runs for one step of a command, for example the drawing of one chapter.
@@ -35,6 +25,16 @@ In the source of aula, `./pack-published` and `./program-file` give the tools th
 | The API of a chapter | `@beff/aula` |
 | The rules of a method | `@beff/aula-method` |
 | The commands and their checks | The native program: `crates/aula-runtime` and `crates/aula-check` |
+
+## The program
+
+aula is a native program for Linux (x64 and arm64) and for macOS 15 or later on Apple silicon. On Windows it runs in WSL. npm installs the program with this package: it is in `@beff/aula-cli-<system>`, an optional dependency, and npm takes only that of your system. The `aula` command starts it. When it is not there, the command says what to run.
+
+The program also has the web player of the version. `aula player <folder>` writes it into a folder, for a host such as aula-cloud.
+
+The `aula` command of the package needs Node 22.15, or 24 or later. `aula export` needs ffmpeg. `aula --help` lists the commands. `reference/cli.md` of `@beff/aula-method` has the rest, and its `METHOD.md` has the setup.
+
+The package has no model file and no music file: the first command that narrates or times a video downloads the narrator's weight file into the asset cache (`~/.cache/aula/assets/`, which `AULA_CACHE` moves), and a video's music bed downloads its stems there too. `reference/site.md` ("The model file") and `reference/narration.md` ("The music bed") of `@beff/aula-method` have the aula-voice release, the download and the music.
 
 ## Upgrading
 

@@ -356,8 +356,8 @@ jobs:
           key: typecheck-${{ github.sha }}
           restore-keys: typecheck-
 
-      # The static checks of all but Rust (packages/dev-scripts/check-static.ts): the formatting, the
-      # types, the boundary test, the lint, DIY and knip.
+      # The static checks of all but Rust (packages/dev-scripts/check-static.ts): the formatting, the headings of the
+      # READMEs, the types, the boundary test, the lint, DIY and knip.
       - name: Static checks
         run: pnpm check:static js
         timeout-minutes: 6

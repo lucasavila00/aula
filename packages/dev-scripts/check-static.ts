@@ -12,7 +12,7 @@
 // - the Rust checks that share the `target/` folder;
 // - the READMEs of the crates;
 // - the types and the boundary test;
-// - the formatting, the method rule table and the lint;
+// - the formatting, the method rule table, the headings of the READMEs and the lint;
 // - DIY and knip.
 // Each group keeps the output of its checks and prints it when the group ends, so the output of two
 // groups does not mix.
@@ -37,6 +37,7 @@ const hasCargo = existsSync(path.join(root, "Cargo.toml"));
 const BOUNDARY_TEST = "packages/dev-scripts/test/boundary.test.ts";
 const hasBoundaryTest = existsSync(path.join(root, BOUNDARY_TEST));
 const hasRuleTable = existsSync(path.join(root, "packages/aula-method/scripts/rule-table.ts"));
+const hasHeadings = existsSync(path.join(root, ".markdownlint-cli2.jsonc"));
 const missing =
   hasCargo &&
   COMPONENTS.map((folder) => path.join(root, folder)).some(
@@ -112,6 +113,17 @@ const methodRuleTable: Check[] = hasRuleTable
     ]
   : [];
 
+const headings: Check[] = hasHeadings
+  ? [
+      // Each crate and package says what it is, what it refuses, what it exports and what it does not do.
+      {
+        name: "README headings",
+        fix: "start the README with the four parts of ADR 21, in its order (for a crate: change the crate doc, then cargo rdme)",
+        commands: [pnpm("check:headings")],
+      },
+    ]
+  : [];
+
 const format: Check = { name: "format", fix: "pnpm format", commands: [pnpm("format:check")] };
 const typecheck: Check = {
   name: "typecheck",
@@ -139,11 +151,22 @@ const boundary: Check[] = hasBoundaryTest
     ]
   : [];
 /** The order of the summary. */
-const checks: Check[] = [format, ...rust, ...readmes, ...methodRuleTable, typecheck, ...boundary, lint, diy, knip];
+const checks: Check[] = [
+  format,
+  ...rust,
+  ...readmes,
+  ...methodRuleTable,
+  ...headings,
+  typecheck,
+  ...boundary,
+  lint,
+  diy,
+  knip,
+];
 const rustGroups: Check[][] = [rust, readmes];
 const jsGroups: Check[][] = [
   [typecheck, ...boundary],
-  [format, ...methodRuleTable, lint],
+  [format, ...methodRuleTable, ...headings, lint],
   [diy, knip],
 ];
 const part = process.argv[2] ?? "all";
