@@ -71,13 +71,13 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whySeparate:
       "Each program and the engine report a problem with it. In aula-contract, each change of a record would compile the chapter run, the scene and the renderer again, about 13,000 lines that need only the form of a problem. In aula-timing, each change of the times of a chapter would compile the servers of aula-cloud again, and they know no chapter.",
     whyThisBoundary:
-      "It has the form of a problem, the text of a report, and the text of an error with its causes. Which problem it is, and its fix, is in the crate that finds it, because only that crate knows what is right.",
+      "It has the form of a problem, the text of a report, and the text of an error with its causes. Which problem it is, and its fix, is in the crate that finds it, because only that crate knows what is right. It knows no JavaScript and no command.",
   },
   "crates/aula-engine": {
     whySeparate:
       "It is the WebAssembly module that the code of a chapter calls. This code can come from other people, and the module keeps a crash or too much memory inside. In aula-runtime, it would be native code with no such layer. In a crate that it uses, the page would get the whole API of the chapters.",
     whyThisBoundary:
-      "It has the functions of its WIT file, and changes their values to those of the Rust crates. The shapes and the scene are not in it, because the page draws a saved scene with the same code, and the page has no engine.",
+      "It has the functions of its WIT file, and changes their values to those of the Rust crates. It also reads the stack of a thrown error, because only the code of a chapter throws one. The shapes and the scene are not in it, because the page draws a saved scene with the same code, and the page has no engine.",
   },
   "crates/aula-kernels": {
     kind: "library",

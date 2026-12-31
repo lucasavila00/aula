@@ -30,7 +30,6 @@ fn finding(
         message: message.into(),
         location,
         chapter: None,
-        source: Some("ignored: the item is the source".into()),
         stack: vec![],
         hint: None,
         related: vec![],

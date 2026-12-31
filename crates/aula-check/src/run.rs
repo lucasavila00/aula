@@ -2,12 +2,15 @@
 //! and the line `next:` all come from its blocks, so they cannot say different things.
 
 use aula_contract::{Finding, ItemKind};
-use aula_diagnostic::report::{Entry, Printer, Under};
+use aula_diagnostic::report::{Limit, Printer, Under};
 use aula_diagnostic::{Diagnostic, Severity, plural};
 use serde::Serialize;
 
 use crate::text::{entries, timeline_text};
 use crate::types::{ChapterCheck, CheckRun, CheckedVideo, Pace, VideoLength, WordNote};
+
+/// The most findings of one code that a command prints of a video.
+const MOST_OF_A_CODE: usize = 5;
 
 /// The end of a command.
 #[derive(Clone, Debug)]
@@ -79,8 +82,13 @@ impl<'a> Block<'a> {
         Self { local_id: Some(&video.local_id), findings, notes }
     }
 
-    fn entries(&self) -> Vec<Entry> {
-        entries(self.findings.iter().map(|(_, one)| *one), self.notes.iter().copied())
+    /// Its lines. Those of a video have a limit for each code, and the JSON of its check gives all.
+    fn lines(&self, printer: &mut Printer) -> Vec<String> {
+        let found = self.findings.iter().map(|(_, one)| *one);
+        let entries = entries(found, self.notes.iter().copied());
+        let all = self.local_id.map(|local_id| format!("aula check --video {local_id} --json"));
+        let limit = all.as_deref().map(|all| Limit { of_a_code: MOST_OF_A_CODE, all });
+        printer.lines(&entries, Under::default(), limit)
     }
 
     fn is_empty(&self) -> bool {
@@ -256,7 +264,7 @@ impl Report {
         let mut printer = Printer::default();
         let mut lines = Vec::new();
         for block in blocks.iter().filter(|block| !block.is_empty()) {
-            lines.extend(printer.lines(&block.entries(), Under::default(), block.local_id));
+            lines.extend(block.lines(&mut printer));
             if let Some(local_id) = block.local_id {
                 let counts = Counts::of(std::slice::from_ref(block));
                 lines.push(format!("{local_id}: {}", counts.text(None)));
@@ -328,7 +336,7 @@ impl Report {
         let mut printer = Printer::default();
         let mut lines = Vec::new();
         for block in self.blocks() {
-            lines.extend(printer.lines(&block.entries(), Under::default(), block.local_id));
+            lines.extend(block.lines(&mut printer));
         }
         lines.extend(written);
         lines.push(self.count_line());
