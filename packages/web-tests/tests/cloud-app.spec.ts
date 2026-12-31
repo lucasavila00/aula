@@ -2887,11 +2887,14 @@ test("the field of an invitation suggests the emails that the server knows, and 
   const dialog = page.getByRole("dialog", { name: "Invite a person" });
   const email = dialog.getByRole("combobox", { name: "Email" });
   const options = page.getByRole("option");
-  const invite = page.getByRole("button", { name: "Invite", exact: true });
+  /** Opens the dialog. The keys go to the field only when it has the focus, a moment after the dialog is there. */
+  const opens = async (): Promise<void> => {
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await expect(email).toBeFocused();
+  };
 
   // A click on an email writes it in the field.
-  await invite.click();
-  await expect(email).toBeFocused();
+  await opens();
   await expect(options).toHaveCount(0);
   await page.keyboard.type("z");
   await expect(options).toHaveText([ZARA, ZOE]);
@@ -2902,7 +2905,7 @@ test("the field of an invitation suggests the emails that the server knows, and 
   await expect(dialog).toHaveCount(0);
 
   // The keys do the same. Escape closes only the list.
-  await invite.click();
+  await opens();
   await page.keyboard.type("za");
   await expect(options).toHaveText([ZARA]);
   await page.keyboard.press("Escape");
@@ -2917,7 +2920,7 @@ test("the field of an invitation suggests the emails that the server knows, and 
   await expect(dialog).toHaveCount(0);
 
   // An email that is not in the list.
-  await invite.click();
+  await opens();
   await page.keyboard.type("zoe");
   await expect(options).toHaveText([ZOE]);
   await page.keyboard.type("@new.test");
