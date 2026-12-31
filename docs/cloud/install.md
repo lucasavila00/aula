@@ -223,9 +223,11 @@ An install admin has **Install Admin Panel** in the menu of their profile. It op
 | Page | What it shows |
 | --- | --- |
 | **Settings** | [The settings](#the-settings) |
-| **Organizations** | Each organization: its name, its address, the number of its members, and the number of its projects that are not archived |
+| **Organizations** | Each organization: its name, its address, its owner, the number of its members, and the number of its projects that are not archived |
 | **People** | Each person who signed in: their email, their organizations and their last sign-in |
-| **Activity** | Each change of a setting: who did it, and when |
+| **Activity** | Each change of a setting or of an owner: who did it, and when |
+
+To change the owner of an organization, choose another person in the column **Owner**. The person can be no member yet: they join. The old owner becomes an admin.
 
 The right opens only this panel. It is not a role in an organization: an organization admin cannot open the panel, and an install admin sees no private project of an organization where they are not a member.
 

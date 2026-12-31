@@ -30,7 +30,8 @@ import {
   WHITE,
   ink,
   add,
-  faceStyle,
+  numberSettings,
+  numberStyle,
   mul,
   norm,
   raw,
@@ -507,11 +508,17 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     tipWidth: opts.tipWidth,
     tipHeight: opts.tipHeight,
     includeNumbers: includeNumbers && plain,
-    fontSize: opts.fontSize,
-    numberFace: faceStyle("NumberLine", numberConfig, "body"),
+    numbers: numberSettings(
+      "NumberLine",
+      {
+        ...numberConfig,
+        fontSize: numberConfig.fontSize ?? settings.fontSize,
+        color: numberConfig.color ?? opts.color,
+      },
+      places,
+    ),
     labelDirection: opts.labelDirection,
     lineToNumberBuff: opts.lineToNumberBuff,
-    numDecimalPlaces: places,
     ...(opts.numbersToExclude == null ? {} : { numbersToExclude: Float64Array.from(opts.numbersToExclude) }),
     ...(opts.numbersToInclude == null ? {} : { numbersToInclude: Float64Array.from(opts.numbersToInclude) }),
   });
@@ -533,6 +540,7 @@ export function NumberLine(opts: NumberLineOptions = {}): NumberLineMobject {
     line.insert(0, tip);
     line.assignTipAttr(tip, false);
   }
+  for (const number of line.numbers.submobjects) numberStyle(number, numberConfig);
   if (includeNumbers && !plain) {
     if (scaling.customLabels && scaling.getCustomLabels != null) {
       const ticks = line.getTickRange();

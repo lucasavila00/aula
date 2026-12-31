@@ -6,7 +6,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::anim::{Anim, Animation, Morph, Stage, align_children};
+use crate::anim::{Anim, Animation, Morph, Stage, align_children, lag, one_curve, sub_alpha};
 use crate::color::{Color, color_at};
 use crate::geometry::P;
 use crate::graphing::arange;
@@ -34,9 +34,12 @@ struct Rotation {
     pivot: Pivot,
     /// The point of `pivot`, from `begin`.
     about: P,
+    /// The lag between the members of `Rotate`. None for `Rotating`, which turns the whole object at
+    /// each step, as in Manim: a lag has no effect.
+    lag_ratio: Option<f64>,
     suspend: bool,
     remover: bool,
-    /// Each member, its path at the start, and its token when the rotation declared it (or 0).
+    /// Each member with points, its path at the start, and its token when the rotation declared it (or 0).
     start: Vec<(Mob, Path, u32)>,
     rate: Rate,
     declared: bool,
@@ -53,43 +56,48 @@ impl Animation for Rotation {
         };
         let clock = stage.outbox.clock;
         self.declared = clock.is_some();
-        // A leaf that is more than one time in the family turns the same way each time: one
-        // declaration, and one token.
-        let mut tokens: HashMap<usize, u32> = HashMap::new();
-        self.start = self
-            .mob
-            .family()
+        let members = self.mob.family_with_points();
+        let (count, lag_ratio) = (members.len(), self.lag_ratio.unwrap_or(0.0));
+        // A leaf that is more than one time in the family shows its last place: each frame writes
+        // it last. That place declares it, and the others mark it with the same token.
+        let last: HashMap<usize, usize> =
+            members.iter().enumerate().map(|(i, m)| (m.id(), i)).collect();
+        self.start = members
             .into_iter()
-            .map(|m| {
+            .enumerate()
+            .map(|(i, m)| {
                 let path = m.node().path.clone();
                 let token = match clock {
-                    Some(_) if path.is_empty() => 0,
-                    Some(_) if tokens.contains_key(&m.id()) => tokens[&m.id()],
-                    Some(clock) if crate::declare::same_form(&m, &path, &path) => {
-                        let kind = crate::declare::DeclaredKind::Rotate {
-                            path: path.clone(),
-                            style: m.style(),
-                            about: self.about,
-                            angle: self.angle,
-                        };
-                        let token = stage.outbox.segment(&m, (clock, 1.0, 0.0), &self.rate, kind);
-                        tokens.insert(m.id(), token);
-                        token
+                    Some(clock) if last[&m.id()] == i => {
+                        if crate::declare::same_form(&m, &path, &path) {
+                            let kind = crate::declare::DeclaredKind::Rotate {
+                                path: path.clone(),
+                                style: m.style(),
+                                about: self.about,
+                                angle: self.angle,
+                            };
+                            let (a, b) = lag(i, count, lag_ratio);
+                            stage.outbox.segment(&m, (clock, a, b), &self.rate, kind)
+                        } else {
+                            self.declared = false;
+                            0
+                        }
                     }
-                    Some(_) => {
-                        self.declared = false;
-                        0
-                    }
-                    None => 0,
+                    _ => 0,
                 };
                 (m, path, token)
             })
             .collect();
+        for i in 0..count {
+            self.start[i].2 = self.start[last[&self.start[i].0.id()]].2;
+        }
     }
     fn interpolate(&mut self, alpha: f64, _stage: &mut Stage) {
-        let (s, c) = (self.angle * self.rate.at(alpha)).sin_cos();
         let o = self.about;
-        for (m, p, token) in &self.start {
+        let (count, lag_ratio) = (self.start.len(), self.lag_ratio.unwrap_or(0.0));
+        for (i, (m, p, token)) in self.start.iter().enumerate() {
+            let t = sub_alpha(alpha, i, count, lag_ratio, &|t| self.rate.at(t));
+            let (s, c) = (self.angle * t).sin_cos();
             let mut p = p.clone();
             p.map(&|q: P| {
                 let d = [q[0] - o[0], q[1] - o[1]];
@@ -114,12 +122,14 @@ impl Animation for Rotation {
         Some(self.mob.clone())
     }
     fn curve(&self) -> Option<Rate> {
-        Some(self.rate.clone())
+        one_curve(&self.rate, self.start.len(), self.lag_ratio.unwrap_or(0.0))
     }
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
-    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = self.lag_ratio.map(|_| lag_ratio);
+    }
     fn set_remover(&mut self) {
         self.remover = true;
     }
@@ -133,20 +143,28 @@ impl Animation for Rotation {
 
 /// Manim `Rotate(mob, angle, about_point=about)`: turns along the arc.
 pub fn rotate(mob: &Mob, angle: f64, about: P) -> Anim {
-    turn(mob, angle, Pivot::Point(about), Named::Smooth, false)
+    turn(mob, angle, Pivot::Point(about), Named::Smooth, false, Some(0.0))
 }
 
 /// Manim `Rotating(mob, angle)`: turns about `pivot` at one speed. The updaters of `mob` pause.
 pub fn rotating(mob: &Mob, angle: f64, pivot: Pivot) -> Anim {
-    turn(mob, angle, pivot, Named::Linear, true)
+    turn(mob, angle, pivot, Named::Linear, true, None)
 }
 
-fn turn(mob: &Mob, angle: f64, pivot: Pivot, rate: Named, suspend: bool) -> Anim {
+fn turn(
+    mob: &Mob,
+    angle: f64,
+    pivot: Pivot,
+    rate: Named,
+    suspend: bool,
+    lag_ratio: Option<f64>,
+) -> Anim {
     Anim::new(Box::new(Rotation {
         mob: mob.clone(),
         angle,
         pivot,
         about: [0.0, 0.0],
+        lag_ratio,
         suspend,
         remover: false,
         start: vec![],

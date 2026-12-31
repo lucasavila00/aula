@@ -50,9 +50,16 @@ pub(crate) fn say_texts(parts: &[SpokenPart]) -> SayTexts {
                     Some(SpokenPart::Pronounce { written, .. }) => written.chars().next(),
                     None => None,
                 };
-                out.problems.extend(pronounce_problem(written, before, after));
+                let problem = pronounce_problem(written, before, after);
                 out.text.push_str(written);
-                out.spoken.push_str(&inline(written, sounds));
+                // A word with a problem stays as it is written.
+                match problem {
+                    None => out.spoken.push_str(&inline(written, sounds)),
+                    Some(problem) => {
+                        out.spoken.push_str(written);
+                        out.problems.push(problem);
+                    }
+                }
             }
         }
     }

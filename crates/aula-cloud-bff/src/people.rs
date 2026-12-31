@@ -19,9 +19,9 @@ use crate::server::Server;
 /// The most rows that the page shows at a time.
 const ROWS_OF_PAGE: usize = 10;
 
-/// The answer to a change that only a transfer of the organization can do.
+/// The answer to a change that only the owner and an install admin can do.
 fn of_owner() -> Reply {
-    failure(StatusCode::FORBIDDEN, "Only a transfer of the organization changes its owner.")
+    failure(StatusCode::FORBIDDEN, "Only the owner and an install admin can change the owner.")
 }
 
 /// The answer when the organization has no such person.
@@ -81,7 +81,7 @@ impl Server {
         Ok(index.filter(|index| *index >= ROWS_OF_PAGE).map(|index| cursor_of(index, ROWS_OF_PAGE)))
     }
 
-    /// Gives the person `id` a role. Only a transfer gives the role of the owner, or takes it.
+    /// Gives the person `id` a role. It never gives the role of the owner, or takes it.
     pub async fn set_role(&self, by: &Allowed, id: &str, role: Role) -> Result<(), Reply> {
         let was = sqlx::query_scalar!(
             r#"SELECT role AS "role: RoleColumn" FROM members WHERE org = $1 AND person = $2"#,
@@ -166,7 +166,7 @@ impl Server {
         Ok(true)
     }
 
-    /// Takes the person `id` out of the organization. Only a transfer ends the owner, and a person leaves with
+    /// Takes the person `id` out of the organization. It does not end the owner, and a person leaves with
     /// [`Server::leave`].
     pub async fn remove_member(&self, by: &Allowed, id: &str) -> Result<(), Reply> {
         if id == by.person.id.key() {

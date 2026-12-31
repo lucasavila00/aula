@@ -30,7 +30,7 @@ Its API has no phoneme, no voice, no time and no file.
 | `read`, with `Said` and `Sure` | The words of each written word, and how sure the step is of them | The output of `num2words`, for a whole text |
 | `say_words` | The same, with the word lists of the caller before and after | |
 | `readable` | Only the characters that a person reads | |
-| `OPENING`, `FINAL`, `CLAUSE`, `marks`, `is_end_mark`, `without_closing`, `is_factorial` | The one list of the marks of a text, and how they are around a word | The punctuation of a tokenizer |
+| `OPENING`, `FINAL`, `CLAUSE`, `marks`, `is_end_mark`, `without_closing` | The one list of the marks of a text, and how they are around a word | The punctuation of a tokenizer |
 | `is_short_word` | When a full stop does not end a sentence: `Dr.`, `e.g.`, `No. 5` | The abbreviations of a sentence splitter |
 | `inline_form`, `has_inline_form` | A word with its sounds in the text, `[word](/sounds/)`. The step does not change it | The form of the G2P `misaki` |
 

@@ -482,3 +482,93 @@ test("Create and Uncreate half way keep Manim's curve of no length at the curve 
     for (const p of half.slice(8)) expect(p).toEqual([-1, -1]);
   }
 });
+
+test("the Transform animations and Succession use lagRatio, pathArc and pathFunc, as Manim CE does", async () => {
+  await using _opened = await videoRun(await pageEngine());
+  const lines = await run((s, log) => {
+    /** Plays `animation` in one second, and logs the centres of `parts` at half of it. */
+    const half = (name: string, animation: m.Animation, parts: () => readonly m.Mobject[]): void => {
+      const see = (alpha: number): void => {
+        if (Math.abs(alpha - 0.5) < 1e-9)
+          log(
+            `${name}: ${parts()
+              .map((p) => at(p.getCenter()))
+              .join(" ")}`,
+          );
+      };
+      s.play(
+        animation,
+        m.UpdateFromAlphaFunc(m.Dot(), (_, alpha) => see(alpha), { rateFunc: m.linear }),
+        {
+          runTime: 1,
+        },
+      );
+    };
+    const pair = (y: number): m.Mobject => m.VGroup(m.Dot([1, y]), m.Dot([2, y]));
+    const above: m.PathFunc = (starts, ends, t) => starts.map((p, i) => [m.interpolate(p, ends[i] ?? p, t)[0], 3]);
+    const rateFunc = m.linear;
+
+    const turned = pair(0);
+    half("Rotate, lagRatio 1", m.Rotate(turned, m.PI, { aboutPoint: m.ORIGIN, lagRatio: 1, rateFunc }), () => [
+      ...turned.submobjects,
+    ]);
+    const straight = pair(0);
+    half("Rotate, pathArc 0", m.Rotate(straight, m.PI, { aboutPoint: m.ORIGIN, pathArc: 0, rateFunc }), () => [
+      ...straight.submobjects,
+    ]);
+    const whole = pair(0);
+    half("Rotating, lagRatio 1", m.Rotating(whole, { angle: m.PI, aboutPoint: m.ORIGIN, lagRatio: 1 }), () => [
+      ...whole.submobjects,
+    ]);
+
+    const shapes = (y: number): m.Mobject => m.VGroup(m.Square().moveTo([-2, y]), m.Circle().moveTo([2, y]));
+    const matched = (name: string, opts: m.TransformMatchingOptions): void => {
+      const source = shapes(0);
+      half(name, m.TransformMatchingShapes(source, shapes(2), { rateFunc, ...opts }), () => source.submobjects);
+    };
+    matched("TransformMatchingShapes, lagRatio 1", { lagRatio: 1 });
+    matched("TransformMatchingShapes, pathFunc", { pathFunc: above });
+    matched("TransformMatchingShapes, pathArcCenters", { pathArc: m.PI, pathArcCenters: [0, 1] });
+
+    const between = (name: string, opts: m.TransformOptions): void => {
+      const [from, to] = [pair(0), pair(2)];
+      const make = (p: m.Mobject): m.Animation => m.Rotating(p, { angle: 0 });
+      half(name, m.TransformAnimations(make(from), make(to), { rateFunc, ...opts }), () => from.submobjects);
+    };
+    between("TransformAnimations, pathFunc", { pathFunc: above });
+    between("TransformAnimations, pathArc π", { pathArc: m.PI });
+    between("TransformAnimations, lagRatio 1", { lagRatio: 1 });
+
+    const both = m.Dot();
+    const path = { pathArc: m.PI, pathArcCenters: m.UP, pathFunc: above, rateFunc };
+    half("Transform, pathFunc and pathArcCenters", m.Transform(both, m.Dot(m.RIGHT), path), () => [both]);
+
+    const [first, second] = [m.Dot(), m.Dot([0, 1])];
+    const move = (dot: m.Mobject): m.Animation => m.ApplyPointwiseFunction((p) => m.add(p, m.RIGHT), dot, { rateFunc });
+    const steps = m.Succession(move(first).setRunTime(1), move(second).setRunTime(1), { lagRatio: 0.5 });
+    log(`Succession, lagRatio 0.5: lagRatio ${String(steps.lagRatio)}, ${String(steps.getRunTime())} seconds`);
+    half("Succession, lagRatio 0.5", steps, () => [first, second]);
+    log(`Succession, lagRatio 0.5, end: ${at(first.getCenter())} ${at(second.getCenter())}`);
+    const start = s.time;
+    s.play(m.Blink(m.Dot(), { blinks: 1, lagRatio: 0 }));
+    log(`Blink, lagRatio 0: ${(s.time - start).toFixed(2)} seconds`);
+  });
+  expect(lines).toMatchInlineSnapshot(`
+    [
+      "Rotate, lagRatio 1: [-1.00, 0.00] [2.00, 0.00]",
+      "Rotate, pathArc 0: [0.00, 0.00] [0.00, 0.00]",
+      "Rotating, lagRatio 1: [0.00, 1.00] [0.00, 2.00]",
+      "TransformMatchingShapes, lagRatio 1: [-2.00, 2.00] [2.00, 0.00]",
+      "TransformMatchingShapes, pathFunc: [-2.00, 3.00] [2.00, 3.00]",
+      "TransformMatchingShapes, pathArcCenters: [1.00, 1.00] [1.00, 1.00]",
+      "TransformAnimations, pathFunc: [1.00, 3.00] [2.00, 3.00]",
+      "TransformAnimations, pathArc π: [2.00, 1.00] [3.00, 1.00]",
+      "TransformAnimations, lagRatio 1: [1.00, 2.00] [2.00, 0.00]",
+      "Transform, pathFunc and pathArcCenters: [0.50, 3.00]",
+      "Succession, lagRatio 0.5: lagRatio 0.5, 1.5 seconds",
+      "Succession, lagRatio 0.5: [0.75, 0.00] [0.00, 1.00]",
+      "Succession, lagRatio 0.5, end: [1.00, 0.00] [1.00, 1.00]",
+      "Blink, lagRatio 0: 0.50 seconds",
+    ]
+  `);
+});

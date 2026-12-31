@@ -1,5 +1,6 @@
 //! The words of a cue whose reading is not clear (issue #495): `aula check` gives a note for each one.
 
+use aula_diagnostic::Diagnostic;
 use aula_spoken::Sure;
 use aula_voice_g2p::neural::{Doubt, Guess, clean};
 use serde::{Deserialize, Serialize};
@@ -17,8 +18,6 @@ pub enum UnclearKind {
     Unknown,
     /// The G2P is not sure of it.
     Unsure,
-    /// It has a digit or a sign that no rule of aula reads.
-    Unread,
 }
 
 /// A word whose reading is not clear.
@@ -34,6 +33,15 @@ pub struct UnclearWord {
     pub reading: Option<String>,
 }
 
+/// The error of each of `words`, those of a narration text, that no rule of aula reads: the number of the word, and its error.
+pub(crate) fn unread_words(words: &[String], front_end: FrontEnd) -> Vec<(usize, Diagnostic)> {
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let read = lexicon::read(&words, front_end).into_iter().enumerate();
+    read.filter(|(_, said)| said.sure == Sure::Unread)
+        .map(|(i, _)| (i, lexicon::unread(words[i])))
+        .collect()
+}
+
 /// The words of one narration text whose reading is not clear (issue #495), in the order of
 /// the text: each use. `given` is the words of a script cue (`Cue::words`), which the narrator
 /// speaks joined with one space (`spoken`). A word that `pronounce` or
@@ -42,11 +50,9 @@ pub struct UnclearWord {
 ///
 /// - Ambiguous: it has two readings, and the spoken step (`3:00`) or aula's lexicon (`sin`, in English) takes one.
 ///   Its reading is in words.
-/// - Unread: it has a digit or a sign, and no rule of the spoken step reads all of it (`Ca2+`). Its reading is in
-///   words, or empty when the voice says nothing (`__`).
 /// - Unknown or unsure: the G2P guesses it, or a part of it (`guesses`).
 ///
-/// Every language takes this path.
+/// A word that no rule reads is an error ([`unread_words`]), and not in the list. Every language takes this path.
 pub(crate) fn unclear(
     given: &[String],
     guesses: &[Guess],
@@ -56,9 +62,6 @@ pub(crate) fn unclear(
     // The words as the G2P reads their letters.
     let said: Vec<String> = words.iter().map(|w| clean(w)).collect();
     let open = |i: usize| !aula_spoken::has_inline_form(words[i]);
-    // A part of a reading that is an error: it has a finding of its own.
-    let broken =
-        |w: &str| w.contains("](") || w.contains('ˈ') || w.contains('[') != w.contains(']');
     // Each guess is a word or a whole part of one, and the guesses are in the order of the text:
     // `at` is the word and the byte in it after the last guess.
     let mut guessed: Vec<Option<&Guess>> = vec![None; words.len()];
@@ -74,26 +77,19 @@ pub(crate) fn unclear(
             })
         });
         if let Some(found) = found {
-            if !broken(words[found.0]) {
-                guessed[found.0].get_or_insert(guess);
-            }
+            guessed[found.0].get_or_insert(guess);
             at = found;
         }
     }
     let read = lexicon::read(&words, front_end);
     let mut out = Vec::new();
     for i in (0..words.len()).filter(|i| open(*i)) {
-        let mut word = lexicon::middle(words[i], front_end).to_string();
-        let (_, core, trail) = aula_spoken::marks(words[i]);
-        if aula_spoken::is_factorial(core, trail) {
-            // The sign of `n!` is an end mark, and it is why the word is not clear.
-            word.push('!');
-        }
+        let word = lexicon::middle(words[i], front_end).to_string();
         let said = &read[i];
         let kind = match said.sure {
             Sure::Read => None,
             Sure::Guess => Some(UnclearKind::Ambiguous),
-            Sure::Unread => (!broken(words[i])).then_some(UnclearKind::Unread),
+            Sure::Unread => continue,
         };
         let list = (front_end == FrontEnd::British).then_some(words[i]);
         if let Some(reading) = list.and_then(lexicon::ambiguous) {
@@ -132,20 +128,22 @@ mod tests {
     }
 
     #[test]
-    fn a_number_or_a_sign_that_no_rule_reads_is_unclear() {
+    fn a_word_that_no_rule_reads_is_an_error_and_not_a_note() {
         let words = "(Ca2+), at 3:00 on 24/7. [x/y](/ks/) ipv4 UTF-8 10 - 3 is (n!).";
         let words: Vec<String> = words.split(' ').map(str::to_string).collect();
-        let out = unclear(&words, &[], FrontEnd::British);
-        let out: Vec<_> =
-            out.iter().map(|u| (u.word.as_str(), u.kind, u.reading.as_deref().unwrap())).collect();
+        let notes = unclear(&words, &[], FrontEnd::British);
+        let notes: Vec<_> =
+            notes.iter().map(|u| (u.word.as_str(), u.reading.as_deref().unwrap())).collect();
+        assert_eq!(notes, [("3:00", "three o'clock")]);
+        let errors = unread_words(&words, FrontEnd::British);
+        let errors: Vec<_> = errors.iter().map(|(i, error)| (*i, error.message.as_str())).collect();
         assert_eq!(
-            out,
+            errors,
             [
-                ("Ca2+", UnclearKind::Unread, "Ca two"),
-                ("3:00", UnclearKind::Ambiguous, "three o'clock"),
-                ("24/7", UnclearKind::Unread, "twenty four seven"),
-                ("-", UnclearKind::Unread, "-"),
-                ("n!", UnclearKind::Unread, "n"),
+                (0, "say: no rule of aula reads \"(Ca2+),\""),
+                (4, "say: no rule of aula reads \"24/7.\""),
+                (9, "say: no rule of aula reads \"-\""),
+                (12, "say: no rule of aula reads \"(n!).\""),
             ]
         );
     }

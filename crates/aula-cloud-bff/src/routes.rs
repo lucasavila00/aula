@@ -100,6 +100,7 @@ impl Routes {
             INSTALL_PEOPLE: page_handler(install_admin_panel::people),
             INSTALL_ACTIVITY: page_handler(install_admin_panel::activity),
             SAVE_INSTALL_SETTINGS: action_handler(install_settings::save),
+            SET_OWNER: action_handler(install_admin_panel::set_owner),
             RETRY_RUN: action_handler(actions::retry),
             STOP_RUN: action_handler(actions::stop),
             MOVE_RUN_TO_TOP: action_handler(actions::move_to_top),

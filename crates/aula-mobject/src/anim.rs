@@ -1206,6 +1206,10 @@ pub fn group(anims: Vec<Anim>) -> Anim {
 /// it to that time.
 pub(crate) struct Succession {
     anims: Vec<Anim>,
+    /// The part of an animation after which the time of the next one starts. The next one begins
+    /// only when the one before it ends, as in Manim: with less than 1, it starts at its progress
+    /// at that time.
+    lag_ratio: f64,
     rate: Rate,
     /// Index of the next animation to begin.
     begun: usize,
@@ -1220,7 +1224,7 @@ impl Succession {
     /// Begins the next animation, on its clock.
     fn begin_next(&mut self, stage: &mut Stage) {
         let parent = stage.outbox.clock;
-        let timings = timings(&self.anims, 1.0);
+        let timings = timings(&self.anims, self.lag_ratio);
         let i = self.begun;
         stage.outbox.clock = member_clock(stage, self.clock, timings[i], group_end(&timings));
         self.anims[i].0.begin(stage);
@@ -1262,7 +1266,7 @@ impl Animation for Succession {
         if n == 0 {
             return;
         }
-        let timings = timings(&self.anims, 1.0);
+        let timings = timings(&self.anims, self.lag_ratio);
         let time = self.rate.at(alpha) * group_end(&timings);
         // The animation that runs at `time`: the first that has not ended, or the last.
         let index =
@@ -1290,9 +1294,11 @@ impl Animation for Succession {
     fn set_rate(&mut self, rate: Rate) {
         self.rate = rate;
     }
-    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        self.lag_ratio = lag_ratio;
+    }
     fn default_run_time(&self) -> f64 {
-        group_end(&timings(&self.anims, 1.0))
+        group_end(&timings(&self.anims, self.lag_ratio))
     }
     fn depth(&self) -> usize {
         self.depth
@@ -1304,6 +1310,7 @@ pub fn succession(anims: Vec<Anim>) -> Anim {
     let depth = depth_of(&anims);
     Anim::new(Box::new(Succession {
         anims,
+        lag_ratio: 1.0,
         rate: Rate::Named(Named::Linear),
         begun: 0,
         done: 0,
@@ -1472,7 +1479,16 @@ impl Animation for TransformMatching {
             m.rate = rate.clone();
         }
     }
-    fn set_lag_ratio(&mut self, _lag_ratio: f64) {}
+    fn set_lag_ratio(&mut self, lag_ratio: f64) {
+        for m in &mut self.morphs {
+            m.lag_ratio = lag_ratio;
+        }
+    }
+    fn set_path_func(&mut self, f: PathFunc) {
+        for m in &mut self.morphs {
+            m.path_func = Some(f.clone());
+        }
+    }
     fn set_path_arc(&mut self, angle: f64) {
         for m in &mut self.morphs {
             m.path_arc = angle;
@@ -1598,12 +1614,19 @@ fn matching(
     };
     let copies = |ts: &[Mob]| Mob::group(ts.iter().map(Mob::copy));
     let mut morphs = Vec::new();
+    // Manim's `transform_source` and `transform_target`: all the keys are one morph, so a lag goes
+    // over all the parts.
+    let (mut matched_from, mut matched_to) = (Vec::new(), Vec::new());
     for (key, parts) in &source_groups {
         if let Some((_, ts)) = target_groups.iter().find(|(t, _)| t == key) {
-            let to = copies(ts);
-            let from = group(&mut groups, parts.clone());
-            morphs.push(Morph::new(&from, Box::new(Mob::copy), Box::new(move |_| to.copy())));
+            matched_from.push(group(&mut groups, parts.clone()));
+            matched_to.push(copies(ts));
         }
+    }
+    if !matched_from.is_empty() {
+        let from = group(&mut groups, matched_from);
+        let to = Mob::group(matched_to);
+        morphs.push(Morph::new(&from, Box::new(Mob::copy), Box::new(move |_| to.copy())));
     }
     // Manim's `key_map`: each pair leaves the key maps, and the pairs `FadeTransformPieces`.
     let (mut mapped_from, mut mapped_to) = (Vec::new(), Vec::new());

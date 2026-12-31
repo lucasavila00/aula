@@ -22,6 +22,15 @@ pub enum InstallAction {
         /// The new value.
         became: String,
     },
+    /// A new owner of an organization.
+    OwnerChanged {
+        /// The name of the organization.
+        org: String,
+        /// The email of the old owner. `None`: it had none.
+        was: Option<String>,
+        /// The email of the new owner.
+        became: String,
+    },
 }
 
 /// Writes the row of an action of `by` on a page. `connection` is the transaction of the action.

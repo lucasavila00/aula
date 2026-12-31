@@ -249,8 +249,10 @@ pub struct NumberLineOpts {
     pub label_direction: P,
     /// The gap between the line and a number.
     pub line_to_number_buff: f64,
-    /// Digits after the decimal point of the numbers.
-    pub num_decimal_places: usize,
+    /// The format of the numbers: each has its own value.
+    pub number: Number,
+    /// The colour of the numbers.
+    pub number_color: Color,
     /// No number at these values.
     pub numbers_to_exclude: Vec<f64>,
     /// Numbers at these values, not at the ticks.
@@ -334,15 +336,8 @@ pub fn number_line(o: &NumberLineOpts) -> Result<Mob, NumberLineError> {
             if o.numbers_to_exclude.contains(&x) {
                 continue;
             }
-            let number = Number {
-                value: x,
-                num_decimal_places: o.num_decimal_places,
-                include_sign: false,
-                group_with_commas: true,
-                unit: None,
-                edge_to_fix: [-1.0, 0.0],
-            };
-            let label = decimal_number(number, o.font_size, o.color, &o.number_face)
+            let number = Number { value: x, ..o.number.clone() };
+            let label = decimal_number(number, o.font_size, o.number_color, &o.number_face)
                 .map_err(NumberLineError::Font)?;
             label.next_to_point(
                 n2p(start, end, min, max, x),
@@ -849,7 +844,8 @@ pub(crate) mod tests {
             number_face: Default::default(),
             label_direction: [0.0, -1.0],
             line_to_number_buff: 0.25,
-            num_decimal_places: 0,
+            number: Number::default(),
+            number_color: WHITE,
             numbers_to_exclude: vec![],
             numbers_to_include: None,
         }

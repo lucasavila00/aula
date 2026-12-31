@@ -20,10 +20,6 @@ fn note_fix(note: &WordNote) -> String {
             "give its sounds in IPA: { ipa: \"…\" }, with pronounce or in the video lexicon"
                 .to_string()
         }
-        UnclearKind::Unread => {
-            let word = serde_json::json!(note.word);
-            format!("write the words, or ${{pronounce({word}, {{ ipa: \"<its sounds>\" }})}}")
-        }
     }
 }
 
@@ -33,7 +29,6 @@ fn note_kind_name(kind: UnclearKind) -> &'static str {
         UnclearKind::Ambiguous => "ambiguous",
         UnclearKind::Unknown => "unknown",
         UnclearKind::Unsure => "unsure",
-        UnclearKind::Unread => "unread",
     }
 }
 
@@ -43,12 +38,6 @@ fn note_message(note: &WordNote) -> String {
     let why = match note.kind {
         UnclearKind::Ambiguous => {
             format!("the context decides its reading, and the lexicon says \"{r}\"")
-        }
-        UnclearKind::Unread if r.is_empty() => {
-            "no rule reads this number or sign, and the voice says nothing for it".to_string()
-        }
-        UnclearKind::Unread => {
-            format!("no rule reads this number or sign, and the voice says \"{r}\"")
         }
         UnclearKind::Unknown => "aula does not know it, and guesses how it sounds".to_string(),
         UnclearKind::Unsure => "aula is not sure how it sounds here".to_string(),
