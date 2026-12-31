@@ -10,7 +10,7 @@ const NARR = "../../packages/aula-method/reference/narration.md";
 const SENTENCE = "../../docs/adr/59-speech-is-one-sentence.md";
 const G2P = "../../crates/aula-voice-g2p/src/lib.rs";
 const TTS = "../../crates/aula-voice-tts/src/model.rs";
-const ALIGN = "../../crates/aula-voice-tts/src/align.rs";
+const ALIGN = "../../crates/aula-narration/src/align.rs";
 const RULES = "../../packages/aula-method/RULES.md";
 
 /** The frames of the sentence, 12.5 ms each. */
