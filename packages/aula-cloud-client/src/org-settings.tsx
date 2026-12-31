@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { AskDialog } from "./ask-dialog.tsx";
 import type { CloudInertiaCapability } from "./capabilities.ts";
-import type { OrgMember, OrgSettingsProps, Right, Role, SetAutoJoin } from "./generated/contract.ts";
+import type { PersonChoice, OrgSettingsProps, Right, Role, SetAutoJoin } from "./generated/contract.ts";
 import { orgStart } from "./name-fields.tsx";
 import { NameForm } from "./name-form.tsx";
 import { Part } from "./part.tsx";
@@ -79,25 +79,25 @@ function Owner({
 }: OrgProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability>;
   readonly name: string;
-  readonly members: readonly OrgMember[];
+  readonly members: readonly PersonChoice[];
 }) {
   const transfer = useAction(capabilities, "/{org}/actions/org/transfer", { org });
-  const [chosen, setChosen] = useState<OrgMember | null | undefined>(null);
+  const [chosen, setChosen] = useState<PersonChoice | null | undefined>(null);
   const [asks, setAsks] = useState(false);
   return (
     <Part title="Transfer the organization">
       <Combobox
         items={members}
         value={chosen}
-        onValueChange={(next: OrgMember | null | undefined) => setChosen(next)}
-        itemToStringLabel={({ email }: OrgMember) => email}
-        isItemEqualToValue={(one: OrgMember, other: OrgMember) => one.id === other.id}
+        onValueChange={(next: PersonChoice | null | undefined) => setChosen(next)}
+        itemToStringLabel={({ email }: PersonChoice) => email}
+        isItemEqualToValue={(one: PersonChoice, other: PersonChoice) => one.id === other.id}
       >
         <Combobox.TriggerInput aria-label="New owner" placeholder="Email of a member" className="w-full" />
         <Combobox.Content>
           <Combobox.Empty>No member found</Combobox.Empty>
           <Combobox.List>
-            {(member: OrgMember) => (
+            {(member: PersonChoice) => (
               <Combobox.Item key={member.id} value={member}>
                 {member.email}
               </Combobox.Item>

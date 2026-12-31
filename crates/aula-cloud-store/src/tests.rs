@@ -357,7 +357,9 @@ async fn the_activity_of_the_install_keeps_the_admins_that_it_named() {
     let actions: Vec<Json<InstallAction>> =
         sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
     let text = |Json(action): &Json<InstallAction>| {
-        let InstallAction::SettingChanged { setting, was, became } = action;
+        let InstallAction::SettingChanged { setting, was, became } = action else {
+            panic!("{action:?}")
+        };
         format!("{setting}: {was}, {became}")
     };
     assert_eq!(

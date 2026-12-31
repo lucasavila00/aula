@@ -1703,6 +1703,7 @@ export function InstallOrgs({
   bar,
   head,
   orgs,
+  people,
 }: InstallOrgsProps & { readonly capabilities: Capabilities<CloudShellCapability> }) {
   const { search, onCursor } = useServerList(capabilities, {
     name: "Search organizations",
@@ -1715,7 +1716,7 @@ export function InstallOrgs({
       {orgs.items.length === 0 ? (
         <EmptyList search={search} what="organization" title="No organization yet" />
       ) : (
-        <OrgsTable capabilities={capabilities} orgs={orgs.items} words={search.words} />
+        <OrgsTable capabilities={capabilities} orgs={orgs.items} people={people} words={search.words} />
       )}
       <PageControls page={orgs} onCursor={onCursor} />
     </PanelShell>

@@ -10,7 +10,7 @@
 - **A role is for one whole [organization](77-organizations-own-the-projects.md).** A project has no roles. An admin of one organization is not an admin of another one.
 - **An agent has the role of its person.** A git token and a narration URL have it too.
 - **An organization has one owner:** the person who made it. An index of the database guarantees it.
-- **Only a transfer changes the owner.** The owner gives the organization to a member, and becomes an admin. Nobody else can give or take this role.
+- **Only the owner and an install admin change the owner.** The owner transfers the organization to a member. [An install admin](#an-install-admin) chooses a person of the install in the Install Admin Panel: a person who is not a member joins. In both cases, the old owner becomes an admin.
 - An organization admin gives the roles Reader, Writer and Admin.
 - The issuer does not give the role: each company names its groups in another way.
 
@@ -32,7 +32,7 @@ An organization can add each person who signs in. Its setting **Everyone who sig
 
 ## An install admin
 
-An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`. There they change [the settings](../cloud/install.md#the-settings), and see the list of the organizations, the list of the people and the activity of the install. The settings are for all the organizations, and a person who makes an organization is its owner. So an organization admin cannot have this right.
+An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`. There they change [the settings](../cloud/install.md#the-settings), see the list of the organizations, the list of the people and the activity of the install, and change the owner of an organization. The settings are for all the organizations, and a person who makes an organization is its owner. So an organization admin cannot have this right.
 
 - **The right opens the panel and its actions, and nothing else.** On each other page, action and tool, an install admin is a person as all others.
 - **Only `installAdmins` of the config names the install admins.** It has one email or more, so an install always has one. No page and no table can add one. A person has the right while the config names their email.
