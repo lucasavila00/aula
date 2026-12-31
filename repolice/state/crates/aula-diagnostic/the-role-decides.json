@@ -1,0 +1,28 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "e7f4418bf97cad4dabee27ff9e2f31bf6e601586",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 43,
+      "code": "pub fn plural(count: usize, one: &str, many: &str) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A general word-counting helper is no part of a problem or its text; other crates call it for their own messages, such as counts of videos and open drafts."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 64,
+      "code": "pub fn causes(error: &dyn Error) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It formats any Rust error chain, not a Diagnostic, and the cloud crates and the runtime call it for their own error lines."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 50,
+      "code": "pub fn plain(text: &str) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is a general terminal escaper for any text of a project, exported because aula-runtime calls it for console lines and thrown text that are not problems."
+    }
+  ]
+}

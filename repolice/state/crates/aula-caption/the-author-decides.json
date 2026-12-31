@@ -1,0 +1,28 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "cd58de22a275b0e3ef7d7bdef0296f4537aeb799",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/grammar.rs",
+      "line": 132,
+      "code": "\"o\", \"a\", \"os\", \"as\", \"um\", \"uma\", \"uns\", \"umas\", \"este\", \"esta\", \"estes\", \"estas\", \"esse\",",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The Portuguese word `a` is an article or a preposition, and the list gives it only the article class because it is more frequent; that class decides where the caption line breaks."
+    },
+    {
+      "file": "src/grammar.rs",
+      "line": 185,
+      "code": "\"el\", \"la\", \"los\", \"las\", \"lo\", \"un\", \"una\", \"unos\", \"unas\", \"este\", \"esta\", \"estos\",",
+      "rule": "Code that chooses the meaning that is more frequent, more probable, or better by the words around it.",
+      "reason": "The Spanish words `la` and `lo` are an article or an object pronoun, and the code always takes the more frequent article, without telling the author."
+    },
+    {
+      "file": "src/captions.rs",
+      "line": 105,
+      "code": "let names = i > 1 && capital(words[i - 1]) && capital(words[i]);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "A capital-letter pattern decides that two adjacent words are one name that must not be split, which is a guess about what the author meant."
+    }
+  ]
+}

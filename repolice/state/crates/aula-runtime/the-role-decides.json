@@ -1,0 +1,77 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "80fbdb38bef3a2736d66a939cfd62558205252bb",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 493,
+      "code": "pub struct Program<'a> {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 519,
+      "code": "pub struct Module {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 583,
+      "code": "pub trait Host {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 626,
+      "code": "pub type MayFetch = Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 631,
+      "code": "pub type StartFfmpeg = Arc<dyn Fn() -> io::Result<process::Command> + Send + Sync>;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 654,
+      "code": "pub enum RunError {",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the tests of this crate use it from outside the crate, and it is public with no feature or entry for tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 477,
+      "code": "pub use files::{Disk, Files, Folders, Kind, ReadSeek, Release};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "`Disk`, `Files`, `Folders`, `Kind` and `ReadSeek` are used from outside the crate only by its tests."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 478,
+      "code": "pub use kept::{Kept, RunStop};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "`Kept` and `RunStop` are used from outside the crate only by its tests."
+    },
+    {
+      "file": "src/command.rs",
+      "line": 17,
+      "code": "pub use help::{command_help, command_list};",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "`command_help` and `command_list` are used from outside the crate only by tests/command.rs; the program gets the help through `read`."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 475,
+      "code": "pub use alone::host_call;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "It is the entry of `aula --host <function>`, a call of the program that only the tests in Node use."
+    }
+  ]
+}

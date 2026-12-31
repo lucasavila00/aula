@@ -1,0 +1,21 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "1f26d7802e1bb0bc65166c3abfdee5b2175f47c5",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 207,
+      "code": "CLAUSE, FINAL, OPENING, is_end_mark, is_short_word, starts_sentence, without_closing,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "A text normaliser gives the words of a text, not punctuation lists and sentence-splitting helpers. These are public for aula-script, aula-caption, aula-narration and aula-voice-g2p."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 215,
+      "code": "pub enum Language {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "aula-contract has NarrationLanguage, the same closed set of English, Brazilian Portuguese and Spanish."
+    }
+  ]
+}

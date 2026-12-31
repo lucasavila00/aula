@@ -1,0 +1,56 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "ce1e03f806fe7065c890ee0b16b24b49f575f21d",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 68,
+      "code": "pub mod typescript;",
+      "rule": "A README can hide the problem: \"It also has …\" gives the package a second kind.",
+      "reason": "`typescript::File` is a code generator that other crates use to write their own types as TypeScript. It is a build tool and not a part of the contract."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 60,
+      "code": "pub mod asset_cache;",
+      "rule": "So when a thing does not fit the kind, the code is wrong.",
+      "reason": "The folder names of the cache of aula, the cleanup limits and their built-in values are the inside of aula and its build server, not a record that aula exchanges with what it does not call."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 66,
+      "code": "pub mod settings_file;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "`settings_file::read` is a general JSONC settings parser that is here because aula and two servers of aula-cloud call it. A contract has no file parser for settings."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 82,
+      "code": "pub use max_memory::MaxMemoryGigabytes;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is a memory limit in the local settings of a computer and of a server, shared so that both read it. None of the parties of the contract exchange it."
+    },
+    {
+      "file": "src/dollars.rs",
+      "line": 48,
+      "code": "pub fn for_person(self) -> String {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It formats money for a person to read, for the pages of aula-cloud and the messages of aula. That is presentation, not the exchange with a speech server."
+    },
+    {
+      "file": "src/dollars.rs",
+      "line": 42,
+      "code": "pub const fn left_after(self, used: Self) -> Self {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is budget arithmetic that only the spending limits of aula-cloud use."
+    },
+    {
+      "file": "src/video_playlist.rs",
+      "line": 37,
+      "code": "pub fn of<'a>(",
+      "rule": "So when a thing does not fit the kind, the code is wrong.",
+      "reason": "`AfterVideo::of` is the logic that chooses the next video of a playlist, shared by the site and the host. A contract has the types that are exchanged, not the behaviour that computes them."
+    }
+  ]
+}

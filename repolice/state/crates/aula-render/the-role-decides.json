@@ -1,0 +1,21 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "56236ffa18f918d091a617397e456187a28fa91b",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 52,
+      "code": "pub use player::{Player, Still};",
+      "rule": "An export with a word that the kind does not know: a web framework with the name of a page of aula-cloud.",
+      "reason": "The main type of the renderer is exported as `Player`, the word for the thing that plays a video (aula has a separate player), and the renderer's own words are frame, picture, scene and still; it only paints frames and plays nothing."
+    },
+    {
+      "file": "src/embed.rs",
+      "line": 32,
+      "code": "pub enum ClipPicture<'a> {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "`aula-check` has `TileEmbed` with the same two cases, `Picture` and `Card` with its lines; they differ only in a file name in place of its bytes, and `aula-runtime` converts one into the other."
+    }
+  ]
+}

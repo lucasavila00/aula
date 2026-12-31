@@ -1,0 +1,14 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "8079d29925f45a47e309485779f94494d77b0873",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/server.rs",
+      "line": 75,
+      "code": "pub main: Option<(&'static str, String)>,",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The answer of a guard has a field for the canonical value of a path parameter, which makes the framework redirect old names. Web frameworks leave this to the app's guard or handler, which returns a redirect; the field serves aula-cloud's things with more than one name."
+    }
+  ]
+}
