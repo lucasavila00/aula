@@ -4,7 +4,7 @@ use std::any::TypeId;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use aula_cloud_values::{InstallSetting, Role};
+use aula_cloud_rules::{InstallSetting, Role};
 use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};

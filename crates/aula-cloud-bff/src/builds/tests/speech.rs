@@ -1,6 +1,6 @@
 //! The speech server in front of the real one: the new sentences of the builds and of the narration URLs.
 
-use aula_cloud_values::Right;
+use aula_cloud_rules::Right;
 use aula_contract::{ServerVoice, ServerVoices, WordSounds};
 use aula_voices::own_voices;
 

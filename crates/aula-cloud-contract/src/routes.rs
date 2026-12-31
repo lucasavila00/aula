@@ -6,7 +6,7 @@
 //! Each path with data of an organization starts with its address. The rows of no organization come first: an organization
 //! cannot have an address that is the first part of one of them ([`is_reserved`]).
 
-use aula_cloud_values::Right;
+use aula_cloud_rules::Right;
 
 use crate::typescript::Declaration;
 #[allow(clippy::wildcard_imports, reason = "the rows name most of the types")]

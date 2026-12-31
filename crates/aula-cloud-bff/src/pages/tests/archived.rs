@@ -200,11 +200,7 @@ async fn a_run_of_an_archived_project_stops_and_moves() {
     let page = format!("{runs}/{run}");
     for path in [runs, &page] {
         let (_, props) = install.page(path).await;
-        assert_eq!(
-            props["bar"]["rights"],
-            json!(aula_cloud_values::Role::Owner.rights()),
-            "{path}"
-        );
+        assert_eq!(props["bar"]["rights"], json!(aula_cloud_rules::Role::Owner.rights()), "{path}");
     }
     let body = json!({ "run": run, "back": page });
     for (action, state) in [("run/move-to-top", "queued"), ("run/stop", "stopped")] {

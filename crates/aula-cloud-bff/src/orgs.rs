@@ -5,10 +5,10 @@
 //! organization, and who owns it. `people.rs` invites, removes, and changes the other roles.
 
 use aula_cloud_contract::{OrgMember, is_reserved};
+use aula_cloud_rules::Role;
 use aula_cloud_store::activity::{Action, Actor, record_of_org};
 use aula_cloud_store::orgs::{Org, OrgAddress, OrgId, make_org};
 use aula_cloud_store::people::PersonId;
-use aula_cloud_values::Role;
 use sqlx::{PgConnection, Result};
 
 use crate::answer::Failure;

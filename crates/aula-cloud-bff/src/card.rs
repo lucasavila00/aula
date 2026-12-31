@@ -8,8 +8,8 @@
 use aula_cloud_contract::{
     Card, CardDraft, PLAYER_FILE, PlayerPath, Shown, VideoParagraph, Watched,
 };
+use aula_cloud_rules::DraftState;
 use aula_cloud_store::records::ShownBuild;
-use aula_cloud_values::DraftState;
 use aula_contract::{Start, Writing};
 use serde_json::Value;
 use url::Url;

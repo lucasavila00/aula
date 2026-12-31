@@ -6,9 +6,9 @@ use std::num::NonZeroU32;
 use aula_cloud_contract::{
     INSTALL_SETTINGS, InstallSettingsErrors, InstallSettingsForm, InstallSettingsProps,
 };
+use aula_cloud_rules::{AgentSetup, InstallSetting};
 use aula_cloud_store::install_activity::{InstallAction, record};
 use aula_cloud_store::settings::Settings;
-use aula_cloud_values::{AgentSetup, InstallSetting};
 use aula_contract::Dollars;
 use aula_inertia::{Reply, Request, page_again, redirect};
 

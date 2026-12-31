@@ -8,11 +8,11 @@ use aula_cloud_contract::{
     PageHead, ProjectHead, ProjectPath, SITE_FILE, SiteFilePath, TabChapter, TabVideo, TabVideos,
     TopBarAbout, TopBarCommit, TopBarData, TopBarLevel, TopBarUp, Video, WATCH_FILE,
 };
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgAddress;
 use aula_cloud_store::projects::{Project, ProjectId};
 use aula_cloud_store::records::{Build, ShownBuild, VersionRow, published};
 use aula_cloud_store::settings::Settings;
-use aula_cloud_store::stored::SiteFile;
 use aula_cloud_store::{iso, time_of};
 use aula_contract::SiteVideo;
 use aula_inertia::{Reply, failure};

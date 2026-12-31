@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use aula_cloud_contract::{Name, ROUTES};
-use aula_cloud_values::Role;
+use aula_cloud_rules::Role;
 use axum::http::Method;
 
 use super::downloads::Film;

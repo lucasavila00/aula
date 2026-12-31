@@ -9,8 +9,8 @@
 use std::collections::HashMap;
 use std::fmt::{self, Display, Formatter};
 
-use aula_cloud_values::git::{CommitId, not_in_draft};
-use aula_cloud_values::{DoneBy, DraftState, RunState};
+use aula_cloud_rules::git::{CommitId, not_in_draft};
+use aula_cloud_rules::{DoneBy, DraftState, RunState};
 use aula_diagnostic::plural;
 use chrono::{DateTime, Utc};
 use serde::Deserialize as _;
@@ -191,11 +191,7 @@ pub struct DraftRow {
 impl DraftRow {
     /// Whether it is open, closed or published.
     pub const fn state(&self) -> DraftState {
-        match (&self.version, &self.closed) {
-            (Some(_), _) => DraftState::Published,
-            (None, Some(_)) => DraftState::Closed,
-            (None, None) => DraftState::Open,
-        }
+        DraftState::of(self.version.is_some(), self.closed.is_some())
     }
 
     /// Whether it is not closed and not published.
@@ -345,12 +341,6 @@ async fn builds_of(
         }
     }
     Ok(builds)
-}
-
-/// The number of the newest version of the project, when a draft does not have it. `newest` is that version, and `base` the
-/// commit of `main` of the newest version in the history of the draft.
-pub fn missing_version(newest: Option<&VersionRow>, base: Option<&str>) -> Option<i64> {
-    newest.filter(|newest| base != Some(newest.commit.as_str())).map(|newest| newest.number)
 }
 
 /// Why nobody can publish a draft. Its text is for a person.

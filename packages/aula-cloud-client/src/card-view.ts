@@ -13,9 +13,9 @@ import type { Card, VideoParagraph } from "./generated/contract.ts";
 /** The state of a video that is not ready: the server prepares it, or it could not. */
 type CardVideoState = "loading" | "error";
 
-/** The player page of a video, and the paragraphs of the video. */
+/** The HTML of the player page of a video, and the paragraphs of the video. */
 interface CardPlayer {
-  readonly frame: string;
+  readonly html: string;
   readonly paragraphs: readonly VideoParagraph[];
 }
 
@@ -189,7 +189,7 @@ function playerBox(card: Card, actions: CardActions, write: (heard: Heard) => vo
       frame.setAttribute("sandbox", "allow-scripts");
       frame.className = "block h-full w-full border-0";
       frame.title = "The video";
-      frame.src = answer.frame;
+      frame.srcdoc = answer.html;
       const paragraphAt = ({ chapterNumber, number }: Paragraph): VideoParagraph | null | undefined =>
         answer.paragraphs.find((one) => one.chapterNumber === chapterNumber && one.number === number);
       let missing = false;

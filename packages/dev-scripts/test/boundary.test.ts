@@ -317,9 +317,9 @@ test("a crate or a package imports only what its kind permits", () => {
 
 test("the kinds refuse a wrong import", () => {
   expect(refused("crates/aula-inertia", "crates/aula-contract")).toBe("a library imports only libraries");
-  expect(refused("crates/aula-inertia", "crates/aula-cloud-values")).toBe("a library imports only libraries");
-  expect(refused("crates/aula-cloud-values", "crates/aula-cloud-store")).toBe("logic imports no app");
-  expect(refused("crates/aula-contract", "crates/aula-cloud-values")).toBe("aula imports nothing of aula-cloud");
+  expect(refused("crates/aula-inertia", "crates/aula-cloud-rules")).toBe("a library imports only libraries");
+  expect(refused("crates/aula-cloud-rules", "crates/aula-cloud-store")).toBe("logic imports no app");
+  expect(refused("crates/aula-contract", "crates/aula-cloud-rules")).toBe("aula imports nothing of aula-cloud");
   expect(refused("crates/aula-cloud-contract", "crates/aula-contract")).toBeNull();
 });
 

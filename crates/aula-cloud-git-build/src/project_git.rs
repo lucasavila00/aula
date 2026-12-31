@@ -5,10 +5,11 @@
 
 use std::io;
 
+use aula_cloud_rules::drafts::is_draft;
+use aula_cloud_rules::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_cloud_store::Failure;
 use aula_cloud_store::projects::ProjectId;
 use aula_cloud_store::time_of;
-use aula_cloud_values::git::{CodeEntryKind, CommitId, Entry, Squashed, Version};
 use aula_git_server::{Error, Merged, Publish, Published, Refs, Repositories, Repository};
 use chrono::{DateTime, Utc};
 
@@ -67,7 +68,7 @@ impl ProjectGit {
     ) -> Result<Option<DraftHead>, Failure> {
         self.read(project, |git| {
             let refs = git.refs()?;
-            let Some(head) = refs.branch(branch).filter(|_| branch != "main") else {
+            let Some(head) = refs.branch(branch).filter(|_| is_draft(branch)) else {
                 return Ok(None);
             };
             let Some(commit) = git.commit(head)? else { return Ok(None) };

@@ -1,18 +1,18 @@
-//! The answers to the frontend server: the calls of `aula_cloud_values::s2s`, and git.
+//! The answers to the frontend server: the calls of `aula_cloud_rules::s2s`, and git.
 
 use std::io;
 use std::sync::Arc;
 
-use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::ProjectId;
-use aula_cloud_store::{Failure, database};
-use aula_cloud_values::InstallSetting;
-use aula_cloud_values::git::RepositoryId;
-use aula_cloud_values::s2s::{
+use aula_cloud_rules::InstallSetting;
+use aula_cloud_rules::git::RepositoryId;
+use aula_cloud_rules::s2s::{
     ASK_SPEECH, AnotherContract, AskSpeech, BaseOf, BranchOf, CONTRACT, Call, ChangesOf,
     CloseDraft, Log, MakeRepository, OneCommit, Paths, Publish, READ_FILE, ReadFile, SquashedBy,
     Tree, VersionCommits, answered,
 };
+use aula_cloud_store::people::PersonId;
+use aula_cloud_store::projects::ProjectId;
+use aula_cloud_store::{Failure, database};
 use aula_diagnostic::causes;
 use aula_git_server::{FileLimit, Head, Host, Push};
 use axum::body::Body;

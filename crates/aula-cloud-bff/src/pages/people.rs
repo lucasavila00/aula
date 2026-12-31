@@ -5,7 +5,7 @@ use aula_cloud_contract::{
     CancelInvitation, Invite, InviteErrors, ListQuery, OrgPath, PEOPLE, PeopleProps, PersonRow,
     RemoveMember, SetRole,
 };
-use aula_cloud_values::{Right, Role};
+use aula_cloud_rules::{Right, Role};
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 

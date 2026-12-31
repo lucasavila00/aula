@@ -1742,10 +1742,10 @@ async function wholeApp(browser: Browser, page: Page, cloud: Cloud): Promise<voi
     await using chat = { page: await page.context().newPage(), [Symbol.asyncDispose]: () => chat.page.close() };
     const { view, log } = await showInHost(chat.page, bearer, [link]);
     const card = view.getByRole("article");
-    // The player is a nested frame of a blob: document, with scripts only.
+    // The player is a nested `srcdoc` frame, with scripts only.
     const nested = card.locator("iframe");
     await expect(nested).toHaveAttribute("sandbox", "allow-scripts");
-    expect(await nested.getAttribute("src")).toMatch(/^blob:/);
+    await expect(nested).toHaveAttribute("srcdoc", /aula-start/);
     const frame = card.frameLocator("iframe");
     const player = frame.locator("main");
     await expect(player).toHaveAttribute("data-working", "false", { timeout: 120_000 });

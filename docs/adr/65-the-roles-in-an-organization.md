@@ -42,7 +42,7 @@ An install admin opens the Install Admin Panel, at `<app>/-/install-admin-panel`
 ## The check
 
 - The role is read with each request, so a change works at the next one. This is also so for a git token and for a narration URL.
-- **Each action, each MCP tool and each push names the right that it needs.** One function, `Right::role` (`crates/aula-cloud-values/src/roles.rs`), says which role has each right. No other code compares roles.
+- **Each action, each MCP tool and each push names the right that it needs.** One function, `Right::role` (`crates/aula-cloud-rules/src/roles.rs`), says which role has each right. No other code compares roles.
 - The web app shows no button that the role cannot use. The answer of a refused tool says which role is necessary, and who can give it.
 - A page that only an organization admin has shows the tag **Organization admin** beside its title. Its tab has the icon of the tag. The Install Admin Panel has its own title and tabs, and no tag.
 - Each row of the table of the routes names who can ask, and a row with no such name does not compile. The check runs before the code of the action, and gives it a proof as a value. Some functions below that code take no proof: they trust their caller. One test asks for each route, and another one for each tool, with each role. A new route or a new tool with no role in these tests makes them fail. The proof of an install admin has another type than that of a right in an organization, so the code cannot use one for the other. Only the functions of the panel take it.

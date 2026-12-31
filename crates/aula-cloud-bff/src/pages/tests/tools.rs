@@ -1,6 +1,6 @@
 //! The tools `list`, `project` and `draft`: the whole text of each.
 
-use aula_cloud_store::stored::SiteFile;
+use aula_cloud_rules::sites::SiteFile;
 use aula_contract::TEXTS;
 use axum::http::StatusCode;
 use serde_json::{Value, json};

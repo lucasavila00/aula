@@ -4,12 +4,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::runner::State;
+use aula_cloud_rules::RunState;
 use aula_cloud_store::Failure;
 use aula_cloud_store::log::{self, Log};
 use aula_cloud_store::runs::{Run, RunId};
 use aula_cloud_store::stored::RunReport;
 use aula_cloud_store::tasks::TaskKind;
-use aula_cloud_values::RunState;
 use aula_contract::Finding;
 use sqlx::Connection as _;
 use tokio::time::timeout;

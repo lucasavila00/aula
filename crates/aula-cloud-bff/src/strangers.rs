@@ -20,10 +20,10 @@
 //! Each closed page gives the sign-in, also for a link id or an address that does not exist: the answer does not say if there
 //! is a private video. `/<org>/embed/<link id>` and a file cannot sign in, so they give the same 404 for each reason.
 
+use aula_cloud_rules::Visibility;
+use aula_cloud_rules::sites::SiteFile;
 use aula_cloud_store::orgs::OrgId;
 use aula_cloud_store::projects::{Project, ProjectId};
-use aula_cloud_store::stored::SiteFile;
-use aula_cloud_values::Visibility;
 use aula_contract::SiteVideo;
 
 use crate::answer::Failure;

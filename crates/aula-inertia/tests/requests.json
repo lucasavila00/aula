@@ -532,17 +532,13 @@
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
-    "body": {
-      "n": "1",
-      "bigPrint": null,
-      "redirect": "z"
-    },
+    "body": "{\"n\":\"1\",\"bigPrint\":true,\"redirect\":\"z\"}",
     "answer": {
       "status": 400,
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "invalid type: null, expected a boolean at line 1 column 16"
+      "body": "invalid type: string \"1\", expected i64 at line 1 column 8"
     }
   },
   {

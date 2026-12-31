@@ -12,7 +12,7 @@ use crate::settings::Settings;
 use crate::shared_config::SharedConfig;
 use crate::stored::SITES;
 use crate::{Failure, LONGEST, Refused, Store, open_database};
-use aula_cloud_values::AgentSetup;
+use aula_cloud_rules::AgentSetup;
 use aula_contract::NarrationLanguage;
 use serde_json::json;
 use sqlx::types::Json;

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, fs};
 
-use aula_cloud_values::git::{CommitId, Version};
+use aula_cloud_rules::git::{CommitId, Version};
 
 use crate::git::{BRANCH, Git, MAIN};
 use crate::http::FileLimit;

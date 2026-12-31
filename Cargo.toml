@@ -21,8 +21,8 @@
 # aula-git-server (the git server of aula-cloud, a native library),
 # aula-cloud-contract (the pages and the actions of aula-cloud, in Rust and in TypeScript),
 # aula-inertia (Inertia for axum, for any web app: typed pages and actions, and their protocol),
-# aula-cloud-values (the values of aula-cloud: the states, the roles with their rights, the names of the settings, the
-# values of git: ids, commits, versions, changed files, and the calls between its two servers),
+# aula-cloud-rules (the data and the decisions that the programs of aula-cloud share: the roles with their rights, the rules of a draft,
+# what a site changes, the values of git, and the calls between its two servers),
 # aula-cloud-store (the tables, the rows and the bucket of aula-cloud),
 # aula-cloud-bff (the frontend server: the web app, the videos, MCP and the sign-in),
 # aula-cloud-git-build (the git + build server, with the runner of a build: the packages, the program and the limits).
@@ -43,8 +43,8 @@ aula-check = { path = "crates/aula-check" }
 aula-cdn = { path = "crates/aula-cdn" }
 aula-cloud-contract = { path = "crates/aula-cloud-contract" }
 aula-cloud-git-build = { path = "crates/aula-cloud-git-build" }
+aula-cloud-rules = { path = "crates/aula-cloud-rules" }
 aula-cloud-store = { path = "crates/aula-cloud-store" }
-aula-cloud-values = { path = "crates/aula-cloud-values" }
 aula-contract = { path = "crates/aula-contract" }
 aula-mobject = { path = "crates/aula-mobject" }
 aula-diagnostic = { path = "crates/aula-diagnostic" }

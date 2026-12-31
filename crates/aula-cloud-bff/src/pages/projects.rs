@@ -4,8 +4,8 @@ use aula_cloud_contract::{
     OrgPath, Playlist, ProjectCounts, ProjectHead, ProjectPath, ProjectProps, ProjectRow,
     ProjectSettingsProps, ProjectsQuery, PublishedVideo, Share, VideosProps,
 };
+use aula_cloud_rules::Visibility;
 use aula_cloud_store::projects::Project;
-use aula_cloud_values::Visibility;
 use aula_inertia::{Reply, Request, page_here};
 use axum::http::HeaderMap;
 
