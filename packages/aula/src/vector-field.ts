@@ -114,7 +114,8 @@ export class VectorFieldMobject extends Mobject {
    * `nudge`). With `pointwise`, each point of `mob` moves; else its centre. */
   nudge(mob: Mobject, dt = 1, substeps = 1, pointwise = false): this {
     const f = this.#c.func;
-    const h = dt / substeps;
+    const count = engine().count("VectorField.nudge", "substeps", substeps, 1);
+    const h = dt / count;
     const rk = (p: Point): Point => {
       const k1 = f(p);
       const k2 = f(add(p, mul(k1, h / 2)));
@@ -122,7 +123,7 @@ export class VectorFieldMobject extends Mobject {
       const k4 = f(add(p, mul(k3, h)));
       return mul(add(add(k1, mul(k2, 2)), add(mul(k3, 2), k4)), h / 6);
     };
-    for (let i = 0; i < substeps; i++) {
+    for (let i = 0; i < count; i++) {
       if (pointwise) mob.applyFunction((p) => add(p, rk(p)));
       else mob.shift(rk(mob.getCenter()));
     }

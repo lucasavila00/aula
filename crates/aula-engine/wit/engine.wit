@@ -199,18 +199,18 @@ interface engine {
 
   /// One node of the picture tree, shared: handles of one node point at the same node.
   resource mobject-handle {
-    children: func() -> list<mobject-handle>;
+    children: func() -> result<list<mobject-handle>, diagnostic>;
     /// The version of `children`: another number after each change of the list. The caller keeps the
     /// list, and reads it again only when the version is another one: a list makes one handle for each child.
     children-version: func() -> f64;
     add: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
     remove: func(m: borrow<mobject-handle>) -> result<_, diagnostic>;
-    family: func() -> list<mobject-handle>;
+    family: func() -> result<list<mobject-handle>, diagnostic>;
     /// The version of `family`, as `children-version`.
     family-version: func() -> f64;
     has-points: func() -> bool;
     id: func() -> u32;
-    copy: func() -> mobject-handle;
+    copy: func() -> result<mobject-handle, diagnostic>;
     bounds: func() -> option<tuple<point, point>>;
     critical: func(direction: point) -> result<point, diagnostic>;
     center: func() -> point;
@@ -277,7 +277,7 @@ interface engine {
     align-points: func(other: borrow<mobject-handle>) -> result<_, diagnostic>;
     /// Adds `n` children: faded copies of the children, spread evenly (Manim
     /// `add-n-more-submobjects`).
-    add-n-more-submobjects: func(n: u32) -> result<_, diagnostic>;
+    add-n-more-submobjects: func(n: f64) -> result<_, diagnostic>;
     /// `[start, end)` point indices of each subpath of `points` (Manim
     /// `get-subpath-split-indices-from-points`). `tolerance` is the distance at which two
     /// points are equal.
@@ -321,8 +321,8 @@ interface engine {
     suspend-updating: func(recursive: bool);
     resume-updating: func(recursive: bool) -> result<_, diagnostic>;
     /// A copy kept as the node's target (Manim `generate_target`).
-    generate-target: func() -> mobject-handle;
-    target: func() -> option<mobject-handle>;
+    generate-target: func() -> result<mobject-handle, diagnostic>;
+    target: func() -> result<option<mobject-handle>, diagnostic>;
     set-target: func(target: borrow<mobject-handle>);
     /// Keeps a copy of the node (Manim `save_state`).
     save-state: func();
@@ -500,7 +500,7 @@ interface engine {
     border: color,
   }
   /// `code` with each tab replaced by spaces up to the next multiple of `width` columns.
-  expand-tabs: func(code: string, width: u32) -> string;
+  expand-tabs: func(code: string, width: f64) -> result<string, diagnostic>;
   /// The background of `code`.
   enum code-background { rectangle, window }
   /// The settings of `code` (Manim's `Code`). A colour that is none is that of the highlighted code.
@@ -549,7 +549,7 @@ interface engine {
   curve-partial: func(curve: list<point>, t0: f64, t1: f64) -> result<list<point>, diagnostic>;
   /// The curves split into `n` curves, the earlier ones into more pieces (Manim `bezier_remap`).
   /// The curves are of any degree.
-  curves-remap: func(curves: list<list<point>>, n: u32) -> result<list<list<point>>, diagnostic>;
+  curves-remap: func(curves: list<list<point>>, n: f64) -> result<list<list<point>>, diagnostic>;
   /// The arc length of control points, four for each curve.
   path-length: func(points: list<point>) -> result<f64, diagnostic>;
   /// The control points of the part of `points` from `a` to `b` (Manim's `becomePartial`),
@@ -600,7 +600,7 @@ interface engine {
     vertex-spacing: option<point>,
     partitions: option<list<list<u32>>>,
     root: option<u32>,
-    iterations: option<u32>,
+    iterations: option<f64>,
   }
   /// The control points of the curves where a function is 0 (Manim `ImplicitFunction`), four for
   /// each cubic. `f` is JS function `f(point)` with the value as its x coordinate. The grid
@@ -681,7 +681,7 @@ interface engine {
   color-mix: func(a: option<color>, b: option<color>, alpha: f64) -> result<color, diagnostic>;
   /// `n` colours spread evenly over `colors`, the first and the last at the ends (Manim
   /// `color_gradient`), as "#RRGGBB".
-  color-gradient: func(colors: list<color>, n: u32) -> result<list<color>, diagnostic>;
+  color-gradient: func(colors: list<color>, n: f64) -> result<list<color>, diagnostic>;
   /// Hue, saturation and value of red, green and blue, each from 0 to 1 (Python's
   /// `colorsys.rgb_to_hsv`), and back (`colorsys.hsv_to_rgb`).
   rgb-to-hsv: func(rgb: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
@@ -692,7 +692,7 @@ interface engine {
   hsl-to-rgb: func(hsl: tuple<f64, f64, f64>) -> tuple<f64, f64, f64>;
   /// Control points with `n` more curves (Manim `insert_n_curves_to_point_list`). Four points
   /// for each curve.
-  insert-curves: func(points: list<point>, n: u32) -> result<list<point>, diagnostic>;
+  insert-curves: func(points: list<point>, n: f64) -> result<list<point>, diagnostic>;
   /// A point cloud (Manim `PMobject`): a square of side `side` on each point. The frame draws
   /// each square as Manim's camera draws a point: a block of whole pixels.
   point-squares: func(points: list<point>, side: f64) -> result<mobject-handle, diagnostic>;
@@ -728,11 +728,16 @@ interface engine {
   /// each).
   square-centres: func(points: list<point>) -> list<point>;
   /// NumPy's `arange(start, stop, step)`: `start + i * step` for `ceil((stop - start) / step)`
-  /// values when that is positive.
-  arange: func(start: f64, stop: f64, step: f64) -> list<f64>;
+  /// values when that is positive. A step of 0 or less, or more values than the limit, is the
+  /// error of the argument `param` of `call`.
+  arange: func(call: string, param: string, start: f64, stop: f64, step: f64) -> result<list<f64>, diagnostic>;
+  /// The count `n` of an author, the argument `param` of `call`: a whole number of `least` or
+  /// more, up to the limit. Each count of an author is a `f64` here, so that the engine refuses
+  /// -1 or 2.5: a `u32` changes them to another number.
+  count: func(call: string, param: string, n: f64, least: u32) -> result<u32, diagnostic>;
   /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with
   /// `floor(2π (r + epsilon) / epsilon)` points on each ring.
-  point-cloud-dot-points: func(epsilon: f64, radius: f64) -> list<point>;
+  point-cloud-dot-points: func(epsilon: f64, radius: f64) -> result<list<point>, diagnostic>;
   /// Manim `Rectangle` defaults: width 4, height 2.
   rectangle: func(width: option<f64>, height: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `RoundedRectangle` defaults: width 4, height 2, radius 0.5.
@@ -740,7 +745,7 @@ interface engine {
   /// Manim `Square` default: side 2.
   square: func(side: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Arc` defaults: radius 1, start-angle 0, angle TAU / 4, 9 anchors.
-  arc: func(radius: option<f64>, start-angle: option<f64>, angle: option<f64>, num-components: option<u32>) -> result<mobject-handle, diagnostic>;
+  arc: func(radius: option<f64>, start-angle: option<f64>, angle: option<f64>, num-components: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Circle` default: radius 1.
   circle: func(radius: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Dot` default: radius 0.08.
@@ -750,19 +755,19 @@ interface engine {
   /// Manim `AnnularSector` defaults: inner radius 1, outer radius 2, angle TAU / 4, start-angle 0.
   annular-sector: func(inner: option<f64>, outer: option<f64>, angle: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `RegularPolygon`: radius 1; `start-angle` defaults to 90° for an odd `n` and 0° for an even one.
-  regular-polygon: func(n: u32, radius: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
+  regular-polygon: func(n: f64, radius: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Triangle`: a regular polygon of 3 vertices, radius 1.
   triangle: func(radius: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Star`. Defaults: outer radius 1, density 2, start-angle TAU / 4. With no `inner-radius`,
   /// `density` sets it, and must be above 0 and below `n / 2`.
-  star: func(n: u32, outer-radius: option<f64>, inner-radius: option<f64>, density: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
+  star: func(n: f64, outer-radius: option<f64>, inner-radius: option<f64>, density: option<f64>, start-angle: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `Line` defaults: buff 0, path-arc 0.
   line: func(start: point, end: point, buff: option<f64>, path-arc: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Manim `ArcBetweenPoints`: an arc from `start` to `end` that turns by `angle`, or on a
   /// circle of `radius`, and the angle it turns by.
-  arc-between-points: func(start: point, end: point, radius: option<f64>, angle: f64, num-components: u32) -> result<arc-shape, diagnostic>;
+  arc-between-points: func(start: point, end: point, radius: option<f64>, angle: f64, num-components: f64) -> result<arc-shape, diagnostic>;
   /// Manim `TangentialArc`: an arc that touches both lines. `corner` defaults to [1, 1].
-  tangential-arc: func(line1: borrow<mobject-handle>, line2: borrow<mobject-handle>, radius: f64, corner: option<point>, num-components: u32) -> result<arc-shape, diagnostic>;
+  tangential-arc: func(line1: borrow<mobject-handle>, line2: borrow<mobject-handle>, radius: f64, corner: option<point>, num-components: f64) -> result<arc-shape, diagnostic>;
   /// Manim `Circle.surround`: scales and places the circle `m` around `other`. `dim-to-match`
   /// defaults to 0, `stretch` to false and `buffer-factor` to 1.2.
   surround: func(m: borrow<mobject-handle>, other: borrow<mobject-handle>, dim-to-match: option<u32>, stretch: option<bool>, buffer-factor: option<f64>) -> result<_, diagnostic>;
@@ -774,9 +779,9 @@ interface engine {
   angle: func(line1: borrow<mobject-handle>, line2: borrow<mobject-handle>, options: angle-settings) -> result<angle-shape, diagnostic>;
   /// Manim `round_corners`: replaces the path of `m` with rounded corners. `radii` defaults to
   /// [0.5], `evenly-distribute-anchors` to false and `components-per-rounded-corner` to 2.
-  round-corners: func(m: borrow<mobject-handle>, radii: option<list<f64>>, evenly-distribute-anchors: option<bool>, components-per-rounded-corner: option<u32>) -> result<_, diagnostic>;
+  round-corners: func(m: borrow<mobject-handle>, radii: option<list<f64>>, evenly-distribute-anchors: option<bool>, components-per-rounded-corner: option<f64>) -> result<_, diagnostic>;
   /// Manim `RegularPolygram`'s vertex groups. `density` defaults to 2 and `radius` to 1.
-  regular-groups: func(num-vertices: u32, density: option<u32>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
+  regular-groups: func(num-vertices: f64, density: option<f64>, radius: option<f64>, start-angle: option<f64>) -> result<list<list<point>>, diagnostic>;
   /// Adds the grid lines of a rectangle to `m` (`grid_xstep` and `grid_ystep`).
   add-grid: func(m: borrow<mobject-handle>, width: f64, height: f64, grid-xstep: option<f64>, grid-ystep: option<f64>, color: option<color>) -> result<_, diagnostic>;
   /// The outline of `mobjects` as they are now, `buff` units larger, as one shape with no line and no
@@ -792,7 +797,7 @@ interface engine {
   arc-brace: func(arc: option<borrow<mobject-handle>>, direction: point, buff: option<f64>, sharpness: option<f64>) -> result<brace-shape, diagnostic>;
   cubic-bezier: func(start: point, handle1: point, handle2: point, end: point) -> result<mobject-handle, diagnostic>;
   /// The dashes of a path: 15 dashes, a ratio of 0.5, no offset and equal lengths by default.
-  dashed: func(m: borrow<mobject-handle>, num-dashes: option<u32>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject-handle, diagnostic>;
+  dashed: func(m: borrow<mobject-handle>, num-dashes: option<f64>, dashed-ratio: option<f64>, dash-offset: option<f64>, equal-lengths: option<bool>) -> result<mobject-handle, diagnostic>;
   arrow: func(start: point, end: point, options: arrow-options) -> result<mobject-handle, diagnostic>;
   double-arrow: func(start: point, end: point, options: arrow-options) -> result<mobject-handle, diagnostic>;
   /// Manim `BackgroundRectangle` defaults: black, fill opacity 0.75, buff 0.
@@ -869,7 +874,7 @@ interface engine {
   /// The positions of `arange(start, stop, dx)`, of the sample point of each strip (at left,
   /// right or centre) and of its right edge (scaled by `width-scale-factor`). `dx` defaults to
   /// 0.1, `sample-type` to left and `width-scale-factor` to 1.001.
-  riemann-sample-positions: func(range: tuple<f64, f64>, dx: option<f64>, sample-type: option<input-sample-type>, width-scale-factor: option<f64>) -> riemann-samples;
+  riemann-sample-positions: func(range: tuple<f64, f64>, dx: option<f64>, sample-type: option<input-sample-type>, width-scale-factor: option<f64>) -> result<riemann-samples, diagnostic>;
   /// One rectangle of a Riemann sum: the two points of its base and the point of the graph.
   record riemann-rectangle { left: point, right: point, graph: point, invert: bool }
   /// Rectangles under a graph (Manim `CoordinateSystem.get_riemann_rectangles`), as a group.
@@ -879,7 +884,7 @@ interface engine {
   /// The antiderivative of JS function `f` through `y-intercept` at 0 (Manim
   /// `CoordinateSystem.plot_antiderivative_graph`), with the trapezoid rule on `samples` points.
   /// `y-intercept` defaults to 0 and `samples` to 50.
-  plot-antiderivative: func(x: f64, y-intercept: option<f64>, samples: option<u32>, f: u32) -> result<f64, diagnostic>;
+  plot-antiderivative: func(x: f64, y-intercept: option<f64>, samples: option<f64>, f: u32) -> result<f64, diagnostic>;
   /// The options of `secant-slope-group`. `dx-line-color` defaults to PURE_YELLOW,
   /// `include-secant-line` to true, `secant-line-color` to GREEN and `secant-line-length` to 10.
   record secant-settings {
@@ -891,12 +896,12 @@ interface engine {
   }
   /// The lines and labels of a secant (Manim `CoordinateSystem.get_secant_slope_group`).
   secant-slope-group: func(p1: point, p2: point, dx: f64, dx-label: option<borrow<mobject-handle>>, dy-label: option<borrow<mobject-handle>>, settings: secant-settings) -> result<mobject-handle, diagnostic>;
-  /// `count` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
-  evenly-spaced: func(start: f64, stop: f64, count: f64) -> list<f64>;
+  /// `num-lines` points from `start` to `stop`, evenly spaced (Manim's `np.linspace`).
+  evenly-spaced: func(start: f64, stop: f64, num-lines: f64) -> result<list<f64>, diagnostic>;
   /// The shifts of the lines of a plane parallel to an axis, and whether each is a bright line
   /// (Manim `_get_lines_parallel_to_axis`). `unit` is one unit of the across axis; `ratio`
   /// defaults to 1.
-  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: option<f64>, unit: point) -> list<tuple<point, bool>>;
+  parallel-line-shifts: func(x-range: tuple<f64, f64>, freq: f64, ratio: option<f64>, unit: point) -> result<list<tuple<point, bool>>, diagnostic>;
   /// The fraction nearest to `x` with a denominator up to `max` (Python's
   /// `limit_denominator`).
   fraction: func(x: f64, max: u32) -> tuple<f64, f64>;
@@ -905,7 +910,7 @@ interface engine {
   record polar-label { turn: f64, point: point, value: f64 }
   /// The positions and values of the azimuth labels of a polar plane. Without `a-values`, the
   /// turns are `arange(0, 1, 1 / azimuth-step)`.
-  polar-label-specs: func(a-values: option<list<f64>>, azimuth-step: f64, clockwise: bool, azimuth-offset: f64, radius: f64, value-scale: f64) -> list<polar-label>;
+  polar-label-specs: func(a-values: option<list<f64>>, azimuth-step: f64, clockwise: bool, azimuth-offset: f64, radius: f64, value-scale: f64) -> result<list<polar-label>, diagnostic>;
   /// The stroke options of a graph line.
   record graph-line-style {
     stroke-color: option<color>,
@@ -959,7 +964,7 @@ interface engine {
   matrix-arrange: func(entries: list<borrow<mobject-handle>>, row-lengths: list<u32>, h-buff: option<f64>, v-buff: option<f64>, alignment: option<point>) -> result<tuple<mobject-handle, f64, u32>, diagnostic>;
   /// Places the brackets of a matrix around its entries and returns the matrix's group (Manim
   /// `Matrix`). `stretch` defaults to true and both buffs to MED_SMALL_BUFF (0.25).
-  matrix-brackets: func(elements: borrow<mobject-handle>, left: borrow<mobject-handle>, right: borrow<mobject-handle>, brackets: borrow<mobject-handle>, height: f64, stretch: option<bool>, bracket-v-buff: option<f64>, bracket-h-buff: option<f64>) -> mobject-handle;
+  matrix-brackets: func(elements: borrow<mobject-handle>, left: borrow<mobject-handle>, right: borrow<mobject-handle>, brackets: borrow<mobject-handle>, height: f64, stretch: option<bool>, bracket-v-buff: option<f64>, bracket-h-buff: option<f64>) -> result<mobject-handle, diagnostic>;
   /// Rebuilt by JS function `make` on every frame (and once now).
   always-redraw: func(make: u32) -> result<mobject-handle, diagnostic>;
   /// The Mobject that a `call-redraw` made.
@@ -1032,7 +1037,7 @@ interface engine {
   /// Manim's `Flash` at `p`: its options are 0.2, 12, 0.1, 3, `PURE_YELLOW` and 1 by default.
   record flash-settings {
     line-length: option<f64>,
-    num-lines: option<u32>,
+    num-lines: option<f64>,
     flash-radius: option<f64>,
     line-stroke-width: option<f64>,
     color: option<color>,
@@ -1110,7 +1115,7 @@ interface engine {
   record field-range { lo: f64, hi: f64, step: option<f64> }
   /// The points of `x` and `y` field ranges: the frame by default, the step 0.5, and the end
   /// included (Manim `field_ranges`).
-  field-ranges: func(x: option<field-range>, y: option<field-range>) -> tuple<list<f64>, list<f64>>;
+  field-ranges: func(x: option<field-range>, y: option<field-range>) -> result<tuple<list<f64>, list<f64>>, diagnostic>;
   /// The colour of a vector field at `value`: `colors` spread evenly from `min` to `max`,
   /// mixed as `interpolateColor` (Manim `VectorField.pos_to_color`).
   vector-field-color: func(value: f64, min: f64, max: f64, colors: list<color>) -> result<color, diagnostic>;
@@ -1124,7 +1129,7 @@ interface engine {
   /// and move with JS function `field-func` for `virtual-time`, in steps of `dt`. `n-repeats`
   /// defaults to 1, `dt` to 0.05, `virtual-time` to 3, `max-anchors-per-line` to 100 and
   /// `padding` to 3. The second value is the resolved virtual time.
-  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<u32>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<u32>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
+  stream-lines: func(field-func: u32, x-range: option<field-range>, y-range: option<field-range>, noise-factor: option<f64>, n-repeats: option<f64>, dt: option<f64>, virtual-time: option<f64>, max-anchors-per-line: option<f64>, padding: option<f64>) -> result<tuple<list<stream-line>, f64>, diagnostic>;
 
 
   /// One spoken word of a cue and the audio sample where it starts. Word i of a cue is word i

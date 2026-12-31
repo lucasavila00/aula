@@ -288,7 +288,10 @@ test("a wrong number is an error that names the argument", async () => {
     [() => m.BarChart([1, NaN]), "BarChart: values[1] must be a finite number; got the number NaN"],
     [() => m.Square().roundCorners({ radius: NaN }), "Polygram.roundCorners: radius[0] must be a finite number"],
     [() => m.Rectangle({ gridXstep: NaN }), "Rectangle: gridXstep must be a finite number"],
-    [() => axes.plotImplicitCurve((x) => x, { maxQuads: NaN }), "ImplicitFunction: maxQuads must be a finite number"],
+    [
+      () => axes.plotImplicitCurve((x) => x, { maxQuads: NaN }),
+      "ImplicitFunction: maxQuads must be a whole number >= 1; got the number NaN",
+    ],
     [
       () => m.ArrowVectorField(([x]) => [x, 1], { colorScheme: () => NaN }),
       "VectorField: the value of a colour must be a number; got NaN",

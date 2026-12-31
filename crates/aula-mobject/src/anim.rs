@@ -478,7 +478,7 @@ fn add_more_children(m: &Mob, n: usize) {
     let target = current.len() + n;
     let mut factors = vec![0usize; current.len()];
     for i in 0..target {
-        factors[i * current.len() / target] += 1;
+        factors[crate::limits::place(i, current.len(), target)] += 1;
     }
     let mut children = Vec::with_capacity(target);
     for (child, factor) in current.iter().zip(factors) {

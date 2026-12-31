@@ -12,6 +12,7 @@
 use crate::color::{Color, WHITE};
 use crate::fonts::{Chosen, FontError};
 use crate::geometry::P;
+use crate::limits::Count;
 use crate::mobject::{Kind, Mob, TextInfo};
 use crate::path::Path;
 use crate::shapes::{dot, rectangle, rounded_rectangle};
@@ -70,7 +71,8 @@ const GUTTER_GAP: f64 = 0.25;
 
 /// `code` with each tab replaced by spaces up to the next multiple of `width` columns
 /// (Python's `str.expandtabs`, as Manim's `tab_width`).
-pub fn expand_tabs(code: &str, width: usize) -> String {
+pub fn expand_tabs(code: &str, width: Count) -> String {
+    let width = width.get();
     let mut out = String::with_capacity(code.len());
     let mut column = 0;
     for c in code.chars() {
@@ -291,7 +293,7 @@ mod tests {
 
     #[test]
     fn tabs_expand_to_the_next_stop() {
-        assert_eq!(expand_tabs("\tx\n a\tb", 4), "    x\n a  b");
-        assert_eq!(expand_tabs("a\tb", 0), "ab");
+        assert_eq!(expand_tabs("\tx\n a\tb", Count::fixed::<4>()), "    x\n a  b");
+        assert_eq!(expand_tabs("a\tb", Count::fixed::<0>()), "ab");
     }
 }

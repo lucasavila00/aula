@@ -893,12 +893,11 @@ export class Mobject {
   /** `nPieces` copies of the own path, each one piece of it, as a VGroup (Manim
    * `get_pieces`). */
   getPieces(nPieces: number): Mobject {
+    const count = engine().count("Mobject.getPieces", "nPieces", nPieces, 0);
     const template = this.copy();
     setSubmobjects(template, []);
     return VGroup(
-      Array.from({ length: nPieces }, (_, i) =>
-        template.copy().pointwiseBecomePartial(this, i / nPieces, (i + 1) / nPieces),
-      ),
+      Array.from({ length: count }, (_, i) => template.copy().pointwiseBecomePartial(this, i / count, (i + 1) / count)),
     );
   }
   /** The own path becomes the part of `mobject`'s own path from proportion `a` to `b`
@@ -1079,9 +1078,10 @@ export class Mobject {
   }
   /** Repeats the points of each family member `count` times (Manim `repeat`). */
   repeat(count: number): this {
+    const times = engine().count("Mobject.repeat", "count", count, 0);
     for (const m of this.familyMembersWithPoints()) {
       const own = m.getPoints();
-      m.setPoints(Array.from({ length: count }, () => own).flat());
+      m.setPoints(Array.from({ length: times }, () => own).flat());
     }
     return this;
   }
@@ -1749,7 +1749,8 @@ export class Mobject {
       ps.length === 0 ? [] : Array.from({ length: n }, (_v, i) => ps[i % ps.length] ?? ORIGIN),
   ): this {
     const own = this.getPoints();
-    return own.length === newLength ? this : this.setPoints(resizeFunc(own, newLength));
+    const count = engine().count("Mobject.resizePoints", "newLength", newLength, 0);
+    return own.length === count ? this : this.setPoints(resizeFunc(own, count));
   }
   /** Sets the own curves from four lists: start anchors, first handles, second handles and end
    * anchors (Manim `set_anchors_and_handles`). */
@@ -1986,7 +1987,8 @@ export class Mobject {
    * (Manim `get_nth_curve_length_pieces`). */
   getNthCurveLengthPieces(n: number, samplePoints = 10): number[] {
     const f = this.getNthCurveFunction(n);
-    const ps = Array.from({ length: samplePoints }, (_v, i) => f(samplePoints === 1 ? 0 : i / (samplePoints - 1)));
+    const count = engine().count("Mobject.getNthCurveLengthPieces", "samplePoints", samplePoints, 1);
+    const ps = Array.from({ length: count }, (_v, i) => f(count === 1 ? 0 : i / (count - 1)));
     return ps.slice(1).map((p, i) => norm(sub(p, ps[i] ?? p)));
   }
   /** The length of curve `n` (Manim `get_nth_curve_length`). */
@@ -3016,7 +3018,7 @@ function textGradients(
 export function Text(text: string, opts: TextOptions = {}): Mobject {
   const { fontSize, color, fillOpacity, strokeWidth, lineSpacing, t2c, t2s, t2w, t2g, gradient, tabWidth } = opts;
   const { height, width } = opts;
-  const content = text.replaceAll("\t", " ".repeat(tabWidth ?? 4));
+  const content = text.replaceAll("\t", " ".repeat(engine().count("Text", "tabWidth", tabWidth ?? 4, 0)));
   const mob = wrap(
     engine().text(content, {
       size: fontSize,
@@ -3495,9 +3497,6 @@ export interface DashedVMobjectOptions {
 /** `vmobject` as dashes (Manim `DashedVMobject`), in the style of `vmobject`. */
 export function DashedVMobject(vmobject: Mobject, opts: DashedVMobjectOptions = {}): Mobject {
   const { numDashes, dashedRatio, dashOffset, equalLengths } = opts;
-  if (numDashes != null && (!Number.isSafeInteger(numDashes) || numDashes < 0)) {
-    wrong("DashedVMobject", `numDashes must be a whole number; got ${String(numDashes)}`);
-  }
   return wrap(engine().dashed(raw(vmobject), numDashes, dashedRatio, dashOffset, equalLengths));
 }
 /** The options of DecimalNumber and Integer (Manim's keyword arguments). */

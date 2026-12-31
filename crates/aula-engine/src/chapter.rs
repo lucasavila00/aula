@@ -293,7 +293,7 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn mobjects(&self) -> Result<Vec<MobjectHandle>, Diagnostic> {
-        Ok(self.inner("mobjects")?.mobjects().into_iter().map(wrap).collect())
+        self.inner("mobjects")?.mobjects().into_iter().map(wrap).collect()
     }
 
     fn clear(&self) -> Result<(), Diagnostic> {
@@ -351,7 +351,7 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn camera_frame(&self) -> Result<MobjectHandle, Diagnostic> {
-        Ok(wrap(self.inner("camera")?.camera_frame()))
+        wrap(self.inner("camera")?.camera_frame())
     }
 
     fn set_camera_effect(
@@ -366,11 +366,11 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn zoomed_frame(&self) -> Result<MobjectHandle, Diagnostic> {
-        Ok(wrap(self.inner("zoomedCamera")?.zoomed().frame.clone()))
+        wrap(self.inner("zoomedCamera")?.zoomed().frame.clone())
     }
 
     fn zoomed_display(&self) -> Result<MobjectHandle, Diagnostic> {
-        Ok(wrap(self.inner("zoomedDisplay")?.zoomed().display.clone()))
+        wrap(self.inner("zoomedDisplay")?.zoomed().display.clone())
     }
 
     fn finish(&self) -> Result<FinishedChapter, Diagnostic> {

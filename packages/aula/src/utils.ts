@@ -117,7 +117,7 @@ export function splitBezier(points: readonly Point[], t: number): Point[] {
  * `subdivide_bezier`). */
 export function subdivideBezier(points: readonly Point[], nDivisions: number): Point[] {
   return engine()
-    .curvesRemap([[...points]], nDivisions)
+    .curvesRemap([[...points]], engine().count("subdivideBezier", "nDivisions", nDivisions, 0))
     .flat();
 }
 
@@ -227,8 +227,9 @@ export function rotateVector(vector: Point, angle: number): Point {
 }
 /** A `dim` × `dim` matrix of 1 where `|row - col| < thickness`, else 0. */
 export function thickDiagonal(dim: number, thickness = 2): number[][] {
-  return Array.from({ length: dim }, (_, r) =>
-    Array.from({ length: dim }, (_c, c) => (Math.abs(r - c) < thickness ? 1 : 0)),
+  const side = engine().count("thickDiagonal", "dim", dim, 0);
+  return Array.from({ length: side }, (_, r) =>
+    Array.from({ length: side }, (_c, c) => (Math.abs(r - c) < thickness ? 1 : 0)),
   );
 }
 /** The 2 × 2 matrix that turns by `angle`, counter-clockwise. */
@@ -257,7 +258,8 @@ export function normalize(vect: Point, fallBack?: Point | null | undefined): Poi
 }
 /** `n` vectors, `startVect` turned by each multiple of `TAU / n`. */
 export function compassDirections(n = 4, startVect: Point = RIGHT): Point[] {
-  return Array.from({ length: n }, (_, k) => rotateVector(startVect, (k * TAU) / n));
+  const count = engine().count("compassDirections", "n", n, 0);
+  return Array.from({ length: count }, (_, k) => rotateVector(startVect, (k * TAU) / n));
 }
 /** The vertices of a regular `n`-gon and its start angle: `[vertices, startAngle]`. The start
  * angle is 0 for an even `n` and `TAU / 4` for an odd `n` by default. */
@@ -268,7 +270,8 @@ export function regularVertices(
   const { radius: radiusValue, startAngle: startAngleValue } = opts;
   const radius = radiusValue ?? 1;
   const startAngle = startAngleValue ?? (n % 2 === 0 ? 0 : TAU / 4);
-  return [compassDirections(n, rotateVector([radius, 0], startAngle)), startAngle];
+  const count = engine().count("regularVertices", "n", n, 0);
+  return [compassDirections(count, rotateVector([radius, 0], startAngle)), startAngle];
 }
 /** A complex number: `[re, im]`. */
 export type Complex = readonly [number, number];

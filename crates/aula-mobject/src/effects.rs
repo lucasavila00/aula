@@ -10,6 +10,7 @@ use crate::anim::{
 use crate::color::Color;
 use crate::geometry::{P, Vec2Ext};
 use crate::graphing::arange;
+use crate::limits::Count;
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
 use crate::rate::{Named, Rate, ease_in_out_cubic, smooth};
@@ -380,12 +381,13 @@ impl Animation for PassingFlash {
 pub fn flash(
     point: P,
     line_length: f64,
-    num_lines: usize,
+    num_lines: Count,
     flash_radius: f64,
     line_stroke_width: f64,
     color: Color,
     time_width: f64,
 ) -> Anim {
+    let num_lines = num_lines.get();
     let lines = (0..num_lines).map(|i| {
         let angle = TAU * i as f64 / num_lines as f64;
         let d = [angle.cos(), angle.sin()];
@@ -726,18 +728,20 @@ pub fn square_centres(points: &[P]) -> Vec<P> {
 }
 
 /// The points of `PointCloudDot`: rings `epsilon` apart up to `radius`, with `floor(2π (r +
-/// epsilon) / epsilon)` points on each ring.
-pub fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Vec<P> {
-    let mut out = Vec::new();
-    for r in arange(epsilon, radius, epsilon) {
-        let n = (TAU * (r + epsilon) / epsilon).floor();
-        let n = if n.is_finite() { n.max(0.0) as usize } else { 0 };
+/// epsilon) / epsilon)` points on each ring. More points than the limit is an error.
+pub fn point_cloud_dot_points(epsilon: f64, radius: f64) -> Result<Vec<P>, String> {
+    let rings = arange(epsilon, radius, epsilon)?;
+    let on_ring = |r: f64| (TAU * (r + epsilon) / epsilon).floor();
+    let total = Count::of_steps(epsilon, rings.iter().map(|&r| on_ring(r)).sum())?;
+    let mut out = Vec::with_capacity(total.get());
+    for r in rings {
+        let n = on_ring(r) as usize;
         for k in 0..n {
             let theta = if n == 1 { 0.0 } else { TAU * k as f64 / (n - 1) as f64 };
             out.push([r * theta.cos(), r * theta.sin()]);
         }
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -766,7 +770,7 @@ mod tests {
     #[test]
     fn flash_lines_start_at_the_radius() {
         let mut stage = Stage::default();
-        let mut a = flash([1.0, 0.0], 0.2, 4, 0.1, 3.0, PURE_YELLOW, 1.0);
+        let mut a = flash([1.0, 0.0], 0.2, Count::fixed::<4>(), 0.1, 3.0, PURE_YELLOW, 1.0);
         a.0.begin(&mut stage);
         let lines = stage.mobjects()[0].children();
         assert_eq!(lines.len(), 4);
