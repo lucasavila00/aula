@@ -487,8 +487,61 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
   expect(() => styled.addVertices("c", { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
     `[AulaError: addVertices: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
   );
+  const more = styled.addVertices("c", "d", { vertexConfig: { fillOpacity: 0.5, d: { radius: 0.4 } } });
+  expect(more.map((v) => [v.width.toFixed(1), v.getFillOpacity()])).toEqual([
+    ["0.4", 0.5],
+    ["0.8", 0.5],
+  ]);
+  styled.addEdges(["a", "c"], ["a", "d"], { edgeConfig: { strokeColor: "#FF0000", "a,d": { strokeWidth: 5 } } });
+  const looks = (): unknown[] =>
+    ["c", "d"].map((v) => [styled.get(["a", v]).getStrokeColor(), styled.get(["a", v]).getStrokeWidth()]);
+  expect(looks()).toEqual([
+    ["#FF0000", 2],
+    ["#FF0000", 5],
+  ]);
+  styled.updateEdges();
+  expect(looks()).toEqual([
+    ["#FF0000", 2],
+    ["#FF0000", 5],
+  ]);
   const squares = m.Graph(names, [], { vertexType: () => m.Square(), vertexConfig: { sideLength: 2 } });
   expect(squares.get("a").width).toBe(2);
   // @ts-expect-error -- an edge has no option `colour`
   m.Graph(names, [], { edgeConfig: { colour: "#ff0000" } });
+});
+
+test("the numbers of a NumberLine and of Axes take each option of decimalNumberConfig", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const config: m.DecimalNumberOptions = {
+    numDecimalPlaces: 1,
+    includeSign: true,
+    groupWithCommas: false,
+    unit: "%",
+    fontSize: 20,
+    color: "#FF0000",
+    strokeWidth: 2,
+    fillOpacity: 0.5,
+  };
+  const looks = (n: m.Mobject | undefined): unknown =>
+    n == null
+      ? n
+      : [
+          n.submobjects.length,
+          Math.round(n.fontSize),
+          n.getFillColor(),
+          n.submobjects[0]?.getStrokeWidth(),
+          n.submobjects[0]?.getFillOpacity(),
+        ];
+  const opts: m.NumberLineOptions = { xRange: [1000, 3000, 1000], length: 6, decimalNumberConfig: config };
+  const line = m.NumberLine({ ...opts, includeNumbers: true });
+  // `+1000.0%` has 8 glyphs. `addNumbers` makes the same numbers.
+  const all = Array.from({ length: 3 }, () => [8, 20, "#FF0000", 2, 0.5]);
+  expect(line.numbers.submobjects.map(looks)).toEqual(all);
+  expect(m.NumberLine(opts).addNumbers().numbers.submobjects.map(looks)).toEqual(all);
+  const axes = m.Axes({
+    xRange: [0, 3],
+    yRange: [0, 3],
+    axisConfig: { includeNumbers: true, decimalNumberConfig: config },
+  });
+  expect(axes.yAxis.numbers.submobjects.map(looks)).toEqual([1, 2].map(() => [5, 20, "#FF0000", 2, 0.5]));
 });
