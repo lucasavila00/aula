@@ -693,7 +693,7 @@ export default defineConfig({
               NO_REACT_EFFECTS,
               NO_REACT_CONTEXT,
               NO_MANUAL_MEMO,
-              { name: "./inertia/react.tsx", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
+              { name: "aula-inertia/react", importNames: ["navigate", "visitLink"], message: PAGE_LINK_MESSAGE },
             ],
           },
         ],

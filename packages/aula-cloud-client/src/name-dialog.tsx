@@ -4,7 +4,7 @@
 // field. After the creation, the page of the new thing opens, with the focus on its title.
 import type { Capabilities } from "@beff/diy";
 import { Button } from "@cloudflare/kumo";
-import { useAction } from "./inertia/react.tsx";
+import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type { CloudInertiaCapability } from "./capabilities.ts";

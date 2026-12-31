@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 
-import type { BodyOf } from "../../src/inertia/index.ts";
+import type { BodyOf } from "../src/index.ts";
 import {
   type Inertia,
   type InertiaCapability,
@@ -15,7 +15,7 @@ import {
   resolve,
   type InertiaRouter,
   useAction,
-} from "../../src/inertia/react.tsx";
+} from "../src/react.tsx";
 
 import { app } from "./app.ts";
 
@@ -67,21 +67,61 @@ test("InertiaLink has the href of the link, and a plain click is one visit", () 
         InertiaLink<AppDecl>,
         {
           capabilities: fake.capabilities,
-          to: "/projects/{project}/drafts/{...branch}",
-          params: { project: "maths", branch: "feat/x" },
+          to: "/kitchens/{kitchen}/recipes/{...recipe}",
+          params: { kitchen: "bread", recipe: "soup/x" },
         },
-        "Draft",
+        "Recipe",
       ),
     );
   });
   const anchor = box.querySelector("a");
-  expect(anchor?.getAttribute("href")).toBe("/projects/maths/drafts/feat/x");
+  expect(anchor?.getAttribute("href")).toBe("/kitchens/bread/recipes/soup/x");
   const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
   flushSync(() => {
     anchor?.dispatchEvent(click);
   });
   expect(click.defaultPrevented).toBe(true);
-  expect(fake.visits).toEqual(["/projects/maths/drafts/feat/x"]);
+  expect(fake.visits).toEqual(["/kitchens/bread/recipes/soup/x"]);
+  root.unmount();
+  box.remove();
+});
+
+/** A click of the tests on an `<a>`: its event, the attributes of the `<a>`, and whether the app follows the link. */
+type Click = readonly [name: string, event: MouseEventInit, target: string | null | undefined, follows: boolean];
+
+const CLICKS: readonly Click[] = [
+  ["a plain click", {}, null, true],
+  ["a plain click on a link with the target _self", {}, "_self", true],
+  ["a click with Ctrl", { ctrlKey: true }, null, false],
+  ["a click with Command", { metaKey: true }, null, false],
+  ["a click with Shift", { shiftKey: true }, null, false],
+  ["a click with Alt", { altKey: true }, null, false],
+  ["a middle click", { button: 1 }, null, false],
+  ["a click on a link of a new tab", {}, "_blank", false],
+];
+
+test.each(CLICKS)("InertiaLink: %s", (_, event, target, follows) => {
+  const fake = fakeBag();
+  // happy-dom opens the link of a click that the app leaves to it: this one needs no server.
+  const url = "about:blank";
+  const box = document.createElement("div");
+  document.body.append(box);
+  const root = createRoot(box);
+  flushSync(() => {
+    root.render(
+      createElement(
+        InertiaLink<AppDecl>,
+        { capabilities: fake.capabilities, href: url, ...(target == null ? {} : { target }) },
+        createElement("span", null, "Home"),
+      ),
+    );
+  });
+  // A person clicks a part of the link.
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...event });
+  flushSync(() => {
+    box.querySelector("span")?.dispatchEvent(click);
+  });
+  expect([click.defaultPrevented, fake.visits]).toEqual([follows, follows ? [url] : []]);
   root.unmount();
   box.remove();
 });
@@ -91,9 +131,9 @@ test("InertiaLink follows a link of the server as it is", () => {
   const box = document.createElement("div");
   document.body.append(box);
   const root = createRoot(box);
-  const link = "/projects/maths/jobs/@abc/a%20b/3?at=%40one";
+  const link = "/kitchens/bread/prints/@abc/a%20b/3?at=%40one";
   flushSync(() => {
-    root.render(createElement(InertiaLink<AppDecl>, { capabilities: fake.capabilities, href: link }, "Job"));
+    root.render(createElement(InertiaLink<AppDecl>, { capabilities: fake.capabilities, href: link }, "Print"));
   });
   const anchor = box.querySelector("a");
   expect(anchor?.getAttribute("href")).toBe(link);
@@ -111,15 +151,15 @@ test("useAction posts the body, and pending goes true then false", async () => {
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(fake.capabilities, "/{org}/actions/draft/publish", { org: "acme" });
+    const publish = useAction(fake.capabilities, "/{shop}/actions/recipe/publish", { shop: "acme" });
     return createElement(
       "button",
       {
         type: "button",
         onClick: () => {
-          void publish.submit({ project: "r", branch: "b", commit: "c" } satisfies BodyOf<
+          void publish.submit({ kitchen: "r", recipe: "b", edition: "c" } satisfies BodyOf<
             AppDecl,
-            "/{org}/actions/draft/publish"
+            "/{shop}/actions/recipe/publish"
           >);
         },
       },
@@ -146,7 +186,7 @@ test("useAction posts the body, and pending goes true then false", async () => {
   });
   expect(box.querySelector("button")?.textContent).toBe("Publish");
   expect(fake.posts).toEqual([
-    { action: "/{org}/actions/draft/publish", body: { project: "r", branch: "b", commit: "c" } },
+    { action: "/{shop}/actions/recipe/publish", body: { kitchen: "r", recipe: "b", edition: "c" } },
   ]);
   root.unmount();
   box.remove();
@@ -176,14 +216,14 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   document.body.append(box);
   const root = createRoot(box);
   function Button() {
-    const publish = useAction(capabilities, "/{org}/actions/draft/publish", { org: "acme" });
+    const publish = useAction(capabilities, "/{shop}/actions/recipe/publish", { shop: "acme" });
     return createElement(
       "button",
       {
         type: "button",
         onClick: () => {
           void publish.submit(
-            { project: "r", branch: "b", commit: "c" },
+            { kitchen: "r", recipe: "b", edition: "c" },
             {
               preserveScroll: true,
               onFinish: () => {
@@ -208,7 +248,7 @@ test("useAction over Inertia's router stays pending until the visit finishes", a
   });
   expect(box.querySelector("button")?.textContent).toBe("Wait");
   expect(posts.map(({ url, data, preserveScroll }) => [url, data, preserveScroll])).toEqual([
-    ["/acme/actions/draft/publish", { project: "r", branch: "b", commit: "c" }, true],
+    ["/acme/actions/recipe/publish", { kitchen: "r", recipe: "b", edition: "c" }, true],
   ]);
   flushSync(() => {
     posts[0]?.finish();
@@ -232,9 +272,9 @@ test("resolve gives the bag to the page and throws for props of the wrong type",
         null,
         `${title}:${capabilities === fake.capabilities && capabilities.inertia.href({ to: "/" }) === "/" ? "bag" : "no"}`,
       ),
-    Branch: () => null,
-    Commits: () => null,
-    Job: () => null,
+    Recipe: () => null,
+    Reviews: () => null,
+    Print: () => null,
     Error: () => null,
   };
   const resolvePage = resolve(fake.capabilities, app, pages);

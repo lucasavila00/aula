@@ -3,7 +3,6 @@
 //!
 //! Publish and Close can be refused because the page is old: the page of the draft then says why.
 
-use aula_cloud_contract::inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use aula_cloud_contract::{
     AnswerComment, ArchiveProject, BranchPath, ChangeComment, CloseDraft, CloseIssue,
     CommentChange, CreateProject, NameErrors, PROJECT, ProjectPath, PublishDraft, RenameDraft,
@@ -14,6 +13,7 @@ use aula_cloud_store::activity::Actor;
 use aula_cloud_store::projects::{Address, Project, ProjectId};
 use aula_cloud_store::tasks::TaskKind;
 use aula_cloud_values::git::CommitId;
+use aula_inertia::{Reply, Request, failure, page_again, page_here, redirect};
 use axum::http::{HeaderMap, StatusCode};
 
 use super::WebApp;

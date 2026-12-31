@@ -29,9 +29,9 @@ pub mod view;
 
 use std::sync::Arc;
 
-use aula_cloud_contract::inertia::{App, Fault, Params, Reply, away, failure, page_here};
 use aula_cloud_contract::{ErrorProps, LOGIN, PageHead, WelcomeProps};
 use aula_cloud_store::orgs::Org;
+use aula_inertia::{App, Fault, Params, Reply, away, failure, page_here};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -70,10 +70,7 @@ pub struct Stranger {
 
 impl WebApp {
     /// Who signed in with the browser of a request.
-    pub async fn person(
-        &self,
-        request: &aula_cloud_contract::inertia::Request,
-    ) -> Result<Option<Person>, Reply> {
+    pub async fn person(&self, request: &aula_inertia::Request) -> Result<Option<Person>, Reply> {
         match self.server.person(&request.headers).await? {
             Renewed::Signed(person) => Ok(Some(person)),
             Renewed::Ended => Ok(None),
@@ -88,7 +85,7 @@ impl WebApp {
     /// is no such organization, and this is the person who signed in, if someone did.
     pub async fn visitor(
         &self,
-        request: &aula_cloud_contract::inertia::Request,
+        request: &aula_inertia::Request,
         params: &Params,
     ) -> Result<Result<Visitor, Option<Person>>, Reply> {
         let person = self.person(request).await?;
@@ -113,8 +110,8 @@ impl WebApp {
         match found {
             Ok(answer) => Ok(answer),
             Err(reply) => {
-                let request = aula_cloud_contract::inertia::Request::new(self, parts);
-                Ok(aula_cloud_contract::inertia::answer(self, &request, reply).await?)
+                let request = aula_inertia::Request::new(self, parts);
+                Ok(aula_inertia::answer(self, &request, reply).await?)
             }
         }
     }
@@ -122,7 +119,7 @@ impl WebApp {
 
 /// The answer of a page that is closed for the person: the same when there is nothing at the path. With no sign-in, the
 /// browser signs in and comes back.
-pub fn closed(person: Option<&Person>, request: &aula_cloud_contract::inertia::Request) -> Reply {
+pub fn closed(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
     match person {
         Some(_) => view::missing("not found"),
         None => away(sign_in_href(request), HeaderMap::new()),
@@ -130,10 +127,7 @@ pub fn closed(person: Option<&Person>, request: &aula_cloud_contract::inertia::R
 }
 
 /// The home page of an organization that shows nothing to a stranger: the same when there is no such organization.
-pub fn closed_home(
-    person: Option<&Person>,
-    request: &aula_cloud_contract::inertia::Request,
-) -> Reply {
+pub fn closed_home(person: Option<&Person>, request: &aula_inertia::Request) -> Reply {
     match person {
         Some(_) => view::missing("not found"),
         None => welcome(request),
@@ -141,14 +135,14 @@ pub fn closed_home(
 }
 
 /// The link of the sign-in, and then of the page of `request`.
-fn sign_in_href(request: &aula_cloud_contract::inertia::Request) -> String {
+fn sign_in_href(request: &aula_inertia::Request) -> String {
     let mut query = form_urlencoded::Serializer::new(String::new());
     let query = query.append_pair("next", &request.page()).finish();
     format!("{}?{query}", LOGIN.href(&()))
 }
 
 /// The page that says what aula-cloud is, with the button to sign in.
-pub fn welcome(request: &aula_cloud_contract::inertia::Request) -> Reply {
+pub fn welcome(request: &aula_inertia::Request) -> Reply {
     let props = WelcomeProps { sign_in: sign_in_href(request) };
     page_here(request, &props, HeaderMap::from_iter([UNLISTED]))
 }
@@ -185,7 +179,7 @@ impl App for WebApp {
 
     async fn error(
         &self,
-        request: &aula_cloud_contract::inertia::Request,
+        request: &aula_inertia::Request,
         status: StatusCode,
         message: String,
     ) -> ErrorProps {

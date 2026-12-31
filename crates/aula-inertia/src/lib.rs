@@ -1,8 +1,42 @@
-//! The server half of [Inertia](https://inertiajs.com) for axum: the typed declaration of the pages
-//! and the actions of a web app, and the protocol that the client of `packages/aula-cloud-client/src/inertia/` speaks.
+//! # What it is
 //!
-//! It is our own because the Inertia crates of crates.io (`axum-inertia` and `inertia-axum`, for
-//! example) have no typed pages and actions, and their page JSON is not the one of our client.
+//! A web framework: the server half of [Inertia](https://inertiajs.com) for axum, with typed pages and actions. A handler
+//! gives the data of a page, and the browser draws it with a component of React. The app needs no second API for its data.
+//!
+//! It knows only the words of a web framework: page, action, endpoint, props, link, guard, reply. The package
+//! `aula-inertia` is the browser half.
+//!
+//! It is our own because the Inertia crates of crates.io (`axum-inertia` and `inertia-axum`, for example) have no typed pages
+//! and actions, and their page JSON is not the one of our client.
+//!
+//! # What it refuses
+//!
+//! A type or a rule that only one product needs. A list of the roles of the people looks right here, because each route says
+//! who can ask. But the app writes it, and this crate only calls the guard of the app. Its API has no word for a thing of
+//! the product, for a role or for a look.
+//!
+//! # What it exports
+//!
+//! | Concept | Why a web framework has it | The same in |
+//! | --- | --- | --- |
+//! | `Page`, `Action`, `Endpoint`, `Params` | A path with the types of its parameters, and its links | The routes of Rails |
+//! | `Props`, `Once` | The data of a page, and the component that draws it | `Inertia::render` and `Inertia::once` of Laravel |
+//! | `App`, `Lets`, `Let`, `Request` | What the app gives: its version, its HTML document, its error page and its guards | The middleware of Inertia for Laravel |
+//! | `page_handler`, `action_handler`, `endpoint_handler` and their types | The code that answers a path | The handlers of axum |
+//! | `Reply` and the functions that make one, `answer`, `Fault` | A redirect, a failure, a page with the errors of its form | `Redirect` of axum, `back()->withErrors()` of Laravel |
+//! | `Inertia` | It finds the row of a request, and speaks the protocol | `Router` of axum |
+//! | `routes!`, `Route`, `Kind`, `Cache`, `ANY`, `UNLIMITED`, `Method` | One table for the paths, the links, the guards and the caches | `routes.rb` of Rails |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Say who can open a page | The app, in its `Lets` |
+//! | Write the declaration of the client in TypeScript | The app, in its `Declaration`: see `routes!` |
+//! | Follow a link and send a form in the browser | The package `aula-inertia` |
+//! | Listen on a port, sign a person in, serve files | axum and the app |
+//!
+//! # The protocol
 //!
 //! | Request | Answer |
 //! | --- | --- |
@@ -21,7 +55,7 @@
 //! # A web app
 //!
 //! ```
-//! use aula_cloud_contract::inertia::{
+//! use aula_inertia::{
 //!     Action, App, Fault, Inertia, Let, Lets, Page, Params, Props, Reply, Request, action_handler, failure,
 //!     page_handler, redirect,
 //! };
@@ -31,22 +65,22 @@
 //!
 //! // The declaration: the types of the path, of the query, of the props and of the body, and who can ask.
 //! #[derive(Deserialize, Serialize)]
-//! struct DraftPath { project: String, branch: String }
+//! struct RecipePath { kitchen: String, recipe: String }
 //! #[derive(Deserialize, Serialize)]
-//! struct DraftQuery { view: Option<String> }
+//! struct RecipeQuery { view: Option<String> }
 //! #[derive(Serialize)]
-//! struct DraftProps { branch: String, view: String }
-//! impl Props for DraftProps { const COMPONENT: &str = "Draft"; }
+//! struct RecipeProps { recipe: String, view: String }
+//! impl Props for RecipeProps { const COMPONENT: &str = "Recipe"; }
 //! #[derive(Deserialize)]
-//! struct Close { project: String, branch: String }
+//! struct Cook { kitchen: String, recipe: String }
 //! #[derive(Serialize)]
 //! struct ErrorProps { status: u16, message: String }
 //! impl Props for ErrorProps { const COMPONENT: &str = "Error"; }
 //! struct Person;
 //!
-//! const DRAFT: Page<DraftPath, DraftQuery, DraftProps, Person> =
-//!     Page::new("/projects/{project}/drafts/{...branch}", Person);
-//! const CLOSE: Action<(), Close, Person> = Action::new("/actions/draft/close", Person);
+//! const RECIPE: Page<RecipePath, RecipeQuery, RecipeProps, Person> =
+//!     Page::new("/kitchens/{kitchen}/recipes/{...recipe}", Person);
+//! const COOK: Action<(), Cook, Person> = Action::new("/actions/recipe/cook", Person);
 //!
 //! // The state of the server. Each handler gets a clone of it.
 //! #[derive(Clone)]
@@ -77,15 +111,15 @@
 //! }
 //!
 //! // The handlers. `Err` is a reply that ends the handler, or an error of Rust (`?`).
-//! async fn draft(_: Server, _: String, _: Request, path: DraftPath, query: DraftQuery) -> Result<DraftProps, Reply> {
-//!     Ok(DraftProps { branch: path.branch, view: query.view.unwrap_or("changes".into()) })
+//! async fn recipe(_: Server, _: String, _: Request, path: RecipePath, query: RecipeQuery) -> Result<RecipeProps, Reply> {
+//!     Ok(RecipeProps { recipe: path.recipe, view: query.view.unwrap_or("steps".into()) })
 //! }
-//! async fn close(_: Server, _: String, _: Request, body: Close) -> Result<Reply, Reply> {
-//!     let path = DraftPath { project: body.project, branch: body.branch };
-//!     Ok(redirect(DRAFT.href(&path, &DraftQuery { view: None })))
+//! async fn cook(_: Server, _: String, _: Request, body: Cook) -> Result<Reply, Reply> {
+//!     let path = RecipePath { kitchen: body.kitchen, recipe: body.recipe };
+//!     Ok(redirect(RECIPE.href(&path, &RecipeQuery { view: None })))
 //! }
 //!
-//! let inertia = Inertia::new().page(DRAFT, page_handler(draft)).action(CLOSE, action_handler(close));
+//! let inertia = Inertia::new().page(RECIPE, page_handler(recipe)).action(COOK, action_handler(cook));
 //! ```
 //!
 //! For each HTTP request, call `Inertia::fetch`. For a path of none of the rows it gives `None`: the server has its own
@@ -102,7 +136,7 @@
 //!
 //! Each page, action and endpoint has a value `W` that says who can ask. The guard is `Lets<W>`: it runs before the
 //! handler, and the handler gets what it gives (`Lets::Asker`). A guard can also give the main value of a parameter,
-//! for a thing with more than one name: a page then redirects to its link with this value.
+//! for a thing that has more than one name: a page then redirects to its link with this value.
 //!
 //! # The types
 //!

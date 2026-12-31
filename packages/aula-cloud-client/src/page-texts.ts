@@ -1,6 +1,6 @@
 // The texts and the links that the pages of the web app write from their data. No I/O and no React.
 
-import type { PageLink } from "./inertia/index.ts";
+import type { PageLink } from "aula-inertia";
 import { clockOf } from "aula-ui/clock";
 
 import type { CloudDecl } from "./app.ts";

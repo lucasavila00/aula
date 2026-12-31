@@ -4,7 +4,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Button, Link } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { InertiaLink, useAction } from "./inertia/react.tsx";
+import { InertiaLink, useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
 
 import type {

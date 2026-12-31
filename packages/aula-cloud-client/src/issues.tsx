@@ -3,7 +3,7 @@
 import type { Capabilities } from "@beff/diy";
 import { Badge, Empty } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
-import { useAction } from "./inertia/react.tsx";
+import { useAction } from "aula-inertia/react";
 import { useState } from "react";
 
 import type {

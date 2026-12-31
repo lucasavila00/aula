@@ -1,10 +1,15 @@
 // The React helpers of an Inertia app. A component gets the DIY bag as its `capabilities` prop.
-// There is no React context, no effect and no manual memo (ADR 35). Inertia's router is I/O.
+// There is no React context, no effect and no manual memo. Inertia's router is I/O.
 
 import { printErrors } from "@beff/client";
 import type { Capabilities, Capability } from "@beff/diy";
-import type { RequestPayload, Router, VisitHelperOptions, VisitOptions } from "@inertiajs/core";
-import { plainClick } from "aula-ui/plain-click";
+import {
+  type RequestPayload,
+  type Router,
+  shouldIntercept,
+  type VisitHelperOptions,
+  type VisitOptions,
+} from "@inertiajs/core";
 import { type MouseEvent, type ReactNode, useState } from "react";
 
 import {
@@ -131,10 +136,20 @@ function urlOf<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>,
   return target.href == null ? capabilities.inertia.href(target) : target.href;
 }
 
+/** The click handler of a link that gives a click to `follow`. Inertia says which clicks are for the browser: a new tab, a new
+ * window, or a link with a `target`. */
+const followed =
+  (follow: () => void) =>
+  (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (!shouldIntercept(event)) return;
+    event.preventDefault();
+    follow();
+  };
+
 /** The address and the click of a link, for a component that draws its own `<a>`. A plain click visits the page. */
 export function visitLink<D extends Decl>(capabilities: Capabilities<InertiaCapability<D>>, target: Target<D>) {
   const url = urlOf(capabilities, target);
-  return { href: url, onClick: plainClick(() => capabilities.inertia.visit(url)) };
+  return { href: url, onClick: followed(() => capabilities.inertia.visit(url)) };
 }
 
 /** The same for a link to another state of the page on the screen, which has the data already: a plain click makes no
@@ -147,7 +162,7 @@ export function pushLink<D extends Decl>(
   const url = urlOf(capabilities, target);
   return {
     href: url,
-    onClick: plainClick(() => {
+    onClick: followed(() => {
       capabilities.inertia.push({ href: url });
       after?.();
     }),
@@ -165,7 +180,7 @@ export function InertiaLink<D extends Decl>(props: LinkProps<D>) {
       href={link.href}
       onClick={(event) => {
         onClick?.(event);
-        if (anchor.target !== "_blank") link.onClick(event);
+        link.onClick(event);
       }}
     >
       {children}

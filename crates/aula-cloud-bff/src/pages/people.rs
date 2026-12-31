@@ -1,12 +1,12 @@
 //! The page of the people, only for an admin: each member of the organization and each person who is invited, with their role.
 //! And its actions.
 
-use aula_cloud_contract::inertia::{Reply, Request, failure, page_again, redirect};
 use aula_cloud_contract::{
     CancelInvitation, Invite, InviteErrors, ListQuery, OrgPath, PEOPLE, PeopleProps, PersonRow,
     RemoveMember, SetRole,
 };
 use aula_cloud_values::{Right, Role};
+use aula_inertia::{Reply, Request, failure, page_again, redirect};
 use axum::http::StatusCode;
 
 use super::WebApp;

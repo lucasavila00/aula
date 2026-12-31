@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use aula_cloud_contract::inertia::{
+use aula_inertia::{
     App, Cache, Fault, Inertia, Let, Lets, Method, Page, Params, Props, Reply, Request,
     action_handler, away, endpoint_handler, failure, page_again, page_handler, page_here, redirect,
 };
@@ -29,37 +29,37 @@ struct HomeErrors {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Branch {
-    project: String,
-    branch: String,
+struct Recipe {
+    kitchen: String,
+    recipe: String,
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum View {
-    Changes,
-    Videos,
+    Notes,
+    Photos,
 }
 
 #[derive(Deserialize, Serialize)]
-struct CommitsSearch {
+struct ReviewsSearch {
     offset: Option<usize>,
     view: Option<View>,
 }
 
 #[derive(Serialize)]
-struct CommitsProps {
-    project: String,
-    branch: String,
+struct ReviewsProps {
+    kitchen: String,
+    recipe: String,
     offset: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     view: Option<View>,
 }
 
 #[derive(Deserialize, Serialize)]
-struct Job {
-    project: String,
-    commit: String,
+struct Print {
+    kitchen: String,
+    edition: String,
     kind: String,
     n: i64,
 }
@@ -71,8 +71,8 @@ struct ErrorProps {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Remote {
-    project: String,
+struct Feed {
+    kitchen: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -83,38 +83,38 @@ struct File {
 impl Props for HomeProps {
     const COMPONENT: &str = "Home";
 }
-impl Props for Branch {
-    const COMPONENT: &str = "Branch";
+impl Props for Recipe {
+    const COMPONENT: &str = "Recipe";
 }
-impl Props for CommitsProps {
-    const COMPONENT: &str = "Commits";
+impl Props for ReviewsProps {
+    const COMPONENT: &str = "Reviews";
 }
-impl Props for Job {
-    const COMPONENT: &str = "Job";
+impl Props for Print {
+    const COMPONENT: &str = "Print";
 }
 impl Props for ErrorProps {
     const COMPONENT: &str = "Error";
 }
 
 #[derive(Deserialize)]
-struct PublishDraft {
-    project: String,
-    branch: String,
+struct PublishRecipe {
+    kitchen: String,
+    recipe: String,
     #[expect(dead_code, reason = "the check of the body reads it")]
-    commit: String,
+    edition: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum After {
-    Build,
-    Commit,
+    Paper,
+    Screen,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct RetryJob {
-    code_mode: bool,
+struct RetryPrint {
+    big_print: bool,
     n: i64,
     redirect: After,
 }
@@ -124,7 +124,7 @@ struct Leave {}
 
 /// Who can ask for a path.
 pub mod who {
-    /// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The project `old` has
+    /// Each person with no header `X-Signed-Out`: the handler gets the name of the header `X-Name`. The kitchen `old` has
     /// the main name `demo`.
     pub struct Person;
     /// Anyone. The handler does not learn who asks.
@@ -164,18 +164,18 @@ fn name_of<T>() -> &'static str {
     std::any::type_name::<T>().rsplit("::").next().unwrap()
 }
 
-aula_cloud_contract::routes! {
+aula_inertia::routes! {
     scope who: Person, cache: Nobody {
         page "/" => HOME() -> HomeProps;
-        page "/projects/{project}/drafts/{...branch}" => BRANCH(path: Branch) -> Branch;
-        page "/projects/{project}/commits/{...branch}" => COMMITS(path: Branch, query: CommitsSearch) -> CommitsProps;
-        page "/projects/{project}/jobs/{commit}/{kind}/{n}" => JOB(path: Job) -> Job;
+        page "/kitchens/{kitchen}/recipes/{...recipe}" => RECIPE(path: Recipe) -> Recipe;
+        page "/kitchens/{kitchen}/reviews/{...recipe}" => REVIEWS(path: Recipe, query: ReviewsSearch) -> ReviewsProps;
+        page "/kitchens/{kitchen}/prints/{edition}/{kind}/{n}" => PRINT(path: Print) -> Print;
 
-        action "/actions/draft/publish" => PUBLISH(body: PublishDraft);
-        action "/actions/job/retry" => RETRY(body: RetryJob);
-        action "/{project}/actions/leave" => LEAVE(path: Remote, body: Leave);
+        action "/actions/recipe/publish" => PUBLISH(body: PublishRecipe);
+        action "/actions/print/retry" => RETRY(body: RetryPrint);
+        action "/{kitchen}/actions/leave" => LEAVE(path: Feed, body: Leave);
 
-        get | post "/git/{project}" => REMOTE(path: Remote);
+        get | post "/feed/{kitchen}" => FEED(path: Feed);
     }
 
     scope who: Anyone, cache: CdnAndBrowser {
@@ -226,8 +226,8 @@ impl Lets<who::Person> for Server {
             return Err(away("/login?next=%2F", HeaderMap::new()));
         }
         let name = request.headers.get("x-name").map_or(Ok(""), |name| name.to_str())?;
-        let old = params.get("project") == Some("old");
-        let main = old.then(|| ("project", "demo".to_owned()));
+        let old = params.get("kitchen") == Some("old");
+        let main = old.then(|| ("kitchen", "demo".to_owned()));
         Ok(Let { main, ..Let::new(name.to_owned()) })
     }
 }
@@ -236,7 +236,7 @@ async fn home(_: Server, _: String, _: Request, (): (), (): ()) -> Result<HomePr
     Ok(HomeProps { title: "Home" })
 }
 
-async fn branch(_: Server, _: String, _: Request, path: Branch, (): ()) -> Result<Branch, Reply> {
+async fn recipe(_: Server, _: String, _: Request, path: Recipe, (): ()) -> Result<Recipe, Reply> {
     Ok(path)
 }
 
@@ -254,22 +254,22 @@ async fn file(_: Server, (): (), request: extract::Request, path: File) -> Strin
     format!("{} {}: {}", parts.method, path.name, String::from_utf8_lossy(&body))
 }
 
-async fn remote(_: Server, name: String, request: extract::Request, path: Remote) -> String {
-    format!("{} asks {} for {}", name, request.uri(), path.project)
+async fn feed(_: Server, name: String, request: extract::Request, path: Feed) -> String {
+    format!("{} asks {} for {}", name, request.uri(), path.kitchen)
 }
 
-async fn commits(
+async fn reviews(
     _: Server,
     _: String,
     _: Request,
-    path: Branch,
-    search: CommitsSearch,
-) -> Result<CommitsProps, Reply> {
-    let Branch { project, branch } = path;
-    Ok(CommitsProps { project, branch, offset: search.offset.unwrap_or(0), view: search.view })
+    path: Recipe,
+    search: ReviewsSearch,
+) -> Result<ReviewsProps, Reply> {
+    let Recipe { kitchen, recipe } = path;
+    Ok(ReviewsProps { kitchen, recipe, offset: search.offset.unwrap_or(0), view: search.view })
 }
 
-async fn job(_: Server, _: String, _: Request, path: Job, (): ()) -> Result<Job, Reply> {
+async fn print(_: Server, _: String, _: Request, path: Print, (): ()) -> Result<Print, Reply> {
     Ok(path)
 }
 
@@ -277,9 +277,9 @@ async fn publish(
     _: Server,
     _: String,
     request: Request,
-    body: PublishDraft,
+    body: PublishRecipe,
 ) -> Result<Reply, Reply> {
-    let path = Branch { project: body.project, branch: body.branch };
+    let path = Recipe { kitchen: body.kitchen, recipe: body.recipe };
     Ok(match request.url.query() {
         Some("reply=away") => {
             let cookie = HeaderValue::from_static("session=; Max-Age=0");
@@ -291,21 +291,22 @@ async fn publish(
         Some("reply=failure") => return Err(failure(StatusCode::UNPROCESSABLE_ENTITY, "no")),
         Some("reply=fault") => return Err("a b".parse::<HeaderName>().unwrap_err().into()),
         Some("reply=page") => {
-            let url = request.url.join(&BRANCH.href(&path, &()))?;
+            let url = request.url.join(&RECIPE.href(&path, &()))?;
             page_here(&Request { url, ..request }, &path, HeaderMap::new())
         }
         Some("reply=errors") => page_again("/", &HomeErrors { id: "taken" }),
-        _ => redirect(COMMITS.href(&path, &CommitsSearch { offset: Some(30), view: None })),
+        _ => redirect(REVIEWS.href(&path, &ReviewsSearch { offset: Some(30), view: None })),
     })
 }
 
-async fn retry(_: Server, _: String, _: Request, body: RetryJob) -> Result<Reply, Reply> {
-    let kind = match (body.redirect, body.code_mode) {
-        (After::Build, true) => "build",
-        (After::Build, false) | (After::Commit, _) => "commit",
+async fn retry(_: Server, _: String, _: Request, body: RetryPrint) -> Result<Reply, Reply> {
+    let kind = match (body.redirect, body.big_print) {
+        (After::Paper, true) => "paper",
+        (After::Paper, false) | (After::Screen, _) => "screen",
     };
-    let path = Job { project: "@a:b".into(), commit: "x/y z".into(), kind: kind.into(), n: body.n };
-    Ok(redirect(JOB.href(&path, &())))
+    let path =
+        Print { kitchen: "@a:b".into(), edition: "x/y z".into(), kind: kind.into(), n: body.n };
+    Ok(redirect(PRINT.href(&path, &())))
 }
 
 async fn leave(_: Server, _: String, _: Request, _: Leave) -> Result<Reply, Reply> {
@@ -349,13 +350,13 @@ const HEADERS: [&str; 7] =
 async fn each_request_gets_its_answer() {
     let handlers = Handlers {
         HOME: page_handler(home),
-        BRANCH: page_handler(branch),
-        COMMITS: page_handler(commits),
-        JOB: page_handler(job),
+        RECIPE: page_handler(recipe),
+        REVIEWS: page_handler(reviews),
+        PRINT: page_handler(print),
         PUBLISH: action_handler(publish),
         RETRY: action_handler(retry),
         LEAVE: action_handler(leave),
-        REMOTE: endpoint_handler(remote),
+        FEED: endpoint_handler(feed),
         FILE: endpoint_handler(file),
     };
     let server = Server { url: ORIGIN.parse().unwrap() };
@@ -394,10 +395,10 @@ async fn each_request_gets_its_answer() {
 }
 
 #[test]
-#[should_panic(expected = "the parameters of /projects/{name} are the fields of its type")]
+#[should_panic(expected = "the parameters of /kitchens/{name} are the fields of its type")]
 fn a_page_whose_type_is_not_its_path_is_refused() {
-    let page: Page<Branch, (), Branch, who::Person> = Page::new("/projects/{name}", who::Person);
-    let _ = Inertia::<Server>::new().page(page, page_handler(branch));
+    let page: Page<Recipe, (), Recipe, who::Person> = Page::new("/kitchens/{name}", who::Person);
+    let _ = Inertia::<Server>::new().page(page, page_handler(recipe));
 }
 
 #[test]
@@ -408,21 +409,21 @@ fn a_table_has_the_data_of_its_rows() {
     });
     let expected = [
         "HOME Page Person GET,HEAD",
-        "BRANCH Page Person GET,HEAD",
-        "COMMITS Page Person GET,HEAD",
-        "JOB Page Person GET,HEAD",
+        "RECIPE Page Person GET,HEAD",
+        "REVIEWS Page Person GET,HEAD",
+        "PRINT Page Person GET,HEAD",
         "PUBLISH Action Person POST",
         "RETRY Action Person POST",
         "LEAVE Action Person POST",
-        "REMOTE Endpoint Person GET,HEAD,POST",
+        "FEED Endpoint Person GET,HEAD,POST",
         "FILE Endpoint Anyone ",
     ];
     assert_eq!(rows.collect::<Vec<_>>(), expected);
 
-    assert!(is_page("/projects/demo/drafts/a/b"));
-    assert!(!is_page("/git/demo") && !is_page("/demo/actions/leave") && !is_page("/none"));
+    assert!(is_page("/kitchens/demo/recipes/a/b"));
+    assert!(!is_page("/feed/demo") && !is_page("/demo/actions/leave") && !is_page("/none"));
     assert_eq!(cache("/files/a"), Cache::CdnAndBrowser);
-    for path in ["/", "/git/demo", "/none"] {
+    for path in ["/", "/feed/demo", "/none"] {
         assert_eq!(cache(path), Cache::Nobody, "{path}");
     }
 
@@ -431,12 +432,12 @@ fn a_table_has_the_data_of_its_rows() {
     declare_actions(&mut client);
     let expected = [
         "/ Home () ()",
-        "/projects/{project}/drafts/{...branch} Branch Branch ()",
-        "/projects/{project}/commits/{...branch} Commits Branch CommitsSearch",
-        "/projects/{project}/jobs/{commit}/{kind}/{n} Job Job ()",
-        "/actions/draft/publish PublishDraft",
-        "/actions/job/retry RetryJob",
-        "/{project}/actions/leave Leave",
+        "/kitchens/{kitchen}/recipes/{...recipe} Recipe Recipe ()",
+        "/kitchens/{kitchen}/reviews/{...recipe} Reviews Recipe ReviewsSearch",
+        "/kitchens/{kitchen}/prints/{edition}/{kind}/{n} Print Print ()",
+        "/actions/recipe/publish PublishRecipe",
+        "/actions/print/retry RetryPrint",
+        "/{kitchen}/actions/leave Leave",
     ];
     assert_eq!(client.0, expected);
 }

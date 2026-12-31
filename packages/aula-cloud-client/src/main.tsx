@@ -1,10 +1,10 @@
 // The web app in the browser: Inertia shows the component of each page that the server sends,
-// with its props. `resolve` of inertia/react.tsx checks the props with the parser of the page in
+// with its props. `resolve` of aula-inertia/react checks the props with the parser of the page in
 // `cloudApp`, and gives the page the bag. It has no routes and no data of its own. After a deploy,
 // the first page that an open tab gets from the server loads in full (new-version.ts, ADR 43).
 import { Capabilities } from "@beff/diy";
 import { createInertiaApp, http, router } from "@inertiajs/react";
-import { inertia, resolve } from "./inertia/react.tsx";
+import { inertia, resolve } from "aula-inertia/react";
 
 import { cloudApp } from "./app.ts";
 import { appearance } from "./appearance.ts";

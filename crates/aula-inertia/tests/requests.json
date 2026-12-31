@@ -54,33 +54,33 @@
   {
     "name": "a number parameter",
     "method": "GET",
-    "path": "/projects/demo/jobs/abc/build/3",
+    "path": "/kitchens/demo/prints/abc/paper/3",
     "answer": {
       "status": 200,
       "headers": {
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"commit\":\"abc\",\"errors\":{},\"kind\":\"build\",\"n\":3,\"project\":\"demo\"},\"url\":\"/projects/demo/jobs/abc/build/3\",\"version\":\"1\"}</html>"
+      "body": "<html>{\"component\":\"Print\",\"props\":{\"edition\":\"abc\",\"errors\":{},\"kind\":\"paper\",\"kitchen\":\"demo\",\"n\":3},\"url\":\"/kitchens/demo/prints/abc/paper/3\",\"version\":\"1\"}</html>"
     }
   },
   {
     "name": "the document has no < of the props",
     "method": "GET",
-    "path": "/projects/%3C%2Fscript%3E/jobs/abc/build/3",
+    "path": "/kitchens/%3C%2Fscript%3E/prints/abc/paper/3",
     "answer": {
       "status": 200,
       "headers": {
         "content-type": "text/html; charset=utf-8",
         "vary": "X-Inertia"
       },
-      "body": "<html>{\"component\":\"Job\",\"props\":{\"commit\":\"abc\",\"errors\":{},\"kind\":\"build\",\"n\":3,\"project\":\"\\u003c/script>\"},\"url\":\"/projects/%3C%2Fscript%3E/jobs/abc/build/3\",\"version\":\"1\"}</html>"
+      "body": "<html>{\"component\":\"Print\",\"props\":{\"edition\":\"abc\",\"errors\":{},\"kind\":\"paper\",\"kitchen\":\"\\u003c/script>\",\"n\":3},\"url\":\"/kitchens/%3C%2Fscript%3E/prints/abc/paper/3\",\"version\":\"1\"}</html>"
     }
   },
   {
     "name": "a number parameter that is no number is no page",
     "method": "GET",
-    "path": "/projects/demo/jobs/abc/build/three",
+    "path": "/kitchens/demo/prints/abc/paper/three",
     "answer": {
       "status": 404,
       "headers": {
@@ -92,7 +92,7 @@
   {
     "name": "a path with more segments is no page",
     "method": "GET",
-    "path": "/projects/demo/jobs/abc/build/3/more",
+    "path": "/kitchens/demo/prints/abc/paper/3/more",
     "answer": {
       "status": 404,
       "headers": {
@@ -104,7 +104,7 @@
   {
     "name": "an encoded parameter, and an encoded URL",
     "method": "GET",
-    "path": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1?x=<",
+    "path": "/kitchens/a%20b/prints/%2Fc/%C3%A9/-1?x=<",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -117,15 +117,15 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Job",
+        "component": "Print",
         "props": {
           "errors": {},
-          "project": "a b",
-          "commit": "/c",
+          "kitchen": "a b",
+          "edition": "/c",
           "kind": "é",
           "n": -1
         },
-        "url": "/projects/a%20b/jobs/%2Fc/%C3%A9/-1?x=%3C",
+        "url": "/kitchens/a%20b/prints/%2Fc/%C3%A9/-1?x=%3C",
         "version": "1"
       }
     }
@@ -133,7 +133,7 @@
   {
     "name": "a parameter with a wrong encoding is no page",
     "method": "GET",
-    "path": "/projects/%ff/jobs/abc/build/3",
+    "path": "/kitchens/%ff/prints/abc/paper/3",
     "answer": {
       "status": 404,
       "headers": {
@@ -145,7 +145,7 @@
   {
     "name": "a rest parameter is the rest of the path",
     "method": "GET",
-    "path": "/projects/maths/drafts/feat/x",
+    "path": "/kitchens/bread/recipes/soup/x",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -158,13 +158,13 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Branch",
+        "component": "Recipe",
         "props": {
           "errors": {},
-          "project": "maths",
-          "branch": "feat/x"
+          "kitchen": "bread",
+          "recipe": "soup/x"
         },
-        "url": "/projects/maths/drafts/feat/x",
+        "url": "/kitchens/bread/recipes/soup/x",
         "version": "1"
       }
     }
@@ -172,7 +172,7 @@
   {
     "name": "an empty rest parameter is no page",
     "method": "GET",
-    "path": "/projects/maths/drafts/",
+    "path": "/kitchens/bread/recipes/",
     "answer": {
       "status": 404,
       "headers": {
@@ -184,7 +184,7 @@
   {
     "name": "a query with a number and an enum; a name that is no field does not count",
     "method": "GET",
-    "path": "/projects/maths/commits/main?offset=30&view=videos&other=1",
+    "path": "/kitchens/bread/reviews/main?offset=30&view=photos&other=1",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -197,15 +197,15 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Commits",
+        "component": "Reviews",
         "props": {
           "errors": {},
-          "project": "maths",
-          "branch": "main",
+          "kitchen": "bread",
+          "recipe": "main",
           "offset": 30,
-          "view": "videos"
+          "view": "photos"
         },
-        "url": "/projects/maths/commits/main?offset=30&view=videos&other=1",
+        "url": "/kitchens/bread/reviews/main?offset=30&view=photos&other=1",
         "version": "1"
       }
     }
@@ -213,7 +213,7 @@
   {
     "name": "no query",
     "method": "GET",
-    "path": "/projects/maths/commits/main?",
+    "path": "/kitchens/bread/reviews/main?",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -226,14 +226,14 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Commits",
+        "component": "Reviews",
         "props": {
           "errors": {},
-          "project": "maths",
-          "branch": "main",
+          "kitchen": "bread",
+          "recipe": "main",
           "offset": 0
         },
-        "url": "/projects/maths/commits/main",
+        "url": "/kitchens/bread/reviews/main",
         "version": "1"
       }
     }
@@ -241,12 +241,12 @@
   {
     "name": "a partial reload gets the props that it asks for",
     "method": "GET",
-    "path": "/projects/maths/commits/main",
+    "path": "/kitchens/bread/reviews/main",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1",
-      "X-Inertia-Partial-Component": "Commits",
-      "X-Inertia-Partial-Data": "offset,branch"
+      "X-Inertia-Partial-Component": "Reviews",
+      "X-Inertia-Partial-Data": "offset,recipe"
     },
     "answer": {
       "status": 200,
@@ -256,13 +256,13 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Commits",
+        "component": "Reviews",
         "props": {
           "errors": {},
-          "branch": "main",
+          "recipe": "main",
           "offset": 0
         },
-        "url": "/projects/maths/commits/main",
+        "url": "/kitchens/bread/reviews/main",
         "version": "1"
       }
     }
@@ -270,11 +270,11 @@
   {
     "name": "a partial reload of only the errors",
     "method": "GET",
-    "path": "/projects/maths/commits/main",
+    "path": "/kitchens/bread/reviews/main",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1",
-      "X-Inertia-Partial-Component": "Commits",
+      "X-Inertia-Partial-Component": "Reviews",
       "X-Inertia-Partial-Data": "errors"
     },
     "answer": {
@@ -285,11 +285,11 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Commits",
+        "component": "Reviews",
         "props": {
           "errors": {}
         },
-        "url": "/projects/maths/commits/main",
+        "url": "/kitchens/bread/reviews/main",
         "version": "1"
       }
     }
@@ -301,7 +301,7 @@
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1",
-      "X-Inertia-Partial-Component": "Commits",
+      "X-Inertia-Partial-Component": "Reviews",
       "X-Inertia-Partial-Data": "errors"
     },
     "answer": {
@@ -325,7 +325,7 @@
   {
     "name": "a wrong query",
     "method": "GET",
-    "path": "/projects/maths/commits/main?offset=no&view=x",
+    "path": "/kitchens/bread/reviews/main?offset=no&view=x",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "1"
@@ -341,7 +341,7 @@
   {
     "name": "a visit from another version loads the URL again",
     "method": "GET",
-    "path": "/projects/maths/commits/main?offset=1",
+    "path": "/kitchens/bread/reviews/main?offset=1",
     "headers": {
       "X-Inertia": "true",
       "X-Inertia-Version": "0"
@@ -349,7 +349,7 @@
     "answer": {
       "status": 409,
       "headers": {
-        "x-inertia-location": "https://app.example/projects/maths/commits/main?offset=1"
+        "x-inertia-location": "https://app.example/kitchens/bread/reviews/main?offset=1"
       },
       "body": ""
     }
@@ -428,7 +428,7 @@
   {
     "name": "an action with a wrong method",
     "method": "GET",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "answer": {
       "status": 405,
       "headers": {
@@ -440,15 +440,15 @@
   {
     "name": "an action from another origin",
     "method": "POST",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "headers": {
       "Origin": "https://other.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 403,
@@ -459,11 +459,11 @@
   {
     "name": "an action with no origin",
     "method": "POST",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 403,
@@ -474,7 +474,7 @@
   {
     "name": "a body that is not JSON",
     "method": "POST",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
@@ -490,27 +490,27 @@
   {
     "name": "a body with one wrong field",
     "method": "POST",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "b"
+      "kitchen": "r",
+      "recipe": "b"
     },
     "answer": {
       "status": 400,
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "missing field `commit` at line 1 column 28"
+      "body": "missing field `edition` at line 1 column 28"
     }
   },
   {
     "name": "no body is an empty object",
     "method": "POST",
-    "path": "/actions/draft/publish",
+    "path": "/actions/recipe/publish",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
@@ -521,20 +521,20 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "missing field `project` at line 1 column 2"
+      "body": "missing field `kitchen` at line 1 column 2"
     }
   },
   {
     "name": "a body with another type",
     "method": "POST",
-    "path": "/actions/job/retry",
+    "path": "/actions/print/retry",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
       "n": "1",
-      "codeMode": null,
+      "bigPrint": null,
       "redirect": "z"
     },
     "answer": {
@@ -548,7 +548,7 @@
   {
     "name": "redirect: 303",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=redirect",
+    "path": "/actions/recipe/publish?reply=redirect",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
@@ -556,14 +556,14 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 303,
       "headers": {
-        "location": "/projects/r/commits/feat/x?offset=30"
+        "location": "/kitchens/r/reviews/soup/x?offset=30"
       },
       "body": ""
     }
@@ -571,7 +571,7 @@
   {
     "name": "away: 409 for a visit",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=away",
+    "path": "/actions/recipe/publish?reply=away",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
@@ -579,9 +579,9 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 409,
@@ -595,15 +595,15 @@
   {
     "name": "away: 302 for another request",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=away",
+    "path": "/actions/recipe/publish?reply=away",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 302,
@@ -617,7 +617,7 @@
   {
     "name": "failure: the error page for a visit",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=failure",
+    "path": "/actions/recipe/publish?reply=failure",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
@@ -625,9 +625,9 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 422,
@@ -651,15 +651,15 @@
   {
     "name": "failure: text for another request",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=failure",
+    "path": "/actions/recipe/publish?reply=failure",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 422,
@@ -672,18 +672,18 @@
   {
     "name": "an error of Rust: the error page for a visit, at the page that sent the action",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=fault",
+    "path": "/actions/recipe/publish?reply=fault",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
       "X-Inertia": "true",
-      "Referer": "https://app.example/projects/r/drafts/feat/x?a=1#b",
+      "Referer": "https://app.example/kitchens/r/recipes/soup/x?a=1#b",
       "X-Inertia-Version": "1"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 500,
@@ -699,7 +699,7 @@
           "status": 500,
           "message": "the server failed"
         },
-        "url": "/projects/r/drafts/feat/x?a=1",
+        "url": "/kitchens/r/recipes/soup/x?a=1",
         "version": "1"
       }
     }
@@ -707,15 +707,15 @@
   {
     "name": "an error of Rust: text for another request",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=fault",
+    "path": "/actions/recipe/publish?reply=fault",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 500,
@@ -728,7 +728,7 @@
   {
     "name": "a page at its own URL",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=page",
+    "path": "/actions/recipe/publish?reply=page",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
@@ -736,9 +736,9 @@
       "X-Inertia-Version": "1"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 200,
@@ -748,13 +748,13 @@
         "x-inertia": "true"
       },
       "body": {
-        "component": "Branch",
+        "component": "Recipe",
         "props": {
           "errors": {},
-          "project": "r",
-          "branch": "feat/x"
+          "kitchen": "r",
+          "recipe": "soup/x"
         },
-        "url": "/projects/r/drafts/feat/x",
+        "url": "/kitchens/r/recipes/soup/x",
         "version": "1"
       }
     }
@@ -762,15 +762,15 @@
   {
     "name": "the errors of a page",
     "method": "POST",
-    "path": "/actions/draft/publish?reply=errors",
+    "path": "/actions/recipe/publish?reply=errors",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json"
     },
     "body": {
-      "project": "r",
-      "branch": "feat/x",
-      "commit": "c"
+      "kitchen": "r",
+      "recipe": "soup/x",
+      "edition": "c"
     },
     "answer": {
       "status": 200,
@@ -784,7 +784,7 @@
   {
     "name": "an action with no version does its work",
     "method": "POST",
-    "path": "/actions/job/retry",
+    "path": "/actions/print/retry",
     "headers": {
       "Origin": "https://app.example",
       "Content-Type": "application/json",
@@ -792,13 +792,13 @@
     },
     "body": {
       "n": 3,
-      "codeMode": true,
-      "redirect": "build"
+      "bigPrint": true,
+      "redirect": "paper"
     },
     "answer": {
       "status": 303,
       "headers": {
-        "location": "/projects/@a:b/jobs/x%2Fy%20z/build/3"
+        "location": "/kitchens/@a:b/prints/x%2Fy%20z/paper/3"
       },
       "body": ""
     }
@@ -823,7 +823,7 @@
   {
     "name": "a path with a / at its end is no page of a pattern with none",
     "method": "GET",
-    "path": "/projects/demo/jobs/abc/build/3/",
+    "path": "/kitchens/demo/prints/abc/paper/3/",
     "answer": {
       "status": 404,
       "headers": {
@@ -835,7 +835,7 @@
   {
     "name": "an endpoint gets who asks, the request and the parameters",
     "method": "POST",
-    "path": "/git/demo?service=a",
+    "path": "/feed/demo?service=a",
     "headers": {
       "X-Name": "ana"
     },
@@ -844,13 +844,13 @@
       "headers": {
         "content-type": "text/plain; charset=utf-8"
       },
-      "body": "ana asks /git/demo?service=a for demo"
+      "body": "ana asks /feed/demo?service=a for demo"
     }
   },
   {
     "name": "an endpoint with a wrong method",
     "method": "PUT",
-    "path": "/git/demo",
+    "path": "/feed/demo",
     "answer": {
       "status": 405,
       "headers": {
@@ -875,7 +875,7 @@
   {
     "name": "the guard answers before the endpoint",
     "method": "GET",
-    "path": "/git/demo",
+    "path": "/feed/demo",
     "headers": {
       "X-Signed-Out": "1"
     },
@@ -890,11 +890,11 @@
   {
     "name": "an old value of a parameter goes to the main one, with the rest of the path and the query",
     "method": "GET",
-    "path": "/projects/old/commits/a%20b/c?offset=3",
+    "path": "/kitchens/old/reviews/a%20b/c?offset=3",
     "answer": {
       "status": 303,
       "headers": {
-        "location": "/projects/demo/commits/a%20b/c?offset=3"
+        "location": "/kitchens/demo/reviews/a%20b/c?offset=3"
       },
       "body": ""
     }
@@ -902,7 +902,7 @@
   {
     "name": "the guard answers before the redirect to the main value",
     "method": "GET",
-    "path": "/projects/old/commits/main",
+    "path": "/kitchens/old/reviews/main",
     "headers": {
       "X-Signed-Out": "1"
     },
