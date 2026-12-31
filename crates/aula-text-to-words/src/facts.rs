@@ -14,7 +14,12 @@ pub(crate) struct Facts {
     pub(crate) scales: &'static [(&'static str, &'static str)],
     pub(crate) months: [&'static str; 12],
     pub(crate) short_months: &'static str,
+    /// The abbreviations that need a word after them: their point never ends a sentence.
     pub(crate) abbreviations: &'static [(&'static str, &'static str)],
+    /// The abbreviations that can be the last word of a sentence: `Inc.`
+    pub(crate) last_abbreviations: &'static [(&'static str, &'static str)],
+    /// The titles that are read only before a name: `Gen. Grant`.
+    pub(crate) titles: &'static [(&'static str, &'static str)],
     /// A short word that is read only before a number: `p. 5`.
     pub(crate) labels: &'static [(&'static str, &'static str)],
     /// The nouns after which each Roman number is a number: "Chapter V".
@@ -44,6 +49,9 @@ pub(crate) struct Facts {
     pub(crate) times: [&'static str; 2],
     /// The words that are no noun: articles, prepositions, pronouns, short verbs and adverbs.
     pub(crate) function_words: &'static str,
+    /// The words that start a sentence, and that are no usual surname. A letter or a short word with its point ends the
+    /// sentence before one of them. A word that is not here gives an error more, never a wrong cut.
+    pub(crate) starters: &'static str,
     /// The plural nouns of English with no "-s".
     pub(crate) plurals: &'static str,
     pub(crate) gender: GenderFacts,
@@ -146,6 +154,11 @@ impl Facts {
             Language::Portuguese => &crate::pt::FACTS,
             Language::Spanish => &crate::es::FACTS,
         }
+    }
+
+    /// The words of the abbreviation `text`.
+    pub(crate) fn abbreviation(&self, text: &str) -> Option<&'static str> {
+        find(self.abbreviations, text).or_else(|| find(self.last_abbreviations, text))
     }
 
     /// The words of the sign `sign` between two terms.

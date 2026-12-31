@@ -1110,6 +1110,8 @@ test(
       'A file named ${pronounce("__init__", { ipa: "ɪˈnɪt" })}, and the rest.',
       'A file named "${pronounce("_", { ipa: "ɪˈnɪt" })}", and the rest.',
       "I met [Dr. Lee] there.",
+      "He joined the U.S. Army.",
+      "Then John F. Kennedy won.",
     ];
     await using signs = await writtenProject({
       "aula.json": aulaJson(ONE, {}),
@@ -1125,8 +1127,12 @@ test(
         12:5 error[say-unread]: say: "[Dr" is not clear: it is not a form that aula reads aloud
              fix: write the words that a person says
         12:5 error[say-unread]: say: "Lee]" is not clear: it is not a form that aula reads aloud
-      one: 3 errors, 0 warnings, 0 notes
-      project: 1 video, 3 errors, 0 warnings, 0 notes
+        13:5 error[say-unread]: say: "U.S." is not clear: its last point belongs to the initials, or it also ends the sentence
+             fix: write "US" ("US." when the sentence ends there), or "U S" when the voice must say each letter
+        14:5 error[say-unread]: say: "F." is not clear: the point after one letter belongs to a name, or it ends the sentence
+             fix: for a name, write "F Kennedy" or the full name; when the sentence ends at "F", put a word after the letter, or start the next sentence with a word such as "The"
+      one: 5 errors, 0 warnings, 0 notes
+      project: 1 video, 5 errors, 0 warnings, 0 notes
       next: fix the first error of each file, then run aula check --video one
       exit 1
       "
