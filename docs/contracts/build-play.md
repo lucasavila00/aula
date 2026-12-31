@@ -284,13 +284,14 @@ A player in a frame and the page that shows it send messages with `postMessage` 
 | `aula-write` | Each player | Its page | A person pressed the write button at this paragraph. The player stopped and left full screen. |
 | `aula-narrator` | Each player | Its page | The player has this voice now. |
 | `aula-view` | The full player | The web app | The player shows this view now: `video`, `article`, `slides` or `markdown`. It says it when it opens, and at each change. |
+| `aula-next` | The full player | The web app | A person opened [the next video](#the-next-video-in-the-open-player): the player shows it now. The message does not name the video. |
 | `aula-paused` | The lite player | The card | The video paused at this paragraph. The end of the video is not a pause. |
 | `aula-open` | The lite player | The card | A person pressed the aula button. The card opens the page of the video, as its own button does. The message has no URL. |
 | `aula-go` | The web app | The full player | Move to the start of this paragraph. The player does not start and does not stop. It ignores a paragraph that it does not have. |
 | `aula-chapter` | The page of another site | The lite player of the embed page | Move to the start of this chapter: `chapter` is its id, or `chapterNumber` is its number, and 0 is the title card. With the two, the player reads only `chapter`. The player does not start and does not stop. It ignores a chapter that it does not have. Before it has its video, it keeps the last message. |
 | `aula-mode` | The web app | The full player | The page is in light or dark mode. |
-| `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads. |
-| `aula-after` | The web app | The full player | What comes [after the video](#what-comes-after-a-video). The web app sends it when the frame loads. |
+| `aula-takes` | The web app | The full player | What a person can write on the video: an `issue` or a `comment`. The web app sends it when the frame loads, and after `aula-next`. |
+| `aula-after` | The web app | The full player | What comes [after the video](#what-comes-after-a-video). The web app sends it when the frame loads, and after `aula-next`. |
 
 - **The write button** shows only when the video has a paragraph and a person can write on it: the message `aula-takes` for the full player, and `takes` of [the start](#the-start-of-the-player) for the lite player. Its name is **New issue** on a published video, and **Comment** on a draft.
 - **Only the text scrolls in the Article and the Markdown.** The page then gives the frame all its height below the top bar, and hides what is below the frame. In the other views, the start of that is in the window.
@@ -324,11 +325,26 @@ A `next` is a `NextVideo`:
 | --- | --- |
 | `title` | The title of the video |
 | `link` | The page of the video: a URL, or a path of the web app |
-| `files` | The URL of the folder of its files, as in [the start](#the-start-of-the-player) |
+| `files` | The URL of the folder of its files, as in [the start](#the-start-of-the-player). In aula-cloud, the page of the full player with this video has the same URL. |
 | `player` | The `player` of its `PlayFile`. The player draws the picture from it. |
 
 - The two videos are of the same build. A page of a draft or of a version gives the next video of that draft or version.
 - aula-cloud gives nothing for an unlisted project to a person with no sign-in, and nothing to [an embed](public-urls.md#the-player-in-a-page-of-another-site): no title, no picture and no address of another video.
+
+### The next video in the open player
+
+A browser plays sound only in a document that a person clicked. So the frame of the web app does not load again for the next video.
+
+1. A person clicks the next video at the end of the video, of its article or of its slides.
+2. The player plays that video in the same document. It has what it needs from the last `aula-after`. The voice, the speed, the captions and the full screen stay.
+3. The player forgets the last `aula-takes` and `aula-after`: they are about the video before. It sends `aula-next`.
+4. The web app opens `link` of the `next` that its own server gave. The address, the title and all around the frame are then those of the next video. The element of the frame and its `src` stay.
+5. The web app sends `aula-takes` and `aula-after` of that video. Each later message is about it.
+
+- The player changes the URL of its frame to `files` of the next video. It adds no entry to the history of the browser: the web app adds the one entry.
+- Back, Forward, a reload and each other link give a new frame, and the video is paused.
+- When the URL of the frame in the page of the next video is not `files`, the frame loads that URL. An example is a new version of the video that a person published in that moment.
+- A click with a key, or with the middle button, opens `link` in a new tab, as each link does.
 
 ### The mode of the page
 

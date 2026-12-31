@@ -8,7 +8,8 @@
 //
 // On a page of the web app of aula-cloud, the full player also has `webApp` (ADR 53): it has the mode of the web
 // app, it shows the write button when a person can write on the video, it says where a person pressed it and which view shows, it
-// shows what comes after the video, and it moves to a paragraph when the web app asks for it.
+// shows what comes after the video, it says when a person opened the next video, and it moves to a paragraph when the web app
+// asks for it.
 
 import {
   type AfterVideo,
@@ -88,6 +89,8 @@ export interface WebApp {
   narrated(narrator: string): void;
   /** Tells the web app the view that shows. */
   viewed(view: ShownView): void;
+  /** Tells the web app that the player shows the next video now: the one of the last `onAfter`. */
+  next(): void;
   /** Calls `go` with each paragraph that the web app moves to. */
   onGo(go: (at: Paragraph) => void): void;
 }
@@ -143,6 +146,7 @@ export function webAppOf(page: Pick<Window, "parent" | "document" | "addEventLis
     },
     narrated: (narrator) => send({ type: "aula-narrator", narrator }),
     viewed: (view) => send({ type: "aula-view", view }),
+    next: () => send({ type: "aula-next" }),
     onGo: (move) => {
       go = move;
     },

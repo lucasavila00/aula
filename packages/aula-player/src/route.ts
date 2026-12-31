@@ -40,7 +40,8 @@ export function startOf(search: string): Paragraph | null | undefined {
 export interface Router {
   /** The place of the URL of the page. */
   current(): Place;
-  /** Puts the URL of the player of video `name` in the history, when the page is not at it. */
+  /** Puts the URL of the player of video `name` in the history, when the page is not at it. On the page of a host, the URL of
+   * another video is in the place of the one before: the web app adds the entry of the history. */
   push(name: string): void;
   /** Calls `changed` after each change of the URL: a link, back or forward. */
   changed(changed: () => void): void;

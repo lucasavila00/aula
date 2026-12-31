@@ -146,15 +146,17 @@ export function videosHost(
   const voiceOf = (video: PlayerVideo): string => picked ?? video.narrator;
   /** The times of the video `name` by the voice of the setting. */
   const timesOf = (name: string): Promise<TimesFile> => {
-    const video = videoOf(start, name);
-    const spoken = voiceOf(video);
-    const file = video.times[spoken] ?? fault(`no times of ${name} by ${spoken}`, "build the site again");
-    return getTimesMemoized(capabilities, start.files, file);
+    const { files, player } = videoOf(start, name);
+    const spoken = voiceOf(player);
+    const file = player.times[spoken] ?? fault(`no times of ${name} by ${spoken}`, "build the site again");
+    return getTimesMemoized(capabilities, files, file);
   };
   /** The chapter `chapter` of the video `name`: 0 is the title card. */
   const chapterOf = async (name: string, chapter: number): Promise<ChapterTimes> =>
     (await timesOf(name)).times.chapters[chapter] ?? fault(`${name} has no chapter ${String(chapter)}`, "report it");
-  const read = (scene: ChapterTimes["scene"]): Promise<SceneFile> => readScene(capabilities, start.files, scene);
+  /** The scene `scene` of the video `name`. */
+  const read = (name: string, scene: ChapterTimes["scene"]): Promise<SceneFile> =>
+    readScene(capabilities, videoOf(start, name).files, scene);
 
   /** Chapter `index` as the page shows it: loaded, held from the voice before, or not there. */
   const chapterNow = ({ loader, shown, times }: Open, index: number): LoadedChapter | null | undefined => {
@@ -227,7 +229,8 @@ export function videosHost(
   const load = async (): Promise<void> => {
     if (watched == null) return;
     const { name } = watched;
-    const spoken = voiceOf(videoOf(start, name));
+    const { files, player } = videoOf(start, name);
+    const spoken = voiceOf(player);
     if (open?.voice === spoken) {
       open.loader.place(position(open.video));
       changed();
@@ -251,7 +254,7 @@ export function videosHost(
     const tell = (): void => {
       if (number === loads) changed();
     };
-    const loader = videoLoader(capabilities, module, start.files, file, seconds, position(video), voice, stem, tell);
+    const loader = videoLoader(capabilities, module, files, file, seconds, position(video), voice, stem, tell);
     if (speed !== 1) loader.speed(speed);
     if (rate != null) loader.rate(rate);
     if (mix != null) loader.mix(mix);
@@ -262,7 +265,7 @@ export function videosHost(
   /** The slides of a chapter: the render task gets its scenes under `key`, and the page gets what it shows. */
   const slides = async ({ id, name, chapter, key }: Extract<ToVideos, { kind: "slides" }>): Promise<void> => {
     const { scene, slideTexts, cardSeconds, paragraphs } = await chapterOf(name, chapter);
-    const [picture, texts] = await Promise.all([read(scene), slideTexts == null ? null : read(slideTexts)]);
+    const [picture, texts] = await Promise.all([read(name, scene), slideTexts == null ? null : read(name, slideTexts)]);
     slideChapter(capabilities, { key, scene: picture, texts });
     post({ kind: "slided", id, slides: { key, cardSeconds, paragraphs } }, []);
   };
@@ -273,7 +276,7 @@ export function videosHost(
     const shows =
       paragraphs[paragraph] ??
       fault(`chapter ${String(chapter + 1)} of ${name} has no paragraph ${String(paragraph + 1)}`, "report it");
-    if (article?.name !== scene.scene.name) article = { name: scene.scene.name, scene: read(scene) };
+    if (article?.name !== scene.scene.name) article = { name: scene.scene.name, scene: read(name, scene) };
     const picture = await paintStill(capabilities, await article.scene, shows.stillSeconds);
     post({ kind: "stilled", id, still: { picture, alt: shows.alt } }, []);
   };
@@ -289,7 +292,9 @@ export function videosHost(
 
   /** Loads the scene of the thumbnail of the watched video `name`, and keeps it for the next watch. */
   const loadCover = async (name: string): Promise<void> => {
-    const scene = await once(capabilities, `thumbnail:${name}`, () => read(videoOf(start, name).thumbnail));
+    const scene = await once(capabilities, `thumbnail:${name}`, () =>
+      read(name, videoOf(start, name).player.thumbnail),
+    );
     if (watched?.name !== name || cover != null) return;
     cover = ++last;
     scenes.set(cover, scene);
@@ -298,6 +303,9 @@ export function videosHost(
 
   return (message) => {
     switch (message.kind) {
+      case "add":
+        start.videos.set(message.video.player.localId, message.video);
+        return;
       case "watch":
         states.start();
         if (watched?.name !== message.name) {

@@ -107,11 +107,11 @@ describe("the rules, for each state and each event", () => {
     }
   });
 
-  test("a list that came already changes nothing", () => {
+  test("a later list is in the place of the first one, and chooses no video", () => {
     for (const state of opens().filter((one) => one.list.kind !== "loading")) {
       const step = next(state, listed(ONE, SITE), EN_LABELS);
-      expect(step.state).toBe(state);
-      expect(step.effects).toEqual([]);
+      expect(step.state).toEqual({ ...state, site: SITE, list: { kind: "listed", listing: ONE } });
+      expect(step.effects).toEqual([{ kind: "show", listing: ONE }]);
     }
   });
 

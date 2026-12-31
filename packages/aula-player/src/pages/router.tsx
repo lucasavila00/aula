@@ -359,13 +359,16 @@ export type SiteRouter = ReturnType<typeof siteRouter>;
 /** The place of the URL that `router` shows. */
 export const placeOf = (router: SiteRouter): Place => placeAt(router.history.location.pathname, router.basepath);
 
-/** The router of the app (route.ts) on `router`. */
-export const appRouter = (router: SiteRouter): Router => ({
+/** The router of the app (route.ts) on `router`. On the page of a host, `rootOf` gives the root of the page of a video: each
+ * video can have its own. */
+export const appRouter = (router: SiteRouter, rootOf: ((video: string) => URL) | null | undefined): Router => ({
   current: () => placeOf(router),
   push: (name) => {
     const place = placeOf(router);
     if (place.video === name && place.view === "video") return;
-    void router.navigate({ to: "/$video/", params: { video: name } });
+    const root = place.video === name ? null : rootOf?.(name);
+    if (root != null) router.update({ ...router.options, basepath: root.pathname });
+    void router.navigate({ to: "/$video/", params: { video: name }, replace: root != null });
   },
   changed: (changed) => {
     router.subscribe("onResolved", () => {

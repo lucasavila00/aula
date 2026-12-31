@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { BedMix, Listing, SiteList, SiteListVideo } from "aula-engine";
 
-import type { PageStart } from "../src/page-start.ts";
+import type { PageStart, PageVideo } from "../src/page-start.ts";
 import { siteFiles } from "../src/site-bundle.ts";
 import { FileError } from "aula-ui/crash";
 
@@ -87,22 +87,28 @@ const withVideo = (video: Record<string, unknown>): Record<string, unknown> => (
   playlists: [{ id: "s", title: "S", description: null, videos: [video] }],
 });
 
+/** The URL of a clip of the site. */
+const CLIP = "https://example.org/site/aula-mix/ab.mp4";
+
+/** A video of a page. */
+const pageVideo = (localId: string, title: string): PageVideo => ({
+  files: "https://example.org/site/aula-mix/",
+  player: {
+    localId,
+    title,
+    language: "en",
+    narrator: "acme/zoey",
+    voices: [],
+    thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] },
+    times: { "acme/zoey": "a1" },
+  },
+});
+
 /** The start of a page with the video `a`, whose browser speaks. */
 const START: PageStart = {
   language: "en",
-  files: "https://example.org/site/aula-mix/",
   root: "https://example.org/site/",
-  videos: {
-    a: {
-      localId: "a",
-      title: "A",
-      language: "en",
-      narrator: "acme/zoey",
-      voices: [],
-      thumbnail: { scene: { name: "a0", bytes: 1 }, pictures: [] },
-      times: { "acme/zoey": "a1" },
-    },
-  },
+  videos: new Map([["a", pageVideo("a", "A")]]),
   live: { url: "https://a.example/a.avw", sha256: "0123" },
 };
 
@@ -112,7 +118,7 @@ function site(list: SiteList | string | null | undefined, start: PageStart) {
   const text = new TextEncoder();
   const served: Record<string, string> = {
     [LIST_URL]: typeof list === "string" ? list : JSON.stringify(list),
-    [`${START.files}ab.mp4`]: "mp4-bytes",
+    [CLIP]: "mp4-bytes",
   };
   const asked: string[] = [];
   const files = siteFiles(
@@ -127,15 +133,15 @@ function site(list: SiteList | string | null | undefined, start: PageStart) {
   return { files, asked };
 }
 
-test("a clip is a file of the folder of the saved files, downloaded one time", async () => {
+test("a clip is downloaded one time", async () => {
   const { files, asked } = site(SITE, START);
-  const [one, two] = await Promise.all([files.clip("ab.mp4"), files.clip("ab.mp4")]);
+  const [one, two] = await Promise.all([files.clip(CLIP), files.clip(CLIP)]);
   expect(one).toEqual({ _tag: "Right", right: new TextEncoder().encode("mp4-bytes") });
   expect(two).toEqual(one);
-  const url = "https://example.org/site/aula-mix/ab.mp4";
-  expect(asked).toEqual([url]);
-  const missing = await files.clip("cd.mp4");
-  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(`Error: 404 ${url.replace("ab", "cd")}`);
+  expect(asked).toEqual([CLIP]);
+  const other = CLIP.replace("ab", "cd");
+  const missing = await files.clip(other);
+  expect(missing._tag === "Left" ? String(missing.left) : missing).toBe(`Error: 404 ${other}`);
 });
 
 test("the listing is the site's title, description and playlists, with no code and no other request", async () => {
@@ -144,11 +150,15 @@ test("the listing is the site's title, description and playlists, with no code a
   expect(asked).toEqual([LIST_URL]);
 });
 
-test("the page of a host lists its one video from its start, with no request", async () => {
-  const { files, asked } = site(null, { ...START, live: null });
+test("the page of a host lists the videos of its start now, with no request", async () => {
+  const videos = new Map(START.videos);
+  const { files, asked } = site(null, { ...START, videos, live: null });
+  const first = { videos: [{ localId: "a", title: "A" }] };
+  expect(await files.listing()).toMatchObject({ title: "A", playlists: [first] });
+  videos.set("b", pageVideo("b", "B"));
   expect(await files.listing()).toMatchObject({
     title: "A",
-    playlists: [{ videos: [{ localId: "a", title: "A" }] }],
+    playlists: [first, { videos: [{ localId: "b", title: "B" }] }],
   });
   expect(files.music).toBeNull();
   expect(asked).toEqual([]);

@@ -208,7 +208,7 @@ test("the page of a video on aula-cloud has no way out of its folder in each of 
 test("the app puts the URL of a player in the history one time, and hears each move: a link, back and forward", async () => {
   open = await article();
   const { router } = open;
-  const app = appRouter(router);
+  const app = appRouter(router, null);
   const heard: unknown[] = [];
   app.changed(() => heard.push(app.current()));
   /** Resolves when React shows the next place. */

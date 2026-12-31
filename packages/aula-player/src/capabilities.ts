@@ -31,9 +31,9 @@ interface Music {
 export interface FilesLike {
   /** The start of the page. */
   readonly start: PageStart;
-  /** The bytes of the saved file `name` of a clip, or of the picture of a sound (`ClipTimes` of the times of a video). */
-  clip(name: string): Promise<Either<unknown, Uint8Array>>;
-  /** What the site lists (its title, its playlists and their videos). */
+  /** The bytes of the saved file at `url` of a clip, or of the picture of a sound (`ClipTimes` of the times of a video). */
+  clip(url: string): Promise<Either<unknown, Uint8Array>>;
+  /** What the site lists (its title, its playlists and their videos). On the page of a host, the videos of `start` now. */
   listing(): Promise<Listing>;
   /** The music of the site. Null: the browser does not speak, and the sound of a video has its music. */
   readonly music: (() => Promise<Music>) | null | undefined;

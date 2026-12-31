@@ -998,6 +998,9 @@ pub enum PlayerMessage {
         /// The view.
         view: ShownView,
     },
+    /// A person opened the next video at the end of the video: the player shows it now, in the same document. It is the one
+    /// of the last `AulaAfter`. Only the full player sends it.
+    AulaNext,
     /// A person pressed the aula button in a card: the card opens the page of the full video. Only the lite player sends it.
     AulaOpen,
 }
