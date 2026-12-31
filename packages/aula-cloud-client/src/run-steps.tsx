@@ -2,7 +2,7 @@
 // and its time, and opens to its numbered lines. The step that runs is open and the window follows its new lines. The
 // step that failed is open at its error.
 import { Button, Collapsible, LinkButton, Loader } from "@cloudflare/kumo";
-import { ArrowDownIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowSquareOutIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useState, useSyncExternalStore } from "react";
 
 import type { LogStep, NumberedLine } from "./run-log.ts";
@@ -164,7 +164,13 @@ export function RunSteps({
       level={2}
       title="Steps"
       action={
-        <LinkButton variant="ghost" size="sm" href={run.rawLog} external>
+        <LinkButton
+          variant="ghost"
+          size="sm"
+          href={run.rawLog}
+          external
+          icon={<ArrowSquareOutIcon size={14} aria-hidden="true" />}
+        >
           Raw log
         </LinkButton>
       }
