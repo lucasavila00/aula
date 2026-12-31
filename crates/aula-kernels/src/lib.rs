@@ -31,13 +31,6 @@
 //! With the feature `test-support`, `allocations` counts the allocations of a program, and `portable` runs a test with the
 //! portable form. No program that aula ships has this feature.
 //!
-//! ## The two forms of a loop
-//!
-//! The large loops have two forms of one body. The portable form gives the same bits on every target, and WebAssembly has only
-//! this one. The wide form is for a CPU with AVX2 and FMA, or with NEON: it is faster, and its last bits are other ones. So the
-//! speech of the `aula` program is near that of a page, not equal (`packages/aula-cli/test/voice/native.test.ts` has the
-//! limits).
-//!
 //! # What it does not do
 //!
 //! | Work | Who does it |
@@ -45,6 +38,13 @@
 //! | Know which tensor is which part of a model | `aula-voice-tts` and `aula-voice-g2p` |
 //! | Mix the music with the voice | `aula-sound` |
 //! | Give the output of ONNX Runtime bit for bit in the wide form | Nobody: only the portable form has its order of operations |
+//!
+//! # The two forms of a loop
+//!
+//! The large loops have two forms of one body. The portable form gives the same bits on every target, and WebAssembly has only
+//! this one. The wide form is for a CPU with AVX2 and FMA, or with NEON: it is faster, and its last bits are other ones. So the
+//! speech of the `aula` program is near that of a page, not equal (`packages/aula-cli/test/voice/native.test.ts` has the
+//! limits).
 
 #[cfg(feature = "test-support")]
 pub mod allocations;

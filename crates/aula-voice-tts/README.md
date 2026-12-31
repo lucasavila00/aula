@@ -37,17 +37,6 @@ Its API has no file, no clock and no thread: a call runs on the thread of the ca
 With the feature `test-support`, `synthetic_weight_file` makes a small model with random weights, and `Engine::spectrum`
 gives the numbers before the last transform.
 
-### The parts of a model
-
-| Part | What it does | Where |
-| --- | --- | --- |
-| The two networks | They start from noise. One gives the lengths of the tokens, and one the pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives the same bytes | `src/flow.rs` |
-| The levels of the highs (`high_levels`), and the pulses (`pops`) | A model can sample how strong the highs of its voiced frames are, and can put a sharp pulse in each period of the pitch, as a real voice has | `src/model.rs` |
-| The language model (`text_states`) | A model can have one. It reads the text of the sentence, and the two networks get what it knows of the word of each token | `src/meaning.rs` |
-| The equalizer (`eq`) | A model can have one. `speak` applies its filters of the voiced frames, and `equalize` the others as the last step of a sentence | `src/eq.rs` |
-
-The names in parentheses are keys of the `student_config` of a model.
-
 ## What it does not do
 
 | Work | Who does it |
@@ -57,5 +46,16 @@ The names in parentheses are keys of the `student_config` of a model.
 | Read a sentence from a text to its speech, with the pauses and the time of each word | `aula-narration` |
 | Say which voices aula has, and where their files are | `aula-voices` |
 | The loops on the numbers, and the reader of safetensors | `aula-kernels` |
+
+## The parts of a model
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| The two networks | They start from noise. One gives the lengths of the tokens, and one the pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives the same bytes | `src/flow.rs` |
+| The levels of the highs (`high_levels`), and the pulses (`pops`) | A model can sample how strong the highs of its voiced frames are, and can put a sharp pulse in each period of the pitch, as a real voice has | `src/model.rs` |
+| The language model (`text_states`) | A model can have one. It reads the text of the sentence, and the two networks get what it knows of the word of each token | `src/meaning.rs` |
+| The equalizer (`eq`) | A model can have one. `speak` applies its filters of the voiced frames, and `equalize` the others as the last step of a sentence | `src/eq.rs` |
+
+The names in parentheses are keys of the `student_config` of a model.
 
 <!-- cargo-rdme end -->
