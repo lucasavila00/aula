@@ -132,11 +132,20 @@ impl Making {
     ///
     /// [`Error::File`].
     pub fn keep(mut self, bytes: &[u8]) -> Result<(), Error> {
-        self.file.write_all(bytes).map_err(failed("write", &self.path))?;
+        self.write(bytes)?;
         self.finish()
     }
 
-    /// The file of the result, which has no bytes: to write a large result in parts, and then call [`Making::finish`].
+    /// Writes the next part of a large result. After the last one, call [`Making::finish`].
+    ///
+    /// # Errors
+    ///
+    /// [`Error::File`].
+    pub fn write(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        self.file.write_all(bytes).map_err(failed("write", &self.path))
+    }
+
+    /// The file of the result, which has no bytes: for code that writes to a file. Then call [`Making::finish`].
     ///
     /// # Errors
     ///
@@ -145,7 +154,7 @@ impl Making {
         self.file.try_clone().map_err(failed("write", &self.path))
     }
 
-    /// Gives the result its name. All its bytes are in [`Making::file`].
+    /// Gives the result its name. All its bytes are written.
     ///
     /// # Errors
     ///

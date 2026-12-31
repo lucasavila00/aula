@@ -222,7 +222,7 @@ let bytes = match claim(&files, &file, || server.turn()).await? {
 When the work fails, drop `making`: the lock is free, and no file stays.
 
 `claim` gives the bytes of the file in memory. For a large result, use `claim_as` with `File::open`: it gives the open file.
-The one that makes the result writes it in parts to `making.file()`, and then calls `making.finish()`.
+The one that makes the result writes it in parts with `making.write(&bytes)`, or to the file `making.file()`, and then calls `making.finish()`.
 
 A result can also be a folder. The one that makes it writes a complete folder at another place of the same disk, and then
 calls `making.finish_folder(&made)`. `clean` removes no folder.
