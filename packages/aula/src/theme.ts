@@ -113,11 +113,11 @@ export interface Theme {
      * Defaults to the initial narrator. */
     prebuiltVoices?: readonly string[] | null | undefined;
     /** Seconds from the last sound of a paragraph to the first sound of the next paragraph of
-     * the chapter: 0 or more. The pause is longer only when the narration waits for a move. A
+     * the chapter: 0.35 or more. The pause is longer only when the narration waits for a move. A
      * paragraph can have its own `paragraphPauseSeconds` in place of this one. */
     paragraphPauseSeconds: number;
     /** Seconds from the last sound of a sentence to the first sound of the next sentence of the
-     * paragraph: 0 or more. */
+     * paragraph: 0.35 or more. */
     sentencePauseSeconds: number;
     /** The words that have one reading in all of the video:
      * `{ GB: { ipa: "ˈɡɹeɪt ˈbɹɪtən" }, nginx: { ipa: "ˈɛndʒɪn ˈɛks" } }`.

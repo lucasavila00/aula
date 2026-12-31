@@ -1207,11 +1207,11 @@ mod tests {
                 FrontEnd::British,
             ),
             (
-                "Custa R$ 3,5 milhões, 1.024 arquivos em 2024, às 9:30 de 02/12/2026.",
+                "Custa R$ 3,5 milhões, 1.024 arquivos em 2024, às 9h30 de 02/12/2026.",
                 FrontEnd::Portuguese,
             ),
             (
-                "Cuesta US$ 3,5 millones, 1024 archivos en 2024, a las 9:30 del 02/12/2026.",
+                "Cuesta US$ 3,5 millones, 1024 archivos en 2024, a las 9h30 del 02/12/2026.",
                 FrontEnd::Spanish,
             ),
         ] {

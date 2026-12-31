@@ -39,7 +39,7 @@ const TAGS: [&str; 4] = ["b", "i", "span", "gradient"];
 /// A tag that is open: its name, its attributes, and the character where it starts.
 struct Open {
     tag: String,
-    attrs: Vec<(String, String)>,
+    attrs: Vec<(&'static str, String)>,
     start: usize,
 }
 
@@ -71,46 +71,76 @@ fn entity_at(s: &str, i: usize) -> Option<(&str, usize)> {
     Some((&rest[..len], i + 1 + len + 1))
 }
 
-/// The attributes `name="value"` or `name='value'` of the text of a tag.
-fn attributes(text: &str) -> Vec<(String, String)> {
-    let b = text.as_bytes();
-    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
-    let mut out: Vec<(String, String)> = vec![];
-    let mut i = 0;
-    while i < b.len() {
-        let found = (|| {
-            let n = b[i..].iter().take_while(|c| word(**c)).count();
-            if n == 0 {
-                return None;
-            }
-            let mut j = i + n;
-            j += text[j..].len() - text[j..].trim_start().len();
-            if b.get(j) != Some(&b'=') {
-                return None;
-            }
-            j += 1;
-            j += text[j..].len() - text[j..].trim_start().len();
-            let quote = *b.get(j).filter(|q| matches!(q, b'"' | b'\''))?;
-            let close = text[j + 1..].find(quote as char)?;
-            let value = &text[j + 1..j + 1 + close];
-            Some(((text[i..i + n].to_string(), value.to_string()), j + 1 + close + 1))
-        })();
-        match found {
-            Some((pair, next)) => {
-                match out.iter_mut().find(|(k, _)| *k == pair.0) {
-                    Some(old) => old.1 = pair.1,
-                    None => out.push(pair),
-                }
-                i = next;
-            }
-            None => i += text[i..].chars().next().map_or(1, char::len_utf8),
-        }
+/// The attributes that `tag` can have. Each group is the names of one attribute, and its first name is the one of the
+/// messages.
+fn attributes_of(tag: &str) -> &'static [&'static [&'static str]] {
+    match tag {
+        "span" => &[
+            &["foreground", "fgcolor", "color"],
+            &["weight", "font_weight"],
+            &["style", "font_style"],
+        ],
+        "gradient" => &[&["from"], &["to"]],
+        _ => &[],
     }
-    out
 }
 
-fn attr<'a>(attrs: &'a [(String, String)], names: &[&str]) -> Option<&'a str> {
-    names.iter().find_map(|n| attrs.iter().find(|(k, _)| k == n).map(|(_, v)| v.as_str()))
+/// The attributes `name="value"` or `name='value'` of the text of an opening `tag`, each with the first name of its
+/// group. All of the text must be attributes that the tag has.
+fn attributes(tag: &str, text: &str) -> Result<Vec<(&'static str, String)>, MarkupError> {
+    let mut out: Vec<(&'static str, String, &str)> = vec![];
+    let mut rest = text.trim_start();
+    while !rest.is_empty() {
+        let end = rest.find(|c: char| c == '=' || c.is_whitespace()).unwrap_or(rest.len());
+        let name = &rest[..end];
+        let Some(group) = attributes_of(tag).iter().find(|group| group.contains(&name)) else {
+            let hint = match tag {
+                "span" => {
+                    "use foreground, weight or style, for example <span foreground=\"#FF0000\">"
+                }
+                "gradient" => "write <gradient from=\"#RRGGBB\" to=\"#RRGGBB\">",
+                _ => "write the tag with no attribute, or use <span>",
+            };
+            return Err(error(format!("<{tag}> has no attribute {name:?}"), Some(hint)));
+        };
+        let value = rest[end..].trim_start().strip_prefix('=').map(str::trim_start);
+        let quoted = value.and_then(|value| {
+            let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+            value[1..].split_once(quote)
+        });
+        let Some((value, after)) = quoted else {
+            let written = value.unwrap_or("").split_whitespace().next().unwrap_or("");
+            return Err(error(
+                format!("the value of {name} in <{tag}> has no quotes: {name}={written}"),
+                Some("write the value between two quotes, for example foreground=\"#FF0000\""),
+            ));
+        };
+        if let Some((_, _, first)) = out.iter().find(|(one, _, _)| *one == group[0]) {
+            let message = if *first == name {
+                format!("<{tag}> has the attribute {name} two times")
+            } else {
+                format!("<{tag}> has {first} and {name}, which are two names of one attribute")
+            };
+            return Err(error(message, Some("write it one time")));
+        }
+        out.push((group[0], value.to_string(), name));
+        rest = after.trim_start();
+    }
+    Ok(out.into_iter().map(|(group, value, _)| (group, value)).collect())
+}
+
+/// The value of the attribute whose group starts with `name`.
+fn attr<'a>(attrs: &'a [(&'static str, String)], name: &str) -> Option<&'a str> {
+    attrs.iter().find(|(one, _)| *one == name).map(|(_, value)| value.as_str())
+}
+
+/// A slant of markup, in capitals.
+fn slant(value: &str) -> Result<String, MarkupError> {
+    let name = value.to_uppercase();
+    if matches!(name.as_str(), "NORMAL" | "ITALIC" | "OBLIQUE") {
+        return Ok(name);
+    }
+    Err(error(format!("the style {value:?} is not a slant"), Some("use normal, italic or oblique")))
 }
 
 /// A colour of markup, as written: one of Manim's hex forms.
@@ -144,6 +174,13 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                 ));
             }
             if close {
+                if !attr_text.trim().is_empty() {
+                    let written = attr_text.trim();
+                    return Err(error(
+                        format!("</{name}> has the text {written:?}, and a closing tag has none"),
+                        Some("write the attributes in the opening tag"),
+                    ));
+                }
                 let top = open.pop().filter(|t| t.tag == name);
                 let Some(top) = top else {
                     return Err(error(format!("</{name}> closes no open <{name}>"), None));
@@ -152,7 +189,8 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
                 let key = format!("[{}:{length}]", top.start);
                 closed.push((slot, top, key));
             } else {
-                open.push(Open { tag: name, attrs: attributes(attr_text), start: length });
+                let attrs = attributes(&name, attr_text)?;
+                open.push(Open { tag: name, attrs, start: length });
                 slots.push(opened);
                 opened += 1;
             }
@@ -191,19 +229,19 @@ pub fn markup(markup: &str) -> Result<Marked, MarkupError> {
             "b" => out.weights.push((key, "BOLD".into())),
             "i" => out.slants.push((key, "ITALIC".into())),
             "gradient" => {
-                let from = color(attr(a, &["from"]).unwrap_or(""))?;
-                let to = color(attr(a, &["to"]).unwrap_or(""))?;
+                let from = color(attr(a, "from").unwrap_or(""))?;
+                let to = color(attr(a, "to").unwrap_or(""))?;
                 out.gradients.push((key, [from, to]));
             }
             _ => {
-                if let Some(c) = attr(a, &["foreground", "fgcolor", "color"]) {
+                if let Some(c) = attr(a, "foreground") {
                     out.colors.push((key.clone(), color(c)?));
                 }
-                if let Some(w) = attr(a, &["weight", "font_weight"]) {
+                if let Some(w) = attr(a, "weight") {
                     out.weights.push((key.clone(), w.to_uppercase()));
                 }
-                if let Some(s) = attr(a, &["style", "font_style"]) {
-                    out.slants.push((key, s.to_uppercase()));
+                if let Some(s) = attr(a, "style") {
+                    out.slants.push((key, slant(s)?));
                 }
             }
         }
@@ -249,5 +287,49 @@ mod tests {
         {
             assert!(markup(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_attribute_that_is_not_read_is_an_error() {
+        for (bad, message) in [
+            (
+                "<span color=#FF0000>x</span>",
+                "the value of color in <span> has no quotes: color=#FF0000",
+            ),
+            ("<span color>x</span>", "the value of color in <span> has no quotes: color="),
+            (
+                "<span color=\"#FF0000>x</span>",
+                "the value of color in <span> has no quotes: color=\"#FF0000",
+            ),
+            ("<span colr=\"#FF0000\">x</span>", "<span> has no attribute \"colr\""),
+            ("<b color=\"#FF0000\">x</b>", "<b> has no attribute \"color\""),
+            (
+                "<gradient from=\"#fff\" to=\"#000\" offset=\"1\">x</gradient>",
+                "<gradient> has no attribute \"offset\"",
+            ),
+            (
+                "<span color=\"#FF0000\" color=\"#00FF00\">x</span>",
+                "<span> has the attribute color two times",
+            ),
+            (
+                "<span color=\"#FF0000\" foreground=\"#00FF00\">x</span>",
+                "<span> has color and foreground, which are two names of one attribute",
+            ),
+            (
+                "<span weight=\"bold\">x</span weight=\"bold\">",
+                "</span> has the text \"weight=\\\"bold\\\"\", and a closing tag has none",
+            ),
+            ("<span style=\"italics\">x</span>", "the style \"italics\" is not a slant"),
+        ] {
+            let error = markup(bad).unwrap_err();
+            assert_eq!(error.message, message, "{bad}");
+            assert!(error.hint.is_some(), "{bad}");
+        }
+        let two = "<span font_weight = 'bold'\n  fgcolor=\"#FF0000\">x</span>";
+        let read = markup(two).unwrap();
+        assert_eq!(
+            (read.weights, read.colors),
+            (vec![pair("[0:1]", "BOLD")], vec![pair("[0:1]", "#FF0000")],)
+        );
     }
 }

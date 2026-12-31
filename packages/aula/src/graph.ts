@@ -2,7 +2,20 @@
 // The engine computes the layouts (no networkx): "spring" and "kamada_kawai" start from a
 // circle, so they are the same on every run.
 import { engine } from "./run-engine.ts";
-import { type StyleOptions, BLACK, MathTex, Mobject, ORIGIN, VGroup, add, mul, norm, sub, wrong } from "./engine.ts";
+import {
+  type StyleOptions,
+  BLACK,
+  MathTex,
+  Mobject,
+  ORIGIN,
+  VGroup,
+  add,
+  mul,
+  norm,
+  oneOf,
+  sub,
+  wrong,
+} from "./engine.ts";
 import type { Color, GraphLayout, Point, MobjectHandle } from "aula-engine";
 import { Dot, Line } from "./geometry.ts";
 
@@ -26,7 +39,7 @@ export type EdgeConfig = StyleOptions & {
 export type VertexConfigs = VertexConfig & {
   readonly [vertex: string]: VertexConfig | VertexConfig[keyof VertexConfig];
 };
-/** An edge as a key: `"u,v"`. */
+/** An edge as a key: `"u,v"`. In a `Graph`, `"v,u"` is the same edge. */
 export type EdgeKey = `${string},${string}`;
 /** The config of every edge; a key `"u,v"` gives the config of that edge. */
 export type EdgeConfigs = EdgeConfig & Readonly<Record<EdgeKey, EdgeConfig>>;
@@ -121,8 +134,20 @@ function labeledDot(config: VertexTypeConfig): Mobject {
   return dot;
 }
 
-function positionsOf(p: ReadonlyMap<Vertex, Point> | Readonly<Record<string, Point>>): Map<Vertex, Point> {
-  return p instanceof Map ? new Map(p) : new Map(Object.entries(p));
+/** The positions `p` that the author gave, by the name of the vertex. Each of `vs` has one, and no other name has one. */
+function positionsOf(
+  vs: readonly Vertex[],
+  p: ReadonlyMap<Vertex, Point> | Readonly<Record<string, Point>>,
+): Map<string, Point> {
+  const given = new Map(p instanceof Map ? [...p].map(([v, at]) => [String(v), at]) : Object.entries(p));
+  const names = new Set(vs.map(String));
+  checkVertexNames("Graph", "layout", given.keys(), names);
+  for (const v of names) {
+    if (!given.has(v)) {
+      wrong("Graph", `layout has no position for the vertex ${JSON.stringify(v)}`, "give the position of each vertex");
+    }
+  }
+  return given;
 }
 
 /** The engine's names of the layouts. */
@@ -138,47 +163,48 @@ const LAYOUTS: Readonly<Record<string, GraphLayout>> = {
   tree: "tree",
 };
 
-/** The position of each vertex in `layout` (Manim `_determine_graph_layout`). The engine
+/** The position of each vertex, by its name, in `layout` (Manim `_determine_graph_layout`). The engine
  * computes the named layouts. */
-function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOptions): Map<Vertex, Point> {
+function layoutOf(vs: readonly Vertex[], es: readonly Edge[], o: GraphLayoutOptions): Map<string, Point> {
   const { layout: layoutValue, layoutScale, layoutConfig: layoutConfigValue, partitions, rootVertex } = o;
   const layout = layoutValue ?? "spring";
   const layoutConfig = layoutConfigValue ?? {};
-  if (typeof layout === "function") return positionsOf(layout(vs, es, { scale: layoutScale ?? 2, ...layoutConfig }));
-  if (typeof layout !== "string") return positionsOf(layout);
+  if (typeof layout === "function")
+    return positionsOf(vs, layout(vs, es, { scale: layoutScale ?? 2, ...layoutConfig }));
+  if (typeof layout !== "string") return positionsOf(vs, layout);
   const name =
     LAYOUTS[layout] ??
     wrong("Graph", `the "${layout}" layout is not available`, "use another layout or give the positions");
   const index = new Map(vs.map((v, i) => [v, i]));
-  const indexes = (sets: readonly (readonly Vertex[])[]): Uint32Array[] =>
-    sets.map((set) => Uint32Array.from(set.flatMap((v) => index.get(v) ?? [])));
+  const indexOf = (field: string, v: Vertex): number =>
+    index.get(v) ?? wrong("Graph", `${field} has ${JSON.stringify(v)}, which is not a vertex of the graph`);
+  const indexes = (field: string, sets: readonly (readonly Vertex[])[]): Uint32Array[] =>
+    sets.map((set) => Uint32Array.from(set, (v) => indexOf(field, v)));
+  const { nlist } = layoutConfig;
+  const alone = nlist == null ? undefined : vs.find((v) => !nlist.some((shell) => shell.includes(v)));
+  if (name === "shell" && alone != null) {
+    wrong("Graph", `nlist has no shell for the vertex ${JSON.stringify(alone)}`, "put each vertex in one shell");
+  }
   const root = rootVertex ?? layoutConfig.rootVertex;
   const { rotate, vertexSpacing } = layoutConfig;
   const chosenPartitions = partitions ?? layoutConfig.partitions;
   const positions = engine().graphPositions(
     vs.length,
-    es.flatMap(([u, v]) => {
-      const [a, b] = [index.get(u), index.get(v)];
-      return a == null || b == null ? [] : [[a, b] as [number, number]];
-    }),
+    es.map(([u, v]): [number, number] => [indexOf("the list of edges", u), indexOf("the list of edges", v)]),
     name,
     {
       layoutScale,
-      ...(layoutConfig.nlist == null ? {} : { shells: indexes(layoutConfig.nlist) }),
+      ...(nlist == null ? {} : { shells: indexes("nlist", nlist) }),
       ...(rotate == null ? {} : { rotate }),
       resolution: layoutConfig.resolution,
-      up: layoutConfig.orientation === "up",
+      up: oneOf("Graph", "orientation", layoutConfig.orientation ?? "down", ["up", "down"]) === "up",
       ...(vertexSpacing == null ? {} : { vertexSpacing: [vertexSpacing[0], vertexSpacing[1]] }),
-      ...(chosenPartitions == null ? {} : { partitions: indexes(chosenPartitions) }),
-      ...(root == null
-        ? {}
-        : {
-            root: index.get(root) ?? wrong("Graph", `the root vertex ${JSON.stringify(root)} is not in the graph`),
-          }),
+      ...(chosenPartitions == null ? {} : { partitions: indexes("partitions", chosenPartitions) }),
+      ...(root == null ? {} : { root: indexOf("rootVertex", root) }),
       iterations: layoutConfig.iterations,
     },
   );
-  return new Map(vs.map((v, i) => [v, positions[i] ?? ORIGIN]));
+  return new Map(vs.map((v, i) => [String(v), positions[i] ?? ORIGIN]));
 }
 
 /** A graph of vertices and edges: Manim's `Graph` (undirected) and `DiGraph` (directed, with a
@@ -208,9 +234,19 @@ export class GraphMobject extends Mobject {
     this.#directed = directed;
     const names = new Set(vertices.map(String));
     this.#defaultVertexConfig = sharedVertexConfig(o.vertexConfig, names);
-    this.#defaultEdgeConfig = sharedEdgeConfig(o.edgeConfig);
     if (o.edgeType != null) this.#edgeType = o.edgeType;
-    if (o.vertexType == null) checkVertexKeys(directed ? "DiGraph" : "Graph", o.vertexConfig, names);
+    const call = directed ? "DiGraph" : "Graph";
+    this.#defaultEdgeConfig = edgeConfigs(call, o.edgeConfig, edges, directed, o.edgeType != null).shared;
+    checkVertexKeys(call, o.vertexConfig, names, o.vertexType != null);
+    checkVertexParts(call, o, names);
+    for (const [u, v] of edges) {
+      const unknown = [u, v].find((end) => !vertices.includes(end));
+      if (unknown == null) continue;
+      wrong(
+        call,
+        `the edge ${JSON.stringify([u, v])} has ${JSON.stringify(unknown)}, which is not one of its vertices`,
+      );
+    }
     this.addVertices(...vertices, {
       ...(o.labels == null ? {} : { labels: o.labels }),
       labelFillColor: o.labelFillColor ?? BLACK,
@@ -218,12 +254,14 @@ export class GraphMobject extends Mobject {
       ...(o.vertexConfig == null ? {} : { vertexConfig: o.vertexConfig }),
       ...(o.vertexMobjects == null ? {} : { vertexMobjects: o.vertexMobjects }),
     });
-    const pos = layoutOf(vertices, edges, o);
-    for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
+    this.#moveTo(layoutOf(vertices, edges, o));
     this.addEdges(...edges, o.edgeConfig == null ? {} : { edgeConfig: o.edgeConfig });
     this.addUpdater((g) => g.updateEdges());
   }
 
+  #moveTo(positions: ReadonlyMap<string, Point>): void {
+    for (const [v, mob] of this.vertices) mob.moveTo(positions.get(String(v)) ?? ORIGIN);
+  }
   /** A vertex by name, or an edge by its two names (Manim `graph[k]`). */
   get(k: Vertex | Edge): Mobject {
     const mob = typeof k === "object" ? this.edges.get(edgeKey(k[0], k[1])) : this.vertices.get(k);
@@ -271,8 +309,10 @@ export class GraphMobject extends Mobject {
   ): Mobject[] {
     const vertices = args.filter((a): a is Vertex => typeof a !== "object");
     const o = args.find((a) => typeof a === "object") ?? {};
-    const names = new Set([...this.vertices.keys(), ...vertices].map(String));
-    if (o.vertexType == null) checkVertexKeys("addVertices", o.vertexConfig, names);
+    const names = new Set(vertices.map(String));
+    checkVertexKeys("addVertices", o.vertexConfig, names, o.vertexType != null);
+    checkVertexNames("addVertices", "positions", Object.keys(o.positions ?? {}), names);
+    checkVertexParts("addVertices", o, names);
     const shared = sharedVertexConfig(o.vertexConfig, names);
     const center = this.length > 0 ? this.getCenter() : ORIGIN;
     return vertices.map((v) => {
@@ -319,10 +359,10 @@ export class GraphMobject extends Mobject {
     const missing = [...new Set(edges.flat())].filter((v) => !this.vertices.has(v));
     added.push(...this.addVertices(...missing));
     if (o?.edgeType != null) this.#edgeType = o.edgeType;
-    const shared = sharedEdgeConfig(o?.edgeConfig);
+    const { shared, own } = edgeConfigs("addEdges", o?.edgeConfig, edges, this.#directed, o?.edgeType != null);
     for (const [u, v] of edges) {
       const key = edgeKey(u, v);
-      const config = { ...this.#defaultEdgeConfig, ...shared, ...edgeConfigOf(o?.edgeConfig, key) };
+      const config = { ...this.#defaultEdgeConfig, ...shared, ...own.get(key) };
       const edge = this.#edgeMobject(u, v, config);
       this.#ends.set(key, [u, v]);
       this.#edgeConfig.set(key, config);
@@ -346,8 +386,7 @@ export class GraphMobject extends Mobject {
   }
   /** Moves the vertices to a new layout (Manim `change_layout`). */
   changeLayout(opts: GraphLayoutOptions = {}): this {
-    const pos = layoutOf([...this.vertices.keys()], [...this.#ends.values()], opts);
-    for (const [v, mob] of this.vertices) mob.moveTo(pos.get(v) ?? pos.get(String(v)) ?? ORIGIN);
+    this.#moveTo(layoutOf([...this.vertices.keys()], [...this.#ends.values()], opts));
     return this.updateEdges();
   }
 }
@@ -363,36 +402,120 @@ const VERTEX_OPTIONS: Readonly<Record<keyof VertexConfig, true>> = {
   radius: true,
 };
 
-/** An error for a key of `config` that is not an option and names no vertex: a type cannot tell
- * a wrong option from the name of a vertex. */
-function checkVertexKeys(call: string, config: VertexConfigs | undefined | null, names: ReadonlySet<string>): void {
-  for (const key of Object.keys(config ?? {})) {
-    if (Object.hasOwn(VERTEX_OPTIONS, key) || names.has(key)) continue;
+/** The options of an EdgeConfig. */
+const EDGE_OPTIONS: Readonly<Record<keyof EdgeConfig, true>> = {
+  color: true,
+  fillColor: true,
+  fillOpacity: true,
+  strokeColor: true,
+  strokeWidth: true,
+  strokeOpacity: true,
+  buff: true,
+  pathArc: true,
+  tipConfig: true,
+};
+
+/** An error for the first of `keys` of `field` that is not one of the vertices `names`. */
+function checkVertexNames(call: string, field: string, keys: Iterable<string>, names: ReadonlySet<string>): void {
+  for (const key of keys) {
+    if (names.has(key)) continue;
     wrong(
       call,
-      `vertexConfig has the key ${JSON.stringify(key)}, which is not an option and not a vertex of the graph`,
+      `${field} has ${JSON.stringify(key)}, which is not one of its vertices`,
+      `the vertices are ${[...names].map((name) => JSON.stringify(name)).join(", ")}`,
+    );
+  }
+}
+
+/** An error for a label or a mobject of a vertex that is not one of `names`. */
+function checkVertexParts(
+  call: string,
+  o: Pick<GraphOptions, "labels" | "vertexMobjects">,
+  names: ReadonlySet<string>,
+): void {
+  const { labels, vertexMobjects } = o;
+  if (typeof labels === "object") checkVertexNames(call, "labels", Object.keys(labels ?? {}), names);
+  checkVertexNames(call, "vertexMobjects", Object.keys(vertexMobjects ?? {}), names);
+}
+
+/** An error for a key of `config` that is not an option and names no vertex: a type cannot tell
+ * a wrong option from the name of a vertex. A vertex type of the author (`ownType`) has its own options. */
+function checkVertexKeys(
+  call: string,
+  config: VertexConfigs | undefined | null,
+  names: ReadonlySet<string>,
+  ownType: boolean,
+): void {
+  for (const [key, value] of Object.entries(config ?? {})) {
+    if (names.has(key)) {
+      if (value == null || typeof value === "object") continue;
+      wrong(
+        call,
+        `vertexConfig has ${key}: ${JSON.stringify(value)}, and ${JSON.stringify(key)} is a vertex of the graph`,
+        "a key that names a vertex takes an object of options: for an option of every vertex, give the vertex another name",
+      );
+    }
+    if (ownType || Object.hasOwn(VERTEX_OPTIONS, key)) continue;
+    wrong(
+      call,
+      `vertexConfig has the key ${JSON.stringify(key)}, which is not an option and not one of its vertices`,
       `the options are ${Object.keys(VERTEX_OPTIONS).join(", ")}`,
     );
   }
 }
+
+/** The options of `config` for all of `edges` (`shared`), and those of one edge by its key (`own`). A key that is not an
+ * option and names none of the edges is an error. An edge type of the author (`ownType`) has its own options. */
+function edgeConfigs(
+  call: string,
+  config: EdgeConfigs | undefined | null,
+  edges: readonly Edge[],
+  directed: boolean,
+  ownType: boolean,
+): { shared: EdgeConfig; own: ReadonlyMap<EdgeKey, EdgeConfig> } {
+  const keys = new Set(edges.map(([u, v]) => edgeKey(u, v)));
+  const reversed = new Map(edges.map(([u, v]) => [edgeKey(v, u), edgeKey(u, v)]));
+  const own = new Map<EdgeKey, EdgeConfig>();
+  const shared: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config ?? {})) {
+    if (!isEdgeKey(key)) {
+      if (!ownType && !Object.hasOwn(EDGE_OPTIONS, key)) {
+        wrong(
+          call,
+          `edgeConfig has the key ${JSON.stringify(key)}, which is not an option and not an edge`,
+          `the options are ${Object.keys(EDGE_OPTIONS).join(", ")}; an edge is "u,v", with no space`,
+        );
+      }
+      shared[key] = value;
+      continue;
+    }
+    const other = reversed.get(key);
+    const edge = keys.has(key) ? key : directed ? undefined : other;
+    if (edge == null) {
+      wrong(
+        call,
+        `edgeConfig has ${JSON.stringify(key)}, which is not one of its edges`,
+        other == null
+          ? `the edges are ${[...keys].map((one) => JSON.stringify(one)).join(", ")}`
+          : `the edge goes in the other direction: write ${JSON.stringify(other)}`,
+      );
+    }
+    if (own.has(edge)) wrong(call, `edgeConfig has the edge ${JSON.stringify(edge)} two times, one in each direction`);
+    own.set(edge, typeof value === "object" && value != null ? value : {});
+  }
+  return { shared, own };
+}
+
+const isEdgeKey = (key: string): key is EdgeKey => key.includes(",");
 
 /** The options of `config` for all the vertices: those that are not the config of one of `names`. */
 function sharedVertexConfig(config: VertexConfigs | undefined | null, names: ReadonlySet<string>): VertexConfig {
   return Object.fromEntries(Object.entries(config ?? {}).filter(([k]) => !names.has(k)));
 }
 
-/** The options of `config` for all the edges: those that are not the config of one edge. */
-function sharedEdgeConfig(config: EdgeConfigs | undefined | null): EdgeConfig {
-  return Object.fromEntries(Object.entries(config ?? {}).filter(([k]) => !k.includes(",")));
-}
-
 function vertexConfigOf(config: VertexConfigs | undefined | null, v: Vertex): VertexConfig {
   const own = config?.[String(v)];
   return typeof own === "object" && own != null ? own : {};
-}
-
-function edgeConfigOf(config: EdgeConfigs | undefined | null, key: EdgeKey): EdgeConfig {
-  return config?.[key] ?? {};
 }
 
 /** Manim's `Graph(vertices, edges, opts)`: dots joined by lines, in the `"spring"` layout by

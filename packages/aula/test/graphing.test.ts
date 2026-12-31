@@ -471,7 +471,7 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
   await using _run = await videoRun(await pageEngine());
   const names: string[] = ["a", "b"];
   expect(() => m.Graph(names, [], { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: Graph: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
+    `[AulaError: Graph: vertexConfig has the key "colour", which is not an option and not one of its vertices]`,
   );
   const styled = m.Graph(names, [["a", "b"]], {
     vertexConfig: { radius: 0.2, b: { radius: 0.5 } },
@@ -486,7 +486,7 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
     ]
   `);
   expect(() => styled.addVertices("c", { vertexConfig: { colour: "#ff0000" } })).toThrowErrorMatchingInlineSnapshot(
-    `[AulaError: addVertices: vertexConfig has the key "colour", which is not an option and not a vertex of the graph]`,
+    `[AulaError: addVertices: vertexConfig has the key "colour", which is not an option and not one of its vertices]`,
   );
   const more = styled.addVertices("c", "d", { vertexConfig: { fillOpacity: 0.5, d: { radius: 0.4 } } });
   expect(more.map((v) => [v.width.toFixed(1), v.getFillOpacity()])).toEqual([
@@ -508,7 +508,93 @@ test("a wrong option of a vertex is an error, and a vertex type of the author ta
   const squares = m.Graph(names, [], { vertexType: () => m.Square(), vertexConfig: { sideLength: 2 } });
   expect(squares.get("a").width).toBe(2);
   // @ts-expect-error -- an edge has no option `colour`
-  m.Graph(names, [], { edgeConfig: { colour: "#ff0000" } });
+  expect(() => m.Graph(names, [], { edgeConfig: { colour: "#ff0000" } })).toThrow(
+    'Graph: edgeConfig has the key "colour", which is not an option and not an edge',
+  );
+});
+
+test("a name in the options of a graph is one of its vertices or edges, and each vertex has a position", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const names: string[] = ["a", "b", "color"];
+  const edges: [string, string][] = [["a", "b"]];
+  const red = { strokeColor: "#FF0000" };
+  const errors: [() => unknown, string][] = [
+    [
+      () => m.Graph(names, edges, { edgeConfig: { "a,color": red } }),
+      'Graph: edgeConfig has "a,color", which is not one of its edges',
+    ],
+    [
+      () => m.DiGraph(names, edges, { edgeConfig: { "b,a": red } }),
+      'DiGraph: edgeConfig has "b,a", which is not one of its edges',
+    ],
+    [
+      () => m.Graph(names, edges, { edgeConfig: { "a,b": red, "b,a": red } }),
+      'Graph: edgeConfig has the edge "a,b" two times, one in each direction',
+    ],
+    [
+      () => m.Graph(names, edges).addEdges(["b", "color"], { edgeConfig: { "a,b": red } }),
+      'addEdges: edgeConfig has "a,b", which is not one of its edges',
+    ],
+    [
+      () => m.Graph(names, edges, { vertexConfig: { color: "#FF0000" } }),
+      'Graph: vertexConfig has color: "#FF0000", and "color" is a vertex of the graph',
+    ],
+    [
+      () => m.Graph(names, edges, { layout: { a: [0, 0], b: [1, 0] } }),
+      'Graph: layout has no position for the vertex "color"',
+    ],
+    [
+      () => m.Graph(["a"], [], { layout: { a: [0, 0], z: [1, 0] } }),
+      'Graph: layout has "z", which is not one of its vertices',
+    ],
+    [
+      () => m.Graph(names, edges, { layout: "shell", layoutConfig: { nlist: [["a"], ["b"]] } }),
+      'Graph: nlist has no shell for the vertex "color"',
+    ],
+    [
+      () => m.Graph(names, edges, { layout: "partite", partitions: [["a", "z"]] }),
+      'Graph: partitions has "z", which is not a vertex of the graph',
+    ],
+    [() => m.Graph(names, [["a", "z"]]), 'Graph: the edge ["a","z"] has "z", which is not one of its vertices'],
+    [
+      () => m.Graph(names, edges, { labels: { z: m.Text("z") } }),
+      'Graph: labels has "z", which is not one of its vertices',
+    ],
+    [
+      () => m.Graph(names, edges).addVertices("c", { positions: { z: [0, 0] } }),
+      'addVertices: positions has "z", which is not one of its vertices',
+    ],
+  ];
+  for (const [make, message] of errors) expect(make).toThrow(message);
+  // The two directions are one edge of a Graph.
+  expect(
+    m
+      .Graph(names, edges, { edgeConfig: { "b,a": red } })
+      .get(["a", "b"])
+      .getStrokeColor(),
+  ).toBe("#FF0000");
+});
+
+test("a label of a NumberLine that shows another number is an error", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const line = m.NumberLine({ xRange: [0, 3, 1] });
+  const axes = m.Axes({ xRange: [0, 3, 1], yRange: [0, 3, 1] });
+  const message =
+    "NumberLine: the number 0.5 has more decimal places than its label shows: the step of xRange gives the labels 0";
+  for (const make of [
+    () => m.NumberLine({ xRange: [0, 3, 1], numbersToInclude: [0.5] }),
+    () => m.NumberLine({ xRange: [0.5, 3, 1], includeNumbers: true }),
+    () => line.copy().addNumbers([1, 0.5]),
+    () => line.getNumberMobject(0.5),
+    () => axes.addCoordinates([0.5]),
+  ]) {
+    expect(make).toThrow(message);
+  }
+  expect(() => m.UnitInterval({ numbersToInclude: [0.25] })).toThrow("the number 0.25 has more decimal places");
+  // The author gave the places, or the difference is only the error of a computed number.
+  m.NumberLine({ xRange: [0, 3, 1], numbersToInclude: [1 / 3], decimalNumberConfig: { numDecimalPlaces: 2 } });
+  m.NumberLine({ xRange: [0, 1, 0.1], numbersToInclude: [0.1 + 0.2] });
+  line.getNumberMobject(0.5, { numDecimalPlaces: 1 });
 });
 
 test("the numbers of a NumberLine and of Axes take each option of decimalNumberConfig", async () => {

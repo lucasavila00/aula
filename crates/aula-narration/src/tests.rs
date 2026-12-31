@@ -621,11 +621,11 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
         ),
         (
             PT,
-            "Em 02/12/2026, às 9:30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, x², C++, v1.4.2 e package.json.",
+            "Em 02/12/2026, às 9h30, o Dr. Lee (p. ex. na No. 5) pagou R$ 20. São 50 ms, 10–20%, x², C++, v1.4.2 e package.json.",
         ),
         (
             ES,
-            "El 02/12/2026, a las 9:30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, x², C++, v1.4.2 y package.json.",
+            "El 02/12/2026, a las 9h30, el Dr. Lee (p. ej. en la No. 5) pagó US$ 20. Son 50 ms, 10–20%, x², C++, v1.4.2 y package.json.",
         ),
     ];
     for (language, text) in read {
@@ -676,11 +676,11 @@ fn an_unclear_word_has_its_kind() {
     assert_eq!(en.unclear(text), none);
     // "nginx" is a word of the training that the model is not sure of.
     let pt = Model::of(PT);
-    let text = "O Vrelkin de GB roda o nginx às 3:00.";
+    let text = "O Vrelkin de GB roda o nginx às 3h00.";
     assert_eq!(pt.unclear(text), ["unknown Vrelkin", "unsure nginx"]);
     assert_eq!(pt.unclear("O café e o pão estão na mesa."), none);
     let es = Model::of(ES);
-    let text = "¿Vrelkin usa GB a las 3:00? El laser corta el metal.";
+    let text = "¿Vrelkin usa GB a las 3h00? El laser corta el metal.";
     assert_eq!(es.unclear(text), ["unknown Vrelkin", "unsure laser"]);
     assert_eq!(es.unclear("El café y el pan están en la mesa."), none);
 }

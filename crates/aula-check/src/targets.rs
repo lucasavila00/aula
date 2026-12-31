@@ -96,6 +96,14 @@ fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<Ru
     for target in given {
         let (chapter, line) = split_line(target);
         let chapter = chapter_index(count, chapter)?;
+        if let (0, Some(line)) = (chapter, line) {
+            return Err(wrong_argument(format!(
+                "'{target}' is line {line} of chapter 0: chapter 0 is the title card, which has no lines"
+            ))
+            .hint(format!(
+                "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:{line}"
+            )));
+        }
         targets.push(RunTarget { chapter, line });
     }
     let targets = unique(targets.into_iter());
@@ -130,7 +138,7 @@ pub fn preview_jobs(
 ) -> Result<Vec<PreviewJob>, Diagnostic> {
     let job = |&RunTarget { chapter, line }: &RunTarget| {
         let name = names.get(chapter as usize).map_or("", String::as_str);
-        let cue = match line.filter(|_| chapter > 0) {
+        let cue = match line {
             None => None,
             Some(line) => {
                 let text = text(chapter)
@@ -288,6 +296,26 @@ mod tests {
             Some("no chapter 'x'")
         );
         assert!(preview_targets(2, &given(&["x:3"])).is_err());
+    }
+
+    #[test]
+    fn a_line_of_the_title_card_is_an_error() {
+        let targets = given(&["1", "0:14"]);
+        let preview = preview_targets(2, &targets).map(|(plan, _)| plan);
+        for plan in [run_targets(2, &targets), preview] {
+            let d = plan.unwrap_err();
+            assert_eq!(d.code.as_deref(), Some("wrong-argument"));
+            assert_eq!(
+                d.message,
+                "'0:14' is line 14 of chapter 0: chapter 0 is the title card, which has no lines"
+            );
+            assert_eq!(
+                d.hint.as_deref(),
+                Some(
+                    "write 0 for the title card, or the number of a chapter from 1 before the line, such as 1:14"
+                )
+            );
+        }
     }
 
     #[test]

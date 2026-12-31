@@ -44,12 +44,12 @@ test("each field comes from the video, else its playlist, else the project, else
     paragraphPauseSeconds: 3,
     sentencePauseSeconds: 0.75,
   });
-  const theme: m.ThemePart = { narration: { narrator: "acme/hugh", paragraphPauseSeconds: 0 } };
+  const theme: m.ThemePart = { narration: { narrator: "acme/hugh", paragraphPauseSeconds: 0.35 } };
   const ownTheme = lazyVideo({ themes, theme }).theme;
   expect(ownTheme.picture.card).toBe(own);
   expect(ownTheme.narration).toMatchObject({
     narrator: "acme/hugh",
-    paragraphPauseSeconds: 0,
+    paragraphPauseSeconds: 0.35,
     sentencePauseSeconds: 0.75,
   });
   expect((await resolvedVideo({})).theme).toEqual(m.theme);
@@ -96,9 +96,9 @@ test("a font file that is not an imported file is an error, with the fix", async
   );
 });
 
-test("a pause that is below 0 or not a finite number is pause-invalid", async () => {
+test("a pause that is below the smallest one or not a finite number is pause-invalid", async () => {
   await using _opened = await videoRun(await pageEngine());
-  for (const value of [-0.5, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
+  for (const value of [-0.5, 0, 0.3, Number.NaN, Number.POSITIVE_INFINITY, "1"]) {
     const makes: (() => unknown)[] = [
       // @ts-expect-error a pause is a number.
       () => lazyVideo({ theme: { narration: { sentencePauseSeconds: value } } }),
@@ -115,6 +115,7 @@ test("a pause that is below 0 or not a finite number is pause-invalid", async ()
         exists: () => true,
       });
       expect(diagnostic.code).toBe("pause-invalid");
+      expect(diagnostic.message).toContain("must be a number of seconds, 0.35 or more; it is ");
     }
   }
 });

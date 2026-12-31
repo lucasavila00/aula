@@ -1,17 +1,22 @@
 //! The terms and the signs of mathematics, and chemical formulas.
 
 use crate::Language::{English, Spanish};
-use crate::facts::{SIGNS, find, has};
+use crate::facts::{Facts, SIGNS, find, has};
 use crate::forms::{Found, is_word, letters, quantity_unit};
 use crate::marks::{ends, plain};
 use crate::numbers::Gender::Itself;
 use crate::numbers::{cardinal, roman};
 use crate::unclear::No::{self, OtherForm};
+use crate::unclear::letters_or_name;
 use crate::unclear::{BOND, BY, EN_DASH, NOT_MATHS, SIGN_WORDS, SPACED_DASH, UNSPOKEN_HYPHEN};
 
 pub(crate) const POWERS: [char; 13] =
     ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹', '⁻', 'ⁿ', 'ˣ'];
 const SMALL: [char; 10] = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+/// The names of a formula with one meaning in each text.
+const NAMES: [&str; 6] = ["pi", "Pi", "ln", "lg", "pH", "pK"];
+/// The small steps of calculus. A person says their letters.
+const STEPS: [&str; 4] = ["dx", "dy", "dz", "dt"];
 /// The signs that are only mathematics.
 const RELATIONS: &str = "=≠<>≤≥≈";
 
@@ -107,8 +112,9 @@ pub(crate) fn term(text: &str, found: &Found<'_>) -> Result<Option<String>, No> 
     if count > 4 || !number.is_empty() && plain && count > 3 {
         return Ok(None);
     }
-    if plain && number.is_empty() && is_name(letters) {
-        out.push(find(facts.functions, letters).unwrap_or(letters).to_string());
+    if plain && number.is_empty() && letters.len() > 1 && !may_be_product(letters, facts) {
+        let each = STEPS.contains(&letters).then(|| spaced(letters));
+        out.push(each.unwrap_or_else(|| find(facts.functions, letters).unwrap_or(letters).into()));
         return Ok(Some(out.join(" ")));
     }
     let mut rest = letters;
@@ -126,8 +132,13 @@ pub(crate) fn term(text: &str, found: &Found<'_>) -> Result<Option<String>, No> 
         if !is_letter(letter) {
             return Ok(None);
         }
-        out.push(facts.greek(letter).map_or_else(|| letter.to_string(), str::to_string));
-        let (low, after) = run(&rest[letter.len_utf8()..], |c| SMALL.contains(&c));
+        let (letters, _) = run(rest, |c| c.is_ascii_alphabetic());
+        let name = if NAMES.contains(&letters) { letters } else { &rest[..letter.len_utf8()] };
+        if letters.len() > name.len() && !STEPS.contains(&letters) && !is_capitals(letters) {
+            return Err(letters_or_name(&with_spaces(found.text, facts), facts).into());
+        }
+        out.push(facts.greek(letter).unwrap_or(name).to_string());
+        let (low, after) = run(&rest[name.len()..], |c| SMALL.contains(&c));
         let (high, after) = run(after, |c| POWERS.contains(&c));
         if !low.is_empty() {
             out.push(cardinal(small(low).ok_or(OtherForm)?, facts.language, Itself));
@@ -140,18 +151,47 @@ pub(crate) fn term(text: &str, found: &Found<'_>) -> Result<Option<String>, No> 
     Ok(Some(out.join(" ")))
 }
 
-/// Letters of a term that are one name or a word: "pH", "sin", "DNA".
-fn is_name(letters: &str) -> bool {
-    let capitals = letters.chars().filter(char::is_ascii_uppercase).count();
-    let count = letters.len();
-    count > 1
-        && (matches!(letters, "pi" | "Pi" | "ln" | "lg" | "pH" | "pK")
-            || count > 3
-            || capitals == count
-            || count == 3
-                && capitals <= 1
-                && !letters[1..].contains(|c: char| c.is_ascii_uppercase())
-                && (capitals == 1 || letters.contains(['a', 'e', 'i', 'o', 'u'])))
+fn is_capitals(letters: &str) -> bool {
+    letters.chars().all(|c| c.is_ascii_uppercase())
+}
+
+/// Two or three letters that a formula can multiply: `ma`, `abc`. Four letters or more are a word, letters in capitals are
+/// read as in each other text, and these lists have one meaning in each text.
+pub(crate) fn may_be_product(letters: &str, facts: &Facts) -> bool {
+    // "sin" is a word of Spanish, and the sine of a formula.
+    let word = letters.len() == 3 && letters != "sin" && has(facts.function_words, letters);
+    (2..4).contains(&letters.len())
+        && letters.chars().all(|c| c.is_ascii_alphabetic())
+        && !is_capitals(letters)
+        && !word
+        && !NAMES.contains(&letters)
+        && !STEPS.contains(&letters)
+        && find(facts.functions, letters).is_none()
+}
+
+/// `letters` with a space between two of them.
+fn spaced(letters: &str) -> String {
+    letters.chars().map(String::from).collect::<Vec<_>>().join(" ")
+}
+
+/// The formula `text` with a space between two letters that it multiplies, and around each sign.
+fn with_spaces(text: &str, facts: &Facts) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let (letters, _) = run(rest, |c| c.is_ascii_alphabetic());
+        let part = if letters.is_empty() { &rest[..c.len_utf8()] } else { letters };
+        out += &match c {
+            '/' => format!(" {} ", facts.over),
+            _ if SIGNS.contains(&c) => format!(" {c} "),
+            _ if letters.len() > 1 && !NAMES.contains(&letters) && !is_capitals(letters) => {
+                spaced(letters)
+            }
+            _ => part.to_string(),
+        };
+        rest = &rest[part.len()..];
+    }
+    out
 }
 
 /// The words of one side of a sign: a term, a word, `f(x)`, `a/b`, or a number with its unit.
