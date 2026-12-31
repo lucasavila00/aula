@@ -1,10 +1,5 @@
 //! The music library of aula: the tracks, their instruments, and the pinned files of the takes of each instrument. `pick`
-//! gives the takes of a video from its seed, and `samples` reads the file of a take.
-//!
-//! The check, the export, `aula music` and the site use the same tracks. The values that the mix needs (the id of a track,
-//! the length of its loop, the gain and the entry of each instrument) are in `music`. The page mixes the music too, but it
-//! gets the samples and calls nothing of this module, so its WebAssembly does not have the list. TypeScript has no copy of
-//! the library.
+//! gives the takes of a video from its seed.
 
 use crate::music::{self, MAJOR_107, MAJOR_125, MINOR_94};
 use aula_cdn::{Pin, hosted, hosted_file};
@@ -15,7 +10,7 @@ use aula_cdn::{Pin, hosted, hosted_file};
 pub struct Instrument {
     /// The name of the instrument.
     pub name: &'static str,
-    /// The takes: WAV files, mono 16-bit at the narration rate, one loop long.
+    /// The takes: WAV files, mono 16-bit at 24,000 samples a second, one loop long.
     pub takes: &'static [Pin],
 }
 
@@ -176,6 +171,9 @@ pub const TRACKS: [Track; 3] = [
     },
 ];
 
+/// The track of a video whose theme names none.
+pub const DEFAULT_TRACK: &str = MAJOR_107;
+
 impl Track {
     /// The seconds of one loop of its files.
     #[must_use]
@@ -213,24 +211,9 @@ pub fn notice_url() -> String {
     hosted_file(&NOTICE_FILE, None).url()
 }
 
-/// The tracks of the library.
-pub fn tracks() -> &'static [Track] {
-    &TRACKS
-}
-
 /// The track `id`, if the library has it.
 pub fn track(id: &str) -> Option<&'static Track> {
     TRACKS.iter().find(|track| track.id == id)
-}
-
-/// The track that has the stem file `key`, if any track of the library has it.
-fn stem_track(key: &str) -> Option<&'static Track> {
-    TRACKS.iter().find(|track| {
-        track
-            .instruments
-            .iter()
-            .any(|instrument| instrument.takes.iter().any(|take| take.key == key))
-    })
 }
 
 /// A bed of a track: one take of each instrument.
@@ -271,16 +254,6 @@ pub fn pick(track_id: &str, seed: &str) -> Result<Pick, String> {
     Ok(Pick { takes, files })
 }
 
-/// The samples of the file `wav` of the take whose key on aula's host is `key`.
-///
-/// # Errors
-///
-/// It is not a mono 16-bit WAV file at the rate of the library with the loop length of its track, or no track has it.
-pub fn samples(wav: &[u8], key: &str) -> Result<Vec<i16>, String> {
-    let track = stem_track(key).and_then(|track| music::track(track.id));
-    aula_media::stem_samples(wav, key, music::STEM_RATE, track.map(|track| track.loop_samples))
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -293,7 +266,7 @@ mod tests {
 
     #[test]
     fn a_seed_picks_one_take_of_each_instrument_of_its_track() {
-        for track in tracks() {
+        for track in &TRACKS {
             let picked = pick(track.id, "my-video").unwrap();
             assert_eq!(picked.files, pick(track.id, "my-video").unwrap().files);
             assert_eq!(picked.files.len(), track.instruments.len());
@@ -317,7 +290,7 @@ mod tests {
         for language in [NarrationLanguage::En, NarrationLanguage::PtBr, NarrationLanguage::Es] {
             named.extend(text_model(language).iter().map(|file| file.sha256));
         }
-        for track in tracks() {
+        for track in &TRACKS {
             for instrument in track.instruments {
                 named.extend(instrument.takes.iter().map(|take| take.sha256));
             }
@@ -335,7 +308,7 @@ mod tests {
 
     #[test]
     fn no_two_takes_of_the_library_are_the_same_file() {
-        let takes = tracks().iter().flat_map(|track| track.instruments).flat_map(|one| one.takes);
+        let takes = TRACKS.iter().flat_map(|track| track.instruments).flat_map(|one| one.takes);
         let keys: Vec<_> = takes.map(|take| take.key).collect();
         assert_eq!(keys.len(), 48);
         assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), keys.len());

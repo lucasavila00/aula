@@ -195,12 +195,10 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["fixtures"],
   },
   "crates/aula-sampler": {
-    why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene and makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, aula-timing has the places of the speech and of the chapters, and aula-kernels changes decibels into a factor. The times of the video come from the build in the form of aula-contract, and aula-media reads the WAV file of an instrument. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",
+    why: "It is the module that gives the page the pictures and the sound of a saved video at a time. aula-scene reads the scene and makes the pixels of its pictures, and aula-caption draws the captions over it. aula-sound mixes and stretches the sound, and aula-timing has the places of the speech and of the chapters. The times of the video come from the build in the form of aula-contract. It plays saved files, so it must not know how a chapter runs. Its test draws a shape of aula-mobject.",
     imports: [
       "crates/aula-caption",
       "crates/aula-contract",
-      "crates/aula-kernels",
-      "crates/aula-media",
       "crates/aula-scene",
       "crates/aula-sound",
       "crates/aula-timing",

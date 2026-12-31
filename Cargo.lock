@@ -572,8 +572,6 @@ version = "0.1.0"
 dependencies = [
  "aula-caption",
  "aula-contract",
- "aula-kernels",
- "aula-media",
  "aula-mobject",
  "aula-scene",
  "aula-sound",

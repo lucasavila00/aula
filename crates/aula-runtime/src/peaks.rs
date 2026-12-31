@@ -18,10 +18,13 @@ use aula_mobject::shapes::square;
 use aula_narration::script::VideoText;
 use aula_narration::voice::{Models, SENTENCE_MEMORY, Voice};
 use aula_scene::Recording;
-use aula_sound::mix::{ChapterMix, Sound};
-use aula_sound::music::{self, Bed, Chapter, Ducks, Mix};
+use aula_sound::library::DEFAULT_TRACK;
+use aula_sound::mix::chapter_sound;
+use aula_sound::music::{Bed, Ducks, Mix, Take};
 use aula_sound::opus::encode;
-use aula_timing::SAMPLE_RATE;
+use aula_timing::narration::Narration;
+use aula_timing::timeline::{ChapterTimeline, CuePlace, Piece};
+use aula_timing::{Clock, FPS, SAMPLE_RATE};
 use nix::fcntl::{FcntlArg, fcntl};
 use nix::sys::resource::{UsageWho, getrusage};
 use serde_json::json;
@@ -130,24 +133,23 @@ fn sentence() -> u64 {
 
 /// The final sound of a chapter with music and speech.
 fn mix(minutes: u32) -> u64 {
-    let track = music::track("major-125").expect("a track");
-    let stem = |_: &_| (0..20 * SAMPLE_RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
-    let stems = track.instruments.iter().map(stem).map(music::Take::new).collect();
-    let bed = Bed::of(track.id, stems, Mix::DEFAULT, &Ducks::DEFAULT).expect("a bed");
-    let length = minutes * MINUTE;
+    let stem = |_| (0..20 * SAMPLE_RATE as i64).map(|i| (i * 7919 % 9973) as i16).collect();
+    let stems = (0..4).map(stem).map(Take::new).collect();
+    let bed = Bed::of(DEFAULT_TRACK, stems, Mix::DEFAULT, &Ducks::DEFAULT).expect("a bed");
+    let samples = i64::from(minutes * MINUTE);
+    let timeline = ChapterTimeline {
+        clock: Clock { rate: SAMPLE_RATE, fps: FPS },
+        samples,
+        frames: 0,
+        narration: Narration { sample_rate: SAMPLE_RATE, end: samples, cues: vec![] },
+        cues: vec![CuePlace { at: 0, samples, pieces: vec![Piece { from: 0, at: 0, samples }] }],
+        clips: vec![],
+        moves: vec![],
+        lights: vec![],
+    };
     peak(|| {
-        let speech: Vec<f32> = (0..length).map(|i| (i % 997) as f32 / 997.0).collect();
-        let chapter = Chapter {
-            sample_rate: SAMPLE_RATE,
-            length,
-            index: 1,
-            count: 3,
-            spans: vec![],
-            lights: vec![],
-            voices: vec![],
-        };
-        let mix = ChapterMix::new(&bed, &chapter).expect("a mix");
-        let sound = mix.mix(&[Sound { at: 0, samples: &speech }]).expect("a sound");
+        let speech: Vec<f32> = (0..samples).map(|i| (i % 997) as f32 / 997.0).collect();
+        let sound = chapter_sound(Some(&bed), &timeline, &[speech], (1, 3)).expect("a sound");
         encode(&sound).expect("a file")
     })
 }

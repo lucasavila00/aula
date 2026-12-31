@@ -153,7 +153,7 @@ impl Resampler {
     }
 
     /// The first output sample at or after input sample `at`.
-    pub fn first(&self, at: usize) -> usize {
+    fn first(&self, at: usize) -> usize {
         (at * self.phases).div_ceil(self.step)
     }
 

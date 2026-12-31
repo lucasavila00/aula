@@ -9,7 +9,7 @@ use aula_contract::NarrationLanguage;
 use aula_contract::typescript::File;
 use aula_media::FileUse;
 use aula_site::{PageData, SiteList, VIDEO_PAGE_MARK, ViewName, content_type};
-use aula_sound::library::TRACKS;
+use aula_sound::library::{DEFAULT_TRACK, TRACKS};
 use aula_voices::default_voice;
 use serde_json::json;
 
@@ -42,6 +42,7 @@ fn main() {
         "The tracks of aula's music, in the order of the music library.",
         &TRACKS.map(|track| track.id),
     );
+    file.constant("DEFAULT_TRACK", "The track of a video whose theme names none.", &DEFAULT_TRACK);
     file.constant(
         "DEFAULT_VOICES",
         "The default voice of each narration language: its live voice.",

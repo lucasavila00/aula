@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
 use aula_sound::loudness::Levels;
-use aula_sound::music::{Bed, Channel, Chapter, SpanKind, Voice, lights, spans};
+use aula_sound::music::{Bed, Chapter};
 use aula_sound::resample::Resampler;
 use aula_timing::timeline::Piece;
 use aula_timing::{Clock, FPS, SAMPLE_RATE};
@@ -183,14 +183,12 @@ impl Spoken {
 
     /// The speech in the samples `from` to `to` of the video: silence for a sentence that is not spoken.
     pub fn speech(&self, from: isize, to: isize) -> Vec<f32> {
-        let gain = Channel::Narration.gain() as f32;
         let mut out = vec![0.0; (to - from) as usize];
         for (one, own, at) in self.sentences(from, to) {
             let at = (at - from) as usize;
             if let Some(speech) = self.speeches.get(&one) {
-                for (value, sample) in out[at..].iter_mut().zip(&speech[own]) {
-                    *value = sample * gain;
-                }
+                let own = &speech[own];
+                out[at..at + own.len()].copy_from_slice(own);
             }
         }
         out
@@ -249,23 +247,13 @@ impl Spoken {
     /// The chapter `index` for the music.
     fn chapter(&self, index: usize) -> Chapter {
         let chapter = &self.chapters[index];
-        let voices = chapter.cues.iter().map(|cue| Voice {
-            at: cue.pieces.first().map_or(0, |piece| piece.at) as u32,
-            samples: cue.pieces.iter().map(|piece| piece.samples).sum::<i64>() as u32,
-            levels: cue.levels,
-        });
-        Chapter {
-            sample_rate: SAMPLE_RATE,
-            length: chapter.samples as u32,
-            index: index as u32,
-            count: self.chapters.len() as u32,
-            spans: spans(
-                chapter.cues.iter().map(|cue| cue.pieces.as_slice()),
-                chapter.clips.iter().map(|&(start, end)| (start, end, SpanKind::Speech)),
-            ),
-            lights: lights(chapter.lights.iter().copied()),
-            voices: voices.collect(),
-        }
+        Chapter::new(
+            chapter.samples as u32,
+            (index as u32, self.chapters.len() as u32),
+            chapter.cues.iter().map(|cue| (&*cue.pieces, cue.levels)),
+            chapter.clips.iter().copied(),
+            chapter.lights.iter().copied(),
+        )
     }
 }
 
@@ -275,9 +263,10 @@ mod tests {
 
     use super::*;
     use crate::saved::SavedVideo;
+    use aula_sound::library::DEFAULT_TRACK;
     use aula_sound::loudness::levels;
-    use aula_sound::mix::{ChapterMix, Part, Sound, join};
-    use aula_sound::music::{Ducks, Mix, TRACKS, Take};
+    use aula_sound::mix::{Part, chapter_sound, gain, join};
+    use aula_sound::music::{Ducks, Mix, Take};
     use aula_sound::stretch::stretch;
     use aula_timing::narration::Narration;
     use aula_timing::timeline::{ChapterTimeline, Clip, CuePlace};
@@ -347,7 +336,7 @@ mod tests {
         let stem = |index| {
             Take::new(noise(index, 180_001).iter().map(|own| (own * 9_000.0) as i16).collect())
         };
-        Bed::of(TRACKS[0].id, (0..4).map(stem).collect(), mix, &Ducks::DEFAULT).unwrap()
+        Bed::of(DEFAULT_TRACK, (0..4).map(stem).collect(), mix, &Ducks::DEFAULT).unwrap()
     }
 
     /// Speaks each sentence that `video` asks for, and makes the pieces after each one: the sentences.
@@ -367,8 +356,8 @@ mod tests {
         asked
     }
 
-    /// The chapter `index` for the music of `aula export`: its levels come from the samples of its speech.
-    fn measured(index: usize) -> Chapter {
+    /// The timeline of the chapter `index`, and the speech of each cue, as `aula export` has them.
+    fn drawn(index: usize) -> (ChapterTimeline, Vec<Vec<f32>>) {
         let Script { samples, cues, clips, lights } = script().swap_remove(index);
         let speech = |(cue, own): (usize, &Cue)| {
             let sentences = own.sentences.iter().enumerate().map(|(place, &samples)| {
@@ -376,8 +365,7 @@ mod tests {
             });
             sentences.collect::<Vec<_>>().join(&*vec![0.0; own.gap])
         };
-        let speeches: Vec<Vec<f32>> = cues.iter().enumerate().map(speech).collect();
-        let speeches: Vec<_> = speeches.iter().map(|one| Some(&**one)).collect();
+        let speeches = cues.iter().enumerate().map(speech).collect();
         let place = |cue: Cue| {
             let (at, last) = (cue.pieces[0].at, cue.pieces[cue.pieces.len() - 1]);
             CuePlace { at, samples: last.at + last.samples - at, pieces: cue.pieces }
@@ -403,26 +391,15 @@ mod tests {
             moves: vec![],
             lights: lights.into_iter().map(|(start, end)| (start.into(), end.into())).collect(),
         };
-        Chapter::of(&timeline, &speeches, index as u32, 3)
+        (timeline, speeches)
     }
 
     /// The mix of `aula export` of the video.
     fn exported(bed: Option<&Bed>, rate: u32) -> Vec<f32> {
-        let mut spoken = Spoken::new(script(), false).unwrap();
-        while let Some(one) = spoken.next(0, isize::MAX) {
-            let samples = script()[one.chapter].cues[one.cue].sentences[one.index];
-            spoken.put(one, speech(one, samples)).unwrap();
-        }
         let mixes = (0..3).map(|index| {
-            let (chapter, length) = (measured(index), spoken.chapters[index].samples);
-            let start = spoken.starts[index] as isize;
-            let samples = spoken.speech(start, start + length as isize);
-            let sounds = [Sound { at: 0, samples: &samples }];
-            let mix = match bed {
-                Some(bed) => ChapterMix::new(bed, &chapter).unwrap(),
-                None => ChapterMix::silent(length as u32),
-            };
-            (mix.mix(&sounds).unwrap(), length as u32)
+            let (timeline, speeches) = drawn(index);
+            let sound = chapter_sound(bed, &timeline, &speeches, (index as u32, 3)).unwrap();
+            (sound, timeline.samples as u32)
         });
         let mixes: Vec<_> = mixes.collect();
         let parts = mixes.iter().map(|(samples, length)| Part { samples, length: *length });
@@ -457,7 +434,8 @@ mod tests {
             near(&out.into_values().flatten().collect::<Vec<_>>(), &exported(bed.as_ref(), rate));
         }
         // The highs of the second chapter are between the two limits: another weight of a cue gives another sound.
-        let [_, highs] = bed(Mix::DEFAULT).equalizer(&measured(1));
+        let chapter = Spoken::new(script(), true).unwrap().chapter(1);
+        let [_, highs] = bed(Mix::DEFAULT).equalizer(&chapter);
         assert!((-8.0..-2.0).contains(&highs), "{highs}");
     }
 
@@ -481,16 +459,12 @@ mod tests {
         // The rest is the music of each chapter at the speed, with the crossfades.
         let bed = bed(Mix::DEFAULT);
         let mut want = voice.clone();
-        let mut spoken = Spoken::new(script(), false).unwrap();
-        while let Some(one) = spoken.next(0, isize::MAX) {
-            let samples = script()[one.chapter].cues[one.cue].sentences[one.index];
-            spoken.put(one, speech(one, samples)).unwrap();
-        }
-        let gain = aula_kernels::decibels(aula_sound::mix::GAIN_DB) as f32;
+        let spoken = Spoken::new(script(), false).unwrap();
         for index in 0..3 {
-            let music = bed.chapter(&spoken.chapter(index).at_speed(2.0)).unwrap();
+            let chapter = spoken.chapter(index).at_speed(2.0);
+            let music = bed.part(&chapter, 0..Bed::samples(&chapter));
             for (sum, sample) in want[spoken.starts[index] / 2..].iter_mut().zip(music) {
-                *sum += sample * gain;
+                *sum += sample * gain();
             }
         }
         near(&made(Some(&bed)), &want);

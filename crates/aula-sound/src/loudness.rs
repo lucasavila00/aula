@@ -101,7 +101,7 @@ pub(crate) fn mean_decibels(power: f64) -> f64 {
 
 /// The integrated loudness of mono `samples` at [`SAMPLE_RATE`], in LUFS. Minus infinity when no block of
 /// 400 ms is over −70 LUFS.
-pub fn loudness(samples: &[f32]) -> f64 {
+pub(crate) fn loudness(samples: &[f32]) -> f64 {
     let (mut shelf, mut high_pass) = (Filter::new(SHELF), Filter::new(HIGH_PASS));
     let steps: Vec<f64> = samples
         .as_chunks::<STEP>()

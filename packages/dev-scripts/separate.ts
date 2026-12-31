@@ -147,7 +147,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
     whySeparate:
       "The page mixes the music while a person watches, and the `aula` program mixes it for a file. In aula-runtime, the page could not use it. In aula-narration, the page would get the text model. In aula-timing, the engine would get an Opus encoder, but it makes no sound.",
     whyThisBoundary:
-      "It has the music with the list of its tracks, the mix, the loudness, the rate and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
+      "It has the music with the list of its tracks, the mix, the loudness, the rate, the speed and Opus. The page never calls the list, so its WebAssembly does not contain it. The voice comes as samples, so no model is in it.",
   },
   "crates/aula-spoken": {
     kind: "library",

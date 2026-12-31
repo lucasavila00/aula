@@ -9,6 +9,7 @@ import {
   type Diagnostic,
   type Lexicon,
   AulaError,
+  DEFAULT_TRACK,
   DEFAULT_VOICES,
   fault,
   runUserCode,
@@ -189,7 +190,7 @@ export const theme: Theme = {
     lexicon: {},
   },
   captions: { on: true, size: "medium", colors: "white-on-dark" },
-  music: { track: "major-107" },
+  music: { track: DEFAULT_TRACK },
 };
 
 /** The check of one field of a part: it throws when `value` (from JavaScript with no types) is
