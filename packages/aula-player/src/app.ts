@@ -430,9 +430,9 @@ export function pageApp(capabilities: PageCapabilities, site: PageStart, loadRea
   const shell = page.shell({
     stills: () => getStillsMemoized(capabilities),
     slides: () => getSlidesMemoized(capabilities),
-    picture: async (listed, width) => {
-      await ready(listed);
-      const { files, player: played } = videoOf(site, listed.localId);
+    picture: async (ofList, width) => {
+      await ready(ofList);
+      const { files, player: played } = videoOf(site, ofList.localId);
       return videos.picture(files, played.thumbnail, width);
     },
     splash: {
