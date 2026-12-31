@@ -15,8 +15,8 @@ use aula_mobject::graphing::{NumberLineOpts, number_line};
 use aula_mobject::shapes::{ArrowOpts, arrow, line, rectangle};
 use aula_mobject::text::text;
 use aula_mobject::{Color, Mob};
-use aula_stage::{Chapter, FrameSink, Header, Options, StageFacts, TextFact};
-use aula_timing::ChapterText;
+use aula_stage::{Chapter, FrameSink, StageFacts, TextFact};
+use aula_timing::{ChapterText, SayPart};
 use support::narration;
 
 fn label(content: &str, size: f64) -> Mob {
@@ -52,12 +52,12 @@ impl FrameSink for Tape {
 /// rows. `between` runs after the first `say` ("A line ends there.").
 /// Returns what `finish` returned.
 fn written(s: &mut Chapter, between: &dyn Fn(&mut Chapter)) -> Result<(), Diagnostic> {
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&here!(), "something appears", Some("25%")).unwrap();
     between(s);
-    s.say(&here!(), "It then restarts.").unwrap();
+    s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
     s.open(&here!(), "the second line rises", Some("25%")).unwrap();
     s.finish()
 }
@@ -79,20 +79,19 @@ fn text_of() -> ChapterText {
     text_with(&|_| {})
 }
 
-/// Runs `between` in the render pass of [`written`] (lint mode unless `sink`), and gives what
+/// Runs `between` in the render pass of [`written`] (it records nothing with no `sink`), and gives what
 /// `finish` returned.
 fn run_finish(
     sink: Option<Box<dyn FrameSink>>,
     between: &dyn Fn(&mut Chapter),
 ) -> (Chapter, Result<(), Diagnostic>) {
-    let options = Options { lint: sink.is_none() };
-    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, sink);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, sink);
     let finished = written(&mut s, between);
     (s, finished)
 }
 
 fn layout(s: &Chapter) -> Vec<String> {
-    s.report().iter().map(|d| d.message.clone()).collect()
+    s.problems().map(|d| d.message.clone()).collect()
 }
 
 #[test]
@@ -104,18 +103,17 @@ fn chapter_has_exactly_its_frames() {
     finished.unwrap();
     // round(240000/24000*60)
     assert_eq!(*count.borrow(), 600);
-    assert_eq!(s.frames_drawn(), 600);
+    assert_eq!(s.timeline().frames, 600);
 }
 
-/// Runs `body` in the render pass (lint mode unless `sink`).
+/// Runs `body` in the render pass (it records nothing with no `sink`).
 fn drawn(body: &dyn Fn(&mut Chapter), sink: Option<Box<dyn FrameSink>>) -> Chapter {
-    let options = Options { lint: sink.is_none() };
-    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, sink);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, sink);
     body(&mut s);
     s
 }
 
-/// [`drawn`] in lint mode.
+/// [`drawn`] with no sink.
 fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
     drawn(body, None)
 }
@@ -124,13 +122,10 @@ fn two_passes(body: &dyn Fn(&mut Chapter)) -> Chapter {
 fn code_below_a_say_starts_on_its_first_word() {
     let start = std::cell::Cell::new(0.0);
     two_passes(&|s| {
-        s.header(
-            &here!(),
-            Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
-        );
-        s.paragraph(&here!(), vec![]).unwrap();
-        s.say(&here!(), "A line ends there.").unwrap();
-        s.say(&here!(), "It then restarts.").unwrap();
+        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+        s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
+        s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
         start.set(s.time());
         s.show(&here!(), "the second line appears", Some("25%")).unwrap();
         s.finish().unwrap();
@@ -143,7 +138,6 @@ fn code_below_a_say_starts_on_its_first_word() {
 fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     // 🙂 and 𝑥 are one character each, and two UTF-16 units each (#488).
     let start = std::cell::Cell::new(0.0);
-    let options = Options { lint: true };
     let text = "🙂 𝑥 ends there. It then restarts.";
     let mut narration = narration();
     let paragraph = &mut narration.cues[1];
@@ -151,11 +145,11 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
     for (word, text) in paragraph.words.iter_mut().zip(aula_timing::words(text)) {
         word.text = text.into();
     }
-    let mut s = Chapter::new(&narration, 1, 2, BLACK, options, None);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "🙂 𝑥 ends there.").unwrap();
-    s.say(&here!(), "It then restarts.").unwrap();
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, None);
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain("🙂 𝑥 ends there.")]).unwrap();
+    s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
     start.set(s.time());
     s.show(&here!(), "the second line appears", Some("25%")).unwrap();
     s.finish().unwrap();
@@ -167,15 +161,12 @@ fn a_move_after_an_emoji_and_a_maths_letter_starts_on_its_word() {
 fn a_say_with_the_inline_form_is_an_error() {
     let problems = |says: &[&str]| -> Vec<(String, Option<String>)> {
         let s = &mut Chapter::text_pass(1, 2);
-        s.header(
-            &here!(),
-            Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
-        );
-        s.paragraph(&here!(), vec![]).unwrap();
+        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.paragraph(&here!(), vec![], 0.0, None).unwrap();
         for say in says {
-            s.say(&here!(), say).unwrap();
+            s.say(&here!(), vec![SayPart::plain(say)]).unwrap();
         }
-        s.problems().iter().map(|d| (d.message.clone(), d.hint.clone())).collect()
+        s.problems().map(|d| (d.message.clone(), d.hint.clone())).collect()
     };
     let error = (
         "say: the text has the form `[…](/…/)`, which aula uses for a reading: the narrator would not say it as it is written"
@@ -212,21 +203,18 @@ fn tape_of(timing: &str, plays: usize) -> (Vec<f64>, Chapter) {
     let tapes = Rc::new(RefCell::new(vec![]));
     let s = drawn(
         &|s| {
-            s.header(
-                &here!(),
-                Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
-            );
-            s.paragraph(&here!(), vec![]).unwrap();
-            s.say(&here!(), "A line ends there.").unwrap();
+            s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+            s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+            s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
             s.show(&here!(), "labels appear", Some(timing)).unwrap();
             for k in 0..plays {
                 if k == 1 {
-                    s.hold(&here!(), None).unwrap();
+                    s.wait(&here!(), None).unwrap();
                 } else {
                     s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
                 }
             }
-            s.say(&here!(), "It then restarts.").unwrap();
+            s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
             s.finish().unwrap();
         },
         Some(Box::new(Tape(tapes.clone()))),
@@ -292,19 +280,16 @@ fn the_move_clock_counts_manim_seconds() {
     let t = times.clone();
     two_passes(&move |s| {
         t.borrow_mut().clear();
-        s.header(
-            &here!(),
-            Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" },
-        );
-        s.paragraph(&here!(), vec![]).unwrap();
-        s.say(&here!(), "A line ends there.").unwrap();
+        s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+        s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+        s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
         s.show(&here!(), "a label fades in", Some("25%")).unwrap();
         t.borrow_mut().push(s.time());
         s.play(&here!(), fade_in(&label("one", 21.0))).unwrap();
         t.borrow_mut().push(s.time());
-        s.hold(&here!(), None).unwrap();
+        s.wait(&here!(), None).unwrap();
         t.borrow_mut().push(s.time());
-        s.say(&here!(), "It then restarts.").unwrap();
+        s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
         t.borrow_mut().push(s.time());
         s.finish().unwrap();
     });
@@ -317,18 +302,17 @@ fn the_move_clock_counts_manim_seconds() {
 
 #[test]
 fn a_pronounce_word_is_written_on_the_screen() {
-    use aula_timing::SayPart;
     let s = &mut Chapter::text_pass(1, 2);
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&here!(), vec![]).unwrap();
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
     let word = SayPart { text: "GB".into(), ipa: Some("ˈɡɪɡəbaɪts".into()) };
     let parts = vec![SayPart::plain("The file is 4 "), word, SayPart::plain(".")];
-    s.say_parts(&here!(), parts.clone()).unwrap();
-    s.say(&here!(), "Plain text.").unwrap();
+    s.say(&here!(), parts.clone()).unwrap();
+    s.say(&here!(), vec![SayPart::plain("Plain text.")]).unwrap();
     let p = &s.text().paragraphs[0];
     assert_eq!(p.says[0].parts, parts);
     assert_eq!(p.text(), "The file is 4 GB. Plain text.");
-    assert!(s.problems().is_empty(), "{:?}", s.problems());
+    assert_eq!(s.problems().collect::<Vec<_>>(), Vec::<&Diagnostic>::new());
 }
 
 #[test]
@@ -336,7 +320,7 @@ fn each_part_is_at_least_half_a_second() {
     // A quarter of the say is 56 frames; three parts of at least 30 frames take 90.
     let (ends, s) = part_ends("25%", 3, 56);
     assert_eq!(ends, [160, 190, 220]);
-    assert!(s.waits().is_empty());
+    assert_eq!(s.timeline().narration.end, narration().end);
 }
 
 /// The facts of the stage after `objects` fade in after "A line ends there." (the order
@@ -525,14 +509,13 @@ fn an_empty_paragraph_is_an_engine_error() {
 #[test]
 fn the_heading_cue_has_its_times_and_clear_keeps_the_frame() {
     assert_eq!(Chapter::text_pass(1, 2).heading_cue(), None);
-    let options = Options { lint: true };
-    let mut s = Chapter::new(&narration(), 1, 2, BLACK, options, None);
+    let mut s = Chapter::new(&narration(), 1, 2, BLACK, None);
     // Cue 0 speaks from sample 2000 to 42000 at 24 kHz: frames 5 and 105 at 60 fps.
     assert_eq!(s.heading_cue(), Some((5.0 / 60.0, 105.0 / 60.0)));
     let (logo, other) = (label("A logo", 24.0), label("other", 21.0));
     s.add_fixed_in_frame(&[logo]).unwrap();
     s.add(&other);
     assert_eq!(s.mobjects(), vec![other]);
-    s.clear_stage();
+    s.clear();
     assert!(s.mobjects().is_empty());
 }

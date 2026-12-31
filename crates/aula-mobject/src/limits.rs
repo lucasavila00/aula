@@ -11,7 +11,7 @@ use crate::geometry::js_number;
 use crate::mobject::Mob;
 
 /// The most levels of nested groups: a group in a group in a group, and so on.
-pub const GROUP_DEPTH: usize = 500;
+pub(crate) const GROUP_DEPTH: usize = 500;
 /// The most levels of nested animations (`AnimationGroup`, `Succession`, `LaggedStart`).
 pub const ANIMATION_DEPTH: usize = 100;
 /// The most curves of the own path of one object. The frame is 854 pixels wide.
@@ -62,7 +62,7 @@ impl Count {
 
     /// How many values a range gives: `n` steps of `step`. The error is the end of a sentence that
     /// starts with the name of the range.
-    pub fn of_steps(step: f64, n: f64) -> Result<Count, String> {
+    pub(crate) fn of_steps(step: f64, n: f64) -> Result<Count, String> {
         if step <= 0.0 {
             return Err(format!("must have a step > 0; got the number {}", js_number(step)));
         }
@@ -86,11 +86,11 @@ impl Count {
 
 /// The steps of all the lines of `StreamLines`. A step makes no curve of its own, but it calls the
 /// function of the author: about 5 seconds of `aula check` for so many.
-pub const FIELD_STEPS: usize = 5_000_000;
+pub(crate) const FIELD_STEPS: usize = 5_000_000;
 
 /// The pairs of vertices in all the iterations of the `spring` layout: about 5 seconds of
 /// `aula check` for so many.
-pub const VERTEX_PAIRS: usize = 50_000_000;
+pub(crate) const VERTEX_PAIRS: usize = 50_000_000;
 
 /// The product of counts that the engine multiplies, up to `limit`: [`CURVES`] for things that it
 /// makes, such as the cells of a grid, and a limit of its own for the steps of a calculation, which
@@ -160,7 +160,7 @@ pub fn curves(m: &Mob, class: &str) -> Result<(), Breach> {
 }
 
 /// The error when one object of `class` gets `count` curves, more than [`CURVES`].
-pub fn curve_count(count: usize, class: &str) -> Result<(), Breach> {
+pub(crate) fn curve_count(count: usize, class: &str) -> Result<(), Breach> {
     if count <= CURVES {
         return Ok(());
     }

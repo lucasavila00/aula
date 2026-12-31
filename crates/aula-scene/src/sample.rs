@@ -2310,7 +2310,7 @@ mod tests {
                 });
                 c.add(&dot);
             }
-            c.hold(&here(), Some(4.0)).unwrap();
+            c.wait(&here(), Some(4.0)).unwrap();
         });
         let frames = frames(&lines);
         assert_eq!(lines.scene().seconds(), kept.scene().seconds());

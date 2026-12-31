@@ -201,7 +201,7 @@ async function moveStarts(first: TimelineItem): Promise<number[]> {
   const text = readChapter(project, 1, { host }).value;
   if (text == null) throw new Error("the chapter did not read");
   const narration = estimateNarration(tested, project, [text], 1);
-  const drawn = renderChapter(project, 1, { host, narration, lint: true }).value;
+  const drawn = renderChapter(project, 1, { host, narration }).value;
   if (drawn == null) throw new Error("the chapter did not draw");
   return [...drawn.timeline.moves];
 }

@@ -501,7 +501,7 @@ impl Chapter {
                 opacity: a.stroke_opacity(),
             })
             .collect();
-        let zoom = 1.0 + self.ambient_motion().zoom;
+        let zoom = 1.0 + self.ambient_motion.zoom;
         let pixels = SCALE * f64::from(EXPORT_HEIGHT) / f64::from(PIXEL_HEIGHT) * zoom;
         let pictures: Vec<PictureFact> = members
             .iter()

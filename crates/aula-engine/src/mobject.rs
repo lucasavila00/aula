@@ -718,8 +718,7 @@ impl GuestMobjectHandle for MobjectRes {
         })
     }
     fn align_on_border(&self, direction: (f64, f64), buff: f64) -> Result<(), Diagnostic> {
-        let direction = xy(direction);
-        self.m().align_on_border(direction, buff);
+        self.m().to_corner(xy(direction), buff);
         Ok(())
     }
     fn shift_onto_screen(&self, buff: f64) -> Result<(), Diagnostic> {

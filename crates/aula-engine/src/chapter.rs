@@ -6,7 +6,7 @@ use std::rc::Rc;
 use aula_mobject::Mob;
 use aula_mobject::geometry::js_number;
 use aula_scene::{Recorder, Recording, Weight};
-use aula_stage::{Chapter, Options, Play, Trace};
+use aula_stage::{Chapter, Play};
 use serde_json::{Value, json};
 
 use crate::bindings::aula::engine::types::{ChapterText, Diagnostic, Location, Note, SayPart};
@@ -18,6 +18,7 @@ use crate::bindings::exports::aula::engine::engine::{
 };
 use crate::convert::{diagnostic, engine_kind, place, say_part, wit_stage, wit_text};
 use crate::mobject::{of, wrap};
+use crate::trace::Trace;
 use crate::{color, run, take_all};
 
 /// One chapter being built.
@@ -147,20 +148,17 @@ impl GuestChapterHandle for ChapterRes {
         background: crate::bindings::aula::engine::types::Color,
         chapter: u32,
         count: u32,
-        lint: bool,
         oracle: bool,
     ) -> Result<ChapterHandle, Diagnostic> {
         let narration = crate::convert::narration(narration);
         let recording =
             Rc::new(RefCell::new(if oracle { Recording::oracle() } else { Recording::default() }));
-        let options = Options { lint };
         let sink = Box::new(Recorder(recording.clone()));
         let chapter = Chapter::new(
             &narration,
             chapter as usize,
             count as usize,
             color("theme", "background", &background)?,
-            options,
             Some(sink),
         );
         Ok(ChapterHandle::new(ChapterRes {
@@ -204,7 +202,7 @@ impl GuestChapterHandle for ChapterRes {
     ) -> Result<(), Diagnostic> {
         let heading = heading.into_iter().map(say_part).collect();
         self.step("header", |s| {
-            s.header_parts(&place(&at), heading, &metaphor, ambient_motion.as_deref());
+            s.header(&place(&at), heading, &metaphor, ambient_motion.as_deref());
             Ok(())
         })
     }
@@ -217,12 +215,12 @@ impl GuestChapterHandle for ChapterRes {
         pause: Option<f64>,
     ) -> Result<(), Diagnostic> {
         let notes = notes.into_iter().map(|n| (n.key, n.values)).collect();
-        self.step("paragraph", |c| c.paragraph_with_lead(&place(&at), notes, lead, pause))
+        self.step("paragraph", |c| c.paragraph(&place(&at), notes, lead, pause))
     }
 
     fn say(&self, at: Location, parts: Vec<SayPart>) -> Result<(), Diagnostic> {
         let parts = parts.into_iter().map(say_part).collect();
-        self.step("say", |c| c.say_parts(&place(&at), parts))
+        self.step("say", |c| c.say(&place(&at), parts))
     }
 
     fn show(&self, at: Location, note: String, timing: Option<String>) -> Result<(), Diagnostic> {
@@ -282,13 +280,13 @@ impl GuestChapterHandle for ChapterRes {
 
     fn wait(&self, at: Location, duration: Option<f64>) -> Result<(), Diagnostic> {
         // The engine checks `duration`, at the line of the call.
-        self.step("wait", |s| s.hold(&place(&at), duration))
+        self.step("wait", |s| s.wait(&place(&at), duration))
     }
 
     fn fade_all(&self, at: Location, keep: Vec<MobjectHandleBorrow<'_>>) -> Result<(), Diagnostic> {
         let keep: Vec<Mob> = keep.iter().map(of).collect();
         let keep: Vec<&Mob> = keep.iter().collect();
-        self.step("fadeAll", |s| s.clear(&place(&at), &keep))
+        self.step("fadeAll", |s| s.fade_all(&place(&at), &keep))
     }
 
     fn mobjects(&self) -> Result<Vec<MobjectHandle>, Diagnostic> {
@@ -296,7 +294,7 @@ impl GuestChapterHandle for ChapterRes {
     }
 
     fn clear(&self) -> Result<(), Diagnostic> {
-        self.inner("clear")?.clear_stage();
+        self.inner("clear")?.clear();
         Ok(())
     }
 
@@ -413,11 +411,6 @@ impl GuestChapterHandle for ChapterRes {
         let inner = self.inner.borrow();
         inner.last_facts().text_pairs(gap).into_iter().map(|(i, j)| (i as u32, j as u32)).collect()
     }
-
-    fn position(&self) -> (u32, u32) {
-        let (chapter, count) = self.inner.borrow().position();
-        (chapter as u32, count as u32)
-    }
 }
 
 impl GuestFinishedChapter for FinishedRes {
@@ -432,13 +425,7 @@ impl GuestFinishedChapter for FinishedRes {
                 .at_opt(place)
                 .hint(breach.hint)
         });
-        self.chapter
-            .problems()
-            .iter()
-            .chain(self.chapter.report())
-            .chain(&over)
-            .map(diagnostic)
-            .collect()
+        self.chapter.problems().chain(&over).map(diagnostic).collect()
     }
 
     fn timed_moves(&self) -> Vec<TimedMove> {

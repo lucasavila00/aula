@@ -3,7 +3,8 @@
 
 use aula_diagnostic::Location;
 use aula_mobject::color::BLACK;
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 use aula_timing::pace::Pace;
@@ -59,24 +60,24 @@ fn narration(spoken: bool, second: usize) -> Narration {
     }
 }
 
-/// Draws the chapter (lint mode) as chapter `chapter`. The first move runs 3 s under a say of
+/// Draws the chapter with no sink as chapter `chapter`. The first move runs 3 s under a say of
 /// 2 s: the narration waits 1 s before "It". The other two moves take a quarter of their say.
 /// The picture changes at 0 s (the card), 2 s, 5 s (after the wait) and 7 s; the chapter ends
 /// at 12 s.
 fn draw(chapter: usize, narration: &Narration) -> Chapter {
-    let mut s = Chapter::new(narration, chapter, 2, BLACK, Options { lint: true }, None);
-    s.header(&line(3), Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "off" });
-    s.paragraph(&line(7), vec![]).unwrap();
-    s.say(&line(8), "A line ends there.").unwrap();
+    let mut s = Chapter::new(narration, chapter, 2, BLACK, None);
+    s.header(&line(3), vec![SayPart::plain("A heading")], "a sheet", Some("off"));
+    s.paragraph(&line(7), vec![], 0.0, None).unwrap();
+    s.say(&line(8), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&line(9), "a line appears", Some("3s")).unwrap();
-    s.hold(&line(10), None).unwrap();
-    s.say(&line(10), "It then restarts.").unwrap();
+    s.wait(&line(10), None).unwrap();
+    s.say(&line(10), vec![SayPart::plain("It then restarts.")]).unwrap();
     s.show(&line(11), "the line rises", Some("25%")).unwrap();
-    s.hold(&line(12), None).unwrap();
-    s.paragraph(&line(13), vec![]).unwrap();
-    s.say(&line(14), "The end comes.").unwrap();
+    s.wait(&line(12), None).unwrap();
+    s.paragraph(&line(13), vec![], 0.0, None).unwrap();
+    s.say(&line(14), vec![SayPart::plain("The end comes.")]).unwrap();
     s.show(&line(15), "the line fades", Some("25%")).unwrap();
-    s.hold(&line(16), None).unwrap();
+    s.wait(&line(16), None).unwrap();
     s.finish().unwrap();
     s
 }
@@ -89,7 +90,8 @@ fn close(a: f64, b: f64) -> bool {
 fn the_pace_of_a_chapter_has_every_number() {
     let s = draw(1, &narration(true, 3));
     assert_eq!(s.move_starts(), [120, 300, 420]);
-    assert_eq!(s.waits(), [(at(4.0), at(1.0))]);
+    // The narration waits 1 s before "It", which starts at 4 s.
+    assert_eq!(s.timeline().cues[1].pieces[1].at, at(5.0));
     let pace = s.pace().expect("a counted narration has a pace");
     // 12 spoken words (2 + 7 + 3) in 12 s: 11 s of audio and the wait of 1 s.
     assert_eq!(pace.words, 12);
@@ -120,7 +122,7 @@ fn the_pace_of_a_chapter_has_every_number() {
     assert!(close(pace.wait_seconds, 1.0));
     // The chapter draws no picture at all, so each paragraph's slide is empty (#1262): the only
     // findings of the engine. The wait of 1 s is a fact of its move.
-    let codes: Vec<_> = s.report().iter().filter_map(|d| d.code.as_deref()).collect();
+    let codes: Vec<_> = s.problems().filter_map(|d| d.code.as_deref()).collect();
     assert_eq!(codes, ["slide-empty", "slide-empty"]);
     assert!(s.timed_moves().iter().any(|m| close(m.narration_waits, 1.0)));
 }

@@ -89,7 +89,7 @@ impl Mob {
 
     /// Replaces the child `old` with `new` in this node or the first member that holds it;
     /// false when no member holds it (Manim's `Scene.replace` inside families).
-    pub fn replace_child(&self, old: &Mob, new: &Mob) -> bool {
+    pub(crate) fn replace_child(&self, old: &Mob, new: &Mob) -> bool {
         if !self.has_child(old) {
             return self.children().iter().any(|c| c.replace_child(old, new));
         }

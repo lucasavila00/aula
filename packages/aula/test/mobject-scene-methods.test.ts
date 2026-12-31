@@ -521,6 +521,14 @@ test("the scene: foreground, replace, clear, top-level mobjects and the clock", 
   `);
 });
 
+test("alignOnBorder, toEdge and shiftOntoScreen stop at the top of the band of the notice", async () => {
+  await using _run = await videoRun(await pageEngine());
+  const square = () => m.Square({ sideLength: 1 });
+  const edge = square().toEdge(m.DOWN).getCenter();
+  expect(square().alignOnBorder(m.DOWN).getCenter()).toEqual(edge);
+  expect(round(square().shift([0, -20]).shiftOntoScreen().getCenter())).toEqual(round(edge));
+});
+
 test("alignOnBorder with no buff is alignOnBorder with MED_LARGE_BUFF", async () => {
   await using _run = await videoRun(await pageEngine());
   const omitted = m.Square({ sideLength: 1 }).alignOnBorder(m.UR);

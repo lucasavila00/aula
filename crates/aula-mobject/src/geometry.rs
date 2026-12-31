@@ -349,7 +349,7 @@ pub fn binary_search(
 /// The centre, radius, start angle and signed angle of an arc, from its points (Manim
 /// `ArcBrace`'s circle through the points at 0, 1/3 and 2/3 of the arc).
 #[derive(Clone, Copy, Debug)]
-pub struct ArcGeometry {
+pub(crate) struct ArcGeometry {
     /// Centre of the circle.
     pub center: P,
     /// Radius of the circle.
@@ -361,7 +361,7 @@ pub struct ArcGeometry {
 }
 
 /// The circle through the points of `arc` at proportions 0, 1/3 and 2/3, as `ArcBrace` finds it.
-pub fn arc_geometry(arc: &Mob) -> ArcGeometry {
+pub(crate) fn arc_geometry(arc: &Mob) -> ArcGeometry {
     let sq = |q: P| q[0] * q[0] + q[1] * q[1];
     let [a, b, c] = [0.0, 1.0 / 3.0, 2.0 / 3.0].map(|t| arc.point_from_proportion(t));
     let d = 2.0 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));

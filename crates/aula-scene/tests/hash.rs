@@ -16,7 +16,8 @@ use aula_mobject::shapes::{circle, image, line, rectangle};
 use aula_mobject::{Color, ImageFile, Mob};
 use aula_scene::hash::{Hashed, hash_scene};
 use aula_scene::{Recorder, Recording, looped};
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::{Cue, Narration};
 use sha2::{Digest, Sha256};
 
@@ -61,13 +62,12 @@ fn chapter(play: impl FnOnce(&mut Chapter) -> Result<(), Diagnostic>) -> Vec<u8>
     };
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
-    let mut s = Chapter::new(&narration, 1, 2, BLACK, Options { lint: false }, Some(sink));
-    let header = Header { heading: "A heading", metaphor: "a sheet", ambient_motion: "drift" };
-    s.header(&here!(), header);
+    let mut s = Chapter::new(&narration, 1, 2, BLACK, Some(sink));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some("drift"));
     s.add_fixed_in_frame(&[filled(1.0, 0.5, "#00FF00").shift([-5.0, 3.0])]).unwrap();
     let run = |s: &mut Chapter| {
-        s.paragraph(&here!(), vec![])?;
-        s.say(&here!(), "The shapes move.")?;
+        s.paragraph(&here!(), vec![], 0.0, None)?;
+        s.say(&here!(), vec![SayPart::plain("The shapes move.")])?;
         s.show(&here!(), "the shapes move", Some("6s"))?;
         play(s)?;
         s.finish()

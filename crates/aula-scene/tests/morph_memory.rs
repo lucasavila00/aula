@@ -121,7 +121,7 @@ fn the_scenes_of_the_issue_stay_under_the_bound() {
         "301 lines with no move",
         &measure(|c| {
             c.add(&lines(301, -4.0));
-            c.hold(&here!(), Some(6.0)).unwrap();
+            c.wait(&here!(), Some(6.0)).unwrap();
         }),
     );
 }

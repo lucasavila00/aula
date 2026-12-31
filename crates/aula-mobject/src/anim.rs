@@ -32,7 +32,9 @@ use std::rc::Rc;
 
 use crate::camera_effect::CameraEffects;
 use crate::color::Color;
-use crate::declare::{DeclaredKind, Outbox, Window, drawable, same_ends, same_form};
+use crate::declare::{
+    DeclaredClock, DeclaredKind, DeclaredSegment, Outbox, Window, drawable, same_ends, same_form,
+};
 use crate::geometry::{P, Vec2Ext};
 use crate::mobject::{Mob, Style};
 use crate::path::Path;
@@ -40,7 +42,7 @@ use crate::rate::{Named, Rate};
 
 /// Manim's `path_func`: the points at progress `t`, from the start points and the end
 /// points of one member, in order.
-pub type PathFunc = Rc<dyn Fn(&[P], &[P], f64) -> Vec<P>>;
+pub(crate) type PathFunc = Rc<dyn Fn(&[P], &[P], f64) -> Vec<P>>;
 
 /// The stage: the list of top-level objects, in drawing order (Manim's `Scene.mobjects`).
 #[derive(Default, Debug)]
@@ -52,7 +54,7 @@ pub struct Stage {
     /// The serial numbers of the members of the objects on stage ([`Stage::ids`]).
     ids: RefCell<Ids>,
     /// What the animations declare ([`crate::declare`]).
-    pub outbox: Outbox,
+    pub(crate) outbox: Outbox,
     /// The camera frame, from its first use ([`Stage::camera_frame`]).
     pub(crate) camera_frame: Option<Mob>,
     /// The light and the focus of the camera, from their first use ([`crate::camera_effect`]).
@@ -116,6 +118,39 @@ impl Stage {
     /// The top-level objects, in drawing order.
     pub fn mobjects(&self) -> &[Mob] {
         &self.mobjects
+    }
+
+    /// Starts the animations of a play, each on its own clock of as many steps as `steps` has at its place. With
+    /// `declares`, they declare what they change ([`crate::declare`]), and [`Stage::declared`] gives it.
+    pub fn begin(&mut self, anims: &mut [Anim], steps: &[usize], declares: bool) {
+        self.outbox.record(declares);
+        for (anim, &steps) in anims.iter_mut().zip(steps) {
+            self.outbox.clock = self.outbox.root(steps);
+            anim.0.begin(self);
+        }
+        self.outbox.clock = None;
+    }
+
+    /// The clocks and the segments that the animations declared since the last call.
+    pub fn declared(&mut self) -> (Vec<DeclaredClock>, Vec<DeclaredSegment>) {
+        self.outbox.take()
+    }
+
+    /// Whether what the animations declared since the last [`Stage::declared`] is not enough to draw the play: an
+    /// object follows a route that moves, or the camera frame changes in a way that a segment does not have. Then
+    /// the frame sink must see each step.
+    pub fn needs_steps(&self) -> bool {
+        self.outbox.moves_a_route() || self.outbox.reads_steps()
+    }
+
+    /// The sink records `steps` steps for each frame of the play that began: its clocks count these steps.
+    pub fn steps_in_frame(&mut self, steps: usize) {
+        self.outbox.in_steps(steps);
+    }
+
+    /// Ends the play: an animation that begins now declares nothing.
+    pub fn end(&mut self) {
+        self.outbox.record(false);
     }
 
     /// Keeps only the top-level objects for which `keep` is true.

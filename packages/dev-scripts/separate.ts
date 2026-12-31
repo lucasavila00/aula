@@ -99,6 +99,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It reads the first bytes of a picture or a clip, and reads and writes WAV. It does not make the pixels of a picture: this needs the decoders of aula-scene, which the servers must not get.",
   },
   "crates/aula-mobject": {
+    kind: "logic",
     whySeparate:
       "It has about 16,300 lines. In aula-stage or in aula-scene, each change of how a chapter runs or of the scene file would compile all the shapes, the fonts and the animations again. In aula-engine, the renderer and the page could not use it.",
     whyThisBoundary:
@@ -166,6 +167,7 @@ const AULA: Readonly<Record<string, Separate & { kind?: Kind | null | undefined 
       "It has the rules and the tables that write a text as words, with the marks of a sentence. Text goes in and text comes out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
   },
   "crates/aula-stage": {
+    kind: "logic",
     whySeparate:
       "It has about 3,400 lines. In aula-mobject, each change of how a chapter runs would compile the 16,300 lines of the shapes again. In aula-scene, each change of the scene file would compile the chapter run again.",
     whyThisBoundary:

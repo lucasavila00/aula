@@ -11,7 +11,8 @@ use aula_mobject::color::{BLACK, WHITE};
 use aula_mobject::shapes::rectangle;
 use aula_scene::scene::{Scene, Space};
 use aula_scene::{Recorder, Recording};
-use aula_stage::{Chapter, Header, Options};
+use aula_stage::Chapter;
+use aula_timing::SayPart;
 use aula_timing::narration::Narration;
 use aula_timing::narration::{Cue, Word};
 
@@ -58,8 +59,8 @@ pub fn chapter_scene(ambient_motion: &str) -> Scene {
 fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     let recording = Rc::new(RefCell::new(Recording::default()));
     let sink = Box::new(Recorder(recording.clone()));
-    let mut s = Chapter::new(&narration(), 1, count, BLACK, Options { lint: false }, Some(sink));
-    s.header(&here!(), Header { heading: "A heading", metaphor: "a sheet", ambient_motion });
+    let mut s = Chapter::new(&narration(), 1, count, BLACK, Some(sink));
+    s.header(&here!(), vec![SayPart::plain("A heading")], "a sheet", Some(ambient_motion));
     let logo = rectangle(3.0, 0.4).set_fill(WHITE, 1.0).shift([-5.0, 3.4]);
     let logo = if late { aula_mobject::Mob::group([logo]) } else { logo };
     s.add_fixed_in_frame(std::slice::from_ref(&logo)).unwrap();
@@ -69,11 +70,11 @@ fn chapter_with(ambient_motion: &str, late: bool, count: usize) -> Scene {
     s.play(&here!(), fade_in(&logo)).unwrap();
     let box_ = rectangle(2.0, 1.0).set_fill(Color::hex("#FF0000"), 1.0);
     let label = rectangle(1.0, 0.3).set_fill(WHITE, 1.0).shift([0.0, -1.0]);
-    s.paragraph(&here!(), vec![]).unwrap();
-    s.say(&here!(), "A line ends there.").unwrap();
+    s.paragraph(&here!(), vec![], 0.0, None).unwrap();
+    s.say(&here!(), vec![SayPart::plain("A line ends there.")]).unwrap();
     s.show(&here!(), "a box and its label fade in", Some("25%")).unwrap();
     s.play(&here!(), vec![fade_in(&box_), fade_in(&label)]).unwrap();
-    s.say(&here!(), "It then restarts.").unwrap();
+    s.say(&here!(), vec![SayPart::plain("It then restarts.")]).unwrap();
     s.show(&here!(), "the box moves right", Some("25%")).unwrap();
     s.play(
         &here!(),
