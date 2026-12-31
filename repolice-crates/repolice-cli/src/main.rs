@@ -60,7 +60,8 @@
 //! `repolice/outcomes/crates/list/errors.json`, and only the program writes them. All commands read the rules and the
 //! packages of the last commit. The role "suspect" refuses changes with no commit.
 //!
-//! To start a run, the AI reads [`prompts/run.md`](prompts/run.md). It needs no script of a tool: each AI that can start an
+//! A person starts a run with `/repolice suspect` or `/repolice prove` in Claude Code or OpenCode. Free text after it is an
+//! instruction for the run, such as the model or the number of agents. The AI then reads [`prompts/run.md`](prompts/run.md). It needs no script of a tool: each AI that can start an
 //! agent with a prompt and a model can run repolice. A tool that has a script for it can use the script, such as
 //! `repolice-workflow.js` for the Workflow tool of Claude Code in aula.
 mod repo;
