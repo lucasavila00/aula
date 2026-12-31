@@ -1,11 +1,11 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "9664118cb26cfbeff03b0faf289ffbf9b58bcd76",
+  "package": "f01b2c66896ebce7491e46f4dfff7f3e4596adfc",
   "state": "accused",
   "places": [
     {
       "file": "src/lib.rs",
-      "line": 171,
+      "line": 178,
       "code": "pub fn has_hash(path: &str) -> bool {",
       "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
       "reason": "It classifies any URL path, including names with a full 64-digit hash such as aula-cloud's mixes, player assets and source maps that are not in the list, so that the aula-cloud web server can choose its Cache-Control. A list of hosted files with a lock-file role has no such general cache rule for the files of another server."

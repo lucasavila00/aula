@@ -1,8 +1,78 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "b2573be472558432c25b6930d053db94471484e7",
+  "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
   "state": "accused",
   "places": [
+    {
+      "file": "src/types.rs",
+      "line": 267,
+      "code": "pub struct PaceParagraph {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The engine has the same record, `pace-paragraph` in `crates/aula-engine/wit/engine.wit`, with the same three fields (`words`, `seconds`, `place`), and this crate fills its second type from the same `aula_timing::pace::Pace` paragraph."
+    },
+    {
+      "file": "src/types.rs",
+      "line": 279,
+      "code": "pub struct PaceStretch {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The engine has the same record, `pace-stretch` in `crates/aula-engine/wit/engine.wit`, with the same three fields (`seconds`, `at`, `place`), and this crate fills its second type from the same `aula_timing::pace::Stretch`."
+    },
+    {
+      "file": "src/sheets.rs",
+      "line": 39,
+      "code": "pub struct PreviewStill {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The engine already has the same record, `still` in `crates/aula-engine/wit/engine.wit`, with the same five fields (`name`, `cue`, `note`, `frame`, `embed`); this is a second definition of the same type for `aula preview`."
+    },
+    {
+      "file": "src/sheets.rs",
+      "line": 55,
+      "code": "pub struct PreviewEmbed {",
+      "rule": "A type, a list or a rule that another package has too.",
+      "reason": "The engine already has the same record, `still-embed` in `crates/aula-engine/wit/engine.wit`, with the same four fields (`path`, `image`, `kind`, `length`); this is a second definition of the same clip type for `aula preview`."
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 59,
+      "code": "pub fn is_code_file(path: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This predicate only tests a path's extension for the module graph of `aula-runtime` while it filters files; it states no rule and makes no finding, so a checker has no such public helper."
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 65,
+      "code": "pub fn is_known_file(path: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "This predicate only tells the module graph of `aula-runtime` whether a path has an extension that aula loads; it states no rule and makes no finding, so it is a helper here because a caller needs it."
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 81,
+      "code": "pub fn is_relative(specifier: &str) -> bool {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It tests the syntax of an import specifier for the package loader and graph of `aula-runtime`; like `package_of`, it is general import-path parsing that states no rule and makes no finding."
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 26,
+      "code": "pub struct PreviewJob {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is one job of `aula preview` with its output folder and paragraph cue, work for the runtime's preview drawing rather than a rule or report of a check; a checker has no preview job type."
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 120,
+      "code": "pub fn preview_targets(count: u32, given: &[String]) -> Result<(RunPlan, bool), Diagnostic> {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It parses the preview-only `thumbnail` pseudo-target and returns whether `aula preview` draws a thumbnail; this is preview command planning that a checker does not have."
+    },
+    {
+      "file": "src/targets.rs",
+      "line": 134,
+      "code": "pub fn preview_jobs(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It builds the folders and paragraph cues of the jobs of `aula preview`; a checker has no preview job planner, so this exists here only because the preview caller needs it."
+    },
     {
       "file": "src/lib.rs",
       "line": 54,
