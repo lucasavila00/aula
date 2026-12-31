@@ -351,7 +351,7 @@ interface SoundScope {
   readonly currentFrame: number;
   /** The base class of a processor. */
   readonly AudioWorkletProcessor: new () => { readonly port: ProcessorPort };
-  registerProcessor(name: string, processor: new () => Processor): void;
+  readonly registerProcessor: (name: string, processor: new () => Processor) => void;
 }
 
 /** A processor, as the browser calls it. */
@@ -361,7 +361,9 @@ interface Processor {
 
 /** Makes the sound of the page in the audio worklet of `scope`: the script of the worklet calls it one time. */
 export function serveSound(scope: SoundScope): void {
-  scope.registerProcessor(
+  // A function of the browser: a call as a method of `scope` is an error there.
+  const { registerProcessor } = scope;
+  registerProcessor(
     PROCESSOR,
     class extends scope.AudioWorkletProcessor {
       readonly transport: Transport;

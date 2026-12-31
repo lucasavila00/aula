@@ -15,7 +15,7 @@ Three scripts of a page use it:
 import { serveVoice } from "@beff/aula-voice/prepared";
 
 const compile = (url: URL) => WebAssembly.compileStreaming(fetch(url));
-serveVoice({ postMessage, addEventListener }, compile);
+serveVoice(self, compile);
 ```
 
 ```ts
