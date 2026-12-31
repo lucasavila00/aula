@@ -1,6 +1,42 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "5feb63466704c86c75aea0d00600412e51520ed1",
-  "state": "ok",
-  "places": []
+  "package": "5fd326d3344479c5cef6d25543470ab31def9764",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/sites.rs",
+      "line": 100,
+      "code": "pub fn is_reordered<T: PartialEq>(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It is a generic helper on any two sequences, not a policy of aula-cloud, and the only caller outside this crate is the changes page of aula-cloud-bff."
+    },
+    {
+      "file": "src/roles.rs",
+      "line": 123,
+      "code": "pub fn refusal(self) -> String {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README refuses a decision of one program and says a sentence is here only when both servers say it, but only aula-cloud-bff says this sentence."
+    },
+    {
+      "file": "src/settings.rs",
+      "line": 72,
+      "code": "pub fn place(self) -> String {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README says the API has no page of the web app, but this export returns a text that names the page Settings of the Install Admin Panel."
+    },
+    {
+      "file": "src/git/exchange.rs",
+      "line": 42,
+      "code": "pub fn of<'a>(method: &str, path: &'a str, query: &str) -> Option<(&'a str, Self)> {",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README says the API has no path of the web app, but this export parses the HTTP method, path `/git/<name>.git/` and query that the app serves, which is request routing and not a policy."
+    },
+    {
+      "file": "src/s2s/speech.rs",
+      "line": 53,
+      "code": "pub fn answered(",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It builds an HTTP response with status and headers for the two servers; a policy library gives decisions and data, not HTTP responses."
+    }
+  ]
 }

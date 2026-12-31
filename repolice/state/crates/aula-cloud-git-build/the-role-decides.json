@@ -1,6 +1,6 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "c02955e49b892590b808cee06358ea1b81443acf",
+  "package": "82e21b0d1a80463d640692c17c0c9145fbad98d1",
   "state": "accused",
   "places": [
     {
@@ -8,77 +8,98 @@
       "line": 118,
       "code": "pub mod checks;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` use this module, for `checks::start` in `builds/tests.rs`; the program `main.rs` calls `follow_git` and `serve`, never this export. It is not behind the `test-support` feature that this crate gives its test things."
+      "reason": "The module exports checks::start and EVERY. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 119,
       "code": "pub mod cleaning;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` use this module, for `cleaning::start` and `cleaning::CloudLimits` in `builds/tests.rs`; the server starts its own cleaning inside `serve_until`. It is not behind the `test-support` feature."
+      "reason": "The module exports cleaning::start and CloudLimits. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 129,
       "code": "pub mod queue;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` call `queue::start`; the server starts its own queue inside `serve_until`. The export is not behind the `test-support` feature that this crate gives its test things."
+      "reason": "The module exports queue::start. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 144,
       "code": "pub use drafts::By;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` import `By` (`use aula_cloud_git_build::{By, GitBuild, take_link_ids}`); the product reaches the enum through the private `drafts` module. The re-export is not behind a feature or an entry for tests."
+      "reason": "The type By is exported. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 147,
       "code": "pub use s2s::router;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` build this router (`router(&git_build)` in `builds/tests.rs`); the program's `serve` builds it privately in `serve_until`. A server gives its HTTP paths, not its axum router, and the export is not behind the `test-support` feature."
+      "reason": "The router is exported. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 149,
       "code": "pub use versions::take_link_ids;",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` call `take_link_ids`; the product calls it through `crate::versions` in `making.rs`. The re-export is not behind a feature or an entry for tests."
+      "reason": "take_link_ids is exported. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 160,
-      "code": "    pub config: Config,",
+      "code": "pub config: Config,",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` read this field (`git_build.config.builds_folder`, `config.repositories()`); the program `main.rs` passes the config to `open` and never reads the field. The `pub` is not behind a feature or an entry for tests."
+      "reason": "The field config of GitBuild is public. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 184,
-      "code": "    pub stopping: watch::Sender<bool>,",
+      "code": "pub stopping: watch::Sender<bool>,",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` use this field (`stopping.send_replace(true)` in `builds/tests/queue.rs`); the server's own tasks subscribe through the private modules. The `pub` is not behind a feature or an entry for tests."
+      "reason": "The field stopping of GitBuild is public. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 186,
-      "code": "    pub _data_lock: File,",
+      "code": "pub _data_lock: File,",
       "rule": "An export that only tests use.",
-      "reason": "No product code reads this field, whose name starts with `_` because the server only holds the lock; the only users are the tests of `aula-cloud-bff`, which call `unlock` and `try_lock` on it. It is not behind the `test-support` feature that this crate gives its test things."
+      "reason": "The lock field of GitBuild is public. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 251,
-      "code": "    pub fn follow_settings(&self, every: Duration) -> JoinHandle<()> {",
+      "code": "pub fn follow_settings(&self, every: Duration) -> JoinHandle<()> {",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` call `follow_settings` (`builds/tests/settings.rs`); the server calls it itself in `serve_until`. The export is not behind a feature or an entry for tests."
+      "reason": "follow_settings is a public method. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     },
     {
       "file": "src/lib.rs",
       "line": 289,
       "code": "pub async fn serve_until(",
       "rule": "An export that only tests use.",
-      "reason": "Outside this crate, only the tests of `aula-cloud-bff` call `serve_until` (`install_admin_panel.rs`); the program runs `serve`, which calls it privately. The export is not behind a feature or an entry for tests."
+      "reason": "serve_until is a public function. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
+    },
+    {
+      "file": "src/pushes.rs",
+      "line": 52,
+      "code": "pub async fn follow(",
+      "rule": "An export that only tests use.",
+      "reason": "follow is a public method. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
+    },
+    {
+      "file": "src/pushes.rs",
+      "line": 80,
+      "code": "pub async fn pushed(&self, push: &Push) -> Result<Vec<String>, Failure> {",
+      "rule": "An export that only tests use.",
+      "reason": "pushed is a public method. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
+    },
+    {
+      "file": "src/config.rs",
+      "line": 17,
+      "code": "pub const OF_BFF: Elsewhere = Elsewhere {",
+      "rule": "An export that only tests use.",
+      "reason": "OF_BFF is a public constant. Outside the crate, only the tests of aula-cloud-bff use it (a dev-dependency); the program's main.rs does not, and no feature guards it."
     }
   ]
 }

@@ -1,31 +1,42 @@
 {
   "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
-  "package": "855e9eea4cbd2739ddda85f56ed7a42719154df3",
-  "state": "broken",
+  "package": "b2573be472558432c25b6930d053db94471484e7",
+  "state": "accused",
   "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 54,
+      "code": "pub mod sheets;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "The module lays out the tiles of the contact sheets of `aula preview` (grid, size, frames, printed line) for the runtime's drawing. A checker or linter has no contact sheet layout."
+    },
+    {
+      "file": "src/project_rules.rs",
+      "line": 16,
+      "code": "pub mod paths;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports general POSIX path arithmetic (`resolve`, `relative`) that the runtime uses for music, export and module loading. A checker does not give a path library."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 50,
+      "code": "pub mod numbers;",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It exports a time formatter, `duration_text`, which the runtime's MP4 export calls. That is not a rule or a report of a check."
+    },
+    {
+      "file": "src/project_rules/modules.rs",
+      "line": 71,
+      "code": "pub fn package_of(specifier: &str) -> (&str, &str) {",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "It splits an import specifier into package name and subpath for the module resolver of aula-runtime. It states no rule of a project and makes no finding."
+    },
     {
       "file": "src/types.rs",
       "line": 232,
       "code": "pub struct Pace {",
       "rule": "A type, a list or a rule that another package has too.",
-      "reason": "This public struct repeats the engine's `pace` record (`Pace` in WIT and generated TypeScript) field for field and converts the same `aula_timing::pace::Pace` with the same derived numbers, so two packages have the same type.",
-      "true": true
-    },
-    {
-      "file": "src/types.rs",
-      "line": 267,
-      "code": "pub struct PaceParagraph {",
-      "rule": "A type, a list or a rule that another package has too.",
-      "reason": "This public struct repeats the engine's `pace-paragraph` record (`PaceParagraph`) with the same three fields and is filled from the same `aula_timing` paragraph, so another package has the same type.",
-      "true": true
-    },
-    {
-      "file": "src/types.rs",
-      "line": 279,
-      "code": "pub struct PaceStretch {",
-      "rule": "A type, a list or a rule that another package has too.",
-      "reason": "This public struct repeats the engine's `pace-stretch` record (`PaceStretch`) with the same fields and is filled from the same `aula_timing::pace::Stretch`, so another package has the same type.",
-      "true": true
+      "reason": "aula-timing has `pace::Pace` with the same fields; this is a second type of the same thing, with the derived numbers added."
     }
   ]
 }
