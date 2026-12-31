@@ -5,28 +5,9 @@
 //! file, names the file and leaves out the frames that are not user code. Then
 //! [`thrown_diagnostic`] makes the diagnostic.
 
-use crate::{Diagnostic, Frame, Location};
-
-/// One value of a thrown chain, as the host gives it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Thrown {
-    /// True for an `Error`; false for any other thrown value (`message` is its text).
-    pub error: bool,
-    /// The `name` of the error (`TypeError`).
-    pub name: String,
-    /// Its `message`.
-    pub message: String,
-    /// Its `hint`, when it has one.
-    pub hint: Option<String>,
-    /// Its frames as the host maps and names them, the innermost first. Frames of files that
-    /// are not user code are left out.
-    pub frames: Vec<Frame>,
-    /// The engine's own diagnostic: an engine rule or an `AulaError`.
-    pub own: Option<Diagnostic>,
-    /// The place of an `AulaError` with no place of its own: the caller of its define call, or
-    /// the place that a module loader found.
-    pub defined: Option<Location>,
-}
+use crate::bindings::aula::engine::types::{Diagnostic, Frame, Location, Related};
+use crate::bindings::exports::aula::engine::engine::Thrown;
+use crate::convert::err_code;
 
 /// The path of a frame's file: a `file:` URL as its path.
 fn frame_path(at: &str) -> String {
@@ -85,12 +66,12 @@ fn parse_frame(raw: &str) -> Option<Frame> {
         .unwrap_or(function);
     Some(Frame {
         function: function.to_string(),
-        location: Location::new(frame_path(file), line, col),
+        location: Location { file: frame_path(file), line, col },
     })
 }
 
 /// The frames of the text of a stack of V8, the innermost first, with `file:` URLs as paths. Lines that are not frames are left out.
-pub fn stack_frames(stack: &str) -> Vec<Frame> {
+pub(crate) fn stack_frames(stack: &str) -> Vec<Frame> {
     stack.lines().filter_map(parse_frame).collect()
 }
 
@@ -108,16 +89,18 @@ fn cause_text(t: &Thrown) -> String {
 /// are the stack. An engine diagnostic keeps its own code, message, hint and place, and the
 /// chapter line becomes "called at". A JS error gets the code of its kind and the hint of a
 /// wrong name. The message ends with one `caused by:` line for each cause.
-pub fn thrown_diagnostic(chain: &[Thrown], chapter_file: &str) -> Diagnostic {
+pub(crate) fn thrown_diagnostic(chain: &[Thrown], chapter_file: &str) -> Diagnostic {
     let Some(thrown) = chain.first() else {
-        return Diagnostic::error("threw nothing").code("thrown");
+        return err_code("threw nothing".to_string(), None, "thrown");
     };
     let mut d = if thrown.error {
         error_diagnostic(thrown, chapter_file)
     } else {
-        Diagnostic::error(format!("threw {}, not an Error", thrown.message))
-            .code("thrown")
-            .hint("throw an Error: throw new Error(message)")
+        err_code(
+            format!("threw {}, not an Error", thrown.message),
+            Some("throw an Error: throw new Error(message)"),
+            "thrown",
+        )
     };
     for cause in &chain[1..] {
         d.message.push('\n');
@@ -129,7 +112,7 @@ pub fn thrown_diagnostic(chain: &[Thrown], chapter_file: &str) -> Diagnostic {
 fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
     let all = &thrown.frames;
     let primary = all.iter().position(|f| f.location.file == chapter_file);
-    let own = thrown.own.as_ref();
+    let own = thrown.diagnostic.as_ref();
     let at = match primary {
         Some(i) => Some(all[i].location.clone()),
         None if own.is_some() => thrown.defined.clone(),
@@ -152,7 +135,7 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
             if let Some(at) = &location
                 && (place.line != at.line || place.file != at.file)
             {
-                related.push(("called at".to_string(), at.clone()));
+                related.push(Related { label: "called at".to_string(), location: at.clone() });
             }
             location = Some(place.clone());
         }
@@ -186,11 +169,7 @@ fn error_diagnostic(thrown: &Thrown, chapter_file: &str) -> Diagnostic {
             _ => {}
         }
     }
-    let mut d = Diagnostic::error(message).code(code).at_opt(location);
-    d.stack = kit;
-    d.hint = hint;
-    d.related = related;
-    d
+    Diagnostic { location, stack: kit, related, ..err_code(message, hint.as_deref(), &code) }
 }
 
 #[cfg(test)]
@@ -198,35 +177,49 @@ mod tests {
     use super::*;
 
     fn frame(function: &str, file: &str, line: u32, col: u32) -> Frame {
-        Frame { function: function.into(), location: Location::new(file, line, col) }
+        Frame { function: function.into(), location: Location { file: file.into(), line, col } }
+    }
+
+    fn place(l: &Location) -> (&str, u32, u32) {
+        (&l.file, l.line, l.col)
     }
 
     #[test]
     fn reads_a_v8_stack() {
         let stack = "Error: boom\n    at draw (/work/chapter.ts:12:3)\n    at async run (file:///work/my%20kit.ts:4:9)\n    at /work/main.ts:1:1\n    at native";
+        let frames = stack_frames(stack);
+        let read: Vec<_> =
+            frames.iter().map(|f| (f.function.as_str(), place(&f.location))).collect();
         assert_eq!(
-            stack_frames(stack),
+            read,
             [
-                frame("draw", "/work/chapter.ts", 12, 3),
-                frame("run", "/work/my kit.ts", 4, 9),
-                frame("", "/work/main.ts", 1, 1),
+                ("draw", ("/work/chapter.ts", 12, 3)),
+                ("run", ("/work/my kit.ts", 4, 9)),
+                ("", ("/work/main.ts", 1, 1)),
             ]
         );
     }
 
     #[test]
     fn a_line_that_is_not_a_frame_is_left_out() {
-        assert_eq!(stack_frames("Error: something failed\n    at native\nnot a frame"), []);
+        assert!(stack_frames("Error: something failed\n    at native\nnot a frame").is_empty());
+    }
+
+    /// A thrown value that is not an error.
+    fn value(message: &str) -> Thrown {
+        Thrown {
+            error: false,
+            name: String::new(),
+            message: message.into(),
+            hint: None,
+            frames: vec![],
+            diagnostic: None,
+            defined: None,
+        }
     }
 
     fn error(name: &str, message: &str, frames: Vec<Frame>) -> Thrown {
-        Thrown {
-            error: true,
-            name: name.into(),
-            message: message.into(),
-            frames,
-            ..Thrown::default()
-        }
+        Thrown { error: true, name: name.into(), frames, ..value(message) }
     }
 
     #[test]
@@ -234,7 +227,7 @@ mod tests {
         let chain = [
             error("Error", "read a.json failed: boom", vec![frame("load", "chapter.ts", 4, 1)]),
             error("SyntaxError", "boom", vec![]),
-            Thrown { message: "lost".into(), ..Thrown::default() },
+            value("lost"),
         ];
         let d = thrown_diagnostic(&chain, "chapter.ts");
         assert_eq!(d.code.as_deref(), Some("thrown"));
@@ -242,12 +235,12 @@ mod tests {
             d.message,
             "read a.json failed: boom\ncaused by: SyntaxError: boom\ncaused by: lost"
         );
-        assert_eq!(d.location, Some(Location::new("chapter.ts", 4, 1)));
+        assert_eq!(d.location.as_ref().map(place), Some(("chapter.ts", 4, 1)));
     }
 
     #[test]
     fn a_value_that_is_not_an_error_says_so() {
-        let d = thrown_diagnostic(&[Thrown { message: "oops".into(), ..Thrown::default() }], "");
+        let d = thrown_diagnostic(&[value("oops")], "");
         assert_eq!(d.message, "threw oops, not an Error");
         assert_eq!(d.code.as_deref(), Some("thrown"));
     }

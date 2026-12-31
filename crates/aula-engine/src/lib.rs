@@ -4,8 +4,9 @@
 //!
 //! It is a separate crate because it is the boundary between Rust and TypeScript. The TypeScript
 //! layer gives the engine Manim's names, defaults and options. Here every argument is required and
-//! checked, and every rule that a chapter breaks is an error with its diagnostic. The crates below
-//! know nothing of WebAssembly or of JavaScript.
+//! checked, and every rule that a chapter breaks is an error with its diagnostic. A thrown
+//! JavaScript value becomes a diagnostic here too: the crates below know nothing of WebAssembly, of
+//! JavaScript or of the stack of V8.
 
 mod chapter;
 mod convert;
@@ -14,6 +15,7 @@ mod mobject;
 mod plan;
 mod scene;
 mod text;
+mod thrown;
 
 pub use mobject::constants;
 
@@ -2452,32 +2454,10 @@ impl Guest for Component {
         chain: Vec<bindings::exports::aula::engine::engine::Thrown>,
         chapter_file: String,
     ) -> Diagnostic {
-        let frame = |f: &bindings::aula::engine::types::Frame| aula_diagnostic::Frame {
-            function: f.function.clone(),
-            location: convert::place(&f.location),
-        };
-        let chain: Vec<aula_diagnostic::thrown::Thrown> = chain
-            .into_iter()
-            .map(|t| aula_diagnostic::thrown::Thrown {
-                error: t.error,
-                name: t.name,
-                message: t.message,
-                hint: t.hint,
-                frames: t.frames.iter().map(frame).collect(),
-                own: t.diagnostic.map(convert::from_wit),
-                defined: t.defined.as_ref().map(convert::place),
-            })
-            .collect();
-        convert::diagnostic(&aula_diagnostic::thrown::thrown_diagnostic(&chain, &chapter_file))
+        thrown::thrown_diagnostic(&chain, &chapter_file)
     }
     fn stack_frames(stack: String) -> Vec<bindings::aula::engine::types::Frame> {
-        aula_diagnostic::thrown::stack_frames(&stack)
-            .iter()
-            .map(|f| bindings::aula::engine::types::Frame {
-                function: f.function.clone(),
-                location: convert::location(&f.location),
-            })
-            .collect()
+        thrown::stack_frames(&stack)
     }
     fn ends_sentence(text: String) -> bool {
         aula_script::sentences::ends_sentence(&text)

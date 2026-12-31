@@ -1,8 +1,33 @@
-//! The one format in which the aula tools report a problem: the place, the severity and the code,
-//! and what is wrong. The report of a command adds the fixes, one time each.
+//! # What it is
 //!
-//! Every part of aula reports a problem in the same shape. Agents
-//! read these reports and act on them, so the format has one home.
+//! The one form of a problem in aula, and its text for a terminal: the place, the severity, the code, what is wrong and the fix.
+//! Agents read these reports and act on them, so each part of aula uses this form.
+//!
+//! # What it refuses
+//!
+//! - **How a problem is found.** Which problem it is, and its fix, is in the crate that finds it.
+//! - **The stack of a JavaScript error.** To read it looks right here, because the result is a problem. But then each program
+//!   has code for V8, and only the engine gets such a stack.
+//! - **The name of a command.** The caller of a report gives the command that shows all the findings.
+//!
+//! # What it exports
+//!
+//! | Item | Why it is here |
+//! | --- | --- |
+//! | `Diagnostic` | One problem. The crates `miette` and `codespan` have the same |
+//! | `Location`, `Frame`, `Severity` | The parts of a problem |
+//! | `report` | The text of a list of problems: each file and each fix one time, and a limit for each code if the caller wants one |
+//! | `plural` | A count and its word |
+//! | `plain` | A text from the code of a project, safe for a terminal |
+//! | `causes` | A Rust error and its causes, in one line |
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Make a problem from a thrown JavaScript value | `aula-engine` |
+//! | The order and the counts of the findings of a check, and their limit | `aula-check` |
+//! | The form of `build.json`, which keeps findings | `aula-contract` |
 
 use std::error::Error;
 use std::fmt;
@@ -12,7 +37,6 @@ use serde::{Deserialize, Serialize};
 
 mod related;
 pub mod report;
-pub mod thrown;
 
 /// A count and its word: `1 file`, `2 files`.
 #[must_use]
@@ -80,7 +104,7 @@ impl Location {
     }
 }
 
-/// `file:line`, as the script prints it.
+/// `file:line`, as `aula speak` prints the place of a sentence.
 impl fmt::Display for Location {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.file, self.line)
@@ -97,12 +121,11 @@ pub struct Frame {
 }
 
 /// One problem: JS errors in chapters and kit files, engine rule violations, `check`, and render
-/// and web failures. It prints as one line with the place, the severity, the code (when it has
-/// one) and what is wrong. A diagnostic with a code shows it after the severity, as
-/// `error[<code>]:`, so that a reader can search the docs for it:
+/// and web failures. A report ([`report`]) shows it with its code after the severity, so that a reader can search the docs
+/// for it:
 ///
 /// ```text
-/// 58:9 error: shape.part: no part "lbel"; parts are: label, outline
+/// 58:9 error[no-part]: shape.part: no part "lbel"; parts are: label, outline
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
@@ -120,9 +143,6 @@ pub struct Diagnostic {
     /// the chapter already.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter: Option<u32>,
-    /// The source line at the location (filled by the host, which reads the file).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
     /// Kit frames between the chapter line and the failure, innermost first.
     pub stack: Vec<Frame>,
     /// The fix.
@@ -147,7 +167,6 @@ impl Diagnostic {
             message: message.into(),
             location: None,
             chapter: None,
-            source: None,
             stack: vec![],
             hint: None,
             related: vec![],
@@ -192,66 +211,5 @@ impl Diagnostic {
     pub fn related(mut self, label: impl Into<String>, location: Location) -> Diagnostic {
         self.related.push((label.into(), location));
         self
-    }
-
-    /// The one-line plain-text form (see the crate documentation). No colours, stable wording.
-    pub fn render(&self) -> String {
-        let mut out = String::new();
-        if let Some(at) = &self.location {
-            out.push_str(&at.line.to_string());
-            if at.col > 0 {
-                out.push(':');
-                out.push_str(&at.col.to_string());
-            }
-            out.push(' ');
-        }
-        match &self.code {
-            Some(code) => {
-                out.push_str(&format!("{}[{code}]: {}\n", self.severity.name(), self.message))
-            }
-            None => out.push_str(&format!("{}: {}\n", self.severity.name(), self.message)),
-        }
-        out
-    }
-}
-
-impl fmt::Display for Diagnostic {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.render())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn renders_one_line_with_the_place() {
-        let mut d = Diagnostic::error("shape.part: no part \"lbel\"")
-            .at(Location::new("chapter.js", 58, 9))
-            .hint("the parts are label and outline");
-        d.source = Some("  c.play(shape.part(\"lbel\"));".into());
-        d.stack.push(Frame { function: "part".into(), location: Location::new("kit/b.js", 3, 5) });
-        assert_eq!(d.render(), "58:9 error: shape.part: no part \"lbel\"\n");
-        assert_eq!(
-            d.at(Location::new("chapter.js", 12, 0)).render(),
-            "12 error: shape.part: no part \"lbel\"\n"
-        );
-    }
-
-    #[test]
-    fn shows_the_code_after_the_severity() {
-        let d = Diagnostic::new(Severity::Warning, "the narration waits 2.1 s for this move")
-            .code("narration-waits");
-        assert_eq!(
-            d.render(),
-            "warning[narration-waits]: the narration waits 2.1 s for this move\n"
-        );
-        let e = Diagnostic::error("show: called before the first say of its paragraph")
-            .code("show-before-say");
-        assert_eq!(
-            e.render(),
-            "error[show-before-say]: show: called before the first say of its paragraph\n"
-        );
     }
 }
