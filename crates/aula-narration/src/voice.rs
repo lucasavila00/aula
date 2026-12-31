@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use aula_cdn::{HostedFile, hosted_file};
+use aula_contract::NarrationLanguage;
 use aula_contract::asset_cache::{MEASURED_FOLDER, SPEECH_FOLDER};
-use aula_contract::{NarrationLanguage, SpokenSentence};
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::speech_by_level;
 use aula_voice_g2p::neural::NeuralG2p;
@@ -30,7 +30,7 @@ use cached_dag::{LockFiles, kept_file};
 
 use crate::cue::MEASURES;
 use crate::lexicon::FrontEnd;
-use crate::script::{Part, VideoText};
+use crate::script::{Part, SpokenSentence, VideoText};
 use crate::speech::{self, Call, Frames, Said, SentenceTime, SpokenSpeech, g2p_of};
 use crate::stored::SpeechKey;
 use crate::text::{Reader, check_symbols};

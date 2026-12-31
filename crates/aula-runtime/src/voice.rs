@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use aula_cdn::HostedFile;
-use aula_contract::{NarrationLanguage, SpokenSentence};
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::cue::{CueTime, MeasuredCue, measured, time};
-use aula_narration::script::{Cue, Script, VideoText};
+use aula_narration::script::{Cue, Script, SpokenSentence, VideoText};
 use aula_narration::speech::{SentenceSpeech, SpokenSpeech};
 use aula_narration::voice::{Models, Voice, g2p_file, weight_file};
 use cached_dag::{Claim, LockFiles, claim, in_order};

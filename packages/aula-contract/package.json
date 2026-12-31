@@ -2,18 +2,14 @@
   "name": "aula-contract",
   "version": "0.0.0",
   "private": true,
-  "description": "The TypeScript of the contracts: the types that the crates aula-contract and aula-cloud-contract declare, the readers of the records of a player and its host, and the type of a failure as a value.",
+  "description": "The TypeScript of the contract between aula and a page or a host: the types that the crate aula-contract declares, the readers of the records of a player and its host, and the type of a failure as a value.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./either": "./src/either.ts",
-    "./either/types": "./dist/either.d.ts",
-    "./cloud-contract.txt": "./src/generated/cloud-contract.txt",
-    "./test-data/demo-changes.json": "./src/generated/test-data/demo-changes.json",
-    "./test-data/explainer-changes.json": "./src/generated/test-data/explainer-changes.json",
-    "./test-data/explainers.json": "./src/generated/test-data/explainers.json"
+    "./either/types": "./dist/either.d.ts"
   },
   "scripts": {
     "prepare": "node scripts/build.ts",

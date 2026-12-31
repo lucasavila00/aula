@@ -1,9 +1,8 @@
 //! The diff of a video of two builds: what changed from the base to the head, for each chapter, with the narration of
 //! each chapter as paragraphs: the old and the new text of each, with the changed words. aula-cloud shows it.
 
-use aula_contract::{
-    ChangeSpan, ChangeState, ChapterPart, ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo,
-};
+use aula_cloud_contract::{ChangeSpan, ChangeState, ChapterPart};
+use aula_contract::{ItemKind, SnapshotChapter, SnapshotItem, SnapshotVideo};
 #[cfg(test)]
 use serde::Serialize;
 

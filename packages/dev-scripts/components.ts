@@ -2,8 +2,13 @@
 // caches these folders under a key made from these inputs (`components-cache.ts`).
 import { createHash } from "node:crypto";
 
-/** The folders of the output: of the engine build, and of the build of the contracts. From the root of the checkout. */
-export const COMPONENTS = ["packages/aula-engine/src/generated", "packages/aula-contract/src/generated"] as const;
+/** The folders of the output, from the root of the checkout: of the engine build, of the contract of aula with a page or a
+ * host, and of the contract of the server of aula-cloud with its web app. */
+export const COMPONENTS = [
+  "packages/aula-engine/src/generated",
+  "packages/aula-contract/src/generated",
+  "packages/aula-cloud-client/src/generated",
+] as const;
 
 /** The files that the components come from, as globs from the root of the checkout. */
 export const COMPONENT_INPUTS = [
@@ -21,10 +26,11 @@ export const COMPONENT_INPUTS = [
   "packages/aula-contract/scripts/build.ts",
   "packages/aula-contract/beff.json",
   "packages/aula-contract/src/parsers.ts",
+  "packages/aula-cloud-client/scripts/contract.ts",
   "packages/dev-scripts/components.ts",
 ] as const;
 
-/** The npm packages that the two builds use. The key has their locked
+/** The npm packages that the builds use. The key has their locked
  * versions and those of all their dependencies, not the whole `pnpm-lock.yaml`: a change of
  * another package does not build the components again. */
 export const COMPONENT_PACKAGES = ["@beff/cli", "@bytecodealliance/jco", "@bytecodealliance/jco-transpile"] as const;

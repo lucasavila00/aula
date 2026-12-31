@@ -15,7 +15,7 @@
 //! A voice of a speech server has no durations: its sound is found by its level too, and its word starts come from the
 //! speech of aula-voice ([`of_server`]).
 
-use aula_contract::{NarrationLanguage, SpokenSentence};
+use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_script::pace::{LEAD_MARGIN, SentenceSound, TRAIL_MARGIN, speech_by_level};
 use aula_sound::resample::resampled;
@@ -26,6 +26,7 @@ use aula_voice_tts::{G2p, Options, Rate, WARP_RATE};
 use serde::{Deserialize, Serialize};
 
 use crate::align::{Phone, align_words};
+use crate::script::SpokenSentence;
 use crate::text::Reader;
 
 /// The frames from the start of the first token of a sentence to the sound that a person hears, and from the end of

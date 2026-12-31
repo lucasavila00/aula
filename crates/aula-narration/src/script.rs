@@ -8,7 +8,7 @@
 
 use std::ops::Range;
 
-use aula_contract::{NarrationLanguage, SpokenSentence, WordSounds};
+use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_script::narration::{self, Kind, Line, Pauses, Text, Texts};
 use aula_timing::SayPart;
@@ -138,6 +138,21 @@ pub struct CueSay {
     /// Its place in the chapter.
     #[ts(type = "Location")]
     pub place: Location,
+}
+
+/// The text of one sentence, for each voice.
+///
+/// Its JSON is a part of the name of the file of its speech ([`SpeechKey`](crate::stored::SpeechKey)). With another field, or
+/// with the fields in another order, all the speech is made again.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SpokenSentence {
+    /// The words of `plain` that have exact sounds.
+    pub ipa: Vec<WordSounds>,
+    /// Its text for a speech server.
+    pub plain: String,
+    /// Its written words, for a voice of aula. A word with a reading has the form `[word](/sounds/)`, with the sounds in the
+    /// International Phonetic Alphabet.
+    pub words: Vec<String>,
 }
 
 /// A sentence of a cue, to speak it alone.

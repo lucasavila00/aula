@@ -8,7 +8,7 @@ import {
   type VideoDiffProps,
 } from "aula-cloud-client/contract";
 
-import changes from "aula-contract/test-data/demo-changes.json" with { type: "json" };
+import changes from "aula-cloud-client/test-data/demo-changes.json" with { type: "json" };
 import { branchTypicalWriter, versionTypicalWriter } from "./fixtures.ts";
 import { plainDraft, plainVersion } from "./plain.ts";
 

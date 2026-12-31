@@ -3,15 +3,16 @@
 //! `SiteFile::changes_from` says which videos changed. The page reads what a video says only then.
 
 use aula_cloud_contract::{
-    Base, BeforeAfter, Changes, ChapterChange, ParagraphChange, ParagraphText, PartChange,
-    PlaylistChange, PlaylistPart, PlaylistPartChange, ProjectChange, VideoChange, VideoPart,
+    Base, BeforeAfter, ChangeSpan, ChangeState, Changes, ChapterChange, ChapterPart,
+    ParagraphChange, ParagraphText, PartChange, PlaylistChange, PlaylistPart, PlaylistPartChange,
+    ProjectChange, VideoChange, VideoPart,
 };
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_rules::s2s::BaseOf;
 use aula_cloud_rules::sites::{PlaylistPair, ProjectDiff, SiteFile, VideoPair, is_reordered};
 use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::VersionRow;
-use aula_contract::{ChangeSpan, ChangeState, ChapterPart, SiteVideo, SnapshotChapter};
+use aula_contract::{SiteVideo, SnapshotChapter};
 
 use super::view::{View, video_at};
 use crate::answer::Failure;

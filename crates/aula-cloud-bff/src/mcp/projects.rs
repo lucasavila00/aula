@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use aula_cloud_contract::{Base, DraftIssue, Issue, VideoChange};
+use aula_cloud_contract::{Base, ChangeState, DraftIssue, Issue, VideoChange};
 use aula_cloud_rules::drafts::{FirstBuild, NO_PERSON};
 use aula_cloud_rules::publish::NotPublishable;
 use aula_cloud_rules::{DoneBy, RunState, Visibility};
@@ -12,7 +12,7 @@ use aula_cloud_store::projects::Project;
 use aula_cloud_store::records::{self, Build, DraftRow, Revision, ShownBuild, VersionRow, current};
 use aula_cloud_store::runs::RunId;
 use aula_cloud_store::stored::{RunReport, StepTime};
-use aula_contract::{ChangeState, SiteVideo};
+use aula_contract::SiteVideo;
 use aula_diagnostic::plural;
 use chrono::Utc;
 

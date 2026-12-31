@@ -2,15 +2,28 @@
 
 <!-- cargo-rdme start -->
 
-The contract between aula and a host of its videos ([the records](../../docs/contracts/build-play.md)):
-what `aula build-cloud` writes, and what a player reads. It is the one source of both sides. A host in Rust
-uses the types of this crate, and its program writes them as TypeScript for the CLI and the player.
+## What it is
 
-`pnpm install` and `pnpm build:engine` run the program and write
-`packages/aula-contract/src/generated/contract.ts`. The package `aula-contract`
-gives it to the others, and also has the readers of the records.
+The contract between aula and what it does not call: a host of its videos, a player, a page, a speech server and the author of
+a project ([the records](../../docs/contracts/build-play.md)). It has the types of what they exchange, and each side in Rust
+uses these types. Its program writes the types of the pages as TypeScript, for the CLI, the player and the web app of
+aula-cloud.
 
-| Record | Who writes it | Who reads it |
+## What it refuses
+
+**A type is here only when two programs, or a program and a page, exchange it.** Two crates of one program that share a type
+are not a reason. These look right here, and are not:
+
+- **The text and the stored speech of a sentence.** Two programs use the same files, but the two get their bytes and their
+  names from `aula-narration`.
+- **What a commit changes in a video.** It comes from two `SnapshotVideo`, but only the server of aula-cloud and its web app
+  exchange it: `aula-cloud-contract` has it.
+
+It opens no file, asks no server and makes no record.
+
+## What it exports
+
+| Concept | Who writes it | Who reads it |
 | --- | --- | --- |
 | `BuildJson`, with a `SnapshotVideo` and a `PlayFile` for each video | `aula build-cloud` | The host. `player` of a `PlayFile` is for the player of the same release |
 | `VideoTimes`, next to the scenes of a video | `aula build-cloud` or `aula build` | The player of the same release |
@@ -18,21 +31,34 @@ gives it to the others, and also has the readers of the records.
 | `PlayerMessage` | The player in a frame | The page of the host |
 | `PageMessage` | The page of the host | The player in a frame |
 | `PlayerList` | `aula player` | The host |
+| `DrawnFrames`, a line of the progress | `aula export-cloud` | The host |
 | `SoundList` | `aula speak` and `aula music`, in the page of their sounds | That page, which a person opens from the disk |
 | `aula_json::AulaJson` | The author of a project | The CLI and the host |
+| `link_id`: the form of a link id in an `aula.json`, and the fix of a wrong one | The author of a project | The CLI and the host: the two give the same fix |
+| `ServerVoices`, and the header `SPEECH_COST` with its `Dollars` | [A speech server](../../docs/contracts/speech-server.md) | `aula` |
+| `SpeechRequest`, with the `WordSounds` of its text | `aula` | A speech server |
+| `settings_file`, and the setting `MaxMemoryGigabytes`, which a computer and aula-cloud have | A person | `aula` and the two servers of aula-cloud |
+| `asset_cache`: the name and the limits of each folder where aula keeps a result | `aula` and the build server of a host | The same two: each one also cleans the folders |
 
-`link_id` has the form of a link id in an `aula.json`, and the fix of a wrong one: the CLI and the host both give this fix.
+`typescript::File` is not a part of the contract. It writes Rust types as a TypeScript file, here and in each other crate that
+shares types with TypeScript.
 
-`asset_cache` has the name and the limit of each folder where aula keeps a result: `aula` and the build server of a host both
-write and clean these folders.
+## What it does not do
 
-`typescript::File` writes Rust types as a TypeScript file, here and in each other crate that shares types with TypeScript.
+| Work | Who does it |
+| --- | --- |
+| Make the records of a build | `aula-runtime` |
+| The bytes and the name of a stored speech, and the text that a voice gets | `aula-narration` |
+| The pages and the actions of aula-cloud, and what a commit changes | `aula-cloud-contract` |
+| The calls between the two servers of aula-cloud | `aula-cloud-rules`, in `s2s` |
+| Read a record in TypeScript, and refuse a wrong one | The package `aula-contract` |
+| Clean the folders of the asset cache | `cached-dag` |
 
 ## Change a record
 
 1. Change the type here.
-2. Run `pnpm install`. `cargo check` and `pnpm check:static` then give an error for each place that does
-   not agree with the change.
+2. Run `pnpm install`. It writes `packages/aula-contract/src/generated/contract.ts` again. `cargo check` and
+   `pnpm check:static` then give an error for each place that does not agree with the change.
 3. If what a host does with it changes, correct `docs/contracts/build-play.md`. It does not copy the types.
 
 <!-- cargo-rdme end -->
