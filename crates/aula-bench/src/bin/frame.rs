@@ -14,15 +14,16 @@ fn main() -> Result<(), String> {
     let (width, height) = (size(width)?, size(height)?);
     let read = |path: &Path| std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
     let scene = Path::new(scene);
-    let mut player =
-        aula_render::Player::load(read(scene)?, |name| read(&scene.with_file_name(name)))?;
+    let bytes = read(scene)?;
+    let count = aula_scene::SceneView::new(&bytes)?.frames();
+    let mut player = aula_render::Player::load(bytes, |name| read(&scene.with_file_name(name)))?;
     let mut out = std::io::stdout().lock();
     for frame in frames {
         let frame: u32 = frame.parse().map_err(|e| format!("{frame}: {e}"))?;
-        if frame as usize >= player.frames() {
+        if frame as usize >= count {
             return Err(format!("the scene has no frame {frame}"));
         }
-        out.write_all(player.rgba(frame, width, height, None, aula_render::Behind::World))
+        out.write_all(player.rgba(frame, width, height, None, aula_scene::Behind::World))
             .map_err(|e| e.to_string())?;
     }
     Ok(())

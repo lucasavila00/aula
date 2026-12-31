@@ -151,8 +151,8 @@ mod tests {
     use aula_timing::FPS;
     use vello_cpu::Pixmap;
 
-    use crate::Behind;
     use crate::player::Player;
+    use aula_scene::Behind;
 
     /// A 2×2 PNG: red, green / blue, half-transparent white.
     fn png() -> Vec<u8> {

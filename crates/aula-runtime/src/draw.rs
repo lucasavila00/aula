@@ -5,7 +5,8 @@ use std::path::Path;
 use std::process::Command;
 
 use aula_check::sheets::{Sheet, Tile, TileEmbed};
-use aula_render::{Behind, ClipPicture, Player, png, sheet};
+use aula_render::{ClipPicture, Player, sheet};
+use aula_scene::Behind;
 
 use crate::Files;
 use crate::export::plan::{ExportCaption, ExportChapter, VideoFormat};
@@ -103,7 +104,7 @@ pub fn pictures(
     let sheet = sheet(&tiles, (*cols, *rows), (*width, *height))?;
     for (name, picture) in drawn {
         stop()?;
-        write(files, &folder.join(format!("{name}.png")), &png(picture))?;
+        write(files, &folder.join(format!("{name}.png")), &picture.png())?;
     }
     write(files, &folder.join(file), &sheet)?;
     Ok(())

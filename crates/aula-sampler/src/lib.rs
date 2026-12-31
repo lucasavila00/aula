@@ -1,12 +1,26 @@
-//! The sampler of aula's scene as a small core WebAssembly module, with no component model and
-//! no imports. The render worker of the web app loads it, gives it the bytes of each scene, and
-//! reads the draw commands of the picture at a time in seconds from its memory. The export runs the same sampler as
-//! native code (`aula-runtime`), so the web app and the export draw the same commands.
+//! # What it is
+//!
+//! What the page gets of a saved video at a time: the drawing commands of its picture, and the samples of its sound. It is a
+//! small core WebAssembly module, with no component model and no imports.
+//!
+//! It is one crate because the page loads it as one file. A worker of the page gives it bytes, and reads the commands and the
+//! samples from its memory. The export runs the same code of `aula-scene` as native code, so the page and the file have the
+//! same picture.
+//!
+//! # What it refuses
+//!
+//! - **A rule about the picture or the sound.** `aula-scene`, `aula-caption` and `aula-sound` have them, because the `aula`
+//!   program needs them too. Here is only what a player adds: which bytes to load next, and which piece of the sound to make.
+//! - **To load a file.** It says which bytes it needs, and the page asks the server for them.
+//! - **To speak.** It says which sentence is next, and `aula-browser-voice` makes the speech.
+//! - **To paint.** The page paints the commands on a canvas.
+//!
+//! # What it exports
 //!
 //! The exports, in the order of use:
 //!
 //! - `stage(len) -> ptr`: the place in memory where the caller writes `len` bytes: a scene for
-//!   `load`, or the file of a picture for `texture`.
+//!   `load`, the file of a picture for `texture`, or what a function below calls staged.
 //! - `load() -> handle`: the sampler of the staged scene. A negative handle is an error: the
 //!   bytes at `error_ptr()` (`error_len()` of them, UTF-8) say why.
 //! - `frame(handle, seconds, ambient_seconds, clip) -> words`: samples the picture at exactly `seconds` of the
@@ -50,6 +64,14 @@
 //!   pixels with the transform `a b c d` (the pixels of the picture to the pixels of the canvas).
 //!   Its whole part is the level, and the rest is the share of the next level to blend with it.
 //!
+//! The captions (`aula-caption`), over any picture:
+//!
+//! - `caption_outlines()`: takes the staged outlines of the glyphs of the captions. They stay for the next `caption`.
+//! - `caption(size, colors, mark, height) -> words`: the block of the staged numbers of a caption, for a picture `height`
+//!   CSS pixels high on the screen. `size` is 0 small, 1 medium or 2 large, `colors` is 0 white or 1 yellow on dark, and
+//!   `mark` is the index of the spoken word, or `u32::MAX` for none. Its commands are `words` `u32` at
+//!   `caption_commands_ptr()`, and their outlines are `caption_geometry_len()` words at `caption_geometry_ptr()`.
+//!
 //! The timeline of a saved video, before it opens:
 //!
 //! - `saved_timeline() -> n`: the seconds of the staged list of `u32`: the number of the chapters of the video, the samples of
@@ -64,7 +86,8 @@
 //! - `saved_stem(index) -> status`: takes the staged WAV file of a stem of the music. `saved_music(…) -> status`: plays the
 //!   music with a mix, when each stem is there.
 //! - `saved_next() -> n`: the sentence to speak next, `n` `u32` at `saved_words_ptr()`: its chapter, its cue, its index
-//!   in the cue, the two samples of its sound, its tokens, then the frames of each token. 0 when there is none.
+//!   in the cue, the two samples of its sound, the number of its tokens, the tokens, the frames and the
+//!   word of each token, then the characters of its words. 0 when there is none.
 //!   `saved_speech(chapter, cue, index) -> status`: takes the staged samples (`f32`) of its speech.
 //! - `saved_rate(rate) -> status` and `saved_speed(speed) -> status`: the sound of the player. `saved_place(at)`: its position in seconds.
 //! - `saved_pieces() -> n`: the pieces that the player keeps. `saved_files() -> n`:
@@ -72,17 +95,25 @@
 //!   ids, then the id, the file, the first byte and the last byte of each new request. Each one gives `n` `u32` at
 //!   `saved_words_ptr()`.
 //! - `saved_put(id) -> status`: takes the staged bytes of the answer of request `id`.
-//! - `saved_loading() -> 0 or 1`: whether a request is in work.
 //! - `saved_take(file) -> len`: the bytes of a loaded scene or picture, at `saved_bytes_ptr()`.
 //! - `saved_make() -> n`: makes the next piece of the sound: its `n` samples (`f32`) are at `saved_piece_ptr()`, its index is
 //!   `saved_piece_index()` and its first sample is `saved_piece_start()`. 0 when no piece can be made now. A negative number is an
 //!   error: a file is not a sound.
 //!
 //! The pointers are byte addresses in the module's memory. The memory can grow only in `stage`,
-//! `load`, `plan`, `texture` and the `saved` functions: after them, the caller makes its views of the memory again.
+//! `load`, `plan`, `texture`, `caption` and the `saved` functions: after them, the caller makes its views of the memory again.
 //!
 //! The functions are safe Rust. Only the names of the exports need `no_mangle`, which the
 //! workspace lint `unsafe_code` counts as unsafe.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Turn a scene into commands, and make the pixels of its pictures | `aula-scene` |
+//! | Break the lines of a caption | `aula-caption` |
+//! | Mix the music and the voice, and change the speed | `aula-sound` |
+//! | Load the module and the files, and play the samples | `aula-engine` and `aula-player`, the packages of the page |
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;
@@ -631,12 +662,6 @@ pub extern "C" fn saved_put(id: u32) -> i32 {
         let done = saved(s, |video| video.put(id, &bytes));
         status(s, done)
     })
-}
-
-/// 1 while a request is in work.
-#[unsafe(no_mangle)]
-pub extern "C" fn saved_loading() -> u32 {
-    with(|s| saved(s, |video| u32::from(video.loading())))
 }
 
 /// Takes the bytes of the loaded scene or picture `file`.

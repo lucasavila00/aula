@@ -211,7 +211,7 @@ fn write_mixes(
             let bed = bed_of(files, track.id, &stems)?;
             let samples = bed.alone(GAIN_DB).into_iter();
             let sound: Vec<_> = samples.map(|one| (one * 32_768.0).round() as i16).collect();
-            write_in(files, out, &file, &aula_media::pcm_wav(&sound, SAMPLE_RATE as u32, 1))?;
+            write_in(files, out, &file, &aula_media::pcm_wav(&sound, SAMPLE_RATE as u32))?;
             sounds.push(SoundFile {
                 file,
                 name: track.id.to_owned(),

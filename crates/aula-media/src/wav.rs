@@ -53,35 +53,28 @@ pub(crate) fn wav(b: &(impl Bytes + ?Sized)) -> Result<Wav, String> {
     Err("a WAV file with no data".into())
 }
 
-/// The samples of the stem `name` of the music library: a mono 16-bit PCM WAV file at `rate`
-/// samples a second with `loop_samples` samples, the loop length of its track (none: no track
-/// of the library has the stem). Any other file is an error that names the stem.
-pub fn stem_samples(
-    b: &[u8],
-    name: &str,
-    rate: u32,
-    loop_samples: Option<u32>,
-) -> Result<Vec<i16>, String> {
-    stem(b, rate, loop_samples)
-        .map_err(|why| format!("the stem {name} is not a stem of the music library: {why}"))
+/// The sound of a 16-bit PCM WAV file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pcm {
+    /// The samples of a channel in a second.
+    pub rate: u32,
+    /// The number of channels.
+    pub channels: u16,
+    /// The samples, as the file has them: one of each channel, then the next one of each.
+    pub samples: Vec<i16>,
 }
 
-fn stem(b: &[u8], rate: u32, loop_samples: Option<u32>) -> Result<Vec<i16>, String> {
-    let Some(loop_samples) = loop_samples else {
-        return Err("no track of the library has it".into());
+/// The sound of the WAV file `wav` of 16-bit PCM. The error is what the file is: "not a WAV file".
+///
+/// # Errors
+///
+/// It is not a WAV file, it is cut short in its header, or its samples are not 16-bit PCM.
+pub fn pcm_samples(wav: &[u8]) -> Result<Pcm, String> {
+    let Wav { code: 1, bits: 16, channels, rate, data, .. } = self::wav(wav)? else {
+        return Err("not 16-bit PCM".into());
     };
-    let Wav { code: 1, channels: 1, bits: 16, rate: found, data, .. } = wav(b)? else {
-        return Err("not mono 16-bit PCM".into());
-    };
-    if found != rate {
-        return Err(format!("not {rate} samples a second"));
-    }
-    let data = &b[data];
-    let count = data.len() / 2;
-    if count != loop_samples as usize {
-        return Err(format!("{count} samples, not {loop_samples}"));
-    }
-    Ok(data.as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect())
+    let samples = wav[data].as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect();
+    Ok(Pcm { rate, channels, samples })
 }
 
 /// The samples of the speech `b` that a voice service gave, and their rate: a WAV file of 16-bit
@@ -132,8 +125,8 @@ pub fn float_wav(samples: &[f32], rate: u32) -> Vec<u8> {
     b
 }
 
-/// A WAV file of the 16-bit PCM `samples` with `channels` channels at `rate`.
-pub fn pcm_wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
+/// A mono WAV file of the 16-bit PCM `samples` at `rate`.
+pub fn pcm_wav(samples: &[i16], rate: u32) -> Vec<u8> {
     let data = samples.len() as u32 * 2;
     let mut b = Vec::with_capacity(44 + data as usize);
     b.extend_from_slice(b"RIFF");
@@ -141,10 +134,10 @@ pub fn pcm_wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
     b.extend_from_slice(b"WAVEfmt ");
     b.extend_from_slice(&16u32.to_le_bytes());
     b.extend_from_slice(&1u16.to_le_bytes());
-    b.extend_from_slice(&channels.to_le_bytes());
+    b.extend_from_slice(&1u16.to_le_bytes());
     b.extend_from_slice(&rate.to_le_bytes());
-    b.extend_from_slice(&(rate * 2 * u32::from(channels)).to_le_bytes());
-    b.extend_from_slice(&(2 * channels).to_le_bytes());
+    b.extend_from_slice(&(rate * 2).to_le_bytes());
+    b.extend_from_slice(&2u16.to_le_bytes());
     b.extend_from_slice(&16u16.to_le_bytes());
     b.extend_from_slice(b"data");
     b.extend_from_slice(&data.to_le_bytes());
@@ -158,10 +151,16 @@ pub fn pcm_wav(samples: &[i16], rate: u32, channels: u16) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// The file `wav`, with 2 as its number of channels.
+    fn two_channels(mut wav: Vec<u8>) -> Vec<u8> {
+        wav[22] = 2;
+        wav
+    }
+
     #[test]
     fn a_speech_is_its_mono_samples_and_its_rate() {
         let (rate, samples) =
-            speech_samples(&pcm_wav(&[16_384, -16_384, 0, 8_192], 22_050, 2)).unwrap();
+            speech_samples(&two_channels(pcm_wav(&[16_384, -16_384, 0, 8_192], 22_050))).unwrap();
         assert_eq!(rate, 22_050);
         assert_eq!(samples, vec![0.0, 0.125]);
         let (rate, samples) = speech_samples(&float_wav(&[0.5, -0.25], 24_000)).unwrap();
@@ -170,32 +169,18 @@ mod tests {
     }
 
     #[test]
-    fn a_stem_loads_with_the_rate_and_the_loop_length_of_its_track() {
-        let samples: Vec<i16> = (0..100).map(|i| i * 7 - 300).collect();
-        let read = |b: &[u8], looped| stem_samples(b, "bass-3.wav", 24_000, looped);
-        assert_eq!(read(&pcm_wav(&samples, 24_000, 1), Some(100)), Ok(samples.clone()));
-        let why = |b: &[u8], looped| read(b, looped).unwrap_err();
-        let prefix = "the stem bass-3.wav is not a stem of the music library: ";
-        assert_eq!(
-            why(&pcm_wav(&samples, 48_000, 1), Some(100)),
-            format!("{prefix}not 24000 samples a second")
-        );
-        assert_eq!(
-            why(&pcm_wav(&samples[1..], 24_000, 1), Some(100)),
-            format!("{prefix}99 samples, not 100")
-        );
-        assert_eq!(
-            why(&pcm_wav(&samples, 24_000, 2), Some(100)),
-            format!("{prefix}not mono 16-bit PCM")
-        );
-        assert_eq!(why(&[0; 10], Some(100)), format!("{prefix}not a WAV file"));
-        assert_eq!(
-            why(&pcm_wav(&samples, 24_000, 1), None),
-            format!("{prefix}no track of the library has it")
-        );
-        let mut no_data = pcm_wav(&samples, 24_000, 1);
+    fn a_pcm_file_is_its_samples_its_rate_and_its_channels() {
+        let samples = vec![16_384, -16_384, 0, 8_192];
+        let mono = pcm_wav(&samples, 24_000);
+        let read = |channels| Ok(Pcm { rate: 24_000, channels, samples: samples.clone() });
+        assert_eq!(pcm_samples(&mono), read(1));
+        assert_eq!(pcm_samples(&two_channels(mono.clone())), read(2));
+        let why = |wav: &[u8]| pcm_samples(wav).unwrap_err();
+        assert_eq!(why(&float_wav(&[0.5], 24_000)), "not 16-bit PCM");
+        assert_eq!(why(&[0; 10]), "not a WAV file");
+        let mut no_data = mono;
         no_data[36..40].copy_from_slice(b"junk");
-        assert_eq!(why(&no_data, Some(100)), format!("{prefix}a WAV file with no data"));
+        assert_eq!(why(&no_data), "a WAV file with no data");
     }
 
     #[test]

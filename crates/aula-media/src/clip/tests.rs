@@ -34,31 +34,31 @@ fn wav(samples: u32, format: u16) -> Vec<u8> {
 
 fn seconds(found: &Found) -> f64 {
     match found {
-        Ok(Clip::Video { seconds, .. } | Clip::Sound { seconds, .. }) => *seconds,
+        Ok(Clip::Video { seconds } | Clip::Sound { seconds }) => *seconds,
         other => panic!("{other:?}"),
     }
 }
 
 #[test]
-fn reads_the_kind_the_format_and_the_length_of_each_file_the_example_plays() {
+fn reads_the_kind_and_the_length_of_each_file_the_example_plays() {
     let mp4 = probe_bytes(&file("clips/demo.mp4"));
-    assert!(matches!(mp4, Ok(Clip::Video { format: "mp4", .. })), "{mp4:?}");
+    assert!(matches!(mp4, Ok(Clip::Video { .. })), "{mp4:?}");
     let webm = probe_bytes(&file("clips/demo.webm"));
-    assert!(matches!(webm, Ok(Clip::Video { format: "webm", .. })), "{webm:?}");
+    assert!(matches!(webm, Ok(Clip::Video { .. })), "{webm:?}");
     let wav = probe_bytes(&file("samples/tone.wav"));
-    assert!(matches!(wav, Ok(Clip::Sound { format: "wav", .. })), "{wav:?}");
+    assert!(matches!(wav, Ok(Clip::Sound { .. })), "{wav:?}");
     let mp3 = probe_bytes(&file("samples/tone.mp3"));
-    assert!(matches!(mp3, Ok(Clip::Sound { format: "mp3", .. })), "{mp3:?}");
+    assert!(matches!(mp3, Ok(Clip::Sound { .. })), "{mp3:?}");
     for found in [&mp4, &webm, &wav, &mp3] {
         assert!(seconds(found) > 0.0);
     }
-    assert_eq!(probe_bytes(&file("samples/tone.png")), Ok(Clip::Image { format: "png" }));
-    assert_eq!(probe_bytes(&file("samples/tone.jpg")), Ok(Clip::Image { format: "jpeg" }));
+    assert_eq!(probe_bytes(&file("samples/tone.png")), Ok(Clip::Image));
+    assert_eq!(probe_bytes(&file("samples/tone.jpg")), Ok(Clip::Image));
 }
 
 #[test]
 fn the_length_of_a_wav_is_its_samples_over_its_rate() {
-    assert_eq!(probe_bytes(&wav(16000, 1)), Ok(Clip::Sound { format: "wav", seconds: 2.0 }));
+    assert_eq!(probe_bytes(&wav(16000, 1)), Ok(Clip::Sound { seconds: 2.0 }));
 }
 
 #[test]

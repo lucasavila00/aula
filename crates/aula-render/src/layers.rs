@@ -7,12 +7,12 @@ use std::rc::Rc;
 use aula_mobject::Color;
 use aula_mobject::anim::fade_in;
 use aula_mobject::shapes::rectangle;
-use aula_render::{Behind, ClipPicture, Player};
-use aula_scene::{Recorder, Recording};
+use aula_scene::{Behind, Recorder, Recording};
 use aula_stage::Chapter;
 use aula_timing::SayPart;
-use aula_timing::narration::Narration;
-use aula_timing::narration::{Cue, Word};
+use aula_timing::narration::{Cue, Narration, Word};
+
+use crate::{ClipPicture, Player};
 
 macro_rules! here {
     () => {
@@ -89,7 +89,7 @@ fn blue() -> Vec<u8> {
     for pixel in pixmap.data_as_u8_slice_mut().as_chunks_mut::<4>().0 {
         *pixel = [0, 0, 200, 255];
     }
-    aula_render::png(pixmap)
+    crate::encode::png(pixmap)
 }
 
 #[test]
@@ -100,17 +100,17 @@ fn a_clip_takes_the_place_of_the_world_and_a_logo_stays_over_it() {
     let (white, black, box_) = ([255; 4], [0, 0, 0, 255], [255, 0, 0, 255]);
 
     let world = player.still(500, false, None).unwrap();
-    let world = world.data_as_u8_slice();
+    let world = world.0.data_as_u8_slice();
     assert_eq!(places.map(|(x, y)| pixel(world, x, y)), [white, box_, black, black]);
 
     // The picture is 811 by 456 pixels, above the band: the sides have the background.
     let still = player.still(500, false, Some(&ClipPicture::Picture(&blue()))).unwrap();
-    let still = still.data_as_u8_slice();
+    let still = still.0.data_as_u8_slice();
     assert_eq!(places.map(|(x, y)| pixel(still, x, y)), [white, [0, 0, 200, 255], black, black]);
 
     let card = ClipPicture::Card(&["a test pattern", "clips/demo.mp4"]);
     let card = player.still(500, false, Some(&card)).unwrap();
-    let card = card.data_as_u8_slice();
+    let card = card.0.data_as_u8_slice();
     assert_eq!(pixel(card, 127, 240), white);
     let red = card.as_chunks::<4>().0.iter().filter(|p| p[0] > 200 && p[1] < 50).count();
     assert_eq!(red, 0, "the box of the world does not show");
