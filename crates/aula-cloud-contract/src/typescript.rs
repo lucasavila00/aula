@@ -9,7 +9,7 @@ use ts_rs::TS;
 
 use crate::routes::{declare_actions, declare_pages};
 use crate::{
-    InstallSettingsErrors, InviteErrors, KnownEmails, NameErrors, RunLog, Shown, TextErrors,
+    AddMemberErrors, InstallSettingsErrors, KnownEmails, NameErrors, RunLog, Shown, TextErrors,
     Watched, write_components,
 };
 
@@ -26,7 +26,7 @@ pub fn typescript() -> String {
     let run_log = file.parser::<RunLog>();
     let name_errors = file.parser::<NameErrors>();
     let known_emails = file.parser::<KnownEmails>();
-    let invite_errors = file.parser::<InviteErrors>();
+    let add_member_errors = file.parser::<AddMemberErrors>();
     let text_errors = file.parser::<TextErrors>();
     let settings_errors = file.parser::<InstallSettingsErrors>();
     let labels: BTreeMap<_, _> =
@@ -50,10 +50,10 @@ pub fn typescript() -> String {
          export const runLogParser = {run_log};\n\n\
          /** The parser of the errors of a form with a name and an address. */\n\
          export const nameErrorsParser = {name_errors};\n\n\
-         /** The parser of the emails that an organization can invite. */\n\
+         /** The parser of the emails that an organization can add. */\n\
          export const knownEmailsParser = {known_emails};\n\n\
-         /** The parser of the errors of an invitation. */\n\
-         export const inviteErrorsParser = {invite_errors};\n\n\
+         /** The parser of the errors of a new member. */\n\
+         export const addMemberErrorsParser = {add_member_errors};\n\n\
          /** The parser of the errors of a form with one text. */\n\
          export const textErrorsParser = {text_errors};\n\n\
          /** The parser of the errors of the form of the page Settings of the Install Admin Panel. */\n\

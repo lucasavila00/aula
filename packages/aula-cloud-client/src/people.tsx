@@ -1,7 +1,6 @@
-// The page People of an organization: the button Invite with its dialog, and the table of the members and of the people who are
-// invited.
+// The page People of an organization: the button Add person with its dialog, and the table of the members.
 import type { Capabilities } from "@beff/diy";
-import { Autocomplete, Badge, Button, DropdownMenu, LayerCard, Select, Table } from "@cloudflare/kumo";
+import { Autocomplete, Button, DropdownMenu, LayerCard, Select, Table } from "@cloudflare/kumo";
 import { usePage } from "@inertiajs/react";
 import { useAction } from "aula-inertia/react";
 import { useRef, useState } from "react";
@@ -11,7 +10,7 @@ import type { CalendarCapability, CloudInertiaCapability, HttpCapability } from 
 import { DoneByLine } from "./done-by.tsx";
 import { Face } from "./face.tsx";
 import { FormDialog } from "./form-dialog.tsx";
-import { inviteErrorsParser, knownEmailsParser, type PersonRow, type Role } from "./generated/contract.ts";
+import { addMemberErrorsParser, knownEmailsParser, type PersonRow, type Role } from "./generated/contract.ts";
 import { jsonAt } from "./json-answer.ts";
 import { Marked } from "./marked.tsx";
 import { MoreMenu } from "./more-menu.tsx";
@@ -30,7 +29,7 @@ const GIVEN = { reader: "Reader", writer: "Writer", admin: "Admin" } as const sa
 const BESIDE = "upto640:hidden";
 const BELOW = "mt-1 hidden upto640:block";
 
-export function InvitePerson({
+export function AddPerson({
   capabilities,
   org,
   knownEmails,
@@ -40,7 +39,7 @@ export function InvitePerson({
   readonly knownEmails: string;
 }) {
   const field = useRef<HTMLInputElement>(null);
-  const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
+  const add = useAction(capabilities, "/{org}/actions/people/add", { org });
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [suggested, setSuggested] = useState<readonly string[]>([]);
@@ -72,12 +71,12 @@ export function InvitePerson({
     setRole("reader");
   };
   const submit = (): void => {
-    void invite.submit(
+    void add.submit(
       { email, role, q: null },
       {
         onSuccess: () => change(false),
         onError: (refused) => {
-          setError(inviteErrorsParser.parse(refused).email);
+          setError(addMemberErrorsParser.parse(refused).email);
           field.current?.focus();
         },
       },
@@ -86,12 +85,12 @@ export function InvitePerson({
   return (
     <>
       <Button variant="primary" size="lg" onClick={() => change(true)}>
-        Invite
+        Add person
       </Button>
       <FormDialog
-        title="Invite a person"
-        action="Invite"
-        pending={invite.pending}
+        title="Add a person"
+        action="Add"
+        pending={add.pending}
         open={open}
         onOpenChange={change}
         field={field}
@@ -110,7 +109,7 @@ export function InvitePerson({
             write(text);
             void suggest(reason === "item-press" ? "" : text);
           }}
-          readOnly={invite.pending}
+          readOnly={add.pending}
           {...(error == null ? {} : { error })}
         >
           <Autocomplete.InputGroup
@@ -137,7 +136,7 @@ export function InvitePerson({
           className="w-full"
           items={GIVEN}
           value={role}
-          disabled={invite.pending}
+          disabled={add.pending}
           onValueChange={(next) => {
             if (next != null) setRole(next);
           }}
@@ -186,32 +185,19 @@ function PersonItem({
   orgName,
   person: { id, email, role, roleSet, removable },
   search: { words, shown },
-  refused,
-  onRefused,
 }: OrgProps & {
   readonly capabilities: Capabilities<CloudInertiaCapability | CalendarCapability>;
   readonly orgName: string;
   readonly person: PersonRow;
   readonly search: ListSearch;
-  /** Why the server refused the last role. */
-  readonly refused: string | null | undefined;
-  readonly onRefused: (why: string | null | undefined) => void;
 }) {
-  const { url } = usePage();
   const [asks, setAsks] = useState(false);
-  const cancel = useAction(capabilities, "/{org}/actions/people/cancel-invitation", { org });
-  const invite = useAction(capabilities, "/{org}/actions/people/invite", { org });
   const change = useAction(capabilities, "/{org}/actions/people/role", { org });
-  const stay = { preserveScroll: true, preserveState: true };
   const give = (next: Role): void => {
-    const q = shown === "" ? null : shown;
-    onRefused(null);
-    void (id == null
-      ? invite.submit(
-          { email, role: next, q },
-          { ...stay, onError: (errors) => onRefused(inviteErrorsParser.parse(errors).email) },
-        )
-      : change.submit({ person: id, role: next, q }, stay));
+    void change.submit(
+      { person: id, role: next, q: shown === "" ? null : shown },
+      { preserveScroll: true, preserveState: true },
+    );
   };
   const controls = (
     <>
@@ -225,34 +211,24 @@ function PersonItem({
               width="w-28"
               items={GIVEN}
               value={role}
-              pending={invite.pending || change.pending}
+              pending={change.pending}
               onSave={give}
-              error={refused}
             />
           </div>
         )}
-        {(id == null || removable) && (
+        {removable && (
           <span className="ml-auto flex-none">
             <MoreMenu name={email}>
-              {id == null ? (
-                <DropdownMenu.Item
-                  disabled={cancel.pending}
-                  onClick={() => void cancel.submit({ email, back: url }, stay)}
-                >
-                  Cancel invitation
-                </DropdownMenu.Item>
-              ) : (
-                <DropdownMenu.Item variant="danger" onClick={() => setAsks(true)}>
-                  Remove
-                </DropdownMenu.Item>
-              )}
+              <DropdownMenu.Item variant="danger" onClick={() => setAsks(true)}>
+                Remove
+              </DropdownMenu.Item>
             </MoreMenu>
           </span>
         )}
       </div>
       {roleSet != null && (
         <div className="mt-1 max-w-80 text-kumo-subtle">
-          <DoneByLine capabilities={capabilities} what={id == null ? "Invited" : "Set"} by={roleSet} />
+          <DoneByLine capabilities={capabilities} what="Set" by={roleSet} />
         </div>
       )}
     </>
@@ -267,21 +243,18 @@ function PersonItem({
               <span className="min-w-0 font-semibold wrap-anywhere text-kumo-strong">
                 <Marked text={email} words={words} />
               </span>
-              {id == null && <Badge variant="outline">Invited</Badge>}
             </div>
             <div className={BELOW}>{controls}</div>
           </div>
         </div>
-        {id != null && (
-          <RemoveDialog
-            capabilities={capabilities}
-            org={org}
-            orgName={orgName}
-            person={{ id, email }}
-            open={asks}
-            onOpenChange={setAsks}
-          />
-        )}
+        <RemoveDialog
+          capabilities={capabilities}
+          org={org}
+          orgName={orgName}
+          person={{ id, email }}
+          open={asks}
+          onOpenChange={setAsks}
+        />
       </Table.Cell>
       <Table.Cell className={BESIDE}>{controls}</Table.Cell>
     </Table.Row>
@@ -300,8 +273,6 @@ export function MembersTable({
   readonly people: readonly PersonRow[];
   readonly search: ListSearch;
 }) {
-  // It is here and not in the row: a person who joined after the invitation gets a new row, with the id of the member.
-  const [refused, setRefused] = useState<{ email: string; why: string } | null | undefined>(null);
   return (
     <LayerCard>
       {/* Fixed columns: they stay while a person types. */}
@@ -319,14 +290,12 @@ export function MembersTable({
         <Table.Body>
           {people.map((person) => (
             <PersonItem
-              key={person.id ?? person.email}
+              key={person.id}
               capabilities={capabilities}
               org={org}
               orgName={orgName}
               person={person}
               search={search}
-              refused={refused?.email === person.email ? refused.why : null}
-              onRefused={(why) => setRefused(why == null ? null : { email: person.email, why })}
             />
           ))}
         </Table.Body>

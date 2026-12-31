@@ -96,7 +96,7 @@ impl Server {
         let mut database = self.store.database.acquire().await.unwrap();
         let rows = sqlx::raw_sql(sqlx::AssertSqlSafe(rows));
         rows.execute(&mut *database).await.unwrap();
-        self.join_at_sign_in(&mut database, &PersonId::of(name.to_owned()), email).await.unwrap();
+        self.join_at_sign_in(&mut database, &PersonId::of(name.to_owned())).await.unwrap();
     }
 
     /// Signs in the person `name` of `add_person`. `cookie` is the value of the cookie. The issuer said yes at a later time

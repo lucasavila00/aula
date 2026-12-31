@@ -1,9 +1,8 @@
-//! The page of the people, only for an admin: each member of the organization and each person who is invited, with their role.
-//! And its actions.
+//! The page of the people, only for an admin: each member of the organization, with their role. And its actions.
 
 use aula_cloud_contract::{
-    CancelInvitation, Invite, InviteErrors, KNOWN_EMAILS, KnownEmails, ListQuery, OrgPath, PEOPLE,
-    PeopleProps, PersonRow, RemoveMember, SetRole,
+    AddMember, AddMemberErrors, KNOWN_EMAILS, KnownEmails, ListQuery, OrgPath, PEOPLE, PeopleProps,
+    PersonRow, RemoveMember, SetRole,
 };
 use aula_cloud_rules::{Right, Role};
 use aula_inertia::{Reply, Request, failure, page_again, redirect};
@@ -16,6 +15,7 @@ use super::actions::page_of;
 use super::view::{View, home, missing, page_head};
 use crate::answer::Failure;
 use crate::paging::at_url;
+use crate::people::Added;
 use crate::roles::Allowed;
 use crate::search::words_of;
 use crate::session::parameter;
@@ -65,10 +65,10 @@ pub async fn set_role(
     if !member.role.has(Right::ChangeRoles) {
         return Ok(redirect(home(&member.org.address)));
     }
-    Ok(redirect(page_with(&view, &allowed, q, |row| row.id.as_ref() == Some(&person)).await?))
+    Ok(redirect(page_with(&view, &allowed, q, |row| row.id == person).await?))
 }
 
-/// The emails that the dialog of an invitation suggests for the text `?q=<text>`.
+/// The emails that the dialog **Add person** suggests for the text `?q=<text>`.
 pub async fn known_emails(
     app: WebApp,
     (_, allowed): (View, Allowed),
@@ -80,51 +80,31 @@ pub async fn known_emails(
     Ok(Json(KnownEmails { emails }).into_response())
 }
 
-/// Whether `text` has the form of an email: a text, an `@` and a text, with no space.
-fn is_email(text: &str) -> bool {
-    text.split_once('@').is_some_and(|(name, domain)| !name.is_empty() && !domain.is_empty())
-        && !text.contains(char::is_whitespace)
-}
-
-/// Invites a person. The page of the people says why it cannot.
-pub async fn invite(
+/// Adds a person who has an account. The field of the email says why it cannot.
+pub async fn add(
     app: WebApp,
     (view, allowed): (View, Allowed),
     _: Request,
-    Invite { email, role, q }: Invite,
+    AddMember { email, role, q }: AddMember,
 ) -> Result<Reply, Reply> {
     if role == Role::Owner {
         return Err(failure(StatusCode::BAD_REQUEST, "an organization has one owner"));
     }
     // As the email of a sign-in.
     let email = email.trim().to_lowercase();
-    let refused = if !is_email(&email) {
-        Some("Write an email.".to_owned())
-    } else if !app.server.invite(&allowed, &email, role).await? {
-        Some(format!("{email} is a member. Change the role in the list."))
-    } else {
-        None
+    let refused = match app.server.add_member(&allowed, &email, role).await? {
+        Added::Joined => None,
+        Added::IsMember => Some(format!("{email} is a member. Change the role in the list.")),
+        Added::NoAccount => Some(
+            "Nobody with this email has signed in. Ask them to sign in first, then add them."
+                .to_owned(),
+        ),
     };
-    // The error of a role is in the row of the person: the page has it.
     let page = page_with(&view, &allowed, q, |row| row.email == email).await?;
     Ok(match refused {
         None => redirect(page),
-        Some(email) => page_again(page, &InviteErrors { email }),
+        Some(email) => page_again(page, &AddMemberErrors { email }),
     })
-}
-
-/// Takes an invitation back.
-pub async fn cancel_invitation(
-    app: WebApp,
-    (_, allowed): (View, Allowed),
-    _: Request,
-    CancelInvitation { email, back }: CancelInvitation,
-) -> Result<Reply, Reply> {
-    let back = page_of(&app, &back)?;
-    if !app.server.cancel_invitation(&allowed, &email).await? {
-        return Err(missing("there is no such invitation"));
-    }
-    Ok(redirect(back))
 }
 
 /// Removes a member.

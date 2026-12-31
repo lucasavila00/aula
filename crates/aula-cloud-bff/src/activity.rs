@@ -62,8 +62,7 @@ fn target(action: &Action) -> Option<(&str, Target<'_>)> {
         }
         Action::OrgRenamed { .. }
         | Action::OrgAddressChanged { .. }
-        | Action::PersonInvited { .. }
-        | Action::InvitationCancelled { .. }
+        | Action::MemberAdded { .. }
         | Action::MemberRemoved { .. }
         | Action::MemberLeft
         | Action::NarrationUrlMade(_)
@@ -181,11 +180,8 @@ fn text(action: &Action, code_mode: bool) -> Sentence {
         Action::OrgAddressChanged { name, was, became } => Sentence::with_no_name(format!(
             "changed the address of the organization {name} from {was} to {became}"
         )),
-        Action::PersonInvited { email, role } => {
-            Sentence::with_no_name(format!("invited {email} as {}", role.name()))
-        }
-        Action::InvitationCancelled { email } => {
-            Sentence::with_no_name(format!("cancelled the invitation of {email}"))
+        Action::MemberAdded { email, role } => {
+            Sentence::with_no_name(format!("added {email} as {}", role.name()))
         }
         Action::MemberRemoved { email } => {
             Sentence::with_no_name(format!("removed {email} from the organization"))

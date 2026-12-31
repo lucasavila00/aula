@@ -433,6 +433,53 @@ async fn the_migration_gives_each_organization_one_owner() {
     assert!(sqlx::query_scalar::<_, bool>(can).fetch_one(&database).await.unwrap());
 }
 
+/// The invitations of the people who joined become added members. The others go away.
+#[tokio::test]
+async fn the_migration_keeps_the_people_who_joined_with_an_invitation() {
+    let databases = Databases::new().await;
+    let url = databases.url("061");
+    let mut old = empty_database(&url).await;
+    sqlx::migrate!().run_to(15, &mut old).await.unwrap();
+    // Bruno is a member, and Carl left. Dora signed in after an admin cancelled her invitation, and is a member now. Eve never
+    // signed in, and Zoe is only in another organization.
+    let rows = r#"
+        INSERT INTO people (id, email) SELECT name, name || '@example.com' FROM unnest(ARRAY['ana', 'bruno', 'carl', 'dora', 'zoe']) name;
+        INSERT INTO orgs (id, name) VALUES ('1', 'Acme'), ('2', 'Beta');
+        INSERT INTO members (org, person, role) VALUES
+          ('1', 'ana', 'owner'), ('1', 'bruno', 'writer'), ('1', 'dora', 'reader'), ('2', 'zoe', 'owner');
+        INSERT INTO left_members (org, person) VALUES ('1', 'carl');
+        INSERT INTO invitations (org, email, role, invited_by, invited_at) VALUES ('1', 'eve@example.com', 'reader', 'ana', now());
+        INSERT INTO activity (org, at, person, platform, action)
+        SELECT '1', now(), 'ana', 'web', jsonb_build_object('kind', kind, 'email', name || '@example.com') ||
+          CASE kind WHEN 'personInvited' THEN '{"role": "writer"}' ELSE '{}' END::JSONB
+        FROM (VALUES (1, 'personInvited', 'bruno'), (2, 'personInvited', 'carl'), (3, 'memberRemoved', 'carl'),
+          (4, 'personInvited', 'dora'), (5, 'invitationCancelled', 'dora'), (6, 'personInvited', 'eve'),
+          (7, 'personInvited', 'zoe')) AS new (at, kind, name) ORDER BY at;
+    "#;
+    sqlx::raw_sql(rows).execute(&mut old).await.unwrap();
+    old.close().await.unwrap();
+
+    let database = open(&url, &password()).await.unwrap();
+    let actions = "SELECT action FROM activity ORDER BY id";
+    let actions: Vec<Json<Action>> =
+        sqlx::query_scalar(actions).fetch_all(&database).await.unwrap();
+    let text = |Json(action): &Json<Action>| match action {
+        Action::MemberAdded { email, role } => format!("added {email} as {}", role.name()),
+        Action::MemberRemoved { email } => format!("removed {email}"),
+        _ => panic!("{action:?}"),
+    };
+    assert_eq!(
+        actions.iter().map(text).collect::<Vec<_>>(),
+        [
+            "added bruno@example.com as Writer",
+            "added carl@example.com as Writer",
+            "removed carl@example.com",
+        ]
+    );
+    let members = "SELECT count(*) FROM members";
+    assert_eq!(sqlx::query_scalar::<_, i64>(members).fetch_one(&database).await.unwrap(), 4);
+}
+
 /// The values of the migration: those of the example files of the release before.
 #[tokio::test]
 async fn an_install_starts_with_the_settings_of_the_migration() {

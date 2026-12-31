@@ -725,7 +725,7 @@ test("each title of a page and of its changes is a heading, with the level of it
 test("on a phone, the buttons of each page of an organization are below its title", async ({ page }) => {
   const pages = {
     "/acme": { component: "Videos", props: videosManyProjects, button: "New project" },
-    "/acme/people": { component: "People", props: people, button: "Invite" },
+    "/acme/people": { component: "People", props: people, button: "Add person" },
     "/acme/narration": { component: "Narration", props: narration, button: "Ask your agent" },
   };
   await using server = await appServer(
@@ -2861,9 +2861,7 @@ const suggestsEmails = async (page: Page, known: readonly string[]): Promise<str
   return asked;
 };
 
-test("the field of an invitation suggests the emails that the server knows, and takes another one", async ({
-  page,
-}) => {
+test("the field of a new member suggests the emails that the server knows, and takes another one", async ({ page }) => {
   const PEOPLE = "/acme/people";
   const [ZOE, ZARA, FREE] = ["zoe@acme.test", "zara@other.test", "zoe@new.test"];
   const bodies: unknown[] = [];
@@ -2871,7 +2869,7 @@ test("the field of an invitation suggests the emails that the server knows, and 
     { version: "1.0.0", visits: [] },
     {
       [PEOPLE]: { component: "People", props: () => people },
-      "/acme/actions/people/invite": {
+      "/acme/actions/people/add": {
         component: "People",
         url: PEOPLE,
         props: (_, body) => {
@@ -2884,12 +2882,12 @@ test("the field of an invitation suggests the emails that the server knows, and 
   );
   const asked = await suggestsEmails(page, [ZARA, ZOE]);
   await page.goto(new URL(PEOPLE, server.url).href);
-  const dialog = page.getByRole("dialog", { name: "Invite a person" });
+  const dialog = page.getByRole("dialog", { name: "Add a person" });
   const email = dialog.getByRole("combobox", { name: "Email" });
   const options = page.getByRole("option");
   /** Opens the dialog. The keys go to the field only when it has the focus, a moment after the dialog is there. */
   const opens = async (): Promise<void> => {
-    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await page.getByRole("button", { name: "Add person", exact: true }).click();
     await expect(email).toBeFocused();
   };
 
@@ -2901,7 +2899,7 @@ test("the field of an invitation suggests the emails that the server knows, and 
   await options.filter({ hasText: ZOE }).click();
   await expect(email).toHaveValue(ZOE);
   await expect(options).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Invite" }).click();
+  await dialog.getByRole("button", { name: "Add" }).click();
   await expect(dialog).toHaveCount(0);
 
   // The keys do the same. Escape closes only the list.
@@ -2931,10 +2929,9 @@ test("the field of an invitation suggests the emails that the server knows, and 
   expect(asked).toContain(FREE);
 });
 
-test("an organization admin invites a person, cancels an invitation and removes a member, and a member leaves", async ({
-  page,
-}) => {
-  const [PEOPLE, SETTINGS, NEW, WRONG] = ["/acme/people", "/acme/settings", "zoe@acme.test", "zoe"];
+test("an organization admin adds a person and removes a member, and a member leaves", async ({ page }) => {
+  const [PEOPLE, SETTINGS, NEW, WRONG] = ["/acme/people", "/acme/settings", "zoe@acme.test", "eva@acme.test"];
+  const NO_ACCOUNT = "Nobody with this email has signed in. Ask them to sign in first, then add them.";
   const [owner, ben] = people.people.items;
   if (owner == null || ben == null) throw new Error("no person");
   let rows: PeopleProps["people"]["items"] = [owner, ben];
@@ -2962,14 +2959,10 @@ test("an organization admin invites a person, cancels an invitation and removes 
           autoJoin: null,
         }),
       },
-      "/acme/actions/people/invite": action((body) => {
-        const [email, role] = [String(Reflect.get(body, "email")), Reflect.get(body, "role")];
-        if (email === WRONG) return { email: "Write an email." };
-        rows = [owner, ben, { ...ben, id: null, email, role: role === "admin" ? "admin" : "reader", removable: false }];
-        return {};
-      }),
-      "/acme/actions/people/cancel-invitation": action(() => {
-        rows = [owner, ben];
+      "/acme/actions/people/add": action((body) => {
+        const email = String(Reflect.get(body, "email"));
+        if (email === WRONG) return { email: NO_ACCOUNT };
+        rows = [owner, ben, { ...ben, id: "zoe", email, role: "reader" }];
         return {};
       }),
       "/acme/actions/people/remove": action(() => {
@@ -2991,28 +2984,19 @@ test("an organization admin invites a person, cancels an invitation and removes 
     // Nobody removes the owner.
     await expect(page.getByRole("button", { name: `More about ${owner.email}` })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Invite" }).click();
-    const dialog = page.getByRole("dialog", { name: "Invite a person" });
+    await page.getByRole("button", { name: "Add person" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a person" });
     const email = dialog.getByRole("combobox", { name: "Email" });
     await expect(email).toBeFocused();
     await page.keyboard.type(WRONG);
     await page.keyboard.press("Enter");
-    await expect(dialog).toContainText("Write an email.");
+    await expect(dialog).toContainText(NO_ACCOUNT);
     await expect(email).toBeFocused();
     await email.fill(NEW);
-    await dialog.getByRole("button", { name: "Invite" }).click();
+    await dialog.getByRole("button", { name: "Add" }).click();
     await expect(dialog).toHaveCount(0);
-    const invited = emails.filter({ hasText: NEW });
-    await expect(invited.getByText("Invited", { exact: true })).toBeVisible();
-    // The select of the row invites again, with the new role.
-    const role = page.getByRole("combobox", { name: `Role of ${NEW}` });
-    await role.click();
-    await page.getByRole("option", { name: "Admin" }).click();
-    await expect(role).toHaveText("Admin");
+    await expect(page.getByRole("combobox", { name: `Role of ${NEW}` })).toHaveText("Reader");
 
-    await page.getByRole("button", { name: `More about ${NEW}` }).click();
-    await page.getByRole("menuitem", { name: "Cancel invitation" }).click();
-    await expect(invited).toHaveCount(0);
     await page.getByRole("button", { name: `More about ${ben.email}` }).click();
     await page.getByRole("menuitem", { name: "Remove" }).click();
     const asks = page.getByRole("alertdialog", { name: `Remove ${ben.email}?` });
@@ -3027,8 +3011,6 @@ test("an organization admin invites a person, cancels an invitation and removes 
     expect(bodies).toEqual([
       { email: WRONG, role: "reader", q: null },
       { email: NEW, role: "reader", q: null },
-      { email: NEW, role: "admin", q: null },
-      { email: NEW, back: PEOPLE },
       { person: ben.id, back: PEOPLE },
       {},
     ]);
@@ -3045,15 +3027,11 @@ const holdAction = async (page: Page, action: string): Promise<() => void> => {
   return resolve;
 };
 
-test("the select of a role shows the choice while it saves, and the saved role with the error after a refusal", async ({
-  page,
-}) => {
+test("the select of a role shows the choice while it saves", async ({ page }) => {
   const PEOPLE = "/acme/people";
-  const [CHANGE, INVITE] = [`/acme/actions/people/role`, `/acme/actions/people/invite`];
+  const CHANGE = "/acme/actions/people/role";
   const [owner, ben] = people.people.items;
-  const elena = people.people.items.find((row) => row.id == null);
-  if (owner == null || ben == null || elena == null) throw new Error("no person");
-  const refusal = `${elena.email} is a member. Change the role in the list.`;
+  if (owner == null || ben == null) throw new Error("no person");
   let rows: PeopleProps["people"]["items"] = [];
   const listed = (): PeopleProps => ({ ...people, people: { ...people.people, items: rows, total: rows.length } });
   await using server = await appServer(
@@ -3064,17 +3042,8 @@ test("the select of a role shows the choice while it saves, and the saved role w
         component: "People",
         url: PEOPLE,
         props: () => {
-          rows = [owner, { ...ben, role: "admin" }, elena];
+          rows = [owner, { ...ben, role: "admin" }];
           return listed();
-        },
-      },
-      // The person signed in after the page loaded: they are a member now, and the invitation is gone.
-      [INVITE]: {
-        component: "People",
-        url: PEOPLE,
-        props: () => {
-          rows = [owner, ben, { ...elena, id: "elena", removable: true }];
-          return { ...listed(), errors: { email: refusal } };
         },
       },
     },
@@ -3086,36 +3055,29 @@ test("the select of a role shows the choice while it saves, and the saved role w
   });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const { person, action, after, error } of [
-      { person: ben, action: CHANGE, after: "Admin", error: null },
-      { person: elena, action: INVITE, after: "Writer", error: refusal },
-    ]) {
-      rows = [owner, ben, elena];
-      posts = 0;
-      const answer = await holdAction(page, action);
-      await page.goto(new URL(PEOPLE, server.url).href);
-      const role = page.getByRole("combobox", { name: `Role of ${person.email}` });
-      await expect(role).toHaveText("Writer");
-      await role.click();
-      await page.getByRole("option", { name: "Admin" }).click();
-      await expect(role).toHaveAttribute("aria-readonly", "true");
-      await expect(role).toHaveText("Admin");
-      await expect(role).toBeFocused();
-      // A second choice is not possible, with the mouse or with the keyboard.
-      await role.click();
-      await page.keyboard.press("Enter");
-      await page.keyboard.type("Reader");
-      await expect(page.getByRole("listbox")).toHaveCount(0);
-      await expect(role).toHaveText("Admin");
-      answer();
-      await expect(role).not.toHaveAttribute("aria-readonly", "true");
-      await expect(role).toHaveText(after);
-      await expect(page.getByRole("alert")).toHaveText(error == null ? [] : [error]);
-      // The row of a person who joined is a new one.
-      if (error == null) await expect(role).toBeFocused();
-      expect(posts).toBe(1);
-      await page.unroute(`**${action}`);
-    }
+    rows = [owner, ben];
+    posts = 0;
+    const answer = await holdAction(page, CHANGE);
+    await page.goto(new URL(PEOPLE, server.url).href);
+    const role = page.getByRole("combobox", { name: `Role of ${ben.email}` });
+    await expect(role).toHaveText("Writer");
+    await role.click();
+    await page.getByRole("option", { name: "Admin" }).click();
+    await expect(role).toHaveAttribute("aria-readonly", "true");
+    await expect(role).toHaveText("Admin");
+    await expect(role).toBeFocused();
+    // A second choice is not possible, with the mouse or with the keyboard.
+    await role.click();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Reader");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(role).toHaveText("Admin");
+    answer();
+    await expect(role).not.toHaveAttribute("aria-readonly", "true");
+    await expect(role).toHaveText("Admin");
+    await expect(role).toBeFocused();
+    expect(posts).toBe(1);
+    await page.unroute(`**${CHANGE}`);
   }
 });
 
