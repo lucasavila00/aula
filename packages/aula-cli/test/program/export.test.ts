@@ -180,9 +180,20 @@ test("the subtitles have each character that ffmpeg reads as a tag", LIMITS, asy
     "The set {1, 2} is R&D text.",
     String.raw`The mark {\1} is a number.`,
   ];
+  // No rule of aula reads these words, so each one has its sounds.
+  const sounds = { "Vec<T>": "ˈvɛk", "{1,": "ˈwʌn", "2}": "ˈtu", [String.raw`{\1}`]: "ˈwʌn" };
   const [number, ...sentences] = said;
-  const spoken = `${number}\`, paragraph(), say\`${sentences.join(" ").replaceAll("\\", String.raw`\\`)}`;
-  await fs.writeFile(chapter, text.replace("A cup appears and waits. Then it shrinks to the upper right.", spoken));
+  let spoken = sentences.join(" ");
+  for (const [word, ipa] of Object.entries(sounds)) {
+    spoken = spoken.replace(word, () => `\${pronounce(${JSON.stringify(word)}, { ipa: "${ipa}" })}`);
+  }
+  const source = text
+    .replace(
+      "A cup appears and waits. Then it shrinks to the upper right.",
+      () => `${number}\`, paragraph(), say\`${spoken}`,
+    )
+    .replace("say, show", "pronounce, say, show");
+  await fs.writeFile(chapter, source);
   const args = ["--resolution", "720"];
   const done = await made.export(...args);
   expect(done).toMatchObject({ code: 0, stderr: "" });
