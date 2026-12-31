@@ -28,7 +28,6 @@
 //! | `cue` | The sentences of a paragraph one after the other, with their pauses |
 //! | `stored` | The name and the bytes of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
 //! | `voice` | A voice of aula in native code: its files, its models, and the speech of a sentence |
-//! | `chapters` | What each step of the work on a chapter takes and gives. The commands and the JavaScript of the project share these types |
 //!
 //! The program `narration-types` writes the types that the project reads as TypeScript.
 //!
@@ -42,10 +41,10 @@
 //! | The list of the voices and of their files | `aula-voices` |
 //! | The pauses, the margins of a sentence, and the estimate with no model | `aula-script` |
 //! | Get a file, ask a speech server, and keep the speech | `aula-runtime`, and `aula-cloud-git-build` for its server |
+//! | Say which steps a check has, and what each one gives | `aula-check` |
 //! | Mix the speech with the music | `aula-sound` |
 
 mod align;
-pub mod chapters;
 pub mod cue;
 pub mod lexicon;
 mod say;

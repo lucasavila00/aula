@@ -26,8 +26,8 @@ use aula_check::project_rules::project::RunVideo;
 use aula_check::run::{CheckEnd, Report};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
-    CardStep, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings,
-    RulesStep, RulesVideo, ThumbnailStep,
+    CardStep, DrawKeeps, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep,
+    RuleFindings, RulesStep, RulesVideo, ThumbnailStep,
 };
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::words_text;
@@ -37,7 +37,6 @@ use aula_check::types::{
 use aula_check::video::{Drawing, Made, VideoToCheck};
 use aula_contract::{SiteSettings, SnapshotVideo};
 use aula_diagnostic::{Diagnostic, Location, report};
-use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
 use aula_timing::timeline::Clip;
 use cached_dag::both;

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use aula_caption::{Block, captioned};
 use aula_cdn::Pin;
-use aula_check::steps::{SceneDrawn, SceneTimeline, SlideTextsStep};
+use aula_check::steps::{ChapterDrawing, DrawKeeps, SceneDrawn, SceneTimeline, SlideTextsStep};
 use aula_check::types::SnapshotMusic;
 use aula_contract::{
     CaptionTimes, CaptionWordTimes, ChapterSound, ChapterTimes, ClipKind, ClipTimes, CueTimes,
@@ -22,7 +22,6 @@ use aula_contract::{
 };
 use aula_diagnostic::Diagnostic;
 use aula_media::extension;
-use aula_narration::chapters::{ChapterDrawing, DrawKeeps};
 use aula_narration::cue::{CueSpeech, CueTime, MeasuredCue, joined, time};
 use aula_narration::script::Cue;
 use aula_narration::speech::{SentenceSpeech, SentenceTime};
