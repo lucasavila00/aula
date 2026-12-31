@@ -30,7 +30,7 @@ Its API has no picture, no music and no command line.
 | `unclear` | The words that an author must check, because their reading can be wrong |
 | `speech` | The speech of one sentence, and its time before it is spoken ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)) |
 | `cue` | The sentences of a paragraph one after the other, with their pauses |
-| `stored` | The name and the bytes of a stored speech. The build, the player and a speech server find the same file |
+| `stored` | The name and the bytes of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
 | `voice` | A voice of aula in native code: its files, its models, and the speech of a sentence |
 | `chapters` | What each step of the work on a chapter takes and gives. The commands and the JavaScript of the project share these types |
 

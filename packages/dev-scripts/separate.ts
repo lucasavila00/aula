@@ -341,4 +341,7 @@ export const AULA_CLOUD: Readonly<Record<string, Separate & { kind: Kind }>> = {
 };
 
 /** The lines of the crates and the packages. */
-export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = { ...AULA, ...AULA_CLOUD };
+export const SEPARATE: Readonly<Record<string, Separate & { kind?: Kind | null | undefined }>> = {
+  ...AULA,
+  ...AULA_CLOUD,
+};
