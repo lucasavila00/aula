@@ -112,7 +112,7 @@ const AULA: Readonly<Record<string, Separate>> = {
   "crates/aula-narration": {
     kind: "logic",
     whySeparate:
-      "The `aula` program and the git + build server of aula-cloud use it. In aula-runtime, that server would get V8, and `pnpm install` would build V8 to write its types. In aula-script, the engine and the voice module of the page would get the model that reads text.",
+      "The `aula` program, the git + build server of aula-cloud and the voice of a web page (aula-text-voice) use it. In aula-runtime, that server would get V8, and `pnpm install` would build V8 to write its types. In aula-script, the engine and the voice module of the page would get the model that reads text.",
     whyThisBoundary:
       "It has what turns the text of a chapter into the input of a voice, runs the models of aula, and finds the words in the speech. The times that need no voice are in aula-script, because the engine and the page need them and have no text model.",
   },
@@ -178,6 +178,13 @@ const AULA: Readonly<Record<string, Separate>> = {
       "The text model, the engine and the voice module of the page use it. In aula-voice-g2p, the engine and the page would get the text model. In aula-script, the text tool of aula-voice (another repository) would get the types of the contract and of the times: it builds aula-voice-g2p to make its texts as aula does.",
     whyThisBoundary:
       "It has the table of the forms that write a text as words, with the marks of a sentence. A text goes in, and words or errors come out, with no other crate. All that has a phoneme is in aula-voice-g2p, and the times of a sentence are in aula-script.",
+  },
+  "crates/aula-text-voice": {
+    kind: "logic",
+    whySeparate:
+      "It is a WebAssembly module of its own, with the model that reads a text. In aula-browser-voice, each page that plays a video would download this model, and that page has the sounds from the build. As a module of aula-narration, the native programs would have the exports of a web page.",
+    whyThisBoundary:
+      "It has only the exports that a page calls to speak a text, and the JSON that they take. The reading of the text, the lexicon and the two models are in aula-narration, because the `aula` program and the speech servers use the same ones. The download of the files is in @beff/aula-voice, because it is the work of a browser.",
   },
   "crates/aula-timing": {
     kind: "logic",
@@ -247,7 +254,7 @@ const AULA: Readonly<Record<string, Separate>> = {
     whySeparate:
       "It is a site of its own, at the root of the website, with no player. In aula-ui, which it uses, each change of a text of the docs would run the browser tests of the player and of the web app in CI, because these two use aula-ui. In @beff/aula-player, it would do the same.",
     whyThisBoundary:
-      "It has the texts, the pictures and the build of the homepage and of the docs pages. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
+      "It has the texts, the pictures and the build of the homepage and of the docs pages, and the page that speaks a text with @beff/aula-voice. The colours and the mark are in aula-ui, because the player on the same website shows them too. The videos of the website are not here: `aula build` makes their pages.",
   },
   "packages/aula-method": {
     kind: "logic",
@@ -273,9 +280,9 @@ const AULA: Readonly<Record<string, Separate>> = {
   "packages/aula-voice": {
     kind: "app",
     whySeparate:
-      "It is a package for any web page, and the player is one of its users: a page with a voice and no video must not get the player. As a folder of @beff/aula-player, its code can use a chapter, the time of a video or the player, and no check stops this. In aula-engine, each user of the engine would also have the code of a browser page: workers, an audio worklet and an audio context.",
+      "It is a package for any web page, and the player is one of its users: a page that speaks a text and has no video must not get the player. As a folder of @beff/aula-player, its code can use a chapter, the time of a video or the player, and no check stops this. In aula-engine, each user of the engine would also have the code of a browser page: workers, an audio worklet and an audio context.",
     whyThisBoundary:
-      "It has the voice, its worker, the files that a page keeps, and the sound output. A place in a sound is a number of samples here. The chapters, the seek, the speed and the music are in @beff/aula-player, because a page with a voice and no video has none of them. The model is in the crate aula-voice-tts, because the native programs speak with it too.",
+      "It has the voice, its worker, the files that a page keeps, the step from a text to its speech, and the sound output. A place in a sound is a number of samples here. The chapters, the seek, the speed and the music are in @beff/aula-player, because a page with a voice and no video has none of them. The model is in the crate aula-voice-tts, because the native programs speak with it too.",
   },
   "packages/aula-ui": {
     kind: "app",

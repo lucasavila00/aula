@@ -19,10 +19,12 @@ aula-timing.workspace = true
 aula-voice-g2p.workspace = true
 aula-voice-tts.workspace = true
 aula-voices.workspace = true
-cached-dag.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 ts-rs = "12"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cached-dag.workspace = true
 
 [dev-dependencies]
 aula-voice-g2p = { workspace = true, features = ["test-support"] }

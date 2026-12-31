@@ -34,10 +34,6 @@ impl From<CueTime> for Spoken {
     }
 }
 
-/// What a [`MeasuredCue`] has of its speech: a part of the name of its file, so a file has all of them.
-pub(crate) const MEASURES: [&str; 4] =
-    ["loudness", "mids", "highs", "the sound at the rate of the video"];
-
 /// The speech of a cue with no samples, measured in its audio.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MeasuredCue {
@@ -62,7 +58,8 @@ pub struct MeasuredCue {
 /// The samples of silence between the speeches of two sentences, for `pause` seconds from the last sound of
 /// one to the first sound of the next. The margins of the two speeches are a part of the pause: it is not
 /// shorter than they are.
-fn gap(pause: f64) -> u32 {
+#[must_use]
+pub fn gap(pause: f64) -> u32 {
     let clock = Clock { rate: SAMPLE_RATE, fps: FPS };
     let margins = clock.samples(LEAD_MARGIN) + clock.samples(TRAIL_MARGIN);
     (clock.samples(pause) - margins).max(0) as u32

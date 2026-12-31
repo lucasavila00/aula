@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::lexicon::{self, FrontEnd};
-use crate::script::{Cue, Script, SpokenSentence, VideoText, sentences_of};
+use crate::script::{Cue, Lexicon, Script, SpokenSentence, VideoText, sentences_of};
 use crate::unclear::UnclearWord;
 use crate::voice::{Models, Voice};
 
@@ -67,7 +67,7 @@ impl Model {
 
     /// The phonemes of `text` from the G2P.
     fn read(&self, text: &str) -> String {
-        self.0.reads(|reader| reader.phonemes(text)).unwrap()
+        self.0.reads(|model| model.reader().phonemes(text)).unwrap()
     }
 
     /// The phonemes and the token ids that the voice gets for `text`, with the pads.
@@ -590,9 +590,10 @@ fn a_word_that_no_rule_reads_is_an_error_at_its_say() {
             error(7, "a@b.com"),
         ]
     );
-    let phrase = sentences_of("In [sic] it is.", &[], EN).unwrap_err();
+    let phrase = sentences_of("In [sic] it is.", &[], &Lexicon::default(), EN).unwrap_err();
     assert_eq!(phrase.code.as_deref(), Some("say-unread"));
-    let reading = sentences_of("The [gif](/dʒɪf ɪf/) is.", &[], EN).unwrap_err();
+    let reading =
+        sentences_of("The [gif](/dʒɪf ɪf/) is.", &[], &Lexicon::default(), EN).unwrap_err();
     assert_eq!(reading.code.as_deref(), Some("say-unread"));
 
     let read = [

@@ -25,7 +25,8 @@
 //! | `speech` | The speech and the time of one sentence, with the place of each word in it ([ADR 59](../../docs/adr/59-speech-is-one-sentence.md)), and the speech in the sound that a server gave |
 //! | `cue` | The sentences of a paragraph one after the other, with their pauses |
 //! | `stored` | The key, the bytes and the time of a stored speech. The `aula` program and the build server of aula-cloud find the same file |
-//! | `voice` | A voice of aula in native code. It reads a part of a text, speaks a sentence, predicts its time, and names the files of the speech. A caller keeps its models and sees no phoneme and no token |
+//! | `models` | The files of the two models of a language, and a voice from their bytes, for a page. It speaks a sentence as `voice` does |
+//! | `voice` | The voices of aula in a program, which keeps its models and its speech in files. It reads a part of a text, speaks a sentence, predicts its time, and names the files of the speech. A caller keeps its models and sees no phoneme and no token |
 //!
 //! The program `narration-types` writes the types that the project reads as TypeScript.
 //!
@@ -45,6 +46,7 @@
 mod align;
 pub mod cue;
 mod lexicon;
+pub mod models;
 mod say;
 pub mod script;
 pub mod speech;
@@ -53,4 +55,6 @@ pub mod stored;
 mod tests;
 mod text;
 pub mod unclear;
+// Its interface to the files does not compile for WebAssembly, and a page has no files.
+#[cfg(not(target_arch = "wasm32"))]
 pub mod voice;

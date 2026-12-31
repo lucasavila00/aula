@@ -22,7 +22,7 @@ import { loadFile } from "./load-file.ts";
 import { type FromOutput, PROCESSOR, type ToOutput } from "./sound-worklet.ts";
 
 /** What the output uses of the browser: the page gives its `window`. */
-interface AudioBrowser {
+export interface AudioBrowser {
   readonly AudioContext: new (options?: AudioContextOptions | null | undefined) => AudioContext;
   readonly AudioWorkletNode: new (
     context: BaseAudioContext,
@@ -39,6 +39,10 @@ export interface SoundOutput {
    * interrupts the sound, it waits for the end of the interruption. It rejects when the browser
    * does not start the sound. */
   resume(): Promise<void>;
+  /** Resolves when the script of the worklet loaded, and rejects when it did not. It makes the context. */
+  loaded(): Promise<void>;
+  /** Stops the sound and frees the audio of the browser. The output does not play again. */
+  close(): Promise<void>;
   /** Calls `listener` after each change of the clock's state: it stops or it runs. */
   changed(listener: () => void): void;
   /** Reads the clock's state now. A change that the browser did not tell (its event is late, or
@@ -64,6 +68,13 @@ export interface SoundOutput {
   rate(): number;
   /** Calls `listener` with the rate when the page makes the context (its first use), or at once when it exists. */
   made(listener: (rate: number) => void): void;
+}
+
+/** The audio of the browser: its context, the gain of the volume, and the load of the worklet's script. */
+interface Made {
+  readonly context: AudioContext;
+  readonly gain: GainNode;
+  readonly loaded: Promise<void>;
 }
 
 /** The time constant of a change of the output level, in seconds. */
@@ -136,7 +147,7 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
   const even = evenClock();
   /** The last time that `heard` gave: the heard time does not go back. */
   let heard = 0;
-  let made: { context: AudioContext; gain: GainNode } | null | undefined = null;
+  let made: Made | null | undefined = null;
   const listeners: (() => void)[] = [];
   const hearers: ((message: FromOutput) => void)[] = [];
   /** The listeners of `made`, until the context exists. */
@@ -177,7 +188,7 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
     node = loaded;
     for (const message of queue.splice(0)) post(loaded, message);
   };
-  const get = (): { context: AudioContext; gain: GainNode } => {
+  const get = (): Made => {
     if (made) return made;
     // The context has the rate of the device (the browser's default), and the page makes the sound at this rate (`rate`): so
     // neither the browser nor the system resamples it (#1110). A context at 24 kHz made the system resample it, with a steep
@@ -197,9 +208,8 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
       const state: string = context.state;
       if (state !== seen) change(state);
     });
-    made = { context, gain };
-    // A failure goes up to the page's error handler.
-    void load(context, audioWorklet, gain);
+    // A failure that no caller of `loaded` takes goes up to the page's error handler.
+    made = { context, gain, loaded: load(context, audioWorklet, gain) };
     for (const listener of makers.splice(0)) listener(context.sampleRate);
     return made;
   };
@@ -279,6 +289,10 @@ export function soundOutput(browser: AudioBrowser, worklet: string): SoundOutput
         if (gate === mine) gate = null;
       });
       return mine;
+    },
+    loaded: () => get().loaded,
+    close: async () => {
+      await made?.context.close();
     },
     changed: (listener) => {
       listeners.push(listener);

@@ -1,6 +1,6 @@
-// The browsers that aula's web app supports (#1051): one list for each bundle that a browser runs.
-// The app's build (aula-player's vite.ts) lowers the syntax of the page and of its workers to it, and
-// adds the polyfills that it needs (core-js, from `core-js-compat`). It is the browserslist query `last 2 years, not dead` of
+// The browsers that aula supports (#1051): one list for each bundle that a browser runs.
+// The builds of the app (aula-player's vite.ts) and of the voice (aula-voice's scripts/bundle.ts) lower the syntax to it. The app
+// also adds the polyfills that it needs (core-js, from `core-js-compat`). It is the browserslist query `last 2 years, not dead` of
 // 2026-12, with fixed versions: the build does not change with the date.
 
 /** The oldest version of each supported browser (the names of `core-js-compat`). */

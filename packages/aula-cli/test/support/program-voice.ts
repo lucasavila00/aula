@@ -2,7 +2,7 @@
 import * as fs from "node:fs/promises";
 import path from "node:path";
 
-import type { NarrationLanguage } from "aula-engine";
+import type { Lexicon, NarrationLanguage } from "aula-engine";
 import type { SpeechSentence, VideoTimes } from "aula-contract";
 import type { PageData } from "aula-engine/site";
 import { cueSentences, type CueText, type Speak, speechName, storedSpeech } from "aula-engine/test";
@@ -12,34 +12,39 @@ import { aula, cachesWith, NO_PROGRAMS, temporary, writeFiles } from "./run.ts";
 
 const newCache = await cachesWith("en", "pt-BR", "es");
 
-/** The files of a project of one chapter in `language`, which says `texts`. */
-const project = (language: NarrationLanguage, texts: readonly string[]): Record<string, string> => ({
+/** The files of a project of one chapter in `language`, which says `texts` with the readings of `lexicon`. */
+const project = (language: NarrationLanguage, texts: readonly string[], lexicon: Lexicon): Record<string, string> => ({
   "aula.json": aulaJson({ video: { title: "One", ...videoIn(".", "chapter.ts") } }, { language }),
-  "theme.ts": "export default {};",
+  "theme.ts": `export default { narration: { lexicon: ${JSON.stringify(lexicon)} } };`,
   "thumbnail.ts": `import { AulaDrawing, m } from "@beff/aula";
 export default AulaDrawing(() => m.Square());`,
-  "chapter.ts": `import { AulaChapter, m, paragraph, say, show } from "@beff/aula";
+  "chapter.ts": `import { AulaChapter, m, paragraph, pronounce, say, show } from "@beff/aula";
 export default AulaChapter({ id: "chapter", heading: say\`One\`, metaphor: "a square", ambientMotion: "off",
   timeline: () => [paragraph(), ${texts.map((text) => `say\`${text}\``).join(", ")},
     show\`a square\`\`50%\`((s) => { s.play(m.FadeIn(m.Square())); })] });`,
 });
 
-/** The speech of the sentences of `cues` by the default voice of `language`, which `aula build --prebuilt` keeps in the asset
- * cache. */
-export async function programSpeech(language: NarrationLanguage, cues: readonly CueText[]): Promise<Speak> {
-  await using temp = await temporary();
-  const sentences = cues.flatMap(cueSentences);
-  await writeFiles(
-    temp.at("project"),
-    project(
-      language,
-      sentences.map(({ plain }) => plain),
-    ),
+/** The speech of the sentences of `cues` by the default voice of `language`. */
+export const programSpeech = (language: NarrationLanguage, cues: readonly CueText[]): Promise<Speak> =>
+  writtenSpeech(
+    language,
+    cues.flatMap(cueSentences).map(({ plain }) => plain),
+    {},
   );
+
+/** The speech of the sentences `texts`, as an author writes them, with the readings of `lexicon`: by the default voice of
+ * `language`, which `aula build --prebuilt` keeps in the asset cache. */
+export async function writtenSpeech(
+  language: NarrationLanguage,
+  texts: readonly string[],
+  lexicon: Lexicon,
+): Promise<Speak> {
+  await using temp = await temporary();
+  await writeFiles(temp.at("project"), project(language, texts, lexicon));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
   const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
-  const { code, stderr } = await aula(["build", temp.at("out", "site"), "--prebuilt"], options);
-  if (code !== 0) throw new Error(stderr);
+  const { code, stdout, stderr } = await aula(["build", temp.at("out", "site"), "--prebuilt"], options);
+  if (code !== 0) throw new Error(`${stdout}${stderr}`);
   const folder = temp.at("cache", "aula-speech");
   const names = await fs.readdir(folder);
   const speech = new Map(
@@ -57,7 +62,7 @@ export async function programSpeech(language: NarrationLanguage, cues: readonly 
 export async function predictedWords(language: NarrationLanguage, texts: readonly string[]): Promise<number[][]> {
   await using temp = await temporary();
   const words = texts.map((text) => text.split(" "));
-  await writeFiles(temp.at("project"), project(language, words.flat()));
+  await writeFiles(temp.at("project"), project(language, words.flat(), {}));
   const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env: NO_PROGRAMS };
   const { code, stdout, stderr } = await aula(["timeline", "--video", "video", "--json"], options);
   if (code !== 0) throw new Error(stderr);
@@ -83,7 +88,7 @@ export const spokenList = (
 /** The sentences `texts` as `aula build` saves them. */
 export async function savedSentences(language: NarrationLanguage, texts: readonly string[]): Promise<SpeechSentence[]> {
   await using temp = await temporary();
-  await writeFiles(temp.at("project"), project(language, texts));
+  await writeFiles(temp.at("project"), project(language, texts, {}));
   const env = { ...NO_PROGRAMS, AULA_CACHE: await newCache(temp.at("cache")) };
   const options = { cwd: temp.at("project"), out: temp.at("out"), input: "", env };
   const { code, files, stderr } = await aula(["build", temp.at("out", "site")], options);

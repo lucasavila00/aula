@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import compat from "core-js-compat";
 import { type HtmlTagDescriptor, type Manifest, type Plugin, type UserConfig } from "vite";
 
-import { BROWSER_TARGETS, BROWSERS } from "./browsers.ts";
+import { BROWSER_TARGETS, BROWSERS } from "aula-ui/browsers";
 import { CLASSES } from "./classes.ts";
 import { versionScript, voiceScript } from "./early.ts";
 import { splashScript } from "./src/splash/markup.ts";

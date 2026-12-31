@@ -41,6 +41,7 @@ const offline = 8769;
 //   offline.spec.ts plays it with the real voice and the hosts of aula blocked (#958).
 //   prebuilt.spec.ts plays the site of the same project with its speech in it (`--prebuilt`).
 //   sounds.spec.ts opens the page of `aula speak` and of `aula music` from the disk.
+// - "voice": the page of the website that speaks a text with @beff/aula-voice (voice.spec.ts), on a server of the test.
 //
 // build-sites.ts builds the sites that the selected groups read, all at the same time, before
 // Playwright starts (the `test` script, and a step of CI). Here `vite preview` only serves them,
@@ -73,6 +74,7 @@ const SERVERS: Readonly<Record<string, { port: number | string; path?: string | 
   golden: { port: site },
   base: { port: base, path: BASE_PATH },
   offline: { port: offline },
+  voice: { port: offline },
 };
 
 /** The groups that the run selects: only the servers that their projects read start. */

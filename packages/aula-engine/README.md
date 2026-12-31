@@ -38,7 +38,7 @@ The other entries:
 | `./capability` | The network and the clock. Their types need the types of a browser, which a video does not have |
 | `./mathjax` | MathJax. Only a program that draws formulas gets it |
 | `./parsers`, `./site`, `./lazy` | A page or a build script uses one of them with no engine |
-| `./core-module` | How bytes go into a small WebAssembly module and an error comes out. The sampler uses it, and so does the voice of `@beff/aula-voice` |
+| `./core-module` | How bytes go into a small WebAssembly module and an error comes out. The sampler uses it, and so do the voices of `@beff/aula-voice` |
 | `./built-files` | The paths of the files in `src/generated/` that a build or a test of another package reads |
 | `./types` | The declarations of this package. `@beff/aula` has a copy of them on npm |
 | `./test` | Only for tests: it loads the engine from the disk |
@@ -47,7 +47,7 @@ The builds of other packages run two commands of this one, with `pnpm --filter a
 
 | Command | What it does |
 | --- | --- |
-| `core-module <crate> <file> <type> <folder>` | Builds such a small module from its crate, with the TypeScript types of its exports. `@beff/aula-voice` builds its voice with it |
+| `core-module <crate> <file> <type> <folder>` | Builds such a small module from its crate, with the TypeScript types of its exports. `@beff/aula-voice` builds its voices with it |
 | `rust-licenses <crate> <target> <file>` | Writes the licenses of the Rust crates in the `aula` program, for a release |
 
 ## What it does not do

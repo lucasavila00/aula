@@ -639,6 +639,10 @@ export default defineConfig({
         // The web app of aula-cloud: its entry.
         "packages/aula-cloud-client/src/main.tsx",
         "packages/aula-homepage/build.ts",
+        // The files that a page loads as `@beff/aula-voice`: its entries.
+        "packages/aula-voice/src/index.ts",
+        "packages/aula-voice/src/worker-file.ts",
+        "packages/aula-voice/src/worklet-file.ts",
         "packages/aula-player/src/workers/paint-worker.ts",
         "packages/aula-player/src/workers/worker-scope.ts",
       ],

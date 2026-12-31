@@ -334,6 +334,8 @@ function setup(real?: Parts | null | undefined) {
       player: "full",
     },
     audio: {
+      loaded: () => Promise.resolve(),
+      close: () => Promise.resolve(),
       resume: () => {
         resumes.push(time);
         return Promise.resolve();

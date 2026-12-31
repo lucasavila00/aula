@@ -4,7 +4,7 @@
 
 The design system of aula's web pages: the colours, the stylesheet, the mark, the icons, and the React components that more than one page shows. It also has the parts of a build that each of these pages has in the same way.
 
-The player, the web app of aula-cloud and the homepage use it. `@beff/aula-voice` uses the form of its errors, and the build of the `aula` program its list of licenses. It is an app in the words of [ADR 21](../../docs/adr/21-every-boundary-is-chosen.md), because its build functions read and write files. So only an app imports it.
+The player, the web app of aula-cloud and the homepage use it. `@beff/aula-voice` uses the form of its errors and its list of browsers, and the build of the `aula` program its list of licenses. It is an app in the words of [ADR 21](../../docs/adr/21-every-boundary-is-chosen.md), because its build functions read and write files. So only an app imports it.
 
 Its components know the words of a list of videos: video, playlist, chapter. They get their data, their links and their texts as props.
 
@@ -47,6 +47,7 @@ The parts of a build:
 | `./stylesheet`: `stylesheet`, `earlyStyles` | The CSS of a page, for the classes of the files that the page names, and the CSS that a page needs before its stylesheet loads |
 | `./web-build`: `reactCompiler`, `nameFiles` | The React Compiler ([ADR 35](../../docs/adr/35-one-react-approach.md)), and the hash of the content in the name of each file ([ADR 44](../../docs/adr/44-each-name-has-a-hash.md)) |
 | `./bundled-names`: `namedFiles`, `contentOf` | The rule of these names, for the tests that check a finished site |
+| `./browsers`: `BROWSERS`, `BROWSER_TARGETS` | The oldest browsers that a bundle must work in |
 | `./npm-licenses`: `inlinedPackages` | The licenses of the npm packages in a bundle |
 
 ## What it does not do

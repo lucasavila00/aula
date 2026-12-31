@@ -151,7 +151,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     tests: ["fixtures"],
   },
   "crates/aula-narration": {
-    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program and for the build server, so that the two get the same samples in the same file. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-text-to-words writes a number as words. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voice-g2p also reads the IPA of an author. aula-voices says which files the voice of a language has, and has the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-contract names its folder, and cached-dag makes the name of the file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag also has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages and the exact sounds of a word are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
+    why: "It has all that is between the text of a chapter and its speech: how each word sounds, what a voice gets for a sentence, and when each word starts in the speech. It also speaks a sentence, for the `aula` program, for the build server and for a web page, so that all of them say a text in the same way. aula-timing has the text and the form of these times. aula-script cuts the text into sentences and the sound at its silence, and gives the pauses. aula-text-to-words writes a number as words. aula-voice-g2p and aula-voice-tts are the two models: this crate makes their input, runs them and reads their answer. aula-voice-g2p also reads the IPA of an author. aula-voices says which files the voice of a language has, and has the version in the name of a stored speech. aula-cdn gives the URL of each file and its place in the asset cache. A finished speech is a file that aula cleans: aula-contract names its folder, and cached-dag makes the name of the file from all that the sound depends on. The program limits the files that its code can reach, and cached-dag also has the interface for this, so the models are read through it too. A speech server gives a WAV file, and aula-media reads it. Its sound can have another rate, and the mix must know how loud each speech is: aula-sound does the two. The languages and the exact sounds of a word are in aula-contract, because a speech server and the player use them too. A word that aula cannot read is a problem at its line, and a model that cannot be read stops the command (aula-diagnostic). The loaded project is in JavaScript and gives the text, and aula-contract writes the types for it.",
     imports: [
       "crates/aula-cdn",
       "crates/aula-contract",
@@ -237,6 +237,16 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     why: "It writes a text as the words that a person says: numbers, dates and signs too. It has the one list of the marks of a text. The captions, the script and the voices all need it, so it knows no model, no sound and no picture.",
     imports: [],
   },
+  "crates/aula-text-voice": {
+    why: "It is a voice that speaks a text in a web page, as a WebAssembly module. aula-narration has all the steps from a text to its speech, and this crate only gives them exports, so the page and the `aula` program read a text in the same way. The page plays the speech at the rate of its device: aula-sound changes the rate, and aula-timing has the rate of the voice. The language and the exact sounds of a word are in aula-contract, because a speech server gets them in the same form. A text that aula cannot speak gives an error in the words of aula, which aula-diagnostic writes.",
+    imports: [
+      "crates/aula-contract",
+      "crates/aula-diagnostic",
+      "crates/aula-narration",
+      "crates/aula-sound",
+      "crates/aula-timing",
+    ],
+  },
   "crates/aula-timing": {
     why: "It has the text of a chapter, and when each word, clip and chapter starts. The captions, the sound and the texts of the commands read these times and run no chapter, so it must not know the objects or the run. Each line of the text knows its place in the chapter file, for the problems that aula reports there, and aula-diagnostic has the type of a place.",
     imports: ["crates/aula-diagnostic"],
@@ -288,8 +298,8 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: ["packages/aula-contract"],
   },
   "packages/aula-homepage": {
-    why: "It writes the homepage and the docs pages of the website as plain HTML. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine.",
-    imports: ["packages/aula-ui"],
+    why: "It writes the homepage, the docs pages and the page of the voice of the website. They must look the same as the player, which is on the same site, so it has no style of its own: aula-ui gives it the stylesheet, the page colours and the mark. The pages play no video and only link to the player, so it needs no engine. The page of the voice speaks the text of a person, and it is the example of @beff/aula-voice: it uses only its public API. A voice that does not load is a value for that page, the `Either` of aula-contract, so that the page can show why.",
+    imports: ["packages/aula-contract", "packages/aula-ui", "packages/aula-voice"],
   },
   "packages/aula-inertia": {
     why: "It is a web framework for the browser: it declares the pages and the actions of a web app one time, with their types, and gives React the links and the actions. It is for any web app, so the pages come from the app that uses it, and it can use no package of aula. The rule for the clicks that a link follows is in the npm package of Inertia.",
@@ -319,7 +329,7 @@ export const IMPORTS: Readonly<Record<string, Line>> = {
     imports: [],
   },
   "packages/aula-voice": {
-    why: "It is the voice of aula, which speaks in a web page, and the output that plays its sound. Any page can use it, so it knows no video and no player. The voice is a small WebAssembly module, as the sampler is: aula-engine has the build of such a module, and the code that puts the values in its memory. An error can come from a worker or from a file that does not load, and aula-ui has the form of such an error that an error screen shows. A load that fails is first a value, the `Either` of aula-contract.",
+    why: "It is the voice of aula, which speaks in a web page, and the output that plays its sound. Any page can use it, so it knows no video and no player. A voice is a small WebAssembly module, as the sampler is: aula-engine has the build of such a module, the code that puts the values in its memory, and the licenses of the crates in it. An error can come from a worker or from a file that does not load, and aula-ui has the form of such an error that an error screen shows. aula-ui also has the list of the browsers that the finished files must work in. A load that fails is first a value, the `Either` of aula-contract.",
     imports: ["packages/aula-contract", "packages/aula-engine", "packages/aula-ui"],
   },
   "packages/dev-scripts": {

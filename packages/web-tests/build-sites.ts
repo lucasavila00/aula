@@ -56,6 +56,7 @@ const SITE_OF_GROUP: Readonly<Record<string, readonly Site[]>> = {
   // Only for the voice files, which its build puts in the asset cache.
   "one-vm": ["base"],
   "cloud-app": ["hosted"],
+  voice: [],
 };
 
 /** The project of each site of a host, its folder, and the seconds of a word in its speech. */

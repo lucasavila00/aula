@@ -1,5 +1,6 @@
 // The entry `@beff/aula-voice/prepared`: a voice that speaks sentences whose sounds and times are prepared, and the output
 // that plays a sound in a web page. The README has an example.
+export { compiledWasm } from "./compiled-wasm.ts";
 export { keptFile, keptResponse } from "./kept-files.ts";
 export { openVoice } from "./open-voice.ts";
 export { PreparedVoice } from "./prepared-voice.ts";
