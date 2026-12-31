@@ -194,7 +194,9 @@ test("a click on the next video plays it in the same document of the player; Bac
     await expect(main).toHaveAttribute("data-playback", "ended");
     await player.getByRole("link", { name: title }).click();
   };
+  /** The video plays. The title of the next video comes before its first frame, which writes the time and the state. */
   const goesOn = async (): Promise<void> => {
+    await expect(main).toHaveAttribute("data-playback", "playing");
     const before = await time();
     await expect.poll(time).toBeGreaterThan(before + 0.5);
   };
