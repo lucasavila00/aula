@@ -1,0 +1,14 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "80fbdb38bef3a2736d66a939cfd62558205252bb",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/highlight/syntax.rs",
+      "line": 96,
+      "code": "syntaxes().find_syntax_by_token(token).filter(|s| s.name != \"Plain Text\").map(Language)",
+      "rule": "So when something that the author wrote can have two meanings, aula does not choose one. It gives an error, and the author makes the choice explicit.",
+      "reason": "The language of a code block can be a file extension that more than one grammar of the set claims (such as \"m\" for Objective-C and MATLAB, or \"fs\" for F# and a GLSL shader); the lookup takes one of them by the order of the set, with no error or note."
+    }
+  ]
+}

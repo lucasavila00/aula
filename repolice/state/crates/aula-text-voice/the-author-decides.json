@@ -1,0 +1,21 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "93a8666ab47ea39d0ce8664dae2a87fb7d2c690d",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 63,
+      "code": "pub struct VoiceOptions {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The struct accepts unknown fields, so a misspelled setting such as `lexicons` is dropped with no error and the words are read without the author's sounds."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 81,
+      "code": "pub struct SpeakOptions {",
+      "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
+      "reason": "The struct accepts unknown fields, so a misspelled `ipa` is dropped with no error and the voice says other sounds than the author gave."
+    }
+  ]
+}

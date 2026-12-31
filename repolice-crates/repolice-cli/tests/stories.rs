@@ -142,7 +142,7 @@ fn a_new_rule_is_accused_defended_and_corrected_by_a_person() {
     assert_eq!(repo.ok(&["broken"], ""), "");
     assert_eq!(repo.todo(), format!("defend  {PAIR}  repolice/rules/no-panic.md  crates/list\n"));
     assert_eq!(repo.ok(&["defend", PAIR], &defense(false, true)), "broken\n");
-    assert_eq!(repo.todo(), "");
+    assert_eq!(repo.todo(), format!("fix  {PAIR}  repolice/rules/no-panic.md  crates/list\n"));
     assert_eq!(repo.ok(&["broken"], ""), format!("{PAIR} 2 src/lib.rs:7 The second reason.\n"));
 
     // The correction changes the package, before the person says that the place is wrong.
@@ -212,6 +212,54 @@ fn a_change_of_the_rule_or_of_the_package_needs_a_new_check() {
     );
     repo.commit();
     assert_eq!(repo.todo(), accuse);
+}
+
+#[test]
+fn a_known_place_stays_until_its_code_or_its_sentence_is_gone() {
+    let repo = Repo::new();
+    let no_places = answer(r#""places": []"#);
+    let line = |step: &str| format!("{step}  {PAIR}  repolice/rules/no-panic.md  crates/list\n");
+    repo.ok(&["accuse", PAIR], &accusation());
+    repo.ok(&["defend", PAIR], &defense(true, true));
+    repo.commit();
+    assert_eq!(repo.todo(), line("fix"));
+
+    // The correction of the first place moves the second one, and the accuser finds none.
+    let corrected = CODE.replace("    list[0]", "    // No panic.\n    0");
+    repo.write("crates/list/src/lib.rs", &corrected);
+    repo.commit();
+    assert_eq!(repo.todo(), line("accuse"));
+    assert_eq!(repo.ok(&["accuse", PAIR], &no_places), "accused\n");
+    assert_eq!(repo.todo(), line("defend"));
+    let confirmed = answer(r#""verdicts": [{ "place": 1, "true": true, "reason": "It panics." }]"#);
+    assert_eq!(repo.ok(&["defend", PAIR], &confirmed), "broken\n");
+    assert_eq!(repo.ok(&["broken"], ""), format!("{PAIR} 1 src/lib.rs:8 It panics.\n"));
+
+    // The accuser gives the place again: it is there one time, so one verdict is enough.
+    repo.write("crates/list/src/lib.rs", &format!("{corrected}// 1\n"));
+    repo.commit();
+    let again = answer(
+        r#""places": [{ "file": "src/lib.rs", "code": "*list.last().unwrap()", "rule": "A function **never** panics.", "reason": "It panics." }]"#,
+    );
+    repo.ok(&["accuse", PAIR], &again);
+    assert_eq!(repo.ok(&["defend", PAIR], &confirmed), "broken\n");
+
+    // The code is there, but the rule does not have the sentence now.
+    repo.write("repolice/rules/no-panic.md", "# No panic\n\nA library returns an error.\n");
+    repo.commit();
+    let new_rule = no_places.replace("A function **never** panics.", "A library returns an error.");
+    assert_eq!(repo.ok(&["accuse", PAIR], &new_rule), "ok\n");
+}
+
+#[test]
+fn a_false_place_does_not_come_back() {
+    let repo = Repo::new();
+    repo.ok(&["accuse", PAIR], &accusation());
+    repo.ok(&["defend", PAIR], &defense(false, true));
+    repo.ok(&["wrong", PAIR, "2"], "");
+    repo.write("crates/list/src/lib.rs", &format!("{CODE}// 1\n"));
+    repo.commit();
+    assert_eq!(repo.ok(&["accuse", PAIR], &answer(r#""places": []"#)), "ok\n");
 }
 
 #[test]

@@ -36,10 +36,12 @@ const list = await agent(
 if (list == null) throw new Error("The agent that reads `repolice todo` gave no answer.");
 if (list.error !== "") throw new Error(list.error);
 
-const pairs = list.lines.map((line) => {
+const lines = list.lines.map((line) => {
   const [step, pair, rule, folder] = line.split("  ");
   return { step, pair, rule, folder };
 });
+// A `fix` line is a known bug: it needs a correction, and no agent of this script.
+const pairs = lines.filter(({ step }) => step !== "fix");
 
 // A pair to check can need two agents: the accuser and the defender.
 let agents = 0;
@@ -47,7 +49,7 @@ const now = pairs.filter(({ step }) => {
   agents += step === "accuse" ? 2 : 1;
   return agents <= MAX_AGENTS;
 });
-log(`${now.length} pairs in this run.`);
+log(`${now.length} pairs in this run. ${lines.length - pairs.length} other pairs have a known bug to correct.`);
 if (now.length < pairs.length) log(`${pairs.length - now.length} pairs are left out: start the script again after it.`);
 
 /** Starts the agent of the prompt `prompt`. It gives the state that the command prints. */
@@ -67,4 +69,6 @@ const states = await pipeline(
 const count = (state) => states.filter((one) => one === state).length;
 const ok = count("ok");
 const broken = count("broken");
-log(`${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`);
+log(
+  `${ok} ok, ${broken} broken, ${now.length - ok - broken} with no answer. Next: correct each broken place, as ${PROMPTS}/fixer.md says.`,
+);

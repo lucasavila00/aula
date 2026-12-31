@@ -59,7 +59,8 @@ pub struct Record {
     package: String,
     /// What the last answer says.
     pub state: State,
-    /// The places of the accuser. Their numbers start at 1 and never change.
+    /// The places of the accuser, and then the known places that it did not give. Their numbers start at 1, and change only
+    /// at a new check.
     pub places: Vec<Place>,
 }
 
@@ -126,6 +127,8 @@ pub enum Next {
     Accuse,
     /// It is accused: a defender.
     Defend,
+    /// It is broken: a correction of the package.
+    Fix,
     /// Nothing, until a hash changes.
     Nothing,
 }
@@ -135,7 +138,8 @@ pub fn next(record: Option<&Record>, rule: &str, package: &str) -> Next {
     match record {
         Some(record) if record.rule == rule && record.package == package => match record.state {
             State::Accused => Next::Defend,
-            State::Broken | State::Ok => Next::Nothing,
+            State::Broken => Next::Fix,
+            State::Ok => Next::Nothing,
         },
         _ => Next::Accuse,
     }

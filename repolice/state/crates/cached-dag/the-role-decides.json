@@ -1,0 +1,14 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "58fc4f46f076e6b62b1c48c8ffad679e0f145803",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 271,
+      "code": "pub use runner::{Runner, both, in_order, joined};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "`joined` is a general helper that turns the JoinHandle of any tokio task into its value or panic, with no node, graph or kept result. aula-runtime uses it on tasks that it spawns itself (outside.rs, checking/speaking.rs), and a build system gives no such helper."
+    }
+  ]
+}

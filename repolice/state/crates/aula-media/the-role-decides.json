@@ -1,0 +1,21 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "d8da69ac590e15dfc769f8086ce31b3f7a79a8e9",
+  "state": "accused",
+  "places": [
+    {
+      "file": "src/lib.rs",
+      "line": 50,
+      "code": "pub use wav::{Pcm, float_wav, pcm_samples, pcm_wav, speech_samples};",
+      "rule": "The package has only the first one, and each thing of the second kind breaks the rule.",
+      "reason": "The crate says what a file is from its header, but pcm_wav and float_wav write WAV files and pcm_samples and speech_samples decode the audio (speech_samples also mixes channels to one). This is a WAV codec, a second kind, exported because the music, narration and export code need it."
+    },
+    {
+      "file": "src/lib.rs",
+      "line": 49,
+      "code": "pub use uses::{FileUse, extension, is_asset_file};",
+      "rule": "An export that no other thing of this kind has, and that is here only because a caller needs it.",
+      "reason": "`extension` is a general path helper that says nothing about the bytes of a file of a video. aula-runtime imports it to tell JSON, JavaScript and CommonJS source files apart, which are not media."
+    }
+  ]
+}

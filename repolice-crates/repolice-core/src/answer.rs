@@ -71,8 +71,14 @@ struct Verdict {
     reason: String,
 }
 
-/// Checks the answer `text` of an accuser. `rule` is the text of the rule. It gives the places of the pair.
-pub fn accuse(text: &str, rule: &str, file_text: ReadFile<'_>) -> Result<Vec<Place>, String> {
+/// Checks the answer `text` of an accuser. `rule` is the text of the rule, and `old` has the places of the last check. It
+/// gives the places of the pair: those of the answer, and each confirmed old one that is still there.
+pub fn accuse(
+    text: &str,
+    rule: &str,
+    file_text: ReadFile<'_>,
+    old: Vec<Place>,
+) -> Result<Vec<Place>, String> {
     let answer: Accusation = parse(text, ACCUSATION)?;
     check_reading(&answer.rule, &answer.package, rule, file_text)?;
     let mut places = Vec::new();
@@ -84,7 +90,25 @@ pub fn accuse(text: &str, rule: &str, file_text: ReadFile<'_>) -> Result<Vec<Pla
         check_filled(&format!("places[{index}].reason"), &reason)?;
         places.push(Place { file, line, code, rule: sentence, reason, r#true: None });
     }
+    for place in old.into_iter().filter(|place| place.r#true == Some(true)) {
+        if let Some(line) = line_now(&place, rule, file_text)
+            && !places.iter().any(|given| is_same(given, &place))
+        {
+            places.push(Place { line, r#true: None, ..place });
+        }
+    }
     Ok(places)
+}
+
+/// The line of an old place now. It has none when its code or its sentence of the rule is gone.
+fn line_now(place: &Place, rule: &str, file_text: ReadFile<'_>) -> Option<usize> {
+    line_of("rule", &place.rule, rule).ok()?;
+    line_of("code", &place.code, &file_text(&place.file).ok()?).ok()
+}
+
+/// If two places have the same code and the same sentence of the rule.
+fn is_same(a: &Place, b: &Place) -> bool {
+    a.file == b.file && squeeze(&a.code) == squeeze(&b.code) && squeeze(&a.rule) == squeeze(&b.rule)
 }
 
 /// Checks the answer `text` of a defender, and writes its verdicts in the accused pair `record`.
@@ -145,7 +169,6 @@ fn check_filled(name: &str, text: &str) -> Result<(), String> {
 /// The line of `text` where the first `quote` starts. White space does not count.
 fn line_of(name: &str, quote: &str, text: &str) -> Result<usize, String> {
     check_filled(name, quote)?;
-    let squeeze = |text: &str| text.split_whitespace().collect::<String>();
     let start = squeeze(text)
         .find(&squeeze(quote))
         .ok_or(format!("{name} is not in its file. Copy the text exactly. You sent: {quote}"))?;
@@ -155,4 +178,9 @@ fn line_of(name: &str, quote: &str, text: &str) -> Result<usize, String> {
         length <= start
     });
     Ok(before.count() + 1)
+}
+
+/// `text` with no white space.
+fn squeeze(text: &str) -> String {
+    text.split_whitespace().collect()
 }
