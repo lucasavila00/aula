@@ -238,11 +238,13 @@ function ProjectShell({
 
 /** A video in the player of its aula version, in a frame. The name of the frame gives the
  * player the mode of the page before its first paint. The mode can change before the player listens, so a frame
- * that loaded gets it again. A frame that loaded also gets `takes` and `after`, and gets them again for another video. */
+ * that loaded gets it again. A frame that loaded also gets `takes` and `after`, and gets those of another `video` when the
+ * page changes to it. */
 function VideoFrame({
   capabilities,
   title,
   src,
+  video,
   takes,
   after,
   onWrite,
@@ -253,23 +255,28 @@ function VideoFrame({
   capabilities: Capabilities<AppearanceCapability>;
   title: string;
   src: string;
+  /** What names the video of `takes` and `after`. Null: the player shows another one. */
+  video: string | null | undefined;
   /** What a person can write: the player shows its write button. */
   takes?: VideoProps["takes"] | null | undefined;
   /** What comes after the video: the player shows it at the end. */
   after: VideoProps["after"];
 }) {
   const { subscribe, mode } = capabilities.appearance;
-  /** How many times the frame loaded: each new document gets everything again. */
-  const [loads, setLoads] = useState(0);
+  /** The last video that the player got `takes` and `after` of. Null: the frame did not load. */
+  const told = useRef<string | null | undefined>(null);
+  const tell = (frame: HTMLIFrameElement): void => {
+    if (video == null) return;
+    told.current = video;
+    if (takes != null) sendTakes(frame, takes);
+    if (after != null) sendAfter(frame, after);
+  };
   return (
     <iframe
       {...{ [PLAYER_FRAME]: "" }}
       ref={(frame) => {
         if (frame == null) return undefined;
-        if (loads > 0) {
-          if (takes != null) sendTakes(frame, takes);
-          if (after != null) sendAfter(frame, after);
-        }
+        if (told.current != null && told.current !== video) tell(frame);
         return onPlayer(frame, { onWrite, onNarrator, onView, onNext });
       }}
       name={MODE_FRAME + useSyncExternalStore(subscribe, mode)}
@@ -277,7 +284,7 @@ function VideoFrame({
       src={src}
       onLoad={({ currentTarget: frame }) => {
         sendMode(frame, mode());
-        setLoads((before) => before + 1);
+        tell(frame);
       }}
       allow="autoplay *; fullscreen *; screen-wake-lock *"
       className="block h-full w-full border-0"
@@ -2073,7 +2080,7 @@ function PlayerPage({
   /** What names the video: all around the frame starts again for another one. */
   readonly video: string;
   readonly bar: ReactNode;
-  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "onView" | "onNext">;
+  readonly frame: Omit<Parameters<typeof VideoFrame>[0], "capabilities" | "video" | "onView" | "onNext">;
   /** A person opened the next video in the player. */
   readonly onNext?: (() => void) | null | undefined;
   readonly below: ReactNode;
@@ -2090,7 +2097,7 @@ function PlayerPage({
   /** The view of the last message, and the frame that sent it: a new frame starts at the picture. */
   const [shown, setShown] = useState<{ src: string; view: ShownView }>({ src, view: "video" });
   const reads = shown.src === src && (shown.view === "article" || shown.view === "markdown");
-  const { takes, after } = frame;
+  const { after } = frame;
   const openNext = (): void => {
     if (!same || after == null || after.type === "end") return;
     setLoaded({ src, videos: [...videos, after.next.files] });
@@ -2108,8 +2115,7 @@ function PlayerPage({
             capabilities={capabilities}
             {...frame}
             src={src}
-            takes={same ? takes : null}
-            after={same ? after : null}
+            video={same ? frame.src : null}
             onView={(view) => setShown({ src, view })}
             onNext={openNext}
           />

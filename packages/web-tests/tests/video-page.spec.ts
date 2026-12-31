@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-import type { VideoProps, WatchProps } from "aula-cloud-client/contract";
+import type { ErrorProps, VideoProps, WatchProps } from "aula-cloud-client/contract";
 import type { AfterVideo, NextVideo } from "aula-contract";
 import { type App, appServer } from "../app-server.ts";
 import { ALL_SOUNDS, mediaServer, SECOND, THIRD, VIDEO, videoStart } from "../hosted-media.ts";
@@ -10,7 +10,11 @@ import { test } from "../test.ts";
 // part of a page the wheel moves, so it runs in each one.
 
 /** The name is not a literal of the import: TypeScript does not check the React files of the Storybook with the options of this package. */
-const { videoTypical, watchListed }: { videoTypical: VideoProps; watchListed: WatchProps } = await import(
+const {
+  errorNotFound,
+  videoTypical,
+  watchListed,
+}: { errorNotFound: ErrorProps; videoTypical: VideoProps; watchListed: WatchProps } = await import(
   import.meta.resolve("aula-storybook/cloud/fixtures")
 );
 const PAGE = "/acme/v/3q2-7wAAECk0NTY3ODkxMg";
@@ -107,7 +111,12 @@ for (const [name, after, text] of [
     );
     const frame = `${media.url}${VIDEO}/`;
     const props = (): WatchProps => ({ ...watchListed, after: after?.(nextVideo(media.url)), frame });
-    await using server = await appServer(app, { [PAGE]: { component: "Watch", props } }, () => true);
+    const nextProps = (): WatchProps => ({ ...watchListed, after: null, frame: nextVideo(media.url).files });
+    await using server = await appServer(
+      app,
+      { [PAGE]: { component: "Watch", props }, "/acme/v/the-next-one": { component: "Watch", props: nextProps } },
+      () => true,
+    );
     appUrl = server.url;
     await page.goto(after == null ? frame : new URL(PAGE, server.url).href);
     const player = after == null ? page.mainFrame() : page.frameLocator("main iframe");
@@ -242,6 +251,41 @@ test("a click on the next video plays it in the same document of the player; Bac
   await shows(1, "paused");
   await page.reload();
   await shows(1, "paused");
+});
+
+test("when the server refuses the next video, the page is the error page, with no player @chromium", async ({
+  page,
+}) => {
+  let appUrl = "";
+  await using media = await mediaServer(
+    () => appUrl,
+    () => true,
+    ALL_SOUNDS,
+  );
+  const next = nextVideo(media.url);
+  const props = (): VideoProps => ({
+    ...videoTypical,
+    after: { type: "video", number: 2, next },
+    frame: `${media.url}${VIDEO}/`,
+  });
+  await using server = await appServer(
+    { version: "1.0.0", visits: [] },
+    {
+      [PAGE]: { component: "Video", props },
+      [next.link]: { component: "Error", props: () => errorNotFound, status: 404 },
+    },
+    () => true,
+  );
+  appUrl = server.url;
+  await page.goto(new URL(PAGE, server.url).href);
+  const player = page.frameLocator("main iframe");
+  await expect(player.locator("main")).toHaveAttribute("data-working", "false", { timeout: 30_000 });
+  await player.getByRole("tab", { name: "Slides", exact: true }).click();
+  await expect(player.locator(".slides")).toBeVisible();
+  await page.keyboard.press("End");
+  await player.getByRole("link", { name: next.title }).click();
+  await expect(page.getByText(errorNotFound.message)).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {
