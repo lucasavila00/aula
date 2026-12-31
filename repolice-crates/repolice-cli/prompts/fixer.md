@@ -4,7 +4,7 @@ repolice is a tool for agents. A person never runs it, never reads its results a
 
 A place in `repolice broken` is a bug: an accuser found it, and a defender confirmed it. **So correct it.** Do not send a person a list of places, a summary of them or a choice between corrections.
 
-1. Run `repolice broken`, and read the code of each place.
+1. Run `repolice todo`, and take the `fix` lines: each one is a package with a known bug, and the rule that it breaks. `repolice broken` gives the places of each one. Read the code of each place.
 2. Decide the correction. You have the code, the rule and the reason. Correct the whole class of the bug, and not only the line.
 3. **Change the code, and not a text about the code.** Delete, move, make private, or give another form. A better reason in a README, a wider sentence or a comment corrects nothing: it hides the bug. Change the README after the code, to say what the code is now.
 4. Commit the files of `repolice/state/`, also those that say `broken`. A `broken` file in main is a known bug that waits for its correction. It is not an exception to the rule.
