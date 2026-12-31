@@ -39,7 +39,7 @@ pnpm install
 ## Code
 
 - A project is a folder with an `aula.json`. `aula.json` lists the videos, each with its title, its music and the paths of its chapters, its thumbnail and its theme: only these are code. `package.json` has no aula configuration. A video imports only its own files and packages. Do not add a second shape.
-- `IMPORTS` (`packages/dev-scripts/imports.ts`) says what a crate or a package can use. CI fails on all other uses. Each line says in `why` for what reason its imports are correct. A crate or a package with no line there or in `SEPARATE` (`packages/dev-scripts/separate.ts`, which says its kind (library, logic or app) and why it is separate) fails CI: correct its imports first, then add its two lines. Add a name to a line only when the use belongs to the job of that crate or package. Put new logic in the engine (Rust).
+- `IMPORTS` (`packages/dev-scripts/imports.ts`) says what a crate of `crates/` or a package can use. CI fails on all other uses. Each line says in `why` for what reason its imports are correct. A crate or a package with no line there or in `SEPARATE` (`packages/dev-scripts/separate.ts`, which says its kind (library, logic or app) and why it is separate) fails CI: correct its imports first, then add its two lines. Add a name to a line only when the use belongs to the job of that crate or package. Put new logic in the engine (Rust).
 - Write a type or a constant that Rust and TypeScript both use one time, in Rust. `pnpm install` writes the TypeScript ([`typescript` of `crates/aula-contract`](crates/aula-contract/src/typescript.rs)).
 - Import a package only by an entry of its `exports`. No path goes from one package into the folder of another one: `aula/stay-in-package` checks it. A crate has no path into another crate or package either: it gets the file from that crate, and the boundary test checks it. Its tests find the fixture videos with `env!("AULA_FIXTURES")`. Only `@beff/aula`, `@beff/aula-method` and `@beff/aula-cli` are public; split code by role, not by what npm publishes.
 - Keep the engine domain-agnostic. Domain components, palettes and checks belong in userspace kits. The generic presentation of every video (the chapter card, the theme) belongs in `m`, the TypeScript standard library of `@beff/aula` (`m.card`, `m.theme`). The engine gives it only small hooks. `kit` is only an example of one: add to it only what the videos and fixtures need.
@@ -108,7 +108,7 @@ pnpm test:web         # Playwright
 - Do not add a fixture to `projects/`. Work that is not complete stays on a branch.
 - `first-video` uses only `m`; the other fixtures use the kit (`examples/example-kit`). `two-columns` is the fixture of the CLI, renderer and player tests. `bank-funding-and-solvency` is the full model video.
 - Run `pnpm aula check` in the project (`projects/<lang>` or `fixtures`; one video with `--video <id>`).
-- The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. Rust lives in `crates/`.
+- The first-level folder says what its code is for. JS and TS live only in `packages/` (aula's code, tooling included), `examples/`, `fixtures/` and `projects/`. The boundary test fails on code anywhere else. The Rust of aula lives in `crates/`. `repolice-crates/` has the Rust of repolice, which is no part of aula and moves to its own repository.
 
 ## The documentation
 
