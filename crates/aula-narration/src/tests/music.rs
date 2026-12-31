@@ -354,8 +354,9 @@ fn no_band_of_the_music_is_near_the_voice() {
             let music = |speech: &[f32]| {
                 let length = 40 * SAMPLE_RATE as u32;
                 let pieces = [Piece { from: 0, at: 0, samples: speech.len() as i64 }];
-                // The first cue is the heading: here it has no sound. A clip keeps the duck to the end.
-                let cues = [(&[][..], levels(&[])), (&pieces[..], levels(speech))];
+                // The first cue is the heading: here it has no sound, and the level of the voice, so the level of the music
+                // does not move. A clip keeps the duck to the end.
+                let cues = [&[][..], &pieces[..]].map(|pieces| (pieces, levels(speech)));
                 let chapter = Chapter::new(length, (4, 8), cues, [(0, length)], []);
                 // The first 2 seconds are the crossfade.
                 bed.part(&chapter, 2 * SAMPLE_RATE as usize..Bed::samples(&chapter))
