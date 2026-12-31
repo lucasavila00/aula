@@ -7,6 +7,7 @@ use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::script::Cue;
 use aula_narration::unclear::{UnclearKind, UnclearWord};
 use aula_timing::ChapterText;
+use aula_timing::pace::Pace;
 use aula_timing::timeline::{ChapterTimeline, Clip};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -37,7 +38,7 @@ pub struct ChapterDrawn {
     pub timeline: Option<ChapterTimeline>,
     /// The pace.
     #[ts(type = "Pace | null", optional = nullable)]
-    pub pace: Option<aula_timing::pace::Pace>,
+    pub pace: Option<Pace>,
 }
 
 /// One chapter of a check, as its runs give it.
@@ -56,7 +57,7 @@ pub(crate) struct CheckedChapter {
     /// The timeline of its timed run, or none.
     pub timeline: Option<ChapterTimeline>,
     /// The pace of its timed run, or none.
-    pub pace: Option<aula_timing::pace::Pace>,
+    pub pace: Option<Pace>,
     /// What the command asked for of it: the whole chapter when none.
     pub part: Option<ChapterPart>,
 }
@@ -224,95 +225,6 @@ pub struct WordNote {
     pub uses: u32,
     /// Its first use: none for the title.
     pub place: Option<Location>,
-}
-
-/// The pace of a chapter or of a video, with the numbers that come from the others.
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Pace {
-    /// The length in seconds.
-    pub seconds: f64,
-    /// The words that the narrator spoke.
-    pub words: u32,
-    /// The words of one minute.
-    pub words_a_minute: f64,
-    /// The seconds of silence.
-    pub silence: f64,
-    /// The share of the silence in the length.
-    pub silence_share: f64,
-    /// The paragraph that speaks the most words.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub longest_paragraph: Option<PaceParagraph>,
-    /// The longest silence.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub longest_silence: Option<PaceStretch>,
-    /// The longest time with no move start.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub longest_still: Option<PaceStretch>,
-    /// The number of shots.
-    pub shots: u32,
-    /// The seconds of all the shots.
-    pub shot_seconds: f64,
-    /// The mean length of a shot.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub mean_shot: Option<f64>,
-    /// The number of waits of the narration for a move.
-    pub waits: u32,
-    /// The seconds of these waits.
-    pub wait_seconds: f64,
-}
-
-/// The paragraph that speaks the most words.
-#[derive(Clone, Debug, Serialize)]
-pub struct PaceParagraph {
-    /// Its words.
-    pub words: u32,
-    /// Its seconds.
-    pub seconds: f64,
-    /// Its place.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub place: Option<Location>,
-}
-
-/// A stretch of a chapter.
-#[derive(Clone, Debug, Serialize)]
-pub struct PaceStretch {
-    /// Its length in seconds.
-    pub seconds: f64,
-    /// Its start in the chapter, in seconds.
-    pub at: f64,
-    /// The item where it starts.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub place: Option<Location>,
-}
-
-impl From<&aula_timing::pace::Pace> for Pace {
-    fn from(pace: &aula_timing::pace::Pace) -> Self {
-        let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {
-            seconds: s.seconds,
-            at: s.at,
-            place: s.place.clone(),
-        };
-        Self {
-            seconds: pace.seconds,
-            words: pace.words as u32,
-            words_a_minute: pace.words_a_minute(),
-            silence: pace.silence,
-            silence_share: pace.silence_share(),
-            longest_paragraph: pace.longest_paragraph.as_ref().map(|p| PaceParagraph {
-                words: p.words as u32,
-                seconds: p.seconds,
-                place: p.place.clone(),
-            }),
-            longest_silence: pace.longest_silence.as_ref().map(stretch),
-            longest_still: pace.longest_still.as_ref().map(stretch),
-            shots: pace.shots as u32,
-            shot_seconds: pace.shot_seconds,
-            mean_shot: pace.mean_shot(),
-            waits: pace.waits as u32,
-            wait_seconds: pace.wait_seconds,
-        }
-    }
 }
 
 /// A check of videos.

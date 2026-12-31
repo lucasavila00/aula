@@ -5,10 +5,9 @@ use aula_contract::ItemKind;
 use aula_diagnostic::report::{Entry, Printer, Under};
 use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::unclear::UnclearKind;
+use aula_timing::pace::{Pace, PaceStretch};
 
-use crate::types::{
-    ChapterCheck, CheckedItem, CheckedVideo, Pace, PaceStretch, VideoLength, WordNote,
-};
+use crate::types::{ChapterCheck, CheckedItem, CheckedVideo, VideoLength, WordNote};
 
 /// The fix of a note.
 const NOTE_FIX: &str =

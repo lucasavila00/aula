@@ -370,34 +370,49 @@ pub(crate) fn narration_record(x: n::Narration) -> Narration {
     }
 }
 
-/// The WIT form of the pace of a chapter or of a video, with its derived numbers.
+/// The WIT form of the pace of a chapter.
 pub(crate) fn pace_record(
     x: &aula_timing::pace::Pace,
 ) -> crate::bindings::exports::aula::engine::engine::Pace {
     use crate::bindings::exports::aula::engine::engine::{Pace, PaceParagraph, PaceStretch};
-    let stretch = |s: &aula_timing::pace::Stretch| PaceStretch {
+    let stretch = |s: &aula_timing::pace::PaceStretch| PaceStretch {
         seconds: s.seconds,
         at: s.at,
         place: s.place.as_ref().map(location),
     };
+    let aula_timing::pace::Pace {
+        seconds,
+        words,
+        words_a_minute,
+        silence,
+        silence_share,
+        longest_paragraph,
+        longest_silence,
+        longest_still,
+        shots,
+        shot_seconds,
+        mean_shot,
+        waits,
+        wait_seconds,
+    } = x;
     Pace {
-        seconds: x.seconds,
-        words: x.words as u32,
-        words_a_minute: x.words_a_minute(),
-        silence: x.silence,
-        silence_share: x.silence_share(),
-        longest_paragraph: x.longest_paragraph.as_ref().map(|p| PaceParagraph {
+        seconds: *seconds,
+        words: *words as u32,
+        words_a_minute: *words_a_minute,
+        silence: *silence,
+        silence_share: *silence_share,
+        longest_paragraph: longest_paragraph.as_ref().map(|p| PaceParagraph {
             words: p.words as u32,
             seconds: p.seconds,
             place: p.place.as_ref().map(location),
         }),
-        longest_silence: x.longest_silence.as_ref().map(stretch),
-        longest_still: x.longest_still.as_ref().map(stretch),
-        shots: x.shots as u32,
-        shot_seconds: x.shot_seconds,
-        mean_shot: x.mean_shot(),
-        waits: x.waits as u32,
-        wait_seconds: x.wait_seconds,
+        longest_silence: longest_silence.as_ref().map(stretch),
+        longest_still: longest_still.as_ref().map(stretch),
+        shots: *shots as u32,
+        shot_seconds: *shot_seconds,
+        mean_shot: *mean_shot,
+        waits: *waits as u32,
+        wait_seconds: *wait_seconds,
     }
 }
 

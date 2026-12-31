@@ -8,6 +8,9 @@ use aula_narration::script::Cue;
 use aula_narration::unclear::UnclearKind;
 use aula_script::narration::Kind;
 use aula_timing::narration::Narration;
+use aula_timing::pace::{
+    Pace, PaceParagraph, PaceStretch, mean_shot, silence_share, words_a_minute,
+};
 use aula_timing::timeline::{ChapterTimeline, Clip};
 use aula_timing::{ChapterText, Clock, Embed, EmbedKind, Move, ParagraphText, Say, SayPart};
 
@@ -55,12 +58,13 @@ fn item(kind: ItemKind, line: u32, seconds: Option<f64>, text: &str) -> CheckedI
 }
 
 fn pace() -> Pace {
+    let (seconds, words, silence, shots, shot_seconds) = (75.25, 150, 12.25, 4, 30.0);
     Pace {
-        seconds: 75.25,
-        words: 150,
-        words_a_minute: 119.6,
-        silence: 12.25,
-        silence_share: 0.165,
+        seconds,
+        words,
+        words_a_minute: words_a_minute(words, seconds),
+        silence,
+        silence_share: silence_share(silence, seconds),
         longest_paragraph: Some(PaceParagraph {
             words: 60,
             seconds: 24.05,
@@ -68,17 +72,12 @@ fn pace() -> Pace {
         }),
         longest_silence: Some(PaceStretch { seconds: 2.5, at: 10.0, place: None }),
         longest_still: None,
-        shots: 4,
-        shot_seconds: 30.0,
-        mean_shot: Some(7.5),
+        shots,
+        shot_seconds,
+        mean_shot: mean_shot(shots, shot_seconds),
         waits: 1,
         wait_seconds: 0.4,
     }
-}
-
-/// The pace of a chapter, as its drawing gives it.
-fn measured() -> aula_timing::pace::Pace {
-    serde_json::to_value(pace()).and_then(serde_json::from_value).expect("a pace")
 }
 
 fn model() -> CheckedVideo {
@@ -659,7 +658,7 @@ fn chapter_of(
     name: &str,
     text: ChapterText,
     found: &[Diagnostic],
-    pace: Option<aula_timing::pace::Pace>,
+    pace: Option<Pace>,
 ) -> CheckedChapter {
     CheckedChapter {
         number: 1,
@@ -748,7 +747,7 @@ fn a_finding_is_under_its_item_and_has_its_place_only_on_another_line() {
 
 #[test]
 fn a_part_of_a_chapter_has_the_items_of_its_paragraph_and_no_pace() {
-    let chapter = chapter_of("01-a", sample_text(), &[], Some(measured()));
+    let chapter = chapter_of("01-a", sample_text(), &[], Some(pace()));
     let part = ChapterPart { line: 21, paragraphs: [2].into() };
     let video = video_check(vec![CheckedChapter { part: Some(part), ..chapter }], options(false));
     assert_eq!(video.chapters[0].line, Some(21));
@@ -801,7 +800,7 @@ fn an_embed_has_its_clip_and_the_name_of_its_still() {
 
 #[test]
 fn the_json_has_the_pace_of_each_chapter_and_of_the_video() {
-    let chapter = |name| chapter_of(name, sample_text(), &[], Some(measured()));
+    let chapter = |name| chapter_of(name, sample_text(), &[], Some(pace()));
     let video = check(vec![chapter("01-a"), chapter("02-b")], vec![]);
     let json: serde_json::Value =
         serde_json::from_str(&Report::of_video(vec![], video).timeline(true).lines()[0]).unwrap();

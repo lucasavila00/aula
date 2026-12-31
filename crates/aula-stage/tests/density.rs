@@ -72,7 +72,7 @@ fn the_pace_gives_the_words_and_the_seconds_of_the_chapter() {
     let pace = s.pace().expect("a counted narration");
     assert_eq!(pace.words, 42);
     assert!((pace.seconds - 12.0).abs() < 1e-9);
-    assert!((pace.words_a_minute() - 210.0).abs() < 1e-9);
+    assert!((pace.words_a_minute - 210.0).abs() < 1e-9);
 }
 
 /// Draws a chapter with no sink with one paragraph of two says of two words each: a move under

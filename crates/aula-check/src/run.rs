@@ -4,10 +4,11 @@
 use aula_contract::{Finding, ItemKind};
 use aula_diagnostic::report::{Limit, Printer, Under};
 use aula_diagnostic::{Diagnostic, Severity, plural};
+use aula_timing::pace::Pace;
 use serde::Serialize;
 
 use crate::text::{entries, timeline_text};
-use crate::types::{ChapterCheck, CheckRun, CheckedVideo, Pace, VideoLength, WordNote};
+use crate::types::{ChapterCheck, CheckRun, CheckedVideo, VideoLength, WordNote};
 
 /// The most findings of one code that a command prints of a video.
 const MOST_OF_A_CODE: usize = 5;
