@@ -14,7 +14,7 @@ use sqlx::{PgConnection, Result};
 use crate::activity::{Action, Actor, OnTask, record};
 use crate::bucket::Bucket;
 use crate::downloads::{self, Options};
-use crate::projects::{Project, ProjectId};
+use crate::projects::{self, Project, ProjectId};
 use crate::records::CommitColumn;
 use crate::runs::{New, Run, RunId, start};
 use crate::{Failure, Store};
@@ -288,7 +288,8 @@ pub async fn ask(
     by: Actor<'_>,
     new: New,
 ) -> Result<Asked, Failure> {
-    one_at_a_time(change, &project.id).await?;
+    // Two equal requests at the same time make one run.
+    projects::lock(change, &project.id).await?;
     let key = kind.key(&project.id);
     let (id, newest) = match task_of(change, &key).await? {
         Some(id) => (id, Run::newest(change, id).await?),
@@ -320,16 +321,6 @@ async fn task_of(change: &mut PgConnection, key: &str) -> Result<Option<TaskId>>
         .await
 }
 
-/// Waits for each other transaction that calls it for the project, and lets the next one go at the end of this one. So two equal
-/// requests at the same time make one run.
-pub async fn one_at_a_time(change: &mut PgConnection, project: &ProjectId) -> Result<()> {
-    // `NO KEY`: a new row that names the project does not wait.
-    sqlx::query!("SELECT id FROM projects WHERE id = $1 FOR NO KEY UPDATE", project.key())
-        .fetch_optional(change)
-        .await?;
-    Ok(())
-}
-
 impl Store {
     /// Whether [`Store::retry`] works for `task` now.
     pub async fn can_retry(&self, task: &Task) -> Result<bool, Failure> {
@@ -345,7 +336,7 @@ impl Store {
         by: Actor<'_>,
     ) -> Result<Result<RunId, NoRetry>, Failure> {
         let mut change = self.database.begin().await?;
-        one_at_a_time(&mut change, &project.id).await?;
+        projects::lock(&mut change, &project.id).await?;
         if let Some(why) = task.no_retry(&mut change, &self.bucket).await? {
             return Ok(Err(why));
         }

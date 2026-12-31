@@ -6,10 +6,10 @@ use aula_cloud_rules::drafts::call_draft;
 use aula_cloud_rules::git::CommitId;
 use aula_cloud_store::Failure;
 use aula_cloud_store::people::PersonId;
-use aula_cloud_store::projects::ProjectId;
+use aula_cloud_store::projects::{self, ProjectId};
 use aula_cloud_store::records::DraftRow;
 use aula_cloud_store::runs::RunId;
-use aula_cloud_store::tasks::{Task, one_at_a_time};
+use aula_cloud_store::tasks::Task;
 
 use crate::GitBuild;
 use crate::drafts::{By, Copied};
@@ -57,7 +57,7 @@ impl GitBuild {
     ) -> Result<Followed, Failure> {
         let mut change = self.store.database.begin().await?;
         // Two calls at the same time write one after the other, and the last one reads the newest head.
-        one_at_a_time(&mut change, project).await?;
+        projects::lock(&mut change, project).await?;
         let copied = self.copy_from_git(&mut change, project, branch, by).await?;
         change.commit().await?;
         let draft = match copied {

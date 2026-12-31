@@ -163,7 +163,7 @@ macro_rules! projects {
 
 /// The column `visibility` of `projects`: the text of a `Visibility`.
 #[derive(Debug)]
-pub struct VisibilityColumn(Visibility);
+struct VisibilityColumn(Visibility);
 
 impl Type<Postgres> for VisibilityColumn {
     fn type_info() -> PgTypeInfo {
@@ -184,7 +184,12 @@ impl From<VisibilityColumn> for Visibility {
     }
 }
 
-/// Locks the row of the project `id` until the end of the transaction, and gives the project of now. A publish, a close, a comment, its answer and an undo take it, so each one sees what the others wrote.
+/// Locks the row of the project `id` until the end of the transaction, and gives the project of now. Each change that first
+/// looks at the drafts, the versions, the comments, the issues or the queue of the project takes it, so each one sees what the
+/// others wrote: what follows a branch that moved in git, a publish, a close, a comment, a change of an issue, an undo, a
+/// request for a build or a download, and Retry.
+///
+/// A transaction that also locks the link ids of the organization (the git + build server) takes this lock first.
 pub async fn lock(change: &mut PgConnection, id: &ProjectId) -> Result<Project> {
     // `NO KEY`: a new row that names the project does not wait.
     let project = projects!("WHERE projects.id = $1 FOR NO KEY UPDATE OF projects", id.key());

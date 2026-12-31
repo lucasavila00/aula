@@ -20,7 +20,7 @@ use sqlx::{Decode, PgExecutor, PgPool, Postgres, Result, Type};
 
 use crate::Store;
 use crate::people::PersonId;
-use crate::projects::ProjectId;
+use crate::projects::{ProjectId, done_by};
 use crate::runs::RunId;
 use crate::tasks::TaskId;
 
@@ -31,16 +31,10 @@ pub struct Build {
     pub task: TaskId,
     /// The number of the run.
     pub run: RunId,
-    /// Its project.
-    pub project: ProjectId,
     /// The branch of the draft whose push asked for it first, or `main` when the caller asked for the build of a commit of `main`.
     pub branch: String,
     /// The id of its commit.
     pub commit: String,
-    /// The first line of the message of the commit.
-    pub subject: String,
-    /// The number of the version that published the commit.
-    pub version: Option<i64>,
     /// Its state.
     pub state: RunState,
     /// The place of a build that waits: 1 for the next one that starts. It counts the runs of all the projects.
@@ -51,20 +45,10 @@ pub struct Build {
     pub site: Option<String>,
     /// The hash of its report, when it ended.
     pub report: Option<String>,
-    /// The first line of its error.
-    pub error: Option<String>,
     /// The number of the warnings of the check.
     pub warnings: i64,
-    /// The email of the person who pushed, retried or published.
-    pub person: String,
-    /// The column `platform`.
-    pub platform: String,
     /// When it got its row.
     pub created_at: DateTime<Utc>,
-    /// When it got a place to run.
-    pub started_at: Option<DateTime<Utc>>,
-    /// When it ended.
-    pub ended_at: Option<DateTime<Utc>>,
     /// The email of the person who stopped it.
     pub stopped_by: Option<String>,
 }
@@ -140,7 +124,7 @@ impl From<StateColumn> for RunState {
 
 /// A column with the id of a commit.
 #[derive(Debug)]
-pub struct CommitColumn(CommitId);
+pub(crate) struct CommitColumn(CommitId);
 
 impl Type<Postgres> for CommitColumn {
     fn type_info() -> PgTypeInfo {
@@ -207,26 +191,25 @@ impl DraftRow {
 }
 
 /// The rows of `drafts` of the end of a query.
-#[macro_export]
 macro_rules! drafts {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query!(
-            r#"SELECT drafts.project AS "project: aula_cloud_store::projects::ProjectId", drafts.branch, name, closed_at, newest.number AS "revision!",
-                 newest."commit" AS "head!: aula_cloud_store::records::CommitColumn", subject AS "subject!",
-                 pushed_at AS "pushed_at!", pushed_by AS "person: aula_cloud_store::people::PersonId",
+            r#"SELECT drafts.project AS "project: ProjectId", drafts.branch, name, closed_at, newest.number AS "revision!",
+                 newest."commit" AS "head!: CommitColumn", subject AS "subject!",
+                 pushed_at AS "pushed_at!", pushed_by AS "person: PersonId",
                  (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by,
                  (SELECT email FROM people WHERE people.id = closed_by) AS closed_by,
-                 versions.number AS "number?", versions."commit" AS "commit?: aula_cloud_store::records::CommitColumn"
+                 versions.number AS "number?", versions."commit" AS "commit?: CommitColumn"
                FROM drafts JOIN newest_revisions AS newest
                  ON newest.project = drafts.project AND newest.branch = drafts.branch LEFT JOIN versions
                  ON versions.project = drafts.project AND versions.draft = drafts.branch "# + $end
             $(, $value)*
         )
-        .map(|row| $crate::records::DraftRow {
+        .map(|row| DraftRow {
             project: row.project,
             branch: row.branch,
             name: row.name,
-            newest: $crate::records::Revision {
+            newest: Revision {
                 number: row.revision,
                 commit: row.head.into(),
                 subject: row.subject,
@@ -234,7 +217,7 @@ macro_rules! drafts {
                 pushed_by: row.pushed_by,
                 pushed_at: row.pushed_at,
             },
-            closed: $crate::projects::done_by(row.closed_by, row.closed_at),
+            closed: done_by(row.closed_by, row.closed_at),
             version: row.number.zip(row.commit.map(Into::into)),
         })
     };
@@ -261,12 +244,11 @@ pub struct VersionRow {
 }
 
 /// The rows of `versions` of the end of a query.
-#[macro_export]
 macro_rules! versions {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
-            $crate::records::VersionRow,
-            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", draft, source AS "source: aula_cloud_store::records::CommitColumn", title,
+            VersionRow,
+            r#"SELECT number, "commit" AS "commit: CommitColumn", draft, source AS "source: CommitColumn", title,
                  (SELECT email FROM people WHERE people.id = published_by) AS "published_by!",
                  published_at, summary
                FROM versions "# + $end
@@ -276,20 +258,14 @@ macro_rules! versions {
 }
 
 /// The runs of builds of the end of a query, which can name each column of `builds`, `tasks` and `runs`.
-#[macro_export]
 macro_rules! builds {
     ($end:literal $(, $value:expr)* $(,)?) => {
         sqlx::query_as!(
-            $crate::records::Build,
-            r#"SELECT tasks.id AS "task: aula_cloud_store::tasks::TaskId", runs.id AS "run: aula_cloud_store::runs::RunId",
-                 project AS "project: aula_cloud_store::projects::ProjectId", branch, "commit", subject,
-                 (SELECT number FROM versions
-                   WHERE versions.project = tasks.project AND versions.source = builds."commit") AS version,
-                 state AS "state: aula_cloud_store::records::StateColumn",
+            Build,
+            r#"SELECT tasks.id AS "task: TaskId", runs.id AS "run: RunId",
+                 branch, "commit", state AS "state: StateColumn",
                  (SELECT place FROM queue WHERE queue.run = runs.id) AS place, step,
-                 CASE state WHEN 'passed' THEN site END AS site, report, error, warnings,
-                 (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
-                 platform, created_at, started_at, ended_at,
+                 CASE state WHEN 'passed' THEN site END AS site, report, warnings, created_at,
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by
                FROM builds JOIN tasks ON tasks.id = builds.task JOIN runs ON runs.task = tasks.id "# + $end,
             $($value),*
@@ -372,16 +348,6 @@ impl Store {
         builds_of(&self.database, project, commit).await
     }
 
-    /// The run `id` of a build.
-    pub async fn build(&self, id: RunId) -> Result<Option<Build>> {
-        builds!("WHERE runs.id = $1", id.key()).fetch_optional(&self.database).await
-    }
-
-    /// The draft `branch`, or `None` when there is no such draft.
-    pub async fn draft(&self, project: &ProjectId, branch: &str) -> Result<Option<DraftRow>> {
-        draft(&self.database, project, branch).await
-    }
-
     /// The drafts of a project, the one with the newest push first.
     pub async fn drafts(&self, project: &ProjectId) -> Result<Vec<DraftRow>> {
         drafts!("WHERE drafts.project = $1 ORDER BY pushed_at DESC, drafts.branch", project.key())
@@ -438,7 +404,7 @@ impl Store {
     ) -> Result<Vec<(Revision, Vec<Build>)>> {
         let revisions = sqlx::query_as!(
             Revision,
-            r#"SELECT number, "commit" AS "commit: aula_cloud_store::records::CommitColumn", subject, pushed_at,
+            r#"SELECT number, "commit" AS "commit: CommitColumn", subject, pushed_at,
                  pushed_by AS "person: PersonId", (SELECT email FROM people WHERE people.id = pushed_by) AS pushed_by
                FROM revisions WHERE project = $1 AND branch = $2 ORDER BY number DESC"#,
             project.key(),
@@ -471,17 +437,5 @@ impl Store {
         versions!("WHERE project = $1 ORDER BY number DESC", project.key())
             .fetch_all(&self.database)
             .await
-    }
-
-    /// The name of a branch: that of its draft, or the branch when it has no draft.
-    pub async fn branch_name(&self, project: &ProjectId, branch: &str) -> Result<String> {
-        let name = sqlx::query_scalar!(
-            "SELECT name FROM drafts WHERE project = $1 AND branch = $2",
-            project.key(),
-            branch,
-        )
-        .fetch_optional(&self.database)
-        .await?;
-        Ok(name.unwrap_or_else(|| branch.to_owned()))
     }
 }

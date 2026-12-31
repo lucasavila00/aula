@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT runs.task AS \"task: TaskId\", state AS \"state: StateColumn\", step, percent, error, report,\n                 (SELECT place FROM queue WHERE run = runs.id) AS place, created_at, started_at, ended_at,\n                 asked_by AS \"asked_by: PersonId\", platform,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,\n                 next.id AS \"next?: RunId\", next.by_server AS \"next_by_server?\"\n               FROM runs LEFT JOIN LATERAL (SELECT id, by_server FROM runs AS later\n                 WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1) AS next ON TRUE\n               WHERE runs.id = $1",
+  "query": "SELECT runs.task AS \"task: TaskId\", state AS \"state: StateColumn\", step, percent, error, report,\n                 (SELECT place FROM queue WHERE run = runs.id) AS place, created_at, started_at, ended_at,\n                 asked_by AS \"asked_by: PersonId\", platform,\n                 (SELECT email FROM people WHERE people.id = asked_by) AS \"person!\",\n                 (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,\n                 (SELECT id FROM runs AS later WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1)\n                   AS \"next: RunId\"\n               FROM runs\n               WHERE runs.id = $1",
   "describe": {
     "columns": [
       {
@@ -144,25 +144,9 @@
       },
       {
         "ordinal": 14,
-        "name": "next?: RunId",
+        "name": "next: RunId",
         "type_info": "Int8",
-        "origin": {
-          "Table": {
-            "table": "runs",
-            "name": "id"
-          }
-        }
-      },
-      {
-        "ordinal": 15,
-        "name": "next_by_server?",
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "runs",
-            "name": "by_server"
-          }
-        }
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -185,9 +169,8 @@
       false,
       null,
       null,
-      true,
-      true
+      null
     ]
   },
-  "hash": "a025b76273db5b2e5f9527a17ec3082a2d00af277d1a72a4678b87843070d648"
+  "hash": "0d8e2b8d909b4ea47fe19affebc6b9b725f01ec0016779091bbbf8f58f7df531"
 }

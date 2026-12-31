@@ -21,7 +21,7 @@ use crate::{Failure, Store};
 pub const QUEUE: &str = "queue";
 
 /// The folder of the logs in the bucket.
-pub const LOGS: &str = "logs";
+const LOGS: &str = "logs";
 
 /// The most bytes of a log.
 const MOST: usize = 1_000_000;
@@ -198,7 +198,7 @@ pub async fn write(change: &mut PgConnection, id: RunId, lines: Vec<Line>) -> sq
 }
 
 /// The lines of the run `id` after the line `after` that are in the table `run_log`.
-pub async fn rows(database: impl PgExecutor<'_>, id: RunId, after: i64) -> sqlx::Result<Vec<Line>> {
+async fn rows(database: impl PgExecutor<'_>, id: RunId, after: i64) -> sqlx::Result<Vec<Line>> {
     let rows = sqlx::query_as!(
         Line,
         "SELECT n, at, step, text, error FROM run_log WHERE run = $1 AND n > $2 ORDER BY n",
@@ -242,7 +242,7 @@ pub async fn read(store: &Store, id: RunId, after: i64) -> Result<Vec<Line>, Fai
 
 /// `line` with no terminal colour and no control character. After a `\r`, a terminal writes over the line: the last text
 /// stays. The characters that change the direction of the text go too, because they hide what a line says.
-pub fn plain(line: &str) -> String {
+pub(crate) fn plain(line: &str) -> String {
     let line = line.trim_end_matches('\r');
     let line = line.rsplit('\r').next().unwrap_or(line);
     let mut text = String::with_capacity(line.len());

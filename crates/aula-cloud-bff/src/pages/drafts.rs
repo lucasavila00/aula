@@ -255,7 +255,7 @@ pub async fn draft_page(
     if !is_draft(branch) {
         return Err(redirect(project_href(&project)));
     }
-    let draft = server.store.draft(id, branch).await?;
+    let draft = records::draft(&server.store.database, id, branch).await?;
     let draft = draft.ok_or_else(|| missing("no draft at this link"))?;
     let now = server.draft_now(&project, &draft).await?;
     let (newest, builds) = now.newest()?;
@@ -335,7 +335,7 @@ pub async fn video(
     if !is_draft(branch) {
         return Err(redirect(project_href(&project)));
     }
-    let draft = app.server.store.draft(&project.id, branch).await?;
+    let draft = records::draft(&app.server.store.database, &project.id, branch).await?;
     let DraftRow { newest: records::Revision { number, commit: head, .. }, name, .. } =
         draft.ok_or_else(|| missing("no draft at this link"))?;
     let versions = app.server.store.versions(&project.id).await?;
@@ -371,7 +371,9 @@ pub async fn commits(
     let project = view.project(&path.address).await?;
     let name = match path.branch.as_str() {
         "main" => server.latest(&project.id).await?.map(|_| "main".to_owned()),
-        branch => server.store.draft(&project.id, branch).await?.map(|draft| draft.name),
+        branch => records::draft(&server.store.database, &project.id, branch)
+            .await?
+            .map(|draft| draft.name),
     };
     let name = name.ok_or_else(|| missing("no draft at this link"))?;
     let repository = project.id.repository().clone();
@@ -524,7 +526,7 @@ pub async fn commit(
             .await?
             .ok_or_else(|| missing("no commit at this link"))?,
     };
-    let draft = server.store.draft(&project.id, &branch).await?;
+    let draft = records::draft(&server.store.database, &project.id, &branch).await?;
     let name = draft.as_ref().map_or(&branch, |draft| &draft.name).clone();
     let versions = server.store.versions(&project.id).await?;
     let is_head = match &draft {

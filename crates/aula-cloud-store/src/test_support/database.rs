@@ -14,7 +14,7 @@ const POSTGRES: &str = "AULA_CLOUD_TEST_POSTGRES";
 const COMPOSE: &str = "postgres://aula:the-password-of-the-tests@127.0.0.1:5432/postgres";
 
 /// The URL of the Postgres of the tests, with its password.
-pub fn postgres() -> Url {
+pub(crate) fn postgres() -> Url {
     let url = env::var(POSTGRES).unwrap_or_else(|_| COMPOSE.to_owned());
     Url::parse(&url).unwrap()
 }

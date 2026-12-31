@@ -58,7 +58,7 @@ pub struct Object {
 }
 
 /// The client of the server of `place`.
-pub fn client(place: &Place, key: &Key) -> Client {
+pub(crate) fn client(place: &Place, key: &Key) -> Client {
     let config = aws_sdk_s3::Config::builder()
         .behavior_version(BehaviorVersion::latest())
         .endpoint_url(place.endpoint_url.as_str())
@@ -74,7 +74,7 @@ pub fn client(place: &Place, key: &Key) -> Client {
 
 impl Bucket {
     /// Tries one time to open the bucket at `place`.
-    pub async fn open(place: &Place, key: &Key) -> Result<Self, Refused> {
+    pub(crate) async fn open(place: &Place, key: &Key) -> Result<Self, Refused> {
         let bucket = Self { client: client(place, key), name: place.bucket_name.clone() };
         let asked = bucket.client.head_bucket().bucket(&bucket.name).send();
         let error = match timeout(ONE_TRY, asked).await {

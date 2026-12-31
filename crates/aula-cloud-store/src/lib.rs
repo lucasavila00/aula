@@ -1,30 +1,58 @@
-//! The store of aula-cloud: the tables, the rows and the queries that the two servers of aula-cloud need, and the S3
-//! bucket.
+//! # What it is
 //!
-//! It is a separate crate because the two servers do not depend on each other: they share these rows and objects. A
-//! query that only one of the two uses is in the code of that one, which can make a row of this
-//! crate with the macros `builds`, `drafts` and `versions`.
+//! The database and the object storage of aula-cloud: a repository layer on Postgres and S3, with typed reads and writes. It
+//! knows the words of aula-cloud: organization, project, draft, version, build, run, setting. Only the two servers of
+//! aula-cloud can use it.
 //!
-//! | Module | What it has |
+//! It is one crate because the two servers read and write the same rows and the same objects. One writes a row and the other one
+//! reads it, so both need one type for it. They do not call each other for data that is here.
+//!
+//! # What it refuses
+//!
+//! - **A decision that needs only plain values.** `not_publishable` looks right here, because it is about a draft, but it needs no
+//!   row: `aula-cloud-rules` has it. Two decisions need rows and are here: which of its builds a commit shows, and if Retry works,
+//!   which must be true in the transaction that starts the run.
+//! - **A query with the form of one page or of one job.** The server that shows the page or does the job has it.
+//! - **Who can do something.** A caller asks for a right before it calls. `Actor` only says who did it.
+//!
+//! Its API has no data of a page, no path, no tool, no HTTP and no SQL text. It has a text for a person only when a row keeps it, for example the
+//! title of a download, or when a server cannot start.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `Store`, `open_database`, `database`, `LONGEST` | The connections of an install. A server opens them at its start, waits until they are ready, and the tables are then there | The pool and the migrations of `sqlx` |
+//! | `bucket`: `Bucket`, `Place`, `Key`, `Object` | The objects. An object never changes, and most have the hash of their bytes as the name | `object_store` |
+//! | `orgs`, `people`, `projects`, `records` | The rows with their ids: an organization, a project, a draft, its revisions, a version, and a build with one run. The columns that repeat git are a copy | The entities of an ORM |
+//! | `projects::lock` | The one lock of a project. Each change that first looks at the project takes it, in the two servers | `SELECT … FOR UPDATE` |
+//! | `StateColumn` | The state of a run in a query that a server has itself | `sqlx::Type` |
+//! | `tasks`, `runs` | The queue: ask for a build or a download, retry it, stop a run, move it to the top. A change and its activity are in one transaction | A job queue in Postgres, for example `graphile-worker` |
+//! | `log` | The lines of a run: rows while it runs, one object after its end. `keep` moves them, and `read` finds them in both places | The log of a job of GitHub Actions |
+//! | `stored`, `downloads`, `players` | The keys and the JSON of the other objects: a report, a site, an MP4 file, a player. The writer and the reader are two programs | |
+//! | `activity`, `install_activity` | Who did what: one JSON form for each action, in a row that never changes | The audit log of GitHub |
+//! | `settings` | What an install admin changes in the web app. Each server keeps the row in its memory, and reads it again each minute | |
+//! | `config`, `shared_config` | What the two config files have in common: the database, the bucket, the origin, the secrets, the values that are only in the web app, and the error of a wrong value. The frontend server writes the part that the other one needs in a row | `figment` |
+//! | `random`, `random_bytes`, `time_of`, `iso` | The random part of a secret or of a link id, and the one form of a time | `getrandom`, `chrono` |
+//!
+//! The feature `test-support` gives a test its own database and its own bucket.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
 //! | --- | --- |
-//! | `config` | What the reads of the config files of the two servers have in common |
-//! | `shared_config` | The config of the frontend server that the git + build server needs too |
-//! | `settings` | The settings that an install admin changes in the web app |
-//! | `start` | Waits for Postgres and the bucket at the start of a server |
-//! | `database` | Opens Postgres, and makes the tables |
-//! | `bucket` | The files that never change: all that a build makes, and the files of the web app |
-//! | `orgs` | The ids and the addresses of the organizations |
-//! | `projects`, `people`, `records` | The rows of the projects, the builds, the drafts and the versions |
-//! | `tasks` | The builds and the downloads: ask and retry |
-//! | `runs` | The runs: start, stop and move to top |
-//! | `log`, `stored` | The log of a run, its report, and the other files of a build in the bucket |
-//! | `downloads` | The options of an MP4 file of a video, and its place in the bucket |
-//! | `activity` | The row of an action of a person or an agent |
-//! | `players` | The keys of the player of each aula version |
+//! | Decide on plain values: a role, a publish, the first build | `aula-cloud-rules`, also the owner of the closed lists that a column has, for example the states of a run |
+//! | Do a run, and find the next one | `aula-cloud-git-build`: here are only the rows |
+//! | Keep the repositories. Git is the owner of the commits, the heads and the versions | `aula-cloud-git` |
+//! | Copy git into the rows of the drafts and the versions, and give a link id to a project | `aula-cloud-git-build` |
+//! | Check who asks, and write an issue, a comment, a member or a session | `aula-cloud-bff` |
+//! | The data of a page | `aula-cloud-contract` |
 //!
 //! `docs/contracts/stored-data.md` says what each column and each object means.
 //!
 //! # Change a query or a table
+//!
+//! A query that gives a whole row of this crate is here. Another query of one server is in that server.
 //!
 //! The files in `migrations/` make the tables: `docs/adr/46-cloud-server.md`, "The migrations", says how to
 //! change it. The build checks each query with the data in `.sqlx/` of its crate. After a change of a query or of the
@@ -46,9 +74,6 @@
 //!
 //! The tests use the Postgres and the S3 server of `compose.yaml`. Each test has a database and a bucket of its own:
 //! `src/test_support.rs` makes them, also for the tests of `aula-cloud-bff` (the feature `test-support`).
-
-// The macros of `records` name the types of this crate by its name: sqlx takes no `$crate` in a query.
-extern crate self as aula_cloud_store;
 
 use std::time::Duration;
 
@@ -87,7 +112,6 @@ use crate::bucket::{Bucket, Key, Place};
 pub use crate::secrets::{random, random_bytes};
 use crate::settings::Kept;
 pub use crate::start::LONGEST;
-pub use crate::start::Refused;
 use crate::start::wait;
 pub use crate::time::{iso, time_of};
 

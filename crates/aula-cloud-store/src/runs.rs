@@ -70,8 +70,6 @@ pub struct Run {
     pub ended_at: Option<DateTime<Utc>>,
     /// The next run of the task.
     pub next: Option<RunId>,
-    /// Whether the server made `next`.
-    pub next_by_server: bool,
     /// The email of the person who asked.
     pub person: String,
     /// The first line of its error.
@@ -91,9 +89,9 @@ impl Run {
                  asked_by AS "asked_by: PersonId", platform,
                  (SELECT email FROM people WHERE people.id = asked_by) AS "person!",
                  (SELECT email FROM people WHERE people.id = stopped_by) AS stopped_by,
-                 next.id AS "next?: RunId", next.by_server AS "next_by_server?"
-               FROM runs LEFT JOIN LATERAL (SELECT id, by_server FROM runs AS later
-                 WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1) AS next ON TRUE
+                 (SELECT id FROM runs AS later WHERE later.task = runs.task AND later.id > runs.id ORDER BY id LIMIT 1)
+                   AS "next: RunId"
+               FROM runs
                WHERE runs.id = $1"#,
             id.key(),
         );
@@ -111,7 +109,6 @@ impl Run {
             started_at: row.started_at,
             ended_at: row.ended_at,
             next: row.next,
-            next_by_server: row.next_by_server.unwrap_or_default(),
             person: row.person,
             asked_by: row.asked_by,
             platform: row.platform,
@@ -141,7 +138,8 @@ impl Run {
         let mut log = Log::new();
         log.step(QUEUE);
         let by = (&self.asked_by, &*self.platform);
-        insert(change, self.task.id, by, New::AfterStop { stalled }, &log).await?;
+        insert(change, self.task.id, by, NewRow { by_server: true, at_top: true, stalled }, &log)
+            .await?;
         Ok(())
     }
 
@@ -172,7 +170,8 @@ pub(crate) async fn start(
 ) -> Result<RunId> {
     let mut log = Log::new();
     log.step(QUEUE);
-    insert(change, task, (by.person, by.column()), new, &log).await
+    let row = NewRow { by_server: matches!(new, New::ByServer), at_top: false, stalled: 0 };
+    insert(change, task, (by.person, by.column()), row, &log).await
 }
 
 /// Why there is a new run. The limits of a person count only what the person asked for.
@@ -182,11 +181,16 @@ pub enum New {
     Asked,
     /// The server asked for it by itself, for example after a merge of a new version into a draft.
     ByServer,
-    /// The server stopped in the middle of the run before it. It waits at the top of the queue.
-    AfterStop {
-        /// How many runs of the task before it the server lost.
-        stalled: i64,
-    },
+}
+
+/// What is not the same in the rows of all new runs.
+struct NewRow {
+    /// The server asked for it: the limits of a person do not count it.
+    by_server: bool,
+    /// It waits at the top of the queue.
+    at_top: bool,
+    /// How many runs of the task before it the server lost.
+    stalled: i64,
 }
 
 /// Writes the row of a new run of the task `task`, with the lines of `log`. `by` is the person and the column `platform`.
@@ -194,14 +198,9 @@ async fn insert(
     change: &mut PgConnection,
     task: TaskId,
     (person, platform): (&PersonId, &str),
-    new: New,
+    NewRow { by_server, at_top, stalled }: NewRow,
     log: &Log,
 ) -> Result<RunId> {
-    let (by_server, at_top, stalled) = match new {
-        New::Asked => (false, false, 0),
-        New::ByServer => (true, false, 0),
-        New::AfterStop { stalled } => (true, true, stalled),
-    };
     let id = sqlx::query_scalar!(
         r#"INSERT INTO runs (task, asked_by, platform, state, by_server, stalled, created_at, queued_at, moved_at)
            VALUES ($1, $2, $3, 'queued', $4, $5, now(), now(), CASE WHEN $6 THEN now() END)
@@ -224,11 +223,6 @@ impl Store {
     /// The run `id`, with no question about who asks.
     pub async fn run(&self, id: RunId) -> Result<Option<Run>, Failure> {
         Run::read(&mut *self.database.acquire().await?, id).await
-    }
-
-    /// The newest run of the task `task`.
-    pub async fn newest_run(&self, task: TaskId) -> Result<Option<Run>, Failure> {
-        Run::newest(&mut *self.database.acquire().await?, task).await
     }
 
     /// Stops `run`, when it waits or runs. It gives whether it did: the first end stays, and an ended run does not change. The
