@@ -1,5 +1,5 @@
-//! The one dense matrix product. `aula-voice-tts` calls it for every linear layer, convolution, and
-//! attention score, and the neural G2P calls this same function. Do not add a second product.
+//! The one dense matrix product, for each linear layer, convolution and attention score of the models. Do not add a second
+//! product.
 //!
 //! The portable form sums each K block from zero, then C = S0, then C = Sj + C. Multiply and add stay separate
 //! `f32` operations, so every target gives the same bits. The wide form ([`crate::cpu`]) has one rounding for a
@@ -87,12 +87,12 @@ impl GemmScratch<Global> {
 
 impl<A: Allocator + Clone> GemmScratch<A> {
     /// An empty work space. It does not allocate. [`GemmScratch::new_in`] gives it bytes.
-    pub fn empty(alloc: A) -> Self {
+    pub(crate) fn empty(alloc: A) -> Self {
         Self { acc: Vec::new_in(alloc.clone()), xa: Vec::new_in(alloc), strips: 1, block: 1 }
     }
 
     /// As [`GemmScratch::new`], with the memory of `alloc`.
-    pub fn new_in(columns: usize, block: usize, alloc: A) -> Self {
+    pub(crate) fn new_in(columns: usize, block: usize, alloc: A) -> Self {
         let strips = columns.div_ceil(STRIP).max(1);
         let block = block.max(1);
         // strip * row * half.

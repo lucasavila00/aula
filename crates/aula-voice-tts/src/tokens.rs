@@ -1,5 +1,5 @@
 //! The tokens of the model: Kokoro v1.0's token table, the token ids of phonemes, and what a sound
-//! is. The training data of aula-voice copies them, so a change here changes the training data.
+//! is. aula-voice has a copy of the table, so change the two together.
 
 /// Kokoro v1.0's token table: each phoneme and its token id. It is `model.vocab` of
 /// `tokenizer.json` of the ONNX export `onnx-community/Kokoro-82M-v1.0-ONNX-timestamped` at the

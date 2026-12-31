@@ -309,10 +309,10 @@ pub struct Model {
     plan: Plan,
     /// The window of the head, for its two transforms.
     window: Vec<f32>,
-    /// The inverse DFT as a matrix [2 × bins, FFT] (only in the parity build).
+    /// The inverse DFT as a matrix [2 × bins, FFT] (only in a test: `Model::set_parity`).
     basis: Option<Vec<f32>>,
     /// The forward DFT of the source's bins below INPUT_BAND_FROM, as the graph builds it: for each
-    /// such bin, its cos row, then its -sin row, in groups of ROWS rows: [group, FFT, ROWS] (both builds).
+    /// such bin, its cos row, then its -sin row, in groups of ROWS rows: [group, FFT, ROWS].
     forward: Vec<f32>,
     /// Start phase of harmonic k (index 0 unused), from hash32(SEED + k).
     seeded_phases: Vec<f32>,
@@ -535,7 +535,7 @@ fn time_noise(n: i64) -> f32 {
 }
 
 impl Model {
-    /// A model from checked weights, with the FFT (see [`Model::set_parity`]).
+    /// A model from checked weights, with the FFT.
     pub fn new(w: Weights) -> Model {
         let mut t = w.tensors;
         // The weights of the linear layers, packed for `gemm`.
@@ -958,7 +958,7 @@ impl Model {
                     if at < pad || at >= pad + samples { 0.0 } else { s.source_wave[at - pad] };
                 s.segment[n] = sample * w;
             }
-            // Float64 matmul as the graph (export.SourceGraph), in both builds: with the soft edge,
+            // Float64 matmul as the graph (export.SourceGraph): with the soft edge,
             // the weak bins near its end have a phase that an FFT in float32 moves too far.
             forward(&self.forward, &s.segment[..fft], &mut s.spectrum);
             for k in 0..bins {

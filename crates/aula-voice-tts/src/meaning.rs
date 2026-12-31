@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 use aula_kernels::layer_norm_eps;
-use aula_kernels::transformer::{StackWork, attend, empty, linear, take};
+use aula_kernels::transformer::{StackWork, attend, linear, take};
 use aula_kernels::{Arena, gelu};
 use unicode_general_category::{GeneralCategory as Category, get_general_category};
 use unicode_normalization::UnicodeNormalization;
@@ -84,33 +84,51 @@ fn post_norm_tensors(prefix: &str, add: &mut dyn FnMut(String, &[usize])) {
     layer("norm2", &[c], c);
 }
 
+/// The work space of the blocks.
+#[derive(Default)]
+struct BlockWork {
+    /// The rows that the buffers have the size for.
+    rows: usize,
+    stack: StackWork,
+    rotary: Vec<f32>,
+    h: Vec<f32>,
+    qkv: Vec<f32>,
+    inner: Vec<f32>,
+}
+
+impl BlockWork {
+    fn grow(&mut self, rows: usize) {
+        if rows > self.rows {
+            self.rows = rows.next_multiple_of(GROW);
+            // The widest product is that of the feed-forward part, which has a buffer of its own here.
+            let bytes = StackWork::bytes_for::<INNER, HEAD>(self.rows, FEEDFORWARD, 0);
+            let arena = Arena::with_bytes(bytes);
+            self.stack = StackWork::default();
+            self.stack.reserve::<INNER, HEAD>(self.rows, FEEDFORWARD, 0, &arena);
+        }
+    }
+}
+
 /// A transformer block of the form of BERT, in place: attention with no rotary places and a feed-forward part, each with
 /// its layer norm after it. x is [rows, INNER], and `w` are the tensors of [`post_norm_tensors`], each linear weight packed.
-fn post_norm_block(w: &[Vec<f32>], x: &mut [f32], rows: usize, s: &mut StackWork) {
+fn post_norm_block(w: &[Vec<f32>], x: &mut [f32], rows: usize, s: &mut BlockWork) {
     let x = &mut x[..rows * INNER];
-    let mut rotary = std::mem::replace(&mut s.rotary, empty());
-    let mut h = std::mem::replace(&mut s.h, empty());
-    let mut qkv = std::mem::replace(&mut s.qkv, empty());
-    let mut inner = std::mem::replace(&mut s.inner, empty());
     // The cosines 1 and the sines 0: no turn.
-    let (cos, sin) = take(&mut rotary, rows * HEAD).split_at_mut(rows * HEAD / 2);
+    let rotary = take(&mut s.rotary, rows * HEAD);
+    let (cos, sin) = rotary.split_at_mut(rows * HEAD / 2);
     cos.fill(1.0);
     sin.fill(0.0);
-    let hb = take(&mut h, rows * INNER);
-    let qb = take(&mut qkv, rows * 3 * INNER);
-    linear(x, rows, INNER, &w[0], Some(&w[1]), 3 * INNER, qb, false, &mut s.gemm);
-    attend::<INNER, HEAD>(qb, rows, &rotary, hb, s);
-    linear(hb, rows, INNER, &w[2], Some(&w[3]), INNER, x, true, &mut s.gemm);
+    let h = take(&mut s.h, rows * INNER);
+    let qkv = take(&mut s.qkv, rows * 3 * INNER);
+    linear(x, rows, INNER, &w[0], Some(&w[1]), 3 * INNER, qkv, false, &mut s.stack.gemm);
+    attend::<INNER, HEAD>(qkv, rows, rotary, h, &mut s.stack);
+    linear(h, rows, INNER, &w[2], Some(&w[3]), INNER, x, true, &mut s.stack.gemm);
     layer_norm_eps(x, rows, INNER, &w[4], &w[5], EPS);
-    let ib = take(&mut inner, rows * FEEDFORWARD);
-    linear(x, rows, INNER, &w[6], Some(&w[7]), FEEDFORWARD, ib, false, &mut s.gemm);
-    gelu(ib);
-    linear(ib, rows, FEEDFORWARD, &w[8], Some(&w[9]), INNER, x, true, &mut s.gemm);
+    let inner = take(&mut s.inner, rows * FEEDFORWARD);
+    linear(x, rows, INNER, &w[6], Some(&w[7]), FEEDFORWARD, inner, false, &mut s.stack.gemm);
+    gelu(inner);
+    linear(inner, rows, FEEDFORWARD, &w[8], Some(&w[9]), INNER, x, true, &mut s.stack.gemm);
     layer_norm_eps(x, rows, INNER, &w[10], &w[11], EPS);
-    s.rotary = rotary;
-    s.h = h;
-    s.qkv = qkv;
-    s.inner = inner;
 }
 
 /// The pieces of words that the model knows.
@@ -227,9 +245,7 @@ fn stands_alone(c: char) -> bool {
 /// The work space of a call. It grows to the longest sentence, then stays.
 #[derive(Default)]
 pub(crate) struct MeaningWork {
-    /// The pieces that `stack` has the size for.
-    rows: usize,
-    stack: StackWork,
+    blocks: BlockWork,
     pieces: Vec<usize>,
     /// The first piece of each word, and the end of the last one.
     edges: Vec<usize>,
@@ -239,18 +255,6 @@ pub(crate) struct MeaningWork {
     words: Vec<f32>,
     /// The states of each token [tokens, STATES].
     known: Vec<f32>,
-}
-
-impl MeaningWork {
-    fn grow(&mut self, rows: usize) {
-        if rows > self.rows {
-            self.rows = rows.next_multiple_of(GROW);
-            let bytes = StackWork::bytes_for::<INNER, HEAD>(self.rows, FEEDFORWARD, FEEDFORWARD);
-            let arena = Arena::with_bytes(bytes);
-            self.stack = StackWork::default();
-            self.stack.reserve::<INNER, HEAD>(self.rows, FEEDFORWARD, FEEDFORWARD, &arena);
-        }
-    }
 }
 
 /// Reads a sentence: the states of each of its tokens are in `s`. `text` has its words and its marks with a space between them, and
@@ -280,7 +284,7 @@ pub(crate) fn states(
             "the sentence has {rows} pieces of words for the language model of the voice; the limit is {PLACES}"
         )));
     }
-    s.grow(rows);
+    s.blocks.grow(rows);
     // The weight of the norm has a number for each one of a row.
     let width = w[2].len();
     let before = before(width);
@@ -300,13 +304,13 @@ pub(crate) fn states(
     } else {
         let table = take(&mut s.table, rows * width);
         read(table);
-        linear(table, rows, width, &w[4], Some(&w[5]), INNER, x, false, &mut s.stack.gemm);
+        linear(table, rows, width, &w[4], Some(&w[5]), INNER, x, false, &mut s.blocks.stack.gemm);
     }
     let means = take(&mut s.words, count * STATES);
     let (mean, scale) = (&w[after], &w[after + 1]);
     for b in 0..LAYERS {
         let t = &w[before + b * POST_NORM_TENSORS..][..POST_NORM_TENSORS];
-        post_norm_block(t, x, rows, &mut s.stack);
+        post_norm_block(t, x, rows, &mut s.blocks);
         let Some(side) = TAKEN.iter().position(|&layer| layer == b + 1) else { continue };
         for (word, row) in means.as_chunks_mut::<STATES>().0.iter_mut().enumerate() {
             let pieces = s.edges[word]..s.edges[word + 1];

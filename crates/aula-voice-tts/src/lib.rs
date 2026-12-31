@@ -1,26 +1,59 @@
-//! The narrator's inference engine: the narrator's model, from a weight file and tokens to audio
-//! and the duration of each token.
+//! # What it is
 //!
-//! aula must give the same bytes on every run, and the same durations and nearly the same
-//! audio in WebAssembly (a page) and in native code (the `aula` program). A general inference runtime does not
-//! promise that. So this engine is plain Rust with its own math, and it does no I/O. A call runs on one thread.
-//! `Engine::another` gives an engine for another thread, with the same weights in memory.
+//! A voice model: from phonemes to the samples of a sentence, with the length of each phoneme. It runs the models of
+//! [aula-voice](https://github.com/lucasavila00/aula-voice), as `piper` runs those of VITS.
 //!
-//! A model has two networks that start from noise (`src/flow.rs`): one gives the lengths of the tokens, and one the
-//! pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives
-//! the same bytes. A model can also sample the levels of the highs of its voiced frames (`high_levels` in the
-//! `student_config` of its config.json), and its sound then follows them. The highs of its voiced frames can have a
-//! sharp pulse in each period of the pitch (`pops`), as a real voice has.
+//! aula must give the same bytes on every run, and the same lengths and nearly the same audio in WebAssembly (a page) and in
+//! native code (the `aula` program). A general runtime does not promise that, so this engine is plain Rust with its own math.
 //!
-//! A model has its sample rate: 24 or 48 kHz (`src/rate.rs`). All the code is the same for the two.
+//! It is one crate because the page and the native programs speak with it. The page must not get the model that reads text, and
+//! the module that draws a video must not get the voice.
 //!
-//! A model can have a language model (`text_states`: `src/meaning.rs`). It reads the text of the sentence, and the two
-//! networks get what it knows of the word of each token (`Options::text`, `Options::words`). They then have a text part of
-//! their own (`reading_encoder`), and the sound part has another one.
+//! # What it refuses
 //!
-//! A model can have an equalizer (`eq` in the `student_config` of its config.json: `src/eq.rs`). `Engine::speak` applies
-//! its filters of the voiced frames, and `Engine::equalize` applies the others as the last step of a sentence. So each
-//! player and each stored speech of the voice has it.
+//! - **The sound of a word that the caller gives.** The model reads phonemes, so a list of words belongs to
+//!   `aula-narration`.
+//! - **The name of a voice.** A voice is the bytes of a weight file.
+//!
+//! Its API has no file, no clock and no thread: a call runs on the thread of the caller.
+//!
+//! # What it exports
+//!
+//! | Concept | Why it is here | The same in |
+//! | --- | --- | --- |
+//! | `Engine`: `new`, `another`, `rate`, `durations`, `speak`, `equalize` | The model of a voice and its work space. `another` has the same weights in memory, for another thread | `InferenceSession` of ONNX Runtime |
+//! | `tokens::Tokens` | The input of a call: the ids of some phonemes with the pads, and the place that each one came from | The tokenizer of Kokoro |
+//! | `Options`, `Speech`, `Error` | The words of the sentence and the given lengths; the samples and the lengths; what is wrong with an input or a file | |
+//! | `G2p`, `Engine::check_g2p` | Which phonemes the model learned. Those of another text model are an error | |
+//! | `Rate` | The sample rate of a model: 24 or 48 kHz | |
+//! | `tokens::is_sound`, `is_stress`, `is_nasal`, `MAX_CALL_PHONEMES` | What each phoneme is, and how many of them a call takes | |
+//! | `warp`, `WARP_RATE` | The place of each word in the sound of a voice that gives no lengths, from the sound of a voice of aula | `librosa.sequence.dtw` |
+//! | `weight_file` | The weight file of a release of aula-voice | |
+//! | `align_words`, `Phone`, `Span`, `tokens::spoken_words` | The words of a sentence in its sound | |
+//!
+//! With the feature `test-support`, `synthetic_weight_file` makes a small model with random weights, and `Engine::spectrum`
+//! gives the numbers before the last transform.
+//!
+//! ## The parts of a model
+//!
+//! | Part | What it does | Where |
+//! | --- | --- | --- |
+//! | The two networks | They start from noise. One gives the lengths of the tokens, and one the pitch, the voicing and the energy of the frames. The noise is a function of the tokens, so the same text always gives the same bytes | `src/flow.rs` |
+//! | The levels of the highs (`high_levels`), and the pulses (`pops`) | A model can sample how strong the highs of its voiced frames are, and can put a sharp pulse in each period of the pitch, as a real voice has | `src/model.rs` |
+//! | The language model (`text_states`) | A model can have one. It reads the text of the sentence, and the two networks get what it knows of the word of each token | `src/meaning.rs` |
+//! | The equalizer (`eq`) | A model can have one. `speak` applies its filters of the voiced frames, and `equalize` the others as the last step of a sentence | `src/eq.rs` |
+//!
+//! The names in parentheses are keys of the `student_config` of a model.
+//!
+//! # What it does not do
+//!
+//! | Work | Who does it |
+//! | --- | --- |
+//! | Turn a text into phonemes | `aula-voice-g2p` |
+//! | Cut the silence at the ends of a sentence | `aula-script` |
+//! | Read a sentence from a text to its speech, with the pauses and the time of each word | `aula-narration` |
+//! | Say which voices aula has, and where their files are | `aula-voices` |
+//! | The loops on the numbers, and the reader of safetensors | `aula-kernels` |
 
 mod align;
 mod config;

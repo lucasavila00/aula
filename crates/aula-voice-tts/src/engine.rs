@@ -1,17 +1,11 @@
-//! The public API: [`Engine::new`], [`Engine::speak`], [`Engine::equalize`] and [`Engine::durations`].
+//! The engine: a model, its work space and its checks.
 //!
-//! The engine has no fused multiply-add, no fast-math and no host math; its exp, erf, log, sin
-//! and cos are its own code. The order of operations of each value is that of ONNX Runtime 1.31.1
-//! (one thread, graph optimizations disabled), with fused kernels.
+//! It has no host math: its exp, erf, log, sin and cos are its own code. In the portable form of the kernels, the
+//! order of operations of each value is that of ONNX Runtime 1.31.1 (one thread, graph optimizations disabled).
 //!
-//! Two builds:
-//!
-//! - the default (`optimized`) does the inverse DFT of the inverse STFT with an FFT;
-//! - the parity build ([`Engine::set_parity`]) does it as the ONNX graph does: a matrix product.
-//!   Only the tests use it: its encoder gives the bytes of ONNX Runtime.
-//!
-//! Both give the same durations; the audio of the two builds is within 1e-5 of the peak (SNR above
-//! 100 dB) on the random weights of the tests.
+//! The inverse STFT has an FFT. The tests can choose the matrix product of the ONNX graph (`Engine::set_parity`). The
+//! lengths are then the same, and the audio is within 1e-5 of the peak (SNR above 100 dB) on the random weights of the
+//! tests.
 
 use std::sync::Arc;
 

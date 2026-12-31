@@ -2,7 +2,7 @@
 //! depthwise convolution over time and a feed-forward part in each block.
 //! Rows are time steps: x [rows, channels], row-major.
 //!
-//! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
+//! In the portable form, each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
 //! graph optimizations disabled): layer norm uses Welford's mean and M2 in float32, and the softmax
 //! uses MLAS's exp and its four lane sums.
 
@@ -244,16 +244,12 @@ fn softmax_wide(row: &mut [f32]) {
 }
 
 /// The work space of the transformer stacks. The buffers share one [`Arena`], sized in
-/// [`StackWork::reserve`]. A model with a block of another form uses the first four for it, and calls [`attend`] with the rest.
+/// [`StackWork::reserve`].
 pub struct StackWork {
-    /// The [`rotary_table`] of a head.
-    pub rotary: Vec<f32, Arena>,
-    /// The output of the attention [rows, channels].
-    pub h: Vec<f32, Arena>,
-    /// The q, k and v of all heads [rows, 3 * channels].
-    pub qkv: Vec<f32, Arena>,
-    /// The inside of the feed-forward part [rows, feedforward].
-    pub inner: Vec<f32, Arena>,
+    rotary: Vec<f32, Arena>,
+    h: Vec<f32, Arena>,
+    qkv: Vec<f32, Arena>,
+    inner: Vec<f32, Arena>,
     q: Vec<f32, Arena>,
     kt: Vec<f32, Arena>,
     v: Vec<f32, Arena>,
@@ -265,7 +261,7 @@ pub struct StackWork {
 }
 
 /// A buffer with no space, which does not allocate.
-pub fn empty() -> Vec<f32, Arena> {
+fn empty() -> Vec<f32, Arena> {
     Vec::new_in(Arena::default())
 }
 

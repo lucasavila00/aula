@@ -16,7 +16,7 @@
 //! - A mark at reference frame f gets the first target frame of the path at f.
 //!
 //! It is plain arithmetic in `f32` with musl's math (`libm`), so it gives the same result on each
-//! target. It runs once for each cue: it allocates its buffers for each call (ADR 01, rule 5).
+//! target. It runs once for each sentence: it allocates its buffers for each call (ADR 01, rule 5).
 
 use crate::Error;
 use crate::fft::Plan;

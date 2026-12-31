@@ -2,15 +2,14 @@
 //! and the other shared kernels live in `aula-kernels`.
 //! Rows are time steps: x [rows, channels], row-major.
 //!
-//! Each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
+//! In the portable form, each output value follows the order of operations of ONNX Runtime 1.31.1 (MLAS, one thread,
 //! graph optimizations disabled):
 //!
 //! - a matrix product sums each block of K from +0 in the order of k, and chains the block sums as
 //!   C = S0, then C = Sj + C; then it adds the bias, then the residual;
 //! - a convolution is a matrix product over its im2col columns (index ci * kernel + kx).
 //!
-//! The kernels keep this order. A full group is 4 rows and 8 columns. A short group computes
-//! only its real rows.
+//! A full group is 4 rows and 8 columns. A short group computes only its real rows.
 
 use std::alloc::Allocator;
 
