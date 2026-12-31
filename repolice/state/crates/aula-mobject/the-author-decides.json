@@ -1,63 +1,71 @@
 {
   "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
   "package": "fd45eeba177f009b99651c2b26d6a3a6a6d79b89",
-  "state": "accused",
+  "state": "broken",
   "places": [
     {
       "file": "src/tables.rs",
       "line": 83,
       "code": "                _ => cell[0],",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "An unknown or missing col_alignments letter falls through to cell_alignment and is silently replaced instead of raising an error."
+      "reason": "The Table grid path calls `grid` with the author's `colAlignments` without validation, so an unknown or missing letter falls through to `cellAlignment` and silently changes the author's alignment instead of raising an error.",
+      "true": true
     },
     {
       "file": "src/tables.rs",
       "line": 89,
       "code": "                _ => cell[1],",
       "rule": "Code that corrects, completes or changes what the author wrote, and does not say it.",
-      "reason": "An unknown or missing row_alignments letter falls through to cell_alignment and is silently replaced instead of raising an error."
+      "reason": "The Table grid path calls `grid` with the author's `rowAlignments` without validation, so an unknown or missing letter falls through to `cellAlignment` and silently changes the author's alignment instead of raising an error.",
+      "true": true
     },
     {
       "file": "src/mobject.rs",
       "line": 1711,
       "code": "            _ => Err(format!(\"{name}Alignments has an unknown character {:?}\", ch.to_string())),",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
-      "reason": "The error reports an unknown alignment character but does not list the valid row letters u, c, d or column letters l, c, r."
+      "reason": "The error reports only the unknown alignment character and does not give the valid row letters `u`, `c`, `d` or column letters `l`, `c`, `r` that the author can write; the engine wrapper adds no hint either.",
+      "true": true
     },
     {
       "file": "src/markup.rs",
       "line": 207,
       "code": "                _ => return Err(error(format!(\"unknown entity &{entity};\"), None)),",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
-      "reason": "The error has no hint and does not list the markup entities &lt;, &gt;, &amp;, &quot; and &apos; that the author can write."
+      "reason": "The error has no hint and does not list the markup entities `&lt;`, `&gt;`, `&amp;`, `&quot;` and `&apos;` that the author can write.",
+      "true": true
     },
     {
       "file": "src/markup.rs",
       "line": 223,
       "code": "        return Err(error(format!(\"<{}> is not closed\", unclosed.tag), None));",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
-      "reason": "The error says a tag is not closed but gives no hint with the closing form </tag> the author can write."
+      "reason": "The error reports the unclosed tag but gives no hint with the closing form `</tag>` that the author can write.",
+      "true": true
     },
     {
       "file": "src/svg.rs",
       "line": 114,
       "code": "                _ => return Err(format!(\"expected a command at byte {}\", r.i)),",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
-      "reason": "The error says a command is expected but does not list the SVG path command letters the author can write."
+      "reason": "SVG path data is not given by the author: `svg_path` is called only for the built-in Manim logo paths and for TeX glyph paths, while the author's SVG API is `m.Image`. The missing SVG command list therefore does not hide forms that the author can write.",
+      "true": false
     },
     {
       "file": "src/svg.rs",
       "line": 195,
       "code": "            _ => return Err(format!(\"the command {:?} is not supported\", c as char)),",
       "rule": "An error that does not say what is not clear, or does not give the forms that the author can write.",
-      "reason": "The error rejects an unsupported command but does not list the supported forms M L H V C S Q T Z."
+      "reason": "SVG path data is not given by the author: `svg_path` is called only for the built-in Manim logo paths and for TeX glyph paths, while the author's SVG API is `m.Image`. The missing supported-command list therefore does not hide forms that the author can write.",
+      "true": false
     },
     {
       "file": "src/fonts.rs",
       "line": 581,
       "code": "            .find(|f| f.gives(weight, italic) && f.italic == italic)",
       "rule": "A choice between two meanings that the author sees only as a warning or a note, or does not see.",
-      "reason": "When a project family has both a static italic file and an upright variable file with an italic axis for the same weight, this silently picks the static italic file instead of reporting that two faces give the italic the author asked for."
+      "reason": "A family with both a static italic face and an upright variable face with an italic axis for the same weight passes `set_fonts` with no problem because the duplicate check compares only `f.italic`, and `choose` silently picks the static italic file. The author sees no warning or note of that choice.",
+      "true": true
     }
   ]
 }
