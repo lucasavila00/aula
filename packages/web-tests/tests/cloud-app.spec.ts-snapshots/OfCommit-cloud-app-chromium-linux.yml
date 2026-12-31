@@ -2,7 +2,7 @@
   - heading "Changes from version 1 3a5f0c1" [level=2]:
     - text: Changes from version 1
     - link "3a5f0c1":
-      - /url: /acme/projects/demo-videos/commit/3a5f0c1e9b7d2468ace13579bdf02468ace13579
+      - /url: /acme/projects/demo-videos/commits/main/3a5f0c1e9b7d2468ace13579bdf02468ace13579
   - paragraph: 1 video added, 1 removed, 1 changed, 2 unchanged.
   - region "Added":
     - heading "Added" [level=3]
