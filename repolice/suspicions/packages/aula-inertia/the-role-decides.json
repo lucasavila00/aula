@@ -1,0 +1,20 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "4bbac02c3d00a34190fdb9aa88cec3e40cb81d66",
+  "places": [
+    {
+      "file": "src/react.tsx",
+      "line": 44,
+      "code": "  visitQuery(url: string, names: readonly string[], options: VisitOptions): void;",
+      "rule": "A thing that `## What it refuses` names, and that the package has.",
+      "reason": "The README refuses a rule that only one product needs, yet the exported Inertia interface has visitQuery, which merges only the named query values from a server answer into the current URL and cancels a background reload of the old query. Only aula-cloud's list state uses this rule, and no generic web framework has it."
+    },
+    {
+      "file": "src/react.tsx",
+      "line": 63,
+      "code": "export type InertiaRouter = Pick<Router, \"visit\" | \"post\" | \"replace\" | \"push\" | \"cancelAll\">;",
+      "rule": "An export that only tests use. An export behind a feature or an entry for tests, such as `test-support` or `./test`, does not break the rule.",
+      "reason": "Only the package's own test imports InertiaRouter, to type a fake router; no other package imports it, and it is given on the main ./react entry rather than an entry for tests."
+    }
+  ]
+}

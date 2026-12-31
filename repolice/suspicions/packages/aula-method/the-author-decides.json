@@ -1,0 +1,27 @@
+{
+  "rule": "5b1dc57927fa698f80ec3abdf9b57c852c9196f5",
+  "package": "3be0d995fc08facf7377f7eaa2a0e333c35b25cd",
+  "places": [
+    {
+      "file": "src/rules/method.ts",
+      "line": 17,
+      "code": "  return !/\\s/.test(source) && !source.includes(\"://\") && /[/.]/.test(source);",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It uses a pattern over spaces, `://` and `/` or `.` to decide whether an author-written source is a project path or free text/URL, silently choosing an interpretation instead of asking the author."
+    },
+    {
+      "file": "src/rules/project.ts",
+      "line": 72,
+      "code": "          const better = STYLES[style].of(wordsOf(stem));",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It splits the author's file name into guessed words by a case-transition pattern and builds a replacement name, inferring the author's intended words from the pattern instead of asking for the name explicitly."
+    },
+    {
+      "file": "src/rules/light.ts",
+      "line": 46,
+      "code": "            if (!unlit || wordsOf(content).length < 4 || !spoken.includes(wordsOf(content))) continue;",
+      "rule": "Code that uses a list of names, a score or a pattern to find out what the author meant.",
+      "reason": "It normalizes the on-screen text and matches its words inside the narration with a pattern to infer whether the narrator says that text, guessing the correspondence between the author's written text and spoken words."
+    }
+  ]
+}

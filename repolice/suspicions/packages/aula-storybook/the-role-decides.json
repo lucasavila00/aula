@@ -1,0 +1,83 @@
+{
+  "rule": "ad2186aa32348028f79229a0c1ce1e9295956b1d",
+  "package": "445d159811453561c5ef889a91e92b3d0018be46",
+  "places": [
+    {
+      "file": "package.json",
+      "line": 7,
+      "code": "    \"./cloud/fixtures\": \"./src/cloud/fixtures.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 8,
+      "code": "    \"./cloud/changes\": \"./src/cloud/changes.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 9,
+      "code": "    \"./cloud/plain\": \"./src/cloud/plain.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 10,
+      "code": "    \"./happy-path/data\": \"./src/happy-path/data.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 11,
+      "code": "    \"./happy-path/activity\": \"./src/happy-path/activity.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 12,
+      "code": "    \"./happy-path/narration\": \"./src/happy-path/narration.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 13,
+      "code": "    \"./happy-path/people\": \"./src/happy-path/people.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 14,
+      "code": "    \"./happy-path/org-settings\": \"./src/happy-path/org-settings.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 15,
+      "code": "    \"./happy-path/roles\": \"./src/happy-path/roles.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 16,
+      "code": "    \"./happy-path/lists\": \"./src/happy-path/lists.ts\",",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    },
+    {
+      "file": "package.json",
+      "line": 17,
+      "code": "    \"./happy-path/cards\": \"./src/happy-path/cards.ts\"",
+      "rule": "An export that only tests use.",
+      "reason": "This export entry is imported from outside the package only by the tests of web-tests, not by any shipped package; the stories inside the package import the file by a relative path. It is not an entry for tests such as ./test."
+    }
+  ]
+}
