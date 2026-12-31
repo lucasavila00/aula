@@ -157,8 +157,8 @@ impl Checking {
             let ahead = Ahead { videos: to, progress: &progress };
             let checked = self.project(selected, &scope, command.json, Some(ahead)).await;
             let checked = checked.map_err(refused)?;
-            self.say(&checked.end.lines).await?;
-            if !checked.end.ok {
+            self.say(checked.end.lines()).await?;
+            if !checked.end.ok() {
                 return Err(NotSaved::Wrong(checked));
             }
             Ok(checked)

@@ -4,8 +4,8 @@
 mod common;
 
 use aula_spoken::Language;
-use aula_spoken::ipa::{is_mark, symbols};
-use aula_voice_g2p::neural::{Doubt, NeuralG2p, clean, inputs};
+use aula_voice_g2p::ipa::symbols;
+use aula_voice_g2p::neural::{Doubt, NeuralG2p, Reading, clean, inputs};
 
 /// A filter that knows every word.
 const ALL: [u8; 8] = [0xff; 8];
@@ -26,6 +26,21 @@ fn each_mark_has_one_form() {
         ("a soft\u{ad}hyphen", "a softhyphen"),
     ] {
         assert_eq!(clean(text), want);
+    }
+}
+
+/// The model would give a sound for a text with no letter and no digit.
+#[test]
+fn a_text_with_only_marks_has_no_sound() {
+    for (language, text, marks) in [
+        (Language::English, "- “…” 🙂", " “…” "),
+        (Language::Portuguese, "¿- ?!", " ?!"),
+        (Language::Spanish, "¿- ?!", "¿ ?!"),
+        (Language::Spanish, " ", ""),
+    ] {
+        let reading = letters(language, "{}", &ALL).read(text).unwrap();
+        let words = vec![0; marks.chars().count()];
+        assert_eq!(reading, Reading { phonemes: marks.into(), words, ..Reading::default() });
     }
 }
 
@@ -276,8 +291,9 @@ fn the_symbols_of_the_g2p_give_themselves() {
     ] {
         for row in rows.lines() {
             let phonemes = row.split('\t').nth(1).unwrap();
-            let words = phonemes.split(|c| is_mark(language, c)).filter(|word| !word.is_empty());
-            for word in words {
+            // A stress mark and the tilde of a nasal vowel are no letters.
+            let mark = |c: char| !c.is_alphabetic() && !"ˈˌ\u{303}".contains(c);
+            for word in phonemes.split(mark).filter(|word| !word.is_empty()) {
                 assert_eq!(symbols(language, word).as_deref(), Ok(word), "{row}");
             }
         }

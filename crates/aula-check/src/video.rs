@@ -6,12 +6,14 @@ use aula_contract::NarrationLanguage;
 use aula_diagnostic::Diagnostic;
 use aula_narration::chapters::{ChaptersToCheck, CheckedChapters, DrawKeeps};
 use aula_script::narration::Kind;
+use aula_timing::ChapterText;
 
 use crate::model::{video_check, video_findings};
+use crate::run::has_error;
 use crate::steps::LoadedVideo;
-use crate::targets::{RunPlan, paragraph_cue, unique};
+use crate::targets::{RunPlan, RunTarget, paragraph_cue, unique};
 use crate::types::{
-    ChapterBytes, ChapterDrawn, ChapterFindings, CheckOptions, CheckTarget, CheckedChapter,
+    ChapterBytes, ChapterDrawn, ChapterFindings, ChapterPart, CheckOptions, CheckedChapter,
     CheckedVideo, SnapshotBytes, SnapshotChapter, SnapshotVideo,
 };
 
@@ -20,6 +22,23 @@ pub type Drawing = (ChapterDrawn, Vec<Vec<u8>>);
 
 /// The model of a video, and what its snapshot has: none after an error, and for a check that keeps only the timeline.
 pub type Made = (CheckedVideo, Option<(SnapshotVideo, SnapshotBytes)>);
+
+/// The part of the chapter `number` that `targets` name: none when one of them is the whole chapter, or when the chapter did not
+/// load. `text` and `name` are those of the chapter.
+fn part_of(
+    targets: &[RunTarget],
+    number: u32,
+    text: Option<&ChapterText>,
+    name: &str,
+) -> Result<Option<ChapterPart>, Diagnostic> {
+    let Some(text) = text else { return Ok(None) };
+    let own: Vec<_> = targets.iter().filter(|one| one.chapter == number).collect();
+    let lines = own.iter().filter_map(|one| one.line);
+    let paragraphs = lines.clone().map(|line| paragraph_cue(text, name, line));
+    let paragraphs = paragraphs.collect::<Result<_, _>>()?;
+    let first = lines.min().filter(|_| own.iter().all(|one| one.line.is_some()));
+    Ok(first.map(|line| ChapterPart { line, paragraphs }))
+}
 
 /// A video to check.
 #[derive(Clone, Debug)]
@@ -36,8 +55,6 @@ pub struct VideoToCheck {
     pub parts: Vec<Diagnostic>,
     /// What each drawing gives.
     pub keeps: DrawKeeps,
-    /// Makes each warning an error.
-    pub warnings_are_errors: bool,
     /// Makes each open move an error: false for `aula timeline`, the tool to write them.
     pub open_moves_are_errors: bool,
 }
@@ -66,13 +83,16 @@ impl VideoToCheck {
         }
     }
 
-    /// The model of the video. `drawn` has the drawing of each chapter of `passes().draws`, or is empty after an error.
+    /// The model of the video. `drawn` has the drawing of each chapter that has one, by its index.
     ///
     /// # Errors
     ///
     /// The line of a target is in no paragraph, or the text of a chapter is not one.
-    pub fn model(self, checked: CheckedChapters, drawn: Vec<Drawing>) -> Result<Made, Diagnostic> {
-        let mut drawn: HashMap<u32, Drawing> = self.draws().into_iter().zip(drawn).collect();
+    pub fn model(
+        self,
+        checked: CheckedChapters,
+        mut drawn: HashMap<u32, Drawing>,
+    ) -> Result<Made, Diagnostic> {
         let CheckedChapters { chapters: passes, script, .. } = checked;
         let mut findings = HashMap::new();
         for one in passes {
@@ -95,30 +115,22 @@ impl VideoToCheck {
         };
         let (title_card, _, title_timeline, _) = run_of(0);
         let indexes = unique(plan.targets.iter().map(|one| one.chapter).filter(|&i| i > 0));
-        let chapters: Vec<_> = indexes
-            .iter()
-            .map(|&index| {
-                let (findings, text, timeline, pace) = run_of(index);
-                let of = |all: &[String]| all.get(index as usize).cloned().unwrap_or_default();
-                let (name, ambient_motion) = (of(&loaded.names), of(&loaded.ambient_motions));
-                CheckedChapter { name, text, ambient_motion, findings, timeline, pace }
-            })
-            .collect();
-        let mut targets = Vec::new();
-        for target in &plan.targets {
-            let Some(chapter) = indexes.iter().position(|&one| one == target.chapter) else {
-                continue;
-            };
-            let text = chapters.get(chapter).and_then(|one| one.text.as_ref());
-            let line = target.line.filter(|_| text.is_some());
-            let cue = match (line, text) {
-                (Some(line), Some(text)) => {
-                    let name = loaded.names.get(target.chapter as usize);
-                    Some(paragraph_cue(text, name.map_or("", String::as_str), line)?)
-                }
-                _ => None,
-            };
-            targets.push(CheckTarget { chapter: chapter as u32, line, cue });
+        let mut chapters = Vec::with_capacity(indexes.len());
+        for &number in &indexes {
+            let (findings, text, timeline, pace) = run_of(number);
+            let of = |all: &[String]| all.get(number as usize).cloned().unwrap_or_default();
+            let (name, ambient_motion) = (of(&loaded.names), of(&loaded.ambient_motions));
+            let part = part_of(&plan.targets, number, text.as_ref(), &name)?;
+            chapters.push(CheckedChapter {
+                number,
+                name,
+                text,
+                ambient_motion,
+                findings,
+                timeline,
+                pace,
+                part,
+            });
         }
         let mut drawn: Vec<_> = chapters
             .iter()
@@ -138,17 +150,15 @@ impl VideoToCheck {
                 findings,
                 title_card,
                 title_timeline,
-                targets,
                 script: script.cues.clone(),
                 scope: plan.chapters,
                 unclear: script.unclear,
-                warnings_are_errors: self.warnings_are_errors,
                 open_moves_are_errors: self.open_moves_are_errors,
             },
         );
         let title = bytes.remove(&0).and_then(|own| own.into_iter().next());
         let Some(title_card) =
-            title.filter(|_| model.errors == 0 && matches!(self.keeps, DrawKeeps::Files))
+            title.filter(|_| !has_error(&model) && matches!(self.keeps, DrawKeeps::Files))
         else {
             return Ok((model, None));
         };

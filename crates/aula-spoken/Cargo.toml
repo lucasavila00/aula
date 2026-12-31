@@ -1,6 +1,6 @@
 [package]
 name = "aula-spoken"
-description = "The text as a person says it: numbers, amounts, dates and symbols as words, for each language, and the standard IPA as the symbols of the voices of aula."
+description = "The text as a person says it: numbers, amounts, dates and symbols as words, for each language."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

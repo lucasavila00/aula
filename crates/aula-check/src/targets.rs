@@ -4,7 +4,7 @@ use aula_diagnostic::Diagnostic;
 use aula_timing::ChapterText;
 
 /// One target of `check` and `timeline`: a chapter (0 is the title card), and the line of a paragraph in it.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RunTarget {
     /// The index of the chapter.
     pub chapter: u32,
@@ -15,7 +15,7 @@ pub struct RunTarget {
 /// The targets of a command.
 #[derive(Clone, Debug)]
 pub struct RunPlan {
-    /// Each target.
+    /// Each target, one time.
     pub targets: Vec<RunTarget>,
     /// The chapters that they need: every chapter when none.
     pub chapters: Option<Vec<u32>>,
@@ -79,8 +79,8 @@ pub fn run_targets(count: u32, given: &[String]) -> Result<RunPlan, Diagnostic> 
     plan_of(count, given.iter())
 }
 
-/// The numbers of `all`, each one time, at its first place.
-pub(crate) fn unique(all: impl Iterator<Item = u32>) -> Vec<u32> {
+/// The values of `all`, each one time, at its first place.
+pub(crate) fn unique<T: PartialEq>(all: impl Iterator<Item = T>) -> Vec<T> {
     let mut out = Vec::new();
     for one in all {
         if !out.contains(&one) {
@@ -98,6 +98,7 @@ fn plan_of<'a>(count: u32, given: impl Iterator<Item = &'a String>) -> Result<Ru
         let chapter = chapter_index(count, chapter)?;
         targets.push(RunTarget { chapter, line });
     }
+    let targets = unique(targets.into_iter());
     let chapters = unique(targets.iter().map(|one| one.chapter));
     Ok(RunPlan { targets, chapters: Some(chapters) })
 }

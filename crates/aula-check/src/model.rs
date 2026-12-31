@@ -1,9 +1,9 @@
 //! The model of a check. The caller runs the chapters (the order pass, the clock and the timed runs) and gives what each pass
-//! gives ([`ChapterFindings`]). This module joins them, counts them and the open moves, and writes the finding that no pass
-//! makes (`show-open-move`).
+//! gives ([`ChapterFindings`]). This module joins them, keeps each finding one time and only what the command asked for, and
+//! writes the finding that no pass makes (`show-open-move`). It counts nothing: `run` counts what the command shows.
 
 use aula_contract::ItemKind;
-use aula_diagnostic::{Diagnostic, Location, Severity};
+use aula_diagnostic::{Diagnostic, Location};
 use aula_narration::chapters::CheckedPasses;
 use aula_narration::script::{Cue, Script};
 use aula_narration::unclear::UnclearWord;
@@ -13,6 +13,7 @@ use aula_timing::text::Move;
 use aula_timing::timeline::{self, ChapterTimeline, Timed};
 
 use crate::items::{self, TimelineEntry};
+use crate::targets::unique;
 use crate::types::{
     ChapterCheck, ChapterFindings, CheckOptions, CheckedChapter, CheckedItem, CheckedVideo, Pace,
     VideoLength, WordNote,
@@ -73,42 +74,6 @@ fn chapter_findings(c: &CheckedChapter, open_moves_are_errors: bool) -> Vec<Diag
     out
 }
 
-/// The number of open moves of chapters with these texts.
-fn open_count<'a>(texts: impl Iterator<Item = &'a ChapterText>) -> u32 {
-    texts.map(|text| open_moves(text).count() as u32).sum()
-}
-
-/// The errors and the warnings of `list`.
-pub(crate) fn count(list: &[Diagnostic]) -> (u32, u32) {
-    let errors = list.iter().filter(|d| d.is_error()).count() as u32;
-    (errors, list.len() as u32 - errors)
-}
-
-/// What `order_check` gives.
-pub(crate) struct OrderChecked {
-    pub(crate) findings: Vec<Diagnostic>,
-    pub(crate) errors: u32,
-    pub(crate) warnings: u32,
-    pub(crate) open_moves: u32,
-}
-
-/// The findings of a check with no model (`aula preview`, whose drawing of a chapter is its `timing`) and their counts:
-/// `video`, the title card, then each chapter of `chapters`, each joined as `video_check` joins it.
-pub(crate) fn order_check(
-    video: Vec<Diagnostic>,
-    title_card: ChapterFindings,
-    chapters: &[(ChapterFindings, Option<ChapterText>)],
-) -> OrderChecked {
-    let mut findings = video;
-    findings.extend(joined(&title_card));
-    for (one, _) in chapters {
-        findings.extend(joined(one));
-    }
-    let (errors, warnings) = count(&findings);
-    let open_moves = open_count(chapters.iter().filter_map(|(_, text)| text.as_ref()));
-    OrderChecked { findings, errors, warnings, open_moves }
-}
-
 /// The index of the item of `items` that owns a finding at `at`: the last item of its file whose
 /// line is at or before its line. A move function is below its `show` line and before the next
 /// item, so a finding inside it goes to its move.
@@ -155,21 +120,6 @@ fn checked_item(item: &TimelineEntry) -> CheckedItem {
         findings: vec![],
         unclear: vec![],
     }
-}
-
-/// The items of paragraph `cue` (1 is the first) of `items`: from its paragraph item to the next.
-fn paragraph_items(items: &[CheckedItem], cue: u32) -> Vec<CheckedItem> {
-    let mut k = 0;
-    items
-        .iter()
-        .filter(|item| {
-            if matches!(item.kind, ItemKind::Paragraph) {
-                k += 1;
-            }
-            k == cue
-        })
-        .cloned()
-        .collect()
 }
 
 /// The length of a drawn chapter in seconds, on the frame grid of the video.
@@ -255,36 +205,67 @@ pub fn word_notes(
     notes.0.into_iter().map(|(_, n)| n).collect()
 }
 
-/// `d` as an error.
-pub(crate) fn as_error(mut d: Diagnostic) -> Diagnostic {
-    d.severity = Severity::Error;
-    d
+/// The findings `own` of a video and those of each of its chapters, each one time. One that more than one chapter has, such as
+/// the error of a file that they import, is of the video.
+fn each_once(
+    own: Vec<Diagnostic>,
+    chapters: Vec<Vec<Diagnostic>>,
+) -> (Vec<Diagnostic>, Vec<Vec<Diagnostic>>) {
+    // The number of the chapter is not a part of what is wrong. With no place, it can be another thing in each chapter.
+    let same = |a: &Diagnostic, b: &Diagnostic| {
+        a.location.is_some()
+            && a.location == b.location
+            && Diagnostic { chapter: b.chapter, ..a.clone() } == *b
+    };
+    let has = |list: &[Diagnostic], d: &Diagnostic| list.iter().any(|one| same(one, d));
+    let of_video = |at: usize, d: &Diagnostic| {
+        let mut others = chapters.iter().enumerate().filter(|(other, _)| *other != at);
+        has(&own, d) || others.any(|(_, list)| has(list, d))
+    };
+    let mut shared = own.clone();
+    let mut rest = Vec::with_capacity(chapters.len());
+    for (at, list) in chapters.iter().enumerate() {
+        let (of_all, of_one): (Vec<_>, Vec<_>) =
+            list.iter().cloned().partition(|d| of_video(at, d));
+        for d in of_all {
+            if !has(&shared, &d) {
+                shared.push(Diagnostic { chapter: None, ..d });
+            }
+        }
+        rest.push(unique(of_one.into_iter()));
+    }
+    (unique(shared.into_iter()), rest)
 }
 
-/// The model of a check of `chapters` of the video `o`.
+/// The number of the paragraph (1 is the first) of each of `items`.
+fn paragraphs_of(items: &[TimelineEntry]) -> Vec<u32> {
+    let next = |at: &mut u32, item: &TimelineEntry| {
+        *at += u32::from(matches!(item.kind, ItemKind::Paragraph));
+        Some(*at)
+    };
+    items.iter().scan(0, next).collect()
+}
+
+/// The model of a check of `chapters` of the video `o`. A chapter with a `part` has the items of those paragraphs. Its errors
+/// are all there, because one of them can stop the time of the whole chapter. The warnings and the notes of its other
+/// paragraphs are not.
 pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVideo {
     let notes = word_notes(&o.script, o.scope.as_deref(), &o.unclear);
     let mut own = o.findings.clone();
     own.extend(joined(&o.title_card));
-    let (mut errors, mut warnings) = count(&own);
+    let found = chapters.iter().map(|c| chapter_findings(c, o.open_moves_are_errors)).collect();
+    let (own, found) = each_once(own, found);
     let whole = whole_video(&chapters, &o);
     let mut video = CheckedVideo {
-        local_id: o.local_id.clone(),
         title: o.title.clone(),
-        errors: 0,
-        warnings: 0,
-        open_moves: open_count(chapters.iter().filter_map(|c| c.text.as_ref())),
-        findings: own,
-        notes: vec![],
-        chapters: vec![],
-        video: None,
         length: whole
             .as_ref()
             .map(|v| VideoLength { seconds: v.end.seconds, title_card: v.chapters[0].end.seconds }),
+        ..CheckedVideo::of_findings(o.local_id.clone(), own)
     };
-    // Each chapter of the targets once, with the timeline items its findings and notes go to.
+    // Each chapter, with the timeline items its findings and notes go to.
     let mut built: Vec<(ChapterCheck, Vec<TimelineEntry>, Option<Location>)> = vec![];
-    for (i, c) in chapters.iter().enumerate() {
+    for (i, (c, findings)) in chapters.iter().zip(found).enumerate() {
         let items = c.text.as_ref().map_or(vec![], |text| {
             let drawn = c.timeline.as_ref();
             let starts = drawn.map_or(&[][..], |d| &d.moves);
@@ -292,6 +273,7 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
         });
         let text = c.text.as_ref();
         let mut chapter = ChapterCheck {
+            number: c.number,
             name: c.name.clone(),
             heading: text.map_or(String::new(), |t| t.heading.clone()),
             file: text.and_then(|t| t.place.as_ref()).map_or(String::new(), |p| p.file.clone()),
@@ -302,17 +284,18 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             findings: vec![],
             notes: vec![],
             items: items.iter().map(checked_item).collect(),
-            pace: c.pace.as_ref().map(Pace::from),
-            line: None,
+            pace: c.pace.as_ref().filter(|_| c.part.is_none()).map(Pace::from),
+            line: c.part.as_ref().map(|part| part.line),
         };
-        let findings = chapter_findings(c, o.open_moves_are_errors);
-        let (e, w) = count(&findings);
-        errors += e;
-        warnings += w;
+        let paragraphs = paragraphs_of(&items);
+        let asked = |at: usize| {
+            c.part.as_ref().is_none_or(|part| part.paragraphs.contains(&paragraphs[at]))
+        };
         for d in findings {
             match item_at(&items, d.location.as_ref()) {
-                Some(at) => chapter.items[at].findings.push(d),
-                None => chapter.findings.push(d),
+                Some(at) if asked(at) => chapter.items[at].findings.push(d),
+                Some(_) if !d.is_error() => {}
+                _ => chapter.findings.push(d),
             }
         }
         built.push((chapter, items, text.and_then(|t| t.place.clone())));
@@ -335,63 +318,16 @@ pub fn video_check(chapters: Vec<CheckedChapter>, o: CheckOptions) -> CheckedVid
             None => video.notes.push(note),
         }
     }
-    let mut paces: Vec<aula_timing::Pace> = vec![];
-    for target in &o.targets {
-        let Some((chapter, _, _)) = built.get(target.chapter as usize) else { continue };
-        let of = &chapters[target.chapter as usize];
-        match (target.line, target.cue, &of.text) {
-            (Some(line), Some(cue), Some(_)) => video.chapters.push(ChapterCheck {
-                items: paragraph_items(&chapter.items, cue),
-                pace: None,
-                line: Some(line),
-                ..chapter.clone()
-            }),
-            _ => {
-                video.chapters.push(chapter.clone());
-                paces.extend(of.pace.clone());
-            }
+    for ((mut chapter, items, _), c) in built.into_iter().zip(&chapters) {
+        if let Some(part) = &c.part {
+            let items = chapter.items.into_iter().zip(paragraphs_of(&items));
+            let asked = items.filter(|(_, paragraph)| part.paragraphs.contains(paragraph));
+            chapter.items = asked.map(|(item, _)| item).collect();
         }
+        video.chapters.push(chapter);
     }
+    let whole = chapters.iter().filter(|c| c.part.is_none());
+    let paces: Vec<_> = whole.filter_map(|c| c.pace.clone()).collect();
     video.video = (!paces.is_empty()).then(|| Pace::from(&aula_timing::Pace::video(&paces)));
-    video.errors = errors;
-    video.warnings = warnings;
-    if o.warnings_are_errors {
-        video.errors += video.warnings;
-        video.warnings = 0;
-        video.findings = video.findings.into_iter().map(as_error).collect();
-        for chapter in &mut video.chapters {
-            chapter.findings =
-                std::mem::take(&mut chapter.findings).into_iter().map(as_error).collect();
-            for item in &mut chapter.items {
-                item.findings =
-                    std::mem::take(&mut item.findings).into_iter().map(as_error).collect();
-            }
-        }
-    }
     video
-}
-
-/// The findings of the model as one list, in the order of the timeline: the video's, then for
-/// each chapter its own and those of its items.
-pub(crate) fn findings(v: &CheckedVideo) -> Vec<Diagnostic> {
-    let mut out = v.findings.clone();
-    for c in &v.chapters {
-        out.extend(c.findings.iter().cloned());
-        for item in &c.items {
-            out.extend(item.findings.iter().cloned());
-        }
-    }
-    out
-}
-
-/// The notes of the model as one list, in the order of the timeline.
-pub(crate) fn notes(v: &CheckedVideo) -> Vec<&WordNote> {
-    let mut out: Vec<&WordNote> = v.notes.iter().collect();
-    for c in &v.chapters {
-        out.extend(&c.notes);
-        for item in &c.items {
-            out.extend(&item.unclear);
-        }
-    }
-    out
 }

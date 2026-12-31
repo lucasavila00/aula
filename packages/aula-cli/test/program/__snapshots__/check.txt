@@ -96,5 +96,5 @@ open/move.ts
        fix: give the show its move, show`note``25%`((s) => { … }), or make it a hold, show`note``25%`(() => {})
 open: 1 error, 0 warnings, 0 notes
 findings: 12 videos, 26 errors, 4 warnings, 5 notes
-next: fix the first error of each file, then run aula check --video errors
+next: fix the first error of each file, then run aula check
 exit 1

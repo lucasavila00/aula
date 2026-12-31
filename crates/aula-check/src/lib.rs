@@ -9,11 +9,10 @@
 //! | `project` | The facts of a project for the rules of a theme |
 //! | `video` | The check of one video |
 //! | `types` | What a check takes and gives |
-//! | `model` | The model: each finding on its item, on its chapter or on the video, and the counts |
+//! | `model` | The model: each finding one time, on its item, on its chapter or on the video |
 //! | `items` | The items of a chapter, with their times |
-//! | `text` | The lines of `aula check` and the view of `aula timeline` |
-//! | `run` | The end of a check of videos, and the JSON of the commands |
-//! | `preview` | The last lines of `aula preview`, which have the same counts |
+//! | `text` | The text of a note, and the view of `aula timeline` |
+//! | `run` | The report of a command: its text, its counts, its JSON, its `next:` line and its exit code, all from one list |
 //! | `sheets` | The contact sheets of `aula preview` |
 //! | `numbers` | A length of time as the commands print it |
 //! | `snapshot` | The snapshot of a build: the hashes of what each chapter shows and says |
@@ -26,7 +25,6 @@
 mod items;
 pub mod model;
 pub mod numbers;
-pub mod preview;
 pub mod project;
 pub mod project_rules;
 pub mod run;

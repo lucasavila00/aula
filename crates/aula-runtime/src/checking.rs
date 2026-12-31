@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex};
 use aula_check::project::project_facts;
 use aula_check::project_rules::paths::{relative, resolve};
 use aula_check::project_rules::project::RunVideo;
-use aula_check::run::{end, findings_json, timeline_end};
+use aula_check::run::{CheckEnd, Report};
 use aula_check::snapshot::snapshot_video;
 use aula_check::steps::{
     CardStep, DrawingAnswer, ListedVideo, LoadStep, LoadedVideo, ProjectStep, RuleFindings,
@@ -31,12 +31,11 @@ use aula_check::steps::{
 use aula_check::targets::{RunPlan, run_targets};
 use aula_check::text::words_text;
 use aula_check::types::{
-    ChapterDrawn, CheckEnd, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter,
-    SnapshotMusic, VideoOutcome,
+    ChapterDrawn, CheckRun, CheckedVideo, ClipHash, ExampleCard, SnapshotChapter, SnapshotMusic,
 };
 use aula_check::video::{Drawing, Made, VideoToCheck};
-use aula_contract::{Finding, SiteSettings, SnapshotVideo};
-use aula_diagnostic::{Diagnostic, Severity, report};
+use aula_contract::{SiteSettings, SnapshotVideo};
+use aula_diagnostic::{Diagnostic, report};
 use aula_narration::chapters::DrawKeeps;
 use aula_narration::script::{Cue, Script, VideoText};
 use aula_timing::timeline::Clip;
@@ -149,8 +148,8 @@ struct Written {
 /// What the check of a project gives.
 struct ProjectChecked {
     end: CheckEnd,
-    /// The findings of the types, those of the videos in their order, then those of the project.
-    findings: Vec<(Severity, Finding)>,
+    /// What `end` shows.
+    report: Report,
     selected: Selected,
     /// The videos, for a build whose check found no error.
     videos: Vec<Arc<Written>>,
@@ -179,40 +178,6 @@ fn base_name(folder: &str) -> &str {
     folder.rsplit('/').next().unwrap_or(folder)
 }
 
-/// `problems` as the result of a build has them. `chapter` is that of a problem that names none.
-fn findings_of<'a>(
-    video: Option<&str>,
-    chapter: Option<u32>,
-    problems: impl IntoIterator<Item = &'a Diagnostic>,
-) -> Vec<(Severity, Finding)> {
-    let one = |problem: &Diagnostic| {
-        let mut finding = Finding::from(problem.clone());
-        finding.video = video.map(str::to_owned);
-        finding.chapter_number = finding.chapter_number.or(chapter);
-        finding.fix = finding.fix.filter(|fix| !fix.is_empty());
-        (problem.severity, finding)
-    };
-    problems.into_iter().map(one).collect()
-}
-
-/// The findings of the video `model`: its own, then those of each chapter and of its items.
-fn findings_of_model(model: &CheckedVideo) -> Vec<(Severity, Finding)> {
-    let mut all = findings_of(Some(&model.local_id), None, &model.findings);
-    for (chapter, one) in (1..).zip(&model.chapters) {
-        let own = one.findings.iter().chain(one.items.iter().flat_map(|item| &item.findings));
-        all.extend(findings_of(Some(&model.local_id), Some(chapter), own));
-    }
-    all
-}
-
-/// The findings of `video`.
-fn findings_of_outcome(video: &VideoOutcome) -> Vec<(Severity, Finding)> {
-    match video {
-        VideoOutcome::Checked { model } => findings_of_model(model),
-        VideoOutcome::Failed { local_id, findings } => findings_of(Some(local_id), None, findings),
-    }
-}
-
 /// The drawing that a step gave.
 fn drawing((value, bytes): (Vec<u8>, Vec<Vec<u8>>)) -> Result<Drawing, Failed> {
     of_json::<ChapterDrawn>(&value).map(|drawn| (drawn, bytes))
@@ -227,9 +192,12 @@ async fn made_of(
     known: impl FnOnce(&Arc<VideoText>, &Script),
     parts: impl Future<Output = Result<Vec<Diagnostic>, Failed>>,
 ) -> Result<Made, Failed> {
-    let Checked { chapters, drawn } = checked(steps, narrator, video.passes(), known).await?;
+    let passes = video.passes();
+    let draws = passes.draws.clone();
+    let Checked { chapters, drawn } = checked(steps, narrator, passes, known).await?;
     let video = VideoToCheck { parts: parts.await?, ..video };
-    let drawn = drawn.into_iter().map(drawing).collect::<Result<Vec<_>, _>>()?;
+    let drawn = draws.into_iter().zip(drawn).map(|(chapter, one)| Ok((chapter, drawing(one)?)));
+    let drawn = drawn.collect::<Result<_, Failed>>()?;
     Ok(video.model(chapters, drawn)?)
 }
 
@@ -395,7 +363,6 @@ impl Checking {
             plan,
             parts: vec![],
             keeps: DrawKeeps::Timeline,
-            warnings_are_errors: json.warnings_are_errors,
             open_moves_are_errors: true,
         }
     }
@@ -406,26 +373,19 @@ impl Checking {
         let local_id = &selected.one()?.local_id;
         let plan = run_targets(self.project.video(local_id)?.count(), &command.positional)?;
         let loaded = self.load_one(&selected, plan.chapters.clone()).await?;
-        // The title card has no heading and no paragraph.
-        let numbers: Vec<u32> =
-            plan.targets.iter().map(|one| one.chapter).filter(|&i| i > 0).collect();
         // The view of the author: a move that is not written yet stops nothing.
-        let video = VideoToCheck {
-            warnings_are_errors: false,
-            open_moves_are_errors: false,
-            ..self.video(local_id, loaded, plan)
-        };
+        let video =
+            VideoToCheck { open_moves_are_errors: false, ..self.video(local_id, loaded, plan) };
         let steps = Steps::new(&self.runner, &video.local_id, Place::default(), None);
         let made =
             made_of(&steps, &self.speaker.narrator, video, |_, _| (), async { Ok(vec![]) }).await;
         self.print(steps.printed());
         let (model, _) = made?;
         // The words need no check: only a text that is not read fails them.
-        if let Some(words) = command.words.then(|| words_text(&model, &numbers)).flatten() {
-            return Ok(CheckEnd { lines: vec![words], ok: true });
+        if let Some(words) = command.words.then(|| words_text(&model)).flatten() {
+            return Ok(CheckEnd::done(vec![words]));
         }
-        let CheckEnd { lines, ok } = timeline_end(model, self.types().await?, command.json);
-        Ok(CheckEnd { lines, ok: ok && !command.words })
+        Ok(Report::of_video(self.types().await?, model).timeline(command.json))
     }
 
     /// The findings of `thumbnail`, with files from the folder of `aula.json`.
@@ -504,7 +464,6 @@ impl Checking {
         let whole = given.is_empty();
         let cloud = *command == CommandName::BuildCloud;
         let declared = &self.project.declared;
-        let warnings_are_errors = declared.json.warnings_are_errors;
         // Chapters need one video. A wrong one fails its check, and not the command.
         let one =
             selected.local_ids.first().map(|local_id| self.project.video(local_id)).transpose()?;
@@ -629,14 +588,11 @@ impl Checking {
                 Ok((model, said, written)) => {
                     texts.extend(said);
                     all_written.extend(written);
-                    videos.push(VideoOutcome::Checked { model: Box::new(model) });
+                    videos.push(model);
                 }
                 Err(problems) if problems.is_empty() => {}
                 Err(problems) => {
-                    videos.push(VideoOutcome::Failed {
-                        local_id: local_id.clone(),
-                        findings: problems,
-                    });
+                    videos.push(CheckedVideo::of_findings(local_id.clone(), problems));
                 }
             }
         }
@@ -644,26 +600,17 @@ impl Checking {
         if !stopped {
             playlist.extend(self.rules(&selected, beds, whole).await?);
         }
-        let types = self.types().await?;
-        let mut findings = findings_of(None, None, &types);
-        findings.extend(videos.iter().flat_map(findings_of_outcome));
-        findings.extend(findings_of(None, None, &playlist));
-        if warnings_are_errors {
-            for (severity, _) in &mut findings {
-                *severity = Severity::Error;
-            }
-        }
-        let end = end(CheckRun {
+        let report = Report::new(CheckRun {
             label: base_name(&declared.folder).to_owned(),
             local_ids: selected.local_ids.clone(),
-            types,
+            types: self.types().await?,
             videos,
             playlist,
-            json,
-            warnings_are_errors,
-            site: matches!(command, CommandName::Build | CommandName::BuildCloud),
+            warnings_are_errors: declared.json.warnings_are_errors,
         });
-        Ok(ProjectChecked { end, findings, selected, videos: all_written, texts })
+        let site = matches!(command, CommandName::Build | CommandName::BuildCloud);
+        let end = if json { report.check_json() } else { report.check(!site) };
+        Ok(ProjectChecked { end, report, selected, videos: all_written, texts })
     }
 
     /// `aula check`.
@@ -755,11 +702,12 @@ fn run_command(
         }
     };
     let (lines, ok) = match made {
-        Ok(CheckEnd { lines, ok }) => (lines, ok && !found.iter().any(Diagnostic::is_error)),
+        Ok(end) => (end.lines().to_vec(), end.ok() && !found.iter().any(Diagnostic::is_error)),
         Err(problems) => {
             found.extend(problems);
-            let json = |found| vec![findings_json(base_name(&folder), found)];
-            (if command.json { json(std::mem::take(&mut found)) } else { vec![] }, false)
+            let json = |found| Report::of_problems(base_name(&folder), found).check_json();
+            let end = command.json.then(|| json(std::mem::take(&mut found)));
+            (end.map(|end| end.lines().to_vec()).unwrap_or_default(), false)
         }
     };
     say(state, printed, &report::text(&found), true).map_err(failed)?;

@@ -8,7 +8,7 @@
 //! a capital letter (`IDEs`) gets the sounds of the word and `s`.
 //!
 //! The sounds of each reading, of these tables and of the author, are in the standard IPA. A speech server gets them so
-//! (`for_server`). For the voices of aula, `aula_spoken::ipa` changes them into the phonemes (`say`).
+//! (`for_server`). For the voices of aula, `aula_voice_g2p::ipa` changes them into the phonemes (`say`).
 //!
 //! A text that the lexicon changes has one space between its words. Each text has round brackets in place
 //! of square ones (the inline form would take them).
@@ -18,11 +18,11 @@
 
 use aula_contract::{NarrationLanguage, WordSounds};
 use aula_diagnostic::{Diagnostic, Location, plural};
-use aula_spoken::ipa;
 use aula_spoken::{
     Language, OPENING, Said, Sure, has_inline_form, inline_form, is_end_mark, marks,
 };
 use aula_timing::SayPart;
+use aula_voice_g2p::ipa;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 

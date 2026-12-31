@@ -26,9 +26,11 @@ use aula_kernels::transformer::{
     BLOCK_TENSORS, CHANNELS, HEADS, Shape, StackWork, WIDTH, fill, linear, stack,
 };
 use aula_kernels::{Arena, decode_f16_le, decode_f32_le, decode_i8, pack, safetensors};
-use aula_spoken::{FINAL, Language, inline_form, is_short_word, readable, say_text};
+use aula_spoken::{FINAL, Language, inline_form, is_short_word, readable, say_words};
 use fancy_regex::Regex;
 use serde_json::Value;
+
+use crate::ipa::is_mark;
 
 /// The output "nothing"; the input "a character that the model does not know".
 const BLANK: usize = 0;
@@ -190,8 +192,17 @@ fn cut(text: &str, language: Language) -> Vec<(Vec<char>, Vec<Given>)> {
 
 /// True when `text` has a letter or a digit. The model does not read a text that has only marks: it can
 /// give a sound for it.
-pub fn has_words(text: &str) -> bool {
+fn has_words(text: &str) -> bool {
     text.contains(char::is_alphanumeric)
+}
+
+/// The reading of a text that has only marks.
+fn marks(text: &str, language: Language) -> Reading {
+    let mut marks = clean(text);
+    // A hyphen is only between two words.
+    marks.retain(|c| c != '-' && is_mark(language, c));
+    let words = marks.chars().map(|_| 0).collect();
+    Reading { phonemes: marks, words, ..Reading::default() }
 }
 
 /// The texts that the model of `language` gets for the narration text `text`, with no lexicon: the
@@ -199,7 +210,9 @@ pub fn has_words(text: &str) -> bool {
 /// here, so it has the same texts as the narrator.
 pub fn inputs(text: &str, language: Language) -> Vec<String> {
     let words: Vec<&str> = text.split_whitespace().collect();
-    let said = say_text(text, &words, language, str::to_string, str::to_string);
+    let mut said = say_words(&words, language, str::to_string, str::to_string);
+    said.retain(|word| !word.is_empty());
+    let said = said.join(" ");
     if !has_words(&said) {
         return Vec::new();
     }
@@ -501,8 +514,11 @@ impl NeuralG2p {
     }
 
     /// The phonemes of `text`, and its words whose phonemes can be wrong. A word in the inline form
-    /// `[word](/phonemes/)` has its phonemes.
+    /// `[word](/phonemes/)` has its phonemes. A text with no letter and no digit has only its marks.
     pub fn read(&mut self, text: &str) -> Result<Reading, TooLarge> {
+        if !has_words(text) {
+            return Ok(marks(text, self.model.language));
+        }
         let mut out = Reading::default();
         for key in cut(text, self.model.language) {
             let kept = self.model.kept().get(&key).cloned();
@@ -562,9 +578,15 @@ impl NeuralG2p {
         Ok(self.model.choose(chars, &self.work.edges, scores, &choices))
     }
 
+    /// One inference alone, for the test of its allocations.
+    #[cfg(feature = "test-support")]
+    pub fn inference(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
+        self.infer(chars)
+    }
+
     /// One inference: the log chance of each symbol in each slot of the sentence `chars`, in the work
     /// space. It allocates nothing. A sentence with too many slots for the work space is an error.
-    pub fn infer(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
+    fn infer(&mut self, chars: &[char]) -> Result<&[f32], TooLarge> {
         let model = &*self.model;
         let Work { stack: work, ids, edges, x, hidden, scores, .. } = &mut self.work;
         let id = |c: &char| model.characters.get(c).copied().unwrap_or(BLANK);

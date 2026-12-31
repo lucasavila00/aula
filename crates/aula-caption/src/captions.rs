@@ -16,12 +16,13 @@ use std::rc::Rc;
 
 use aula_contract::NarrationLanguage;
 use aula_mobject::fonts::house_normal;
+use aula_spoken::without_closing;
 use aula_timing::Clock;
 use aula_timing::narration::Narration;
 use aula_timing::timeline::{Time, Timed, Video, VideoChapter, video};
 
 use crate::grammar::{Grammar, grammar};
-use crate::words::{Outlines, Span, Word, longest, shape, unclosed, width};
+use crate::words::{Outlines, Span, Word, longest, shape, width};
 
 /// The widest line of a caption block, in ems of the house font: about 42 characters.
 const LINE_EMS: f64 = 21.0;
@@ -91,7 +92,7 @@ fn first_line(words: &[&str], spans: &[Span], g: &[Grammar]) -> usize {
     let capital =
         |word: &str| word.chars().find(|c| c.is_alphanumeric()).is_some_and(char::is_uppercase);
     let dash = |word: &str| {
-        let word = unclosed(word);
+        let word = without_closing(word);
         word == "-" || word.ends_with(['—', '–'])
     };
     // The best split: (forbidden, rank, difference, first line) and its index.
